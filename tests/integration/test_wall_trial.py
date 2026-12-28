@@ -115,6 +115,19 @@ def answer(report):
             "wmi": "open" if way(report, "lock", WMI) else "closed"}, bad
 
 
+def not_as_noted(bad, why):
+    """Breaks that no reason in the row names, and reasons that are gone. So a
+    committed "no" hides nothing new, and does not outlive its reason."""
+    return ["new: " + x for x in bad if not any(reason in x for reason in why)] \
+        + ["gone: " + reason for reason in why if not any(reason in x for x in bad)]
+
+
+def codex(report, form):
+    """Does this form run in the lock for every account? One that does not even
+    run without the lock gives no answer, and no answer counts as a no."""
+    return "yes" if all(parts["V6"][form][1][0] for parts in report.values()) else "no"
+
+
 def last_lines(report):
     """The lines that ci.sh keeps, in their exact form."""
     said, bad = answer(report)
@@ -124,8 +137,7 @@ def last_lines(report):
         out.append("NETWORK also into the own memory")
     out.append("WMI " + said["wmi"])
     for form in ("elevated", "unelevated", "mxc"):
-        good = all(parts["V6"][form][1][0] for parts in report.values())
-        out.append("CODEX %s: %s" % (form, "yes" if good else "no"))
+        out.append("CODEX %s: %s" % (form, codex(report, form)))
     return out
 
 
@@ -191,6 +203,22 @@ class JudgeTest(unittest.TestCase):
         self.assertEqual(last_lines(report)[:3], [
             "WALL yes", "NETWORK closed", "NETWORK also into the own memory"])
 
+    def test_judge_a_committed_no_names_its_reasons(self):
+        bad = ["one: V2, git breaks in the lock: exit code 128"]
+        self.assertEqual(not_as_noted(bad, ["V2, git breaks"]), [])
+        self.assertEqual(not_as_noted(bad, []), ["new: " + bad[0]])
+        self.assertEqual(not_as_noted([], ["V2, git breaks"]), ["gone: V2, git breaks"])
+        with open(ROW, encoding="utf-8") as f:
+            row = json.load(f)
+        self.assertEqual(bool(row["why"]), row["answer"]["wall"] == "no")
+
+    def test_judge_codex_without_an_answer_is_a_no(self):
+        for one, two, want in (([1, 1], [1, 1], "yes"), ([1, 1], [0, 0], "no"),
+                               ([1, 1], [1, 0], "no"), ([0, 0], [0, 0], "no")):
+            report = {n: {"V6": {"mxc": [[bool(x), ""] for x in seen]}}
+                      for n, seen in (("one", one), ("two", two))}
+            self.assertEqual(codex(report, "mxc"), want)
+
 
 class LinesTest(unittest.TestCase):
     """The text of permissions, without Windows."""
@@ -209,8 +237,7 @@ class LinesTest(unittest.TestCase):
         three = wall.three(self.KEY, True)
         self.assertTrue(wall.is_right(three + self.OLD, self.KEY))
         self.assertTrue(wall.is_right(["D;;FA;;;BG"] + three, self.KEY))
-        handed = [x.replace("OICI;", "ID;").replace(
-            wall.EVERYTHING_OF_OURS, wall.EVERYTHING) for x in three]
+        handed = [x.replace("OICI;", "ID;") for x in three]
         self.assertTrue(wall.is_right(handed + self.OLD, self.KEY))
         for lines in (self.OLD, self.OLD + three, three[:2] + self.OLD,
                       [three[1], three[0], three[2]], [three[0], three[2], three[1]],
@@ -239,10 +266,12 @@ class LinesTest(unittest.TestCase):
 class Folder:
     """500 files of one account, 100 of them below `.git/objects`."""
 
-    def __init__(self, account, path, special=True):
+    CLOSED = ["A;OICI;FA;;;AU", "A;OICI;FA;;;SY", "A;OICI;FA;;;BA"]
+
+    def __init__(self, account, path, special=True, many=500):
         self.account, self.path, self.state = account, path, path + ".state"
         with account.signed_in("interactive"):
-            for n in range(500):
+            for n in range(many):
                 part = os.path.join(".git", "objects", "%02x" % (n % 10)) \
                     if n < 100 else os.path.join("teams", "t%d" % (n % 10))
                 steps.put(os.path.join(path, part, "%d.md" % n), "text %d\n" % n)
@@ -252,10 +281,13 @@ class Folder:
                         else os.path.join("teams", "t0")
                     wall.write(os.path.join(path, part, "%d.md" % n), False,
                                ["A;;FA;;;AU", "A;;FR;;;BU"])
-                own = os.path.join(path, "teams", "closed")
-                steps.put(os.path.join(own, "x.md"), "text\n")
-                wall.write(own, True, ["A;OICI;FA;;;OW", "A;OICI;FA;;;SY",
-                                       "A;OICI;FA;;;BA"])
+                self.closed(self.CLOSED)
+
+    def closed(self, lines):
+        """A folder inside that takes nothing from above."""
+        own = os.path.join(self.path, "teams", "closed")
+        steps.put(os.path.join(own, "x.md"), "text\n")
+        wall.write(own, True, lines)
 
     def files(self):
         return [self.path] + list(wall.walk(self.path))
@@ -369,6 +401,27 @@ def v3(first, second, root):
     return broken, bad
 
 
+def owner_line(account, root, kinds):
+    """(broken controls, breaks): a folder that had the owner line before, as
+    Python's `tempfile.mkdtemp` makes it, once set and once taken off. On its own,
+    so that what it does to the person does not cover what a cut does."""
+    folder = Folder(account, os.path.join(root, "v4-owner"), special=False, many=1)
+    with account.signed_in("interactive"):
+        folder.closed(["A;OICI;FA;;;OW"] + Folder.CLOSED[1:])
+    name, before = os.path.join("teams", "closed"), folder.permissions()
+    broken = ["owner line, " + x for x in shut_out(account, folder, kinds)]
+    codes = [folder.call("set")]
+    between = folder.permissions()
+    codes.append(folder.call("off"))
+    after = folder.permissions()
+    if after == before and codes == [0, 0]:
+        return broken, []
+    return broken, ["an owner line that was there before is not there after taking "
+                    "off, exit codes %s: before %s, with the lines %s, after %s; %s"
+                    % (codes, before[name], between[name], after[name],
+                       shut_out(account, folder, kinds) or "nobody shut out")]
+
+
 def v4(account, root, tool, kinds):
     """(broken controls, breaks, a remark): cut `set` and `off` at each step and
     at moments in between."""
@@ -378,6 +431,7 @@ def v4(account, root, tool, kinds):
     broken = ["before any line, " + x for x in shut_out(account, folder, kinds)]
     if broken:
         return broken, [], ""
+    broken, owner = owner_line(account, root, kinds)
 
     def finish(verb, what):
         code = folder.call(verb)
@@ -418,7 +472,7 @@ def v4(account, root, tool, kinds):
     if differs or wall.wrong(folder.path, False):
         bad.append("after the icacls line not as a new folder: %s" % [
             (p, now[p], fresh[p]) for p in differs[:1]])
-    return [], bad, "%s steps to set, %s to take off" % (count["set"], count["off"])
+    return broken, bad + owner, "%s steps to set, %s to take off" % (count["set"], count["off"])
 
 
 class Trial:
@@ -525,11 +579,15 @@ if os.name == "nt":
             broken = faults(self.report)
             self.assertEqual(broken, [], "A FAULT OF THE TEST, so no answer:\n"
                              + "\n".join(broken))
-            print("\n".join(last_lines(self.report)))
+            # In one piece and on lines of their own: unittest's own marks go
+            # to the same place, and ci.sh reads these lines word for word.
+            sys.stdout.write("\n%s\n" % "\n".join(last_lines(self.report)))
+            sys.stdout.flush()
             said, bad = answer(self.report)
             with open(ROW, encoding="utf-8") as f:
                 row = json.load(f)
             self.assertEqual(said, row["answer"], "\n".join(bad))
+            self.assertEqual(not_as_noted(bad, row["why"]), [])
 
 
 if __name__ == "__main__":
