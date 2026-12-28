@@ -53,12 +53,14 @@ that stops running the day the dependency is unavailable.
 """
 
 
+import json
 import os
 import re
 import unittest
 
 from tests.gates._ci_workflow_support import (  # noqa: F401
-    ENTRYPOINT_REL, GATE_COMMAND_PATTERNS, REPO_ROOT, WORKFLOW, WORKFLOW_REL,
+    ENTRYPOINT_REL, GATE_COMMAND_PATTERNS, REPO_ROOT, START_REL, WORKFLOW,
+    WORKFLOW_REL,
     _block, _read, _uncommented, bg, cg, job_names, run_lines, sg,
     top_level_keys, trigger_events, uses_refs)
 
@@ -204,6 +206,107 @@ class WorkflowRunsOnlyTheEntrypointTest(unittest.TestCase):
                     found.append(line)
                     break
         return found
+
+
+class StartWorkflowTest(unittest.TestCase):
+    """The same rules for `start.yml`, the workflow with the real programs.
+
+    It installs something, so what it may install is written down here word for
+    word: a new package, another version or a third-party action is red.
+    """
+
+    PYTHON = "python3 tests/_ci_gate.py --profile start"
+    PROGRAMS = ("npm install --global --no-fund --no-audit "
+                "@anthropic-ai/claude-code@2.1.358 @openai/codex@0.180.0")
+    VERSIONS = "claude --version && codex --version"
+    LINUX = ("sudo apt-get update -q && sudo apt-get install --yes -q "
+             "bubblewrap socat",)
+    #: Every shell line of each job, in order.
+    LINES = {
+        "macos": (PROGRAMS, VERSIONS, PYTHON),
+        "linux": LINUX + (PROGRAMS, VERSIONS, PYTHON),
+        "windows": (PROGRAMS, VERSIONS, PYTHON),
+    }
+
+    def setUp(self):
+        self.text = _read(START_REL)
+
+    def jobs(self, text=None):
+        """{job id: its lines}, cut at the two-space keys below `jobs:`."""
+        found, name = {}, None
+        for line in _block(self.text if text is None else text, "jobs"):
+            match = re.match(r"^  ([A-Za-z_][A-Za-z0-9_-]*):\s*$", line)
+            if match:
+                name = match.group(1)
+                found[name] = []
+            elif name:
+                found[name].append(line)
+        return {k: "\n".join(v) for k, v in found.items()}
+
+    def problems(self, text):
+        """What is wrong with the shell lines, the actions and the rights."""
+        bad = []
+        for job, want in self.LINES.items():
+            lines = tuple(run_lines(self.jobs(text).get(job, "")))
+            if lines != want:
+                bad.append("%s runs %s" % (job, lines))
+        bad += [r for r in uses_refs(text)
+                if not re.match(r"^actions/[a-z-]+@v\d+$", r)]
+        rights = [ln.strip() for ln in _block(text, "permissions") if ln.strip()]
+        if rights != ["contents: read"] or re.search(
+                r"^ +permissions:", _uncommented(text), re.M):
+            bad.append("permissions: %s" % rights)
+        return bad
+
+    def test_start_three_jobs_one_per_system(self):
+        self.assertEqual(sorted(self.jobs()), sorted(cg.SYSTEMS))
+        for job, body in self.jobs().items():
+            self.assertRegex(body, r"(?m)^    name: start \(%s\)$" % job)
+            self.assertRegex(body, r"(?m)^    timeout-minutes: \d+$")
+            self.assertRegex(body, r"(?m)^    runs-on: %s-" % {
+                "linux": "ubuntu"}.get(job, job))
+            self.assertRegex(body, r"python-version: '3\.13'")
+            self.assertRegex(body, r"fetch-depth: 0\b")
+
+    def test_start_runs_after_a_push_and_for_a_pull_request(self):
+        for event in ("push", "pull_request"):
+            self.assertIn(event, trigger_events(self.text))
+
+    def test_start_runs_exactly_these_lines_and_nothing_else(self):
+        self.assertEqual(self.problems(self.text), [])
+
+    def test_start_a_changed_line_action_or_right_is_red(self):
+        for old, new in (
+                ("codex@0.180.0", "codex@latest"),
+                ("codex@0.180.0", "codex@0.180.0 left-pad@1.3.0"),
+                ("--profile start", "--profile bootstrap"),
+                ("actions/setup-python@v5", "someone/setup-python@v5"),
+                ("actions/checkout@v4", "actions/checkout@main"),
+                ("contents: read", "contents: write"),
+                ("contents: read", "contents: read\n  packages: write"),
+                ("    timeout-minutes: 45", "    permissions: write-all"),
+                ("run: " + self.VERSIONS, "run: |\n          " + self.VERSIONS
+                 + "\n          python3 -m unittest tests.x")):
+            planted = self.text.replace(old, new)
+            self.assertNotEqual(planted, self.text, old)
+            self.assertTrue(self.problems(planted), "%r went unseen" % new)
+
+    def test_start_no_step_is_conditional_or_may_fail(self):
+        """`if:` is a skip in YAML, `continue-on-error` a red that looks green."""
+        self.assertNotRegex(_uncommented(self.text),
+                            r"(?m)^\s*-?\s*(if|continue-on-error):")
+        self.assertNotIn("secrets.", _uncommented(self.text))
+
+    def test_start_installs_the_versions_that_the_rows_expect(self):
+        with open(os.path.join(REPO_ROOT, "tests", "fixtures",
+                               "harness-present.json"), encoding="utf-8") as f:
+            rows = json.load(f)["programs"]
+        self.assertEqual(sorted(self.PROGRAMS.split()[5:]), sorted(
+            "%s@%s" % (r["package"], r["version"]) for r in rows.values()))
+
+    def test_start_ci_yml_still_installs_nothing(self):
+        self.assertNotRegex(_uncommented(_read(WORKFLOW_REL)),
+                            r"npm|pip|brew|apt-get|--profile")
 
 
 class StageTableCoversTheTaskTest(unittest.TestCase):

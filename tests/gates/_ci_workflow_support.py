@@ -26,6 +26,7 @@ import _ci_gate as cg             # noqa: E402
 import _suite_gate as sg          # noqa: E402
 WORKFLOW_REL = os.path.join(".github", "workflows", "ci.yml")
 WORKFLOW = os.path.join(REPO_ROOT, WORKFLOW_REL)
+START_REL = os.path.join(".github", "workflows", "start.yml")
 
 #: A `run:` line naming one of these is a gate command, and therefore a second
 #: definition of "the checks" living in YAML. `_ci_gate.py` is the sanctioned

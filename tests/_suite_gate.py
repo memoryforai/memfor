@@ -5,6 +5,10 @@ Feature 260813-modular-core-adoption, task 78.
 
     python3 tests/_suite_gate.py --tier unit
     python3 tests/_suite_gate.py --tier gates --ledger <path>
+    python3 tests/_suite_gate.py --module tests.gates.test_clean_wrapper
+
+With `--module` it runs one module of the profile `start` (`tests/_ci_gate.py`).
+No ledger there: a red test, a SKIPPED test or no test at all is a failure.
 
 WHY THIS EXISTS
 ---------------
@@ -109,8 +113,8 @@ def schema_errors(data):
     return errors
 
 
-def run_tier_in_process(tier, emit_path):
-    """CHILD ENTRY POINT. Run one tier here and write the result as JSON.
+def run_in_process(tier, module, emit_path):
+    """CHILD ENTRY POINT. Run one tier or module here, write the result as JSON.
 
     Never called in the parent: this mutates the interpreter it runs in (every
     module in the tier gets imported). `emit_path` is a private channel — the
@@ -119,15 +123,21 @@ def run_tier_in_process(tier, emit_path):
     """
     import unittest as _ut
     loader = _ut.TestLoader()
-    suite = loader.discover(start_dir=os.path.join("tests", tier),
-                            top_level_dir=".")
+    if module:
+        sys.path.insert(0, os.getcwd())
+        suite = loader.loadTestsFromName(module)
+    else:
+        suite = loader.discover(start_dir=os.path.join("tests", tier),
+                                top_level_dir=".")
     runner = _ut.TextTestRunner(stream=sys.stderr, verbosity=1)
     result = runner.run(suite)
     payload = {
         "ran": result.testsRun,
         "skipped": len(result.skipped),
+        "skipped_ids": [test.id() for test, _why in result.skipped],
         "failures": [("FAIL", test.id()) for test, _tb in result.failures],
         "errors": [("ERROR", test.id()) for test, _tb in result.errors],
+        "unexpected": [test.id() for test in result.unexpectedSuccesses],
     }
     with open(emit_path, "w", encoding="utf-8") as f:
         json.dump(payload, f)
@@ -155,8 +165,8 @@ def reconcile(failures, rows, tier):
     return problems, not problems
 
 
-def run_tier(tier, root=None, env=None):
-    """Run one tier in a subprocess. Returns (result dict, output, command).
+def run_tier(tier, root=None, env=None, module=None):
+    """Run one tier, or one module, in a subprocess: (result, output, command).
 
     The equivalent hand-typed command is reported so the CI log still shows a
     line a human can copy; what is GATED on is the child's JSON, not its text.
@@ -169,12 +179,14 @@ def run_tier(tier, root=None, env=None):
     child["AGENTWARE_NESTED_UNITTEST"] = "1"
     handle, emit = tempfile.mkstemp(prefix="agentware-suitegate-", suffix=".json")
     os.close(handle)
+    what = ["--run-module", module] if module else ["--run-tier", tier]
     try:
         proc = subprocess.run(
-            [sys.executable, os.path.join("tests", "_suite_gate.py"),
-             "--run-tier", tier, "--emit", emit],
+            [sys.executable, os.path.join("tests", "_suite_gate.py")] + what
+            + ["--emit", emit],
             cwd=root, env=child, stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT, text=True)
+            stderr=subprocess.STDOUT, text=True, encoding="utf-8",
+            errors="replace")
         try:
             with open(emit, encoding="utf-8") as f:
                 result = json.load(f)
@@ -182,12 +194,14 @@ def run_tier(tier, root=None, env=None):
             # The child died before reporting — a crashed or killed tier must be
             # a FAILURE, never an empty result that reconciles to clean.
             result = {"ran": 0, "skipped": 0, "crashed": True,
-                      "failures": [("ERROR", "<tier %s did not report: rc %d>"
-                                    % (tier, proc.returncode))], "errors": []}
+                      "failures": [("ERROR", "<%s did not report: rc %d>"
+                                    % (module or "tier " + tier,
+                                       proc.returncode))], "errors": []}
     finally:
         if os.path.exists(emit):
             os.unlink(emit)
-    equivalent = "python3 -m unittest discover -s tests/%s -t ." % tier
+    equivalent = ("python3 -m unittest " + module if module else
+                  "python3 -m unittest discover -s tests/%s -t ." % tier)
     return result, proc.stdout or "", equivalent
 
 
@@ -203,6 +217,32 @@ def gate_tier(tier, ledger_path=None, root=None):
             result.get("ran", 0), failures, cmd, output)
 
 
+def gate_module(module, root=None):
+    """Run one module of the profile `start`. Returns (problems, ran, cmd, out)."""
+    result, output, cmd = run_tier(None, root, module=module)
+    problems = [("RED", node_id, kind) for kind, node_id in
+                result.get("failures", []) + result.get("errors", [])]
+    problems += [("RED", node_id, "it should fail and did not")
+                 for node_id in result.get("unexpected", [])]
+    problems += [("SKIPPED", node_id, "the profile `start` skips nothing: check "
+                  "what holds on this system instead")
+                 for node_id in result.get("skipped_ids", [])]
+    if not result.get("ran") and not problems:
+        problems.append(("EMPTY", module, "no test ran"))
+    return problems, result.get("ran", 0), cmd, output
+
+
+def main_module(module):
+    problems, ran, cmd, output = gate_module(module)
+    sys.stdout.write(output)
+    for code, location, detail in problems:
+        sys.stdout.write("%s %s: %s\n" % (code, location, detail))
+    sys.stdout.write("suite gate %s (%s): %d test(s) ran, %d problem(s)\n  %s\n"
+                     % ("FAILED" if problems else "OK", module, ran,
+                        len(problems), cmd))
+    return 1 if problems else 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(
         prog="tests/_suite_gate.py",
@@ -213,15 +253,20 @@ def main(argv=None):
     ap.add_argument("--root", default=None, help="tree to run against")
     ap.add_argument("--show-output", action="store_true",
                     help="echo the tier's own output as well as the verdict")
+    ap.add_argument("--module", default=None,
+                    help="run one module of the profile `start` instead")
     ap.add_argument("--run-tier", choices=TIERS, default=None,
                     help=argparse.SUPPRESS)   # child entry point; see run_tier
+    ap.add_argument("--run-module", default=None, help=argparse.SUPPRESS)
     ap.add_argument("--emit", default=None, help=argparse.SUPPRESS)
     args = ap.parse_args(list(sys.argv[1:] if argv is None else argv))
 
-    if args.run_tier:
+    if args.run_tier or args.run_module:
         if not args.emit:
             ap.error("--run-tier requires --emit")
-        return run_tier_in_process(args.run_tier, args.emit)
+        return run_in_process(args.run_tier, args.run_module, args.emit)
+    if args.module:
+        return main_module(args.module)
     if not args.tier:
         ap.error("--tier is required")
 
@@ -247,4 +292,7 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    if os.name == "nt":     # a test prints signs that the code page lacks
+        for stream in (sys.stdout, sys.stderr):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     sys.exit(main())

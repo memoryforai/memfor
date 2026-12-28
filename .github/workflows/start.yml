@@ -1,0 +1,112 @@
+# memfor on three systems, with the real Claude Code and Codex.
+#
+# Like ci.yml, this file contains NO gate command of its own: every job calls
+# `tests/_ci_gate.py`, here with the profile `start`. Which test modules that is,
+# and on which system, stands in ONE constant there, START_MODULES.
+#
+#   local:  python3 tests/_ci_gate.py --profile start      (needs both programs)
+#   CI:     the same line, in each of the three jobs
+#
+# ci.yml installs nothing and leaves the modules that need the real programs to
+# this file; it prints their names. Here nothing is skipped: a skipped test is
+# red, and what a system cannot do stands in the committed rows of
+# `tests/fixtures/harness-present.json`, with the words the program says.
+#
+# Two programs are installed, each with an exact version. No sign-in, no key: the
+# tests answer as the model service themselves. Only first-party `actions/*`.
+# `tests/gates/test_ci_workflow.py` holds this file to all of that.
+
+name: start
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: start-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  macos:
+    name: start (macos)
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install the two real programs
+        run: npm install --global --no-fund --no-audit @anthropic-ai/claude-code@2.1.358 @openai/codex@0.180.0
+
+      - name: Print both versions
+        run: claude --version && codex --version
+
+      - name: Run the gate
+        run: python3 tests/_ci_gate.py --profile start
+
+  linux:
+    name: start (linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install what the sandboxes of both programs need
+        run: sudo apt-get update -q && sudo apt-get install --yes -q bubblewrap socat
+
+      - name: Install the two real programs
+        run: npm install --global --no-fund --no-audit @anthropic-ai/claude-code@2.1.358 @openai/codex@0.180.0
+
+      - name: Print both versions
+        run: claude --version && codex --version
+
+      - name: Run the gate
+        run: python3 tests/_ci_gate.py --profile start
+
+  windows:
+    name: start (windows)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install the two real programs
+        run: npm install --global --no-fund --no-audit @anthropic-ai/claude-code@2.1.358 @openai/codex@0.180.0
+
+      - name: Print both versions
+        run: claude --version && codex --version
+
+      - name: Run the gate
+        run: python3 tests/_ci_gate.py --profile start

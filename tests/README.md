@@ -173,6 +173,18 @@ and reads as coverage that is not happening.
 > exactly like a diff-caused regression. Run the R-PKG-05 gate WITHOUT the guard,
 > and read `checks.test_pass_rate` before believing any reliability delta.
 
+### The profile `start`: three systems, the real programs
+
+`.github/workflows/start.yml` installs a fixed version of Claude Code and Codex
+on macOS, Linux and Windows and runs `python3 tests/_ci_gate.py --profile start`
+there. The modules stand in ONE constant, `START_MODULES` in `tests/_ci_gate.py`.
+Nothing in it may skip: a skipped test ends the job. A module that means something
+on some systems only names them there, with the reason.
+
+A module that opens the real programs also stands in `NEEDS_REAL_PROGRAMS` and
+has the line `from _ci_gate import leave_to_start_yml as load_tests`. A run by
+folder leaves it out, `ci.yml` prints its name, and naming the module runs it.
+
 `tests/` and every tier are packages (`__init__.py`), and each test module
 imports fixtures with a dual `tests._fixtures` / `_fixtures` fallback.
 

@@ -4,6 +4,7 @@
 
     python3 tests/_ci_gate.py                      # everything CI runs
     python3 tests/_ci_gate.py --profile bootstrap  # "does this clone work?"
+    python3 tests/_ci_gate.py --profile start      # on macOS, Linux and Windows
     python3 tests/_ci_gate.py --stage portability  # one stage
     python3 tests/_ci_gate.py --list               # the declared stage table
 
@@ -72,17 +73,70 @@ REPO_ROOT = os.path.dirname(HERE)
 #: stage from re-entering the full gate inside the clone it just made.
 FULL = "full"
 BOOTSTRAP = "bootstrap"
-PROFILES = (FULL, BOOTSTRAP)
+#: What must hold on macOS, Linux AND Windows, with the real harness programs:
+#: `.github/workflows/start.yml` runs it in one job per system.
+START = "start"
+PROFILES = (FULL, BOOTSTRAP, START)
+
+SYSTEMS = ("macos", "linux", "windows")
+
+#: THE PROFILE `start`: (module, systems, reason). A module that has a meaning on
+#: some systems only names them, with the reason; an empty reason means all three.
+#: No module here may skip a test: `tests/gates/test_ci_gate_stages.py`.
+START_MODULES = (
+    ("tests.gates.test_clean_wrapper", SYSTEMS, ""),
+    ("tests.integration.test_harness_present", SYSTEMS, ""),
+)
+
+#: The modules of START_MODULES that open the real Claude Code and Codex. Only
+#: `start.yml` installs those, so every collection by folder leaves these out
+#: (`leave_to_start_yml`) and a run of the suite prints their names.
+NEEDS_REAL_PROGRAMS = (
+    "tests.integration.test_harness_present",
+)
 
 #: The tiers of the test corpus, in the order CI runs them: cheapest and most
 #: localising first, so a broken build fails in two minutes rather than ten.
 SUITE_TIERS = ("unit", "gates", "integration", "e2e")
 
 
-def _stage(sid, title, argv, profiles, why):
-    """One CI stage. `argv` is the command an operator would type, verbatim."""
+def system_name(platform=None):
+    """This computer in the words of START_MODULES."""
+    return {"darwin": "macos", "win32": "windows"}.get(
+        sys.platform if platform is None else platform, "linux")
+
+
+def leave_to_start_yml(loader, tests, pattern):
+    """The `load_tests` of a module in NEEDS_REAL_PROGRAMS.
+
+    unittest hands over a file pattern when it collects a folder, and None when
+    the module was named. So a folder run on a computer without the programs
+    leaves the module out, and naming it always runs it.
+    """
+    return tests if pattern is None else loader.suiteClass()
+
+
+def _stage(sid, title, argv, profiles, why, systems=SYSTEMS, show=False):
+    """One CI stage. `argv` is the command an operator would type, verbatim.
+
+    `show`: print the output of a green stage too, because it is a measurement.
+    """
     return {"id": sid, "title": title, "argv": list(argv),
-            "profiles": tuple(profiles), "why": why}
+            "profiles": tuple(profiles), "why": why,
+            "systems": tuple(systems), "show": show}
+
+
+def _start_stages():
+    """One stage per module, so a red one is named and timed by itself."""
+    return [
+        _stage("start-" + module.rsplit(".", 1)[1][len("test_"):],
+               "start profile: %s" % module,
+               ("python3", "tests/_suite_gate.py", "--module", module), (START,),
+               "%s must hold on %s; a red, a skipped or a missing test ends the "
+               "job. %s" % (module, ", ".join(systems), reason),
+               systems, module in NEEDS_REAL_PROGRAMS)
+        for module, systems, reason in START_MODULES
+    ]
 
 
 def _suite_stages():
@@ -233,7 +287,7 @@ STAGES = tuple(
                "The health sequence itself: --help renders, init scaffolds, "
                "index validate passes, recall answers, audit is clean -- all "
                "against a temp HOME so the operator's real config is untouched."),
-    ] + _suite_stages()
+    ] + _suite_stages() + _start_stages()
 )
 
 #: TASK 78's OWN WORDS -> the stages that discharge them. The task names eight
@@ -263,7 +317,8 @@ TASK_COVERAGE = (
 
 def stages_for(profile=FULL, only=()):
     """The stages to run, in table order, for a profile and optional id filter."""
-    chosen = [s for s in STAGES if profile in s["profiles"]]
+    chosen = [s for s in STAGES if profile in s["profiles"]
+              and system_name() in s["systems"]]
     if only:
         wanted = set(only)
         unknown = sorted(wanted - set(s["id"] for s in STAGES))
@@ -297,7 +352,7 @@ def run_stage(stage, root=None, env=None, echo=True):
     started = time.monotonic()
     proc = subprocess.run(argv, cwd=root, env=child_env(env),
                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                          text=True)
+                          text=True, encoding="utf-8", errors="replace")
     output = proc.stdout or ""
     result = {"id": stage["id"], "title": stage["title"],
               "command": " ".join(stage["argv"]), "returncode": proc.returncode,
@@ -309,7 +364,9 @@ def run_stage(stage, root=None, env=None, echo=True):
                          % ("PASS" if result["ok"] else "FAIL", stage["id"],
                             result["seconds"], result["command"]))
         if not result["ok"]:
-            sys.stdout.write(_tail(output))
+            sys.stdout.write(_tail(output, 400 if stage["show"] else 25))
+        elif stage["show"]:
+            sys.stdout.write(output)
         sys.stdout.flush()
     return result
 
@@ -392,7 +449,7 @@ def main(argv=None):
 
     if args.list:
         rows = [{"id": s["id"], "title": s["title"], "profiles": s["profiles"],
-                 "command": " ".join(s["argv"]), "why": s["why"]}
+                 "systems": s["systems"], "command": " ".join(s["argv"]), "why": s["why"]}
                 for s in STAGES]
         if args.json:
             sys.stdout.write(json.dumps(rows, indent=2) + "\n")
@@ -411,6 +468,10 @@ def main(argv=None):
     if not args.json:
         sys.stdout.write("ci gate: profile=%s, %d stage(s)\n"
                          % (args.profile, len(planned)))
+        if any(s["id"].startswith("suite-") for s in planned):
+            sys.stdout.write("".join(
+                "left to start.yml, needs the real programs: %s\n" % m
+                for m in NEEDS_REAL_PROGRAMS))
     results, ok = run(args.profile, tuple(args.stage), args.fail_fast,
                       echo=not args.json)
     if args.json:
@@ -423,4 +484,6 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    if os.name == "nt":     # a stage prints signs that the code page lacks
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     sys.exit(main() if is_clean() else through_wrapper(sys.argv[1:]))
