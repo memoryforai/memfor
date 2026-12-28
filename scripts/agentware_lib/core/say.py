@@ -2,8 +2,8 @@
 
 Owns: the answers after a save (saved(), the table _SAVED) and the refusal of a
 writer that got no lock (no_lock(), the table _NO_LOCK); suggest(), the one
-function that builds a line for a person to type, with quote() and program(), its
-words; and how a name or an address may be shown (shown, without_login).
+function that builds a line for a person to type, with quote(), place() and
+program(), its words; and how a name or an address may be shown (shown, without_login).
 Does NOT own: which answer is true. The caller names it and hands over the parts.
 Layer deps: core -> core only (paths, for the full path of our own programs).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
@@ -41,11 +41,9 @@ def without_login(address):
     return re.sub(r"(://[^/\s:@]*):[^/\s]*@", r"\1@", text)
 
 
-def _place(name):
-    """The full path of our own program. On Windows with `/`, which PowerShell and Git
-    Bash both understand without quotes; `\\` they do not.
-    """
-    return os.path.join(paths.REPO_ROOT, "scripts", name).replace(os.sep, "/")
+def place(name):
+    """The full path of our own program. No other module puts it together."""
+    return os.path.join(paths.REPO_ROOT, "scripts", name)
 
 
 def _powershell():
@@ -53,18 +51,24 @@ def _powershell():
     there, and it can start our programs through their `.cmd` files only. A copy of
     memfor that has none is used from Git Bash.
     """
-    return os.name == "nt" and os.path.isfile(_place("agentware") + ".cmd")
+    return os.name == "nt" and os.path.isfile(place("agentware") + ".cmd")
 
 
 def program(name):
     """The beginning of a line that starts our program from any terminal."""
-    return _started(_place(name) + (".cmd" if _powershell() else ""))
+    return _started(place(name))
 
 
 def _started(word):
-    """The first word of a line. PowerShell takes one in quotes for a text; `&` in
-    front says that it is to be started.
+    """The first word of a line, however it came here: as a name, as our full path, or
+    as Windows says that we were called. On Windows with `/`, which PowerShell and Git
+    Bash both understand without quotes; `\\` they do not. PowerShell takes a word in
+    quotes for a text; `&` in front says that it is to be started.
     """
+    word = word.replace(os.sep, "/")
+    folder, _, name = word.rpartition("/")
+    if folder and name in PROGRAMS and _powershell():
+        word += ".cmd"
     quoted = quote(word)
     return "& " + quoted if _powershell() and quoted != word else quoted
 
@@ -555,6 +559,8 @@ _EXPORTS = [
     "shown",
     "without_login",
     "quote",
+    "place",
+    "program",
     "suggest",
     "saved",
     "no_lock",

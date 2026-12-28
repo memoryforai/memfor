@@ -8,7 +8,7 @@ that session mine; the chat files `~/.memfor/chats/<number>` (chat, note_chat);
 Refused, what every check raises. It offers may_use().
 Does NOT own: the checks behind may_use (core.mayuse); which team a start takes; how
 processes are listed (core.livingprocs); the sentences (core.saystart).
-Layer deps: core -> core only (livingprocs, paths, saystart, wholefile;
+Layer deps: core -> core only (livingprocs, paths, say, saystart, wholefile;
 mayuse inside a function).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
@@ -30,6 +30,7 @@ import uuid
 
 import agentware_lib.core.livingprocs as livingprocs
 import agentware_lib.core.paths as paths
+import agentware_lib.core.say as say
 import agentware_lib.core.saystart as saystart
 import agentware_lib.core.wholefile as wholefile
 
@@ -85,9 +86,8 @@ class Refused(Exception):
         self.situation, self.parts, self.doing = situation, parts, saystart.READ
 
     def __str__(self):
-        ours = (os.path.join(paths.REPO_ROOT, "scripts", "memfor"),)
-        return saystart.refused(self.situation, self.doing, **dict({"line": ours},
-                                                                   **self.parts))
+        return saystart.refused(self.situation, self.doing, **dict(
+            {"line": (say.place("memfor"),)}, **self.parts))
 
 
 class Record(dict):

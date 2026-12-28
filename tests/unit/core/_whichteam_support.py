@@ -24,6 +24,14 @@ MINE = {"memories": ("ana", ["personal"], []), "work": ("a.miller", ["ui", "ops"
 COMMANDS = {"learn": whichteam.SAVE, "recall": whichteam.READ, "loop": whichteam.RUN}
 
 
+def bare(refused):
+    """The text of a refusal, with our programs without their folder."""
+    said = str(refused)
+    for name in say.PROGRAMS:
+        said = said.replace(say.program(name), name)
+    return said
+
+
 class WorldTestCase(HomeTestCase):
     """Repositories, teams, both programs, and sessions with a real process."""
 
@@ -131,9 +139,7 @@ class WorldTestCase(HomeTestCase):
         before = self.everything()
         with self.assertRaises(whichteam.Refused) as got:
             self.ask(line, **how)
-        said = str(got.exception)
-        for name in say.PROGRAMS:
-            said = said.replace(say.program(name), name)
+        said = bare(got.exception)
         self.assertEqual(self.everything(), before, "a refusal writes nothing")
         self.assertEqual(got.exception.code, 125)
         for text in want:

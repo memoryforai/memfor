@@ -9,8 +9,8 @@ Does NOT own: the record and alive() (core.startrecord); what holds without a re
 and which team counts in a plain terminal (core.config.whichteam); settings.json
 (core.config.mysettings); taking the lock (knowledge.index.indexlock); the sentences
 (core.saystart).
-Layer deps: core -> core only (config.mysettings, filelock, orgkeys, paths, saystart,
-startrecord, teamid).
+Layer deps: core -> core only (config.mysettings, filelock, orgkeys, paths, say,
+saystart, startrecord, teamid).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 A session is locked to one memory. A team is compared by its id, never by its name: a
@@ -37,6 +37,7 @@ import agentware_lib.core.config.mysettings as mysettings
 import agentware_lib.core.filelock as filelock
 import agentware_lib.core.orgkeys as orgkeys
 import agentware_lib.core.paths as paths
+import agentware_lib.core.say as say
 import agentware_lib.core.saystart as saystart
 import agentware_lib.core.startrecord as startrecord
 import agentware_lib.core.teamid as teamid
@@ -347,11 +348,10 @@ class _Question:
         wrong = {kind: word for kind, word in self.typed.items()
                  if not self.is_mine(kind, word)}
         if wrong:
-            ours = os.path.join(paths.REPO_ROOT, "scripts", "memfor")
             raise Refused(
                 "locked", lock=saystart.locked_to(self.label(), self.record["HARNESS"]),
                 asked=saystart.asked_for(wrong, self.alone), elsewhere={},
-                line=[ours] + [word for kind, value in self.typed.items()
+                line=[say.place("memfor")] + [word for kind, value in self.typed.items()
                                for word in ("--" + kind, value)])
 
     def is_mine(self, kind, word):

@@ -6,10 +6,12 @@ also made with awkward names, and a real shell reads each suggested line back.
 
 from tests._paths import REPO_ROOT
 
+import ntpath
 import os
 import re
 import subprocess
 import sys
+import types
 import unittest
 from unittest import mock
 
@@ -19,6 +21,7 @@ if SCRIPTS not in sys.path:
 
 import agentware_lib.core.say as say  # noqa: E402
 import agentware_lib.core.saystart as saystart  # noqa: E402
+import agentware_lib.core.startrecord as startrecord  # noqa: E402
 from agentware_lib.core.gitio import git_bash  # noqa: E402
 
 BASH = git_bash() if os.name == "nt" else "bash"
@@ -261,6 +264,25 @@ class RefusedTest(unittest.TestCase):
             got.append([os.fsdecode(w) for w in out.split(b"\0")[1:-1]])
         # `--team=` stood behind `recall`, so the new value stands there too.
         self.assertEqual(got, [[w[2]] + w[:2] + w[3:] for w in wanted])
+
+
+    def test_on_windows_every_line_can_be_typed(self):
+        """However we were called: Windows gives the whole path, with `\\`."""
+        here = types.SimpleNamespace(name="nt", path=ntpath, sep="\\", fsencode=os.fsencode)
+        root = "D:\\a\\memfor"
+        for ending, powershell in (("", False), (".cmd", True)):
+            with mock.patch.object(say, "os", here), mock.patch.object(saystart, "os", here), \
+                    mock.patch.object(say.paths, "REPO_ROOT", root), \
+                    mock.patch.object(say, "_powershell", lambda: powershell):
+                right = {"D:/a/memfor/scripts/" + p + ending for p in say.PROGRAMS}
+                for line in (("memfor",), (say.place("memfor"),), (say.place("agentware"), "x")):
+                    for name in saystart._REFUSED:
+                        said = saystart.refused(name, saystart.SAVE, line, **PARTS)
+                        self.assertLessEqual(set(re.findall(r"\S*scripts\S*", said)), right, name)
+                        self.assertNotIn("\\scripts", said, name)
+                # The line of a refusal that nobody has completed.
+                self.assertIn("D:/a/memfor/scripts/memfor%s --team ops\n" % ending, str(
+                    startrecord.Refused("ended", near={"--team": "ops"})))
 
 
 class RetypedTest(unittest.TestCase):

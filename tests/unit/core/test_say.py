@@ -8,6 +8,7 @@ on Windows in PowerShell. No sentence names a git command that destroys work.
 
 from tests._paths import REPO_ROOT
 
+import ast
 import base64
 import json
 import ntpath
@@ -235,6 +236,7 @@ class PowerShellTest(unittest.TestCase):
         with typed_into(True):  # as it was called just now
             self.assertEqual(say.suggest(["/a b/memfor.cmd", "x"], elsewhere=False),
                              "& '/a b/memfor.cmd' x")
+            self.assertEqual(say.suggest(["memfor", "x"], elsewhere=False), "memfor x")
 
     def test_which_shell_it_is(self):
         """PowerShell only on Windows, and only if it can start our programs there."""
@@ -256,6 +258,47 @@ class PowerShellTest(unittest.TestCase):
                 mock.patch.object(say.paths, "REPO_ROOT", "D:\\a\\memfor"):
             self.assertEqual(say.suggest(["memfor", "--team", "ops"]),
                              "D:/a/memfor/scripts/memfor --team ops")
+
+
+class OnePlaceTest(unittest.TestCase):
+
+    def test_no_other_module_builds_a_line(self):
+        """A line written as text, or a path to our program put together elsewhere,
+        would not run on every system, and only that system would show it.
+        """
+        found = []
+        for folder, _, names in os.walk(os.path.join(SCRIPTS, "agentware_lib")):
+            for name in sorted(names):
+                path = os.path.join(folder, name)
+                if name.endswith(".py") and not os.path.samefile(path, say.__file__):
+                    with open(path, encoding="utf-8") as f:
+                        found += ["%s:%d" % (name, n) for n in built_lines(f.read())]
+        self.assertEqual(found, [])
+
+    def test_such_a_place_is_found(self):
+        for text in ('x = "type:  memfor --team ops"', 'x = f"memfor setup {n}"',
+                     'x = "agentware kb-git push"',
+                     'x = os.path.join(paths.REPO_ROOT, "scripts", "memfor")',
+                     'x = REPO_ROOT + "/scripts/memfor"'):
+            self.assertEqual(built_lines("a = 1\n" + text), [2], text)
+        for text in ('"""Type memfor setup."""', 'x = say.place("memfor")',
+                     'x = ("memfor", "setup")', 'x = "memfor: nothing"'):
+            self.assertEqual(built_lines(text), [], text)
+
+
+def built_lines(source):
+    """The numbers of the lines of a module that build a line to type by themselves."""
+    tree = ast.parse(source)
+    texts = {id(n.value) for n in ast.walk(tree) if isinstance(n, ast.Expr)}
+    out = []
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in texts:
+            if re.search(r"\bmemfor (-|setup\b)|\bagentware kb-git\b|scripts/memfor\b", n.value):
+                out.append(n.lineno)
+        elif isinstance(n, ast.Call) and [a.value for a in n.args if isinstance(
+                a, ast.Constant)][-2:] == ["scripts", "memfor"]:
+            out.append(n.lineno)
+    return out
 
 
 class TypedTest(unittest.TestCase):

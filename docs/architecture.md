@@ -115,7 +115,7 @@ _237 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.pkgtrust` | `tests/unit/core/test_pkgtrust.py` | 6 |
 | `agentware_lib.core.projectcontext` | `tests/unit/core/test_projectcontext.py` | 7 |
 | `agentware_lib.core.routing` | `tests/unit/core/test_routing.py` | 25 |
-| `agentware_lib.core.say` | `tests/unit/core/test_say.py` | 8 |
+| `agentware_lib.core.say` | `tests/unit/core/test_say.py` | 10 |
 | `agentware_lib.core.saystart` | `tests/unit/core/test_saystart.py` | 3 |
 | `agentware_lib.core.startrecord` | `tests/unit/core/test_startrecord.py` | 2 |
 | `agentware_lib.core.teamid` | `tests/unit/core/test_teamid.py` | 5 |

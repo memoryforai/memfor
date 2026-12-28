@@ -9,7 +9,7 @@ same team, or the same refusal.
 from tests._paths import CAN_SYMLINK
 from tests.unit.core import _whichteam_cases as cases
 from tests.unit.core._session_support import Session
-from tests.unit.core._whichteam_support import WorldTestCase, startrecord, whichteam
+from tests.unit.core._whichteam_support import WorldTestCase, bare, startrecord, whichteam
 
 import json
 import os
@@ -180,7 +180,7 @@ class CasesTest(StartTestCase):
                 before = self.everything()
                 with self.assertRaises(startrecord.Refused) as got:
                     self.whole(line, env, place)
-                said = str(got.exception)
+                said = bare(got.exception)
                 self.assertEqual(got.exception.code, 125)
                 self.assertEqual(self.everything(), before, "a refusal writes nothing")
                 for text in want + ["Nothing was "]:
