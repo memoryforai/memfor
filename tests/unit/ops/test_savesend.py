@@ -56,6 +56,28 @@ class SendTest(SendTestCase):
         self.assertSent(self.saves("ops", OPS_LIST), OPS_LIST)
         self.assertEqual(self.read(OPS_LIST), lines("mine", "his"))
 
+    def test_the_line_ends_of_git_for_windows(self):
+        """core.autocrlf is on here: the folder has other line ends than the server, and
+        no line counts as changed because of them.
+        """
+        self.git("config", "core.autocrlf", "true")
+        for name in (OPS_LIST, UI_LIST):
+            os.unlink(self.path(name))
+        self.git("checkout", "--", ".")
+        self.assertIn(b"\r\n", self.read(OPS_LIST))
+        self.he({UI_LIST: lines("his")})
+        self.put(OPS_LIST, lines("mine").replace(b"\n", b"\r\n"))
+        self.assertSent(self.saves("ops", OPS_LIST))
+        self.he({OPS_LIST: lines("mine", "his")})
+        self.put(OPS_LIST, lines("mine 2").replace(b"\n", b"\r\n"))
+        self.assertSent(self.saves("ops", OPS_LIST))
+        self.assertEqual(self.there(OPS_LIST), lines("mine 2", "his"))
+        self.assertEqual(self.there(UI_LIST), lines("his"))
+        for name in (OPS_LIST, UI_LIST):
+            self.assertEqual(self.read(name),
+                             self.there(name).replace(b"\n", b"\r\n"), name)
+        self.assertEqual(self.kept("list.md"), [])
+
     def test_the_same_line_twice(self):
         self.he({OPS_LIST: lines("his")})
         self.put(OPS_LIST, lines("mine"))
