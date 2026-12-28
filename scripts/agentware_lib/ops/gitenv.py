@@ -7,7 +7,8 @@ that git may answer with "no" (asked); the places of a clone and whose hooks run
 for a commit (Clone); too_old() and can_reach(address).
 Does NOT own: saving, merging, sending or repairing; the locks themselves; the
 git calls on the engine's own folder and on code (agentware_lib.core.gitio).
-Layer deps: ops -> core only (say, for addresses without a password).
+Layer deps: ops -> core only (say, for addresses without a password; filelock, for
+a folder that is busy on Windows).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 Why an environment of its own: a project that sets XDG_CONFIG_HOME, GIT_DIR or a
@@ -25,6 +26,7 @@ import sys
 import tempfile
 import time
 
+import agentware_lib.core.filelock as filelock
 import agentware_lib.core.say as say
 
 #: Handed on from the calling shell, by name. Everything else stays behind.
@@ -39,11 +41,14 @@ FIXED = {"LC_ALL": "C", "GIT_TERMINAL_PROMPT": "0"}
 
 #: In front of every call. No program of git's own lives on after the call, a git
 #: that asks its file watcher can wait for ever, and a pushed link becomes a text.
+#: The password helper of Git for Windows opens a window and waits for the person;
+#: credential.interactive forbids that, and what it has stored it still hands out.
 #: The last two force a commit to the drive: by default git does not ("risks
 #: losing recent work"), and on macOS the first of them alone changes nothing.
 ALWAYS = tuple(word for setting in (
     "gc.auto=0", "maintenance.auto=false", "core.fsmonitor=false",
     "core.symlinks=false", "submodule.recurse=false", "log.showSignature=false",
+    "credential.interactive=false",
     "core.fsync=added,loose-object,reference", "core.fsyncMethod=fsync",
 ) for word in ("-c", setting))
 
@@ -91,14 +96,15 @@ def find_git(env=None):
 
     Only in folders with a full path. Windows would else look into the folder
     that happens to be open first, and a project could bring a git of its own.
+    There it has to be git.exe: a git.cmd is read by cmd, which would run a part
+    of a branch name like `a&b` as a command.
     """
     env = environment() if env is None else env
-    names = ("git.exe", "git.cmd", "git.bat") if os.name == "nt" else ("git",)
+    name = "git.exe" if os.name == "nt" else "git"
     for folder in env.get("PATH", os.defpath).split(os.pathsep):
-        for name in names if os.path.isabs(folder) else ():
-            path = os.path.join(folder, name)
-            if os.path.isfile(path) and os.access(path, os.X_OK):
-                return path
+        path = os.path.join(folder, name)
+        if os.path.isabs(folder) and os.path.isfile(path) and os.access(path, os.X_OK):
+            return path
     return None
 
 
@@ -317,14 +323,21 @@ def can_reach(address, limit=30):
     end = time.monotonic() + 6 * limit
 
     def attempt(env):
-        with tempfile.TemporaryDirectory() as empty:  # no settings of a project
+        empty = tempfile.mkdtemp()  # no settings of a project
+        try:
             return git(empty, "ls-remote", "--", address, ok=False, limit=limit,
                        env=env)
+        finally:  # Windows: a program that is just ending still stands in it
+            try:
+                filelock.retry_busy(os.rmdir, empty)
+            except OSError:
+                pass
 
     first = attempt(ours)
     if first.returncode == 0:
         return Reach(True, None, True, [])
-    more = {k: v for k, v in os.environ.items() if k not in ours}
+    known = {k.upper() for k in ours} if os.name == "nt" else ours
+    more = {k: v for k, v in os.environ.items() if k not in known}
 
     def works(some):
         if time.monotonic() > end:

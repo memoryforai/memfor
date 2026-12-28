@@ -216,7 +216,7 @@ class AnswerTest(GitCase):
 
     def sleeper(self, pid):
         """A hook that says which process it is and then takes very long."""
-        number = "cat /proc/$$/winpid" if WINDOWS else "echo $$"
+        number = "read n < /proc/self/winpid; echo $n" if WINDOWS else "echo $$"
         return "%s > '%s.new'\nmv '%s.new' '%s'\nwhile :; do sleep 0.2; done\n" % (
             (number,) + (self.slashes(pid),) * 3)
 
@@ -230,8 +230,8 @@ class AnswerTest(GitCase):
         pid = os.path.join(self.tmp, "pid")
         self.hook(self.clone.common + "/hooks", "pre-commit",
                   "( %s ) &\nwhile [ ! -e '%s' ]; do sleep 0.1; done\n"
-                  % (self.sleeper(pid).replace("$$", "$(sh -c 'echo $PPID')")
-                     if not WINDOWS else self.sleeper(pid), self.slashes(pid)))
+                  % (self.sleeper(pid).replace("$$", "$(sh -c 'echo $PPID')"),
+                     self.slashes(pid)))
         self.assertEqual(self.commit().returncode, 0)
         left = self.number(pid)
         self.assertTrue(alive(left), "what a hook starts on purpose may go on")
@@ -412,24 +412,32 @@ class PlacesTest(GitCase):
 
 class TooOldTest(GitCase):
 
-    def fake(self, version):
-        """The environment of a person whose git says that it is this version."""
-        folder = self.folder("git-" + version.replace(" ", "-"))
-        if WINDOWS:
-            self.write(os.path.join(folder, "git.cmd"),
-                       "@echo git version %s\r\n" % version)
-        else:
-            self.write(os.path.join(folder, "git"),
-                       "#!/bin/sh\necho git version '%s'\n" % version, 0o755)
-        return dict(gitenv.environment(), PATH=folder)
+    def said(self, version):
+        """too_old() for a person whose git says that it is this version."""
+        if WINDOWS:  # only a git.exe counts there, and a script is none
+            answer = subprocess.CompletedProcess(
+                (), 0, b"git version %s\r\n" % version.encode(), b"")
+            with mock.patch.object(gitenv, "git", return_value=answer):
+                return gitenv.too_old()
+        folder = self.folder("git-" + version)
+        self.write(os.path.join(folder, "git"),
+                   "#!/bin/sh\necho git version '%s'\n" % version, 0o755)
+        return gitenv.too_old(dict(gitenv.environment(), PATH=folder))
+
+    def test_a_script_is_no_git_on_windows(self):
+        """cmd would read the words again: a branch `a&b` would start b."""
+        folder = self.folder("scripts")
+        for name in ("git.cmd", "git.bat"):
+            self.write(os.path.join(folder, name), "@echo git version 2.50.0\r\n", 0o755)
+        self.assertIsNone(gitenv.find_git({"PATH": folder}))
 
     def test_a_git_that_cannot_take_the_names_is_named(self):
-        self.assertEqual(gitenv.too_old(self.fake("2.24.4")), "this git is too old "
+        self.assertEqual(self.said("2.24.4"), "this git is too old "
                          "(2.24.4): memfor needs 2.25 or later")
-        self.assertIn("1.9.5", gitenv.too_old(self.fake("1.9.5.msysgit.1")))
+        self.assertIn("1.9.5", self.said("1.9.5.msysgit.1"))
         for version in ("2.25.0", "2.50.1 (Apple Git-155)", "3.0.0",
                         "2.43.0.windows.1"):
-            self.assertIsNone(gitenv.too_old(self.fake(version)), version)
+            self.assertIsNone(self.said(version), version)
         self.assertIsNone(gitenv.too_old(), "the one that runs these tests")
 
 
@@ -490,11 +498,18 @@ class CanReachTest(GitCase):
                          (False, True, ["STORE_KEY", "STORE_PLACE"]))
         self.assertNotIn("secret", repr(found))
 
+    def test_a_store_is_told_not_to_ask_the_person(self):
+        """Else the one of Git for Windows opens a window, and the save waits."""
+        self.helper("test \\\"$(git config --type=bool credential.interactive)\\\" = false")
+        self.assertEqual(gitenv.can_reach(self.address), (True, None, True, []))
+
     def test_a_login_that_works_nowhere(self):
         found = gitenv.can_reach(self.address)
         self.assertEqual((found.ok, found.works_in_terminal, found.names),
                          (False, False, []))
-        self.assertIn("could not read Username", found.reason)
+        # The second is what a git says that knows credential.interactive.
+        self.assertRegex(found.reason, "could not read Username|"
+                                       "unable to get password from user")
 
     def test_no_time_left_to_find_the_variable(self):
         self.helper("test -n \\\"$STORE_KEY\\\"")

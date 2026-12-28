@@ -112,7 +112,7 @@ class SavedTest(unittest.TestCase):
         several = {"news, other team", "news, no team", "shared"}
         for name, said in every_sentence(path="notes", shared="s").items():
             if name not in several:
-                said = said.replace("agentware team register", "").replace(".team-id", "")
+                said = re.sub(r"agentware'? team register|\.team-id", "", said)
                 self.assertNotRegex(said, r"\bteams?\b", name)
 
 
@@ -120,7 +120,8 @@ class SuggestTest(unittest.TestCase):
 
     def words(self, line):
         """What a real shell makes of the line."""
-        out = subprocess.run([BASH, "-c", "printf '%s\\0' " + line],
+        # Through its input, like typed: Windows changes the words of a command.
+        out = subprocess.run([BASH], input=os.fsencode("printf '%s\\0' " + line + "\n"),
                              stdout=subprocess.PIPE, check=True).stdout
         return [os.fsdecode(w) for w in out.split(b"\0")[:-1]]
 

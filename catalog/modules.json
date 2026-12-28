@@ -4780,6 +4780,7 @@
         "agentware_lib.features.skillsync",
         "agentware_lib.knowledge.index.indexlock",
         "agentware_lib.knowledge.index.indexread",
+        "agentware_lib.ops.gitenv",
         "agentware_lib.ops.planauthor.planedit",
         "agentware_lib.ops.planauthor.planstate",
         "agentware_lib.ops.preferqueue",
@@ -8926,6 +8927,7 @@
       "depended_on_by": [],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
+        "agentware_lib.core.filelock",
         "agentware_lib.core.say"
       ],
       "layer": "ops",
