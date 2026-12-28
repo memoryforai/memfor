@@ -110,6 +110,7 @@ START_MODULES = (
     ("tests.unit.ops.test_asideword", SYSTEMS, ""),
     ("tests.unit.ops.test_branchword", SYSTEMS, ""),
     ("tests.unit.ops.test_closedplaces", SYSTEMS, ""),
+    ("tests.unit.ops.test_codexopts", SYSTEMS, ""),
     ("tests.unit.ops.test_fetchedlook", SYSTEMS, ""),
     ("tests.unit.ops.test_gitenv", SYSTEMS, ""),
     ("tests.unit.ops.test_gitlogin", SYSTEMS, ""),

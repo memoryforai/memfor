@@ -88,6 +88,13 @@ START_ROWS = (
      LOCAL, 22, "tests.unit.ops.test_harnessopts",
      "let `--settings` through: only the last one counts, and Claude Code opens "
      "without a lock"),
+    ("kb:codex-shows-only-one-memory", "kb_integrity",
+     "The permission profile for Codex (`ops.codexopts`): what is open is named, never "
+     "what is closed, so that a rule still lets `agentware learn` out; the engine and "
+     "the notes can only be read, a leading chat writes nothing",
+     LOCAL, 22, "tests.unit.ops.test_codexopts",
+     "build on `:workspace` with another memory there: the whole drive is open for "
+     "reading"),
 )
 
 START_PROBES = {
@@ -162,5 +169,11 @@ START_PROBES = {
         "path": "scripts/agentware_lib/ops/harnessopts.py",
         "find": "        if name in _CLAUDE_NEVER:",
         "replace": "        if False:"
+    },
+    "kb:codex-shows-only-one-memory": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/codexopts.py",
+        "find": "        profile = {}\n",
+        "replace": "        profile = {\"extends\": \":workspace\"}\n"
     }
 }

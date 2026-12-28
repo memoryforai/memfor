@@ -71,7 +71,7 @@ class FakeModel:
         return sorted({name for r in self.requests for name in _tools(r)})
 
     def next_step(self, request):
-        """(tool, input, is its input a text) or None for "ok"."""
+        """(tool, input, the group of the tool or "") or None for "ok"."""
         offered = _tools(request)
         done = len(_results(request))
         steps = self.helper if _of_helper(request) else self.steps
@@ -85,17 +85,17 @@ class FakeModel:
                 given["yield_time_ms"] = _WAIT_MS
         if tool not in offered:
             self.no_tool.append(tool)
-        return tool, given
+        return tool, given, offered.get(tool, "")
 
 
-def _tools(request):
-    """{name: True for a freeform tool}, also of the groups that Codex makes."""
+def _tools(request, group=""):
+    """{name: the group in which Codex has put the tool, or ""}."""
     found = {}
     for tool in request.get("tools") or []:
         if tool.get("type") == "namespace":
-            found.update(_tools(tool))
+            found.update(_tools(tool, tool["name"]))
         elif tool.get("name"):
-            found[tool["name"]] = tool.get("type") == "custom"
+            found[tool["name"]] = group
     return found
 
 
@@ -200,6 +200,8 @@ def _codex_events(request, step, number):
         item = {"type": "function_call", "id": "fc_%d" % number,
                 "call_id": "call_%d" % number, "name": step[0],
                 "arguments": json.dumps(step[1])}
+        if step[2]:
+            item["namespace"] = step[2]
     usage = {"input_tokens": 1, "input_tokens_details": None, "output_tokens": 1,
              "output_tokens_details": None, "total_tokens": 2}
     return (("response.created", {"response": {"id": "resp_%d" % number}}),

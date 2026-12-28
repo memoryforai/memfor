@@ -4,10 +4,10 @@ Owns: options(), the arguments, variables and files with which a start opens its
 the settings file of Claude Code beside the start record; the words of the person that no
 harness gets; SAVING_WORDS, the one list of commands that may write a note from inside a
 sandbox.
-Does NOT own: which places are closed (ops.closedplaces); the start itself, the program and
+Does NOT own: the arguments of Codex (ops.codexopts); which places are closed (ops.closedplaces); the start itself, the program and
 the variables of the calling shell that are dropped (ops.startcmd).
 Layer deps: ops -> core (config.mysettings, mayuse, orgkeys, saystart, startrecord,
-wholefile) and ops.closedplaces.
+wholefile), ops.closedplaces and ops.codexopts.
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 Nothing here changes a file of the person. All that memfor wants stands in the options of
@@ -30,6 +30,7 @@ import agentware_lib.core.saystart as saystart
 import agentware_lib.core.startrecord as startrecord
 import agentware_lib.core.wholefile as wholefile
 import agentware_lib.ops.closedplaces as closedplaces
+import agentware_lib.ops.codexopts as codexopts
 
 #: argv: every argument for the harness, without the program. environ: {name: text}, or
 #: None for a name that has to go. files: what was written. says: lines for the person.
@@ -65,9 +66,9 @@ def options(record, project, role, words=()):
     except mysettings.Unusable as exc:
         raise startrecord.Refused(mysettings.situation(exc, None), **exc.parts) from None
     others = mayuse.others(record, settings)
-    environ = dict(startrecord.handover(record), AGENTWARE_INVOKED_FROM=project or None)
+    environ = _handed(record, project)
     try:
-        make = {"claude": _claude}[record["HARNESS"]]
+        make = {"claude": _claude, "codex": _codex}[record["HARNESS"]]
         argv, files, says = make(record, project, role, list(words),
                                  settings if others else None)
     except startrecord.Refused as refused:
@@ -76,6 +77,10 @@ def options(record, project, role, words=()):
         refused.parts.setdefault("alone", not others)
         raise
     return Options(argv, environ, files, says)
+
+
+def _handed(record, project):
+    return dict(startrecord.handover(record), AGENTWARE_INVOKED_FROM=project or None)
 
 
 # --- Claude Code -------------------------------------------------------------------
@@ -94,6 +99,12 @@ def _claude(record, project, role, words, settings):
     wholefile.write_whole(path, json.dumps(
         _claude_settings(record, project, settings), indent=1) + "\n", 0o600)
     return ["--settings", path, "--agent", PERSONAS[role]] + words, [path], []
+
+
+def _codex(record, project, role, words, settings):
+    argv, says = codexopts.argv(record, project, role, words, settings, PERSONAS[role],
+                                _handed(record, project))
+    return argv, [], says
 
 
 def _claude_settings(record, project, settings):

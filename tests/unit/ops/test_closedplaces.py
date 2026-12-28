@@ -5,6 +5,7 @@ from tests.unit.ops._start_support import StartTestCase
 import os
 import subprocess
 import unittest
+from unittest import mock
 
 import agentware_lib.core.startrecord as startrecord
 import agentware_lib.ops.closedplaces as closedplaces
@@ -96,6 +97,37 @@ class ClosedTest(StartTestCase):
         self.assertIn(os.path.join(self.tmp, "main", ".git"), self.closed())
         os.remove(main + "/commondir")
         self.assertIn(main, self.closed())
+
+
+class RestTest(StartTestCase):
+
+    def test_all_but_two_places(self):
+        self.more_memories()
+        self.write(self.tmp + "/a.txt", "x")
+        self.link(self.shop, self.tmp + "/to-shop")
+        self.link(self.ui, self.tmp + "/to-ui")
+        self.link(self.tmp, self.shop + "/up")
+        self.link(self.tmp, self.tmp + "/round")
+        rest = closedplaces.all_but([self.ui, self.flat + "/none"])
+        near = sorted(os.path.relpath(p, self.tmp) for p in rest
+                      if closedplaces.below(p, self.tmp))
+        self.assertEqual(near, sorted(
+            ["a.txt", "ana", "engine", "home", "shop", "to-shop",
+             os.path.join("old-notes", ".initialized"), os.path.join("work", "README.md"),
+             os.path.join("work", "shared"), os.path.join("work", "teams", "ops"),
+             os.path.join("work", "teams", "registry.json"),
+             os.path.join("work", "teams", "web")]))
+        for path in rest:
+            self.assertFalse(closedplaces.below(self.ui, os.path.realpath(path)), path)
+        with mock.patch.object(closedplaces.tempfile, "gettempdir", lambda: self.tmp):
+            rest = closedplaces.all_but([self.ui])
+        self.assertNotIn(self.shop, rest)       # may be gone in the next moment
+        self.assertIn(self.ops, rest)
+        if os.name != "nt":
+            self.assertNotIn("/proc", rest)
+            self.assertTrue([p for p in rest if p.startswith("/etc")])
+
+    link = staticmethod(ClosedTest.link)
 
 
 class SkillTest(StartTestCase):

@@ -383,6 +383,11 @@ def start_line(project, harness, team=None, why=None, **parts):
     return said + "."
 
 
+#: Said once for each project, because Codex may change nothing in such a folder.
+NO_GIT = ("memfor: Codex cannot change files here because this folder has no git.\n"
+          "      To allow it:  git init")
+
+
 def notes_line(team=None):
     """M2, said by our hook only: so the hook runs, and the notes go there."""
     return "memfor: notes go to %s." % (say.shown(team) if team else "your memory")
@@ -405,6 +410,7 @@ _EXPORTS = [
     "SAVE",
     "ASK",
     "REASONS",
+    "NO_GIT",
     "retyped",
     "asked_for",
     "locked_to",
