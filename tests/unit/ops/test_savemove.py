@@ -345,6 +345,13 @@ class WritersTest(MoveTestCase):
             for team in ("ops", "ui"):
                 indexlock.wait_for_turn(self.path("teams/" + team))
 
+    def test_two_names_for_one_folder_are_one_lock(self):
+        """`ops` and `Ops` on a Mac: the move must not wait for itself."""
+        self.news()
+        ops = self.path("teams/ops")
+        with mock.patch.object(savemove, "_folders", return_value=[ops, ops + "/."]):
+            self.assertIsNone(self.move())
+
     def test_the_lock_makes_no_folder(self):
         self.news({"teams/new/.team-id": b"id-n\n", "teams/new/n.md": b"n\n"})
         self.assertIsNone(self.move())

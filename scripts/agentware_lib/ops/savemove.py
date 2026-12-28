@@ -89,8 +89,14 @@ def _writers_wait(clone, files):
     """Nobody writes into these folders meanwhile. filelock.NoLock if one of them is
     busy for longer than a writer waits. A folder that is not here needs no lock.
     """
+    held = set()
     with contextlib.ExitStack() as locks:
         for folder in _folders(clone, files):
+            with contextlib.suppress(OSError):
+                here = os.stat(folder)
+                if (here.st_dev, here.st_ino) in held:
+                    continue  # `Ops` and `ops`, on a disk where both are one folder
+                held.add((here.st_dev, here.st_ino))
             locks.enter_context(indexlock.lock_if_there(folder))
         yield
 

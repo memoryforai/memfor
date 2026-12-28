@@ -7,6 +7,7 @@ made in the test's own folder, and the shelf is the real one.
 import contextlib
 import os
 import shutil
+import stat
 import tempfile
 import unittest
 
@@ -34,6 +35,7 @@ class MergeTestCase(ShelfTestCase):
 
     def setUp(self):
         GitTestCase.setUp(self)
+        self.person("[core]\n\tautocrlf = false\n")
         self.shelf = []
         if MergeTestCase._made is None:
             made = tempfile.TemporaryDirectory(prefix="aw-merge-",
@@ -47,9 +49,15 @@ class MergeTestCase(ShelfTestCase):
             MergeTestCase._made = (made.name, self.base)
             shutil.copytree(self.repo, os.path.join(made.name, "clone"))
         folder, self.base = MergeTestCase._made
-        shutil.rmtree(self.clone.own)
+        shutil.rmtree(self.clone.own, onexc=self._although_read_only)
         shutil.copytree(os.path.join(folder, "clone"), self.repo, dirs_exist_ok=True)
         self.clone = gitenv.Clone(self.repo)  # now it has teams
+
+    @staticmethod
+    def _although_read_only(remove, path, _exc):
+        """Windows deletes no file that git has protected against writing."""
+        os.chmod(path, stat.S_IWRITE)
+        remove(path)
 
     @staticmethod
     def _forget(made):
