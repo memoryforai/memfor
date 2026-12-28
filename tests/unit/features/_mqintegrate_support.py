@@ -8,10 +8,10 @@ the 600-line corpus cap; the seam is the one the module itself has — the QUEUE
 gate runner, the emitter and the parent loop) and the SINGLE LANE
 (`test_mqintegrate_lane`: the ordered pipeline one lane runs through).
 
-`SeamRestoringTest` lives here rather than in either part on purpose: it names
-every module-level seam this suite injects into, and a second copy is exactly
-the duplication that would let one part forget a seam the other restores — and
-a forgotten seam does not fail its own file, it silently changes a later one.
+`SeamRestoringTest` lives here rather than in either part on purpose: both inject
+into module-level seams, and a seam that is not put back does not fail its own
+file, it silently changes a later one. So `patch` restores what it replaces; there
+is no list of seams that could miss one.
 """
 
 from tests._paths import TESTS_DIR
@@ -82,37 +82,11 @@ def _opts(**kw):
 
 
 class SeamRestoringTest(unittest.TestCase):
-    """Restores every module-level seam this file injects into. The seams are
-    re-read from the module on each call inside the product, so a leaked patch
-    would silently change a LATER file's result rather than this one's."""
-
-    def setUp(self):
-        self._saved = [
-            (mqi, "_mq_integrate_package", mqi._mq_integrate_package),
-            (mqi, "_mq_integrate_kb", mqi._mq_integrate_kb),
-            (mqi, "_mq_run_gates", mqi._mq_run_gates),
-            (mqi, "_mq_process_lane", mqi._mq_process_lane),
-            # The two MODULE-alias seams the lane processor reaches its side
-            # effects through. They leak across files if not restored, and a
-            # leaked `staging` spy is silent: the next file's commit simply
-            # stops happening.
-            (mqi, "staging", mqi.staging),
-            (mqi, "_git", mqi._git),
-            (fanout, "_run_gate", fanout._run_gate),
-            (fanout, "_lane_outcome", fanout._lane_outcome),
-            (fanout, "save_lanes", fanout.save_lanes),
-            (fanout, "load_lanes", fanout.load_lanes),
-            (fanout, "_resolve_repo_arg", fanout._resolve_repo_arg),
-            (kbgit, "git_is_work_tree", kbgit.git_is_work_tree),
-            (kbgit, "git_is_clean", kbgit.git_is_clean),
-            (mqbranch, "_ensure_integration_branch",
-             mqbranch._ensure_integration_branch),
-            (mqbranch, "_lanes_common_repo", mqbranch._lanes_common_repo),
-        ]
-        for mod, name, val in self._saved:
-            self.addCleanup(setattr, mod, name, val)
+    """`patch` puts back whatever it replaced. The seams are re-read from the module
+    on each call inside the product, so a leaked patch would silently change a LATER
+    file's result rather than this one's: a leaked `_index_lock` once let every
+    later writer of the same process go on without a lock."""
 
     def patch(self, mod, name, value):
+        self.addCleanup(setattr, mod, name, getattr(mod, name))
         setattr(mod, name, value)
-
-
