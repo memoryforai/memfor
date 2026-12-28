@@ -204,21 +204,21 @@ class Steps:
         put(os.path.join(memory, "n.md"), "NOTE-M\n")
         away = os.path.join(self.root, "away")
         put(os.path.join(away, "inner", "kept.md"), "outside\n")
-        text = lambda: {p: wall.split(wall.read(p)) for p in
-                        [away] + list(wall.walk(away))}
-        # The control of the way back: the same line in a folder without lines.
-        plain = os.path.join(self.root, "plain")
+        text = lambda place=away: {p: wall.split(wall.read(p)) for p in
+                                   [place] + list(wall.walk(place))}
+        # What the way back does by itself: the same line, a folder without lines.
+        plain, other = (os.path.join(self.root, n) for n in ("plain", "away-2"))
         put(os.path.join(plain, "n.md"), "a note\n")
-        run(["cmd", "/c", "mklink", "/J", os.path.join(plain, "junction"), away],
+        put(os.path.join(other, "inner", "kept.md"), "outside\n")
+        run(["cmd", "/c", "mklink", "/J", os.path.join(plain, "junction"), other],
             self.root)
-        before, bad = text(), []
+        untouched = text(other)
         run(["icacls", plain, "/reset", "/T", "/C", "/L", "/Q"], self.root)
+        alone = "icacls in a folder without our lines %s behind a junction" % (
+            "changes nothing" if text(other) == untouched else "changes permissions")
+        before, bad = text(), []
         changed = lambda: str([(os.path.relpath(p, self.root), before[p], now)
                                for p, now in text().items() if before[p] != now][:2])
-        control = "icacls without any line of ours: " + (
-            "changed " + changed() if text() != before else "changed nothing")
-        run(["icacls", away, "/reset", "/T", "/C", "/L", "/Q"], self.root)
-        before = text()
         code, said = run(["cmd", "/c", "mklink", "/J",
                           os.path.join(memory, "junction"), away], self.root)
         if code:
@@ -258,7 +258,7 @@ class Steps:
         if text() != before:
             bad.append("the icacls line changed permissions behind a junction: "
                        + changed())
-        return {"bad": bad, "seen": notes + [control]}
+        return {"bad": bad, "seen": notes + [alone]}
 
     # ---- V6 to V9: only written down --------------------------------------------
 

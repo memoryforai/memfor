@@ -209,7 +209,8 @@ class LinesTest(unittest.TestCase):
         three = wall.three(self.KEY, True)
         self.assertTrue(wall.is_right(three + self.OLD, self.KEY))
         self.assertTrue(wall.is_right(["D;;FA;;;BG"] + three, self.KEY))
-        handed = [x.replace("OICI;", "ID;") for x in three]
+        handed = [x.replace("OICI;", "ID;").replace(
+            wall.EVERYTHING_OF_OURS, wall.EVERYTHING) for x in three]
         self.assertTrue(wall.is_right(handed + self.OLD, self.KEY))
         for lines in (self.OLD, self.OLD + three, three[:2] + self.OLD,
                       [three[1], three[0], three[2]], [three[0], three[2], three[1]],
@@ -222,7 +223,9 @@ class LinesTest(unittest.TestCase):
         for old in (self.OLD, [owner] + self.OLD, self.OLD + [owner], []):
             for key in (self.KEY, self.OTHER):
                 self.assertEqual(wall.without_ours(wall.three(key, True) + old), old)
+                self.assertTrue(wall.has_ours(wall.three(key, True) + old))
             self.assertEqual(wall.without_ours(old), old)
+            self.assertFalse(wall.has_ours(old))
 
     def test_lines_the_mark_for_closed_from_above_is_read(self):
         self.assertEqual(wall.split("D:PAI(A;;FA;;;BA)(D;;FA;;;BG)"),

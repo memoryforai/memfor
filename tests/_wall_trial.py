@@ -32,7 +32,8 @@ CLOSED = OURS + "-0-1"
 READ_WRITE_DELETE, EVERYTHING = "0x1301bf", "FA"
 #: Everything, and one bit more that means nothing for files. Without it Windows
 #: makes ONE line out of ours and an equal owner line that was there before, and
-#: taking ours off then takes the person's own line away.
+#: taking ours off then takes the person's own line away. Where a line is handed
+#: down, Windows drops the bit again; there nothing has to be told apart.
 EVERYTHING_OF_OURS = "0x1f03ff"
 
 DACL, PROTECTED, UNPROTECTED = 4, 0x80000000, 0x20000000
@@ -132,12 +133,22 @@ def without_ours(lines):
             and fields(x)[2:] != (EVERYTHING_OF_OURS, "OW")]
 
 
+def has_ours(lines):
+    """Our third line never stands without the two that carry our numbers."""
+    return any(fields(x)[3].startswith(OURS + "-") for x in lines)
+
+
+def plain(line):
+    """A line without its marks for handing down and without the extra bit."""
+    kind, _down, rights, who = fields(line)
+    return kind, EVERYTHING if rights == EVERYTHING_OF_OURS else rights, who
+
+
 def is_right(lines, key):
     """Do the three lines of this place stand, in order, before every other line
     that allows something?"""
-    want = [fields(x)[0:1] + fields(x)[2:] for x in three(key, True)]
-    seen = [fields(x)[0:1] + fields(x)[2:] for x in lines if fields(x)[0] != "D"
-            or fields(x)[3] == CLOSED]
+    want = [plain(x) for x in three(key, True)]
+    seen = [plain(x) for x in lines if fields(x)[0] != "D" or fields(x)[3] == CLOSED]
     foreign = [x for x in lines if fields(x)[3].startswith(OURS + "-")
                and fields(x)[3] not in (key, CLOSED)]
     return seen[:3] == want and not foreign
@@ -206,7 +217,7 @@ def put_on(path, key, top=False):
 
 def take_off(path):
     protected, lines = split(read(path))
-    if len(without_ours(lines)) == len(lines):
+    if not has_ours(lines):
         return False
     write(path, protected, without_ours(own_lines(lines)))
     return True
@@ -265,7 +276,7 @@ def wrong(folder, on):
     bad = []
     for path in [folder] + list(walk(folder)):
         lines = split(read(path))[1]
-        if not (is_right(lines, key) if on else without_ours(lines) == lines):
+        if not (is_right(lines, key) if on else not has_ours(lines)):
             bad.append(path)
     return bad
 
