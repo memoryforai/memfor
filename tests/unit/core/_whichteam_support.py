@@ -16,6 +16,7 @@ import sys
 from unittest import mock
 
 import agentware_lib.core.config.whichteam as whichteam  # noqa: E402
+import agentware_lib.core.say as say  # noqa: E402
 import agentware_lib.core.startrecord as startrecord  # noqa: E402
 
 MINE = {"memories": ("ana", ["personal"], []), "work": ("a.miller", ["ui", "ops"], ["black"]),
@@ -124,11 +125,15 @@ class WorldTestCase(HomeTestCase):
         return "%s/%s %s" % (repository, team, choice.why)
 
     def refusal(self, line, *want, **how):
-        """The refusal, which has left every file as it was."""
+        """The refusal, which has left every file as it was. Our programs stand in it
+        without their folder, which has another spelling on each system.
+        """
         before = self.everything()
         with self.assertRaises(whichteam.Refused) as got:
             self.ask(line, **how)
         said = str(got.exception)
+        for name in say.PROGRAMS:
+            said = said.replace(say.program(name), name)
         self.assertEqual(self.everything(), before, "a refusal writes nothing")
         self.assertEqual(got.exception.code, 125)
         for text in want:

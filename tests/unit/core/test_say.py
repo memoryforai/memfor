@@ -2,15 +2,22 @@
 
 Every sentence of the table is made once with awkward names (a space, a quote, a
 dollar sign). A real shell then reads each suggested line back, and gets exactly
-the words that were meant. No sentence names a git command that destroys work.
+the words that were meant, and a printed line really starts our program: in bash, and
+on Windows in PowerShell. No sentence names a git command that destroys work.
 """
 
 from tests._paths import REPO_ROOT
 
+import base64
+import json
+import ntpath
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
+import types
 import unittest
 from unittest import mock
 
@@ -22,7 +29,7 @@ import agentware_lib.core.say as say  # noqa: E402
 from agentware_lib.core.gitio import git_bash  # noqa: E402
 
 BASH = git_bash() if os.name == "nt" else "bash"
-ENGINE = os.path.join(REPO_ROOT, "scripts", "agentware")
+ENGINE = os.path.join(REPO_ROOT, "scripts", "agentware").replace(os.sep, "/")
 
 #: One value for every part that a sentence can ask for.
 PARTS = {
@@ -72,7 +79,7 @@ class SavedTest(unittest.TestCase):
         said = say.saved("waiting", file="a.md", reason="no network").split("\n")
         self.assertEqual(said[0], "memfor: saved: a.md. Not sent yet: no network. "
                                   "The next save sends it.")
-        self.assertEqual(said[-1], "        %s kb-git push --as-one" % say.quote(ENGINE))
+        self.assertEqual(said[-1], "        %s kb-git push --as-one" % say.program("agentware"))
 
     def test_a_typed_push_wrote_no_file(self):
         said = say.saved("waiting", reason="no network")
@@ -147,7 +154,17 @@ class NoLockTest(unittest.TestCase):
         self.assertIn("/m\\nmemfor: sent", said)
 
 
+def typed_into(powershell):
+    """The lines of now are for this shell, whatever this computer has."""
+    return mock.patch.object(say, "_powershell", lambda: powershell)
+
+
 class SuggestTest(unittest.TestCase):
+
+    def setUp(self):
+        patch = typed_into(False)
+        patch.start()
+        self.addCleanup(patch.stop)
 
     def words(self, line):
         """What a real shell makes of the line."""
@@ -189,6 +206,123 @@ class SuggestTest(unittest.TestCase):
         self.assertEqual(self.words(say.suggest(["agentware", "x"])), [ENGINE, "x"])
         self.assertEqual(say.suggest(["agentware", "x"], elsewhere=False), "agentware x")
         self.assertEqual(say.suggest(["git", "x"]), "git x")
+
+
+class PowerShellTest(unittest.TestCase):
+
+    def test_the_words(self):
+        for word, want in (
+                ("ops", "ops"), ("client/ui", "client/ui"), ("--team", "--team"),
+                ("D:/a/b.cmd", "D:/a/b.cmd"), ("1234567", "1234567"), ("a b", "'a b'"),
+                ("", "''"), ("it's", "'it''s'"), ("\u2019 \u201a", "'\u2019\u2019 \u201a\u201a'"),
+                ("$HOME", "'$HOME'"), ("`x`", "'`x`'"), ("a,b", "'a,b'"), ("@x", "'@x'"),
+                ("C:\\x", "'C:\\x'"), ("-a.b", "'-a.b'"), ("-a:b", "'-a:b'"),
+                ("\u00fc", "'\u00fc'"), ("x\ny", "(''+'x'+[char]0x000a+'y')"),
+                ("\u200b", "(''+[char]0x200b)"),
+                ("\U000e0001", "(''+[char]0xdb40+[char]0xdc01)")):
+            with self.subTest(word=word), typed_into(True):
+                self.assertEqual(say.quote(word), want)
+
+    def test_our_program(self):
+        for root, plain, with_cmd in (
+                ("/x", "/x/scripts/memfor", "/x/scripts/memfor.cmd"),
+                ("/a b", "'/a b/scripts/memfor'", "& '/a b/scripts/memfor.cmd'")):
+            with mock.patch.object(say.paths, "REPO_ROOT", root):
+                for powershell, want in ((False, plain), (True, with_cmd)):
+                    with typed_into(powershell):
+                        self.assertEqual(say.program("memfor"), want)
+                        self.assertEqual(say.suggest(["memfor", "a b"]), want + " 'a b'")
+        with typed_into(True):  # as it was called just now
+            self.assertEqual(say.suggest(["/a b/memfor.cmd", "x"], elsewhere=False),
+                             "& '/a b/memfor.cmd' x")
+
+    def test_which_shell_it_is(self):
+        """PowerShell only on Windows, and only if it can start our programs there."""
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder)
+        os.mkdir(os.path.join(folder, "scripts"))
+        with mock.patch.object(say.paths, "REPO_ROOT", folder):
+            for system, cmd, want in (("nt", False, False), ("posix", False, False),
+                                      ("nt", True, True), ("posix", True, False)):
+                if cmd:
+                    open(os.path.join(folder, "scripts", "agentware.cmd"), "w").close()
+                here = types.SimpleNamespace(name=system, path=os.path, sep=os.sep)
+                with mock.patch.object(say, "os", here):
+                    self.assertEqual(say._powershell(), want, (system, cmd))
+
+    def test_a_windows_folder_is_written_with_slashes(self):
+        there = types.SimpleNamespace(name="nt", path=ntpath, sep="\\")
+        with mock.patch.object(say, "os", there), typed_into(False), \
+                mock.patch.object(say.paths, "REPO_ROOT", "D:\\a\\memfor"):
+            self.assertEqual(say.suggest(["memfor", "--team", "ops"]),
+                             "D:/a/memfor/scripts/memfor --team ops")
+
+
+class TypedTest(unittest.TestCase):
+    """A printed line is typed as it stands, and our program starts with its words."""
+
+    WORDS = ["--team", "client/ui", "learn", "a b", "it's", "$HOME", "a,b", "-x.y", "@z",
+             "--", "\u2019"]
+
+    def setUp(self):
+        self.tmp = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.show = self.write("show.py", "import json, sys\nprint(json.dumps(sys.argv[1:]))\n")
+
+    def write(self, name, text):
+        path = os.path.join(self.tmp, name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8", newline="") as f:
+            f.write(text)
+        os.chmod(path, 0o755)
+        return path.replace(os.sep, "/")
+
+    def engine(self, folder, cmd):
+        """A stand-in for our program that says with which words it was started."""
+        python = sys.executable.replace(os.sep, "/")
+        self.write(folder + "/scripts/agentware",
+                   "#!/bin/sh\nexec '%s' '%s' \"$@\"\n" % (python, self.show))
+        if cmd:
+            self.write(folder + "/scripts/agentware.cmd", '@"%s" "%s" %%*\r\n'
+                       % (sys.executable, self.show))
+        return mock.patch.object(say.paths, "REPO_ROOT", os.path.join(self.tmp, folder))
+
+    def bash(self, line):
+        return self.ran([BASH], os.fsencode(line + "\n"))
+
+    def powershell(self, line):
+        """Both of them, if there are two: 5.1, which is part of Windows, and 7."""
+        for name in ("powershell", "pwsh"):
+            if shutil.which(name):
+                said = self.ran([shutil.which(name), "-NoProfile", "-NonInteractive",
+                                 "-EncodedCommand", base64.b64encode(
+                                     line.encode("utf-16-le")).decode("ascii")], b"")
+                self.assertEqual(said, self.WORDS, (name, line))
+        return said
+
+    def ran(self, program, data):
+        done = subprocess.run(program, input=data, stdout=subprocess.PIPE,
+                              stderr=subprocess.PIPE, cwd=self.tmp)
+        self.assertTrue(done.stdout, done.stderr)
+        return json.loads(done.stdout.decode("ascii"))
+
+    def test_in_bash(self):
+        for folder in ("plain", "an engine's $HOME"):
+            with self.engine(folder, cmd=False):
+                self.assertEqual(self.bash(say.suggest(["agentware"] + self.WORDS)), self.WORDS)
+
+    def test_in_powershell(self):
+        """There is one on Windows only; elsewhere the line stays the one for bash."""
+        for folder in ("plain", "an engine's $HOME"):
+            with self.engine(folder, cmd=True):
+                line = say.suggest(["agentware"] + self.WORDS)
+                if os.name != "nt":
+                    self.assertEqual(self.bash(line), self.WORDS)
+                    continue
+                self.assertEqual(self.powershell(line), self.WORDS)
+                if folder == "plain":  # without a quote both shells read the same line
+                    words = ["--team", "client/ui", "kb-git", "push"]
+                    self.assertEqual(self.bash(say.suggest(["agentware"] + words)), words)
 
 
 class ShownTest(unittest.TestCase):

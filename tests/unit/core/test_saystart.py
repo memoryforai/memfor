@@ -22,7 +22,6 @@ import agentware_lib.core.saystart as saystart  # noqa: E402
 from agentware_lib.core.gitio import git_bash  # noqa: E402
 
 BASH = git_bash() if os.name == "nt" else "bash"
-ENGINE = os.path.join(REPO_ROOT, "scripts", "agentware")
 
 NEAR = {"--team": "it's $HOME", "--repo": None}
 #: One value for every part that a sentence can ask for.
@@ -59,7 +58,8 @@ class RefusedTest(unittest.TestCase):
     def said(self, situation, command="start", line=("memfor",), **parts):
         text = saystart.refused(situation, command, line, **parts)
         self.assertTrue(text.startswith("memfor: "), text)
-        return [one.strip() for one in text[8:].replace(ENGINE, "{engine}").split("\n")]
+        return [one.strip() for one in text[8:].replace(
+            say.program("agentware"), "{engine}").split("\n")]
 
     def test_a_team_that_is_not_there(self):
         self.assertEqual(
@@ -75,7 +75,6 @@ class RefusedTest(unittest.TestCase):
              "Made elsewhere:  {engine} kb-git pull", "Nothing was saved."])
 
     def test_the_other_sentences_of_the_design(self):
-        full = os.path.join(REPO_ROOT, "scripts", "memfor")
         for situation, parts, want in (
                 ("which team", {"n": 3, "each": [{"--team": t} for t in "abc"]},
                  ["you have 3 teams. Say which one:", "memfor --team a", "memfor --team b",
@@ -124,10 +123,10 @@ class RefusedTest(unittest.TestCase):
                       lock="personal, Claude Code", asked='team "ops"'),
             ["this session is locked to personal, Claude Code.",
              'You asked for team "ops". Open a new terminal and type this line there:',
-             say.quote(full) + " --team ops", "Nothing was started."])
+             say.program("memfor") + " --team ops", "Nothing was started."])
 
     def test_the_sentences_inside_a_session(self):
-        again = say.quote(os.path.join(REPO_ROOT, "scripts", "memfor")) + " --team ops"
+        again = say.program("memfor") + " --team ops"
         line, end = ("agentware", "learn", "x"), "Nothing was saved."
         for situation, parts, want in (
                 ("ended", {"near": {"--team": "ops"}},
@@ -253,8 +252,8 @@ class RefusedTest(unittest.TestCase):
         """The words of the person arrive as they were typed: a quote, a line break."""
         wanted = [["--team", "it's $HOME", "recall", "it's\n%PATH% \u00fc", "--", "--team", "x"],
                   ["--team", "ui", "recall", "it's\n%PATH% \u00fc", "--", "--team", "x"]]
-        lines = re.findall(r"(?m)^ +(\S*agentware .*)$",
-                           every_sentence()["which team"])
+        with mock.patch.object(say, "_powershell", lambda: False):  # test_say has both
+            lines = re.findall(r"(?m)^ +(\S*agentware .*)$", every_sentence()["which team"])
         got = []
         for line in lines:
             out = subprocess.run([BASH], input=os.fsencode("printf '%s\\0' " + line + "\n"),

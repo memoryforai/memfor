@@ -2,8 +2,8 @@
 
 Owns: the answers after a save (saved(), the table _SAVED) and the refusal of a
 writer that got no lock (no_lock(), the table _NO_LOCK); suggest(), the one
-function that builds a line for a person to type; and how a name or an address
-may be shown (shown, without_login).
+function that builds a line for a person to type, with quote() and program(), its
+words; and how a name or an address may be shown (shown, without_login).
 Does NOT own: which answer is true. The caller names it and hands over the parts.
 Layer deps: core -> core only (paths, for the full path of our own programs).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
@@ -13,6 +13,7 @@ changed command is changed once. A test runs every suggested line, and another
 one makes sure that no line names a git command that can destroy work.
 """
 
+import itertools
 import os
 import re
 import shlex
@@ -40,8 +41,60 @@ def without_login(address):
     return re.sub(r"(://[^/\s:@]*):[^/\s]*@", r"\1@", text)
 
 
+def _place(name):
+    """The full path of our own program. On Windows with `/`, which PowerShell and Git
+    Bash both understand without quotes; `\\` they do not.
+    """
+    return os.path.join(paths.REPO_ROOT, "scripts", name).replace(os.sep, "/")
+
+
+def _powershell():
+    """Is the line typed into PowerShell? On Windows people and both harnesses type
+    there, and it can start our programs through their `.cmd` files only. A copy of
+    memfor that has none is used from Git Bash.
+    """
+    return os.name == "nt" and os.path.isfile(_place("agentware") + ".cmd")
+
+
+def program(name):
+    """The beginning of a line that starts our program from any terminal."""
+    return _started(_place(name) + (".cmd" if _powershell() else ""))
+
+
+def _started(word):
+    """The first word of a line. PowerShell takes one in quotes for a text; `&` in
+    front says that it is to be started.
+    """
+    quoted = quote(word)
+    return "& " + quoted if _powershell() and quoted != word else quoted
+
+
+def _quote_powershell(word):
+    """In quotes PowerShell changes nothing. It takes five signs for a single quote, and
+    a doubled one stands for itself. What cannot be seen is written as its number.
+    """
+    if re.fullmatch(r"(?!-.*[.:])[A-Za-z0-9_./:=+-]+", word):
+        return word
+    parts = []
+    for seen, signs in itertools.groupby(word, str.isprintable):
+        text = "".join(signs)
+        if seen:
+            parts.append("'%s'" % re.sub("(['\u2018-\u201b])", r"\1\1", text))
+        else:
+            data = text.encode("utf-16-le", "surrogatepass")
+            parts += ["[char]0x%02x%02x" % (data[n + 1], data[n])
+                      for n in range(0, len(data), 2)]
+    if len(parts) < 2 and word.isprintable():
+        return "".join(parts) or "''"
+    return "(''+%s)" % "+".join(parts)
+
+
 def quote(word):
-    """One word for the shell (bash, zsh, Git Bash), a sign that cannot be seen too."""
+    """One word for the shell into which it is typed (bash and zsh, on Windows
+    PowerShell), a sign that cannot be seen too.
+    """
+    if _powershell():
+        return _quote_powershell(word)
     if word.isprintable():
         return shlex.quote(word)
     signs = {"\\": "\\\\", "'": "\\'"}
@@ -56,10 +109,9 @@ def suggest(words, elsewhere=True):
     The caller changes only the word that was wrong. `elsewhere`: it is typed in
     another terminal, so our own program stands there with its full path.
     """
-    words = [str(w) for w in words]
-    if elsewhere and words[0] in PROGRAMS:
-        words[0] = os.path.join(paths.REPO_ROOT, "scripts", words[0])
-    return " ".join(quote(w) for w in words)
+    first, *others = [str(w) for w in words]
+    ours = elsewhere and first in PROGRAMS
+    return " ".join([program(first) if ours else _started(first)] + [quote(w) for w in others])
 
 
 # --- after a save ------------------------------------------------------------
