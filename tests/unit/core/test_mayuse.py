@@ -6,11 +6,13 @@ computer as it was. This test program is the harness of its own session, unless 
 needs a real one that has ended or belongs to somebody else.
 """
 
-from tests._paths import CAN_SYMLINK
+from tests._paths import CAN_SYMLINK, link_folder
 from tests.unit.core._record_support import CHAT, ComputerTestCase
 
 import json
 import os
+import shutil
+import tempfile
 import time
 import unittest
 import uuid
@@ -355,12 +357,8 @@ class PlaceTest(SessionTestCase):
                 self.refused("other memory", "locked to ops", folder=place, writing=writing)
 
     def link(self, target, *names):
-        """A link, or where Windows allows none, what check 8 gets for one: the place."""
-        path = os.path.join(*names)
-        if CAN_SYMLINK:
-            os.symlink(target, path)
-            return path
-        return target
+        """A link to a folder, on every system."""
+        return link_folder(target, os.path.join(*names))
 
     def test_8a_a_link_out_of_the_memory(self):
         self.refused("other memory", folder=self.link(self.ui, self.ops, "x") + "/note.md")
@@ -371,7 +369,11 @@ class PlaceTest(SessionTestCase):
         kept = self.folder("away") + "/list.json"
         path = self.work + "/teams/registry.json"
         os.rename(path, kept)
-        self.refused("other memory", writing=False, folder=self.link(kept, path))
+        if CAN_SYMLINK:
+            os.symlink(kept, path)
+        else:  # whoever may make no link to a file cannot plant one
+            path = kept
+        self.refused("other memory", writing=False, folder=path)
 
     def test_8b_a_source_lies_anywhere_but_in_another_memory(self):
         self.team("home", "far", "id-far", mine=False)
@@ -418,12 +420,18 @@ class PlaceTest(SessionTestCase):
     def test_8b_links_and_dots(self):
         os.makedirs(self.shop + "/a/b")
         self.link(self.link(self.ui, self.shop, "one"), self.shop, "two")
-        for source in (self.link(self.ui + "/note.md", self.shop, "file"),
+        kinds = []
+        if CAN_SYMLINK:  # Windows allows these to some only, and junctions to all
+            links = os.path.realpath(tempfile.mkdtemp())  # beside this computer's files
+            self.addCleanup(shutil.rmtree, links)
+            up = os.path.join(os.path.relpath(self.tmp, links), "work", "teams", "ui")
+            for name, target in (("short", up), ("file", os.path.join(up, "note.md")),
+                                 ("gone", os.path.join(up, "gone.md"))):
+                os.symlink(target, os.path.join(links, name))
+                kinds.append(os.path.join(links, name))
+        for source in (*kinds, self.shop + "/one", self.shop + "/one/note.md",
                        self.link(self.tmp + "/work/teams", self.shop, "all") + "/ui",
-                       self.link("../work/teams/ui", self.shop, "short")
-                       if CAN_SYMLINK else self.ui,
-                       self.shop + ("/two/x" if CAN_SYMLINK else "/../work/teams/ui/x"),
-                       self.shop + "/a/b/../../../work/teams/ui/note.md",
+                       self.shop + "/two/x", self.shop + "/a/b/../../../work/teams/ui/note.md",
                        self.shop + "/../work/teams/ops/../ui",
                        self.ops + "/../ui/note.md", self.ui + "/", self.ui + "/.",
                        "//" + self.ui.lstrip("/") if os.name != "nt" else self.ui,
@@ -433,9 +441,13 @@ class PlaceTest(SessionTestCase):
         for source in (self.ui + "/../ops/note.md", self.shop + "/a/../b",
                        self.link(self.ops, self.shop, "mine") + "/a.md"):
             self.goes(writing=False, source=source)
-        if CAN_SYMLINK:  # `..` behind a link goes up from where the link leads
-            os.symlink(self.ui, self.shop + "/a/ui")
-            self.refused("other memory", writing=False, source=self.shop + "/a/ui/../x.md")
+        # `..` behind a link goes up from where the link leads. Not so on Windows: there
+        # the words are put together first, and the file that is opened is /shop/a/x.md.
+        behind = self.link(self.ui, self.shop, "a", "ui") + "/../x.md"
+        if os.name == "nt":
+            self.goes(writing=False, source=behind)
+        else:
+            self.refused("other memory", writing=False, source=behind)
 
     def test_8b_another_case_of_letters(self):
         """On a Mac and on Windows WORK is work. A system that tells them apart is made to

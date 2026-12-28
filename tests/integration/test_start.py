@@ -6,7 +6,7 @@ is meant" and "may this place be used" (`core.mayuse`), have to give one answer:
 same team, or the same refusal.
 """
 
-from tests._paths import CAN_SYMLINK
+from tests._paths import link_folder
 from tests.unit.core import _whichteam_cases as cases
 from tests.unit.core._session_support import Session
 from tests.unit.core._whichteam_support import WorldTestCase, bare, startrecord, whichteam
@@ -149,11 +149,7 @@ class CasesTest(StartTestCase):
             return os.path.join(teams, "ops", "learnings", "..", "..", "ui", "x.md")
         elif what == "link":
             place = os.path.join(teams, "ops", "learnings", "shortcut")
-            other = os.path.join(teams, "ui", "learnings")
-            if CAN_SYMLINK:
-                os.symlink(other, place)
-            else:  # Windows makes none here; then the place itself has to be refused
-                place = other
+            link_folder(os.path.join(teams, "ui", "learnings"), place)
             return os.path.join(place, "x.md")
         elif what in ("rename", "replaced"):
             os.rename(os.path.join(teams, "ops"), os.path.join(teams, "platform"))
