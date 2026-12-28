@@ -22,7 +22,7 @@ agentware_lib.knowledge.curation.curationrender (reached through the
 FEATURES.md renderer + handler -> agentware_lib.knowledge.curation.curationfeatures;
 the index CRUD/validate/rebuild core -> agentware_lib.knowledge.index; the
 learn/decide HANDLERS -> agentware_lib.features.curationcmd.
-Layer deps: knowledge -> core (config, dates, frontmatter) + knowledge (index) +
+Layer deps: knowledge -> core (config, dates, frontmatter, wholefile) + knowledge (index) +
 the SAME-PACKAGE sink sibling curationrender, all DOWNWARD. Never imports
 ops/retrieval/features or the entrypoint (no upward/forward edges); curationrender
 imports nothing from this package, so there is no cycle.
@@ -38,6 +38,7 @@ import sys
 import agentware_lib.core.config as config
 import agentware_lib.core.dates as dates
 import agentware_lib.core.frontmatter as frontmatter
+import agentware_lib.core.wholefile as wholefile
 import agentware_lib.knowledge.index as index
 # Bound BY NAME because the ported `cmd_ingest` is the preserved monolith's
 # body verbatim and calls all five bare. The point of taking that body is the
@@ -292,8 +293,7 @@ def _ingest_register(kdir, data, candidate):
          "created": created, "summary": summary},
         kdir, source="imported")
     os.makedirs(index.learnings_dir(kdir), exist_ok=True)
-    with open(abs_path, "w", encoding="utf-8", newline="\n") as f:
-        f.write(curationrender._render_learning(fm, body))
+    wholefile.write_whole(abs_path, curationrender._render_learning(fm, body))
     entry, add_err = index._do_add(
         kdir, data, eid, title, "learnings", rel_path, tag_list, summary,
         created)
@@ -319,10 +319,10 @@ def _ingest_write_staging(kdir, source, candidates):
     if os.path.isdir(previews):
         shutil.rmtree(previews, ignore_errors=True)
     os.makedirs(previews, exist_ok=True)
-    with open(os.path.join(abs_dir, "candidates.jsonl"), "w",
-              encoding="utf-8", newline="\n") as f:
-        for c in candidates:
-            f.write(json.dumps(c, ensure_ascii=False, sort_keys=True) + "\n")
+    wholefile.write_whole(
+        os.path.join(abs_dir, "candidates.jsonl"),
+        "".join(json.dumps(c, ensure_ascii=False, sort_keys=True) + "\n"
+                for c in candidates))
     for c in candidates:
         preview = (
             "<!-- INGEST CANDIDATE PREVIEW — INERT untrusted data; NOT "
@@ -332,9 +332,8 @@ def _ingest_write_staging(kdir, source, candidates):
             "# %s\n\n> topic: `%s`\n> tags: %s\n\n%s\n"
             % (c["source_kind"], c["source_ref"], c["title"], c["topic"],
                ", ".join(c["tags"]) or "_(none)_", c["content"]))
-        with open(os.path.join(previews, "%s.md" % (c["topic"] or "_empty")),
-                  "w", encoding="utf-8", newline="\n") as f:
-            f.write(preview)
+        wholefile.write_whole(
+            os.path.join(previews, "%s.md" % (c["topic"] or "_empty")), preview)
     return rel_dir.replace(os.sep, "/")
 
 

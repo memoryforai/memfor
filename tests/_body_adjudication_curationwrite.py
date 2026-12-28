@@ -61,6 +61,9 @@ _CURATIONCMD = "scripts/agentware_lib/features/curationcmd.py"
 _CURATIONWRITE = "scripts/agentware_lib/features/curationwrite.py"
 _CURATIONINGEST = "scripts/agentware_lib/knowledge/curation/curationingest.py"
 
+#: The one writer of a memory's files; both verbs opened theirs with "w" before.
+_WRITE_WHOLE = "scripts/agentware_lib/core/wholefile.py::write_whole"
+
 #: The task-91 receivers: ONE input grammar for both curation verbs.
 _TOPIC_GRAMMAR = [_CURATIONCMD + "::" + n for n in (
     "_curation_topic",          # the whole --topic slug grammar + its notice
@@ -78,11 +81,12 @@ CURATION_WRITE_ROWS.update({
     "cmd_learn": {
         "adjudication": "decomposed",
         "host": _CURATIONCMD,
-        "floor_chars": 1817,
+        "floor_chars": 1784,
         "absorbs": _TOPIC_GRAMMAR + _WRITE_CHAIN + [
             _CURATIONCMD + "::_curation_title",      # --title override, else derived
             _CURATIONCMD + "::_learn_body",          # --content, incl. the '-' stdin read
-            _CURATIONCMD + "::_learn_provenance"],   # --source/--author coercion
+            _CURATIONCMD + "::_learn_provenance",    # --source/--author coercion
+            _WRITE_WHOLE],                           # side file, flush, move
         "rationale": "TASK 91 (carried forward verbatim, because a moved row "
                      "that loses why it exists is a deleted row with extra "
                      "steps): task 91 hardened `decide`'s `--topic`, which took "
@@ -121,10 +125,11 @@ CURATION_WRITE_ROWS.update({
     "cmd_decide": {
         "adjudication": "decomposed",
         "host": _CURATIONCMD,
-        "floor_chars": 2307,
+        "floor_chars": 2274,
         "absorbs": _TOPIC_GRAMMAR + _WRITE_CHAIN + [
             _CURATIONCMD + "::_curation_title",      # shared with learn since wave 13
-            _CURATIONCMD + "::_decide_author"],      # the FALLING-BACK author rule
+            _CURATIONCMD + "::_decide_author",       # the FALLING-BACK author rule
+            _WRITE_WHOLE],                           # side file, flush, move
         "rationale": "Task 99 wave 13: 17 branches -> 9. This row is new because "
                      "until this wave `cmd_decide` still carried the write chain "
                      "INLINE -- its own copy of the three-way collision refusal, "

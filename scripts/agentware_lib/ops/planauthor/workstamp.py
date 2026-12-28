@@ -18,7 +18,7 @@ agentware_lib.core.frontmatter, reached DOWNWARD; the derived-roster RENDERER
 agentware_lib.knowledge.index.
 
 Layer deps: ops.planauthor.workstamp -> core only (config resolvers,
-routing.resolve_user_handle, frontmatter.split_frontmatter) -- all DOWNWARD. Cross-module
+routing.resolve_user_handle, frontmatter.split_frontmatter, wholefile) -- all DOWNWARD. Cross-module
 FUNCTIONS are reached by ATTRIBUTE through module aliases (config / routing / frontmatter)
 so the bytecode global-resolve gate never cascades into them.
 
@@ -44,6 +44,7 @@ import sys
 import agentware_lib.core.config as config
 import agentware_lib.core.frontmatter as frontmatter
 import agentware_lib.core.routing as routing
+import agentware_lib.core.wholefile as wholefile
 
 
 # A work-artifact team stamp in EITHER supported layout:
@@ -123,8 +124,7 @@ def _stamp_work_artifact(path, team, author):
             return False  # already correct (either layout) — idempotent no-op
         # Case 2: rewrite the stale team value in place, keep the layout.
         new_text = text[:m.start(2)] + team + text[m.end(2):]
-        with open(path, "w", encoding="utf-8", newline="\n") as f:
-            f.write(new_text)
+        wholefile.write_whole(path, new_text)
         return True
     # Case 3: no stamp — insert a line-start `> Team:` after the H1.
     stamp = "> Team: %s\n" % team
@@ -147,8 +147,7 @@ def _stamp_work_artifact(path, team, author):
     body_start = 0 if parts is None else len(parts[1]) + 2
     insert_at = _prose_stamp_insert_index(lines, body_start)
     new = lines[:insert_at] + [stamp.rstrip("\n")] + lines[insert_at:]
-    with open(path, "w", encoding="utf-8", newline="\n") as f:
-        f.write("\n".join(new))
+    wholefile.write_whole(path, "\n".join(new))
     return True
 
 
@@ -200,13 +199,11 @@ def _ensure_work_frontmatter(path, team, origin="team"):
         # where the fence is not passed through verbatim, so it is spelled out
         # rather than inherited from the split.
         new = ["---"] + block + ["---"] + tail[1:]
-        with open(path, "w", encoding="utf-8", newline="\n") as f:
-            f.write("\n".join(new))
+        wholefile.write_whole(path, "\n".join(new))
         return True
     # Case 3: no block — prepend a minimal one.
     fm = "---\nteam: %s\norigin: %s\n---\n" % (team, origin)
-    with open(path, "w", encoding="utf-8", newline="\n") as f:
-        f.write(fm + text)
+    wholefile.write_whole(path, fm + text)
     return True
 
 

@@ -14,7 +14,7 @@ org key names / layout constants / optional frontmatter field tuple
 (agentware_lib.core.config.orgresolve._entry_origin_team); the frontmatter grammar
 (agentware_lib.core.frontmatter); the entry-file scan (agentware_lib.knowledge.
 index); the org INVARIANTS this makes satisfiable (agentware_lib.ops.orglint).
-Layer deps: ops.orgmigrate -> core (config, frontmatter, kblayout, orgkeys) +
+Layer deps: ops.orgmigrate -> core (config, frontmatter, kblayout, orgkeys, wholefile) +
 knowledge.index DOWNWARD + the SAME-LAYER siblings ops.team, ops.fleet and
 ops.planauthor.planedit (for the atomic write). Nothing imports it at module
 level: features.migratecmd resolves it LAZILY at call time, so the CLI's hot
@@ -94,6 +94,7 @@ import agentware_lib.core.config as config
 import agentware_lib.core.frontmatter as frontmatter
 import agentware_lib.core.kblayout as kblayout
 import agentware_lib.core.orgkeys as orgkeys
+import agentware_lib.core.wholefile as wholefile
 import agentware_lib.knowledge.index as index
 import agentware_lib.ops.fleet as _fleet
 import agentware_lib.ops.planauthor.planedit as planedit
@@ -191,8 +192,7 @@ def _scaffold_shared_dir(org_root):
         os.makedirs(os.path.join(sdir, sub) if sub else sdir, exist_ok=True)
     main = os.path.join(sdir, kblayout.MAIN_REL)
     if not os.path.exists(main):
-        with open(main, "w", encoding="utf-8", newline="\n") as f:
-            f.write(SHARED_MAIN_STUB)
+        wholefile.write_whole(main, SHARED_MAIN_STUB)
     kblayout._ensure_kb_gitignore(sdir)
     if not os.path.exists(index.index_path(sdir)):
         index.save_index(sdir, {"entries": [], "tags": {}})

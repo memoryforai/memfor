@@ -12,7 +12,7 @@ agentware_lib.knowledge.index.indexvalidate; the entry-file scan/inference + the
 KB-rebuild orchestrators (rebuild_kb is the SOLE preserve_fingerprint=True
 caller) -> agentware_lib.knowledge.index.indexrebuild; the cmd_index_* handlers
 -> agentware_lib.features.indexcmd.
-Layer deps: knowledge -> core (module-level core.dates and core.filelock) + the SAME-PACKAGE sink
+Layer deps: knowledge -> core (module-level core.dates and core.wholefile) + the SAME-PACKAGE sink
 sibling agentware_lib.knowledge.index.indexread (via the `indexread` module
 alias, so a monkeypatch of the owner propagates), all DOWNWARD. NO upward and NO
 cyclic import (indexread does not import this module).
@@ -25,28 +25,10 @@ by the equivalence gate — so its body is moved here VERBATIM.
 
 import json
 import os
-import stat as _stat
-import tempfile
 
 import agentware_lib.core.dates as dates
-import agentware_lib.core.filelock as filelock
+import agentware_lib.core.wholefile as wholefile
 import agentware_lib.knowledge.index.indexread as indexread
-
-
-def _replace_mode(path):
-    """Permission bits a fresh temp file must take on before replacing `path`.
-
-    `tempfile.mkstemp` creates 0600, so replacing the index with it would silently
-    tighten the file's mode on every write. Preserve the DESTINATION's bits when it
-    exists; for a first-ever write there is no destination, so fall back to what a
-    normal umask-respecting create would have produced.
-    """
-    try:
-        return _stat.S_IMODE(os.stat(path).st_mode)
-    except OSError:
-        cur = os.umask(0)
-        os.umask(cur)
-        return 0o666 & ~cur
 
 
 def save_index(kdir, data, preserve_fingerprint=False):
@@ -82,28 +64,9 @@ def save_index(kdir, data, preserve_fingerprint=False):
     """
     if not preserve_fingerprint and isinstance(data, dict) and "corpus_fingerprint" in data:
         data = {k: v for k, v in data.items() if k != "corpus_fingerprint"}
-    path = indexread.index_path(kdir)
-    d = os.path.dirname(path) or "."
-    fd, tmp = tempfile.mkstemp(prefix=".index.", suffix=".tmp", dir=d)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
-            json.dump(data, f, indent=2, ensure_ascii=False)
-            f.write("\n")
-            f.flush()
-            os.fsync(f.fileno())
-        os.chmod(tmp, _replace_mode(path))
-        # Readers (recall, the dashboard, a virus scanner) take no lock, and on
-        # Windows any of them blocks the replace.
-        filelock.retry_busy(lambda: os.replace(tmp, path))
-    except BaseException:
-        # Never leave a .index.*.tmp behind, on ANY exit path including
-        # KeyboardInterrupt — the temp file lives in the knowledge dir and would
-        # otherwise accumulate there and be picked up by a scan.
-        try:
-            os.unlink(tmp)
-        except OSError:
-            pass
-        raise
+    # Serialized BEFORE anything is written: an entry that is no JSON raises here.
+    text = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+    wholefile.write_whole(indexread.index_path(kdir), text)
 
 
 # --- tag-map helpers ---------------------------------------------------------
@@ -182,7 +145,6 @@ def _do_add(kdir, data, eid, title, category, path, tag_list, summary,
 # (tests/_fixtures.load_cli, the dashboard sidecar) keep reaching them as CLI.<name>.
 _EXPORTS = [
     "save_index",
-    "_replace_mode",
     "_entry_key",
     "insert_entry_sorted",
     "add_tags_to_map",

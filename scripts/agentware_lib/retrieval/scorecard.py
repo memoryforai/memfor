@@ -18,7 +18,7 @@ scorecard regenerators (resident callers) reach these 5 as bare names via the
 entrypoint by-name facade; the eval/recall handlers (later seams /
 resident).
 Layer deps: retrieval -> retrieval (agentware_lib.retrieval.ledger as _ledger,
-referenced by ATTRIBUTE). Imports only stdlib os besides that; nothing in
+referenced by ATTRIBUTE) + core.wholefile. Imports only stdlib os besides that; nothing in
 core/knowledge/ops/features imports from here.
 Fan-in: 5 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
@@ -30,6 +30,7 @@ stays the immutable system of record.
 
 import os
 
+import agentware_lib.core.wholefile as wholefile
 from agentware_lib.retrieval import ledger as _ledger
 
 
@@ -169,8 +170,7 @@ def write_scorecard(kdir):
     parent = os.path.dirname(path)
     if parent:
         os.makedirs(parent, exist_ok=True)
-    with open(path, "w", encoding="utf-8", newline="\n") as f:
-        f.write(text)
+    wholefile.write_whole(path, text)
     return path, len(rows)
 
 

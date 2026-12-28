@@ -28,6 +28,10 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
   east of UTC and merged by the forge in UTC is not "committed before authored".
 - **The loop-index performance guard counts filesystem operations** instead of
   timing them, which had made it fail at random on shared runners.
+- **Every note, list and plan of a memory is written whole.** They all go through
+  one writer now: a file beside the note, flushed to the drive, then moved into
+  place. A computer that stops in the middle leaves the old text, not half of the
+  new one, and a half-written file never gets into a save.
 
 ### Added
 

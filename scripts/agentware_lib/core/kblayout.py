@@ -9,7 +9,7 @@ Does NOT own: config.env values or knowledge-dir resolution (see agentware_lib.c
 repo-root/CLI anchors (see agentware_lib.core.paths), or the index.json SCHEMA and
 its readers/writers (see agentware_lib.knowledge.index, which imports INDEX_REL
 from here so the filename has exactly one definition).
-Layer deps: core -> stdlib only (imports nothing else from agentware_lib).
+Layer deps: core -> core only (wholefile, for the .gitignore it writes).
 Fan-in: 12 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 These are STABLE, feature-independent primitives with high potential fan-in:
@@ -23,6 +23,8 @@ the stdlib and nothing else from agentware_lib.
 
 import json
 import os
+
+import agentware_lib.core.wholefile as wholefile
 
 
 # Knowledge-dir-relative sentinel written by onboarding once the interview
@@ -170,10 +172,9 @@ def _ensure_kb_gitignore(kdir):
     """
     path = os.path.join(kdir, GITIGNORE_REL)
     if not os.path.exists(path):
-        with open(path, "w", encoding="utf-8", newline="\n") as f:
-            f.write(KB_GITIGNORE_CONTENT)
+        wholefile.write_whole(path, KB_GITIGNORE_CONTENT)
         return "created"
-    with open(path, "r", encoding="utf-8") as f:
+    with open(path, "r", encoding="utf-8", newline="") as f:
         existing = f.read()
     # Normalize each line (strip whitespace + trailing slash) so a bare `logs/`
     # or `.loop/` rule is recognized regardless of surrounding formatting.
@@ -182,9 +183,9 @@ def _ensure_kb_gitignore(kdir):
     if not missing:
         return "kept"
     sep = "" if existing.endswith("\n") or existing == "" else "\n"
-    with open(path, "a", encoding="utf-8", newline="\n") as f:
-        f.write(sep + "\n# Local-only run state (added by agentware).\n"
-                + "".join(_gitignore_rule_line(rule) + "\n" for rule in missing))
+    wholefile.write_whole(
+        path, existing + sep + "\n# Local-only run state (added by agentware).\n"
+        + "".join(_gitignore_rule_line(rule) + "\n" for rule in missing))
     return "appended"
 
 

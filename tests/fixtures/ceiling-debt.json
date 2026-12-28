@@ -247,12 +247,6 @@
         },
         {
           "kind": "function_over_branch_cap",
-          "location": "tests/_indexsafety_gate.py::atomic_write_errors",
-          "seam": "Two jobs sharing only one argument: extract the worklist closure `_reachable_chains(save, fns)` and `_direct_write_opens(save)`. Parent 18 -> 5.",
-          "value": 18
-        },
-        {
-          "kind": "function_over_branch_cap",
           "location": "tests/_indexsafety_gate.py::wiring_errors",
           "seam": "Three stacked concerns: extract `_parse_lib_trees()` and `_unlocked_save_sites(...)`, and promote the caller-lock closure to a module function taking the parsed trees, which the file's own comment already argues should be computed once. Parent 16 -> about 5.",
           "value": 16
@@ -305,8 +299,8 @@
   ],
   "note": "SHRINK-ONLY, and every row carries a DECISION. Task 67 measured 151 ceiling violations tree-wide and owned every one of them to itself; task 99 adjudicated them. A row is either an EXEMPTION -- permanent, naming the invariant its count encodes, with no owner because there is no work to own -- or a PAYDOWN work order naming the concrete seam that removes it. There is no third state: `owner` is refused by the schema, so a row can never again sit here pointing at a task that has closed. A violation worse than its declared value, or at a location with no row, fails the gate; so does a row the tree no longer produces, so the file only shrinks. `ratchet.max_rows` must equal the row count and `ratchet.max_paydown_rows` may only fall, both pinned by value in tests/gates/test_module_ceilings.py. NO file_over_cap row is accepted under scripts/agentware_lib/ (task 21 satisfied that cap outright), and no row may sit inside a package task 21 round 1 split. When the last row goes, the gate is simply green.",
   "ratchet": {
-    "max_paydown_rows": 18,
-    "max_rows": 48
+    "max_paydown_rows": 17,
+    "max_rows": 47
   },
   "rows": [],
   "schema": "agentware/ceiling-debt@2"

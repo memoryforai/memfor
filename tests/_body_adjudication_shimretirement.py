@@ -339,10 +339,12 @@ SHIM_RETIREMENT_ROWS = {
     "_ensure_kb_gitignore": {
         "adjudication": "decomposed",
         "host": _KBLAYOUT,
-        "floor_chars": 1425,
-        "absorbs": [_KBLAYOUT + "::_gitignore_rule_line"],
+        "floor_chars": 1386,
+        "absorbs": [_KBLAYOUT + "::_gitignore_rule_line",
+                    "scripts/agentware_lib/core/wholefile.py::write_whole"],
         "rationale": "Rendering one normalized rule line is shared between the "
                      "scaffold and the append-if-missing path, so the two cannot "
-                     "disagree about whether a rule already exists.",
+                     "disagree about whether a rule already exists. Both write "
+                     "through `core.wholefile`, so the file is never half there.",
     },
 }

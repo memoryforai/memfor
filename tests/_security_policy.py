@@ -171,10 +171,10 @@ POLICIES = (
         "narrowed against). The `/_` in the pattern is what keeps it off "
         "`test_*.py`, so widening this class cannot quietly swallow a test."),
     Policy(
-        "test-loopback-client", tuple("tests/integration/test_%s.py" % n for n in (
-            "dashboard", "dashboard_api", "harness_present")), True, False,
-        "tests that talk only to a loopback port they just bound: two drive the "
-        "sidecar, one answers the real Claude Code like the model service."),
+        "test-loopback-client", tuple("tests/%s.py" % n for n in (
+            "unit/ops/test_gitenv", "integration/test_harness_present",
+            "integration/test_dashboard", "integration/test_dashboard_api")), True, False,
+        "tests that talk only to a loopback port they just bound."),
     Policy(
         "test-optional-backend", ("tests/unit/retrieval/test_embedder_fastembed.py",), False,
         True,

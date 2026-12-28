@@ -14,7 +14,7 @@ scripts/agentware -- a later seam); the fleet telemetry/reporter + org/template 
 the fleet org-root resolver _fleet_org_root (ops.fleet); and fleet provenance emit
 (emit_onboarding_metric -> ops.metrics).
 
-Layer deps: ops.team -> core (config/dates/filelock/kblayout/orgkeys/routing) DOWNWARD +
+Layer deps: ops.team -> core (config/dates/filelock/kblayout/orgkeys/routing/wholefile) DOWNWARD +
 knowledge.index (index_path/save_index/_index_lock/KNOWLEDGE_SUBDIRS) DOWNWARD + the SAME-LAYER
 ops.fleet (imported as _fleet, for _fleet._fleet_org_root -- acyclic: fleet does NOT
 import team). Nothing above ops imports team.
@@ -42,6 +42,7 @@ import agentware_lib.core.filelock as filelock
 import agentware_lib.core.kblayout as kblayout
 import agentware_lib.core.orgkeys as orgkeys
 import agentware_lib.core.routing as routing
+import agentware_lib.core.wholefile as wholefile
 import agentware_lib.knowledge.index as index
 import agentware_lib.ops.fleet as _fleet
 
@@ -136,13 +137,8 @@ def _registry_add_member_locked(org_root, user, team, max_retries):
         p = registry_path(org_root)
         os.makedirs(os.path.dirname(p), exist_ok=True)
         try:
-            # Write atomically (tmp + rename) so a concurrent reader never sees a
-            # half-written file.
-            tmp = p + ".tmp.%d" % attempt
-            with open(tmp, "w", encoding="utf-8", newline="\n") as f:
-                json.dump(reg, f, indent=2, sort_keys=True)
-                f.write("\n")
-            filelock.retry_busy(os.replace, tmp, p)
+            # Whole or not at all, so a concurrent reader never sees half a list.
+            wholefile.write_whole(p, json.dumps(reg, indent=2, sort_keys=True) + "\n")
             return True, "registered"
         except OSError as e:
             # Backoff + deterministic jitter (attempt-derived), then retry.
@@ -165,12 +161,13 @@ def _scaffold_team_dir(org_root, team):
     # Seed a MAIN.md stub if absent (team profile — injected at session start).
     main = os.path.join(tdir, "MAIN.md")
     if not os.path.exists(main):
-        with open(main, "w", encoding="utf-8", newline="\n") as f:
-            f.write("# %s — Team Knowledge Base (MAIN)\n\n"
-                    "> Team profile + active-work table. Injected at session start.\n\n"
-                    "## Team members\n\n| Handle | Role |\n|--------|------|\n\n"
-                    "## Active work\n\n| Feature | Status | Notes |\n|---------|--------|-------|\n"
-                    % team)
+        wholefile.write_whole(
+            main,
+            "# %s — Team Knowledge Base (MAIN)\n\n"
+            "> Team profile + active-work table. Injected at session start.\n\n"
+            "## Team members\n\n| Handle | Role |\n|--------|------|\n\n"
+            "## Active work\n\n| Feature | Status | Notes |\n|---------|--------|-------|\n"
+            % team)
     kblayout._ensure_kb_gitignore(tdir)
     # Seed an empty index if absent (rebuild will regenerate).
     if not os.path.exists(index.index_path(tdir)):

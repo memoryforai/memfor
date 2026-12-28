@@ -21,7 +21,7 @@ vet_skill_dir) -> agentware_lib.features.skills (reached via the `_skills`
 sibling alias).
 
 Layer deps: features.proposals.proposeauthor -> core (config / dates /
-frontmatter / routing) + knowledge (index; knowledge.proposals via `_kp`) + ops
+frontmatter / routing / wholefile) + knowledge (index; knowledge.proposals via `_kp`) + ops
 (fleet via `_fleet` for guard_shared_write; freshness `_CONFLICT_JACCARD`
 by-name -- a DEFAULT-ARG, so it is a MODULE-level import, not lazy) + retrieval
 (corpus via `_corpus` for tokenize) + features SIBLING (skills via `_skills`;
@@ -40,6 +40,7 @@ import agentware_lib.core.config as config
 import agentware_lib.core.dates as dates
 import agentware_lib.core.frontmatter as frontmatter
 import agentware_lib.core.routing as routing
+import agentware_lib.core.wholefile as wholefile
 import agentware_lib.knowledge.index as index
 import agentware_lib.knowledge.proposals as _kp
 import agentware_lib.features.skills as _skills
@@ -328,8 +329,8 @@ def _propose_author(args, slug, ref, fmt):
 
     if not exists:
         os.makedirs(pdir, exist_ok=True)
-        with open(skill_md, "w", encoding="utf-8", newline="\n") as f:
-            f.write(_render_proposal_skill_md(slug, kdir, body, author, created))
+        wholefile.write_whole(
+            skill_md, _render_proposal_skill_md(slug, kdir, body, author, created))
 
     # Append the ledger event (append-only; one line per occurrence). The count
     # is DERIVED from unique refs — the stored events are the audit trail.

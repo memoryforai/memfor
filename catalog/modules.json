@@ -265,6 +265,16 @@
     {
       "layer": "lib",
       "line_cap": 600,
+      "path": "scripts/agentware_lib/core/say.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
+      "path": "scripts/agentware_lib/core/wholefile.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
       "path": "scripts/agentware_lib/features/__init__.py"
     },
     {
@@ -831,6 +841,11 @@
       "layer": "lib",
       "line_cap": 600,
       "path": "scripts/agentware_lib/ops/freshness.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/gitenv.py"
     },
     {
       "layer": "lib",
@@ -1540,6 +1555,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/_body_adjudication_wholefile.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/_body_differ.py"
     },
     {
@@ -1771,6 +1791,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/_parity_mutations.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/_parity_saving_rows.py"
     },
     {
       "layer": "tests",
@@ -2620,6 +2645,16 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/core/test_say.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/core/test_wholefile.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/dashboard/__init__.py"
     },
     {
@@ -3301,6 +3336,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/ops/test_git_coauthor_guard.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/ops/test_gitenv.py"
     },
     {
       "layer": "tests",
@@ -4735,12 +4775,11 @@
       "depended_on_by": [
         "agentware_lib.core.pkghome",
         "agentware_lib.core.pkgstate",
+        "agentware_lib.core.wholefile",
         "agentware_lib.features.dreamgate",
         "agentware_lib.features.skillsync",
         "agentware_lib.knowledge.index.indexlock",
         "agentware_lib.knowledge.index.indexread",
-        "agentware_lib.knowledge.index.indexwrite",
-        "agentware_lib.knowledge.relatecmd",
         "agentware_lib.ops.planauthor.planedit",
         "agentware_lib.ops.planauthor.planstate",
         "agentware_lib.ops.preferqueue",
@@ -4830,7 +4869,8 @@
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [
         "agentware_lib.core.dates",
-        "agentware_lib.core.orgkeys"
+        "agentware_lib.core.orgkeys",
+        "agentware_lib.core.wholefile"
       ],
       "layer": "core",
       "name": "agentware_lib.core.frontmatter",
@@ -4942,7 +4982,9 @@
         "agentware_lib.retrieval.vectorcache"
       ],
       "dependency_direction": "core -> (nothing above)",
-      "depends_on": [],
+      "depends_on": [
+        "agentware_lib.core.wholefile"
+      ],
       "layer": "core",
       "name": "agentware_lib.core.kblayout",
       "not_owns": "config.env values or knowledge-dir resolution (see agentware_lib.core.config), repo-root/CLI anchors (see agentware_lib.core.paths), or the index.json SCHEMA and its readers/writers (see agentware_lib.knowledge.index, which imports INDEX_REL from here so the filename has exactly one definition).",
@@ -5032,6 +5074,7 @@
         "agentware_lib.core.gitio",
         "agentware_lib.core.pkgchannel",
         "agentware_lib.core.pkgtrust",
+        "agentware_lib.core.say",
         "agentware_lib.features.dreamsched",
         "agentware_lib.features.dreamsteps.dreamcapture",
         "agentware_lib.features.dreamsteps.stephealthgate",
@@ -5319,6 +5362,72 @@
       "path": "scripts/agentware_lib/core/routing.py",
       "test_file": "tests/unit/core/test_routing.py",
       "test_file_present": false,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "PROGRAMS",
+        "_listed",
+        "login_needs",
+        "quote",
+        "saved",
+        "shown",
+        "suggest",
+        "without_login"
+      ],
+      "depended_on_by": [
+        "agentware_lib.ops.gitenv"
+      ],
+      "dependency_direction": "core -> (nothing above)",
+      "depends_on": [
+        "agentware_lib.core.paths"
+      ],
+      "layer": "core",
+      "name": "agentware_lib.core.say",
+      "not_owns": "which answer is true. The caller names it and hands over the parts.",
+      "owns": "the answers after a save (saved(), the table _SAVED); suggest(), the one function that builds a line for a person to type; and how a name or an address may be shown (shown, without_login).",
+      "path": "scripts/agentware_lib/core/say.py",
+      "test_file": "tests/unit/core/test_say.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "_flush",
+        "_mode_of",
+        "is_side_file",
+        "write_whole"
+      ],
+      "depended_on_by": [
+        "agentware_lib.core.frontmatter",
+        "agentware_lib.core.kblayout",
+        "agentware_lib.features.curationcmd",
+        "agentware_lib.features.dreamsteps.stepbenchredact",
+        "agentware_lib.features.proposals.proposalpromote",
+        "agentware_lib.features.proposals.proposeauthor",
+        "agentware_lib.knowledge.curation.curationingest",
+        "agentware_lib.knowledge.index.indexwrite",
+        "agentware_lib.knowledge.relatecmd",
+        "agentware_lib.knowledge.skillentry",
+        "agentware_lib.ops.kbstage",
+        "agentware_lib.ops.orgmigrate",
+        "agentware_lib.ops.planauthor.planedit",
+        "agentware_lib.ops.planauthor.workstamp",
+        "agentware_lib.ops.team",
+        "agentware_lib.retrieval.bench.benchledger",
+        "agentware_lib.retrieval.scorecard"
+      ],
+      "dependency_direction": "core -> (nothing above)",
+      "depends_on": [
+        "agentware_lib.core.filelock"
+      ],
+      "layer": "core",
+      "name": "agentware_lib.core.wholefile",
+      "not_owns": "any lock (two writers that load, change and save still need one, agentware_lib.knowledge.index.indexlock); what is written, or where.",
+      "owns": "write_whole(), the one way a note, a list or a settings file gets onto the disk: side file, flush to the drive, move; and is_side_file(), the one name pattern of all side files, so that no save takes one along.",
+      "path": "scripts/agentware_lib/core/wholefile.py",
+      "test_file": "tests/unit/core/test_wholefile.py",
+      "test_file_present": true,
       "verbs": []
     },
     {
@@ -5636,6 +5745,7 @@
         "agentware_lib.core.dates",
         "agentware_lib.core.frontmatter",
         "agentware_lib.core.routing",
+        "agentware_lib.core.wholefile",
         "agentware_lib.features.curationwrite",
         "agentware_lib.knowledge.worklog",
         "agentware_lib.retrieval.acr",
@@ -5956,6 +6066,7 @@
       ],
       "dependency_direction": "features -> core, knowledge, ops, retrieval",
       "depends_on": [
+        "agentware_lib.core.wholefile",
         "agentware_lib.features.dreamsteps.dreamcapture",
         "agentware_lib.retrieval.ledger",
         "agentware_lib.retrieval.scorecard"
@@ -7119,6 +7230,7 @@
         "agentware_lib.core.dates",
         "agentware_lib.core.frontmatter",
         "agentware_lib.core.routing",
+        "agentware_lib.core.wholefile",
         "agentware_lib.features.proposals.proposalreport",
         "agentware_lib.features.proposals.proposeauthor",
         "agentware_lib.features.skillcandidate",
@@ -7187,6 +7299,7 @@
         "agentware_lib.core.dates",
         "agentware_lib.core.frontmatter",
         "agentware_lib.core.routing",
+        "agentware_lib.core.wholefile",
         "agentware_lib.features.skills",
         "agentware_lib.knowledge.proposals",
         "agentware_lib.ops.freshness",
@@ -7704,6 +7817,7 @@
       "depends_on": [
         "agentware_lib.core.dates",
         "agentware_lib.core.frontmatter",
+        "agentware_lib.core.wholefile",
         "agentware_lib.knowledge.curation.curationrender"
       ],
       "layer": "knowledge",
@@ -7982,7 +8096,6 @@
       "anchor_symbols": [
         "_do_add",
         "_entry_key",
-        "_replace_mode",
         "add_tags_to_map",
         "insert_entry_sorted",
         "remove_tags_from_map",
@@ -7994,7 +8107,7 @@
       "dependency_direction": "knowledge -> core",
       "depends_on": [
         "agentware_lib.core.dates",
-        "agentware_lib.core.filelock",
+        "agentware_lib.core.wholefile",
         "agentware_lib.knowledge.index.indexread"
       ],
       "layer": "knowledge",
@@ -8106,8 +8219,8 @@
       "depended_on_by": [],
       "dependency_direction": "knowledge -> core",
       "depends_on": [
-        "agentware_lib.core.filelock",
-        "agentware_lib.core.frontmatter"
+        "agentware_lib.core.frontmatter",
+        "agentware_lib.core.wholefile"
       ],
       "layer": "knowledge",
       "name": "agentware_lib.knowledge.relatecmd",
@@ -8141,7 +8254,8 @@
       ],
       "dependency_direction": "knowledge -> core",
       "depends_on": [
-        "agentware_lib.core.frontmatter"
+        "agentware_lib.core.frontmatter",
+        "agentware_lib.core.wholefile"
       ],
       "layer": "knowledge",
       "name": "agentware_lib.knowledge.skillentry",
@@ -8786,6 +8900,45 @@
     },
     {
       "anchor_symbols": [
+        "ALWAYS",
+        "Clone",
+        "FED",
+        "GitError",
+        "Reach",
+        "_Job",
+        "_TooLate",
+        "_below_a_git_folder",
+        "_end",
+        "_needed",
+        "_run",
+        "_windows_home",
+        "asked",
+        "can_reach",
+        "environment",
+        "feed",
+        "find_git",
+        "git",
+        "line",
+        "names",
+        "too_old",
+        "why"
+      ],
+      "depended_on_by": [],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [
+        "agentware_lib.core.say"
+      ],
+      "layer": "ops",
+      "name": "agentware_lib.ops.gitenv",
+      "not_owns": "saving, merging, sending or repairing; the locks themselves; the git calls on the engine's own folder and on code (agentware_lib.core.gitio).",
+      "owns": "git(), through which every git call on a memory goes: an environment of its own (environment), answers in files, real flushes, no program that lives on with a lock of ours, on Windows a git that ends with its parent; the questions that git may answer with \"no\" (asked); the places of a clone and whose hooks run for a commit (Clone); too_old() and can_reach(address).",
+      "path": "scripts/agentware_lib/ops/gitenv.py",
+      "test_file": "tests/unit/ops/test_gitenv.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
         "GIT_GUARD_MARKER",
         "_git_guards_hook_src",
         "_install_git_guards",
@@ -8896,6 +9049,7 @@
       "depends_on": [
         "agentware_lib.core.gitio",
         "agentware_lib.core.orgkeys",
+        "agentware_lib.core.wholefile",
         "agentware_lib.ops.kbgit"
       ],
       "layer": "ops",
@@ -9249,6 +9403,7 @@
         "agentware_lib.core.frontmatter",
         "agentware_lib.core.kblayout",
         "agentware_lib.core.orgkeys",
+        "agentware_lib.core.wholefile",
         "agentware_lib.ops.planauthor.planedit",
         "agentware_lib.ops.team"
       ],
@@ -9305,6 +9460,7 @@
         "agentware_lib.core.dates",
         "agentware_lib.core.filelock",
         "agentware_lib.core.routing",
+        "agentware_lib.core.wholefile",
         "agentware_lib.ops.planauthor.plannew",
         "agentware_lib.ops.planauthor.planstate",
         "agentware_lib.ops.plangraph",
@@ -9510,7 +9666,8 @@
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
         "agentware_lib.core.frontmatter",
-        "agentware_lib.core.routing"
+        "agentware_lib.core.routing",
+        "agentware_lib.core.wholefile"
       ],
       "layer": "ops",
       "name": "agentware_lib.ops.planauthor.workstamp",
@@ -11080,7 +11237,8 @@
         "agentware_lib.core.filelock",
         "agentware_lib.core.kblayout",
         "agentware_lib.core.orgkeys",
-        "agentware_lib.core.routing"
+        "agentware_lib.core.routing",
+        "agentware_lib.core.wholefile"
       ],
       "layer": "ops",
       "name": "agentware_lib.ops.team",
@@ -11281,6 +11439,7 @@
       "dependency_direction": "retrieval -> core, knowledge",
       "depends_on": [
         "agentware_lib.core.frontmatter",
+        "agentware_lib.core.wholefile",
         "agentware_lib.retrieval.ledger",
         "agentware_lib.retrieval.scorecard"
       ],
@@ -11814,6 +11973,7 @@
       ],
       "dependency_direction": "retrieval -> core, knowledge",
       "depends_on": [
+        "agentware_lib.core.wholefile",
         "agentware_lib.retrieval.ledger"
       ],
       "layer": "retrieval",

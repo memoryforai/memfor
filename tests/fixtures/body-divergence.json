@@ -505,8 +505,10 @@
    "donor_sites": [
     "scripts/agentware_lib/features/dreamsteps.py"
    ],
-   "adjudication": "longer-body",
-   "winner_chars": 752
+   "adjudication": "superseded",
+   "winner_chars": 752,
+   "floor_chars": 719,
+   "rationale": "The body no longer opens the file and writes into it: `core.wholefile.write_whole` does, with a side file, a flush and a move, so that a crash leaves the old scorecard and not half of the new one. Only that block changed. The row ratchets against the shorter body; tests/unit/core/test_wholefile.py holds that every writer goes through that one function."
   },
   {
    "name": "_dream_step_detect_report",
@@ -640,11 +642,12 @@
    "adjudication": "decomposed",
    "winner_chars": 1546,
    "host": "scripts/agentware_lib/core/kblayout.py",
-   "floor_chars": 1425,
+   "floor_chars": 1386,
    "absorbs": [
-    "scripts/agentware_lib/core/kblayout.py::_gitignore_rule_line"
+    "scripts/agentware_lib/core/kblayout.py::_gitignore_rule_line",
+    "scripts/agentware_lib/core/wholefile.py::write_whole"
    ],
-   "rationale": "Rendering one normalized rule line is shared between the scaffold and the append-if-missing path, so the two cannot disagree about whether a rule already exists."
+   "rationale": "Rendering one normalized rule line is shared between the scaffold and the append-if-missing path, so the two cannot disagree about whether a rule already exists. Both write through `core.wholefile`, so the file is never half there."
   },
   {
    "name": "_entry_doc_text",
@@ -1906,8 +1909,10 @@
    "donor_sites": [
     "scripts/agentware_lib/retrieval/bench.py"
    ],
-   "adjudication": "longer-body",
-   "winner_chars": 1348
+   "adjudication": "superseded",
+   "winner_chars": 1348,
+   "floor_chars": 1319,
+   "rationale": "The body no longer opens the file and writes into it: `core.wholefile.write_whole` does, with a side file, a flush and a move, so that a crash leaves the old scorecard and not half of the new one. Only that block changed. The row ratchets against the shorter body; tests/unit/core/test_wholefile.py holds that every writer goes through that one function."
   },
   {
    "name": "cmd_bench_swe",
@@ -2011,7 +2016,7 @@
    "adjudication": "decomposed",
    "winner_chars": 2792,
    "host": "scripts/agentware_lib/features/curationcmd.py",
-   "floor_chars": 2307,
+   "floor_chars": 2274,
    "absorbs": [
     "scripts/agentware_lib/features/curationcmd.py::_curation_topic",
     "scripts/agentware_lib/features/curationcmd.py::_near_duplicate_refusal",
@@ -2020,7 +2025,8 @@
     "scripts/agentware_lib/features/curationwrite.py::_finish_curation_write",
     "scripts/agentware_lib/features/curationwrite.py::_emit_curation_entry",
     "scripts/agentware_lib/features/curationcmd.py::_curation_title",
-    "scripts/agentware_lib/features/curationcmd.py::_decide_author"
+    "scripts/agentware_lib/features/curationcmd.py::_decide_author",
+    "scripts/agentware_lib/core/wholefile.py::write_whole"
    ],
    "rationale": "Task 99 wave 13: 17 branches -> 9. This row is new because until this wave `cmd_decide` still carried the write chain INLINE -- its own copy of the three-way collision refusal, the `_do_add`-plus-unlink rollback and the emit -- so the donor's longer body was paid for by a body that duplicated `cmd_learn`. The duplication is what the two ceiling rows diagnosed and what `features/curationwrite` removes: the three named write-chain receivers are the SAME objects both verbs now call, and the only difference between the two calls is a noun ('learning' / 'decision'), a json key and a label, all passed as arguments. `_decide_author` is named separately rather than folded into `learn`'s `_learn_provenance` on purpose -- see that row. What did NOT move: the lock span (decide takes the index lock BEFORE it validates its topic, and emits inside it) and the auto-`decision` tag rule, both pinned by `tests/unit/features/test_curationcmd_handlers.py` with tripwire fixtures rather than by return codes, and both byte-identical across the 64-row two-boundary capture the wave diffed."
   },
@@ -2429,7 +2435,7 @@
    "adjudication": "decomposed",
    "winner_chars": 3607,
    "host": "scripts/agentware_lib/features/curationcmd.py",
-   "floor_chars": 1817,
+   "floor_chars": 1784,
    "absorbs": [
     "scripts/agentware_lib/features/curationcmd.py::_curation_topic",
     "scripts/agentware_lib/features/curationcmd.py::_near_duplicate_refusal",
@@ -2439,7 +2445,8 @@
     "scripts/agentware_lib/features/curationwrite.py::_emit_curation_entry",
     "scripts/agentware_lib/features/curationcmd.py::_curation_title",
     "scripts/agentware_lib/features/curationcmd.py::_learn_body",
-    "scripts/agentware_lib/features/curationcmd.py::_learn_provenance"
+    "scripts/agentware_lib/features/curationcmd.py::_learn_provenance",
+    "scripts/agentware_lib/core/wholefile.py::write_whole"
    ],
    "rationale": "TASK 91 (carried forward verbatim, because a moved row that loses why it exists is a deleted row with extra steps): task 91 hardened `decide`'s `--topic`, which took the string VERBATIM as both the decisions/ filename stem and the entry id while `learn` had normalized since 260710-learning-repair-p1. The fix is a SHARE, not a second implementation: a grammar the sibling verb skips is indistinguishable from no grammar for whoever calls the sibling, and two copies would drift on the next edit. So `cmd_learn`'s three input blocks left it for the first three named receivers, and `cmd_decide` calls the same three. The parity row `kb:one-topic-grammar-for-both-curation-verbs` carries the mutation (make `cmd_decide` take `args.topic` verbatim again) that reddens the decide half while the learn half stays green -- the asymmetry itself, made executable. TASK 99 WAVE 13: 21 branches -> 9, through six more receivers. Three are the write chain `cmd_decide` had a SECOND COPY of, now shared in `features/curationwrite`; three are `learn`-only input coercions. `_learn_provenance` is deliberately NOT shared with `decide`: `learn` REFUSES a malformed `--author` and `decide` falls back to the resolved handle, and that asymmetry is load-bearing for the loop, which promotes `> DECISION:` markers unattended and must not lose a recorded decision to a bad handle. The emit stays OUTSIDE the lock here and INSIDE it in `cmd_decide` -- pre-existing on both sides of the merge, preserved because moving it changes how long a global lock is held. Pinned by `tests/unit/features/test_curationcmd.py` (the four shared input contracts) and `test_curationcmd_handlers.py` (the two lock spans, as ordered event logs), with `test_learn_hardening.py` passing UNCHANGED across the move."
   },
@@ -3592,8 +3599,10 @@
    "donor_sites": [
     "scripts/agentware_lib/retrieval/bench.py"
    ],
-   "adjudication": "longer-body",
-   "winner_chars": 1636
+   "adjudication": "superseded",
+   "winner_chars": 1636,
+   "floor_chars": 1611,
+   "rationale": "The body no longer opens the file and writes into it: `core.wholefile.write_whole` does, with a side file, a flush and a move, so that a crash leaves the old ledger and not half of the new one. Only that block changed. The row ratchets against the shorter body; tests/unit/core/test_wholefile.py holds that every writer goes through that one function."
   },
   {
    "name": "render_frontmatter",
@@ -4085,8 +4094,10 @@
    "donor_sites": [
     "scripts/agentware_lib/retrieval/scorecard.py"
    ],
-   "adjudication": "longer-body",
-   "winner_chars": 488
+   "adjudication": "superseded",
+   "winner_chars": 488,
+   "floor_chars": 459,
+   "rationale": "The body no longer opens the file and writes into it: `core.wholefile.write_whole` does, with a side file, a flush and a move, so that a crash leaves the old scorecard and not half of the new one. Only that block changed. The row ratchets against the shorter body; tests/unit/core/test_wholefile.py holds that every writer goes through that one function."
   }
  ]
 }

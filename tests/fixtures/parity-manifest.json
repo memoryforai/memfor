@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 575,
+    "rows": 578,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 130,
@@ -42,7 +42,7 @@
       "dream_maintenance": 7,
       "env_config": 82,
       "evaluation_quality": 4,
-      "kb_integrity": 13,
+      "kb_integrity": 16,
       "loop_orchestration": 7,
       "modularity": 21,
       "org_team": 7,
@@ -51,13 +51,13 @@
       "test_corpus": 256
     },
     "by_status": {
-      "required": 566,
+      "required": 569,
       "excluded": 5,
       "superseded": 4
     },
     "by_verification": {
       "generated": 482,
-      "curated": 88,
+      "curated": 91,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -3338,8 +3338,8 @@
         "probe": {
           "kind": "replace",
           "path": "scripts/agentware_lib/knowledge/index/indexwrite.py",
-          "find": "    fd, tmp = tempfile.mkstemp(prefix=\".index.\", suffix=\".tmp\", dir=d)\n    try:\n        with os.fdopen(fd, \"w\", encoding=\"utf-8\", newline=\"\\n\") as f:\n            json.dump(data, f, indent=2, ensure_ascii=False)\n            f.write(\"\\n\")\n            f.flush()\n            os.fsync(f.fileno())\n        os.chmod(tmp, _replace_mode(path))\n        # Readers (recall, the dashboard, a virus scanner) take no lock, and on\n        # Windows any of them blocks the replace.\n        filelock.retry_busy(lambda: os.replace(tmp, path))\n    except BaseException:",
-          "replace": "    tmp = os.path.join(d, \".index.donor.unused\")\n    try:\n        with open(path, \"w\", encoding=\"utf-8\") as f:\n            json.dump(data, f, indent=2, ensure_ascii=False)\n            f.write(\"\\n\")\n    except BaseException:"
+          "find": "    wholefile.write_whole(indexread.index_path(kdir), text)",
+          "replace": "    with open(indexread.index_path(kdir), \"w\", encoding=\"utf-8\") as f:\n        f.write(text)"
         }
       }
     },
@@ -3407,6 +3407,27 @@
       }
     },
     {
+      "id": "kb:every-note-is-written-whole",
+      "dimension": "kb_integrity",
+      "capability": "One writer for every note, list and plan (`core.wholefile`): side file with a short name of its own, flush to the drive, move. A name of 250 bytes has room, a killed writer leaves the old file, and one pattern knows all side files, so that no save takes one along",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.core.test_wholefile",
+        "mutation": "call the side file like the note plus an ending: a note with a long name can never be written again",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/wholefile.py",
+          "find": "    side = os.path.join(folder, \".tmp-\" + uuid.uuid4().hex[:8])",
+          "replace": "    side = \"%s.tmp-%s\" % (path, uuid.uuid4().hex[:8])"
+        }
+      }
+    },
+    {
       "id": "kb:foreign-schema-cache-rejection",
       "dimension": "kb_integrity",
       "capability": "A BM25 postings-cache version neither tree has used (this tree wrote v2, the donor v1, to the SAME .cache/bm25-postings.json), so a foreign-schema cache can never load as valid. Scoped to the BM25 cache deliberately: the VECTOR cache is v1 on both sides with a byte-identical payload, so it is not a collision and must not be bumped",
@@ -3429,6 +3450,27 @@
       }
     },
     {
+      "id": "kb:git-gets-only-the-listed-variables",
+      "dimension": "kb_integrity",
+      "capability": "One door to git for a memory (`ops.gitenv`): an environment of its own, answers in files, real flushes, no lock handed on, a login that needs more is named",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_gitenv",
+        "mutation": "hand on the whole environment: a project's XDG_CONFIG_HOME then decides where the notes go",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/gitenv.py",
+          "find": "    env = {n: look(n) for n in names if look(n) is not None}",
+          "replace": "    env = dict(source)"
+        }
+      }
+    },
+    {
       "id": "kb:init-clobber-guard-union",
       "dimension": "kb_integrity",
       "capability": "The `init` clobber guard as the UNION: the wider trigger (the config already points elsewhere, sentinel or not) with this tree's exit code 3 and its structured `kb-already-configured` JSON payload",
@@ -3447,6 +3489,27 @@
           "path": "scripts/agentware_lib/features/setupcmd.py",
           "find": "    if not (existing and os.path.abspath(existing) != os.path.abspath(kdir)):\n        return None\n",
           "replace": "    if not (existing and os.path.abspath(existing) != os.path.abspath(kdir)\n            and os.path.isfile(os.path.join(existing, kblayout.SENTINEL_REL))):\n        return None\n"
+        }
+      }
+    },
+    {
+      "id": "kb:one-table-of-sentences",
+      "dimension": "kb_integrity",
+      "capability": "One table for every answer after a save (`core.say`), and one function that builds a line to type, quoted for the shell",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.core.test_say",
+        "mutation": "do not quote the words of a suggested line: a folder with a space becomes two words in the person's terminal",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/say.py",
+          "find": "    return \" \".join(quote(w) for w in words)",
+          "replace": "    return \" \".join(words)"
         }
       }
     },

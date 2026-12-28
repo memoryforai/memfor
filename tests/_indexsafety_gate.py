@@ -62,6 +62,7 @@ WRITE_MODULE = os.path.join(INDEX_PKG, "indexwrite.py")
 READ_MODULE = os.path.join(INDEX_PKG, "indexread.py")
 REBUILD_MODULE = os.path.join(INDEX_PKG, "indexrebuild.py")
 KBLAYOUT_MODULE = os.path.join(LIB_DIR, "core", "kblayout.py")
+WHOLEFILE_MODULE = os.path.join(LIB_DIR, "core", "wholefile.py")
 
 LOCK_NAME = "_index_lock"
 SAVE_NAME = "save_index"
@@ -124,47 +125,56 @@ def _funcs(tree):
             if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
 
 
-def atomic_write_errors():
-    """`save_index` stages, fsyncs, replaces — and never writes THROUGH the index."""
-    errs = []
-    if not os.path.exists(WRITE_MODULE):
-        return ["missing module: %s" % _rel(WRITE_MODULE)]
-    tree = _parse(WRITE_MODULE)
-    fns = _funcs(tree)
-    save = fns.get(SAVE_NAME)
-    if save is None:
-        return ["%s does not define %s" % (_rel(WRITE_MODULE), SAVE_NAME)]
-    # The three primitives may live in save_index itself or in a helper it calls
-    # (a decomposition must not disarm this) — so resolve across the module.
-    reachable = set()
-    pending, seen = [save], set()
+def _reachable_chains(start, fns):
+    """Every call reached from `start`, through the functions named in `fns`.
+
+    The primitives may live in save_index itself, in a helper it calls, or in
+    `core.wholefile`, the one writer of whole files: a decomposition must not
+    disarm this check, and must not turn it red either.
+    """
+    reachable, pending, seen = set(), [start], set()
     while pending:
         fn = pending.pop()
         if fn.name in seen:
             continue
         seen.add(fn.name)
-        for sub in ast.walk(fn):
-            if isinstance(sub, ast.Call):
-                chain = _attr_chain(sub.func)
-                if chain:
-                    reachable.add(chain)
-                tgt = fns.get(chain.split(".")[-1])
-                if tgt is not None and tgt is not fn:
-                    pending.append(tgt)
-    for needed in ("tempfile.mkstemp", "os.fsync", "os.replace"):
-        if needed not in reachable:
-            errs.append("%s: %s is not reached from %s (atomic durable write)"
-                        % (_rel(WRITE_MODULE), needed, SAVE_NAME))
+        for chain in (_attr_chain(sub.func) for sub in ast.walk(fn)
+                      if isinstance(sub, ast.Call)):
+            reachable.add(chain)
+            if chain.split(".")[-1] in fns:
+                pending.append(fns[chain.split(".")[-1]])
+    return reachable
+
+
+def _direct_write_opens(fn):
+    """The `open(..., "w")` calls of a function: truncate, then stream."""
+    return [sub for sub in ast.walk(fn)
+            if isinstance(sub, ast.Call) and _attr_chain(sub.func) == "open"
+            and any(isinstance(arg, ast.Constant) and "w" in str(arg.value)
+                    for arg in sub.args[1:] + [k.value for k in sub.keywords
+                                               if k.arg == "mode"])]
+
+
+def atomic_write_errors():
+    """`save_index` stages, fsyncs, replaces — and never writes THROUGH the index."""
+    if not os.path.exists(WRITE_MODULE):
+        return ["missing module: %s" % _rel(WRITE_MODULE)]
+    fns = _funcs(_parse(WRITE_MODULE))
+    save = fns.get(SAVE_NAME)
+    if save is None:
+        return ["%s does not define %s" % (_rel(WRITE_MODULE), SAVE_NAME)]
+    whole = _funcs(_parse(WHOLEFILE_MODULE)) if os.path.exists(WHOLEFILE_MODULE) else {}
+    reachable = _reachable_chains(save, dict(whole, **fns))
+    errs = ["%s: %s is not reached from %s (atomic durable write)"
+            % (_rel(WRITE_MODULE), needed[0], SAVE_NAME)
+            for needed in (("tempfile.mkstemp", "os.open"), ("os.fsync",),
+                           ("os.replace",)) if not reachable.intersection(needed)]
     # The destination must never be opened for writing: that is the truncate-then-
     # stream shape the atomic write replaces, and it is what tears a reader.
-    for sub in ast.walk(save):
-        if isinstance(sub, ast.Call) and _attr_chain(sub.func) in ("open",):
-            for arg in list(sub.args[1:]) + [k.value for k in sub.keywords
-                                             if k.arg == "mode"]:
-                if isinstance(arg, ast.Constant) and "w" in str(arg.value):
-                    errs.append("%s: %s opens a path for writing directly — the "
-                                "index must only ever be replaced, never truncated"
-                                % (_rel(WRITE_MODULE), SAVE_NAME))
+    for fn in [save] + ([whole["write_whole"]] if "write_whole" in whole else []):
+        errs += ["%s: %s opens a path for writing directly — the index must only "
+                 "ever be replaced, never truncated" % (_rel(WRITE_MODULE), fn.name)
+                 for _ in _direct_write_opens(fn)]
     return errs
 
 

@@ -89,6 +89,9 @@ START_MODULES = (
     ("tests.integration.test_wall_trial", ("windows",),
      "Only Windows has permissions that can lock a session out of a folder "
      "without an administrator."),
+    ("tests.unit.core.test_say", SYSTEMS, ""),
+    ("tests.unit.core.test_wholefile", SYSTEMS, ""),
+    ("tests.unit.ops.test_gitenv", SYSTEMS, ""),
 )
 
 #: The modules of START_MODULES that open the real Claude Code and Codex. Only

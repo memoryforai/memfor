@@ -340,6 +340,17 @@ class KbBenchmarkLedgerIsASinkTest(unittest.TestCase):
                       "the cap must still reject an ordinary over-cap blob")
         self.assertNotIn("benchmarks/history.jsonl", rejected_paths)
 
+    def test_the_side_file_of_a_writer_is_never_staged(self):
+        """Another process is writing at this moment: its half stays out."""
+        from agentware_lib.ops import staging
+        repo = _init_repo(os.path.join(self.tmp, "kb-side"))
+        self._seed(repo, "references/a.md")
+        for name in ("a.md", ".tmp-0a1b2c3d", "a.md.tmp.4711", "a.md.tmp"):
+            with open(os.path.join(repo, "references", name), "w") as f:
+                f.write("half of it")
+        allow, rejected = staging.kb_git_stage_allowlist(repo, "")
+        self.assertEqual((allow, rejected), (["references/a.md"], []))
+
     def test_the_ledger_actually_reaches_the_commit(self):
         """End to end: `kb-git commit` carries an over-cap ledger into HEAD."""
         repo = _init_repo(os.path.join(self.tmp, "kb2"))

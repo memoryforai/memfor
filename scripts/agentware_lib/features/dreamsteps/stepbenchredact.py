@@ -10,7 +10,7 @@ primitive -> dreamsteps.dreamcapture; the eval-record step that re-runs this one
 post-record -> dreamsteps.stepevalrecord; the ordered registry that binds this
 handler to id "b" -> dreamsteps.registry. See catalog/modules.json.
 Layer deps: retrieval (bench, ledger, scorecard + the HISTORY_REL /
-SCORECARD_REL constants BY NAME) DOWNWARD -- plus ONE dreamsteps SIBLING
+SCORECARD_REL constants BY NAME) + core.wholefile, DOWNWARD -- plus ONE dreamsteps SIBLING
 (dreamcapture, a stdlib-only leaf), so the package graph stays acyclic.
 Fan-in: 2 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 Determinism: a missing ledger degrades to a clean SKIP and the scorecard write is
@@ -21,6 +21,7 @@ byte-stable for unchanged inputs (INV-1).
 
 import os
 
+import agentware_lib.core.wholefile as wholefile
 import agentware_lib.retrieval.bench as _bench
 import agentware_lib.retrieval.ledger as _ledger
 import agentware_lib.retrieval.scorecard as _scorecard
@@ -44,8 +45,7 @@ def _dream_step_bench_redact(kdir, dry_run):
         rows = _ledger._read_ledger(ledger)
         scorecard = os.path.join(os.path.dirname(ledger),
                                  os.path.basename(SCORECARD_REL))
-        with open(scorecard, "w", encoding="utf-8", newline="\n") as f:
-            f.write(_scorecard.render_scorecard(rows))
+        wholefile.write_whole(scorecard, _scorecard.render_scorecard(rows))
     except OSError:
         pass
     return {"status": "ok", "rows": total, "scrubbed": changed,
