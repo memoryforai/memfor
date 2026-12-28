@@ -2715,6 +2715,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/features/_indexcmd_support.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/features/_mcp_support.py"
     },
     {
@@ -2861,6 +2866,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/features/test_indexcmd.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/features/test_indexcmd_answers.py"
     },
     {
       "layer": "tests",

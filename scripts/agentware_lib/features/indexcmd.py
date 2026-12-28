@@ -184,31 +184,36 @@ def _sync_prompt_row(path, interactive):
     The interactive prompts fall back to the DERIVED values on an empty answer,
     so hitting return is the documented way to accept the suggestion. A
     non-interactive run (the loop, CI, a pipe) takes those same derived values
-    without asking — never blocking on stdin (R-SHELL-01).
+    without asking — never blocking on stdin (R-SHELL-01). So does one whose input
+    is at its end: on Windows the empty device NUL calls itself a terminal.
     """
     category = index._infer_category(path)
     eid = index._suggest_id(path)
     title = index._suggest_title(path)
     if not interactive:
         return eid, title, category, category, title
-    tags_in = input("tags for %s (comma-sep) [%s]: " % (path, category)).strip() \
-        or category
-    summary_in = input("summary for %s [%s]: " % (path, title)).strip() \
-        or title
+    try:
+        tags_in = input("tags for %s (comma-sep) [%s]: " % (path, category)).strip() \
+            or category
+        summary_in = input("summary for %s [%s]: " % (path, title)).strip() \
+            or title
+    except EOFError:
+        return eid, title, category, category, title
     return eid, title, category, tags_in, summary_in
 
 
-def _sync_apply(kdir, data, candidates):
+def _sync_apply(kdir, data, candidates, answers=None):
     """Add every candidate to `data`, returning (added, failures).
 
-    MUTATES `data` in memory only — persisting is the caller's job, because a
-    run where every add failed must not rewrite the index at all.
+    `answers` holds the row of each file that a person was asked about; any other
+    file gets the derived one. MUTATES `data` in memory only — persisting is the
+    caller's job, because a run where every add failed must not rewrite the
+    index at all.
     """
     added, failures = [], []
-    interactive = sys.stdin.isatty()
     for path in candidates:
-        eid, title, category, tags_in, summary_in = _sync_prompt_row(
-            path, interactive)
+        eid, title, category, tags_in, summary_in = (
+            (answers or {}).get(path) or _sync_prompt_row(path, False))
         entry, add_err = index._do_add(
             kdir, data, eid, title, category, path, index.parse_tags(tags_in),
             summary_in)
@@ -246,18 +251,28 @@ def cmd_index_sync(args):
     kdir = config.require_knowledge_dir()
     if not kdir:
         return 1
+    data, err = index.load_index(kdir)
+    if err is not None:
+        sys.stderr.write("agentware: %s\n" % err)
+        return 1
+
+    candidates = index.scan_unindexed(kdir, data)
+    as_json = getattr(args, "format", "text") == "json"
+    if not args.fix:
+        return _sync_dry_report(candidates, as_json)
+
+    # The questions before the lock: a person who thinks holds up no other save.
+    index.wait_for_turn(kdir)
+    interactive = sys.stdin.isatty()
+    answers = {path: _sync_prompt_row(path, interactive) for path in candidates}
     with index._index_lock(kdir):  # serialize load->mutate->save (B2 lost-update guard)
         data, err = index.load_index(kdir)
         if err is not None:
             sys.stderr.write("agentware: %s\n" % err)
             return 1
 
-        candidates = index.scan_unindexed(kdir, data)
-        as_json = getattr(args, "format", "text") == "json"
-        if not args.fix:
-            return _sync_dry_report(candidates, as_json)
-
-        added, failures = _sync_apply(kdir, data, candidates)
+        added, failures = _sync_apply(
+            kdir, data, index.scan_unindexed(kdir, data), answers)
         if added:
             index.save_index(kdir, data)
         return _sync_fix_report(added, failures, as_json)
