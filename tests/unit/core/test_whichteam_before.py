@@ -1,0 +1,210 @@
+"""`agentware_lib.core.config.whichteam` and what is older than the settings (R-MOD-06:
+the owning unit file is `test_whichteam.py`).
+
+The names of before, a chat or a run that was opened before the start record, and a
+memory of the old kind: each goes on as today, or it stops and nothing is made.
+"""
+
+from tests.unit.core import _whichteam_cases as cases
+from tests.unit.core._settings_support import SCRIPTS, mysettings
+from tests.unit.core._whichteam_support import WorldTestCase
+
+import os
+import shutil
+import sys
+import unittest
+from unittest import mock
+
+
+class OldNamesTest(WorldTestCase):
+
+    def org(self, team):
+        return {"AGENTWARE_ORG_ROOT": "{tmp}/work", "AGENTWARE_TEAM": team}
+
+    def test_a_folder_that_is_no_team_of_mine_goes_as_today(self):
+        self.build("memories", "work")
+        notes = self.folder("notes")
+        self.write(os.path.join(notes, "MAIN.md"), "x")
+        for line in ("agentware learn x", "agentware recall x", "agentware loop x"):
+            got = self.ask(line, {"AGENTWARE_KNOWLEDGE_DIR": notes})
+            self.assertEqual(self.short(got), ("today", notes))
+        black = os.path.join(self.tmp, "work", "teams", "black")
+        self.assertEqual(self.short(self.ask("agentware learn x", self.org("black"))),
+                         ("today", black))
+        self.refusal("memfor", "is of the old kind", env={"AGENTWARE_KNOWLEDGE_DIR": notes})
+        self.refusal("memfor", "is not entered on this computer (AGENTWARE_TEAM)",
+                     "memfor setup repo NAME", env=self.org("black"))
+
+    def test_a_wrong_name_makes_nothing(self):
+        for name in ("teams", "typo"):  # with settings, and before anybody typed `setup`
+            if name == "teams":
+                self.build("memories", "work")
+            else:
+                os.remove(mysettings.path())
+            left = self.folder("work", "teams", "typo")
+            for path in ("", "logs/prompts.log", ".cache/x", "index.json", ".gitignore"):
+                if path:
+                    self.write(os.path.join(left, *path.split("/")), "x")
+                for line in ("agentware learn x", "agentware recall x"):
+                    said = self.refusal(line, 'there is no team "typo"', "(AGENTWARE_TEAM)",
+                                        "team create typo", "kb-git pull",
+                                        env=self.org("typo"))
+            self.assertIn("ops", said)
+            self.write(os.path.join(left, "learnings", "one.md"), "x")
+            self.assertEqual(self.short(self.ask("agentware learn x", self.org("typo"))),
+                             ("today", left), "notes without a row in the list go on")
+            shutil.rmtree(left)
+        self.refusal("agentware learn x", "there is no memory at", "NAME_X",
+                     env={"AGENTWARE_KNOWLEDGE_DIR": "{tmp}/NAME_X"})
+
+    def test_a_team_of_the_member_list_may_be_empty(self):
+        self.build("memories", "work")
+        black = os.path.join(self.tmp, "work", "teams", "black")
+        shutil.rmtree(os.path.join(black, "learnings"))
+        os.remove(os.path.join(black, ".team-id"))
+        self.assertEqual(self.ask("agentware learn x", self.org("black")).memory, black)
+
+    def test_some_commands_may_go_on_without_a_memory(self):
+        got = self.ask("agentware learn x", self.org("typo"), makes=True)
+        self.assertEqual(got.memory, os.path.join(self.tmp, "work", "teams", "typo"))
+
+    def test_config_env_decides_only_where_nobody_typed_setup(self):
+        notes = self.folder("notes")
+        self.write(os.path.join(notes, "MAIN.md"), "x")
+        self.write(self.old_config, "AGENTWARE_KNOWLEDGE_DIR=%s\n" % notes)
+        self.assertEqual(self.short(self.ask("agentware learn x")), ("today", notes))
+        self.build("memories")
+        self.assertEqual(self.short(self.ask("agentware learn x")),
+                         "memories/personal default")
+        os.remove(mysettings.path())
+        shutil.rmtree(notes)
+        self.refusal("agentware learn x", "your memory is not at",
+                     "config --set-knowledge-dir NEW-FOLDER")
+
+    def test_nothing_at_all(self):
+        self.assertEqual(self.short(self.ask("agentware recall x")), ("today", None))
+        self.refusal("agentware --team ops learn x", "nothing is set up")
+        with mock.patch.object(sys, "stdin", mock.Mock(isatty=lambda: False)):
+            self.refusal("memfor", "(without a terminal:  ", "setup --yes --me HANDLE)")
+        with mock.patch.object(sys, "stdin", mock.Mock(isatty=lambda: True)):
+            self.assertNotIn("without a terminal", self.refusal("memfor"))
+
+    def test_new_and_old_names_agree(self):
+        self.build("memories", "work")
+        old = {"AGENTWARE_KNOWLEDGE_DIR": "{tmp}/work/teams/ops"}
+        for new in ({"MEMFOR_TEAM": "ops"}, {"MEMFOR_REPO": "work"}):
+            self.assertEqual(self.short(self.ask("memfor", dict(old, **new))),
+                             "work/ops variable")
+        self.refusal("memfor", "MEMFOR_REPO says memories, AGENTWARE_KNOWLEDGE_DIR says ops",
+                     env=dict(old, MEMFOR_REPO="memories"))
+        self.refusal("memfor", "MEMFOR_TEAM says ops", self.tmp,
+                     env={"MEMFOR_TEAM": "ops", "AGENTWARE_KNOWLEDGE_DIR": "{tmp}/x"})
+
+    def test_a_memory_that_was_moved(self):
+        data = self.build("memories", "work")
+        backup = self.folder("backup")
+        self.write(os.path.join(backup, "MAIN.md"), "x")
+        data["repositories"]["memories"]["moved_from"] = [backup]
+        self.settings(**data)
+        old = {"AGENTWARE_KNOWLEDGE_DIR": backup}
+        said = self.refusal("agentware learn x", "this memory was moved to", env=old)
+        self.assertIn("memfor --team personal", said)
+        self.assertEqual(self.short(self.ask("agentware --team ops learn x", old)),
+                         "work/ops typed", "the suggested line works beside the variable")
+        self.write(self.old_config, "AGENTWARE_KNOWLEDGE_DIR=%s\n" % backup)
+        self.assertEqual(self.short(self.ask("agentware recall x")),
+                         "memories/personal default", "only config.env names it")
+        self.refusal("agentware learn x", "was moved to", env={"CLAUDECODE": "1"})
+        self.assertEqual(self.ask("agentware learn x", {"AGENTWARE_ORIGIN": "loop"}).memory,
+                         backup, "a run from before ends in its old memory")
+        data["repositories"].pop("work")
+        self.settings(**data)
+        self.assertNotIn("team", self.refusal("agentware learn x", "start:  ", env=old)
+                         .replace(self.tmp, "").replace(SCRIPTS, ""))
+
+
+class OldStartTest(WorldTestCase):
+    """A chat or a run that was opened before the start record: only its marks are here."""
+
+    def setUp(self):
+        super().setUp()
+        self.data = self.build("memories", "work")
+        self.ops = os.path.join(self.tmp, "work", "teams", "ops")
+        self.write(self.old_config, "AGENTWARE_KNOWLEDGE_DIR=%s\n" % self.ops)
+
+    def test_it_goes_on_in_the_memory_that_todays_lookup_finds(self):
+        for mark in ({"CLAUDECODE": "1"}, {"CLAUDE_CODE_SESSION_ID": "x"},
+                     {"CODEX_THREAD_ID": "x"}, {"AGENTWARE_ORIGIN": "loop-main"}):
+            for line in ("agentware learn x", "agentware recall x", "agentware loop x",
+                         "agentware --team ops learn x", "agentware --repo work learn x"):
+                self.assertEqual(self.short(self.ask(line, mark)), ("old start", self.ops))
+        os.remove(mysettings.path())
+        self.assertEqual(self.short(self.ask("agentware learn x", {"CLAUDECODE": "1"})),
+                         ("old start", self.ops))
+
+    def test_another_combination_is_refused(self):
+        chat = {"CLAUDECODE": "1"}
+        for line in ("memfor --team personal", "agentware --team personal learn x",
+                     "memfor --repo memories", "memfor --harness codex"):
+            self.refusal(line, "locked to ops, Claude Code", env=chat)
+        self.refusal("agentware learn x", "MEMFOR_TEAM=personal is set inside",
+                     env=dict(chat, MEMFOR_TEAM="personal"))
+
+    def test_a_start_inside_keeps_team_and_harness(self):
+        got = self.ask("memfor", {"CODEX_THREAD_ID": "x"})
+        self.assertEqual((self.short(got), got.harness), ("work/ops chat", "codex"))
+
+    def test_in_a_memory_of_the_old_kind(self):
+        notes = self.folder("notes")
+        self.write(os.path.join(notes, "MAIN.md"), "x")
+        self.write(self.old_config, "AGENTWARE_KNOWLEDGE_DIR=%s\n" % notes)
+        chat = {"CLAUDECODE": "1"}
+        self.assertEqual(self.short(self.ask("agentware learn x", chat)), ("old start", notes))
+        self.refusal("memfor", "is of the old kind", env=chat)
+        self.refusal("agentware --team ops learn x", "locked to " + notes, env=chat)
+
+    def test_without_any_memory(self):
+        os.remove(self.old_config)
+        chat = {"CLAUDECODE": "1"}
+        self.assertEqual(self.short(self.ask("agentware learn x", chat)), ("old start", None))
+        self.assertEqual(self.short(self.ask("memfor", chat)), "memories/personal default")
+
+
+class FlatTest(WorldTestCase):
+    """A memory of the old kind beside teams (D 7.5)."""
+
+    def setUp(self):
+        super().setUp()
+        self.notes = self.folder("notes")
+        self.write(os.path.join(self.notes, "MAIN.md"), "x")
+
+    def test_without_a_default_untyped_commands_go_there(self):
+        self.build("memories", "work", flat=self.notes, default={"harness": "claude"})
+        for line in ("agentware learn x", "agentware recall x", "agentware loop x"):
+            self.assertEqual(self.short(self.ask(line)), ("flat", self.notes))
+        self.refusal("memfor", "is of the old kind", "Nothing was started.")
+        self.assertEqual(self.short(self.ask("memfor --team ops")), "work/ops typed")
+        shutil.rmtree(self.notes)
+        self.refusal("agentware learn x", "your memory is not at")
+
+    def test_a_chosen_default_counts(self):
+        self.build("memories", flat=self.notes)
+        for line in ("agentware learn x", "agentware recall x", "memfor"):
+            self.assertEqual(self.short(self.ask(line)), "memories/personal default")
+        self.build("memories", "work", flat=self.notes)
+        self.refusal("agentware learn x", "Say where this goes:")
+
+    def test_before_setup(self):
+        self.write(self.old_config, "AGENTWARE_KNOWLEDGE_DIR=%s\n" % self.notes)
+        self.refusal("memfor", "is of the old kind")
+        os.remove(os.path.join(self.notes, "MAIN.md"))
+        self.refusal("memfor", "nothing is set up on this computer yet")
+
+    def test_it_is_another_memory(self):
+        self.build("memories", flat=self.notes)
+        record = self.session(cases.ENDED, "memories", "personal")
+        self.refusal("memfor", "has ended", record=record)
+
+
+if __name__ == "__main__":
+    unittest.main()

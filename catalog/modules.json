@@ -185,7 +185,22 @@
     {
       "layer": "lib",
       "line_cap": 600,
+      "path": "scripts/agentware_lib/core/config/mysettings.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
+      "path": "scripts/agentware_lib/core/config/oldplace.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
       "path": "scripts/agentware_lib/core/config/orgresolve.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
+      "path": "scripts/agentware_lib/core/config/whichteam.py"
     },
     {
       "layer": "lib",
@@ -286,6 +301,11 @@
       "layer": "lib",
       "line_cap": 600,
       "path": "scripts/agentware_lib/core/say.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
+      "path": "scripts/agentware_lib/core/saystart.py"
     },
     {
       "layer": "lib",
@@ -2745,6 +2765,21 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/core/_settings_support.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/core/_whichteam_cases.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/core/_whichteam_support.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/core/test_embedderapi.py"
     },
     {
@@ -2775,7 +2810,17 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/core/test_mysettings.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/core/test_notenames.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/core/test_oldplace.py"
     },
     {
       "layer": "tests",
@@ -2800,12 +2845,27 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/core/test_saystart.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/core/test_startrecord.py"
     },
     {
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/core/test_teamid.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/core/test_whichteam.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/core/test_whichteam_before.py"
     },
     {
       "layer": "tests",
@@ -4905,6 +4965,88 @@
     },
     {
       "anchor_symbols": [
+        "FORMAT",
+        "Repository",
+        "Team",
+        "Unusable",
+        "_checked",
+        "_locked",
+        "_mine",
+        "_read",
+        "_rows",
+        "_text",
+        "change",
+        "choose_default",
+        "enter_harness",
+        "enter_repository",
+        "enter_team",
+        "home",
+        "is_shared",
+        "load",
+        "moved_to",
+        "others",
+        "path",
+        "proposed_name",
+        "real_folder",
+        "same_folder",
+        "team_at",
+        "teams",
+        "the_repository"
+      ],
+      "depended_on_by": [
+        "agentware_lib.core.config.oldplace",
+        "agentware_lib.core.config.whichteam"
+      ],
+      "dependency_direction": "core -> (nothing above)",
+      "depends_on": [
+        "agentware_lib.core.filelock",
+        "agentware_lib.core.orgkeys",
+        "agentware_lib.core.say",
+        "agentware_lib.core.teamid",
+        "agentware_lib.core.wholefile"
+      ],
+      "layer": "core",
+      "name": "agentware_lib.core.config.mysettings",
+      "not_owns": "which team a command means (agentware_lib.core.config.whichteam); the sentence for a refusal (agentware_lib.core.saystart); when the file is made (`memfor setup`); config.env (…config.configwrite); git, so the caller says whether a repository has a server.",
+      "owns": "`~/.memfor/settings.json`: load(), the one reader, and change(), the ONLY writer; the edits that go through it (enter_repository, enter_team, enter_harness, choose_default); what the file says about teams (teams, others, team_at, moved_to); Repository, one of my repositories as it lies on the disk; and is_shared().",
+      "path": "scripts/agentware_lib/core/config/mysettings.py",
+      "test_file": "tests/unit/core/test_mysettings.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "OldPlace",
+        "_file_says",
+        "_full",
+        "_lines_of",
+        "_said",
+        "find",
+        "holds_notes",
+        "repository_around",
+        "team_names"
+      ],
+      "depended_on_by": [
+        "agentware_lib.core.config.whichteam"
+      ],
+      "dependency_direction": "core -> (nothing above)",
+      "depends_on": [
+        "agentware_lib.core.config.mysettings",
+        "agentware_lib.core.notenames",
+        "agentware_lib.core.orgkeys",
+        "agentware_lib.core.wholefile"
+      ],
+      "layer": "core",
+      "name": "agentware_lib.core.config.oldplace",
+      "not_owns": "the lookup that the commands of today use (agentware_lib.core.config. configresolve; a test holds the two together); what follows from the answer (…config.whichteam).",
+      "owns": "find(), the folder that today's variables and config.env name, with the one name that says it; and what tells a mistyped folder from a memory: holds_notes(), repository_around(), team_names().",
+      "path": "scripts/agentware_lib/core/config/oldplace.py",
+      "test_file": "tests/unit/core/test_oldplace.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
         "_entry_origin_team",
         "_infer_team_from_kdir",
         "_kdir_is_shared_root",
@@ -4928,6 +5070,66 @@
       "path": "scripts/agentware_lib/core/config/orgresolve.py",
       "test_file": "tests/unit/core/test_orgresolve.py",
       "test_file_present": false,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "Choice",
+        "READ",
+        "RUN",
+        "Refused",
+        "SAVE",
+        "START",
+        "Typed",
+        "_Question",
+        "_alone",
+        "_as_today",
+        "_beside_old_names",
+        "_contradiction",
+        "_decide",
+        "_env",
+        "_flat",
+        "_harness",
+        "_in_old_start",
+        "_in_repository",
+        "_in_session",
+        "_is_mine",
+        "_name_now",
+        "_named",
+        "_near",
+        "_near_team",
+        "_new_name",
+        "_no_repository",
+        "_no_team",
+        "_opened",
+        "_outside",
+        "_refuse_another",
+        "_refuse_another_than",
+        "_refuse_moved",
+        "_refuse_wrong",
+        "_split",
+        "_typed",
+        "_usual",
+        "_variables",
+        "_which_harness",
+        "_without_settings",
+        "decide",
+        "every"
+      ],
+      "depended_on_by": [],
+      "dependency_direction": "core -> (nothing above)",
+      "depends_on": [
+        "agentware_lib.core.config.mysettings",
+        "agentware_lib.core.config.oldplace",
+        "agentware_lib.core.saystart"
+      ],
+      "layer": "core",
+      "name": "agentware_lib.core.config.whichteam",
+      "not_owns": "the settings and the look into a repository (agentware_lib.core.config. mysettings); where the names of before lead (agentware_lib.core.config.oldplace); the start record and whether its session is alive: the caller hands both over; the sentences (agentware_lib.core.saystart); whether the chosen folder may be used, which is asked again at each access.",
+      "owns": "decide(), the one order for start, run, read and save: the living session, what was typed, the variables, the default or the only team, else a refusal; and every(), the same for a nightly job, which visits each team.",
+      "path": "scripts/agentware_lib/core/config/whichteam.py",
+      "test_file": "tests/unit/core/test_whichteam.py",
+      "test_file_present": true,
       "verbs": []
     },
     {
@@ -5049,6 +5251,7 @@
       ],
       "depended_on_by": [
         "agentware_lib.cli",
+        "agentware_lib.core.config.mysettings",
         "agentware_lib.core.livingprocs",
         "agentware_lib.core.mayuse",
         "agentware_lib.core.pkghome",
@@ -5368,6 +5571,8 @@
         "same_name"
       ],
       "depended_on_by": [
+        "agentware_lib.core.config.oldplace",
+        "agentware_lib.core.saystart",
         "agentware_lib.ops.gitenv",
         "agentware_lib.ops.savelist",
         "agentware_lib.ops.saver",
@@ -5430,6 +5635,8 @@
         "_ORG_FRONTMATTER_FIELDS"
       ],
       "depended_on_by": [
+        "agentware_lib.core.config.mysettings",
+        "agentware_lib.core.config.oldplace",
         "agentware_lib.core.config.orgresolve",
         "agentware_lib.core.frontmatter",
         "agentware_lib.core.mayuse",
@@ -5798,7 +6005,9 @@
       ],
       "depended_on_by": [
         "agentware_lib.cli",
+        "agentware_lib.core.config.mysettings",
         "agentware_lib.core.refusals",
+        "agentware_lib.core.saystart",
         "agentware_lib.ops.asideword",
         "agentware_lib.ops.gitenv",
         "agentware_lib.ops.kbgit",
@@ -5815,6 +6024,43 @@
       "owns": "the answers after a save (saved(), the table _SAVED) and the refusal of a writer that got no lock (no_lock(), the table _NO_LOCK); suggest(), the one function that builds a line for a person to type; and how a name or an address may be shown (shown, without_login).",
       "path": "scripts/agentware_lib/core/say.py",
       "test_file": "tests/unit/core/test_say.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "HARNESSES",
+        "READ",
+        "REASONS",
+        "RESERVED",
+        "RUN",
+        "SAVE",
+        "START",
+        "_line",
+        "_own",
+        "_rows",
+        "_suggest",
+        "_values",
+        "may_be_called",
+        "notes_line",
+        "refused",
+        "retyped",
+        "start_line"
+      ],
+      "depended_on_by": [
+        "agentware_lib.core.config.whichteam"
+      ],
+      "dependency_direction": "core -> (nothing above)",
+      "depends_on": [
+        "agentware_lib.core.notenames",
+        "agentware_lib.core.say"
+      ],
+      "layer": "core",
+      "name": "agentware_lib.core.saystart",
+      "not_owns": "which answer is true (agentware_lib.core.config.whichteam); the answers after a save, and the quoting of a line (agentware_lib.core.say).",
+      "owns": "the refusals of a command that cannot say which memory it means (refused(), the table _REFUSED); the start line of a chat (start_line, notes_line, REASONS); retyped(), which changes one word of the line that was typed; and the words that memfor keeps for itself (RESERVED, may_be_called).",
+      "path": "scripts/agentware_lib/core/saystart.py",
+      "test_file": "tests/unit/core/test_saystart.py",
       "test_file_present": true,
       "verbs": []
     },
@@ -5885,6 +6131,7 @@
         "read"
       ],
       "depended_on_by": [
+        "agentware_lib.core.config.mysettings",
         "agentware_lib.core.mayuse",
         "agentware_lib.ops.fetchedlook",
         "agentware_lib.ops.savelist",
@@ -5909,6 +6156,8 @@
         "write_whole"
       ],
       "depended_on_by": [
+        "agentware_lib.core.config.mysettings",
+        "agentware_lib.core.config.oldplace",
         "agentware_lib.core.frontmatter",
         "agentware_lib.core.kblayout",
         "agentware_lib.core.livingprocs",

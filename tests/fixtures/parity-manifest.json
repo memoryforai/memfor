@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 600,
+    "rows": 604,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 130,
@@ -42,7 +42,7 @@
       "dream_maintenance": 7,
       "env_config": 82,
       "evaluation_quality": 4,
-      "kb_integrity": 38,
+      "kb_integrity": 42,
       "loop_orchestration": 7,
       "modularity": 21,
       "org_team": 7,
@@ -51,13 +51,13 @@
       "test_corpus": 256
     },
     "by_status": {
-      "required": 591,
+      "required": 595,
       "excluded": 5,
       "superseded": 4
     },
     "by_verification": {
       "generated": 482,
-      "curated": 113,
+      "curated": 117,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -3554,6 +3554,27 @@
       }
     },
     {
+      "id": "kb:a-refusal-names-the-way-out",
+      "dimension": "kb_integrity",
+      "capability": "One table for every refusal about team, harness and memory (`core.saystart`): the typed line again, only the wrong word changed",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.core.test_saystart",
+        "mutation": "change words behind `--` too: what belongs to the harness is lost in the suggested line",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/saystart.py",
+          "find": "    end = line.index(\"--\") if \"--\" in line else len(line)",
+          "replace": "    end = len(line)"
+        }
+      }
+    },
+    {
       "id": "kb:a-refusal-says-what-did-not-happen",
       "dimension": "kb_integrity",
       "capability": "One table for every reason why a session or a start does not go on (`core.refusals`); a person with one memory never reads the word \"team\"",
@@ -3850,6 +3871,27 @@
       }
     },
     {
+      "id": "kb:many-writers-one-settings-file",
+      "dimension": "kb_integrity",
+      "capability": "One file says which repositories and teams are mine (`core.config.mysettings`), with one writer: lock, read anew, move into place; a key that nobody knows stays, a newer file is refused",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.core.test_mysettings",
+        "mutation": "write without the lock: of twenty teams that are entered at once most are missing afterwards",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/config/mysettings.py",
+          "find": "    with _locked():\n        before = load()",
+          "replace": "    if True:\n        before = load()"
+        }
+      }
+    },
+    {
       "id": "kb:no-lock-no-write",
       "dimension": "kb_integrity",
       "capability": "A command whose file goes into git has the memory's lock within ten seconds or is refused with exit code 125; so is one on a drive without locks",
@@ -4057,6 +4099,48 @@
           "path": "scripts/agentware_lib/knowledge/index/indexvalidate.py",
           "find": "        if title.replace(\"*\", \"\").strip():\n            return True",
           "replace": "        if title:\n            return True"
+        }
+      }
+    },
+    {
+      "id": "kb:the-first-word-decides-the-memory",
+      "dimension": "kb_integrity",
+      "capability": "One order for every command (`core.config.whichteam`): session, typed, variables, default; what cannot be used stops the command",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.core.test_whichteam",
+        "mutation": "let a session go on with another team that is typed in it: its note goes to a memory that this chat may not write",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/config/whichteam.py",
+          "find": "    _refuse_another(q, _is_mine, lock, rec[\"TEAM\"])\n",
+          "replace": ""
+        }
+      }
+    },
+    {
+      "id": "kb:the-names-of-before-lead-to-the-same-folder",
+      "dimension": "kb_integrity",
+      "capability": "Where the variables of before lead (`core.config.oldplace`): the folder that today's lookup finds, with the name that says it",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.core.test_oldplace",
+        "mutation": "count `.gitignore` as a note: a mistyped folder in which one `recall` ran then passes for a memory",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/config/oldplace.py",
+          "find": "if not (name == \".gitignore\" or notenames.local(place)",
+          "replace": "if not (notenames.local(place)"
         }
       }
     },
