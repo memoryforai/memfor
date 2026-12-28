@@ -14,6 +14,19 @@ START_ROWS = (
      LOCAL, 22, "tests.unit.core.test_livingprocs",
      "take a program that has ended and is not cleared away for a living one: an "
      "ended session looks like somebody else's, and every command is refused"),
+    ("kb:a-record-is-whole-and-mine-or-refused", "kb_integrity",
+     "One file says what a start has decided (`core.startrecord`): written whole, "
+     "never changed, refused if it is half, planted, somebody else's or from a newer "
+     "memfor; `alive` tells the own session from another one and from an ended one",
+     LOCAL, 22, "tests.unit.core.test_startrecord",
+     "take a record that others can write: another user of this computer then chooses "
+     "where the notes go"),
+    ("kb:a-refusal-says-what-did-not-happen", "kb_integrity",
+     "One table for every reason why a session or a start does not go on "
+     "(`core.refusals`); a person with one memory never reads the word \"team\"",
+     LOCAL, 22, "tests.unit.core.test_refusals",
+     "print a value as it is: a folder name with a line break writes a sentence of "
+     "ours into the terminal"),
 )
 
 START_PROBES = {
@@ -22,5 +35,17 @@ START_PROBES = {
         "path": "scripts/agentware_lib/core/livingprocs.py",
         "find": "    if words[0] in (b\"Z\", b\"X\", b\"x\"):",
         "replace": "    if False:"
+    },
+    "kb:a-record-is-whole-and-mine-or-refused": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/core/startrecord.py",
+        "find": "            if not _private(about):",
+        "replace": "            if False:"
+    },
+    "kb:a-refusal-says-what-did-not-happen": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/core/refusals.py",
+        "find": "else say.shown(parts[m.group(1)])",
+        "replace": "else str(parts[m.group(1)])"
     },
 }
