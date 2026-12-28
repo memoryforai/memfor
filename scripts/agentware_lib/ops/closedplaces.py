@@ -2,12 +2,13 @@
 
 Owns: closed(), the paths of every other memory on this computer, and all_but(), the
 rest; foreign_skills() and own_skills(), the approved skills in the folder of the harness;
-chat_texts(), where Claude Code and Codex keep what was said.
+chat_texts(), where Claude Code and Codex keep what was said; unchanging(), what a chat
+may read and must not write, because the lock hangs on it.
 Does NOT own: whose a skill is (features.skillowner); the words of a harness for "closed" (ops.harnessopts, ops.codexopts); is
 there another memory at all (core.mayuse.others); which repositories and teams there are
 (core.config.mysettings).
-Layer deps: ops -> core (config.mysettings, orgkeys, paths,
-startrecord, teamid), and inside one function features.skillowner.
+Layer deps: ops -> core (config.configkeys, config.mysettings, orgkeys, paths, startrecord,
+teamid), and inside two functions features (skilllock, skillowner).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 Every path is a real one, without a link in it: Codex cannot close a link. A folder that
@@ -23,6 +24,7 @@ import re
 import string
 import tempfile
 
+import agentware_lib.core.config.configkeys as configkeys
 import agentware_lib.core.config.mysettings as mysettings
 import agentware_lib.core.orgkeys as orgkeys
 import agentware_lib.core.paths as paths
@@ -157,6 +159,28 @@ def _private(record, settings):
     return [os.path.join(folder, i) for i in ids - {record["TEAM_ID"]}]
 
 
+def unchanging(record, project):
+    """What no tool may write while there is another memory: the folder of memfor with the
+    start records, the chat files and the settings, its older settings and the list of
+    approved skills, and what runs in the engine. A record that is changed opens the lock.
+
+    A folder that holds my notes or the project is not named itself, only the rest of it.
+    """
+    keep = [os.path.realpath(f) for f in (record["MEMORY"], project) if f]
+    walk = _Walk(keep, keep)
+    engine = os.path.realpath(record["ENGINE"])
+    for folder in (paths.memfor_home(), os.path.join(engine, "scripts"),
+                   os.path.join(engine, ".claude")):
+        walk.close(os.path.realpath(folder))
+    return sorted(walk.found | {os.path.realpath(f) for f in (
+        configkeys.HOME_CONFIG, _skill_list())})
+
+
+def _skill_list():
+    import agentware_lib.features.skilllock as skilllock  # upward, as in _skills()
+    return skilllock._skill_lock_path()
+
+
 # --- skills ------------------------------------------------------------------------
 def foreign_skills(record):
     """{name: folder} of the approved skills that belong to another team."""
@@ -212,6 +236,7 @@ _EXPORTS = [
     "own_skills",
     "harness_home",
     "chat_texts",
+    "unchanging",
 ]
 
 __all__ = list(_EXPORTS)

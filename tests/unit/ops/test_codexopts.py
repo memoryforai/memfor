@@ -309,6 +309,21 @@ class ChatTest(CodexTestCase):
             self.options(*words)
 
 
+    def test_no_chat_opens_outside_of_the_start(self):
+        """Another program would run its commands, without the profile of this start."""
+        lines = (["--remote", "ws://127.0.0.1:1"], ["hi", "--remote=unix://"], ["--cloud", "hi"],
+                 ["resume", CHAT, "--cloud"], ["exec", "--cloud", "hi"], ["app-server"],
+                 ["remote-control"], ["-m", "x", "exec-server"])
+        for words in lines:
+            self.assertEqual(self.options(*words)[:len(words)], words, "one memory")
+        self.more_memories()
+        startrecord.note_chat(CHAT, self.record())
+        for words in lines:
+            self.assertEqual(self.refused(*words), "word not passed on", words)
+        for words in (["exec", "app-server"], ["--", "--cloud"]):
+            self.options(*words)
+
+
 class SettingsTest(CodexTestCase):
 
     def test_settings_that_cannot_be_read(self):

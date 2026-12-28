@@ -78,9 +78,11 @@ class ClaudeTest(OptionsTestCase):
             os.path.join(self.home, *names) for names in (
                 (".codex", "sessions"), (".codex", "archived_sessions"),
                 (".codex", "history.jsonl"), (".claude", "history.jsonl"))]
+        fixed = closedplaces.unchanging(self.made, self.shop)
+        rules = [(tool, place) for place in places for tool in ("Read", "Edit")]
+        rules += [("Edit", place) for place in fixed]
         self.assertEqual(sorted(data["permissions"]["deny"]), sorted(
-            "%s(%s)" % (tool, harnessopts.claude_path(p))
-            for p in places for tool in ("Read", "Edit")))
+            "%s(%s)" % (tool, harnessopts.claude_path(place)) for tool, place in rules))
         self.assertEqual(data["skillOverrides"], {"theirs": "off"})
         self.assertEqual(data["crossSessionInbound"], "refuse")
 
@@ -101,14 +103,30 @@ class ClaudeTest(OptionsTestCase):
             self.assertEqual(hook.get("onFailure"),
                              None if event == "SessionStart" else "block")
 
+    def test_a_chat_cannot_switch_the_hooks_off(self):
+        """Claude Code reads the settings of the person again while it runs. What the
+        person has chosen before the start stays."""
+        self.assertNotIn("disableAllHooks", self.file())
+        self.more_memories()
+        self.assertIs(self.file()["disableAllHooks"], False)
+        for path in (self.home + "/.claude/settings.json",
+                     self.engine + "/.claude/settings.local.json"):
+            for text, want in (('{"disableAllHooks": true}', None), ("[]", False),
+                               ("{", False), ('{"disableAllHooks": false}', False)):
+                self.write(path, text)
+                self.assertEqual(self.file().get("disableAllHooks"), want, (path, text))
+
     def test_words_that_are_not_passed_on(self):
         for word in ("--settings", "--settings=x.json", "--bare", "--safe-mode",
-                     "--setting-sources=user"):
+                     "--setting-sources=user", "--restricted"):
             self.assertEqual(self.refused("-p", "hi", word), "word not passed on", word)
         self.options("--fork-session")
+        self.options("--cloud", "hi")
         self.options("--", "--settings")
         self.more_memories()
         self.assertEqual(self.refused("--resume", "x", "--fork-session"), "chat of nobody")
+        for word in ("--cloud", "--cloud=hi", "--teleport", "--desktop", "--environment"):
+            self.assertEqual(self.refused(word), "word not passed on", word)
         for words in (["--resume", "x"], ["-c"], ["--continue"], ["-r"]):
             self.assertEqual(self.options(*words).argv[4:], words)
 

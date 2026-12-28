@@ -7,6 +7,7 @@ import subprocess
 import unittest
 from unittest import mock
 
+import agentware_lib.core.config.configkeys as configkeys
 import agentware_lib.core.startrecord as startrecord
 import agentware_lib.features.skillowner as skillowner
 import agentware_lib.ops.closedplaces as closedplaces
@@ -129,6 +130,31 @@ class RestTest(StartTestCase):
             self.assertTrue([p for p in rest if p.startswith("/etc")])
 
     link = staticmethod(ClosedTest.link)
+
+
+class UnchangingTest(StartTestCase):
+
+    def names(self, project=""):
+        return {os.path.relpath(p, self.tmp) for p in
+                closedplaces.unchanging(self.record(), project)}
+
+    def test_what_the_lock_hangs_on(self):
+        self.write(self.engine + "/scripts/agentware", "")
+        self.folder("engine", ".claude")
+        os.environ["AGENTWARE_SKILLS_LOCK_PATH"] = self.home + "/lock.json"
+        want = {os.path.join("ana", ".memfor"), os.path.join("ana", "lock.json"),
+                os.path.join("engine", "scripts"), os.path.join("engine", ".claude"),
+                os.path.relpath(os.path.realpath(configkeys.HOME_CONFIG), self.tmp)}
+        for project in ("", self.shop, self.tmp):
+            self.assertEqual(self.names(project), want, project)
+
+    def test_the_project_and_my_notes_stay_open(self):
+        inside = self.folder("engine", "scripts", "shop")
+        self.write(self.engine + "/scripts/agentware", "")
+        found = self.names(inside)
+        self.assertIn(os.path.join("engine", "scripts", "agentware"), found)
+        for name in ("scripts", os.path.join("scripts", "shop")):
+            self.assertNotIn(os.path.join("engine", name), found)
 
 
 class SkillTest(StartTestCase):

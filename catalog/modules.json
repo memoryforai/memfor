@@ -5008,7 +5008,8 @@
       ],
       "depended_on_by": [
         "agentware_lib.core.config.configresolve",
-        "agentware_lib.core.config.configvalidate"
+        "agentware_lib.core.config.configvalidate",
+        "agentware_lib.ops.closedplaces"
       ],
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [
@@ -8428,6 +8429,7 @@
       "depended_on_by": [
         "agentware_lib.features.skillowner",
         "agentware_lib.features.skillsync",
+        "agentware_lib.ops.closedplaces",
         "agentware_lib.ops.kbpull",
         "agentware_lib.ops.staging"
       ],
@@ -9710,6 +9712,7 @@
         "_Walk",
         "_history",
         "_private",
+        "_skill_list",
         "_skills",
         "_tops",
         "all_but",
@@ -9718,7 +9721,8 @@
         "closed",
         "foreign_skills",
         "harness_home",
-        "own_skills"
+        "own_skills",
+        "unchanging"
       ],
       "depended_on_by": [
         "agentware_lib.ops.codexopts",
@@ -9726,17 +9730,19 @@
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
+        "agentware_lib.core.config.configkeys",
         "agentware_lib.core.config.mysettings",
         "agentware_lib.core.orgkeys",
         "agentware_lib.core.paths",
         "agentware_lib.core.startrecord",
         "agentware_lib.core.teamid",
+        "agentware_lib.features.skilllock",
         "agentware_lib.features.skillowner"
       ],
       "layer": "ops",
       "name": "agentware_lib.ops.closedplaces",
       "not_owns": "whose a skill is (features.skillowner); the words of a harness for \"closed\" (ops.harnessopts, ops.codexopts); is there another memory at all (core.mayuse.others); which repositories and teams there are (core.config.mysettings).",
-      "owns": "closed(), the paths of every other memory on this computer, and all_but(), the rest; foreign_skills() and own_skills(), the approved skills in the folder of the harness; chat_texts(), where Claude Code and Codex keep what was said.",
+      "owns": "closed(), the paths of every other memory on this computer, and all_but(), the rest; foreign_skills() and own_skills(), the approved skills in the folder of the harness; chat_texts(), where Claude Code and Codex keep what was said; unchanging(), what a chat may read and must not write, because the lock hangs on it.",
       "path": "scripts/agentware_lib/ops/closedplaces.py",
       "test_file": "tests/unit/ops/test_closedplaces.py",
       "test_file_present": true,
@@ -9744,6 +9750,7 @@
     },
     {
       "anchor_symbols": [
+        "NO_LOCK",
         "_chat_is_ours",
         "_chats",
         "_handed_over",
@@ -10248,6 +10255,7 @@
         "_codex",
         "_handed",
         "_hook",
+        "_hooks_are_off",
         "_open_folders",
         "claude_path",
         "options"

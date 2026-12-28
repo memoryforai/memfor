@@ -40,6 +40,10 @@ _IMAGES = ("-i", "--image")         # takes all words up to the next option
 _FULL_ACCESS = ("--dangerously-bypass-approvals-and-sandbox", "--yolo")
 #: Subcommands that open a chat which they do not name before.
 _ANY_CHAT = ("fork", "agents", "queue")
+#: Words with which another program runs the commands of the chat: one that is there
+#: already, or one that others can ask. It knows neither this start nor its profile.
+_ELSEWHERE = ("--remote", "--cloud", "app-server", "remote-control", "exec-server")
+NO_LOCK = "such a chat opens without the lock of this start"
 #: Folders for passing files, by the words of Codex. A leading chat has none.
 _TEMPORARY = {":tmpdir": tempfile.gettempdir}
 if os.name != "nt":
@@ -53,6 +57,7 @@ def argv(record, project, role, words, settings, persona, environ):
     project = os.path.realpath(project) if project else ""
     skills, closed = {}, []
     if settings is not None:
+        _opens_here(words)
         _chat_is_ours(record, words)
         skills = closedplaces.foreign_skills(record)
         closed = closedplaces.closed(record, settings, (record["ENGINE"], project)) + sorted(
@@ -313,6 +318,16 @@ def _chat_is_ours(record, words):
             raise startrecord.Refused("other chat", chat=number)
 
 
+def _opens_here(words):
+    """Refused if the words open a chat outside of this start."""
+    options = words[:words.index("--")] if "--" in words else words
+    for word in _positionals(words)[0][:1] + [
+            w.partition("=")[0] for w in options if w.startswith("--")]:
+        if word in _ELSEWHERE:
+            raise startrecord.Refused("word not passed on", word=word, harness="Codex",
+                                      reason=NO_LOCK)
+
+
 def _positionals(words):
     """(the words that are neither an option nor its value, was `--last` typed)."""
     said, last, skip = [], False, ""
@@ -406,6 +421,7 @@ def _read_with_codex(path, program):
 
 
 _EXPORTS = [
+    "NO_LOCK",
     "argv",
 ]
 

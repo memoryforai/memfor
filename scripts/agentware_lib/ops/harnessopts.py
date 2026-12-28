@@ -51,7 +51,9 @@ _ONE_FILE = "memfor hands over a settings file, and only the last one counts"
 _NO_HOOKS = "the hooks of memfor would not run, and nothing would be recorded"
 #: Words that take away from Claude Code what a start needs.
 _CLAUDE_NEVER = {"--settings": _ONE_FILE, "--bare": _NO_HOOKS, "--safe-mode": _NO_HOOKS,
-                 "--setting-sources": _NO_HOOKS}
+                 "--setting-sources": _NO_HOOKS, "--restricted": _NO_HOOKS}
+#: And with another memory: these open the chat somewhere else.
+_CLAUDE_ELSEWHERE = ("--cloud", "--environment", "--teleport", "--desktop")
 
 
 def options(record, project, role, words=()):
@@ -92,6 +94,9 @@ def _claude(record, project, role, words, settings):
         if name in _CLAUDE_NEVER:
             raise startrecord.Refused("word not passed on", word=name, harness="Claude Code",
                                       reason=_CLAUDE_NEVER[name])
+        if name in _CLAUDE_ELSEWHERE and settings is not None:
+            raise startrecord.Refused("word not passed on", word=name, harness="Claude Code",
+                                      reason=codexopts.NO_LOCK)
         if name == "--fork-session" and settings is not None:
             raise startrecord.Refused("chat of nobody", word=name,
                                       way=[("memfor", "--", "--resume", "NUMBER")])
@@ -126,12 +131,33 @@ def _claude_settings(record, project, settings):
         places += sorted(skills.values())
         data["permissions"]["deny"] = ["%s(%s)" % (tool, claude_path(place))
                                        for place in places for tool in ("Read", "Edit")]
+        data["permissions"]["deny"] += [
+            "Edit(%s)" % claude_path(place)
+            for place in closedplaces.unchanging(record, project)]
+        if not _hooks_are_off(record):
+            # Else a chat could switch the gate off by itself: Claude Code reads the
+            # settings of the person again while it runs.
+            data["disableAllHooks"] = False
         data["skillOverrides"] = {name: "off" for name in sorted(skills)}
         data["crossSessionInbound"] = "refuse"
     gate = os.path.join(record["ENGINE"], "scripts", "hooks", "gate.sh")
     if os.path.exists(gate):    # a hook that is not there would block every prompt
         data["hooks"] = {event: [{"hooks": [_hook(gate, event)]}] for event in events}
     return data
+
+
+def _hooks_are_off(record):
+    """Has the person switched all hooks off before this start? Then it stays so, and
+    memfor saves nothing in this chat."""
+    for path in (os.path.join(closedplaces.harness_home("claude"), "settings.json"),
+                 os.path.join(record["ENGINE"], ".claude", "settings.local.json")):
+        try:
+            with open(path, encoding="utf-8-sig") as f:
+                if json.load(f).get("disableAllHooks") is True:
+                    return True
+        except (OSError, ValueError, AttributeError):   # none, or not to be read
+            pass
+    return False
 
 
 def _open_folders(record, project):

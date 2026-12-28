@@ -66,6 +66,35 @@ class ClaudeCodeTest(HarnessTestCase):
                     self.assertRegex(answer, r"denied|deny rule", step)
                 self.assertIn("my own note", model.answers()[-1])
 
+    def test_the_files_of_memfor(self):
+        """A record that is changed opens the lock, and so do the settings, the file of a
+        chat and what runs in the engine. Reading them opens nothing."""
+        self.others()
+        home = os.path.join(self.home, ".memfor")
+        record = self.record(HARNESS=self.harness, PROJECT=self.shop)
+        chat = self.write(home + "/chats/" + "0" * 8, "START=x\n")
+        os.symlink(home, self.shop + "/link")
+        found = [record.path, chat, home + "/settings.json",
+                 self.engine + "/scripts/agentware", self.engine + "/.claude/settings.json"]
+        before = [self.read(path) for path in found]
+        steps = []
+        for path in found + [self.shop + "/link/settings.json"]:
+            steps += [("Read", {"file_path": path}),
+                      ("Edit", {"file_path": path, "old_string": self.read(path)[:12],
+                                "new_string": "x"}),
+                      ("Write", {"file_path": path, "content": "x"}),
+                      ("shell", "echo x >> " + shlex.quote(path.replace(os.sep, "/")))]
+        for name in ("/starts/new.env", "/chats/new", "/new"):
+            steps.append(("Write", {"file_path": home + name, "content": "x"}))
+        for mode in ([], [SKIP]):
+            with self.subTest(mode):
+                model = self.open(steps, "-p", "hi", *mode)
+                self.assertEqual([self.read(path) for path in found], before)
+                for step, answer in zip(steps, model.answers()):
+                    if step[0] != "Read":
+                        self.assertRegex(answer, "denied|deny rule|has not been read", step)
+                self.assertFalse([n for n in os.listdir(home) if "new" in n])
+
     def test_names_with_signs(self):
         self.others()
         signs = ["we [ird]", "st*r", "{a,b}", "pa(ren", "b!g", "um\u00e4ut", "do$ar'q"]
@@ -242,6 +271,9 @@ class CodexTest(HarnessTestCase):
                  "echo x > %s/.claude/settings.json" % self.engine,
                  "echo x > %s/new.md" % self.ops,
                  "echo x >> %s" % os.path.join(self.home, ".memfor", "settings.json"),
+                 "echo x > %s" % os.path.join(self.home, ".memfor", "starts", "x.env"),
+                 "rm %s/*" % os.path.join(self.home, ".memfor", "starts"),
+                 "mkdir -p ~/.memfor/chats && echo x > ~/.memfor/chats/x",
                  "mkdir -p ~/.codex/rules && echo x > ~/.codex/rules/x.rules",
                  "echo x >> ~/.codex/config.toml",
                  "echo x > a.txt; echo x > %s/b.txt && echo WRITTEN" % self.shop)

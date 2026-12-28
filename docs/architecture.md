@@ -90,7 +90,7 @@ _243 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 |--------|-------------|--------|
 | `agentware_lib.core.capture` | `tests/unit/core/test_capture.py` | 10 |
 | `agentware_lib.core.cmdline` | `tests/unit/core/test_cmdline.py` | 2 |
-| `agentware_lib.core.config.configkeys` | `tests/unit/core/test_configkeys.py` | 2 |
+| `agentware_lib.core.config.configkeys` | `tests/unit/core/test_configkeys.py` | 3 |
 | `agentware_lib.core.config.configresolve` | `tests/unit/core/test_configresolve.py` | 0 |
 | `agentware_lib.core.config.configvalidate` | `tests/unit/core/test_configvalidate.py` | 1 |
 | `agentware_lib.core.config.configwrite` | `tests/unit/core/test_configwrite.py` | 0 |
@@ -339,7 +339,7 @@ _243 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.features.reviewoutput` | `tests/unit/features/test_reviewoutput.py` | 7 |
 | `agentware_lib.features.setupcmd` | `tests/unit/features/test_setupcmd.py` | 0 |
 | `agentware_lib.features.skillcandidate` | `tests/unit/features/test_skillcandidate.py` | 1 |
-| `agentware_lib.features.skilllock` | `tests/unit/features/test_skilllock.py` | 4 |
+| `agentware_lib.features.skilllock` | `tests/unit/features/test_skilllock.py` | 5 |
 | `agentware_lib.features.skillmanifest` | `tests/unit/features/test_skillmanifest.py` | 1 |
 | `agentware_lib.features.skillowner` | `tests/unit/features/test_skillowner.py` | 3 |
 | `agentware_lib.features.skillpropose` | `tests/unit/features/test_skillpropose.py` | 2 |
