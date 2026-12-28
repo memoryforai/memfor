@@ -1,0 +1,162 @@
+"""agentware_lib.ops.harnessopts — how a harness is opened for one session (layer: ops).
+
+Owns: options(), the arguments, variables and files with which a start opens its harness;
+the settings file of Claude Code beside the start record; the words of the person that no
+harness gets; SAVING_WORDS, the one list of commands that may write a note from inside a
+sandbox.
+Does NOT own: which places are closed (ops.closedplaces); the start itself, the program and
+the variables of the calling shell that are dropped (ops.startcmd).
+Layer deps: ops -> core (config.mysettings, mayuse, orgkeys, saystart, startrecord,
+wholefile) and ops.closedplaces.
+Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
+
+Nothing here changes a file of the person. All that memfor wants stands in the options of
+this one start, and what the person has set goes on counting beside it.
+
+What it closes is a wall for the file tools of Claude Code and only a guard for its shell:
+the rules also stop `cat` and `cp`, but a small program that opens the file gets through.
+"""
+
+import collections
+import json
+import os
+import re
+import shlex
+
+import agentware_lib.core.config.mysettings as mysettings
+import agentware_lib.core.mayuse as mayuse
+import agentware_lib.core.orgkeys as orgkeys
+import agentware_lib.core.saystart as saystart
+import agentware_lib.core.startrecord as startrecord
+import agentware_lib.core.wholefile as wholefile
+import agentware_lib.ops.closedplaces as closedplaces
+
+#: argv: every argument for the harness, without the program. environ: {name: text}, or
+#: None for a name that has to go. files: what was written. says: lines for the person.
+Options = collections.namedtuple("Options", "argv environ files says")
+
+PERSONAS = {"work": "agentware-execution", "plan": "agentware-planner"}
+
+#: What an agent types to save or to look up. They run outside the sandbox of a harness:
+#: the rule file of Codex and `excludedCommands` of Claude Code are made from this list.
+#: Bare names only. `scripts/agentware` would let a project run its own program of that
+#: name without a question.
+SAVING_WORDS = tuple("agentware " + words for words in (
+    "learn", "decide", "relate", "prefer", "index add", "index remove", "worklog",
+    "plan new", "plan add-task", "plan set-status", "plan set-state", "recall",
+    "query")) + ("memfor status",)
+
+_ONE_FILE = "memfor hands over a settings file, and only the last one counts"
+_NO_HOOKS = "the hooks of memfor would not run, and nothing would be recorded"
+#: Words that take away from Claude Code what a start needs.
+_CLAUDE_NEVER = {"--settings": _ONE_FILE, "--bare": _NO_HOOKS, "--safe-mode": _NO_HOOKS,
+                 "--setting-sources": _NO_HOOKS}
+
+
+def options(record, project, role, words=()):
+    """How to open the harness of `record` for this project (a folder or "") and role
+    (`work` or `plan`), with the `words` that the person typed behind `--`.
+
+    Refused if a word would undo the lock, or if the settings cannot be read: what they
+    do not say cannot be closed.
+    """
+    try:
+        settings = mysettings.load() or {}
+    except mysettings.Unusable as exc:
+        raise startrecord.Refused(mysettings.situation(exc, None), **exc.parts) from None
+    others = mayuse.others(record, settings)
+    environ = dict(startrecord.handover(record), AGENTWARE_INVOKED_FROM=project or None)
+    try:
+        make = {"claude": _claude}[record["HARNESS"]]
+        argv, files, says = make(record, project, role, list(words),
+                                 settings if others else None)
+    except startrecord.Refused as refused:
+        refused.doing = saystart.START
+        refused.parts.setdefault("team", record["TEAM"])
+        refused.parts.setdefault("alone", not others)
+        raise
+    return Options(argv, environ, files, says)
+
+
+# --- Claude Code -------------------------------------------------------------------
+def _claude(record, project, role, words, settings):
+    """`settings` is None if there is no other memory."""
+    before = words[:words.index("--")] if "--" in words else words
+    for word in before:     # behind a bare `--` all is text for the model
+        name = word.partition("=")[0]
+        if name in _CLAUDE_NEVER:
+            raise startrecord.Refused("word not passed on", word=name, harness="Claude Code",
+                                      reason=_CLAUDE_NEVER[name])
+        if name == "--fork-session" and settings is not None:
+            raise startrecord.Refused("chat of nobody", word=name,
+                                      way="memfor -- --resume NUMBER")
+    path = record.beside(".claude.json")
+    wholefile.write_whole(path, json.dumps(
+        _claude_settings(record, project, settings), indent=1) + "\n", 0o600)
+    return ["--settings", path, "--agent", PERSONAS[role]] + words, [path], []
+
+
+def _claude_settings(record, project, settings):
+    env = dict(startrecord.handover(record), BASH_ENV="", MEMFOR_TEAM="", MEMFOR_HARNESS="",
+               MEMFOR_REPO="", CLAUDE_CODE_DISABLE_AUTO_MEMORY="1")
+    events = ["SessionStart", "UserPromptSubmit"]
+    data = {
+        "env": env,
+        "autoMemoryEnabled": False,
+        "permissions": {"additionalDirectories": _open_folders(record, project)},
+        "sandbox": {"excludedCommands": [word + " *" for word in SAVING_WORDS],
+                    "filesystem": {"denyWrite": [record["ENGINE"]]}}}
+    if settings is not None:
+        events.append("PreToolUse")
+        skills = closedplaces.foreign_skills(record)
+        places = closedplaces.closed(record, settings, (record["ENGINE"], project))
+        # Not the chats of Claude Code: it reads its own long results from there.
+        places += closedplaces.chat_texts("codex") + closedplaces.chat_texts("claude")[1:]
+        places += sorted(skills.values())
+        data["permissions"]["deny"] = ["%s(%s)" % (tool, claude_path(place))
+                                       for place in places for tool in ("Read", "Edit")]
+        data["skillOverrides"] = {name: "off" for name in sorted(skills)}
+        data["crossSessionInbound"] = "refuse"
+    gate = os.path.join(record["ENGINE"], "scripts", "hooks", "gate.sh")
+    if os.path.exists(gate):    # a hook that is not there would block every prompt
+        data["hooks"] = {event: [{"hooks": [_hook(gate, event)]}] for event in events}
+    return data
+
+
+def _open_folders(record, project):
+    """Folders beside the engine in which the file tools work without a question. The own
+    notes are among them: the engine's rule `Read` alone does not open them (Claude Code
+    2.1.358). Not by --add-dir, which also loads the skills, commands and helpers of a
+    project.
+    """
+    shared = os.path.join(record["REPO"], orgkeys.ORG_SHARED_DIR)
+    return [f for f in (project, record["MEMORY"], shared) if f and os.path.isdir(f)]
+
+
+def _hook(gate, event):
+    hook = {"type": "command", "timeout": 10,
+            "command": "%s %s" % (shlex.quote(gate.replace(os.sep, "/")), event)}
+    return hook if event == "SessionStart" else dict(hook, onFailure="block")
+
+
+def claude_path(path):
+    """A path in a permission rule. The rule holds for the folder and all below it.
+
+    `?` stands for any one sign. With a backslash in front, as the manual has it, a rule
+    does not find a name with a backslash, a question mark or a space at its end (Claude
+    Code 2.1.358). So such a rule can also close a neighbour that differs in this sign.
+    """
+    if re.match(r"[A-Za-z]:[\\/]", path):      # C:\\notes is /c/notes there
+        path = "/" + path[0].lower() + path[2:].replace("\\", "/")
+    return "/" + re.sub(r"[\\\[\]*?!]| (?=/|$)", "?", path)
+
+
+_EXPORTS = [
+    "Options",
+    "PERSONAS",
+    "SAVING_WORDS",
+    "options",
+    "claude_path",
+]
+
+__all__ = list(_EXPORTS)

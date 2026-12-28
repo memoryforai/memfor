@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 606,
+    "rows": 608,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 130,
@@ -42,7 +42,7 @@
       "dream_maintenance": 7,
       "env_config": 82,
       "evaluation_quality": 4,
-      "kb_integrity": 44,
+      "kb_integrity": 46,
       "loop_orchestration": 7,
       "modularity": 21,
       "org_team": 7,
@@ -51,13 +51,13 @@
       "test_corpus": 256
     },
     "by_status": {
-      "required": 597,
+      "required": 599,
       "excluded": 5,
       "superseded": 4
     },
     "by_verification": {
       "generated": 482,
-      "curated": 119,
+      "curated": 121,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -3409,6 +3409,27 @@
       }
     },
     {
+      "id": "kb:a-harness-is-opened-locked",
+      "dimension": "kb_integrity",
+      "capability": "The options, variables and files of one start (`ops.harnessopts`): the hand-over, the closed places, no memory of the harness's own; no file of the person is changed, and a word that would undo the lock is refused",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_harnessopts",
+        "mutation": "let `--settings` through: only the last one counts, and Claude Code opens without a lock",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/harnessopts.py",
+          "find": "        if name in _CLAUDE_NEVER:",
+          "replace": "        if False:"
+        }
+      }
+    },
+    {
       "id": "kb:a-key-is-known-by-its-form",
       "dimension": "kb_integrity",
       "capability": "`ops.keyscan` names the lines of a text that hold a key, by forms that nothing else has, and apart from them those that may hold a password; the answer never holds what was found",
@@ -3825,6 +3846,27 @@
           "path": "scripts/agentware_lib/core/wholefile.py",
           "find": "    side = os.path.join(folder, \".tmp-\" + uuid.uuid4().hex[:8])",
           "replace": "    side = \"%s.tmp-%s\" % (path, uuid.uuid4().hex[:8])"
+        }
+      }
+    },
+    {
+      "id": "kb:every-other-memory-is-closed",
+      "dimension": "kb_integrity",
+      "capability": "What a session may not read (`ops.closedplaces`): the other teams of my repository, its history, every other repository, the flat memory, the private files and the skills of other teams, never a folder that holds my own notes",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_closedplaces",
+        "mutation": "close a folder as a whole although my notes lie in it: the session cannot read its own memory any more",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/closedplaces.py",
+          "find": "        if not any(_below(k, place) for k in self.keep):",
+          "replace": "        if True:"
         }
       }
     },

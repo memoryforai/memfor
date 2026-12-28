@@ -206,6 +206,10 @@ _REFUSED = {
                      "the one in {engine}.", (), ""),
     "other memory": ("{path} belongs to {another}. This session is locked to {team}.",
                      (), ""),
+    # --- words for the harness that a start does not pass on
+    "word not passed on": ("{word} does not go to {harness}: {reason}.", (), ""),
+    "chat of nobody": ("memfor cannot see to which {kind} the chat of \"{word}\" belongs."
+                       "\nGo on with a chat by its number:  {way}", (), ""),
     "no member": ("you are no longer a member of {team}. Ask who has changed the member "
                   "list.", (), ""),
     "memory locked": ("{team} is locked by {who} ({computer}) since {since}: \"{why}\".\n"

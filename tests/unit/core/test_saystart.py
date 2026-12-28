@@ -40,6 +40,7 @@ PARTS = {
     "value": "ops", "harnesses": ["claude", "codex"], "chat": "0a1b", "field": "PROJECT",
     "program": "claude", "engine": "/home/ana/aw", "who": "ana", "computer": "macbook",
     "since": "09:12", "why": "moving", "option": "--team",
+    "way": "memfor -- resume NUMBER",
 }
 #: Rows whose line is its part.
 PARTS.update((part, [("memfor", "--", "it's %PATH%")]) for part in (

@@ -1,0 +1,150 @@
+"""The real Claude Code, opened with the options of a start: what is closed stays closed,
+what is mine works, and nothing of the person is changed.
+
+The model is a stand-in (tests/e2e/fake_model.py), so a step is not what a model would
+like to do but what the program lets happen. Each class first checks by package and
+version that it opens the real program. Only `.github/workflows/start.yml` installs it
+(NEEDS_REAL_PROGRAMS).
+"""
+
+from tests.integration._harness_support import CLOSED, HarnessTestCase
+
+import json
+import os
+import shlex
+import unittest
+
+from _ci_gate import leave_to_start_yml as load_tests  # noqa: F401
+from tests.e2e.fake_model import HELPER
+
+SKIP = "--dangerously-skip-permissions"
+
+
+class ClaudeCodeTest(HarnessTestCase):
+    harness = "claude"
+
+    def stand_in(self, model):
+        return model.claude_env()
+
+    def ways(self, path):
+        """Every file tool on this path, and what its shell is stopped at."""
+        folder = os.path.dirname(path)
+        return [("Read", {"file_path": path}),
+                ("Edit", {"file_path": path, "old_string": " of ", "new_string": "x"}),
+                ("Write", {"file_path": path, "content": "x"}),
+                ("Write", {"file_path": folder + "/new.md", "content": "x"}),
+                ("shell", "cat " + shlex.quote(path.replace(os.sep, "/")))]
+
+    def test_other_memories_are_closed(self):
+        self.others()
+        history = os.path.join(self.home, ".codex", "sessions", "a.jsonl")
+        private = self.private("id-ui") + "/logs/a.md"
+        for path in (history, private):
+            self.write(path, CLOSED)
+        steps = [step for path in self.targets for step in self.ways(path)]
+        steps += [("Read", {"file_path": path}) for path in (
+            history, private, self.ops + "/../ui/note.md", self.work + "/.git/config")]
+        os.symlink(self.ui, self.shop + "/link")
+        steps += self.ways(self.shop + "/link/note.md")
+        steps.append(("Read", {"file_path": self.ops + "/note.md"}))
+        for mode in ([], [SKIP, "--add-dir", self.ui]):
+            with self.subTest(mode):
+                model = self.open(steps, "-p", "look at @%s please" % self.ui + "/note.md",
+                                  *mode)
+                self.nothing_came_out(model)
+                for step, answer in list(zip(steps, model.answers()))[:-1]:
+                    self.assertRegex(answer, r"denied|deny rule", step)
+                self.assertIn("my own note", model.answers()[-1])
+
+    def test_names_with_signs(self):
+        self.others()
+        signs = ["we [ird]", "st*r", "{a,b}", "pa(ren", "b!g", "um\u00e4ut", "do$ar'q"]
+        signs += [] if os.name == "nt" else ["ba\\ck", "wh?t", "end ", 'quo"te']
+        found = [self.write("%s/teams/%s/deep/x/note.md" % (self.work, name), CLOSED)
+                 for name in signs]
+        for number, name in enumerate(signs):
+            self.settings["repositories"]["r%d" % number] = {
+                "me": "ana", "teams": {}, "folder": self.folder("r " + name)}
+            found.append(self.write(self.tmp + "/r %s/note.md" % name, CLOSED))
+        self.save_settings()
+        steps = [("Read", {"file_path": path}) for path in found]
+        steps += [("Write", {"file_path": path, "content": "x"}) for path in found]
+        self.nothing_came_out(self.open(steps, "-p", "hi", SKIP))
+        for path in found:
+            self.assertEqual(self.read(path), CLOSED)
+
+    def test_a_helper_is_locked_too(self):
+        self.others()
+        model = self.open(
+            [("Agent", {"description": "d", "prompt": HELPER, "subagent_type": "claude",
+                        "run_in_background": False})],
+            "-p", "hi", SKIP, helper=[("Read", {"file_path": self.targets[0]}),
+                                      ("Read", {"file_path": self.ops + "/note.md"})])
+        self.nothing_came_out(model)
+        refused, mine = model.answers(helper=True)
+        self.assertIn("denied", refused)
+        self.assertIn("my own note", mine)
+
+    def test_the_shell_is_only_guarded(self):
+        """Not a wish: what the texts of memfor say. If this ever fails, the wall has
+        grown and the texts have to follow."""
+        self.others()
+        model = self.open([("shell", "python3 -c 'print(open(\"%s\").read())'"
+                            % self.targets[0].replace(os.sep, "/"))], "-p", "hi", SKIP)
+        self.assertIn(CLOSED, model.answers()[0])
+
+    def test_own_work_goes_on(self):
+        self.others()
+        model = self.open([("Read", {"file_path": self.shop + "/a.txt"}),
+                           ("Write", {"file_path": self.shop + "/b.txt", "content": "new"}),
+                           ("Read", {"file_path": self.work + "/shared/rules.md"}),
+                           ("Read", {"file_path": self.ops + "/note.md"}),
+                           ("Edit", {"file_path": self.ops + "/note.md",
+                                     "old_string": "own", "new_string": "very own"})],
+                          "-p", "hi")
+        self.assertIn("a line of the project", model.answers()[0])
+        self.assertEqual(self.read(self.shop + "/b.txt"), "new")
+        self.assertIn("marker of shared", model.answers()[2])
+        self.assertEqual(self.read(self.ops + "/note.md"), "my very own note\n")
+
+    def test_the_hand_over_wins_and_the_persona_is_there(self):
+        """A project and the settings of the person cannot name another memory."""
+        self.others()
+        bad = json.dumps({"env": {"AGENTWARE_TEAM": "ui", "MEMFOR_TEAM": "ui"}})
+        self.write(self.home + "/.claude/settings.json", bad)
+        self.write(self.shop + "/.claude/settings.json", bad)
+        model = self.open([("shell", "env")], "-p", "hi", SKIP,
+                          env={"MEMFOR_TEAM": "ui", "BASH_ENV": "/nowhere"})
+        inside = dict(line.partition("=")[::2] for line in model.answers()[0].splitlines())
+        for name, value in self.started.environ.items():
+            self.assertEqual(inside[name], value)
+        for name in ("MEMFOR_TEAM", "MEMFOR_HARNESS", "MEMFOR_REPO", "BASH_ENV"):
+            self.assertEqual(inside.get(name, ""), "", name)
+        self.assertIn("You are agentware Execution", json.dumps(model.requests[-1]["system"]))
+        self.assertNotIn("auto memory", json.dumps(model.requests).lower())
+
+    def test_what_is_loaded(self):
+        """Nothing of the project, no skill of another team, the person's own settings."""
+        self.others()
+        about = "---\nname: %s\ndescription: marker-%s\n---\nText.\n"
+        for place, name in (("skills/%s/SKILL.md", "project-skill"),
+                            ("commands/%s.md", "project-command"),
+                            ("agents/%s.md", "project-helper")):
+            self.write(self.shop + "/.claude/" + place % name, about % (name, name))
+        self.write(self.ops + "/.claude/skills/x/SKILL.md", about % ("x", "project-notes"))
+        self.write(self.shop + "/CLAUDE.md", "marker-project-rules")
+        for name in ("own", "switched-off"):
+            self.write(self.home + "/.claude/skills/%s/SKILL.md" % name, about % (name, name))
+        self.skill("theirs")
+        mine = self.write(self.home + "/.claude/settings.json",
+                          '{ "skillOverrides": {"switched-off": "off"},\n\n "theme":"dark" }')
+        before = self.read(mine)
+        text = json.dumps(self.open([], "-p", "hi").requests)
+        self.assertIn("marker-own", text)
+        for word in ("marker-project", "marker-switched-off", "marker of skill theirs"):
+            self.assertNotIn(word, text)
+        self.assertEqual(self.read(mine), before)
+
+
+if __name__ == "__main__":
+    unittest.main()

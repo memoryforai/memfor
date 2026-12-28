@@ -89,6 +89,7 @@ START_MODULES = (
     ("tests.integration.test_no_lock_no_write", SYSTEMS, ""),
     ("tests.integration.test_record_twin", SYSTEMS, ""),
     ("tests.integration.test_start", SYSTEMS, ""),
+    ("tests.integration.test_start_harness", SYSTEMS, ""),
     ("tests.integration.test_wall_trial", ("windows",),
      "Only Windows has permissions that can lock a session out of a folder "
      "without an administrator."),
@@ -108,10 +109,12 @@ START_MODULES = (
     ("tests.unit.core.test_wholefile", SYSTEMS, ""),
     ("tests.unit.ops.test_asideword", SYSTEMS, ""),
     ("tests.unit.ops.test_branchword", SYSTEMS, ""),
+    ("tests.unit.ops.test_closedplaces", SYSTEMS, ""),
     ("tests.unit.ops.test_fetchedlook", SYSTEMS, ""),
     ("tests.unit.ops.test_gitenv", SYSTEMS, ""),
     ("tests.unit.ops.test_gitlogin", SYSTEMS, ""),
     ("tests.unit.ops.test_gitobjects", SYSTEMS, ""),
+    ("tests.unit.ops.test_harnessopts", SYSTEMS, ""),
     ("tests.unit.ops.test_keyscan", SYSTEMS, ""),
     ("tests.unit.ops.test_savebranch", SYSTEMS, ""),
     ("tests.unit.ops.test_savecopy", SYSTEMS, ""),
@@ -130,6 +133,7 @@ START_MODULES = (
 #: (`leave_to_start_yml`) and a run of the suite prints their names.
 NEEDS_REAL_PROGRAMS = (
     "tests.integration.test_harness_present",
+    "tests.integration.test_start_harness",
     "tests.integration.test_wall_trial",
 )
 

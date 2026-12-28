@@ -294,6 +294,8 @@ NOW (see `planned_layout` in the manifest for the full target map).
 | `agentware_lib.ops.shelfcopy` | ops | the copies on the shelf: `copy` covers an older text only by one that holds all its new lines, `look` finds out whether git has the text by now, `sent` lets it go when the server has it | `tests/unit/ops/test_shelfcopy.py` |
 | `agentware_lib.ops.asideword` | ops | the word `kb-git aside` with `--done N\|all`: the look at every clone of this computer, and the yes before a text goes that lies nowhere else | `tests/unit/ops/test_asideword.py` |
 | `agentware_lib.ops.fetchedlook` | ops | the questions to a fetched commit, read-only: teams that moved or are gone, locks, membership, plans that another run holds (`Look`), and the member list joined row by row (`join_registry`) | `tests/unit/ops/test_fetchedlook.py` |
+| `agentware_lib.ops.closedplaces` | ops | what a session may not read: every other memory, item by item where my own lies in the same folder (`closed`), skills of other teams (`foreign_skills`), where a harness keeps its chats (`chat_texts`) | `tests/unit/ops/test_closedplaces.py` |
+| `agentware_lib.ops.harnessopts` | ops | with which arguments, variables and files a start opens Claude Code (`options`), and `SAVING_WORDS`, the one list of commands that may save from inside a sandbox | `tests/unit/ops/test_harnessopts.py` |
 
 ## Naming disambiguation ("gate"/"lint" fan out — the manifest resolves each to ONE module)
 

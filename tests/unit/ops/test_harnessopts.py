@@ -1,0 +1,153 @@
+"""With which options, variables and files a harness is opened.
+
+What the real programs make of them: tests/integration/test_start_harness.py.
+"""
+
+from tests.unit.ops._start_support import StartTestCase
+
+import json
+import os
+import shlex
+import stat
+import unittest
+
+import agentware_lib.core.saystart as saystart
+import agentware_lib.core.startrecord as startrecord
+import agentware_lib.ops.closedplaces as closedplaces
+import agentware_lib.ops.harnessopts as harnessopts
+
+
+class OptionsTestCase(StartTestCase):
+
+    def options(self, *words, role="work", project=None, **change):
+        project = self.shop if project is None else project
+        self.made = self.record(ROLE=role, PROJECT=project, **change)
+        return harnessopts.options(self.made, project, role, words)
+
+    def refused(self, *words, **change):
+        with self.assertRaises(startrecord.Refused) as caught:
+            self.options(*words, **change)
+        self.assertEqual(caught.exception.doing, saystart.START)
+        self.assertIn("Nothing was started.", str(caught.exception))
+        return caught.exception.situation
+
+
+class ClaudeTest(OptionsTestCase):
+
+    def file(self, *words, **change):
+        done = self.options(*words, **change)
+        with open(done.files[0], encoding="utf-8") as f:
+            return json.load(f)
+
+    def test_one_team(self):
+        done = self.options("-p", "hi", "--resume", "x")
+        path = self.made.beside(".claude.json")
+        self.assertEqual(done.argv, ["--settings", path, "--agent", "agentware-execution",
+                                     "-p", "hi", "--resume", "x"])
+        self.assertEqual((done.files, done.says), ([path], []))
+        self.assertEqual(done.environ, dict(startrecord.handover(self.made),
+                                            AGENTWARE_INVOKED_FROM=self.shop))
+        if os.name != "nt":
+            self.assertEqual(stat.S_IMODE(os.stat(path).st_mode), 0o600)
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        env = data.pop("env")
+        for name, value in startrecord.handover(self.made).items():
+            self.assertEqual(env.pop(name), value)
+        self.assertEqual(env, {"BASH_ENV": "", "MEMFOR_TEAM": "", "MEMFOR_REPO": "",
+                               "MEMFOR_HARNESS": "", "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"})
+        self.assertEqual(data, {
+            "autoMemoryEnabled": False,
+            "permissions": {"additionalDirectories": [self.shop, self.ops]},
+            "sandbox": {"excludedCommands": [w + " *" for w in harnessopts.SAVING_WORDS],
+                        "filesystem": {"denyWrite": [self.engine]}}})
+
+    def test_no_project_and_the_role_plan(self):
+        done = self.options(role="plan", project="")
+        self.assertIn("agentware-planner", done.argv)
+        self.assertIsNone(done.environ["AGENTWARE_INVOKED_FROM"])
+        shared = self.folder("work", "shared")
+        self.assertEqual(self.file(project="")["permissions"],
+                         {"additionalDirectories": [self.ops, shared]})
+
+    def test_another_memory(self):
+        self.more_memories()
+        theirs = self.skill("theirs")
+        data = self.file()
+        places = closedplaces.closed(self.made, self.loaded()) + [theirs] + [
+            os.path.join(self.home, *names) for names in (
+                (".codex", "sessions"), (".codex", "archived_sessions"),
+                (".codex", "history.jsonl"), (".claude", "history.jsonl"))]
+        self.assertEqual(sorted(data["permissions"]["deny"]), sorted(
+            "%s(%s)" % (tool, harnessopts.claude_path(p))
+            for p in places for tool in ("Read", "Edit")))
+        self.assertEqual(data["skillOverrides"], {"theirs": "off"})
+        self.assertEqual(data["crossSessionInbound"], "refuse")
+
+    def test_the_gate(self):
+        """A hook that is not there would block every prompt, so it is not named."""
+        self.assertNotIn("hooks", self.file())
+        gate = self.write(self.engine + "/scripts/hooks/gate.sh", "")
+        hooks = self.file()["hooks"]
+        self.assertEqual(sorted(hooks), ["SessionStart", "UserPromptSubmit"])
+        self.more_memories()
+        hooks = self.file()["hooks"]
+        self.assertEqual(sorted(hooks), ["PreToolUse", "SessionStart", "UserPromptSubmit"])
+        for event, (entry,) in hooks.items():
+            (hook,) = entry["hooks"]
+            self.assertEqual(list(entry), ["hooks"])      # no matcher: every tool, every way
+            self.assertEqual(shlex.split(hook["command"]), [gate.replace(os.sep, "/"), event])
+            self.assertEqual(hook["timeout"], 10)
+            self.assertEqual(hook.get("onFailure"),
+                             None if event == "SessionStart" else "block")
+
+    def test_words_that_are_not_passed_on(self):
+        for word in ("--settings", "--settings=x.json", "--bare", "--safe-mode",
+                     "--setting-sources=user"):
+            self.assertEqual(self.refused("-p", "hi", word), "word not passed on", word)
+        self.options("--fork-session")
+        self.options("--", "--settings")
+        self.more_memories()
+        self.assertEqual(self.refused("--resume", "x", "--fork-session"), "chat of nobody")
+        for words in (["--resume", "x"], ["-c"], ["--continue"], ["-r"]):
+            self.assertEqual(self.options(*words).argv[4:], words)
+
+    def test_settings_that_cannot_be_read(self):
+        record = self.record()
+        self.write(os.path.join(startrecord.home(), "settings.json"), "{")
+        with self.assertRaises(startrecord.Refused):
+            harnessopts.options(record, self.shop, "work")
+        self.assertFalse(os.path.exists(record.beside(".claude.json")))
+
+    def test_a_project_in_another_memory(self):
+        self.more_memories()
+        self.assertEqual(self.refused(project=self.ui), "other memory")
+
+
+class PathTest(unittest.TestCase):
+
+    def test_a_path_in_a_rule(self):
+        for path, want in (
+                ("/home/ana/work", "//home/ana/work"),
+                ("/a/work [new]/x", "//a/work ?new?/x"),
+                ("/a/b\\c/d?/e*!", "//a/b?c/d?/e??"),
+                ("/a/end /b c/d ", "//a/end?/b c/d?"),
+                ("/a/{b,c}/(d)", "//a/{b,c}/(d)"),
+                ("C:\\Users\\ana\\work", "//c/Users/ana/work")):
+            self.assertEqual(harnessopts.claude_path(path), want)
+
+
+class SavingWordsTest(unittest.TestCase):
+
+    def test_only_words_that_save_or_look_up(self):
+        """Never a program by its path, and none of these: they reach other people or
+        change the lock itself."""
+        for word in harnessopts.SAVING_WORDS:
+            self.assertRegex(word, r"\A(agentware|memfor) [a-z -]+\Z")
+        for word in ("plan e2e", "plan approve", "kb-git", "team", "setup", "config"):
+            self.assertFalse([w for w in harnessopts.SAVING_WORDS
+                              if w.partition(" ")[2].startswith(word)], word)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -860,6 +860,11 @@
     {
       "layer": "lib",
       "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/closedplaces.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
       "path": "scripts/agentware_lib/ops/derive.py"
     },
     {
@@ -926,6 +931,11 @@
       "layer": "lib",
       "line_cap": 600,
       "path": "scripts/agentware_lib/ops/gitobjects.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/harnessopts.py"
     },
     {
       "layer": "lib",
@@ -2095,6 +2105,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/e2e/fake_model.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/e2e/test_add_a_feature_walkthrough.py"
     },
     {
@@ -2520,6 +2535,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/integration/_harness_support.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/integration/_twin_support.py"
     },
     {
@@ -2716,6 +2736,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/integration/test_start.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/integration/test_start_harness.py"
     },
     {
       "layer": "tests",
@@ -3525,6 +3550,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/ops/_start_support.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/ops/_transcript_miner_support.py"
     },
     {
@@ -3595,6 +3625,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/ops/test_closedplaces.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/ops/test_decommit.py"
     },
     {
@@ -3651,6 +3686,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/ops/test_gitobjects.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/ops/test_harnessopts.py"
     },
     {
       "layer": "tests",
@@ -4943,7 +4983,8 @@
       ],
       "depended_on_by": [
         "agentware_lib.core.config.configresolve",
-        "agentware_lib.core.config.configvalidate"
+        "agentware_lib.core.config.configvalidate",
+        "agentware_lib.ops.closedplaces"
       ],
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [
@@ -5084,6 +5125,8 @@
         "agentware_lib.core.config.oldplace",
         "agentware_lib.core.config.whichteam",
         "agentware_lib.core.mayuse",
+        "agentware_lib.ops.closedplaces",
+        "agentware_lib.ops.harnessopts",
         "agentware_lib.ops.startcmd"
       ],
       "dependency_direction": "core -> (nothing above)",
@@ -5639,6 +5682,7 @@
       "depended_on_by": [
         "agentware_lib.core.config.whichteam",
         "agentware_lib.core.startrecord",
+        "agentware_lib.ops.harnessopts",
         "agentware_lib.ops.startcmd"
       ],
       "dependency_direction": "core -> (nothing above)",
@@ -5739,9 +5783,11 @@
         "agentware_lib.core.mayuse",
         "agentware_lib.features.configcmd.cfgorg",
         "agentware_lib.knowledge.readguard",
+        "agentware_lib.ops.closedplaces",
         "agentware_lib.ops.fetchedlook",
         "agentware_lib.ops.fleet.fleetguard",
         "agentware_lib.ops.fleet.fleetshard",
+        "agentware_lib.ops.harnessopts",
         "agentware_lib.ops.kbstage",
         "agentware_lib.ops.orglint",
         "agentware_lib.ops.orgmigrate",
@@ -5795,6 +5841,7 @@
         "agentware_lib.features.skillsync",
         "agentware_lib.features.updatecmd",
         "agentware_lib.ops.audit",
+        "agentware_lib.ops.closedplaces",
         "agentware_lib.ops.fleet.fleetshard",
         "agentware_lib.ops.gitguards",
         "agentware_lib.ops.kbsync",
@@ -6140,6 +6187,7 @@
         "agentware_lib.core.config.whichteam",
         "agentware_lib.core.mayuse",
         "agentware_lib.core.startrecord",
+        "agentware_lib.ops.harnessopts",
         "agentware_lib.ops.startcmd"
       ],
       "dependency_direction": "core -> (nothing above)",
@@ -6199,6 +6247,8 @@
         "agentware_lib.core.cmdline",
         "agentware_lib.core.config.whichteam",
         "agentware_lib.core.mayuse",
+        "agentware_lib.ops.closedplaces",
+        "agentware_lib.ops.harnessopts",
         "agentware_lib.ops.startcmd"
       ],
       "dependency_direction": "core -> (nothing above)",
@@ -6268,6 +6318,7 @@
         "agentware_lib.knowledge.index.indexwrite",
         "agentware_lib.knowledge.relatecmd",
         "agentware_lib.knowledge.skillentry",
+        "agentware_lib.ops.harnessopts",
         "agentware_lib.ops.kbstage",
         "agentware_lib.ops.orgmigrate",
         "agentware_lib.ops.planauthor.planedit",
@@ -9581,6 +9632,37 @@
     },
     {
       "anchor_symbols": [
+        "_Walk",
+        "_below",
+        "_history",
+        "_private",
+        "chat_texts",
+        "closed",
+        "foreign_skills",
+        "harness_home"
+      ],
+      "depended_on_by": [
+        "agentware_lib.ops.harnessopts"
+      ],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [
+        "agentware_lib.core.config.configkeys",
+        "agentware_lib.core.config.mysettings",
+        "agentware_lib.core.orgkeys",
+        "agentware_lib.core.paths",
+        "agentware_lib.core.startrecord"
+      ],
+      "layer": "ops",
+      "name": "agentware_lib.ops.closedplaces",
+      "not_owns": "the words of a harness for \"closed\" (ops.harnessopts, ops.codexopts); is there another memory at all (core.mayuse.others); which repositories and teams there are (core.config.mysettings).",
+      "owns": "closed(), the paths of every other memory on this computer; foreign_skills(), the approved skills of other teams in the harness's folder; chat_texts(), where Claude Code and Codex keep what was said.",
+      "path": "scripts/agentware_lib/ops/closedplaces.py",
+      "test_file": "tests/unit/ops/test_closedplaces.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
         "_STAGE_TO_PHASE",
         "_TERMINAL_OUTCOMES",
         "_cache_read_per_turn",
@@ -10026,6 +10108,38 @@
       "owns": "texts() and blobs(), the texts of many files with one git call; versions(), the texts that a file has had; entries() and changed(), the files of a commit and what differs between two; make(), a commit built with an index of its own; and how two texts are compared (same, lines, carries).",
       "path": "scripts/agentware_lib/ops/gitobjects.py",
       "test_file": "tests/unit/ops/test_gitobjects.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "Options",
+        "PERSONAS",
+        "SAVING_WORDS",
+        "_claude",
+        "_claude_settings",
+        "_hook",
+        "_open_folders",
+        "claude_path",
+        "options"
+      ],
+      "depended_on_by": [],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [
+        "agentware_lib.core.config.mysettings",
+        "agentware_lib.core.mayuse",
+        "agentware_lib.core.orgkeys",
+        "agentware_lib.core.saystart",
+        "agentware_lib.core.startrecord",
+        "agentware_lib.core.wholefile",
+        "agentware_lib.ops.closedplaces"
+      ],
+      "layer": "ops",
+      "name": "agentware_lib.ops.harnessopts",
+      "not_owns": "which places are closed (ops.closedplaces); the start itself, the program and the variables of the calling shell that are dropped (ops.startcmd).",
+      "owns": "options(), the arguments, variables and files with which a start opens its harness; the settings file of Claude Code beside the start record; the words of the person that no harness gets; SAVING_WORDS, the one list of commands that may write a note from inside a sandbox.",
+      "path": "scripts/agentware_lib/ops/harnessopts.py",
+      "test_file": "tests/unit/ops/test_harnessopts.py",
       "test_file_present": true,
       "verbs": []
     },
