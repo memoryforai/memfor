@@ -28,6 +28,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import traceback
 import unittest
 
 from tests._paths import REPO_ROOT
@@ -281,11 +282,12 @@ def may_do_everything(path):
 
 def shut_out(account, folder, kinds):
     """The files that the person cannot use, for each kind of sign-in."""
-    bad = []
+    bad, files = [], folder.files()
     for kind in kinds:
         with account.signed_in(kind):
-            codes = [(may_do_everything(p), p) for p in folder.files()]
-        closed = [(code, os.path.relpath(p, folder.path)) for code, p in codes if code]
+            codes = [(may_do_everything(p), p) for p in files]
+        closed = [(code, os.path.relpath(p, folder.path), wall.read(p))
+                  for code, p in codes if code]
         if closed:
             bad.append("%s: %d files closed, first %s" % (kind, len(closed), closed[0]))
     return bad
@@ -347,10 +349,14 @@ def v3(first, second, root):
 
 
 def v4(account, root, tool, kinds):
-    """Cut `set` and `off` at each step and at moments in between."""
+    """(broken controls, breaks, a remark): cut `set` and `off` at each step and
+    at moments in between."""
     Folder.tool = tool
     folder = Folder(account, os.path.join(root, "v4"))
     before, bad, count, seconds = folder.permissions(), [], {}, {}
+    broken = ["before any line, " + x for x in shut_out(account, folder, kinds)]
+    if broken:
+        return broken, [], ""
 
     def finish(verb, what):
         code = folder.call(verb)
@@ -361,7 +367,7 @@ def v4(account, root, tool, kinds):
         if verb == "off" and folder.permissions() != before:
             now = folder.permissions()
             bad.append("%s: not the same permissions as before: %s" % (what, [
-                (p, before[p], now.get(p)) for p in before if now.get(p) != before[p]][:1]))
+                (p, before[p], now.get(p)) for p in before if now.get(p) != before[p]][:3]))
 
     for verb in ("set", "off"):
         begun = time.monotonic()
@@ -390,7 +396,7 @@ def v4(account, root, tool, kinds):
     if differs or wall.wrong(folder.path, False):
         bad.append("after the icacls line not as a new folder: %s" % [
             (p, now[p], fresh[p]) for p in differs[:1]])
-    return bad, "%s steps to set, %s to take off" % (count["set"], count["off"])
+    return [], bad, "%s steps to set, %s to take off" % (count["set"], count["off"])
 
 
 class Trial:
@@ -450,14 +456,21 @@ class Trial:
             except (OSError, ValueError):
                 parts = {"errors": {"start": "no report, exit code %s" % code}}
             report[account.name] = parts
-            begun = time.monotonic()
-            if number:
-                parts["V3 control"], parts["V3"] = v3(first, second, root)
-            parts["V4"], parts["V4 count"] = v4(
-                account, root, os.path.join(tools, "_wall_trial.py"),
-                list(accounts.SIGN_INS) if number else ["as it is"])
-            parts["seconds"]["V3 and V4"] = round(time.monotonic() - begun, 1)
+            try:
+                self.sign_ins_and_cuts(parts, root, account, first, second)
+            except Exception:       # the judge calls it a fault of the test
+                parts["errors"]["V3 and V4"] = traceback.format_exc()
         return report
+
+    def sign_ins_and_cuts(self, parts, root, account, first, second):
+        begun, parts["V3 control"] = time.monotonic(), []
+        if account is first:
+            parts["V3 control"], parts["V3"] = v3(first, second, root)
+        broken, parts["V4"], parts["V4 count"] = v4(
+            account, root, os.path.join(self.root, "tools", "_wall_trial.py"),
+            list(accounts.SIGN_INS) if account is first else ["as it is"])
+        parts["V3 control"] += broken
+        parts["seconds"]["V3 and V4"] = round(time.monotonic() - begun, 1)
 
 
 if os.name == "nt":
@@ -483,7 +496,7 @@ if os.name == "nt":
             finally:
                 trial.close()
             for who, parts in cls.report.items():
-                for name in ("seconds", "V4 count", "V5", "V6", "V7", "V8", "V9"):
+                for name in ("seconds", "V2", "V3", "V4", "V4 count", "V5", "V6", "V7", "V8", "V9"):
                     print("TRIAL %s | %s | %s" % (who, name, json.dumps(
                         parts.get(name))))
                 for tag in ("free", "lock", "own"):

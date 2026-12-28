@@ -35,8 +35,8 @@
       "codex": {"answer": "does not start", "says": "loopback: Failed RTM_NEWADDR"}
     },
     "windows": {
-      "why": "Claude Code has no sandbox on Windows without WSL",
-      "claude": {"answer": "does not start", "says": "sandbox"},
+      "why": "Claude Code 2.1.358 carries a sandbox for Windows and keeps it switched off",
+      "claude": {"answer": "does not start", "says": "the Windows sandbox is not active on this session"},
       "codex": {"answer": "starts"}
     }
   }
