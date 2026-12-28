@@ -2,7 +2,8 @@
 
 Owns: the start record `~/.memfor/starts/<id>.env`: write(), read(), current(),
 records(), clean_up(), and handover(), the variables that a start hands to its
-harness; `<id>.live`, the harness processes of a session (add_living); alive(), is
+harness; `<id>.live-<number>-<start time>`, one empty file for each harness process of
+a session (add_living); alive(), is
 that session mine; the chat files `~/.memfor/chats/<number>` (chat, note_chat);
 Refused, what every check raises. It offers may_use().
 Does NOT own: the checks behind may_use (core.mayuse); which team a start takes; how
@@ -99,7 +100,7 @@ class Record(dict):
         self.path, self.written = path, written
 
     def beside(self, ending):
-        """The path of another file of the same start: `<id>.live`, …"""
+        """The path of another file of the same start: `<id>.claude.json`, …"""
         return self.path[:-len(".env")] + ending
 
 
@@ -319,27 +320,27 @@ def look():
 
 
 def add_living(record, pid, began):
-    """Note one more harness process of this session. One write at the end of the file,
-    so that two at once both stand there.
+    """Note one more harness process of this session: an empty file whose name says all.
+
+    Not a line in one file: Windows appends in two steps, looks for the end and then
+    writes, so of twenty at once some wrote over the others, and a session that lives
+    looked ended. With a file for each process nobody shares anything, and a name is
+    never half there.
     """
-    fd = os.open(record.beside(".live"),
-                 os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, "O_BINARY", 0), 0o600)
-    try:
-        os.write(fd, b"%d %d\n" % (pid, began or 0))
-    finally:
-        os.close(fd)
+    os.close(os.open(record.beside(".live-%d-%d" % (pid, began or 0)),
+                     os.O_WRONLY | os.O_CREAT, 0o600))
 
 
 def living(record):
     """{(number, start time)} of the harness processes that are noted, living or not."""
     noted = {(int(record["PID"]), int(record["BEGAN"]))}
     try:
-        with open(record.beside(".live"), "rb") as f:
-            text = f.read()
+        names = os.listdir(starts())
     except OSError:
         return noted
-    return noted | {(int(pid), int(began)) for pid, began
-                    in re.findall(rb"(?m)^([0-9]+) ([0-9]+)\n", text)}
+    of_mine = re.compile(re.escape(record["ID"]) + r"\.live-([0-9]+)-([0-9]+)")
+    return noted | {(int(m.group(1)), int(m.group(2)))
+                    for m in map(of_mine.fullmatch, names) if m}
 
 
 def alive(record, sight=None):

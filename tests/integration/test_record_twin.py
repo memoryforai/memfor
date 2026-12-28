@@ -136,6 +136,7 @@ class FileTest(TwinTestCase):
                 (end, b"COLOUR=\n" + end, "session"),
                 (end, b"COLOUR\n" + end, "lost start"), (end, b"=red\n" + end, "lost start"),
                 (end, b"\n" + end, "lost start"), (end, b"END=2\n", "lost start"),
+                (end, end + b"\0", "lost start"), (end, end + b"\0\n", "lost start"),
                 (end, end + b"\n", "lost start"), (end, b"END=1", "lost start"),
                 (b"TEAM_ID=", b"TEAM_ID=id-work-ops\nTEAM_ID=", "lost start"),
                 (b"KIND=chat", b"KIND=talk", "lost start"),
@@ -208,9 +209,11 @@ class FileTest(TwinTestCase):
             return
         with mock.patch.object(startrecord.os, "getuid", lambda: 4242):
             self.assertEqual(self.python(self.inside)[1], "lost start")
-        look = '. "$1"; command() { shift; "$@" | sed "s/ $UID / 4242 /"; }\n' \
-               '_aw_record_look "$MEMFOR_START" || :; printf "%s\\0" "$AW_RECORD_WHY"'
-        self.assertEqual(self.bash(self.inside, look)[0], "lost start")
+        for whose, want in (("*.env", "lost start"), ("*/.", "lost start"), ("no", "")):
+            look = ('. "$1"; command() { shift; case "$*" in %s) "$@" | sed "s/ $UID / 4242 /" '
+                    ';; *) "$@" ;; esac; }\n_aw_record_look "$MEMFOR_START" || :\n'
+                    'printf "%%s\\0" "$AW_RECORD_WHY"' % whose)
+            self.assertEqual(self.bash(self.inside, look)[0], want, whose)
 
     def test_another_place(self):
         name = os.path.basename(self.path)
@@ -222,14 +225,17 @@ class FileTest(TwinTestCase):
         shutil.copy2(self.path, other)  # whole and mine, but it calls itself otherwise
         strange = os.path.join(starts, "261226-3A0C07F00019.env")
         shutil.copy2(self.path, strange)
-        odd = os.path.join(starts, "notes.env")  # it calls itself so, but no start does
-        with open(odd, "wb") as f:
-            f.write(re.sub(rb"(?m)^ID=.*$", b"ID=notes", self.data))
-        os.chmod(odd, 0o600)
+        # They call themselves so, but no start does.
+        odd = ["notes", "x61226-3a0c07f00019", "261226-3a0c07f0001", "261226-3a0c07f0001g"]
+        for number, strange_name in enumerate(odd):
+            odd[number] = os.path.join(starts, strange_name + ".env")
+            with open(odd[number], "wb") as f:
+                f.write(re.sub(rb"(?m)^ID=.*$", b"ID=" + strange_name.encode(), self.data))
+            os.chmod(odd[number], 0o600)
         for path, want in (
-                (odd, "lost start"), (planted, "lost start"), (other, "lost start"), (strange, "lost start"),
+                *((path, "lost start") for path in odd), (planted, "lost start"), (other, "lost start"), (strange, "lost start"),
                 (self.path + "x", "lost start"), (self.path[:-4], "lost start"),
-                (self.path[:-4] + ".live", "lost start"), (starts, "lost start"),
+                (self.path[:-4] + ".claude.json", "lost start"), (starts, "lost start"),
                 (name, "lost start"), ("/" + name, "lost start"), ("/", "lost start"),
                 (os.path.join(starts, "x", "..", "..", "shop", name), "lost start"),
                 (os.path.join(starts, "..", "starts", name), "session"),
@@ -386,8 +392,13 @@ class SessionTest(TwinTestCase):
         self.put(self.data.replace(b"\nPID=%d\n" % os.getpid(), b"\nPID=%d\n" % harness.pid)
                  .replace(re.search(rb"\nBEGAN=\d+\n", self.data).group(), b"\nBEGAN=%d\n" % (
                      livingprocs.processes()[harness.pid].began)))
-        os.unlink(self.path[:-4] + ".live")
+        for name in os.listdir(startrecord.starts()):
+            if ".live-" in name:
+                os.unlink(os.path.join(startrecord.starts(), name))
         self.same("elsewhere")
+        startrecord.add_living(startrecord.read(self.path), os.getpid(),
+                               livingprocs.processes()[os.getpid()].began)
+        self.same("session")  # the session goes on in this process too
 
     def test_a_sandbox_that_hides_the_processes(self):
         """Only Linux gives a sandbox a process list of its own."""

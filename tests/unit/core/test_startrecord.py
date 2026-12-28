@@ -6,12 +6,13 @@ its children, what it leaves behind and an outsider ask whose session it is.
 
 from tests._paths import CAN_SYMLINK, HAS_MODE_BITS
 from tests.unit.core._record_support import ASK, CHAT, ComputerTestCase
-from tests.unit.core._session_support import in_own_process_list
+from tests.unit.core._session_support import IMPORTS, in_own_process_list
 
 import concurrent.futures
 import json
 import os
 import stat
+import subprocess
 import sys
 import time
 import types
@@ -28,6 +29,10 @@ WINDOWS = os.name == "nt"
 
 
 class RecordTestCase(ComputerTestCase):
+
+    def live(self, record):
+        """The note of the process that this record names."""
+        return record.beside(".live-%(PID)s-%(BEGAN)s" % record)
 
     def refused(self, situation, function, *args, **kwargs):
         with self.assertRaises(Refused) as caught:
@@ -61,7 +66,7 @@ class WriteTest(RecordTestCase):
         startrecord.note_chat(CHAT, record)
         modes = [stat.S_IMODE(os.stat(p).st_mode) for p in (
             startrecord.home(), startrecord.starts(), startrecord.chats(), record.path,
-            record.beside(".live"), os.path.join(startrecord.chats(), CHAT))]
+            self.live(record), os.path.join(startrecord.chats(), CHAT))]
         if HAS_MODE_BITS:
             self.assertEqual(modes[1:], [0o700, 0o700, 0o600, 0o600, 0o600])
 
@@ -120,7 +125,7 @@ class WriteTest(RecordTestCase):
         read = startrecord.records()
         self.assertEqual({r["PROJECT"] for r in read}, {"/p%d" % n * 500 for n in range(10)})
         names = os.listdir(startrecord.starts())
-        self.assertEqual(sorted(n.split(".")[1] for n in names), ["env"] * 10 + ["live"] * 10)
+        self.assertEqual(sorted(n.split(".")[1].split("-")[0] for n in names), ["env"] * 10 + ["live"] * 10)
 
     def test_the_handover_leads_to_the_same_memory(self):
         record = startrecord.write(self.given())
@@ -261,7 +266,7 @@ class AliveTest(RecordTestCase):
     def test_the_harness_itself_is_mine(self):
         record = startrecord.write(self.given())
         self.assertEqual(startrecord.alive(record), "mine")
-        self.write(record.beside(".live"), "")
+        os.unlink(self.live(record))
         self.assertEqual(startrecord.alive(record), "mine", "the record names it too")
         record["BEGAN"] = str(int(record["BEGAN"]) - 1)
         self.assertEqual(startrecord.alive(record), "ended", "my number, another process")
@@ -318,9 +323,9 @@ class AliveTest(RecordTestCase):
 
     def test_a_number_that_is_used_again_is_another_process(self):
         harness, record = self.session()
-        with open(record.beside(".live"), "w", encoding="ascii") as f:
-            f.write("%s %d\n" % (record["PID"], int(record["BEGAN"]) - 1))
+        os.unlink(self.live(record))
         record["BEGAN"] = str(int(record["BEGAN"]) - 1)
+        startrecord.add_living(record, int(record["PID"]), int(record["BEGAN"]))
         self.assertEqual(startrecord.alive(record), "ended")
         self.assertIsNone(harness.process.poll())
 
@@ -353,12 +358,37 @@ class AliveTest(RecordTestCase):
 
     def test_twenty_new_processes_at_once_all_stand_there(self):
         record = startrecord.write(self.given())
+        other = startrecord.write(self.given())
         with concurrent.futures.ThreadPoolExecutor(10) as pool:
             list(pool.map(lambda n: startrecord.add_living(record, n, n), range(1, 21)))
-        with open(record.beside(".live"), "ab") as f:
-            f.write(b"77 77")  # cut off
-        got = startrecord.living(record)
-        self.assertEqual(got, {(n, n) for n in range(1, 21)}
+        startrecord.add_living(other, 99, 99)
+        for ending in (".live-77", ".live-77-", ".live-77-77.tmp", ".live-x-77", ".livex"):
+            self.write(record.beside(ending), "")  # none of these is a note
+        me = (os.getpid(), int(record["BEGAN"]))
+        self.assertEqual(startrecord.living(record), {(n, n) for n in range(1, 21)} | {me})
+        self.assertEqual(startrecord.living(other), {(99, 99), me})
+
+    def test_twenty_real_processes_note_themselves_in_one_moment(self):
+        """Each its own program, held back until all are there, ten notes each."""
+        record = startrecord.write(self.given())
+        go = os.path.join(self.tmp, "go")
+        code = IMPORTS + (
+            "import os, time\nimport agentware_lib.core.startrecord as startrecord\n"
+            "record = startrecord.read(%r)\nprint('ready', flush=True)\n"
+            "while not os.path.exists(%r): time.sleep(0.001)\n"
+            "for n in range(10): startrecord.add_living(record, os.getpid(), n + 1)\n"
+            % (record.path, go))
+        writers = [subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE)
+                   for _ in range(20)]
+        for writer in writers:
+            self.addCleanup(writer.stdout.close)
+            self.addCleanup(writer.wait)
+            self.addCleanup(writer.kill)
+        self.assertEqual({w.stdout.readline().strip() for w in writers}, {b"ready"})
+        self.write(go, "")
+        self.assertEqual({w.wait() for w in writers}, {0})
+        self.assertEqual(startrecord.living(record),
+                         {(w.pid, n + 1) for w in writers for n in range(10)}
                          | {(os.getpid(), int(record["BEGAN"]))})
 
 
@@ -378,7 +408,7 @@ class CleanUpTest(RecordTestCase):
         self.assertEqual(startrecord.clean_up(time.time() + 61 * day), [old["ID"]])
         left = {n for n in os.listdir(startrecord.starts())}
         self.assertEqual(left, {os.path.basename(newer), living["ID"] + ".env",
-                                living["ID"] + ".live"})
+                                os.path.basename(self.live(living))})
         self.assertEqual(startrecord.chat(CHAT)["START"], old["ID"], "chat files stay")
 
     def test_after_a_cut_the_record_is_still_there(self):
@@ -387,7 +417,7 @@ class CleanUpTest(RecordTestCase):
         real = os.unlink
 
         def cut(path):
-            if path.endswith(".live"):
+            if ".live-" in path:
                 raise OSError("cut")
             real(path)
 

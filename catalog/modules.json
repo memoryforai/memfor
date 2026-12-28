@@ -6115,7 +6115,7 @@
       "layer": "core",
       "name": "agentware_lib.core.startrecord",
       "not_owns": "the checks behind may_use (core.mayuse); which team a start takes; how processes are listed (core.livingprocs); the sentences (core.saystart).",
-      "owns": "the start record `~/.memfor/starts/<id>.env`: write(), read(), current(), records(), clean_up(), and handover(), the variables that a start hands to its harness; `<id>.live`, the harness processes of a session (add_living); alive(), is that session mine; the chat files `~/.memfor/chats/<number>` (chat, note_chat); Refused, what every check raises. It offers may_use().",
+      "owns": "the start record `~/.memfor/starts/<id>.env`: write(), read(), current(), records(), clean_up(), and handover(), the variables that a start hands to its harness; `<id>.live-<number>-<start time>`, one empty file for each harness process of a session (add_living); alive(), is that session mine; the chat files `~/.memfor/chats/<number>` (chat, note_chat); Refused, what every check raises. It offers may_use().",
       "path": "scripts/agentware_lib/core/startrecord.py",
       "test_file": "tests/unit/core/test_startrecord.py",
       "test_file_present": true,
