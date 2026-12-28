@@ -110,13 +110,15 @@ class Account:
         finally:
             kernel.CloseHandle(token)
 
-    def run(self, words, folder, limit, kill_after=None):
-        """Run a program as this account. Exit code, or None if it was ended."""
+    def run(self, words, folder, limit, kill_after=None, profile=True):
+        """Run a program as this account. Exit code, or None if it was ended.
+        Without `profile` Windows does not load the settings of the account,
+        which takes longer than a small program."""
         info, child = wall.StartupInfo(), wall.ProcessInfo()
         info.cb = ctypes.sizeof(info)
         line = ctypes.create_unicode_buffer(subprocess.list2cmdline(words))
         wall.ok(advapi.CreateProcessWithLogonW(
-            self.name, ".", self.password, 1, None, line, 0x08000400, None, folder,
+            self.name, ".", self.password, int(profile), None, line, 0x08000400, None, folder,
             ctypes.byref(info), ctypes.byref(child)), "start as " + self.name)
         try:
             wait = limit if kill_after is None else kill_after
@@ -142,7 +144,7 @@ class JobAccount:
     def signed_in(self, _kind):
         yield
 
-    def run(self, words, folder, limit, kill_after=None):
+    def run(self, words, folder, limit, kill_after=None, profile=True):
         child = subprocess.Popen(words, cwd=folder, stdin=subprocess.DEVNULL,
                                  stdout=subprocess.DEVNULL,
                                  stderr=subprocess.DEVNULL)

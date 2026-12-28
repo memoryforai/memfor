@@ -123,7 +123,8 @@ def leave_to_start_yml(loader, tests, pattern):
 def _stage(sid, title, argv, profiles, why, systems=SYSTEMS, show=False):
     """One CI stage. `argv` is the command an operator would type, verbatim.
 
-    `show`: print the output of a green stage too, because it is a measurement.
+    `show`: print the output while it comes, also when it is green, because it is
+    a measurement and a job that is cut off at its time limit must not lose it.
     """
     return {"id": sid, "title": title, "argv": list(argv),
             "profiles": tuple(profiles), "why": why,
@@ -353,9 +354,11 @@ def run_stage(stage, root=None, env=None, echo=True):
     argv = list(stage["argv"])
     if argv and argv[0] == "python3":
         argv[0] = sys.executable          # honour the interpreter we run under
-    started = time.monotonic()
+    started, live = time.monotonic(), echo and stage["show"]
+    sys.stdout.flush()
     proc = subprocess.run(argv, cwd=root, env=child_env(env),
-                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                          stdout=None if live else subprocess.PIPE,
+                          stderr=subprocess.STDOUT,
                           text=True, encoding="utf-8", errors="replace")
     output = proc.stdout or ""
     result = {"id": stage["id"], "title": stage["title"],
@@ -368,9 +371,7 @@ def run_stage(stage, root=None, env=None, echo=True):
                          % ("PASS" if result["ok"] else "FAIL", stage["id"],
                             result["seconds"], result["command"]))
         if not result["ok"]:
-            sys.stdout.write(_tail(output, 4000 if stage["show"] else 25))
-        elif stage["show"]:
-            sys.stdout.write(output)
+            sys.stdout.write(_tail(output))
         sys.stdout.flush()
     return result
 

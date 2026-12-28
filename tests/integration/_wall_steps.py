@@ -376,7 +376,8 @@ def main(spec_file, report_file):
     part("V2 control", steps.v2, None)
     part("lines", lambda: [lines(steps.a), lines(steps.b)] and None)
     part("V2", steps.v2, [steps.key_a])
-    part("why https", steps.why_https)
+    if spec["big"]:
+        part("why https", steps.why_https)
     part("V1", steps.v1)
     part("V5", steps.v5)
     part("V6", steps.v6)

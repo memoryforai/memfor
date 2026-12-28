@@ -180,11 +180,12 @@ def run_tier(tier, root=None, env=None, module=None):
     handle, emit = tempfile.mkstemp(prefix="agentware-suitegate-", suffix=".json")
     os.close(handle)
     what = ["--run-module", module] if module else ["--run-tier", tier]
+    sys.stdout.flush()
     try:
         proc = subprocess.run(
             [sys.executable, os.path.join("tests", "_suite_gate.py")] + what
             + ["--emit", emit],
-            cwd=root, env=child, stdout=subprocess.PIPE,
+            cwd=root, env=child, stdout=None if module else subprocess.PIPE,
             stderr=subprocess.STDOUT, text=True, encoding="utf-8",
             errors="replace")
         try:
@@ -218,8 +219,9 @@ def gate_tier(tier, ledger_path=None, root=None):
 
 
 def gate_module(module, root=None):
-    """Run one module of the profile `start`. Returns (problems, ran, cmd, out)."""
-    result, output, cmd = run_tier(None, root, module=module)
+    """Run one module of the profile `start`, its output goes straight to ours.
+    Returns (problems, tests that ran, command)."""
+    result, _output, cmd = run_tier(None, root, module=module)
     problems = [("RED", node_id, kind) for kind, node_id in
                 result.get("failures", []) + result.get("errors", [])]
     problems += [("RED", node_id, "it should fail and did not")
@@ -229,12 +231,11 @@ def gate_module(module, root=None):
                  for node_id in result.get("skipped_ids", [])]
     if not result.get("ran") and not problems:
         problems.append(("EMPTY", module, "no test ran"))
-    return problems, result.get("ran", 0), cmd, output
+    return problems, result.get("ran", 0), cmd
 
 
 def main_module(module):
-    problems, ran, cmd, output = gate_module(module)
-    sys.stdout.write(output)
+    problems, ran, cmd = gate_module(module)
     for code, location, detail in problems:
         sys.stdout.write("%s %s: %s\n" % (code, location, detail))
     sys.stdout.write("suite gate %s (%s): %d test(s) ran, %d problem(s)\n  %s\n"

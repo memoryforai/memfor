@@ -264,11 +264,29 @@ class Folder:
     def call(self, verb, die=None, kill_after=None):
         words = [sys.executable, self.tool, verb, self.path, self.state]
         return self.account.run(words + (["--die", str(die)] if die else []),
-                                os.path.dirname(self.path), 300, kill_after)
+                                os.path.dirname(self.path), 120, kill_after, False)
 
     def count(self):
         with open(self.state + ".steps", encoding="utf-8") as f:
             return int(f.read())
+
+
+BEGUN = time.monotonic()
+
+
+def say(text):
+    """At once: a job that is cut off must not lose what it has seen."""
+    print("TRIAL %4d s | %s" % (time.monotonic() - BEGUN, text), flush=True)
+
+
+def tell(who, parts):
+    for name in ("seconds", "errors", "V2 control", "V2", "why https", "V3 control",
+                 "V3", "V4", "V4 count", "V5", "V6", "V7", "V8", "V9"):
+        if name in parts:
+            say("%s | %s | %s" % (who, name, json.dumps(parts[name])))
+    for tag in ("free", "lock", "own"):
+        for row in parts.get("V1", {}).get(tag, {}).get("rows", []):
+            say("%s | V1 %s | %s" % (who, tag, json.dumps(row)))
 
 
 def may_do_everything(path):
@@ -382,6 +400,7 @@ def v4(account, root, tool, kinds):
                  for n in range(1, 8)]
         for name, how in cuts:
             what = "%s cut at %s" % (verb, name)
+            say("%s | V4, %s" % (account.name, what))
             code = folder.call(verb, **how)
             if "die" in how and code != 77:
                 bad.append("%s: it was not cut, exit code %s" % (what, code))
@@ -456,10 +475,13 @@ class Trial:
             except (OSError, ValueError):
                 parts = {"errors": {"start": "no report, exit code %s" % code}}
             report[account.name] = parts
+            tell(account.name, parts)
             try:
                 self.sign_ins_and_cuts(parts, root, account, first, second)
             except Exception:       # the judge calls it a fault of the test
                 parts["errors"]["V3 and V4"] = traceback.format_exc()
+            tell(account.name, {k: v for k, v in parts.items()
+                                if k in ("seconds", "errors") or k[:2] in ("V3", "V4")})
         return report
 
     def sign_ins_and_cuts(self, parts, root, account, first, second):
@@ -495,13 +517,6 @@ if os.name == "nt":
                 cls.report = trial.run()
             finally:
                 trial.close()
-            for who, parts in cls.report.items():
-                for name in ("seconds", "V2", "why https", "V3", "V4", "V4 count", "V5", "V6", "V7", "V8", "V9"):
-                    print("TRIAL %s | %s | %s" % (who, name, json.dumps(
-                        parts.get(name))))
-                for tag in ("free", "lock", "own"):
-                    for row in parts.get("V1", {}).get(tag, {}).get("rows", []):
-                        print("TRIAL %s | V1 %s | %s" % (who, tag, json.dumps(row)))
 
         def test_wall_the_answer_is_the_committed_one(self):
             broken = faults(self.report)
