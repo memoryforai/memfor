@@ -82,7 +82,7 @@ modules import it, i.e. what a change here ripples into).
 
 <!-- BEGIN GENERATED: module-map (python3 tests/_doc_sync.py --write) -->
 
-_242 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in the [router table](../scripts/agentware_lib/README.md) beside it._
+_243 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in the [router table](../scripts/agentware_lib/README.md) beside it._
 
 #### `core/` — 33 modules
 
@@ -94,7 +94,7 @@ _242 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.config.configresolve` | `tests/unit/core/test_configresolve.py` | 0 |
 | `agentware_lib.core.config.configvalidate` | `tests/unit/core/test_configvalidate.py` | 1 |
 | `agentware_lib.core.config.configwrite` | `tests/unit/core/test_configwrite.py` | 0 |
-| `agentware_lib.core.config.mysettings` | `tests/unit/core/test_mysettings.py` | 7 |
+| `agentware_lib.core.config.mysettings` | `tests/unit/core/test_mysettings.py` | 8 |
 | `agentware_lib.core.config.oldplace` | `tests/unit/core/test_oldplace.py` | 1 |
 | `agentware_lib.core.config.orgresolve` | `tests/unit/core/test_orgresolve.py` | 0 |
 | `agentware_lib.core.config.whichteam` | `tests/unit/core/test_whichteam.py` | 2 |
@@ -105,7 +105,7 @@ _242 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.gitio` | `tests/unit/core/test_gitio.py` | 28 |
 | `agentware_lib.core.kblayout` | `tests/unit/core/test_kblayout.py` | 19 |
 | `agentware_lib.core.livingprocs` | `tests/unit/core/test_livingprocs.py` | 1 |
-| `agentware_lib.core.mayuse` | `tests/unit/core/test_mayuse.py` | 4 |
+| `agentware_lib.core.mayuse` | `tests/unit/core/test_mayuse.py` | 5 |
 | `agentware_lib.core.notenames` | `tests/unit/core/test_notenames.py` | 6 |
 | `agentware_lib.core.orgidentity` | `tests/unit/core/test_orgidentity.py` | 2 |
 | `agentware_lib.core.orgkeys` | `tests/unit/core/test_orgkeys.py` | 18 |
@@ -116,10 +116,10 @@ _242 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.pkgtrust` | `tests/unit/core/test_pkgtrust.py` | 6 |
 | `agentware_lib.core.projectcontext` | `tests/unit/core/test_projectcontext.py` | 7 |
 | `agentware_lib.core.routing` | `tests/unit/core/test_routing.py` | 25 |
-| `agentware_lib.core.say` | `tests/unit/core/test_say.py` | 10 |
-| `agentware_lib.core.saystart` | `tests/unit/core/test_saystart.py` | 7 |
+| `agentware_lib.core.say` | `tests/unit/core/test_say.py` | 11 |
+| `agentware_lib.core.saystart` | `tests/unit/core/test_saystart.py` | 8 |
 | `agentware_lib.core.startrecord` | `tests/unit/core/test_startrecord.py` | 8 |
-| `agentware_lib.core.teamid` | `tests/unit/core/test_teamid.py` | 5 |
+| `agentware_lib.core.teamid` | `tests/unit/core/test_teamid.py` | 6 |
 | `agentware_lib.core.wholefile` | `tests/unit/core/test_wholefile.py` | 26 |
 
 #### `knowledge/` — 17 modules
@@ -273,7 +273,7 @@ _242 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.ops.templaterefresh` | `tests/unit/ops/test_templaterefresh.py` | 1 |
 | `agentware_lib.ops.tickcmd` | `tests/unit/ops/test_tickcmd.py` | 0 |
 
-#### `features/` — 70 modules
+#### `features/` — 71 modules
 
 | Module | Owning test | Fan-in |
 |--------|-------------|--------|
@@ -339,8 +339,9 @@ _242 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.features.reviewoutput` | `tests/unit/features/test_reviewoutput.py` | 7 |
 | `agentware_lib.features.setupcmd` | `tests/unit/features/test_setupcmd.py` | 0 |
 | `agentware_lib.features.skillcandidate` | `tests/unit/features/test_skillcandidate.py` | 1 |
-| `agentware_lib.features.skilllock` | `tests/unit/features/test_skilllock.py` | 3 |
+| `agentware_lib.features.skilllock` | `tests/unit/features/test_skilllock.py` | 4 |
 | `agentware_lib.features.skillmanifest` | `tests/unit/features/test_skillmanifest.py` | 1 |
+| `agentware_lib.features.skillowner` | `tests/unit/features/test_skillowner.py` | 2 |
 | `agentware_lib.features.skillpropose` | `tests/unit/features/test_skillpropose.py` | 2 |
 | `agentware_lib.features.skills` | `tests/unit/features/test_skills.py` | 5 |
 | `agentware_lib.features.skillsync` | `tests/unit/features/test_skillsync.py` | 3 |

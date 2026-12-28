@@ -1,5 +1,6 @@
 """The parity rows of ONE START: which processes live, the record, may a folder be used,
-which repositories and teams are mine, which one a command means, the typed line, and `memfor`.
+which repositories and teams are mine, which one a command means, the typed line, `memfor`,
+how it opens a harness, and whose a skill is.
 
 Rows and probes in one file, as in `_parity_saving_rows.py`, whose words on the
 grammar and on the number 22 hold here too. This file imports nothing.
@@ -95,6 +96,12 @@ START_ROWS = (
      LOCAL, 22, "tests.unit.ops.test_codexopts",
      "build on `:workspace` with another memory there: the whole drive is open for "
      "reading"),
+    ("kb:an-approved-skill-belongs-to-one-team", "kb_integrity",
+     "Every entry of the skill lock file says whose it is (`features.skillowner`): a sync "
+     "touches only its own, and a second team with a skill of the same name is refused",
+     LOCAL, 22, "tests.unit.features.test_skillowner",
+     "take every entry for the own one: the sync of one team removes the approved "
+     "skills of the other"),
 )
 
 START_PROBES = {
@@ -161,7 +168,7 @@ START_PROBES = {
     "kb:every-other-memory-is-closed": {
         "kind": "replace",
         "path": "scripts/agentware_lib/ops/closedplaces.py",
-        "find": "        if not any(_below(k, place) for k in self.keep):",
+        "find": "        if not any(below(k, place) for k in self.keep):",
         "replace": "        if True:"
     },
     "kb:a-harness-is-opened-locked": {
@@ -175,5 +182,11 @@ START_PROBES = {
         "path": "scripts/agentware_lib/ops/codexopts.py",
         "find": "        profile = {}\n",
         "replace": "        profile = {\"extends\": \":workspace\"}\n"
+    },
+    "kb:an-approved-skill-belongs-to-one-team": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/features/skillowner.py",
+        "find": "            mine = entry[FIELD] == lock.team",
+        "replace": "            mine = True"
     }
 }

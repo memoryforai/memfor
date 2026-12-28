@@ -107,6 +107,7 @@ START_MODULES = (
     ("tests.unit.core.test_whichteam", SYSTEMS, ""),
     ("tests.unit.core.test_whichteam_before", SYSTEMS, ""),
     ("tests.unit.core.test_wholefile", SYSTEMS, ""),
+    ("tests.unit.features.test_skillowner", SYSTEMS, ""),
     ("tests.unit.ops.test_asideword", SYSTEMS, ""),
     ("tests.unit.ops.test_branchword", SYSTEMS, ""),
     ("tests.unit.ops.test_closedplaces", SYSTEMS, ""),

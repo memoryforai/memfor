@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 609,
+    "rows": 610,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 130,
@@ -42,7 +42,7 @@
       "dream_maintenance": 7,
       "env_config": 82,
       "evaluation_quality": 4,
-      "kb_integrity": 47,
+      "kb_integrity": 48,
       "loop_orchestration": 7,
       "modularity": 21,
       "org_team": 7,
@@ -51,13 +51,13 @@
       "test_corpus": 256
     },
     "by_status": {
-      "required": 600,
+      "required": 601,
       "excluded": 5,
       "superseded": 4
     },
     "by_verification": {
       "generated": 482,
-      "curated": 122,
+      "curated": 123,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -3745,6 +3745,27 @@
       }
     },
     {
+      "id": "kb:an-approved-skill-belongs-to-one-team",
+      "dimension": "kb_integrity",
+      "capability": "Every entry of the skill lock file says whose it is (`features.skillowner`): a sync touches only its own, and a second team with a skill of the same name is refused",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.features.test_skillowner",
+        "mutation": "take every entry for the own one: the sync of one team removes the approved skills of the other",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/features/skillowner.py",
+          "find": "            mine = entry[FIELD] == lock.team",
+          "replace": "            mine = True"
+        }
+      }
+    },
+    {
       "id": "kb:atomic-durable-write",
       "dimension": "kb_integrity",
       "capability": "The atomic durable index write (temp file, fsync, rename) rather than the donor's truncating open() + json.dump",
@@ -3886,7 +3907,7 @@
         "probe": {
           "kind": "replace",
           "path": "scripts/agentware_lib/ops/closedplaces.py",
-          "find": "        if not any(_below(k, place) for k in self.keep):",
+          "find": "        if not any(below(k, place) for k in self.keep):",
           "replace": "        if True:"
         }
       }
