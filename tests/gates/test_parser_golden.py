@@ -82,13 +82,13 @@ EXPECTED_VERBS = [
     "prefer", "review", "remediate", "review-report", "graph", "scaffold",
 ]
 
-#: 1 root + 45 verbs + 82 sub-verbs. Pinned mechanically so a lost sub-verb
+#: 1 root + 45 verbs + 83 sub-verbs. Pinned mechanically so a lost sub-verb
 #: cannot diff clean by also losing its fixture. Task 73 added `scaffold` and its
 #: two sub-verbs (`new`, `check`) -- the first verb this tree has gained since the
 #: merge, and the reason `scaffold new` REPORTS this pin as a step for the author
 #: rather than editing it: a generator that moved its own pin would certify its
 #: own surface change.
-EXPECTED_SURFACES = 128
+EXPECTED_SURFACES = 129
 
 #: Every leaf parser must dispatch into the decomposed package. The monolith is
 #: gone (task 96) and the facade is a bootstrap plus a dispatch tail, so a

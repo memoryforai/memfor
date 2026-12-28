@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 592,
+    "rows": 596,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 130,
@@ -42,7 +42,7 @@
       "dream_maintenance": 7,
       "env_config": 82,
       "evaluation_quality": 4,
-      "kb_integrity": 30,
+      "kb_integrity": 34,
       "loop_orchestration": 7,
       "modularity": 21,
       "org_team": 7,
@@ -51,13 +51,13 @@
       "test_corpus": 256
     },
     "by_status": {
-      "required": 583,
+      "required": 587,
       "excluded": 5,
       "superseded": 4
     },
     "by_verification": {
       "generated": 482,
-      "curated": 105,
+      "curated": 109,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -2192,8 +2192,8 @@
         "probe": {
           "kind": "replace",
           "path": "docs/add-a-feature.md",
-          "find": "-EXPECTED_SURFACES = 128\n+EXPECTED_SURFACES = 129",
-          "replace": "-EXPECTED_SURFACES = 127\n+EXPECTED_SURFACES = 129"
+          "find": "-EXPECTED_SURFACES = 129\n+EXPECTED_SURFACES = 130",
+          "replace": "-EXPECTED_SURFACES = 128\n+EXPECTED_SURFACES = 130"
         }
       }
     },
@@ -3344,6 +3344,27 @@
       }
     },
     {
+      "id": "kb:a-copy-goes-when-the-server-has-its-text",
+      "dimension": "kb_integrity",
+      "capability": "A copy of what git may throw away (`ops.shelfcopy`) covers an older one only if it holds all its new lines, and stays until nothing is open any more and the server has the text",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_shelfcopy",
+        "mutation": "let a newer text always cover the older one: what `git rebase --skip` has thrown away is gone for good",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/shelfcopy.py",
+          "find": "           and _covers(s, files, new, stop)]",
+          "replace": "           ]"
+        }
+      }
+    },
+    {
       "id": "kb:a-key-is-known-by-its-form",
       "dimension": "kb_integrity",
       "capability": "`ops.keyscan` names the lines of a text that hold a key, by forms that nothing else has, and apart from them those that may hold a password; the answer never holds what was found",
@@ -3529,6 +3550,48 @@
           "path": "scripts/agentware_lib/core/teamid.py",
           "find": "    if shallow:\n        raise Shallow()\n",
           "replace": ""
+        }
+      }
+    },
+    {
+      "id": "kb:a-team-is-found-by-its-id-in-the-news",
+      "dimension": "kb_integrity",
+      "capability": "What the fetched state says before anything is merged (`ops.fetchedlook`): a team is found by its id, one that was never sent is new and not gone, and the member list is joined row by row",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_fetchedlook",
+        "mutation": "take a team that the server does not have for a gone one: a new team is set aside when a colleague's news arrive first",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/fetchedlook.py",
+          "find": "        if (team.name, team.id) not in same and not new:",
+          "replace": "        if (team.name, team.id) not in same:"
+        }
+      }
+    },
+    {
+      "id": "kb:a-text-that-git-does-not-have-lies-on-the-shelf",
+      "dimension": "kb_integrity",
+      "capability": "A text of a person that git does not have lies below the home, by the id of its team (`ops.shelf`): never over another one, never in a git folder, and a path that is too long there gets a short name",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_shelf",
+        "mutation": "take the id of a team as it is written: a colleague's `.team-id` with `../..` leads out of the shelf",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/shelf.py",
+          "find": "    if not _PLAIN_ID.fullmatch(number) or notenames.bad_name(number):",
+          "replace": "    if False:"
         }
       }
     },
@@ -3720,6 +3783,27 @@
           "path": "scripts/agentware_lib/knowledge/index/indexlock.py",
           "find": "        raise filelock.NoLock(\"no locks\", folder, reason=\"this Python has none\")",
           "replace": "        return None"
+        }
+      }
+    },
+    {
+      "id": "kb:nothing-that-lies-nowhere-else-goes-without-a-yes",
+      "dimension": "kb_integrity",
+      "capability": "`kb-git aside` (`ops.asideword`) looks at every clone of this computer before it answers, and `--done all` clears what lies nowhere else only after a yes to exactly those texts",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_asideword",
+        "mutation": "clear it without the yes: the last copy of a note is gone with one typed line",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/asideword.py",
+          "find": "        elif which == ALL and entry.lost and entry.folder not in sure:",
+          "replace": "        elif False:"
         }
       }
     },

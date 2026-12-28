@@ -22,12 +22,10 @@ import re
 import agentware_lib.ops.gitenv as gitenv
 import agentware_lib.ops.gitobjects as gitobjects
 import agentware_lib.ops.savebranch as savebranch
-from agentware_lib.ops.savebranch import HEADS, known, short
+from agentware_lib.ops.savebranch import HEADS, SERVER, known, short
 
 WAIT = 45
 REFUSED = 125
-#: What this clone has fetched last from the memory's branch on the server.
-SERVER = "refs/memfor/server"
 
 #: How the notes of another branch come over, and the end of its situation's name.
 _BRING, _PURPOSE, _BEGINNINGS = "", ", on purpose", ", two beginnings"
@@ -287,7 +285,6 @@ def _what_the_old_one_has(clone, data, new):
 
 
 _EXPORTS = [
-    "SERVER",
     "another",
     "unsent",
     "holds_all",

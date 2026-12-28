@@ -125,8 +125,8 @@ MUTATION_PROBES = {
     "docs:walkthrough-is-executed": {
         "kind": "replace",
         "path": "docs/add-a-feature.md",
-        "find": "-EXPECTED_SURFACES = 128\n+EXPECTED_SURFACES = 129",
-        "replace": "-EXPECTED_SURFACES = 127\n+EXPECTED_SURFACES = 129"
+        "find": "-EXPECTED_SURFACES = 129\n+EXPECTED_SURFACES = 130",
+        "replace": "-EXPECTED_SURFACES = 128\n+EXPECTED_SURFACES = 130"
     },
     "skills:modular-development-procedure": {
         "kind": "delete-path",

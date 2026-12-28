@@ -6,13 +6,17 @@ A stand-in takes the place of the shelf: what it is given is what would lie ther
 import unittest
 from unittest import mock
 
-from tests.unit.ops._gitenv_support import gitenv
-from tests.unit.ops._saver_support import LIST, SaverTestCase, plain_git
+from tests.unit.ops._saver_support import SaverTestCase, plain_git
 
 import agentware_lib.ops.savecopy as savecopy  # noqa: E402
 import agentware_lib.ops.saverundo as saverundo  # noqa: E402
+import agentware_lib.ops.shelfcopy as shelfcopy  # noqa: E402
 
 OPS = "teams/ops/"
+
+
+def full(*_, **__):
+    raise OSError(28, "No space left on device")
 
 
 class MeanwhileTest(SaverTestCase):
@@ -70,10 +74,7 @@ class MeanwhileTest(SaverTestCase):
 
     def test_a_shelf_that_fails_is_told_for_every_file(self):
         note = self.note("ops", "n.md")
-
-        def full(*_):
-            raise OSError(28, "No space left on device")
-        with mock.patch.object(savecopy, "SHELF", full):
+        with mock.patch.object(shelfcopy, "copy", full):
             refusal, without = self.meanwhile("merge", "side")
         self.assertEqual((refusal.situation, without),
                          ("not in git", [(note, "No space left on device")]))
@@ -86,25 +87,33 @@ class LandedTest(SaverTestCase):
         self.git("switch", "-q", "-c", "topic")
         new, known = self.note("ops", "n.md", "mine\n"), OPS + "list.md"
         self.by_hand("the save landed here")
-        refusal = savecopy.landed(self.clone, "ops", "refs/heads/main", before,
-                                  [new, known])
+        refusal, without = savecopy.landed(self.clone, "ops", "refs/heads/main",
+                                           before, [new, known])
         self.assertEqual((refusal.situation, refusal.parts), (
             "just opened", {"open": "topic", "branch": "main", "shelf": "/shelf/1"}))
-        self.assertEqual(self.shelf[0]["files"], {new: b"mine\n"})
-        self.assertIsNone(savecopy.landed(self.clone, "ops", "refs/heads/main", before,
-                                          [known]))
+        self.assertEqual((self.shelf[0]["files"], without), ({new: b"mine\n"}, []))
+        self.assertEqual(savecopy.landed(self.clone, "ops", "refs/heads/main", before,
+                                         [known]), (None, []))
 
     def test_without_any_open_branch(self):
         before = self.git("rev-parse", "HEAD")
         self.git("switch", "-q", "--detach")
         new = self.note("ops", "n.md", "mine\n")
         self.by_hand()
-        refusal = savecopy.landed(self.clone, "ops", "refs/heads/main", before, [new])
+        refusal, _without = savecopy.landed(self.clone, "ops", "refs/heads/main",
+                                            before, [new])
         self.assertEqual(refusal.situation, "just opened, no branch")
-        with mock.patch.object(savecopy, "SHELF", None):
-            refusal = savecopy.landed(self.clone, "ops", "refs/heads/main", before, [new])
-        self.assertIsInstance(refusal, gitenv.NotYet)
-        self.assertEqual(LIST, self.text(OPS + "list.md"))
+
+    def test_a_shelf_that_fails_hides_no_other_branch(self):
+        before = self.git("rev-parse", "HEAD")
+        self.git("switch", "-q", "-c", "topic")
+        new = self.note("ops", "n.md", "mine\n")
+        self.by_hand()
+        with mock.patch.object(shelfcopy, "copy", full):
+            refusal, without = savecopy.landed(self.clone, "ops", "refs/heads/main",
+                                               before, [new])
+        self.assertEqual((refusal.situation, without),
+                         ("other branch", [(new, "No space left on device")]))
 
 
 if __name__ == "__main__":

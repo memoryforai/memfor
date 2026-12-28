@@ -58,6 +58,11 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
   the file, the line and the kind, never the text. What may be a password is
   committed and named once.
 - **`kb-git commit --only fleet`** commits only the run log of a team.
+- **What git may throw away has a second place.** While you have a rebase, merge or
+  cherry-pick open, `kb-git commit` keeps a copy of what is written below
+  `~/.memfor/private/`. It goes by itself when it is no longer needed. **`kb-git
+  aside`** lists what lies there and `kb-git aside --done N` clears one entry; a text
+  that lies nowhere else never goes without your word.
 - **`kb-git status` says what waits and why**: on stderr, in words, beside the
   unchanged fields and the unchanged `--format json`.
 - **Team setup is documented.** The README and `docs/GUIDE.md` now cover org mode:

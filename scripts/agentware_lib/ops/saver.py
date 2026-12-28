@@ -2,14 +2,15 @@
 
 Owns: save(), one save under the clone's save lock, and its Answer; what has to
 leave git first (_tidy); the refusal of a hook, looked for by halves (sift);
-waiting(), what is written and cannot go into git now, asked without a lock.
+waiting(), what is written and cannot go into git now, asked without a lock; and
+lies(), the sentence about the shelf that ends every answer.
 Does NOT own: which files go and which deletions wait (agentware_lib.ops.savelist);
 the look for keys (agentware_lib.ops.savekeys);
 the copy of what git may throw away (agentware_lib.ops.savecopy); on which branch
 the memory is kept (agentware_lib.ops.savebranch); sending and receiving; the
 sentences (agentware_lib.core.say); the lock of the index, which the writer holds.
 Layer deps: ops -> core (kblayout, notenames, paths) and ops (gitenv, gitobjects,
-savebranch, savecopy, savekeys, savelist, saverundo).
+savebranch, savecopy, savekeys, savelist, saverundo, shelf, shelfcopy).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 A save never raises for something that git, a hook or the disk says no to: the note
@@ -32,6 +33,8 @@ import agentware_lib.ops.savecopy as savecopy
 import agentware_lib.ops.savekeys as savekeys
 import agentware_lib.ops.savelist as savelist
 import agentware_lib.ops.saverundo as saverundo
+import agentware_lib.ops.shelf as shelf
+import agentware_lib.ops.shelfcopy as shelfcopy
 from agentware_lib.ops.gitenv import FED, NotYet, feed
 from agentware_lib.ops.savelist import LITERAL
 
@@ -58,11 +61,14 @@ class Answer:
     commit  the commit that holds it, None if there is none
     new     True if this save has made a commit
     failed  True if something of it could not be committed and should have been
+    aside   (situation, parts): the sentence about the shelf, None if nothing lies
+            there. It is said last, whatever became of the save
     """
 
     def __init__(self, state, notes=(), commit=None, new=False, failed=False):
         self.state, self.notes = state, list(notes)
         self.commit, self.new, self.failed = commit, new, failed
+        self.aside = None
 
 
 class _Job:
@@ -82,6 +88,11 @@ class _Job:
 
     def say(self, situation, **parts):
         self.notes.append((situation, parts))
+
+    def no_copy(self, without):
+        """`without`: [(file that git may throw away, why it has no copy)]."""
+        if without:
+            self.say("no copy", file=[f for f, _ in without], why=without[0][1])
 
 
 # --- the steps of git --------------------------------------------------------
@@ -218,8 +229,7 @@ def _ready(clone, job):
     work = saverundo.opened(clone)
     if work:
         refusal, without = savecopy.meanwhile(clone, job.team, job.area, work)
-        if without:
-            job.say("no copy", file=[f for f, _ in without], why=without[0][1])
+        job.no_copy(without)
         raise refusal
     opened = clone.branch()
     if opened is None:
@@ -300,7 +310,8 @@ def _commit(clone, job):
                   if job.on else clone.head())
     done = [f for f in go if f not in dict(refused) and f not in held]
     if job.on and (clone.branch() != job.on or done and job.commit == was):
-        refusal = savecopy.landed(clone, job.team, job.on, was, done)
+        refusal, without = savecopy.landed(clone, job.team, job.on, was, done)
+        job.no_copy(without)
         if refusal:
             raise refusal
     no += _look_back(clone, job, was, title, look, done)
@@ -422,8 +433,32 @@ def save(folder, team, wrote=None, area=None, title=None, limit=WAIT):
         return Answer("here")
     if is_engine(clone):
         return Answer("refused", failed=True)
-    return _saved(clone, _Job(clone, team, area, title or _plain_title(team)),
-                  wrote, limit)
+    answer = _saved(clone, _Job(clone, team, area, title or _plain_title(team)),
+                    wrote, limit)
+    answer.aside = _lies(clone, team)
+    return answer
+
+
+def _commit_and_look(clone, job):
+    """The commit, then the copies on the shelf: has git their text by now?"""
+    late = None
+    try:
+        _commit(clone, job)
+    except NotYet as exc:
+        late = exc
+    try:
+        shelfcopy.look(clone, job.team, job.say)
+    except Exception as exc:  # whatever it is, the commit is made all the same
+        job.say("shelf fails", reason=_reason(exc))
+    if late:
+        raise late
+
+
+def _lies(clone, team):
+    try:
+        return shelf.lies(clone, team)
+    except Exception as exc:  # a shelf that cannot be read ends no save
+        return "shelf fails", dict(reason=_reason(exc))
 
 
 def _saved(clone, job, wrote, limit):
@@ -436,7 +471,7 @@ def _saved(clone, job, wrote, limit):
                 have = gitenv.names(clone.top, "ls-files", "-z", "--", *clone.mem)
                 job.wrote = _as_git(clone, wrote, have)
                 job.before = gitobjects.texts(clone.top, clone.head(), job.wrote)
-            _commit(clone, job)
+            _commit_and_look(clone, job)
     except Refused:
         return Answer("refused", job.notes, failed=True)
     except gitenv.Busy as exc:
@@ -453,6 +488,14 @@ def _saved(clone, job, wrote, limit):
 
 
 # --- asked without a lock ----------------------------------------------------
+def lies(folder, team):
+    """The sentence about the shelf for the status and the start of a chat:
+    (situation, parts), or None. A save has it as `.aside`.
+    """
+    clone = gitenv.Clone(folder)
+    return _lies(clone, team) if clone.known else None
+
+
 def waiting(folder, team, area=None):
     """What is written and cannot go into git now: (NotYet, [files]), or None.
 
@@ -507,6 +550,7 @@ _EXPORTS = [
     "sift",
     "is_engine",
     "save",
+    "lies",
     "waiting",
     "keys_waiting",
 ]

@@ -780,6 +780,11 @@
     {
       "layer": "lib",
       "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/asideword.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
       "path": "scripts/agentware_lib/ops/audit.py"
     },
     {
@@ -826,6 +831,11 @@
       "layer": "lib",
       "line_cap": 600,
       "path": "scripts/agentware_lib/ops/failureladder.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/fetchedlook.py"
     },
     {
       "layer": "lib",
@@ -1201,6 +1211,16 @@
       "layer": "lib",
       "line_cap": 600,
       "path": "scripts/agentware_lib/ops/sessionparse/sessionusage.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/shelf.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/shelfcopy.py"
     },
     {
       "layer": "lib",
@@ -3350,6 +3370,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/ops/_shelf_support.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/ops/_transcript_miner_support.py"
     },
     {
@@ -3366,6 +3391,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/ops/test_agentactivity.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/ops/test_asideword.py"
     },
     {
       "layer": "tests",
@@ -3431,6 +3461,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/ops/test_failureladder.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/ops/test_fetchedlook.py"
     },
     {
       "layer": "tests",
@@ -3866,6 +3901,16 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/ops/test_setstate_matrix.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/ops/test_shelf.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/ops/test_shelfcopy.py"
     },
     {
       "layer": "tests",
@@ -5190,7 +5235,8 @@
       "depended_on_by": [
         "agentware_lib.ops.gitenv",
         "agentware_lib.ops.savelist",
-        "agentware_lib.ops.saver"
+        "agentware_lib.ops.saver",
+        "agentware_lib.ops.shelf"
       ],
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [
@@ -5253,6 +5299,7 @@
         "agentware_lib.core.frontmatter",
         "agentware_lib.features.configcmd.cfgorg",
         "agentware_lib.knowledge.readguard",
+        "agentware_lib.ops.fetchedlook",
         "agentware_lib.ops.fleet.fleetguard",
         "agentware_lib.ops.fleet.fleetshard",
         "agentware_lib.ops.kbstage",
@@ -5579,6 +5626,7 @@
     {
       "anchor_symbols": [
         "PROGRAMS",
+        "_first",
         "_listed",
         "login_needs",
         "no_lock",
@@ -5590,6 +5638,7 @@
       ],
       "depended_on_by": [
         "agentware_lib.cli",
+        "agentware_lib.ops.asideword",
         "agentware_lib.ops.gitenv",
         "agentware_lib.ops.kbgit",
         "agentware_lib.ops.savebranch",
@@ -5618,7 +5667,9 @@
         "read"
       ],
       "depended_on_by": [
-        "agentware_lib.ops.savelist"
+        "agentware_lib.ops.fetchedlook",
+        "agentware_lib.ops.savelist",
+        "agentware_lib.ops.shelf"
       ],
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [],
@@ -5656,6 +5707,7 @@
         "agentware_lib.ops.savebranch",
         "agentware_lib.ops.savekeys",
         "agentware_lib.ops.savelist",
+        "agentware_lib.ops.shelf",
         "agentware_lib.ops.team",
         "agentware_lib.retrieval.bench.benchledger",
         "agentware_lib.retrieval.scorecard"
@@ -8635,6 +8687,37 @@
     },
     {
       "anchor_symbols": [
+        "_answer",
+        "_done",
+        "_listed",
+        "_look",
+        "_still_open",
+        "aside",
+        "cmd_kb_git_aside"
+      ],
+      "depended_on_by": [
+        "agentware_lib.ops.kbsync"
+      ],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [
+        "agentware_lib.core.say",
+        "agentware_lib.ops.gitenv",
+        "agentware_lib.ops.saverundo",
+        "agentware_lib.ops.shelf",
+        "agentware_lib.ops.shelfcopy",
+        "agentware_lib.ops.staging"
+      ],
+      "layer": "ops",
+      "name": "agentware_lib.ops.asideword",
+      "not_owns": "the shelf (agentware_lib.ops.shelf) and its copies (agentware_lib.ops.shelfcopy); what counts as a person's terminal, the caller hands over `ask`; the parser of `kb-git` (agentware_lib.ops.kbsync); the sentences (agentware_lib.core.say).",
+      "owns": "aside(), which lists what lies aside for a team or clears one entry or all; the look at every clone of this computer before an answer; the question before a text goes that lies nowhere else; and the handler cmd_kb_git_aside.",
+      "path": "scripts/agentware_lib/ops/asideword.py",
+      "test_file": "tests/unit/ops/test_asideword.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
         "_append_graph_health_metric",
         "_audit_bm25_cache_check",
         "_audit_gate_check",
@@ -8695,7 +8778,6 @@
     },
     {
       "anchor_symbols": [
-        "SERVER",
         "_beside_other_work",
         "_free_name",
         "_goes",
@@ -9024,6 +9106,55 @@
     },
     {
       "anchor_symbols": [
+        "CHANGED",
+        "GONE",
+        "Held",
+        "Look",
+        "MEMBER",
+        "MEMORY_LOCK",
+        "Me",
+        "MemoryLock",
+        "NO_ROW",
+        "REPLACED",
+        "STARTED",
+        "TWO_STARTS",
+        "Team",
+        "_by_key",
+        "_is_row_of",
+        "_join_fields",
+        "_join_rows",
+        "_key",
+        "_renamed",
+        "_rows",
+        "_teams_of",
+        "_untouched",
+        "_word",
+        "is_mine",
+        "join_registry",
+        "memory_lock",
+        "moved",
+        "record",
+        "teams"
+      ],
+      "depended_on_by": [],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [
+        "agentware_lib.core.orgkeys",
+        "agentware_lib.core.teamid",
+        "agentware_lib.ops.gitenv",
+        "agentware_lib.ops.gitobjects"
+      ],
+      "layer": "ops",
+      "name": "agentware_lib.ops.fetchedlook",
+      "not_owns": "fetching, merging or sending; any file: it only reads. What a person is told, and the shelf, are the caller's. It writes no `run.json` and no lock.",
+      "owns": "Look, the questions to a fetched commit: which teams have moved or gone (moved, follow), who has locked a team (locks), whether a person is still a member (membership), which plans another run holds (held); and join_registry(), which joins the member list row by row.",
+      "path": "scripts/agentware_lib/ops/fetchedlook.py",
+      "test_file": "tests/unit/ops/test_fetchedlook.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
         "INJECTION_MARKERS",
         "ORG_CONFLICT_MARKER_RE",
         "_is_curator",
@@ -9214,7 +9345,9 @@
         "why"
       ],
       "depended_on_by": [
+        "agentware_lib.ops.asideword",
         "agentware_lib.ops.branchword",
+        "agentware_lib.ops.fetchedlook",
         "agentware_lib.ops.gitlogin",
         "agentware_lib.ops.gitobjects",
         "agentware_lib.ops.savebranch",
@@ -9222,6 +9355,8 @@
         "agentware_lib.ops.savelist",
         "agentware_lib.ops.saver",
         "agentware_lib.ops.saverundo",
+        "agentware_lib.ops.shelf",
+        "agentware_lib.ops.shelfcopy",
         "agentware_lib.ops.staging"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
@@ -9298,14 +9433,18 @@
         "make",
         "nothing",
         "same",
-        "texts"
+        "texts",
+        "versions"
       ],
       "depended_on_by": [
         "agentware_lib.ops.branchword",
+        "agentware_lib.ops.fetchedlook",
         "agentware_lib.ops.savecopy",
         "agentware_lib.ops.savekeys",
         "agentware_lib.ops.savelist",
-        "agentware_lib.ops.saver"
+        "agentware_lib.ops.saver",
+        "agentware_lib.ops.shelf",
+        "agentware_lib.ops.shelfcopy"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
@@ -9314,7 +9453,7 @@
       "layer": "ops",
       "name": "agentware_lib.ops.gitobjects",
       "not_owns": "how git is called (agentware_lib.ops.gitenv); which commit is made and why (agentware_lib.ops.saver); any file in the person's folder, which nothing here reads or writes.",
-      "owns": "texts() and blobs(), the texts of many files with one git call; entries() and changed(), the files of a commit and what differs between two; make(), a commit built with an index of its own; and how two texts are compared (same, lines, carries).",
+      "owns": "texts() and blobs(), the texts of many files with one git call; versions(), the texts that a file has had; entries() and changed(), the files of a commit and what differs between two; make(), a commit built with an index of its own; and how two texts are compared (same, lines, carries).",
       "path": "scripts/agentware_lib/ops/gitobjects.py",
       "test_file": "tests/unit/ops/test_gitobjects.py",
       "test_file_present": true,
@@ -9449,6 +9588,7 @@
       "depends_on": [
         "agentware_lib.core.gitio",
         "agentware_lib.core.paths",
+        "agentware_lib.ops.asideword",
         "agentware_lib.ops.kbgit",
         "agentware_lib.ops.staging"
       ],
@@ -10985,6 +11125,7 @@
       "anchor_symbols": [
         "HEADS",
         "REMOTES",
+        "SERVER",
         "_as_it_is_called",
         "_candidate",
         "_had",
@@ -11020,7 +11161,8 @@
       "depended_on_by": [
         "agentware_lib.ops.branchword",
         "agentware_lib.ops.savecopy",
-        "agentware_lib.ops.saver"
+        "agentware_lib.ops.saver",
+        "agentware_lib.ops.shelfcopy"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
@@ -11039,10 +11181,10 @@
     },
     {
       "anchor_symbols": [
-        "SHELF",
         "_lay",
         "_to_copy",
         "_versions",
+        "_why",
         "landed",
         "meanwhile"
       ],
@@ -11055,12 +11197,13 @@
         "agentware_lib.ops.gitobjects",
         "agentware_lib.ops.savebranch",
         "agentware_lib.ops.savelist",
-        "agentware_lib.ops.saverundo"
+        "agentware_lib.ops.saverundo",
+        "agentware_lib.ops.shelfcopy"
       ],
       "layer": "ops",
       "name": "agentware_lib.ops.savecopy",
-      "not_owns": "the shelf itself, its folders and slips (it registers in SHELF); the person's open work, which is never ended; the sentences (agentware_lib.core.say).",
-      "owns": "meanwhile(), the copy of what is written while a person has something open in git; landed(), the copy of what a save has put on a branch that was opened in its middle; and SHELF, the place where the shelf puts its function.",
+      "not_owns": "the copies themselves, when one covers another and when it goes (agentware_lib.ops.shelfcopy); the person's open work, which is never ended; the sentences (agentware_lib.core.say).",
+      "owns": "meanwhile(), the copy of what is written while a person has something open in git; and landed(), the copy of what a save has put on a branch that was opened in its middle.",
       "path": "scripts/agentware_lib/ops/savecopy.py",
       "test_file": "tests/unit/ops/test_savecopy.py",
       "test_file_present": true,
@@ -11121,7 +11264,8 @@
       "depended_on_by": [
         "agentware_lib.ops.savecopy",
         "agentware_lib.ops.savekeys",
-        "agentware_lib.ops.saver"
+        "agentware_lib.ops.saver",
+        "agentware_lib.ops.shelfcopy"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
@@ -11151,9 +11295,11 @@
         "_as_git",
         "_check_written",
         "_commit",
+        "_commit_and_look",
         "_committed",
         "_committer",
         "_emptied",
+        "_lies",
         "_look_back",
         "_plain_title",
         "_ready",
@@ -11170,6 +11316,7 @@
         "_waiting_deletions",
         "is_engine",
         "keys_waiting",
+        "lies",
         "save",
         "sift",
         "waiting"
@@ -11189,12 +11336,14 @@
         "agentware_lib.ops.savecopy",
         "agentware_lib.ops.savekeys",
         "agentware_lib.ops.savelist",
-        "agentware_lib.ops.saverundo"
+        "agentware_lib.ops.saverundo",
+        "agentware_lib.ops.shelf",
+        "agentware_lib.ops.shelfcopy"
       ],
       "layer": "ops",
       "name": "agentware_lib.ops.saver",
       "not_owns": "which files go and which deletions wait (agentware_lib.ops.savelist); the look for keys (agentware_lib.ops.savekeys); the copy of what git may throw away (agentware_lib.ops.savecopy); on which branch the memory is kept (agentware_lib.ops.savebranch); sending and receiving; the sentences (agentware_lib.core.say); the lock of the index, which the writer holds.",
-      "owns": "save(), one save under the clone's save lock, and its Answer; what has to leave git first (_tidy); the refusal of a hook, looked for by halves (sift); waiting(), what is written and cannot go into git now, asked without a lock.",
+      "owns": "save(), one save under the clone's save lock, and its Answer; what has to leave git first (_tidy); the refusal of a hook, looked for by halves (sift); waiting(), what is written and cannot go into git now, asked without a lock; and lies(), the sentence about the shelf that ends every answer.",
       "path": "scripts/agentware_lib/ops/saver.py",
       "test_file": "tests/unit/ops/test_saver.py",
       "test_file_present": true,
@@ -11218,8 +11367,10 @@
         "stopped"
       ],
       "depended_on_by": [
+        "agentware_lib.ops.asideword",
         "agentware_lib.ops.savecopy",
-        "agentware_lib.ops.saver"
+        "agentware_lib.ops.saver",
+        "agentware_lib.ops.shelfcopy"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
@@ -11701,6 +11852,91 @@
     },
     {
       "anchor_symbols": [
+        "Entry",
+        "SLIP",
+        "_id_of",
+        "_long_name",
+        "_lost",
+        "_names",
+        "_numbers",
+        "_raise",
+        "_read",
+        "_short_name",
+        "clear",
+        "entries",
+        "held_in",
+        "is_there",
+        "lay",
+        "lies",
+        "lying",
+        "new_entry",
+        "place",
+        "private",
+        "put_slip",
+        "slip",
+        "text_of"
+      ],
+      "depended_on_by": [
+        "agentware_lib.ops.asideword",
+        "agentware_lib.ops.saver",
+        "agentware_lib.ops.shelfcopy"
+      ],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [
+        "agentware_lib.core.notenames",
+        "agentware_lib.core.teamid",
+        "agentware_lib.core.wholefile",
+        "agentware_lib.ops.gitenv",
+        "agentware_lib.ops.gitobjects"
+      ],
+      "layer": "ops",
+      "name": "agentware_lib.ops.shelf",
+      "not_owns": "when a copy is made and when it is no longer needed (agentware_lib.ops.shelfcopy); the word `kb-git aside` (agentware_lib.ops.asideword); the sentences (agentware_lib.core.say).",
+      "owns": "where the shelf of a team lies (place), laying a text there under a number that nobody else gets (lay), what lies there for a team (entries), the one sentence about it (lies), and taking an entry away (clear).",
+      "path": "scripts/agentware_lib/ops/shelf.py",
+      "test_file": "tests/unit/ops/test_shelf.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "_Look",
+        "_covers",
+        "_mark",
+        "_older",
+        "_only_here",
+        "_part_of",
+        "copies",
+        "copy",
+        "holds",
+        "look",
+        "sent"
+      ],
+      "depended_on_by": [
+        "agentware_lib.ops.asideword",
+        "agentware_lib.ops.savecopy",
+        "agentware_lib.ops.saver"
+      ],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [
+        "agentware_lib.ops.gitenv",
+        "agentware_lib.ops.gitobjects",
+        "agentware_lib.ops.savebranch",
+        "agentware_lib.ops.savelist",
+        "agentware_lib.ops.saverundo",
+        "agentware_lib.ops.shelf"
+      ],
+      "layer": "ops",
+      "name": "agentware_lib.ops.shelfcopy",
+      "not_owns": "the shelf (agentware_lib.ops.shelf); which files are copied (agentware_lib.ops.savecopy); the person's open work, which is never ended (agentware_lib.ops.saverundo); the sentences (agentware_lib.core.say).",
+      "owns": "copy(), which lays the newest text of each file into the entry of the open work, or into one of its own if an older text would be covered; look(), which finds out whether git has the text by now or has thrown it away; and sent(), after which a copy is no longer needed.",
+      "path": "scripts/agentware_lib/ops/shelfcopy.py",
+      "test_file": "tests/unit/ops/test_shelfcopy.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
         "_SKILL_CLUSTER_DENSITY_MIN",
         "_SKILL_CLUSTER_EDGE_MIN",
         "_SKILL_CLUSTER_MAX_SIZE",
@@ -11780,6 +12016,7 @@
         "agentware_lib.features.dreamsteps.stepkbpull",
         "agentware_lib.features.fanoutmq.mqintegrate",
         "agentware_lib.features.graphdag.graphlane",
+        "agentware_lib.ops.asideword",
         "agentware_lib.ops.kbgit",
         "agentware_lib.ops.kbsync",
         "agentware_lib.ops.orglint"

@@ -37,6 +37,27 @@ class TextsTest(SaverTestCase):
                          {"teams/ops/a\nb.md": b"x\n"})
 
 
+    def test_the_texts_that_a_note_has_had(self):
+        name, start = "teams/ops/list.md", self.git("rev-parse", "HEAD")
+        for text in ("a\n", "b\n"):
+            self.put(name, text)
+            self.by_hand()
+        os.unlink(self.path(name))
+        self.by_hand("gone")
+        self.put("teams/ops/other.md", "x\n")
+        self.by_hand()
+
+        def had(*files, **how):
+            return [t for _, t in gitobjects.versions(self.repo, "HEAD", files, **how)]
+        self.assertEqual(had(name), [b"b\n", b"a\n", LIST])
+        self.assertEqual(had(name, since=start), [b"b\n", b"a\n"])
+        commit, _text = gitobjects.versions(self.repo, "HEAD", [name])[1]
+        self.assertEqual(commit, self.git("rev-parse", "HEAD~3"))
+        self.assertEqual(had("teams/ops/*.md"), [], "a name is no pattern")
+        self.assertEqual((had(), had("a\nb")), ([], []))
+        self.assertEqual(gitobjects.versions(self.repo, None, [name]), [])
+
+
 class MakeTest(SaverTestCase):
 
     def test_a_commit_beside_the_folder(self):

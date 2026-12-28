@@ -1,6 +1,7 @@
 """agentware_lib.ops.gitobjects — what stands in a commit, and a commit made beside the folder (layer: ops).
 
-Owns: texts() and blobs(), the texts of many files with one git call; entries()
+Owns: texts() and blobs(), the texts of many files with one git call; versions(),
+the texts that a file has had; entries()
 and changed(), the files of a commit and what differs between two; make(), a
 commit built with an index of its own; and how two texts are compared (same,
 lines, carries).
@@ -75,6 +76,21 @@ def texts(top, rev, files):
     return out
 
 
+def versions(top, rev, files, since=None):
+    """[(commit, text)]: these files in each commit of `rev` that changed one of them,
+    the newest first; without those that are part of `since`.
+    """
+    files = [f for f in files if "\n" not in f]  # as in texts()
+    if not rev or not files:
+        return []
+    commits = [c for c in gitenv.line(
+        top, "--literal-pathspecs", "rev-list", rev, *(["^" + since] if since else []),
+        "--", *files).split("\n") if c]
+    rows = [(c, f) for c in commits for f in files]
+    got = blobs(top, ["%s:%s" % row for row in rows])
+    return [(c, text) for (c, _), text in zip(rows, got) if text is not None]
+
+
 # --- commits -----------------------------------------------------------------
 def nothing(top):
     """The id of git's empty tree: the state before the first commit."""
@@ -139,6 +155,7 @@ _EXPORTS = [
     "carries",
     "blobs",
     "texts",
+    "versions",
     "nothing",
     "entries",
     "changed",

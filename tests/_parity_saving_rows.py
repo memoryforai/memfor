@@ -128,6 +128,33 @@ SAVING_ROWS = (
      LOCAL, 22, "tests.unit.ops.test_savekeys",
      "trust the first look: a key that an editor writes at the moment of the commit "
      "goes into git"),
+    ("kb:a-text-that-git-does-not-have-lies-on-the-shelf", "kb_integrity",
+     "A text of a person that git does not have lies below the home, by the id of its "
+     "team (`ops.shelf`): never over another one, never in a git folder, and a path "
+     "that is too long there gets a short name",
+     LOCAL, 22, "tests.unit.ops.test_shelf",
+     "take the id of a team as it is written: a colleague's `.team-id` with `../..` "
+     "leads out of the shelf"),
+    ("kb:a-copy-goes-when-the-server-has-its-text", "kb_integrity",
+     "A copy of what git may throw away (`ops.shelfcopy`) covers an older one only if "
+     "it holds all its new lines, and stays until nothing is open any more and the "
+     "server has the text",
+     LOCAL, 22, "tests.unit.ops.test_shelfcopy",
+     "let a newer text always cover the older one: what `git rebase --skip` has "
+     "thrown away is gone for good"),
+    ("kb:nothing-that-lies-nowhere-else-goes-without-a-yes", "kb_integrity",
+     "`kb-git aside` (`ops.asideword`) looks at every clone of this computer before it "
+     "answers, and `--done all` clears what lies nowhere else only after a yes to "
+     "exactly those texts",
+     LOCAL, 22, "tests.unit.ops.test_asideword",
+     "clear it without the yes: the last copy of a note is gone with one typed line"),
+    ("kb:a-team-is-found-by-its-id-in-the-news", "kb_integrity",
+     "What the fetched state says before anything is merged (`ops.fetchedlook`): a "
+     "team is found by its id, one that was never sent is new and not gone, and the "
+     "member list is joined row by row",
+     LOCAL, 22, "tests.unit.ops.test_fetchedlook",
+     "take a team that the server does not have for a gone one: a new team is set "
+     "aside when a colleague's news arrive first"),
 )
 
 SAVING_PROBES = {
@@ -235,5 +262,29 @@ SAVING_PROBES = {
         "path": "scripts/agentware_lib/ops/savekeys.py",
         "find": "        if not late:\n",
         "replace": "        if True:\n"
+    },
+    "kb:a-text-that-git-does-not-have-lies-on-the-shelf": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/shelf.py",
+        "find": "    if not _PLAIN_ID.fullmatch(number) or notenames.bad_name(number):",
+        "replace": "    if False:"
+    },
+    "kb:a-copy-goes-when-the-server-has-its-text": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/shelfcopy.py",
+        "find": "           and _covers(s, files, new, stop)]",
+        "replace": "           ]"
+    },
+    "kb:nothing-that-lies-nowhere-else-goes-without-a-yes": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/asideword.py",
+        "find": "        elif which == ALL and entry.lost and entry.folder not in sure:",
+        "replace": "        elif False:"
+    },
+    "kb:a-team-is-found-by-its-id-in-the-news": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/fetchedlook.py",
+        "find": "        if (team.name, team.id) not in same and not new:",
+        "replace": "        if (team.name, team.id) not in same:"
     },
 }

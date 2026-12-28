@@ -6,6 +6,8 @@ positional arguments:
                     repo
     commit          stage + commit ONLY the KB repo as one feat|chore(tag):
                     commit
+    aside           list the texts of this team that git does not have, or
+                    clear them
     pull            fast-forward the KB repo from upstream at a safe point
                     (no-op when dirty / offline / no upstream)
     push            push KB commits to upstream, auto-resolving derived-file

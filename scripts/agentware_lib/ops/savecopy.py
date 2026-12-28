@@ -1,11 +1,13 @@
 """agentware_lib.ops.savecopy — a copy of what git may throw away (layer: ops).
 
 Owns: meanwhile(), the copy of what is written while a person has something open in
-git; landed(), the copy of what a save has put on a branch that was opened in its
-middle; and SHELF, the place where the shelf puts its function.
-Does NOT own: the shelf itself, its folders and slips (it registers in SHELF); the
-person's open work, which is never ended; the sentences (agentware_lib.core.say).
-Layer deps: ops -> ops (gitenv, gitobjects, savebranch, savelist, saverundo).
+git; and landed(), the copy of what a save has put on a branch that was opened in
+its middle.
+Does NOT own: the copies themselves, when one covers another and when it goes
+(agentware_lib.ops.shelfcopy); the person's open work, which is never ended; the
+sentences (agentware_lib.core.say).
+Layer deps: ops -> ops (gitenv, gitobjects, savebranch, savelist, saverundo,
+shelfcopy).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 `git rebase --abort` and its like put the folder back to an older state, and with it
@@ -19,10 +21,7 @@ import agentware_lib.ops.gitobjects as gitobjects
 import agentware_lib.ops.savebranch as savebranch
 import agentware_lib.ops.savelist as savelist
 import agentware_lib.ops.saverundo as saverundo
-
-#: Lays a copy on the shelf: (clone, team, work, sign, files, known, settled, stop)
-#: -> its folder, or None if git has it all. The shelf puts its function here.
-SHELF = None
+import agentware_lib.ops.shelfcopy as shelfcopy
 
 
 def _to_copy(clone, area):
@@ -48,7 +47,7 @@ def _to_copy(clone, area):
 def _versions(clone, files):
     """Every text of these files that git has: {where: {file: text}}."""
     places = ["HEAD", savebranch.note(clone).get("branch"), "MERGE_HEAD",
-              "CHERRY_PICK_HEAD", "REVERT_HEAD^", "REBASE_HEAD", "refs/memfor/server",
+              "CHERRY_PICK_HEAD", "REVERT_HEAD^", "REBASE_HEAD", savebranch.SERVER,
               ":0", ":1", ":2", ":3"]
     return {p: gitobjects.texts(clone.top, p, files) for p in places if p}
 
@@ -56,14 +55,16 @@ def _versions(clone, files):
 def _lay(clone, team, work, files, know):
     if not files:
         return None
-    if SHELF is None:
-        raise gitenv.GitError("this version of memfor has no shelf")
     known = _versions(clone, files)
     index, same = known.pop(":0"), gitobjects.same
     settled = [f for f in files if same(index[f]) == same(files[f])
                or index[f] is None and f in know]
-    return SHELF(clone, team, work.work or "clash", work.sign, files,
-                 list(known.values()), settled, saverundo.stop(clone))
+    return shelfcopy.copy(clone, team, work.work or "clash", work.sign, files,
+                          list(known.values()), settled, saverundo.stop(clone))
+
+
+def _why(exc):
+    return str(exc) if isinstance(exc, gitenv.GitError) else exc.strerror or str(exc)
 
 
 def meanwhile(clone, team, area, work):
@@ -77,8 +78,7 @@ def meanwhile(clone, team, area, work):
     try:
         folder = _lay(clone, team, work, files, know)
     except (gitenv.GitError, OSError) as exc:
-        why = str(exc) if isinstance(exc, gitenv.GitError) else exc.strerror or str(exc)
-        return work.refusal, [(f, why) for f in files] + without
+        return work.refusal, [(f, _why(exc)) for f in files] + without
     if folder is None:
         return work.refusal, without
     if work.work:
@@ -88,30 +88,32 @@ def meanwhile(clone, team, area, work):
 
 def landed(clone, team, kept, before, files):
     """Another branch was opened in the middle of a save. If its commit landed there,
-    that branch stays as it is, and the texts are kept -> the refusal, or None.
+    that branch stays as it is, and the texts are kept -> (the refusal or None,
+    [(file without a copy, why)]).
 
     `kept`: the memory's branch. `before`: the commit that was open before the save.
     """
     there, old, now = (gitobjects.texts(clone.top, rev, files)
                        for rev in (kept, before, "HEAD"))
+    same = gitobjects.same
     lost = {f: now[f] for f in files
-            if there[f] == old[f] and now[f] not in (None, there[f])}
+            if there[f] == old[f] and same(now[f]) not in (None, same(there[f]))}
     if not lost:
-        return None
+        return None, []
     opened = clone.branch()
-    if SHELF is None:
-        return savebranch.elsewhere(clone, opened, kept)
-    folder = SHELF(clone, team, "another branch", "switch %s" % clone.head(), lost,
-                   [there], (), "")
+    try:
+        folder = shelfcopy.copy(clone, team, "another branch",
+                                "switch %s" % clone.head(), lost, [there])
+    except (gitenv.GitError, OSError) as exc:
+        return (savebranch.elsewhere(clone, opened, kept),
+                [(f, _why(exc)) for f in lost])
+    parts = dict(branch=savebranch.short(kept), shelf=folder)
     if opened is None:
-        return gitenv.NotYet("just opened, no branch", branch=savebranch.short(kept),
-                             shelf=folder)
-    return gitenv.NotYet("just opened", open=savebranch.short(opened),
-                         branch=savebranch.short(kept), shelf=folder)
+        return gitenv.NotYet("just opened, no branch", **parts), []
+    return gitenv.NotYet("just opened", open=savebranch.short(opened), **parts), []
 
 
 _EXPORTS = [
-    "SHELF",
     "meanwhile",
     "landed",
 ]

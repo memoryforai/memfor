@@ -249,7 +249,7 @@ _SAVED = {
         "it up, git may throw away what was written meanwhile: a copy lies in {shelf}."),
     "no copy": (None, "no copy was made of {file}: {why}."),
     "lost then": (
-        None, "{file} no longer holds what was written while {when}. It is kept in "
+        None, "{first} no longer holds what was written while {when}. It is kept in "
         "{shelf}. " + _PUT_BACK),
     "lost folder": (
         "written", "Not in git yet: {path} has lost its .team-id here, and git still "
@@ -340,6 +340,7 @@ _SAVED = {
     "aside, entry": (None, "{number}  {branches}, {why}\n  {shelf}"),
     "aside, only a copy": (None, "{number}  {branches}, {why}, only a copy\n  {shelf}"),
     "aside, nothing": (None, "nothing lies aside."),
+    "shelf fails": (None, "what lies aside cannot be read: {reason}."),
     "aside, sure?": (
         None, "{n} of these texts [lies|lie] nowhere else: {file}. Cleared, nobody can "
         "bring [it|them] back. Clear [it|them] too? Type yes:"),
@@ -428,6 +429,12 @@ def _listed(value, most):
     return ", ".join(value[:most]) + (" and %d more" % rest if rest > 0 else "")
 
 
+def _first(names):
+    """One name as the subject of a sentence, so that its verb fits any number."""
+    names = [names] if isinstance(names, str) else names
+    return shown(names[0]) + (" (and %d more)" % (len(names) - 1) if names[1:] else "")
+
+
 def saved(situation, **parts):
     """The answer after a save, ready to be printed to the error output.
 
@@ -451,6 +458,8 @@ def saved(situation, **parts):
         name = match.group(1)
         if name in _LINES:
             return typed(name)
+        if name == "first":
+            return _first(parts["file"])
         if name == "ways":  # the lines of this one case, by their names
             return "  then  ".join(typed(line) for line in parts[name])
         value = parts[name]

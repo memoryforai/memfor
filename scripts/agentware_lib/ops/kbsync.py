@@ -42,6 +42,7 @@ import time
 
 import agentware_lib.core.config as config
 import agentware_lib.knowledge.index as index
+import agentware_lib.ops.asideword as asideword
 import agentware_lib.ops.kbgit as kbgit
 import agentware_lib.ops.staging as staging
 from agentware_lib.core.gitio import _git, _git_noninteractive_env, _git_upstream_name
@@ -514,6 +515,17 @@ def register_kb_git(sub, fmt_parent):
         "--only", choices=("fleet",), default=None,
         help="commit only this folder of the knowledge base")
     p_kbcommit.set_defaults(func=staging.cmd_kb_git_commit)
+
+    p_kbaside = kbgit_sub.add_parser(
+        "aside",
+        help="list the texts of this team that git does not have, or clear them")
+    p_kbaside.add_argument(
+        "--path", default=None,
+        help="KB repo dir (default: the resolved knowledge dir)")
+    p_kbaside.add_argument(
+        "--done", metavar="N|all", default=None,
+        help="clear entry N, or all that lie there now")
+    p_kbaside.set_defaults(func=asideword.cmd_kb_git_aside)
 
     p_kbpull = kbgit_sub.add_parser(
         "pull",

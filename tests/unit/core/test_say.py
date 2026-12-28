@@ -86,6 +86,13 @@ class SavedTest(unittest.TestCase):
         said = say.saved("other notes wait, on purpose", **PARTS)
         self.assertIn("a.md, b.md, c.md and 2 more.", said)
 
+    def test_the_verb_fits_one_note_and_several(self):
+        for names, first in (("a and b.md", "a and b.md no longer holds "),
+                             (["a.md"], "a.md no longer holds "),
+                             (["a.md", "b.md", "c.md"], "a.md (and 2 more) no longer ")):
+            said = say.saved("lost then", **dict(PARTS, file=names))
+            self.assertTrue(said.startswith("memfor: " + first), said)
+
     def test_every_sentence_is_complete(self):
         for name, said in every_sentence().items():
             with self.subTest(situation=name):

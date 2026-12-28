@@ -27,6 +27,8 @@ import agentware_lib.ops.gitenv as gitenv
 
 HEADS = "refs/heads/"
 REMOTES = "refs/remotes/"
+#: What memfor has fetched last; no name of git's own, so no typed git moves it.
+SERVER = "refs/memfor/server"
 #: Beside a memory these are no other work: `logs` and `index.json` of an old one.
 _NO_WORK = ("LICENSE", "logs", "index.json")
 _KEYS = ("branch", "remote", "goal", "place")
@@ -389,6 +391,7 @@ def elsewhere(clone, opened, kept):
 _EXPORTS = [
     "HEADS",
     "REMOTES",
+    "SERVER",
     "short",
     "known",
     "holds",

@@ -13,8 +13,8 @@ from unittest import mock
 from tests.unit.ops._gitenv_support import GitTestCase, gitenv
 
 import agentware_lib.core.say as say  # noqa: E402
-import agentware_lib.ops.savecopy as savecopy  # noqa: E402
 import agentware_lib.ops.saver as saver  # noqa: E402
+import agentware_lib.ops.shelfcopy as shelfcopy  # noqa: E402
 
 LIST = b"one\ntwo\nthree\n"
 #: A name that another system cannot hold, and this one can.
@@ -41,13 +41,15 @@ class SaverTestCase(GitTestCase):
         self.git("push", "-q", "-u", "origin", "main")
 
     def give_a_shelf(self):
-        """A stand-in for the shelf: it keeps what it is given in self.shelf."""
-        def lay(clone, team, work, sign, files, known, settled, stop):
+        """A stand-in for the shelf: it keeps what it is given in self.shelf. A class
+        that needs the real one leaves this empty.
+        """
+        def lay(clone, team, work, sign, files, known, settled=(), stop=""):
             self.shelf.append(dict(team=team, work=work, sign=sign, files=dict(files),
                                    settled=sorted(settled), stop=stop))
             return "/shelf/%d" % len(self.shelf)
 
-        patch = mock.patch.object(savecopy, "SHELF", lay)
+        patch = mock.patch.object(shelfcopy, "copy", lay)
         patch.start()
         self.addCleanup(patch.stop)
 

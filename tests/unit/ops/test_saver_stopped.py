@@ -11,8 +11,8 @@ from unittest import mock
 from tests.unit.ops._gitenv_support import gitenv
 from tests.unit.ops._saver_support import LIST, At, SaverTestCase, plain_git
 
-import agentware_lib.ops.savecopy as savecopy  # noqa: E402
 import agentware_lib.ops.saver as saver  # noqa: E402
+import agentware_lib.ops.shelfcopy as shelfcopy  # noqa: E402
 
 
 class BranchTest(SaverTestCase):
@@ -104,12 +104,13 @@ class OpenWorkTest(SaverTestCase):
         self.save("ops", big)
         self.assertEqual(len(self.shelf[0]["files"][big]), 300000)
 
-    def test_without_a_shelf_the_answer_says_that_there_is_no_copy(self):
+    def test_a_shelf_that_fails_the_answer_says_that_there_is_no_copy(self):
         self.clash("merge", "side")
         note = self.note("ops", "n.md")
-        with mock.patch.object(savecopy, "SHELF", None):
+        with mock.patch.object(shelfcopy, "copy",
+                               side_effect=OSError(28, "No space left on device")):
             self.refused(self.save("ops", note), "you have an open merge",
-                         "no copy was made of teams/ops/n.md")
+                         "no copy was made of teams/ops/n.md: No space left")
 
     def test_no_branch_is_open(self):
         self.git("switch", "-q", "--detach")

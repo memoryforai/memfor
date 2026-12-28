@@ -227,7 +227,15 @@ scripts/agentware kb-git status     # is_work_tree / has_upstream / is_clean
 scripts/agentware kb-git pull        # fast-forward from upstream at a safe point
 scripts/agentware kb-git commit      # one feat|chore(tag): commit, KB repo only
 scripts/agentware kb-git push        # push, auto-resolving derived-file conflicts
+scripts/agentware kb-git aside       # list the texts that lie aside, outside of git
 ```
+
+**What lies aside.** While you have a rebase, merge or cherry-pick open, git can throw
+away what is written meanwhile. So `kb-git commit` keeps a copy below
+`~/.memfor/private/`, outside every git folder. If a text lies nowhere else any more,
+each save and `kb-git status` end with one sentence about it. `kb-git aside` lists all
+entries with their folder. Put what is missing into the note, then clear the entry with
+`kb-git aside --done <number>`. `--done all` leaves every text that lies nowhere else.
 
 ### The cadence
 

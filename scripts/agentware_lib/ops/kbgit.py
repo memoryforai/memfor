@@ -117,6 +117,9 @@ def _say_what_waits(target):
     said = _refusal(saver.waiting(folder, team, area))
     said += [say.saved(s, **parts) for s, parts in
              saver.keys_waiting(folder, team, area)]
+    aside = saver.lies(folder, team)
+    if aside:
+        said.append(say.saved(aside[0], **aside[1]))
     if said:
         sys.stderr.write("\n".join(said) + "\n")
 

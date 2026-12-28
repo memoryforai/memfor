@@ -271,6 +271,7 @@ ROWS = (
     _row("fleet impact", FREE, (), None, _READS),
     _row("team list", FREE, (), None, _READS),
     _row("kb-git status", FREE, (), None, _READS),
+    _row("kb-git aside", FREE, (), None, "the shelf lies outside of git"),
     _row("steering lint", FREE, (), None, _READS),
     _row("org lint", FREE, (), None, _READS),
     _row("templates lint", FREE, (), None, _READS),

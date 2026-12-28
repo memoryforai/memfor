@@ -252,7 +252,7 @@ def cmd_kb_git_commit(args):
 
     with index._index_lock(target):
         answer = saver.save(folder, team, area=area, title=title)
-    for situation, parts in answer.notes:
+    for situation, parts in answer.notes + [answer.aside] * bool(answer.aside):
         sys.stderr.write(say.saved(situation, **parts) + "\n")
     if answer.new:
         print("kb-git commit: %s — %s" % tuple(gitenv.line(

@@ -271,8 +271,9 @@ class EveryWriterTest(Folder):
                         and getattr(node.value, "id", None) == "os"
                         for node in ast.walk(ast.parse(self.read(path)))):
                     found.add(os.path.relpath(path, lib).replace(os.sep, "/"))
-        # dreamgate renames its own lock file away and moves nothing into place.
-        self.assertEqual(found - {"features/dreamgate.py"}, MOVERS)
+        # These two move something away before they delete it, and nothing into place:
+        # dreamgate its own lock file, the shelf an entry that a person has cleared.
+        self.assertEqual(found - {"features/dreamgate.py", "ops/shelf.py"}, MOVERS)
 
 
 if __name__ == "__main__":

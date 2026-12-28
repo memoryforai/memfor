@@ -94,7 +94,9 @@ START_MODULES = (
     ("tests.unit.core.test_say", SYSTEMS, ""),
     ("tests.unit.core.test_teamid", SYSTEMS, ""),
     ("tests.unit.core.test_wholefile", SYSTEMS, ""),
+    ("tests.unit.ops.test_asideword", SYSTEMS, ""),
     ("tests.unit.ops.test_branchword", SYSTEMS, ""),
+    ("tests.unit.ops.test_fetchedlook", SYSTEMS, ""),
     ("tests.unit.ops.test_gitenv", SYSTEMS, ""),
     ("tests.unit.ops.test_gitlogin", SYSTEMS, ""),
     ("tests.unit.ops.test_gitobjects", SYSTEMS, ""),
@@ -106,6 +108,8 @@ START_MODULES = (
     ("tests.unit.ops.test_saver", SYSTEMS, ""),
     ("tests.unit.ops.test_saver_stopped", SYSTEMS, ""),
     ("tests.unit.ops.test_saverundo", SYSTEMS, ""),
+    ("tests.unit.ops.test_shelf", SYSTEMS, ""),
+    ("tests.unit.ops.test_shelfcopy", SYSTEMS, ""),
 )
 
 #: The modules of START_MODULES that open the real Claude Code and Codex. Only
