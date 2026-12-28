@@ -1,0 +1,305 @@
+"""agentware_lib.ops.savemove — the person's folder follows to a commit (layer: ops).
+
+Owns: move(), which brings the news of the others into the folder, all of them or
+none; the note about it while git writes (journal, `clone.moving`); news(), why they
+wait and who can end that; and follow(), which takes unsaved files along when a team
+has another folder now.
+Does NOT own: the commit that it goes to (agentware_lib.ops.savemerge); what a killed
+move leaves behind (agentware_lib.ops.saverundo); the lists of a team, which are
+built anew afterwards; the sentences (agentware_lib.core.say).
+Layer deps: ops -> core (filelock, kblayout, notenames, wholefile), knowledge (index.indexlock, the lock
+of every writer) and ops (fetchedlook, gitenv, gitobjects, savelist, savemerge,
+saverundo, shelf).
+Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
+
+Only files that nobody has open are written: git compares them once more itself, and
+writes nothing if one has changed. No stash, no reset and no rebase ever runs here.
+The caller holds the save lock.
+"""
+
+import contextlib
+import json
+import os
+import re
+
+import agentware_lib.core.filelock as filelock
+import agentware_lib.core.kblayout as kblayout
+import agentware_lib.core.notenames as notenames
+import agentware_lib.core.wholefile as wholefile
+import agentware_lib.knowledge.index.indexlock as indexlock
+import agentware_lib.ops.fetchedlook as fetchedlook
+import agentware_lib.ops.gitenv as gitenv
+import agentware_lib.ops.gitobjects as gitobjects
+import agentware_lib.ops.savelist as savelist
+import agentware_lib.ops.savemerge as savemerge
+import agentware_lib.ops.saverundo as saverundo
+import agentware_lib.ops.shelf as shelf
+from agentware_lib.ops.savelist import LITERAL
+
+#: The commit does not contain what is in git here: somebody has just committed.
+AGAIN = "again"
+OPEN = "has unsaved text here and was changed on the server"
+IN_THE_WAY = "lies in the way here"
+_BAD_NAME = re.compile(r"invalid path '(.+)'")
+#: Of these each folder has its own.
+_MADE_HERE = kblayout.KB_DERIVED_GITIGNORE_RELS + (kblayout.KB_INDEX_LOCK_REL,)
+
+
+# --- why the news wait --------------------------------------------------------
+def news(clone, team, path, how, stays):
+    """Who can end it that this file holds up the news -> (situation, parts).
+
+    `team`: whose save this is. `stays`: {file: why it cannot go into git}, what the
+    save has found out already.
+    """
+    why = stays.get(path) or savelist.left_out(clone, path)
+    if not why and gitenv.asked(clone.top, "check-ignore", "--", path) is not None:
+        why = savelist.IGNORED
+    owner, parts = clone.team_of(path), dict(file=path, how=how)
+    if why:
+        return "news, for good", dict(parts, why=why)
+    if not owner and (not clone.flat or clone.inner(path) is None):
+        return ("news, no team" if _several_teams(clone) else "news, alone"), parts
+    if owner and owner != team:
+        return "news, other team", dict(parts, team=owner)
+    return "news, next save", parts
+
+
+def _several_teams(clone):
+    """In git: an empty folder is no team."""
+    head = None if clone.flat else clone.head()
+    return bool(head) and len(gitenv.names(
+        clone.top, "ls-tree", "-d", "-z", "--full-tree", "--name-only", head,
+        clone.pre + "teams/")) > 1
+
+
+# --- the locks of the writers -------------------------------------------------
+def _folders(clone, files):
+    """The folders whose writers have to wait: teams, `shared/`, or a flat memory."""
+    out = set()
+    for path in files:
+        inner = clone.inner(path)
+        if inner is not None:
+            out.add(clone.on_disk(path[:len(path) - len(inner)]).rstrip("/"))
+    return sorted(out)
+
+
+@contextlib.contextmanager
+def _writers_wait(clone, files):
+    """Nobody writes into these folders meanwhile. filelock.NoLock if one of them is
+    busy for longer than a writer waits. A folder that is not here needs no lock.
+    """
+    with contextlib.ExitStack() as locks:
+        for folder in _folders(clone, files):
+            locks.enter_context(indexlock.lock_if_there(folder))
+        yield
+
+
+# --- the move -----------------------------------------------------------------
+def move(clone, to, team, say, stays=None):
+    """The folder goes from its branch's commit to `to`, which contains it.
+
+    -> None: it is there; AGAIN; or (situation, parts), why the news wait. What was
+    laid aside on the way is told with say(situation, **parts).
+    """
+    now = clone.head()  # None in an empty clone: nothing is in git here yet
+    if now and gitobjects.contains(clone.top, now, to):
+        return None
+    if not gitobjects.contains(clone.top, to, now):
+        return AGAIN
+    came = gitobjects.changed(clone.top, now, to)
+    try:
+        with _writers_wait(clone, came):
+            return _moved(clone, now, to, came, say,
+                          lambda path, how: news(clone, team, path, how, stays or {}))
+    except filelock.NoLock as exc:
+        if exc.situation == "held":
+            return "news, others write", dict(n=1)
+        return "news, git", dict(reason=str(exc))
+
+
+def _unsaved(clone):
+    """The files that differ from the last commit here, the missing ones too."""
+    if clone.head() is None:
+        return set()
+    return set(gitenv.names(clone.top, "diff", "-z", "--name-only", "--no-renames",
+                            "HEAD"))
+
+
+def _moved(clone, now, to, came, say, waits):
+    """move() with the locks. `waits(path, how)`: see news()."""
+    def here(path):
+        return os.path.lexists(clone.on_disk(path))
+
+    unsaved = _unsaved(clone)
+    for path in sorted(unsaved.intersection(came)):
+        if here(path):  # a missing file has no text, it comes back
+            return waits(path, OPEN)
+    in_the_way = [path for path, (old, _) in came.items() if not old and here(path)]
+    if in_the_way and not now:  # there git would write over an ignored file
+        return waits(in_the_way[0], IN_THE_WAY)
+    wholefile.write_whole(clone.moving, json.dumps(
+        {"from": now, "to": to, "here": in_the_way}))
+    done = _git_moves(clone, to)
+    if done.returncode:
+        cut = _half_done(clone, done, came, unsaved, in_the_way)
+        if cut:  # the note stays: the next save puts this right first
+            return "a cut move, one file", dict(path=cut)
+        os.unlink(clone.moving)
+        return _refusal(done, waits)
+    follow(clone, now, to, say)
+    os.unlink(clone.moving)
+    return None
+
+
+def _git_moves(clone, to):
+    """git writes all files or, if somebody has one of them open, none."""
+    branch = clone.branch().replace("refs/heads/", "", 1)
+    return saverundo.run(
+        clone, *clone.without_hooks(), "-c", "merge.autoStash=false",
+        "-c", "branch.%s.mergeOptions=" % branch, "merge", "-q", "--ff-only",
+        "--no-overwrite-ignore", "--no-verify-signatures", to)
+
+
+def _half_done(clone, done, came, unsaved, in_the_way):
+    """git has refused or was stopped: a file that it has written already, or None."""
+    if b"\nAborting" in done.stderr:  # git's word for "nothing was written"
+        return None
+    for path, (old, _) in sorted(came.items()):
+        if not old and path not in in_the_way and os.path.lexists(clone.on_disk(path)):
+            return path
+    return min((_unsaved(clone) - unsaved).intersection(came), default=None)
+
+
+def _refusal(done, waits):
+    """git's own reason why it has written nothing."""
+    said = os.fsdecode(done.stderr)
+    named = next((row.strip() for row in said.splitlines() if row[:1] == "\t"), None)
+    if named:
+        return waits(named, OPEN if "local changes" in said else IN_THE_WAY)
+    name = _BAD_NAME.search(said)
+    if name:
+        return "news, a name", dict(file=name.group(1))
+    return "news, git", dict(reason=gitenv.why(done))
+
+
+# --- unsaved files of a team that has moved -----------------------------------
+def follow(clone, now, to, say):
+    """Text that nobody has saved goes to the folder that has the id of its team in
+    `to`, never to the one that has its name. It can be called again after a kill.
+    """
+    if not now:
+        return
+    for team, name in fetchedlook.moved(fetchedlook.teams(clone, now),
+                                        fetchedlook.teams(clone, to)).items():
+        _Following(clone, now, to, team, name).go(say)
+
+
+class _Following:
+    """The unsaved files of one team. `name`: how it is called there, None: gone."""
+
+    def __init__(self, clone, now, to, team, name):
+        self.clone, self.now, self.to = clone, now, to
+        self.folder, self.name = clone.folder(team), name
+        self.aside = {}   # {situation: [files]}
+        self.gone = []    # files whose text has another place now
+
+    def _new(self, *how):
+        return gitenv.names(self.clone.top, LITERAL, "ls-files", "-z", "-o", *how,
+                            "--", self.folder)
+
+    def go(self, say):
+        clone = self.clone
+        known = gitenv.names(clone.top, LITERAL, "diff", "-z", "--name-only",
+                             "--no-renames", "--", self.folder)
+        files = known + [path for path in self._new("--exclude-standard")
+                         if not notenames.local(clone.inner(path))]
+        # The rest was never in the memory: of a gone team it stays here.
+        ignored = sorted(set(self._new()) - set(files)) if self.name else []
+        self._bring(files)
+        for path in ignored:
+            # The lists are made anew in each folder, and the lock is ours just now.
+            if clone.inner(path) not in _MADE_HERE and not path.endswith("/"):
+                self._rename(path)
+        self._lay_aside(say)
+        back = [path for path in known if path in self.gone]
+        if back:  # another team has this name now: its files get git's text
+            saverundo.run(clone, "checkout-index", "-q", "-f", "-u", "-z", "--stdin",
+                          inp=gitenv.feed(back))
+        for path in self.gone:
+            self._clear(path, unlink=path not in back)
+
+    def _there(self, path):
+        return self.clone.folder(self.name) + self.clone.inner(path)
+
+    def _rename(self, path):
+        """True if the file has gone to its new place, or if both are one file, for
+        only the case of the team's name is another.
+        """
+        old, new = (self.clone.on_disk(p) for p in (path, self._there(path)))
+        if os.path.lexists(new):
+            return os.path.samestat(os.lstat(old), os.lstat(new))
+        os.makedirs(os.path.dirname(new), exist_ok=True)
+        filelock.retry_busy(os.rename, old, new)
+        self.gone.append(path)
+        return True
+
+    def _bring(self, files):
+        files = [f for f in files
+                 if os.path.lexists(self.clone.on_disk(f)) and not f.endswith("/")]
+        if self.name:
+            files = [f for f in files if not self._rename(f)]
+            files = [f for f in files if not self._join(f)]
+        if files:
+            self.aside["lost a conflict" if self.name else "team gone"] = files
+
+    def _join(self, path):
+        """Something lies in the new place already: both texts, if they fit."""
+        clone, at = self.clone, self._there(path)
+        base = gitobjects.texts(clone.top, self.now, [path])[path]
+        theirs = gitobjects.texts(clone.top, self.to, [at])[at]
+        here = savelist.read(clone.on_disk(at))
+        if theirs is None or gitobjects.same(here) != gitobjects.same(theirs):
+            return False
+        both, clean = savemerge.join(clone, *(gitobjects.same(text) for text in (
+            savelist.read(clone.on_disk(path)), base, theirs)))
+        if clean:
+            wholefile.write_whole(clone.on_disk(at), both)
+            self.gone.append(path)
+        return clean
+
+    def _lay_aside(self, say):
+        """One entry for all of them, for they have one reason."""
+        for situation, files in self.aside.items():
+            folder = None
+            for path in files:
+                text = savelist.read(self.clone.on_disk(path))
+                folder = shelf.lay(self.clone, path, text or b"", self.now, folder)
+            say(situation, file=files, shelf=folder, number=os.path.basename(folder))
+            self.gone += files
+
+    def _clear(self, path, unlink):
+        """The old file goes, and each folder that is empty then, up to the team's."""
+        old, end = (self.clone.on_disk(p).rstrip("/") for p in (path, self.folder))
+        if unlink:
+            with contextlib.suppress(FileNotFoundError):
+                os.unlink(old)
+        folder = os.path.dirname(old)
+        while len(folder) >= len(end):
+            try:
+                os.rmdir(folder)
+            except OSError:  # something still lies there
+                return
+            folder = os.path.dirname(folder)
+
+
+_EXPORTS = [
+    "AGAIN",
+    "OPEN",
+    "IN_THE_WAY",
+    "news",
+    "move",
+    "follow",
+]
+
+__all__ = list(_EXPORTS)

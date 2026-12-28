@@ -82,7 +82,7 @@ modules import it, i.e. what a change here ripples into).
 
 <!-- BEGIN GENERATED: module-map (python3 tests/_doc_sync.py --write) -->
 
-_230 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in the [router table](../scripts/agentware_lib/README.md) beside it._
+_232 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in the [router table](../scripts/agentware_lib/README.md) beside it._
 
 #### `core/` — 25 modules
 
@@ -96,13 +96,13 @@ _230 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.config.orgresolve` | `tests/unit/core/test_orgresolve.py` | 0 |
 | `agentware_lib.core.dates` | `tests/unit/core/test_dates.py` | 55 |
 | `agentware_lib.core.embedderapi` | `tests/unit/core/test_embedderapi.py` | 1 |
-| `agentware_lib.core.filelock` | `tests/unit/core/test_filelock.py` | 18 |
+| `agentware_lib.core.filelock` | `tests/unit/core/test_filelock.py` | 19 |
 | `agentware_lib.core.frontmatter` | `tests/unit/core/test_frontmatter.py` | 33 |
 | `agentware_lib.core.gitio` | `tests/unit/core/test_gitio.py` | 28 |
-| `agentware_lib.core.kblayout` | `tests/unit/core/test_kblayout.py` | 19 |
-| `agentware_lib.core.notenames` | `tests/unit/core/test_notenames.py` | 4 |
+| `agentware_lib.core.kblayout` | `tests/unit/core/test_kblayout.py` | 20 |
+| `agentware_lib.core.notenames` | `tests/unit/core/test_notenames.py` | 6 |
 | `agentware_lib.core.orgidentity` | `tests/unit/core/test_orgidentity.py` | 2 |
-| `agentware_lib.core.orgkeys` | `tests/unit/core/test_orgkeys.py` | 13 |
+| `agentware_lib.core.orgkeys` | `tests/unit/core/test_orgkeys.py` | 14 |
 | `agentware_lib.core.paths` | `tests/unit/core/test_paths.py` | 42 |
 | `agentware_lib.core.pkgchannel` | `tests/unit/core/test_pkgchannel.py` | 6 |
 | `agentware_lib.core.pkghome` | `tests/unit/core/test_pkghome.py` | 10 |
@@ -112,7 +112,7 @@ _230 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.routing` | `tests/unit/core/test_routing.py` | 25 |
 | `agentware_lib.core.say` | `tests/unit/core/test_say.py` | 6 |
 | `agentware_lib.core.teamid` | `tests/unit/core/test_teamid.py` | 3 |
-| `agentware_lib.core.wholefile` | `tests/unit/core/test_wholefile.py` | 21 |
+| `agentware_lib.core.wholefile` | `tests/unit/core/test_wholefile.py` | 22 |
 
 #### `knowledge/` — 17 modules
 
@@ -124,7 +124,7 @@ _230 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.knowledge.curation.curationrender` | `tests/unit/knowledge/test_curationrender.py` | 2 |
 | `agentware_lib.knowledge.freshsignals` | `tests/unit/knowledge/test_freshsignals.py` | 7 |
 | `agentware_lib.knowledge.graph` | `tests/unit/knowledge/test_graph.py` | 7 |
-| `agentware_lib.knowledge.index.indexlock` | `tests/unit/knowledge/test_indexlock.py` | 1 |
+| `agentware_lib.knowledge.index.indexlock` | `tests/unit/knowledge/test_indexlock.py` | 2 |
 | `agentware_lib.knowledge.index.indexread` | `tests/unit/knowledge/test_indexread.py` | 3 |
 | `agentware_lib.knowledge.index.indexrebuild` | `tests/unit/knowledge/test_indexrebuild.py` | 1 |
 | `agentware_lib.knowledge.index.indexvalidate` | `tests/unit/knowledge/test_indexvalidate.py` | 1 |
@@ -163,7 +163,7 @@ _230 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.retrieval.vectorcache` | `tests/unit/retrieval/test_vectorcache.py` | 6 |
 | `agentware_lib.retrieval.workcorpus` | `tests/unit/retrieval/test_workcorpus.py` | 1 |
 
-#### `ops/` — 93 modules
+#### `ops/` — 95 modules
 
 | Module | Owning test | Fan-in |
 |--------|-------------|--------|
@@ -180,16 +180,16 @@ _230 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.ops.derive` | `tests/unit/ops/test_derive.py` | 6 |
 | `agentware_lib.ops.deriveretrieval` | `tests/unit/ops/test_deriveretrieval.py` | 2 |
 | `agentware_lib.ops.failureladder` | `tests/unit/ops/test_failureladder.py` | 0 |
-| `agentware_lib.ops.fetchedlook` | `tests/unit/ops/test_fetchedlook.py` | 0 |
+| `agentware_lib.ops.fetchedlook` | `tests/unit/ops/test_fetchedlook.py` | 2 |
 | `agentware_lib.ops.fleet.fleetguard` | `tests/unit/ops/test_fleetguard.py` | 0 |
 | `agentware_lib.ops.fleet.fleetreport` | `tests/unit/ops/test_fleetreport.py` | 0 |
 | `agentware_lib.ops.fleet.fleetshard` | `tests/unit/ops/test_fleetshard.py` | 2 |
 | `agentware_lib.ops.fleet.fleettemplates` | `tests/unit/ops/test_fleettemplates.py` | 0 |
 | `agentware_lib.ops.freshness` | `tests/unit/ops/test_freshness.py` | 5 |
-| `agentware_lib.ops.gitenv` | `tests/unit/ops/test_gitenv.py` | 13 |
+| `agentware_lib.ops.gitenv` | `tests/unit/ops/test_gitenv.py` | 15 |
 | `agentware_lib.ops.gitguards` | `tests/unit/ops/test_gitguards.py` | 1 |
 | `agentware_lib.ops.gitlogin` | `tests/unit/ops/test_gitlogin.py` | 0 |
-| `agentware_lib.ops.gitobjects` | `tests/unit/ops/test_gitobjects.py` | 8 |
+| `agentware_lib.ops.gitobjects` | `tests/unit/ops/test_gitobjects.py` | 10 |
 | `agentware_lib.ops.kbgit` | `tests/unit/ops/test_kbgit.py` | 12 |
 | `agentware_lib.ops.kbpull` | `tests/unit/ops/test_kbpull.py` | 1 |
 | `agentware_lib.ops.kbstage` | `tests/unit/ops/test_kbstage.py` | 2 |
@@ -236,9 +236,11 @@ _230 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.ops.savebranch` | `tests/unit/ops/test_savebranch.py` | 4 |
 | `agentware_lib.ops.savecopy` | `tests/unit/ops/test_savecopy.py` | 1 |
 | `agentware_lib.ops.savekeys` | `tests/unit/ops/test_savekeys.py` | 1 |
-| `agentware_lib.ops.savelist` | `tests/unit/ops/test_savelist.py` | 4 |
+| `agentware_lib.ops.savelist` | `tests/unit/ops/test_savelist.py` | 5 |
+| `agentware_lib.ops.savemerge` | `tests/unit/ops/test_savemerge.py` | 1 |
+| `agentware_lib.ops.savemove` | `tests/unit/ops/test_savemove.py` | 0 |
 | `agentware_lib.ops.saver` | `tests/unit/ops/test_saver.py` | 2 |
-| `agentware_lib.ops.saverundo` | `tests/unit/ops/test_saverundo.py` | 4 |
+| `agentware_lib.ops.saverundo` | `tests/unit/ops/test_saverundo.py` | 5 |
 | `agentware_lib.ops.scaffoldcheck` | `tests/unit/ops/test_scaffoldcheck.py` | 1 |
 | `agentware_lib.ops.scaffoldcmd` | `tests/unit/ops/test_scaffoldcmd.py` | 0 |
 | `agentware_lib.ops.scaffoldunit` | `tests/unit/ops/test_scaffoldunit.py` | 3 |
@@ -252,7 +254,7 @@ _230 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.ops.sessionparse.sessioncache` | `tests/unit/ops/test_sessioncache.py` | 2 |
 | `agentware_lib.ops.sessionparse.sessionread` | `tests/unit/ops/test_sessionread.py` | 0 |
 | `agentware_lib.ops.sessionparse.sessionusage` | `tests/unit/ops/test_sessionusage.py` | 1 |
-| `agentware_lib.ops.shelf` | `tests/unit/ops/test_shelf.py` | 3 |
+| `agentware_lib.ops.shelf` | `tests/unit/ops/test_shelf.py` | 5 |
 | `agentware_lib.ops.shelfcopy` | `tests/unit/ops/test_shelfcopy.py` | 3 |
 | `agentware_lib.ops.skillcluster` | `tests/unit/ops/test_skillcluster.py` | 2 |
 | `agentware_lib.ops.staging` | `tests/unit/ops/test_staging.py` | 10 |

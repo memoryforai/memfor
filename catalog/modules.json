@@ -1135,6 +1135,16 @@
     {
       "layer": "lib",
       "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/savemerge.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/savemove.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
       "path": "scripts/agentware_lib/ops/saver.py"
     },
     {
@@ -3330,6 +3340,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/ops/_merge_support.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/ops/_metrics_support.py"
     },
     {
@@ -3856,6 +3871,16 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/ops/test_savelist.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/ops/test_savemerge.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/ops/test_savemove.py"
     },
     {
       "layer": "tests",
@@ -5009,6 +5034,7 @@
         "agentware_lib.ops.planauthor.planedit",
         "agentware_lib.ops.planauthor.planstate",
         "agentware_lib.ops.preferqueue",
+        "agentware_lib.ops.savemove",
         "agentware_lib.ops.team",
         "agentware_lib.retrieval.bm25"
       ],
@@ -5209,6 +5235,7 @@
         "agentware_lib.ops.orgmigrate",
         "agentware_lib.ops.planlint",
         "agentware_lib.ops.prefercapture",
+        "agentware_lib.ops.savemove",
         "agentware_lib.ops.saver",
         "agentware_lib.ops.team",
         "agentware_lib.retrieval.vectorcache"
@@ -5235,6 +5262,8 @@
       "depended_on_by": [
         "agentware_lib.ops.gitenv",
         "agentware_lib.ops.savelist",
+        "agentware_lib.ops.savemerge",
+        "agentware_lib.ops.savemove",
         "agentware_lib.ops.saver",
         "agentware_lib.ops.shelf"
       ],
@@ -5305,6 +5334,7 @@
         "agentware_lib.ops.kbstage",
         "agentware_lib.ops.orglint",
         "agentware_lib.ops.orgmigrate",
+        "agentware_lib.ops.savemerge",
         "agentware_lib.ops.staging",
         "agentware_lib.ops.team",
         "agentware_lib.retrieval.skillpin"
@@ -5707,6 +5737,7 @@
         "agentware_lib.ops.savebranch",
         "agentware_lib.ops.savekeys",
         "agentware_lib.ops.savelist",
+        "agentware_lib.ops.savemove",
         "agentware_lib.ops.shelf",
         "agentware_lib.ops.team",
         "agentware_lib.retrieval.bench.benchledger",
@@ -8259,7 +8290,8 @@
         "wait_for_turn"
       ],
       "depended_on_by": [
-        "agentware_lib.knowledge.index.indexrebuild"
+        "agentware_lib.knowledge.index.indexrebuild",
+        "agentware_lib.ops.savemove"
       ],
       "dependency_direction": "knowledge -> core",
       "depends_on": [
@@ -9136,7 +9168,10 @@
         "record",
         "teams"
       ],
-      "depended_on_by": [],
+      "depended_on_by": [
+        "agentware_lib.ops.savemerge",
+        "agentware_lib.ops.savemove"
+      ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
         "agentware_lib.core.orgkeys",
@@ -9353,6 +9388,8 @@
         "agentware_lib.ops.savebranch",
         "agentware_lib.ops.savecopy",
         "agentware_lib.ops.savelist",
+        "agentware_lib.ops.savemerge",
+        "agentware_lib.ops.savemove",
         "agentware_lib.ops.saver",
         "agentware_lib.ops.saverundo",
         "agentware_lib.ops.shelf",
@@ -9428,6 +9465,7 @@
         "blobs",
         "carries",
         "changed",
+        "contains",
         "entries",
         "lines",
         "make",
@@ -9442,6 +9480,8 @@
         "agentware_lib.ops.savecopy",
         "agentware_lib.ops.savekeys",
         "agentware_lib.ops.savelist",
+        "agentware_lib.ops.savemerge",
+        "agentware_lib.ops.savemove",
         "agentware_lib.ops.saver",
         "agentware_lib.ops.shelf",
         "agentware_lib.ops.shelfcopy"
@@ -9453,7 +9493,7 @@
       "layer": "ops",
       "name": "agentware_lib.ops.gitobjects",
       "not_owns": "how git is called (agentware_lib.ops.gitenv); which commit is made and why (agentware_lib.ops.saver); any file in the person's folder, which nothing here reads or writes.",
-      "owns": "texts() and blobs(), the texts of many files with one git call; versions(), the texts that a file has had; entries() and changed(), the files of a commit and what differs between two; make(), a commit built with an index of its own; and how two texts are compared (same, lines, carries).",
+      "owns": "texts() and blobs(), the texts of many files with one git call; versions(), the texts that a file has had; contains(), whether one commit is part of another; entries() and changed(), the files of a commit and what differs between two; make(), a commit built with an index of its own; and how two texts are compared (same, lines, carries).",
       "path": "scripts/agentware_lib/ops/gitobjects.py",
       "test_file": "tests/unit/ops/test_gitobjects.py",
       "test_file_present": true,
@@ -11264,6 +11304,7 @@
       "depended_on_by": [
         "agentware_lib.ops.savecopy",
         "agentware_lib.ops.savekeys",
+        "agentware_lib.ops.savemove",
         "agentware_lib.ops.saver",
         "agentware_lib.ops.shelfcopy"
       ],
@@ -11282,6 +11323,79 @@
       "owns": "listed(), the files of one team that may go into git and those that are left out, each with its reason; which deletions wait: only_renamed(), named_badly(), emptied(), lost_id(); hidden(), what git ignores and holds the text of a missing note.",
       "path": "scripts/agentware_lib/ops/savelist.py",
       "test_file": "tests/unit/ops/test_savelist.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "Merge",
+        "TITLE",
+        "_Names",
+        "_is_text",
+        "join",
+        "only_added"
+      ],
+      "depended_on_by": [
+        "agentware_lib.ops.savemove"
+      ],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [
+        "agentware_lib.core.notenames",
+        "agentware_lib.core.orgkeys",
+        "agentware_lib.ops.fetchedlook",
+        "agentware_lib.ops.gitenv",
+        "agentware_lib.ops.gitobjects",
+        "agentware_lib.ops.shelf"
+      ],
+      "layer": "ops",
+      "name": "agentware_lib.ops.savemerge",
+      "not_owns": "what the fetched state says about teams and plans (agentware_lib.ops.fetchedlook); fetching and sending; the person's folder, which follows later (agentware_lib.ops.savemove); the sentences (agentware_lib.core.say).",
+      "owns": "Merge, which builds that commit beside the folder, file by file, and lays my text on the shelf where the server's stands; join(), three texts joined line by line; and only_added(), whether a text has only got new lines.",
+      "path": "scripts/agentware_lib/ops/savemerge.py",
+      "test_file": "tests/unit/ops/test_savemerge.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "AGAIN",
+        "IN_THE_WAY",
+        "OPEN",
+        "_Following",
+        "_folders",
+        "_git_moves",
+        "_half_done",
+        "_moved",
+        "_refusal",
+        "_several_teams",
+        "_unsaved",
+        "_writers_wait",
+        "follow",
+        "move",
+        "news"
+      ],
+      "depended_on_by": [],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [
+        "agentware_lib.core.filelock",
+        "agentware_lib.core.kblayout",
+        "agentware_lib.core.notenames",
+        "agentware_lib.core.wholefile",
+        "agentware_lib.knowledge.index.indexlock",
+        "agentware_lib.ops.fetchedlook",
+        "agentware_lib.ops.gitenv",
+        "agentware_lib.ops.gitobjects",
+        "agentware_lib.ops.savelist",
+        "agentware_lib.ops.savemerge",
+        "agentware_lib.ops.saverundo",
+        "agentware_lib.ops.shelf"
+      ],
+      "layer": "ops",
+      "name": "agentware_lib.ops.savemove",
+      "not_owns": "the commit that it goes to (agentware_lib.ops.savemerge); what a killed move leaves behind (agentware_lib.ops.saverundo); the lists of a team, which are built anew afterwards; the sentences (agentware_lib.core.say).",
+      "owns": "move(), which brings the news of the others into the folder, all of them or none; the note about it while git writes (journal, `clone.moving`); news(), why they wait and who can end that; and follow(), which takes unsaved files along when a team has another folder now.",
+      "path": "scripts/agentware_lib/ops/savemove.py",
+      "test_file": "tests/unit/ops/test_savemove.py",
       "test_file_present": true,
       "verbs": []
     },
@@ -11369,6 +11483,7 @@
       "depended_on_by": [
         "agentware_lib.ops.asideword",
         "agentware_lib.ops.savecopy",
+        "agentware_lib.ops.savemove",
         "agentware_lib.ops.saver",
         "agentware_lib.ops.shelfcopy"
       ],
@@ -11878,6 +11993,8 @@
       ],
       "depended_on_by": [
         "agentware_lib.ops.asideword",
+        "agentware_lib.ops.savemerge",
+        "agentware_lib.ops.savemove",
         "agentware_lib.ops.saver",
         "agentware_lib.ops.shelfcopy"
       ],
@@ -11905,7 +12022,6 @@
         "_mark",
         "_older",
         "_only_here",
-        "_part_of",
         "copies",
         "copy",
         "holds",

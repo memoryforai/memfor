@@ -50,11 +50,6 @@ def holds(text, copied, new):
         set(new) <= {_mark(line) for line in gitobjects.lines(text)})
 
 
-def _part_of(clone, rev, commit):
-    """Is this commit part of `rev`?"""
-    return gitenv.asked(clone.top, "merge-base", "--is-ancestor", commit, rev) is not None
-
-
 def copies(clone, team):
     """The slips of the copies that were made for this clone, the oldest first."""
     slips = [shelf.slip(folder) for folder in shelf.lying(clone, team)]
@@ -139,7 +134,8 @@ def _older(clone, rev, stop, path, text, new):
     and the branch now. None: git has thrown it away there.
     """
     head = stop.split(" ")[0]
-    if not _COMMIT.fullmatch(head) or not rev or not _part_of(clone, rev, head):
+    if (not _COMMIT.fullmatch(head) or not rev
+            or not gitobjects.contains(clone.top, rev, head)):
         return None
     return next((c for c, t in gitobjects.versions(clone.top, rev, [path], since=head)
                  if holds(t, text, new)), None)
@@ -157,7 +153,8 @@ class _Look:
         self.newest = {}  # {(open work, stop, file): has git its newest text?}
 
     def _in_branch(self, commit):
-        return bool(commit and self.rev) and _part_of(self.clone, self.rev, commit)
+        return bool(commit and self.rev) and gitobjects.contains(
+            self.clone.top, self.rev, commit)
 
     def _settled(self, slip, path, there, text, new):
         """Has git the text, or a newer one with all its new lines?"""
@@ -240,7 +237,8 @@ def look(clone, team, say, slips=None):
 def sent(clone, team):
     """After a send: the copies of which the server has the commit go."""
     for slip in copies(clone, team):
-        if slip.get("at") and _part_of(clone, savebranch.SERVER, slip["at"]):
+        if slip.get("at") and gitobjects.contains(clone.top, savebranch.SERVER,
+                                                  slip["at"]):
             shelf.clear(slip["folder"])
 
 

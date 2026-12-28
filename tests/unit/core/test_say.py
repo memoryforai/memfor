@@ -38,6 +38,7 @@ PARTS = {
     "gitignore": ".gitignore", "log": "/home/ana/log", "repository": "work",
     "branches": ["main", "side"], "notes": ["a.md", "b.md", "c.md", "d.md", "e.md"],
     "upstream": "origin/trunk", "ways": ["set_address", "stay", "stay_goal"],
+    "computer": "ubuntu-1",
     "address": "https://ana:secret-1@example.invalid/n.git",
     "old": "https://secret-2@example.invalid/o.git",
     "new": "ssh://git:secret-3@example.invalid/n.git",

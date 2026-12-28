@@ -105,6 +105,8 @@ START_MODULES = (
     ("tests.unit.ops.test_savecopy", SYSTEMS, ""),
     ("tests.unit.ops.test_savekeys", SYSTEMS, ""),
     ("tests.unit.ops.test_savelist", SYSTEMS, ""),
+    ("tests.unit.ops.test_savemerge", SYSTEMS, ""),
+    ("tests.unit.ops.test_savemove", SYSTEMS, ""),
     ("tests.unit.ops.test_saver", SYSTEMS, ""),
     ("tests.unit.ops.test_saver_stopped", SYSTEMS, ""),
     ("tests.unit.ops.test_saverundo", SYSTEMS, ""),

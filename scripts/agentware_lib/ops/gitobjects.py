@@ -1,9 +1,9 @@
 """agentware_lib.ops.gitobjects — what stands in a commit, and a commit made beside the folder (layer: ops).
 
 Owns: texts() and blobs(), the texts of many files with one git call; versions(),
-the texts that a file has had; entries()
-and changed(), the files of a commit and what differs between two; make(), a
-commit built with an index of its own; and how two texts are compared (same,
+the texts that a file has had; contains(), whether one commit is part of another;
+entries() and changed(), the files of a commit and what differs between two; make(),
+a commit built with an index of its own; and how two texts are compared (same,
 lines, carries).
 Does NOT own: how git is called (agentware_lib.ops.gitenv); which commit is made
 and why (agentware_lib.ops.saver); any file in the person's folder, which nothing
@@ -92,6 +92,12 @@ def versions(top, rev, files, since=None):
 
 
 # --- commits -----------------------------------------------------------------
+def contains(top, whole, part):
+    """Is the commit `part` in the history of `whole`? None, no commit yet, always is."""
+    return not part or gitenv.asked(top, "merge-base", "--is-ancestor", part,
+                                    whole) is not None
+
+
 def nothing(top):
     """The id of git's empty tree: the state before the first commit."""
     return gitenv.line(top, "hash-object", "-t", "tree", "--stdin", inp=b"")
@@ -156,6 +162,7 @@ _EXPORTS = [
     "blobs",
     "texts",
     "versions",
+    "contains",
     "nothing",
     "entries",
     "changed",

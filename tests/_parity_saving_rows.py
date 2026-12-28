@@ -155,6 +155,21 @@ SAVING_ROWS = (
      LOCAL, 22, "tests.unit.ops.test_fetchedlook",
      "take a team that the server does not have for a gone one: a new team is set "
      "aside when a colleague's news arrive first"),
+    ("kb:a-merge-never-loses-a-text", "kb_integrity",
+     "Two sides are merged beside the folder (`ops.savemerge`): where both changed "
+     "one line the server's stands and mine goes to the shelf, a line that somebody "
+     "took out of a log does not come back, and names that are one file elsewhere "
+     "never stand side by side",
+     LOCAL, 22, "tests.unit.ops.test_savemerge",
+     "keep both ends of every log: a line that a colleague has taken out comes back "
+     "with the next save of anybody"),
+    ("kb:the-folder-gets-all-the-news-or-none", "kb_integrity",
+     "The folder follows to the merged commit (`ops.savemove`): with unsaved text in a "
+     "file that has news nothing is written and the file is named, a file that is only "
+     "missing holds nothing up, and unsaved files follow the id of their team",
+     LOCAL, 22, "tests.unit.ops.test_savemove",
+     "take a missing file for an open one: one note deleted by hand then stops the "
+     "news of everybody"),
 )
 
 SAVING_PROBES = {
@@ -286,5 +301,18 @@ SAVING_PROBES = {
         "path": "scripts/agentware_lib/ops/fetchedlook.py",
         "find": "        if (team.name, team.id) not in same and not new:",
         "replace": "        if (team.name, team.id) not in same:"
+    },
+    "kb:a-merge-never-loses-a-text": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/savemerge.py",
+        "find": "                log = path.endswith(_LOGS) and all(only_added(old, t)\n"
+                "                                                   for t in (here, there))",
+        "replace": "                log = path.endswith(_LOGS)"
+    },
+    "kb:the-folder-gets-all-the-news-or-none": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/savemove.py",
+        "find": "        if here(path):  # a missing file has no text, it comes back",
+        "replace": "        if True:"
     },
 }

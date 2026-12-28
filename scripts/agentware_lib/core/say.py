@@ -119,8 +119,8 @@ _SAY_IT_ONCE = ("Say it once, " + _WHERE + ":\n  {keep_any}      (here: {branche
 _BRING_IT = "\nBranch {branch} is not here. This brings it:  {track}  then  {switch}"
 _NO_END = "This does not end by itself: "
 _KEPT_ELSEWHERE = "branch {open} is open, and this memory is kept on branch {branch}"
-_NEWS_FILE = ("news of the others wait: {file} has unsaved text here and was "
-              "changed on the server. ")
+_NEWS_FILE = "news of the others wait: {file} {how}. "
+_KEPT_WHOLE = "Yours is kept whole:\n  {shelf}\n"
 _PUT_BACK = "Put what is missing into the note, then:  {aside_done}"
 _BRANCH_HOLDS = ("branch {other} holds notes that are not on the server and not on "
                  "branch {branch}: {notes}. ")
@@ -297,6 +297,7 @@ _SAVED = {
         "from the folders of all other computers, yours too; what was sent before "
         "stays in the history."),
     "stays": (None, "{file} stays: somebody has changed it."),
+    "stays, plan held": (None, "{file} stays: another run has this plan now."),
     "ignored": (None, "not sent: {file} is ignored by {gitignore}, line {line}."),
     "shared": (
         "written", "It is for all teams, so it is not sent by itself. When it is "
@@ -316,9 +317,8 @@ _SAVED = {
     "news, for good": (
         None, _NEWS_FILE + "It cannot go into git: {why}. " + _NO_END
         + "put that right, or move the file out of the memory."),
-    "news, in the way": (
-        None, "news of the others wait: {file} lies in the way here. The next save "
-        "tries again."),
+    "news, git": (
+        None, "news of the others wait: {reason}. The next save tries again."),
     "news, others write": (
         None, "news of the others wait: somebody is writing in {n} other "
         "[folder|folders]. The next save tries again."),
@@ -334,7 +334,20 @@ _SAVED = {
         "text is kept:\n  {shelf}\n" + _PUT_BACK),
     "no text": (
         None, "{file}: somebody changed it too, and git cannot join it line by line. "
-        "Theirs stands. Yours is kept whole:\n  {shelf}\n" + _PUT_BACK),
+        "Theirs stands. " + _KEPT_WHOLE + _PUT_BACK),
+    "name taken": (
+        None, "{file}: the server has {other}, and not every system can hold both "
+        "names. Theirs stands. " + _KEPT_WHOLE
+        + "Put it under another name, then:  {aside_done}"),
+    "team gone": (
+        None, "{file}: somebody has taken the folder of these notes out of this memory. "
+        + _KEPT_WHOLE + "Put what you need into another note, then:  {aside_done}"),
+    "plan held": (
+        None, "{file}: this plan is run by {who} on {computer} now. The text there "
+        "stands. " + _KEPT_WHOLE + _PUT_BACK),
+    "plan changed": (
+        None, "{file}: somebody has changed run.json of this plan and has not taken the "
+        "run over. The text there stands. " + _KEPT_WHOLE + _PUT_BACK),
     "aside": (
         None, "{n} [text lies|texts lie] aside, the newest from {file}:  {aside}"),
     "aside, entry": (None, "{number}  {branches}, {why}\n  {shelf}"),
@@ -413,7 +426,8 @@ _SAVED = {
 
 #: Parts that are nearly always the same.
 _USUAL = {"gone": "is no longer on the server", "who": "the server",
-          "pointer": "--set-org-root"}
+          "pointer": "--set-org-root",
+          "how": "has unsaved text here and was changed on the server"}
 #: Lists: `branches` names all, `notes` the first three, any other the first one.
 _LISTED = {"branches": None, "notes": 3}
 #: Addresses, never with a password.

@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 596,
+    "rows": 598,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 130,
@@ -42,7 +42,7 @@
       "dream_maintenance": 7,
       "env_config": 82,
       "evaluation_quality": 4,
-      "kb_integrity": 34,
+      "kb_integrity": 36,
       "loop_orchestration": 7,
       "modularity": 21,
       "org_team": 7,
@@ -51,13 +51,13 @@
       "test_corpus": 256
     },
     "by_status": {
-      "required": 587,
+      "required": 589,
       "excluded": 5,
       "superseded": 4
     },
     "by_verification": {
       "generated": 482,
-      "curated": 109,
+      "curated": 111,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -3470,6 +3470,27 @@
       }
     },
     {
+      "id": "kb:a-merge-never-loses-a-text",
+      "dimension": "kb_integrity",
+      "capability": "Two sides are merged beside the folder (`ops.savemerge`): where both changed one line the server's stands and mine goes to the shelf, a line that somebody took out of a log does not come back, and names that are one file elsewhere never stand side by side",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_savemerge",
+        "mutation": "keep both ends of every log: a line that a colleague has taken out comes back with the next save of anybody",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/savemerge.py",
+          "find": "                log = path.endswith(_LOGS) and all(only_added(old, t)\n                                                   for t in (here, there))",
+          "replace": "                log = path.endswith(_LOGS)"
+        }
+      }
+    },
+    {
       "id": "kb:a-new-entry-knows-its-team",
       "dimension": "kb_integrity",
       "capability": "An entry that `learn` or `index add` makes in a team memory has its `origin` and `team`, as after `index rebuild`, so the recall of that team finds it at once",
@@ -3973,6 +3994,27 @@
           "path": "scripts/agentware_lib/knowledge/index/indexvalidate.py",
           "find": "        if title.replace(\"*\", \"\").strip():\n            return True",
           "replace": "        if title:\n            return True"
+        }
+      }
+    },
+    {
+      "id": "kb:the-folder-gets-all-the-news-or-none",
+      "dimension": "kb_integrity",
+      "capability": "The folder follows to the merged commit (`ops.savemove`): with unsaved text in a file that has news nothing is written and the file is named, a file that is only missing holds nothing up, and unsaved files follow the id of their team",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_savemove",
+        "mutation": "take a missing file for an open one: one note deleted by hand then stops the news of everybody",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/savemove.py",
+          "find": "        if here(path):  # a missing file has no text, it comes back",
+          "replace": "        if True:"
         }
       }
     },
