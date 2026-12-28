@@ -5,6 +5,10 @@ goes through. If they disagree, a hook logs into another memory than the one tha
 chat works in, and nothing turns red. So each case here is asked twice, in bash and in
 Python, and both the answer and the sentence have to be the same. What bash looks at
 itself is asked once more alone, because the question to Python would hide a hole in it.
+
+To start programs is slow on Windows. So one bash answers all cases of a test, one after
+the other. It starts a real Python for the first case of each situation and variable;
+for its repetitions it is told what `may_use` has said to this program about the case.
 """
 
 from tests._paths import HAS_MODE_BITS, REPO_ROOT, link_folder
@@ -17,6 +21,8 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
+import threading
 import unittest
 from unittest import mock
 
@@ -28,15 +34,92 @@ BASH = git_bash() if os.name == "nt" else (
 UTF8 = "en_US.UTF-8" if sys.platform == "darwin" else "C.UTF-8"
 TWIN = os.path.join(REPO_ROOT, "scripts", "aw-record").replace("\\", "/")
 
-#: What a hook will do. The second line is what bash finds out alone.
+#: What a hook will do, once for each case: `real` or what Python would say, then the
+#: variables that change. The last word of an answer is what bash finds out alone.
 ASK = """
 set -euo pipefail
 . "$1"
-code=0
-aw_record || code=$?
+. "${1%/*}/hooks/python.sh"
+eval "real_$(declare -f aw_find_python)"
+python=''
+aw_find_python() {
+  if [ "$said_before" != real ]; then AW_PYTHON=stand_in; return; fi
+  AW_PYTHON=$python
+  real_aw_find_python && python=$AW_PYTHON
+}
+stand_in() { printf '%s' "$said_before"; }
+while IFS= read -r -d '' said_before; do
+  while IFS= read -r -d '' change && [ -n "$change" ]; do
+    case $change in
+      +*) export "${change#+}" ;;
+      -*) unset "${change#-}" ;;
+    esac
+  done
+  code=0
+  aw_record || code=$?
+  printf '%s\\0' "$code" "$AW_RECORD_WHY" "$AW_RECORD_MEMORY" "$AW_RECORD_TEAM_ID" "$AW_RECORD_SAYS"
+  if [ -n "${MEMFOR_START:-}" ]; then
+    _aw_record_trim "$MEMFOR_START"; _aw_record_path "$REPLY"
+    LC_ALL=C _aw_record_look "$REPLY" || :
+  fi
+  printf '%s\\0' "$AW_RECORD_WHY"
+done
+"""
+
+
+class Shell:
+    """One bash that answers case after case."""
+
+    def __init__(self, test):
+        self.test, self.sent = test, {}
+        self.errors = tempfile.TemporaryFile()
+        self.process = subprocess.Popen(
+            [BASH, "-c", ASK, "hook", TWIN], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            stderr=self.errors, cwd=test.tmp)
+        test.addCleanup(self.end)
+
+    def ask(self, said_before, env):
+        """The six words of its answer. `env`: the variables that this case adds."""
+        changes = []
+        for name in sorted(set(self.sent) | set(env)):
+            value = env.get(name, os.environ.get(name))
+            if value is None:
+                changes.append("-" + name)
+            elif self.sent.get(name) != value:
+                changes.append("+%s=%s" % (name, value))
+        self.sent = dict(env)
+        self.process.stdin.write(os.fsencode("\0".join([said_before] + changes + ["", ""])))
+        self.process.stdin.flush()
+        said, watch = b"", threading.Timer(60, self.process.kill)
+        watch.start()
+        try:
+            while said.count(b"\0") < 6:
+                more = self.process.stdout.read1(65536)
+                if not more:
+                    break
+                said += more
+        finally:
+            watch.cancel()
+        self.errors.seek(0)
+        self.test.assertEqual((self.errors.read(), said.count(b"\0")), (b"", 6), said)
+        return [os.fsdecode(word) for word in said.split(b"\0")[:-1]]
+
+    def end(self):
+        """It ends by itself when nothing more can come. To kill it is the last way: on
+        Windows that hits only the program in front of the real bash.
+        """
+        try:
+            self.process.stdin.close()
+            self.process.wait(20)
+        except (OSError, subprocess.TimeoutExpired):
+            self.process.kill()
+            self.process.wait()
+        self.process.stdout.close()
+        self.errors.close()
+#: The same without any help: the twin finds its Python itself.
+ALONE = """
+set -euo pipefail; . "$1"; code=0; aw_record || code=$?
 printf '%s\\0' "$code" "$AW_RECORD_WHY" "$AW_RECORD_MEMORY" "$AW_RECORD_TEAM_ID" "$AW_RECORD_SAYS"
-if [ -n "${MEMFOR_START:-}" ]; then _aw_record_trim "$MEMFOR_START"; _aw_record_path "$REPLY"; LC_ALL=C _aw_record_look "$REPLY" || :; fi
-printf '%s\\0' "$AW_RECORD_WHY"
 """
 #: The situations that bash has to find without Python.
 OWN = ("lost start", "newer record", "id gone", "other engine")
@@ -49,6 +132,7 @@ class TwinTestCase(WorldTestCase):
     def setUp(self):
         super().setUp()
         self.build("memories", "work")
+        self.shell, self.asked = None, set()
         self.begin()
 
     def begin(self, **how):
@@ -61,12 +145,18 @@ class TwinTestCase(WorldTestCase):
         with open(self.path, "wb") as f:
             f.write(data)
 
-    def bash(self, env, code=ASK, **how):
+    def bash(self, env, code, **how):
+        """The words that a bash of its own prints."""
         with mock.patch.dict(os.environ, env):
             done = subprocess.run([BASH, "-c", code, "hook", TWIN], stdout=subprocess.PIPE,
                                   stderr=subprocess.PIPE, timeout=120, cwd=self.tmp, **how)
         self.assertEqual((done.returncode, done.stderr), (0, b""), done)
         return [os.fsdecode(part) for part in done.stdout.split(b"\0")]
+
+    def twin(self, env, said_before="real"):
+        if self.shell is None:
+            self.shell = Shell(self)
+        return self.shell.ask(said_before, env)
 
     def python(self, env):
         """(code, situation, memory, id, sentence) of may_use for reading."""
@@ -88,8 +178,14 @@ class TwinTestCase(WorldTestCase):
         without Python, if that is something else.
         """
         env = dict(self.inside if inside is None else inside, **(more or {}))
-        code, why, memory, number, says, found, _ = self.bash(env)
         theirs = self.python(env)
+        said_before = {"0": "session", "1": "plain"}.get(
+            theirs[0], "refused %s\n%s" % (theirs[1], theirs[4]))
+        changed_by_bash = [v for v in (more or {}).values() if v.startswith("/no")]
+        first = (want, tuple(more or ()), *changed_by_bash)
+        code, why, memory, number, says, found = self.twin(
+            env, said_before if first in self.asked else "real")
+        self.asked.add(first)
         self.assertEqual({"0": "session", "1": "plain"}.get(theirs[0], theirs[1]), want)
         self.assertEqual((code, why, memory), theirs[:3])
         if os.name == "nt" and any(v.startswith("/") for v in (more or {}).values()):
@@ -375,7 +471,7 @@ class MemoryTest(TwinTestCase):
         """/c/x is C:/x for Git Bash, and it says so to the programs that it starts."""
         drive, rest = os.path.splitdrive(self.ops)
         written = ("/" + drive[0].lower() if drive else "") + rest.replace(os.sep, "/")
-        code, why, memory = self.bash(dict(self.inside, AGENTWARE_KNOWLEDGE_DIR=written))[:3]
+        code, why, memory = self.twin(dict(self.inside, AGENTWARE_KNOWLEDGE_DIR=written))[:3]
         self.assertEqual((code, why, memory), ("0", "", self.ops.replace(os.sep, "/")))
 
     def test_what_the_person_has_switched_off(self):
@@ -447,7 +543,7 @@ class SessionTest(TwinTestCase):
     def test_bash_notes_a_new_chat_of_codex_too(self):
         self.build("client", default={"harness": "codex"})
         self.begin(repository="client", team="ui", harness="codex")
-        self.bash(dict(self.inside, CODEX_THREAD_ID=CODEX))
+        self.twin(dict(self.inside, CODEX_THREAD_ID=CODEX))
         self.assertEqual(startrecord.chat(CODEX)["TEAM_ID"], "id-client-ui")
 
     def test_settings_that_cannot_be_read(self):
@@ -503,12 +599,12 @@ class Manners(TwinTestCase):
         broken = self.write(os.path.join(self.folder("broken"), "python3"), "#!/bin/sh\nexit 1\n")
         os.chmod(broken, 0o755)
         for place in (empty, os.path.dirname(broken)):
-            code, why, memory, _, says, _, _ = self.bash(dict(self.inside, PATH=place))
+            code, why, memory, _, says = self.bash(dict(self.inside, PATH=place), ALONE)[:5]
             self.assertEqual((code, why, memory), ("125", "cannot ask", ""))
             self.assertIn("Python 3 does not start here.", says)
             self.assertTrue(says.endswith("Nothing was read."))
         os.unlink(self.path)
-        self.assertEqual(self.bash(dict(self.inside, PATH=empty))[:2], ["125", "lost start"])
+        self.assertEqual(self.bash(dict(self.inside, PATH=empty), ALONE)[:2], ["125", "lost start"])
 
     def test_if_the_two_disagree_the_answer_is_no(self):
         """Python says yes to something that bash has refused, and the other way round."""
