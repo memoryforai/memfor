@@ -1565,6 +1565,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/_clean_places.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/_commit_contributions.py"
     },
     {
@@ -2046,6 +2051,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/gates/test_ci_workflow.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/gates/test_clean_wrapper.py"
     },
     {
       "layer": "tests",

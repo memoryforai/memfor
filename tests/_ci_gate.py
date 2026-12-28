@@ -342,6 +342,38 @@ def _summary(results, profile):
                           for r in failed)
 
 
+def is_clean(env=None):
+    """Was this process started by `tests/clean.sh`, and is its home still that one?
+
+    Both are asked, because a stage may give its child another home: the mark
+    alone would then speak for a folder that nobody has checked.
+    """
+    env = os.environ if env is None else env
+    mark, home = env.get("AGENTWARE_TESTS_CLEAN"), env.get("HOME")
+    try:
+        return bool(mark and home and os.path.samefile(mark, home))
+    except OSError:
+        return False
+
+
+def through_wrapper(argv):
+    """Run this file again inside `tests/clean.sh`; returns its exit code.
+
+    So the full gate gives the same result in a chat, in a terminal and in CI,
+    and no stage can reach the settings of the person who started it.
+    """
+    bash = "bash"
+    if os.name == "nt":     # a bare `bash` may be the WSL launcher
+        sys.path.insert(0, os.path.join(REPO_ROOT, "scripts"))
+        from agentware_lib.core.gitio import git_bash
+        bash = git_bash()
+        if not bash:
+            sys.stderr.write("ci gate: Git Bash is missing, nothing was run\n")
+            return 2
+    return subprocess.call([bash, os.path.join(HERE, "clean.sh"), sys.executable,
+                            os.path.abspath(__file__)] + list(argv))
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(
         prog="tests/_ci_gate.py",
@@ -391,4 +423,4 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main() if is_clean() else through_wrapper(sys.argv[1:]))

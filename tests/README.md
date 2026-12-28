@@ -40,6 +40,22 @@ repo through `tests/_paths.py` (`REPO_ROOT`, `TESTS_DIR`) rather than counting
 
 ## Running
 
+**Put `tests/clean.sh` before every test and every engine command you try out.**
+It starts the command with an empty environment and a throw-away home, so nothing
+it does can reach your settings or your notes. Tests have overwritten both before,
+because they inherit variables. `tests/_ci_gate.py` does it by itself.
+
+```sh
+tests/clean.sh python3 -m unittest tests.unit.ops.test_audit
+tests/clean.sh --home DIR COMMAND …      # keep the home folder, for real chats
+tests/clean.sh --memory DIR COMMAND …    # keep a scratch knowledge dir
+```
+
+It passes on the command's exit code. It ends with 2, and starts nothing, if a
+folder is your real home, lies in `~/.memfor` or `~/.agentware*` or belongs to a
+memory in your settings, or if the engine would use a memory that is not the
+scratch one.
+
 ```sh
 # WHOLE SUITE — four tier-scoped runs, in the tiers' own runner. This is the
 # supported path: the package has zero hard dependencies (INV-6), so pytest is

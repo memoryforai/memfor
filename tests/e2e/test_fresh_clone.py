@@ -101,7 +101,9 @@ def _hermetic_env(tmp_home, tmp_kb):
     `AGENTWARE_RETRIEVAL_MODE` so the operator's shell settings cannot mask what
     the temp `config.env` persists (`resolve_kb_autocommit`/`resolve_kb_push`
     read the env var BEFORE config.env). This keeps the persistence assertions
-    deterministic.
+    deterministic. The settings folder and the team keys go too: an inherited
+    `AGENTWARE_CONFIG_HOME` wins over the patched HOME, so `init` would write into
+    the settings of whoever runs this.
     """
     env = dict(os.environ)
     env["HOME"] = env["USERPROFILE"] = tmp_home  # `~` on Windows is the latter
@@ -109,6 +111,9 @@ def _hermetic_env(tmp_home, tmp_kb):
     env.pop("AGENTWARE_KB_AUTOCOMMIT", None)
     env.pop("AGENTWARE_KB_PUSH", None)
     env.pop("AGENTWARE_RETRIEVAL_MODE", None)
+    env.pop("AGENTWARE_CONFIG_HOME", None)
+    env.pop("AGENTWARE_ORG_ROOT", None)
+    env.pop("AGENTWARE_TEAM", None)
     return env
 
 
