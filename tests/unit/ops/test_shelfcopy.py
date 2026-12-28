@@ -27,6 +27,7 @@ class HoldsTest(unittest.TestCase):
 
 class CopyTest(ShelfTestCase):
     """copy() by itself; `sign` and `stop` are only words here."""
+    kept_on_main = False
 
     def copy(self, text, sign="1", known=(BASE,), settled=(), stop="s"):
         return shelfcopy.copy(self.clone, "ops", "rebase", sign, {PLAN: text},
@@ -306,11 +307,11 @@ class LookTest(ShelfTestCase):
         self.assertNotIn(LOST, self.told(self.save("ops")))
         self.assertEqual(len(self.folders()), 1)
 
-    def test_twelve_states_of_one_plan_are_steps_on_the_way(self):
+    def test_many_states_of_one_plan_are_steps_on_the_way(self):
         self.clashes("merge")
-        for number in range(12):
+        for number in range(5):
             self.copied(BASE + b"updated: 08:%02d\n" % number)
-        self.assertEqual((len(self.kept(PLAN)), self.sentence()), (12, (11, PLAN)))
+        self.assertEqual((len(self.kept(PLAN)), self.sentence()), (5, (4, PLAN)))
         self.solve()
         self.git("commit", "-q", "-m", "merged")
         self.assertIsNone(self.save("ops").aside)

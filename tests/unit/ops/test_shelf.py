@@ -27,6 +27,7 @@ for i in range(20):
 
 
 class PlaceTest(ShelfTestCase):
+    kept_on_main = False
 
     def ids(self, *files, **how):
         """The folder below the private one: the id of the team."""
@@ -74,6 +75,7 @@ class PlaceTest(ShelfTestCase):
 
 
 class LayTest(ShelfTestCase):
+    kept_on_main = False
 
     def test_the_shelf_never_overwrites(self):
         texts = [b"a%d\n" % i for i in range(3)]
@@ -139,6 +141,7 @@ class LayTest(ShelfTestCase):
 
 
 class EntriesTest(ShelfTestCase):
+    kept_on_main = False
 
     def slip(self, folder, **change):
         data = {"clone": self.clone.top, "of": "x", "what": "you had an open rebase",

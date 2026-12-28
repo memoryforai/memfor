@@ -19,14 +19,18 @@ BASE = b"".join(b"%d\n" % i for i in range(1, 10))
 
 class ShelfTestCase(SaverTestCase):
 
+    #: Has a save noted already on which branch this memory is kept?
+    kept_on_main = True
+
     def setUp(self):
         super().setUp()
         self.person("[core]\n\tautocrlf = false\n\teditor = true\n"
                     "[advice]\n\tdetachedHead = false\n")
         self.put(STEPS, BASE)
         self.put(PLAN, BASE)
-        self.save("ops")
-        self.save("ui")
+        self.by_hand("the lists")
+        if self.kept_on_main:
+            self.save("ops")
         self.start = self.git("rev-parse", "HEAD")
 
     def again(self):
