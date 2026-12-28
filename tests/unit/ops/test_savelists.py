@@ -50,7 +50,7 @@ class RenewTest(SaverTestCase):
             self.assertEqual(savelists.renew(self.clone, {"teams/ops/": False}), [])
             skills.assert_not_called()
             self.assertEqual(savelists.renew(self.clone, {"teams/ops/": True}), [])
-            skills.assert_called_once_with(self.path("teams/ops"))
+            skills.assert_called_once_with(self.slashes(self.path("teams/ops")))
         with open(self.path("teams/ops/index.json"), encoding="utf-8") as f:
             self.assertEqual([e["id"] for e in json.load(f)["entries"]], ["learn-a"])
 

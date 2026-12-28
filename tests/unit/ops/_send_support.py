@@ -43,7 +43,9 @@ class SendTestCase(SaverTestCase):
             GitTestCase.setUp(self)
         else:
             super().setUp()
-            gitenv.git(self.tmp, "clone", "-q", "hub.git", "his")
+            # Git for Windows would write his files with line ends of its own.
+            gitenv.git(self.tmp, "clone", "-q", "-c", "core.autocrlf=false",
+                       "hub.git", "his")
             for folder in (self.repo, os.path.join(self.tmp, "his")):
                 gitenv.git(folder, "remote", "set-url", "origin", "@/hub.git")
             made = tempfile.TemporaryDirectory(prefix="aw-send-",
