@@ -368,7 +368,7 @@ def run_stage(stage, root=None, env=None, echo=True):
                          % ("PASS" if result["ok"] else "FAIL", stage["id"],
                             result["seconds"], result["command"]))
         if not result["ok"]:
-            sys.stdout.write(_tail(output, 400 if stage["show"] else 25))
+            sys.stdout.write(_tail(output, 4000 if stage["show"] else 25))
         elif stage["show"]:
             sys.stdout.write(output)
         sys.stdout.flush()

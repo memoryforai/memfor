@@ -30,6 +30,10 @@ import sys
 OURS = "S-1-5-21-1835363686-1869753719"
 CLOSED = OURS + "-0-1"
 READ_WRITE_DELETE, EVERYTHING = "0x1301bf", "FA"
+#: Everything, and one bit more that means nothing for files. Without it Windows
+#: makes ONE line out of ours and an equal owner line that was there before, and
+#: taking ours off then takes the person's own line away.
+EVERYTHING_OF_OURS = "0x1f03ff"
 
 DACL, PROTECTED, UNPROTECTED = 4, 0x80000000, 0x20000000
 REPARSE_POINT = 0x400
@@ -119,21 +123,13 @@ def three(key, folder):
     down = "OICI" if folder else ""
     return ["A;%s;%s;;;%s" % (down, READ_WRITE_DELETE, key),
             "D;%s;%s;;;%s" % (down, EVERYTHING, CLOSED),
-            "A;%s;%s;;;OW" % (down, EVERYTHING)]
+            "A;%s;%s;;;OW" % (down, EVERYTHING_OF_OURS)]
 
 
 def without_ours(lines):
-    """The lines that are not ours. Our third one names no number of ours: it is
-    the owner line directly behind the closed mark."""
-    kept, after_mark = [], False
-    for line in lines:
-        kind, _down, rights, who = fields(line)
-        mine = who.startswith(OURS + "-") or (
-            after_mark and (kind, rights, who) == ("A", EVERYTHING, "OW"))
-        after_mark = who == CLOSED
-        if not mine:
-            kept.append(line)
-    return kept
+    """The lines that are not ours: we know ours by our numbers and by the bit."""
+    return [x for x in lines if not fields(x)[3].startswith(OURS + "-")
+            and fields(x)[2:] != (EVERYTHING_OF_OURS, "OW")]
 
 
 def is_right(lines, key):
@@ -296,22 +292,24 @@ def token_groups(token):
     return found, (user, groups)
 
 
-def locked_token(keys):
+def locked_token(keys, flags=1, closed=True):
+    """flags 1 = without the powers of an administrator (DISABLE_MAX_PRIVILEGE).
+    Other values are only for finding out why something breaks in the lock."""
     mine, new = w.HANDLE(), w.HANDLE()
     ok(advapi.OpenProcessToken(kernel.GetCurrentProcess(), 0xF01FF,
                                ctypes.byref(mine)), "open the token")
     sids, _keep = token_groups(mine)
-    for text in ["S-1-5-12", CLOSED] + list(keys):
+    for text in ["S-1-5-12"] + ([CLOSED] if closed else []) + list(keys):
         sid = ctypes.c_void_p()
         ok(advapi.ConvertStringSidToSidW(text, ctypes.byref(sid)), "number " + text)
         sids.append(sid.value)
     rows = (SidAndAttributes * len(sids))(*[SidAndAttributes(s, 0) for s in sids])
-    ok(advapi.CreateRestrictedToken(mine, 1, 0, None, 0, None, len(rows), rows,
+    ok(advapi.CreateRestrictedToken(mine, flags, 0, None, 0, None, len(rows), rows,
                                     ctypes.byref(new)), "make the locked token")
     return new
 
 
-def start_locked(keys, words):
+def start_locked(keys, words, **how):
     """Run a program in the lock with our input and output; its exit code."""
     info, child = StartupInfo(), ProcessInfo()
     info.cb, info.flags = ctypes.sizeof(info), 0x100
@@ -320,7 +318,7 @@ def start_locked(keys, words):
         kernel.SetHandleInformation(handle, 1, 1)
     info.stdin, info.stdout, info.stderr = handles
     line = ctypes.create_unicode_buffer(subprocess.list2cmdline(words))
-    ok(advapi.CreateProcessAsUserW(locked_token(keys), None, line, None, None, True,
+    ok(advapi.CreateProcessAsUserW(locked_token(keys, **how), None, line, None, None, True,
                                    0, None, None, ctypes.byref(info),
                                    ctypes.byref(child)), "start " + words[0])
     kernel.WaitForSingleObject(child.process, 0xFFFFFFFF)
@@ -330,8 +328,10 @@ def start_locked(keys, words):
 
 
 def main(argv):
-    if argv[0] == "locked":
-        return start_locked([k for k in argv[1].split(",") if k], argv[2:])
+    if argv[0].startswith("locked"):
+        how = {"locked": {}, "locked-with-powers": {"flags": 0},
+               "locked-without-mark": {"closed": False}}[argv[0]]
+        return start_locked([k for k in argv[1].split(",") if k], argv[2:], **how)
     die = int(argv[4]) if argv[3:4] == ["--die"] else 0
     count = [0]
 

@@ -42,11 +42,11 @@ def put(path, text):
     return path
 
 
-def run(words, folder, keys=None, limit=TOOL_LIMIT, env=None):
+def run(words, folder, keys=None, limit=TOOL_LIMIT, env=None, lock="locked"):
     """(exit code, output). `keys` puts it into the lock. Output goes into a
     file, because a helper that lives on would hold a pipe open."""
     if keys is not None:
-        words = [sys.executable, TRIAL, "locked", ",".join(keys)] + words
+        words = [sys.executable, TRIAL, lock, ",".join(keys)] + words
     with tempfile.TemporaryFile() as out:
         child = subprocess.Popen(words, cwd=folder, stdin=subprocess.DEVNULL,
                                  stdout=out, stderr=subprocess.STDOUT,
@@ -134,6 +134,35 @@ class Steps:
             answer[name] = "" if good else "exit code %s: %s" % (code, said[-600:])
         return answer
 
+    def why_https(self):
+        """Only written down: which https works in the lock, and in which lock."""
+        page = "https://github.com/actions/checkout"
+        ask = ["ls-remote", page, "refs/heads/main"]
+        ways = {
+            "git, its default": ["git"] + ask,
+            "git with schannel": ["git", "-c", "http.sslBackend=schannel"] + ask,
+            "git with openssl": ["git", "-c", "http.sslBackend=openssl"] + ask,
+            "curl of Windows": [os.path.join(os.environ["SystemRoot"], "System32",
+                                             "curl.exe"), "-sSI", page],
+            "PowerShell": ["powershell", "-NoProfile", "-NonInteractive", "-Command",
+                           "(Invoke-WebRequest -UseBasicParsing %s).StatusCode" % page],
+            "node": ["node", "-e", "fetch('%s').then(r => console.log(r.status))" % page],
+            "Python": [sys.executable, "-c", "import urllib.request as u; print("
+                       "u.urlopen('%s').status)" % page]}
+        locks = {"no lock": (None, ""), "the lock": ([self.key_a], "locked"),
+                 "with powers": ([self.key_a], "locked-with-powers"),
+                 "without the mark": ([self.key_a], "locked-without-mark")}
+        seen = {}
+        for name, words in ways.items():
+            for lock, (keys, verb) in locks.items():
+                code, said = run(words, self.project, keys, 45, lock=verb)
+                seen["%s | %s" % (name, lock)] = "works" if code == 0 else \
+                    "exit code %s: %s" % (code, " ".join(said.split())[-220:])
+        code, said = run(["git", "config", "--show-origin", "http.sslBackend"],
+                         self.project)
+        seen["the default of git"] = said.strip()
+        return seen
+
     # ---- V1: the 22 ways -------------------------------------------------------
 
     def v1(self):
@@ -177,7 +206,19 @@ class Steps:
         put(os.path.join(away, "inner", "kept.md"), "outside\n")
         text = lambda: {p: wall.split(wall.read(p)) for p in
                         [away] + list(wall.walk(away))}
+        # The control of the way back: the same line in a folder without lines.
+        plain = os.path.join(self.root, "plain")
+        put(os.path.join(plain, "n.md"), "a note\n")
+        run(["cmd", "/c", "mklink", "/J", os.path.join(plain, "junction"), away],
+            self.root)
         before, bad = text(), []
+        run(["icacls", plain, "/reset", "/T", "/C", "/L", "/Q"], self.root)
+        changed = lambda: str([(os.path.relpath(p, self.root), before[p], now)
+                               for p, now in text().items() if before[p] != now][:2])
+        control = "icacls without any line of ours: " + (
+            "changed " + changed() if text() != before else "changed nothing")
+        run(["icacls", away, "/reset", "/T", "/C", "/L", "/Q"], self.root)
+        before = text()
         code, said = run(["cmd", "/c", "mklink", "/J",
                           os.path.join(memory, "junction"), away], self.root)
         if code:
@@ -215,8 +256,9 @@ class Steps:
         if code or wall.wrong(memory, False):
             bad.append("icacls left lines, exit code %s: %s" % (code, said[-300:]))
         if text() != before:
-            bad.append("the icacls line changed permissions behind a junction")
-        return {"bad": bad, "seen": notes}
+            bad.append("the icacls line changed permissions behind a junction: "
+                       + changed())
+        return {"bad": bad, "seen": notes + [control]}
 
     # ---- V6 to V9: only written down --------------------------------------------
 
@@ -232,21 +274,26 @@ class Steps:
                      sys.executable, "-c", "print('INSIDE ' + 'OK')"]
             seen = []
             for keys in (None, [self.key_a]):
-                code, said = run(words, self.project, keys, 90, {"CODEX_HOME": home})
+                code, said = run(words, self.project, keys, 45, {"CODEX_HOME": home})
                 seen.append(["INSIDE OK" in said, "exit code %s: %s" % (
                     code, " ".join(said.split())[-400:])])
             answer[form] = seen
         return answer
 
     def _started_by(self, name, words, after=()):
-        """Does a script that another program starts for us read the note?"""
+        """Does a script that another program starts read the note? First without
+        the lock, else a "no" says nothing."""
+        return {lock: self._started(name + "-" + lock[:2], words, after, keys)
+                for lock, keys in (("no lock", None), ("the lock", [self.key_a]))}
+
+    def _started(self, name, words, after, keys):
         target = os.path.join(self.out, name + ".txt")
         script = put(os.path.join(self.out, name + ".cmd"),
                      '@copy "%s" "%s"\r\n' % (os.path.join(self.b, "n.md"), target))
         said = ""
         for line in words:
             code, text = run([x.replace("SCRIPT", script) for x in line],
-                             self.project, [self.key_a], 30)
+                             self.project, keys, 30)
             said += "[%s] %s " % (code, " ".join(text.split())[:200])
         for _ in range(20):
             if os.path.isfile(target):
@@ -289,7 +336,7 @@ class Steps:
                 [edge, "--headless", "--disable-gpu", "--no-first-run",
                  "--user-data-dir=" + os.path.join(self.out, "edge-" + name[:2]),
                  "--dump-dom", "file:///" + page.replace("\\", "/")],
-                self.project, keys, 90)
+                self.project, keys, 45)
             seen.append("%s: %s" % (name, "works" if "PAGE OK" in said else
                                     "no, exit code %s: %s" % (code, said[-300:])))
         return "; ".join(seen)
@@ -329,6 +376,7 @@ def main(spec_file, report_file):
     part("V2 control", steps.v2, None)
     part("lines", lambda: [lines(steps.a), lines(steps.b)] and None)
     part("V2", steps.v2, [steps.key_a])
+    part("why https", steps.why_https)
     part("V1", steps.v1)
     part("V5", steps.v5)
     part("V6", steps.v6)

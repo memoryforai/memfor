@@ -218,7 +218,7 @@ class LinesTest(unittest.TestCase):
             self.assertFalse(wall.is_right(lines, self.KEY), lines)
 
     def test_lines_only_ours_go(self):
-        owner = "A;OICI;FA;;;OW"
+        owner = "A;OICI;FA;;;OW"        # as tempfile.mkdtemp makes it
         for old in (self.OLD, [owner] + self.OLD, self.OLD + [owner], []):
             for key in (self.KEY, self.OTHER):
                 self.assertEqual(wall.without_ours(wall.three(key, True) + old), old)
@@ -496,7 +496,7 @@ if os.name == "nt":
             finally:
                 trial.close()
             for who, parts in cls.report.items():
-                for name in ("seconds", "V2", "V3", "V4", "V4 count", "V5", "V6", "V7", "V8", "V9"):
+                for name in ("seconds", "V2", "why https", "V3", "V4", "V4 count", "V5", "V6", "V7", "V8", "V9"):
                     print("TRIAL %s | %s | %s" % (who, name, json.dumps(
                         parts.get(name))))
                 for tag in ("free", "lock", "own"):
