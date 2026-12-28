@@ -1,37 +1,26 @@
 """Owning unit file for `agentware_lib.ops.gitenv` (R-MOD-06).
 
-Real git, real hooks, a real login over http: what git gets to see, whose hooks
-run, that a commit is forced to the drive, that nobody inherits a lock, and that
-a login that needs more than memfor hands on is named. Each test has a home and
-a clone of its own. Where a system behaves differently, the same test checks
+Real git, real hooks: what git gets to see, whose hooks run, that a commit is
+forced to the drive, that nobody inherits a lock, how names are compared, and how
+long a lock is waited for. Each test has a home and a clone of its own. Where a system behaves differently, the same test checks
 what holds there.
 """
 
-from tests._paths import REPO_ROOT
+from tests.unit.ops._gitenv_support import SCRIPTS, GitTestCase
 
-import base64
-import http.server
 import json
 import os
 import signal
 import subprocess
 import sys
-import tempfile
-import threading
 import time
 import unittest
 from unittest import mock
-
-SCRIPTS = os.path.join(REPO_ROOT, "scripts")
-if SCRIPTS not in sys.path:
-    sys.path.insert(0, SCRIPTS)
 
 import agentware_lib.ops.gitenv as gitenv  # noqa: E402
 
 WINDOWS = os.name == "nt"
 LINUX = sys.platform.startswith("linux")
-#: What the test itself needs to start a program.
-KEPT = ("PATH", "SYSTEMROOT", "COMSPEC", "PATHEXT", "TEMP", "TMP", "TMPDIR")
 
 #: The person signs each commit with a key that is not there.
 SIGNING = "[commit]\n\tgpgSign = true\n[user]\n\tsigningKey = 0000\n"
@@ -59,57 +48,7 @@ def alive(pid):
     return True
 
 
-class GitCase(unittest.TestCase):
-    """An empty home, and a clone in which nothing is saved yet."""
-
-    def setUp(self):
-        tmp = tempfile.TemporaryDirectory(prefix="aw-gitenv-",
-                                          ignore_cleanup_errors=True)
-        self.addCleanup(tmp.cleanup)
-        self.tmp = os.path.realpath(tmp.name)
-        self.home = self.folder("home")
-        env = {k: v for k, v in os.environ.items() if k.upper() in KEPT}
-        patch = mock.patch.dict(os.environ, dict(
-            env, HOME=self.home, USERPROFILE=self.home, USER="ana"), clear=True)
-        patch.start()
-        self.addCleanup(patch.stop)
-        self.person("[user]\n\tname = ana\n\temail = ana@example.invalid\n")
-        self.repo = self.folder("clone")
-        gitenv.git(self.repo, "init", "-q", "-b", "main")
-        self.clone = gitenv.Clone(self.repo)
-
-    def folder(self, *names):
-        path = os.path.join(self.tmp, *names)
-        os.makedirs(path)
-        return path
-
-    def write(self, path, text, mode=0o644):
-        with open(path, "w", encoding="utf-8", newline="\n") as f:
-            f.write(text)
-        os.chmod(path, mode)
-        return path
-
-    def person(self, more):
-        """Settings of the person for all clones; each call adds some."""
-        with open(os.path.join(self.home, ".gitconfig"), "a", encoding="utf-8") as f:
-            f.write(more)
-
-    def hook(self, folder, name, text):
-        os.makedirs(folder, exist_ok=True)
-        return self.write(os.path.join(folder, name), "#!/bin/sh\n" + text, 0o755)
-
-    def slashes(self, path):
-        return path.replace(os.sep, "/")
-
-    def commit(self, text="x", options=None):
-        self.write(os.path.join(self.repo, "note.md"), text)
-        gitenv.git(self.repo, "add", "note.md")
-        return gitenv.git(self.repo, *(self.clone.for_my_text() if options is None
-                                       else options),
-                          "commit", "-q", "-m", "a note", ok=False)
-
-
-class EnvironmentTest(GitCase):
+class EnvironmentTest(GitTestCase):
 
     def test_only_listed_variables_reach_git(self):
         project = {"XDG_CONFIG_HOME": "/project", "GIT_DIR": "/project/.git",
@@ -161,7 +100,7 @@ class EnvironmentTest(GitCase):
                          os.path.join(planted, name))
 
 
-class AnswerTest(GitCase):
+class AnswerTest(GitTestCase):
 
     def test_a_failure_has_gits_own_reason(self):
         with self.assertRaises(gitenv.GitError) as caught:
@@ -238,7 +177,7 @@ class AnswerTest(GitCase):
         os.kill(left, signal.SIGTERM if WINDOWS else signal.SIGKILL)
 
 
-class LockTest(GitCase):
+class LockTest(GitTestCase):
 
     #: Holds a lock that children WOULD inherit, saves, and says so.
     SAVER = (
@@ -278,7 +217,53 @@ class LockTest(GitCase):
                         else fcntl.LOCK_EX | fcntl.LOCK_NB)
 
 
-class ForcedToDiskTest(GitCase):
+class OneSaveAtATimeTest(GitTestCase):
+
+    def test_a_held_lock_names_its_holder(self):
+        path = self.clone.save_lock
+        with gitenv.Lock(path, 1):
+            with self.assertRaisesRegex(gitenv.Busy, "process %d, since" % os.getpid()):
+                with gitenv.Lock(path, 0):
+                    self.fail("two saves at once")
+        with gitenv.Lock(path, 0):
+            pass
+
+    def test_it_is_free_after_an_error(self):
+        with self.assertRaises(ValueError), gitenv.Lock(self.clone.save_lock, 0):
+            raise ValueError()
+        with gitenv.Lock(self.clone.save_lock, 0):
+            pass
+
+
+class NamesOfFilesTest(GitTestCase):
+
+    def setUp(self):
+        super().setUp()
+        os.makedirs(os.path.join(self.repo, "teams", "ops", "work"))
+        self.clone = gitenv.Clone(self.repo)
+
+    def test_to_whom_a_file_belongs(self):
+        for path, team, inner in (("teams/ops/work/a.md", "ops", "work/a.md"),
+                                  ("shared/a.md", None, "a.md"),
+                                  ("README.md", None, None), ("teams/x.md", None, None)):
+            self.assertEqual((self.clone.team_of(path), self.clone.inner(path)),
+                             (team, inner), path)
+        flat = gitenv.Clone(self.folder("clone", "teams", "ops", "flat"))
+        self.assertEqual(flat.inner("teams/ops/flat/a/b.md"), "a/b.md")
+        self.assertIsNone(flat.inner("teams/ops/other.md"))
+
+    def test_gits_spelling_only_where_both_are_one_file(self):
+        have = ["teams/ops/Plan.md", "teams/ops/caf\u00e9.md"]
+        self.assertEqual(self.clone.spelled(have, have), have)
+        # Neither lies here: deleted under one name, so also under the other.
+        self.assertEqual(self.clone.spelled(["teams/ops/plan.md"], have), have[:1])
+        self.write(os.path.join(self.repo, "teams", "ops", "plan.md"), "x")
+        one = os.path.exists(os.path.join(self.repo, "teams", "ops", "PLAN.md"))
+        self.assertEqual(self.clone.spelled(["teams/ops/plan.md", "teams/ops/new.md"], have),
+                         [have[0] if one else "teams/ops/plan.md", "teams/ops/new.md"])
+
+
+class ForcedToDiskTest(GitTestCase):
 
     def test_save_is_forced_to_disk(self):
         """git's own report: real flushes, and none without our settings."""
@@ -300,7 +285,7 @@ class ForcedToDiskTest(GitCase):
         self.assertGreaterEqual(flushes(), 3, "folder, commit and branch")
 
 
-class WhoseHooksTest(GitCase):
+class WhoseHooksTest(GitTestCase):
 
     NO = "echo 'no: %s' >&2\nexit 1\n"
 
@@ -355,7 +340,7 @@ class WhoseHooksTest(GitCase):
         self.assertIsNone(gitenv.Clone(other).own_setting("core.hooksPath"))
 
 
-class PlacesTest(GitCase):
+class PlacesTest(GitTestCase):
 
     def same(self, a, b):
         self.assertEqual(os.path.normcase(os.path.realpath(a)),
@@ -410,7 +395,7 @@ class PlacesTest(GitCase):
         self.assertIn("line break", gitenv.Clone(folder).broken)
 
 
-class TooOldTest(GitCase):
+class TooOldTest(GitTestCase):
 
     def said(self, version):
         """too_old() for a person whose git says that it is this version."""
@@ -439,112 +424,6 @@ class TooOldTest(GitCase):
                         "2.43.0.windows.1"):
             self.assertIsNone(self.said(version), version)
         self.assertIsNone(gitenv.too_old(), "the one that runs these tests")
-
-
-class Server(http.server.SimpleHTTPRequestHandler):
-    """A repository behind a password, read as plain files."""
-
-    WANTED = "Basic " + base64.b64encode(b"ana:let-me-in").decode()
-
-    def do_GET(self):
-        if self.headers.get("Authorization") == self.WANTED:
-            super().do_GET()
-            return
-        self.send_response(401)
-        self.send_header("WWW-Authenticate", 'Basic realm="notes"')
-        self.send_header("Content-Length", "0")
-        self.end_headers()
-
-    def log_message(self, *args):
-        pass
-
-
-class CanReachTest(GitCase):
-
-    def setUp(self):
-        super().setUp()
-        self.assertEqual(self.commit().returncode, 0)
-        gitenv.git(self.repo, "update-server-info")
-        root = os.path.join(self.repo, ".git")
-        server = http.server.ThreadingHTTPServer(
-            ("127.0.0.1", 0), lambda *a: Server(*a, directory=root))
-        threading.Thread(target=server.serve_forever, daemon=True).start()
-        self.addCleanup(server.server_close)
-        self.addCleanup(server.shutdown)
-        self.address = "http://127.0.0.1:%d/" % server.server_port
-        # An empty name takes out the store of the system (keychain, Windows),
-        # which would ask on the screen and keep the login of this test.
-        self.person("[credential]\n\thelper =\n")
-
-    def helper(self, condition):
-        """The person's password store; it answers only if `condition` holds."""
-        self.person("[credential]\n\thelper = \"!f() { %s && echo username=ana && "
-                    "echo password=let-me-in; }; f\"\n" % condition)
-
-    def test_a_login_from_the_password_store(self):
-        """Linux: the desktop's store is found by a variable that is handed on."""
-        self.helper("test \\\"$DBUS_SESSION_BUS_ADDRESS\\\" = unix:x")
-        with mock.patch.dict(os.environ, {"DBUS_SESSION_BUS_ADDRESS": "unix:x"}):
-            found = gitenv.can_reach(self.address)
-        if LINUX:
-            self.assertEqual(found, (True, None, True, []))
-        else:
-            self.assertEqual((found.ok, found.names), (False, ["DBUS_SESSION_BUS_ADDRESS"]))
-
-    def test_a_login_that_needs_an_unknown_variable_names_it(self):
-        self.helper("test \\\"$STORE_KEY$STORE_PLACE\\\" = secret-1secret-2")
-        many = {"UNUSED_%02d" % n: "x" for n in range(20)}
-        with mock.patch.dict(os.environ, dict(many, STORE_KEY="secret-1",
-                                              STORE_PLACE="secret-2")):
-            found = gitenv.can_reach(self.address)
-        self.assertEqual((found.ok, found.works_in_terminal, found.names),
-                         (False, True, ["STORE_KEY", "STORE_PLACE"]))
-        self.assertNotIn("secret", repr(found))
-
-    def test_a_login_that_the_store_keeps_works_from_then_on(self):
-        """The try with the person's environment has filled the store."""
-        kept = self.slashes(os.path.join(self.tmp, "kept"))
-        self.person("[credential]\n\thelper = \"!f() { case $1 in store) : > '%s' ;; "
-                    "get) { test -e '%s' || test -n \\\"$STORE_KEY\\\"; } && "
-                    "echo username=ana && echo password=let-me-in ;; esac; }; f\"\n"
-                    % (kept, kept))
-        with mock.patch.dict(os.environ, {"STORE_KEY": "x"}):
-            self.assertEqual(gitenv.can_reach(self.address), (True, None, True, []))
-        self.assertTrue(os.path.exists(kept))
-
-    def test_a_store_is_told_not_to_ask_the_person(self):
-        """Else the one of Git for Windows opens a window, and the save waits."""
-        self.helper("test \\\"$(git config --type=bool credential.interactive)\\\" = false")
-        self.assertEqual(gitenv.can_reach(self.address), (True, None, True, []))
-
-    def test_a_login_that_works_nowhere(self):
-        found = gitenv.can_reach(self.address)
-        self.assertEqual((found.ok, found.works_in_terminal, found.names),
-                         (False, False, []))
-        # The second is what a git says that knows credential.interactive.
-        self.assertRegex(found.reason, "could not read Username|"
-                                       "unable to get password from user")
-
-    def test_no_time_left_to_find_the_variable(self):
-        self.helper("test -n \\\"$STORE_KEY\\\"")
-        with mock.patch.dict(os.environ, {"STORE_KEY": "x"}):
-            calls = []
-
-            def late(works, some):
-                calls.append(some)
-                raise gitenv._TooLate()
-
-            with mock.patch.object(gitenv, "_needed", late):
-                found = gitenv.can_reach(self.address)
-        self.assertEqual((found.ok, found.works_in_terminal, found.names),
-                         (False, True, []))
-        self.assertIn("STORE_KEY", calls[0])
-
-    def test_an_address_is_never_an_option(self):
-        ran = os.path.join(self.tmp, "ran")
-        found = gitenv.can_reach("--upload-pack=touch %s" % self.slashes(ran))
-        self.assertFalse(found.ok)
-        self.assertFalse(os.path.exists(ran))
 
 
 if __name__ == "__main__":

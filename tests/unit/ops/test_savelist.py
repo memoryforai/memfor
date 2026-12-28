@@ -1,0 +1,104 @@
+"""Owning unit file for `agentware_lib.ops.savelist` (R-MOD-06).
+
+The outcome of a whole save stands in `test_saver.py`; here is what the list itself
+answers.
+"""
+
+import os
+import unittest
+
+from tests.unit.ops._gitenv_support import gitenv
+from tests.unit.ops._saver_support import BAD_NAME, LIST, SaverTestCase
+
+import agentware_lib.ops.savelist as savelist  # noqa: E402
+
+OPS = "teams/ops/"
+
+
+class ListedTest(SaverTestCase):
+
+    def listed(self, area=OPS):
+        known = gitenv.names(self.repo, "ls-files", "-z", "--", *self.clone.mem)
+        return savelist.listed(self.clone, area, known)
+
+    def test_changed_new_and_deleted(self):
+        self.put(OPS + "list.md", "x\n")
+        self.note("ops", "new/deep.md")
+        self.note("ui", "his.md")
+        os.unlink(self.path(OPS + ".team-id"))
+        go, no = self.listed()
+        self.assertEqual((sorted(go), no),
+                         ([OPS + ".team-id", OPS + "list.md", OPS + "new/deep.md"], []))
+        self.assertEqual(savelist.missing(self.clone, go), [OPS + ".team-id"])
+
+    def test_side_files_and_local_files_are_not_even_named(self):
+        for name in (".tmp-0a1b2c3d", "index.json", ".index.lock", "work/p/.loop/state"):
+            self.note("ops", name)
+        self.assertEqual(self.listed(), ([], []))
+
+    def test_what_is_taken_out_at_this_moment(self):
+        """`git rm --cached` was typed, the line in .gitignore not yet."""
+        self.git("rm", "-q", "--cached", OPS + "list.md")
+        go, _no = self.listed()
+        self.assertEqual(go, [OPS + "list.md"], "it is a new file for git now")
+        self.put(".gitignore", "list.md\n")
+        self.assertEqual(self.listed(), ([], []))
+
+    def test_an_old_file_with_a_bad_name_goes_on(self):
+        self.note("ops", BAD_NAME)
+        self.assertEqual([f for f, _ in self.listed()[1]], [OPS + BAD_NAME])
+        self.git("add", "-f", OPS + BAD_NAME)
+        self.git("commit", "-q", "-m", "by an older engine")
+        self.note("ops", BAD_NAME, "more\n")
+        self.assertEqual(self.listed(), ([OPS + BAD_NAME], []))
+
+    def test_a_sink_has_no_limit(self):
+        sink = self.note("ops", "fleet/ana.jsonl", "x" * 300000)
+        self.assertEqual(self.listed(), ([sink], []))
+
+    def test_a_folder_that_has_taken_the_name_of_a_note(self):
+        os.unlink(self.path(OPS + "list.md"))
+        inside = self.note("ops", "list.md/inside.md")
+        go, no = self.listed()
+        self.assertEqual((go, no), ([inside],
+                                    [(OPS + "list.md", "a folder has taken its name")]))
+
+
+class HeldTest(SaverTestCase):
+
+    def test_only_the_file_that_has_the_text_holds_the_deletion(self):
+        gone = [OPS + "list.md", "teams/ui/list.md"]
+        self.note("ops", "a.pdf", LIST.replace(b"\n", b"\r\n") + b"more\r\n")
+        self.note("ops", "b.pdf", "something else\n")
+        no = [(OPS + "b.pdf", "x"), (OPS + "a.pdf", "x")]
+        self.assertEqual(savelist.only_renamed(self.clone, gone, no),
+                         dict.fromkeys(gone, OPS + "a.pdf"))
+        self.assertEqual(savelist.only_renamed(self.clone, gone, []), {})
+
+    def test_a_note_inside_a_git_folder_of_its_own(self):
+        gitenv.git(self.tmp, "init", "-q", self.path(OPS + "tool"))
+        self.note("ops", "tool/deep/list.md", LIST)
+        self.assertEqual(
+            savelist.only_renamed(self.clone, [OPS + "list.md"], [(OPS + "tool/", "x")]),
+            {OPS + "list.md": OPS + "tool/"})
+
+    def test_a_bad_name_holds_the_deletions_of_its_team(self):
+        new = OPS + BAD_NAME
+        gone = [OPS + "list.md", "teams/ui/list.md"]
+        self.assertEqual(savelist.named_badly(self.clone, gone, [(new, "x")], []),
+                         {OPS + "list.md": new})
+        self.assertEqual(savelist.named_badly(self.clone, gone, [(new, "x")], [new]), {})
+
+    def test_a_waiting_list_that_cannot_be_read_is_empty(self):
+        os.makedirs(os.path.dirname(self.clone.missing), exist_ok=True)
+        for text in ("{", "[1, 2]", '{"a": 1}'):
+            self.write(self.clone.missing, text)
+            os.unlink(self.path(OPS + "list.md"))
+            hold = savelist.emptied(self.clone, "ops", OPS, [OPS + "list.md"],
+                                    [OPS + "list.md"], {}, True)
+            self.assertEqual(hold, set(), "one deleted note is an ordinary deletion")
+            self.note("ops", "list.md", LIST)
+
+
+if __name__ == "__main__":
+    unittest.main()

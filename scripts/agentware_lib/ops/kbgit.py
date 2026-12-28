@@ -18,8 +18,9 @@ cmd_kb_git_merge_continue) -- those stay RESIDENT in scripts/agentware until
 rebuild_kb / build_index_from_frontmatter leave the monolith (they forward-reference
 those resident index functions; NO-FORWARD-REFERENCE).
 
-Layer deps: ops.kbgit -> core only (core.config for the knowledge-dir resolver;
-core.gitio._git). Nothing above ops imports it; ops.staging imports it (same-layer ops).
+Layer deps: ops.kbgit -> core (core.config for the knowledge-dir resolver;
+core.gitio._git; core.say) and, function-local, ops.saver + ops.staging for the line of
+`kb-git status` about what waits. ops.staging imports it (same-layer ops).
 
 Determinism: read-only git introspection (INV-2). No new dependency (shells `git` only);
 never raises on a non-repo target.
@@ -37,7 +38,9 @@ import subprocess  # noqa: F401 — resolves the by-name-imported gitio._git's L
 import sys
 
 import agentware_lib.core.config as config
+import agentware_lib.core.say as say
 from agentware_lib.core.gitio import _git, git_status_lines
+from agentware_lib.core.kblayout import KB_INDEX_LOCK_REL
 
 
 def git_is_work_tree(target):
@@ -101,7 +104,29 @@ def cmd_kb_git_status(args):
         print("is_work_tree: %s" % ("yes" if st["is_work_tree"] else "no"))
         print("has_upstream: %s" % ("yes" if st["has_upstream"] else "no"))
         print("is_clean:     %s" % ("yes" if st["is_clean"] else "no"))
+        _say_what_waits(target)
     return 0
+
+
+def _say_what_waits(target):
+    """One line to the error output if something written cannot go into git now."""
+    # Function-local: the saver stands on kbstage, and that on this module.
+    import agentware_lib.ops.saver as saver
+    import agentware_lib.ops.staging as staging
+    folder, team, area = staging._memory_of(target)
+    waits = saver.waiting(folder, team, area)
+    if waits is None:
+        return
+    refusal, files = waits
+    situation, parts = refusal.situation, dict(refusal.parts)
+    if files and situation == "not in git":
+        situation, parts["n"] = "files not in git", len(files)
+    elif files:
+        parts["file"] = files
+    said = [say.saved(situation, **parts)]
+    if situation.startswith("other branch"):
+        said.append(say.saved("other branch, wrong one", **parts))
+    sys.stderr.write("\n".join(said) + "\n")
 
 
 def git_toplevel(target):
@@ -116,19 +141,22 @@ def git_toplevel(target):
 def git_changed_paths(target):
     """Repo-relative paths with pending changes (staged, unstaged, untracked).
 
-    Parses `status --porcelain` (machine-stable). Rename entries (`old -> new`)
-    contribute the NEW path. Returns a de-duplicated, sorted list.
+    Reads `git status -z`, where every name stands as it is on the disk: a space, a
+    quote or an accent changes nothing. Files in a new folder are named one by one.
+    A rename contributes the NEW path. Returns a de-duplicated, sorted list.
     """
-    paths = set()
-    for line in git_status_lines(target) or []:
-        if len(line) < 4:
+    cp = _git(target, "status", "--porcelain", "-z", "--untracked-files=all")
+    if cp.returncode != 0:
+        return []
+    paths, rows = set(), iter(cp.stdout.split("\0"))
+    for row in rows:
+        if len(row) < 4:
             continue
-        p = line[3:]
-        if " -> " in p:  # rename / copy: take the destination
-            p = p.split(" -> ", 1)[1]
-        p = p.strip().strip('"')
-        if p:
-            paths.add(p)
+        # The lock file of a memory is no change, see gitio.git_status_lines.
+        if row[:2] != "??" or os.path.basename(row[3:]) != KB_INDEX_LOCK_REL:
+            paths.add(row[3:])
+        if "R" in row[:2] or "C" in row[:2]:
+            next(rows, None)  # the old name stands behind the new one
     return sorted(paths)
 
 

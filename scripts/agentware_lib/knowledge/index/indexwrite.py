@@ -12,7 +12,7 @@ agentware_lib.knowledge.index.indexvalidate; the entry-file scan/inference + the
 KB-rebuild orchestrators (rebuild_kb is the SOLE preserve_fingerprint=True
 caller) -> agentware_lib.knowledge.index.indexrebuild; the cmd_index_* handlers
 -> agentware_lib.features.indexcmd.
-Layer deps: knowledge -> core (module-level core.dates and core.wholefile) + the SAME-PACKAGE sink
+Layer deps: knowledge -> core (module-level config, dates, frontmatter, wholefile) + the SAME-PACKAGE sink
 sibling agentware_lib.knowledge.index.indexread (via the `indexread` module
 alias, so a monkeypatch of the owner propagates), all DOWNWARD. NO upward and NO
 cyclic import (indexread does not import this module).
@@ -26,7 +26,9 @@ by the equivalence gate — so its body is moved here VERBATIM.
 import json
 import os
 
+import agentware_lib.core.config as config
 import agentware_lib.core.dates as dates
+import agentware_lib.core.frontmatter as frontmatter
 import agentware_lib.core.wholefile as wholefile
 import agentware_lib.knowledge.index.indexread as indexread
 
@@ -135,6 +137,14 @@ def _do_add(kdir, data, eid, title, category, path, tag_list, summary,
     # legacy entries stay byte-stable (absent == created via entry_last_verified).
     if last_verified is not None:
         entry["last_verified"] = last_verified
+    # As `index rebuild` writes them: a team's recall leaves out an entry without its
+    # team, so a note added after a rebuild was not found until the next one.
+    origin, team = config._entry_origin_team(
+        frontmatter.read_entry_frontmatter(os.path.join(kdir, path)), kdir)
+    if origin:
+        entry["origin"] = origin
+    if team:
+        entry["team"] = team
     insert_entry_sorted(entries, entry)
     add_tags_to_map(tags_map, eid, tag_list)
     return entry, None

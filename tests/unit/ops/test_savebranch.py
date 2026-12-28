@@ -1,0 +1,195 @@
+"""Owning unit file for `agentware_lib.ops.savebranch` (R-MOD-06).
+
+The branch of a memory is noted, or obvious, or a person is asked. Never guessed.
+"""
+
+import json
+import os
+import unittest
+
+from tests.unit.ops._gitenv_support import gitenv
+from tests.unit.ops._saver_support import SaverTestCase
+
+import agentware_lib.core.say as say  # noqa: E402
+import agentware_lib.ops.savebranch as savebranch  # noqa: E402
+
+MAIN = "refs/heads/main"
+
+
+class ObviousTest(SaverTestCase):
+
+    def obvious(self):
+        return savebranch.home(self.clone).get("branch")
+
+    def test_the_only_branch_that_follows_a_server(self):
+        self.git("branch", "draft")
+        self.assertEqual(savebranch.home(self.clone), dict(
+            branch=MAIN, remote="origin", goal=MAIN, place=self.slashes(self.hub)))
+        self.git("switch", "-q", "draft")
+        self.assertEqual(self.obvious(), MAIN, "whichever is open")
+        self.assertFalse(os.path.exists(self.clone.branch_note), "looking writes nothing")
+
+    def test_without_a_server_the_only_branch(self):
+        self.git("remote", "remove", "origin")
+        self.assertEqual((self.obvious(), savebranch.home(self.clone)["remote"]), (MAIN, ""))
+        self.git("branch", "draft")
+        self.assertIsNone(self.obvious())
+
+    def test_several_follow_one_server(self):
+        self.git("switch", "-q", "-c", "topic", "origin/main")
+        self.assertIsNone(self.obvious(), "git here does not know the main branch")
+        self.git("remote", "set-head", "origin", "main")
+        self.assertEqual(self.obvious(), MAIN, "of two, the one with its name")
+        self.git("branch", "-q", "-m", "main", "mine")
+        self.assertIsNone(self.obvious())
+
+    def test_a_branch_of_a_colleague_is_not_the_memorys_own(self):
+        self.git("push", "-q", "origin", "main:pr")
+        self.git("switch", "-q", "-c", "pr", "--track", "origin/main")
+        self.git("fetch", "-q")
+        self.git("branch", "-q", "-u", "origin/pr")
+        self.git("branch", "-q", "-D", "main")
+        self.git("remote", "set-head", "origin", "main")
+        self.assertIsNone(self.obvious())
+        with self.assertRaises(gitenv.NotYet) as caught:
+            savebranch.noted(self.clone)
+        self.assertIn("git branch --track main origin/main  then  git switch main",
+                      say.saved(caught.exception.situation, **caught.exception.parts))
+
+    def test_a_branch_with_other_work_is_not_taken(self):
+        self.put("src/app.py", "x\n")
+        self.by_hand()
+        self.assertIsNone(self.obvious())
+
+
+class NoteTest(SaverTestCase):
+
+    def noted(self):
+        return savebranch.noted(self.clone)
+
+    def test_the_first_save_notes_the_obvious_branch(self):
+        note = self.noted()
+        self.assertEqual((note["branch"], note["state"]),
+                         (MAIN, self.git("rev-parse", "HEAD")))
+        with open(self.clone.branch_note) as f:
+            self.assertEqual(json.load(f), note)
+        self.git("switch", "-q", "-c", "topic", "origin/main")
+        self.assertEqual(self.noted(), note, "it stays, whatever is open")
+
+    def test_the_address_is_noted_without_a_password(self):
+        self.git("remote", "set-url", "origin", "https://ana:word@example.invalid/n.git")
+        self.assertEqual(self.noted()["place"], "https://example.invalid/n.git")
+        with open(self.clone.branch_note) as f:
+            self.assertNotIn("word", f.read())
+
+    def test_a_note_that_is_half_counts_as_none(self):
+        self.noted()
+        for text in ("", "{", "[]", '{"branch": "refs/heads/main"}'):
+            self.write(self.clone.branch_note, text)
+            self.assertEqual(savebranch.written(self.clone), {}, text)
+        self.assertEqual(self.noted()["branch"], MAIN)
+
+    def test_the_noted_branch_has_a_new_name(self):
+        """Only a branch that goes to the same place is it, and its state stays."""
+        state = self.noted()["state"]
+        self.git("branch", "-q", "-m", "main", "trunk")
+        self.git("branch", "draft")
+        note = self.noted()
+        self.assertEqual((note["branch"], note["goal"], note["state"]),
+                         ("refs/heads/trunk", MAIN, state))
+        self.git("branch", "-q", "--unset-upstream", "trunk")
+        self.git("branch", "-q", "-m", "trunk", "other")
+        with self.assertRaises(gitenv.NotYet) as caught:
+            self.noted()
+        self.assertIn("git branch --track trunk origin/main  then  git switch trunk",
+                      say.saved(caught.exception.situation, **caught.exception.parts))
+        self.git("remote", "remove", "origin")
+        with self.assertRaises(gitenv.NotYet) as caught:
+            self.noted()
+        self.assertIn("branch trunk is no longer here. Say it once",
+                      say.saved(caught.exception.situation, **caught.exception.parts))
+
+    def test_another_branch_and_another_place(self):
+        first = self.noted()
+        self.git("push", "-q", "-u", "origin", "main:trunk")
+        now = savebranch.now(self.clone, MAIN, savebranch.follows(self.clone)[MAIN])
+        note = savebranch.begin(self.clone, now)
+        self.assertEqual((note["goal"], note["state"], note["look"]), (
+            "refs/heads/trunk", first["state"], "refs/remotes/origin/main"))
+        self.git("branch", "side")
+        note = savebranch.begin(self.clone, dict(first, branch="refs/heads/side"))
+        self.assertEqual(note["had"], {MAIN: first["state"]})
+
+    def test_a_clone_in_which_nothing_was_yet(self):
+        new = self.folder("new")
+        gitenv.git(new, "init", "-q", "-b", "main")
+        os.makedirs(os.path.join(new, "teams", "ops"))
+        clone = gitenv.Clone(new)
+        self.assertTrue(savebranch.noted(clone)["empty"])
+        self.assertNotIn("empty", savebranch.keep(clone, savebranch.written(clone),
+                                                  state="abc"))
+
+
+class PlaceTest(SaverTestCase):
+
+    def test_the_ways_of_writing_one_place(self):
+        spot = savebranch.spot
+        one = {spot(a) for a in ("git@host:a/b.git", "ssh://git@host/a/b",
+                                 "https://host/a/b/", "https://host/a/b.git")}
+        self.assertEqual(one, {"host/a/b"})
+        self.assertNotEqual(spot("https://host/a/c"), "host/a/b")
+        self.assertNotEqual(spot("https://other/a/b"), "host/a/b")
+
+    def test_a_remote_with_a_new_name_is_the_old_place(self):
+        savebranch.noted(self.clone)
+        self.git("remote", "rename", "origin", "server")
+        self.assertEqual(savebranch.home(self.clone)["remote"], "server")
+        self.git("remote", "add", "origin", "https://example.invalid/fork.git")
+        self.git("config", "branch.main.remote", "origin")
+        note = savebranch.home(self.clone)
+        self.assertEqual(note["place"], self.slashes(self.hub),
+                         "a fork does not take the place by its name")
+
+
+class LargerTest(SaverTestCase):
+
+    def test_what_counts_as_other_work(self):
+        self.assertIsNone(savebranch.beside(self.clone, "HEAD"))
+        for name in ("README.md", ".github/x.yml", "LICENSE", "logs/x", "index.json"):
+            self.put(name)
+        self.by_hand()
+        self.assertIsNone(savebranch.larger(self.clone))
+        self.put("tools/x.py")
+        self.by_hand()
+        self.assertEqual(savebranch.larger(self.clone), "tools")
+
+    def test_a_side_branch_with_other_work(self):
+        """A page for the web on a branch of its own makes no larger repository."""
+        for noted in (False, True):
+            if noted:
+                self.git("switch", "-q", "main")
+                savebranch.noted(self.clone)
+            self.git("switch", "-q", "-C", "pages")
+            self.put("site/index.html", "<p>\n")
+            self.by_hand("site")
+            self.assertIsNone(savebranch.larger(self.clone), noted)
+            self.assertEqual(savebranch.home(self.clone)["branch"], MAIN)
+
+    def test_in_a_subfolder(self):
+        big = self.folder("big")
+        gitenv.git(big, "init", "-q", "-b", "main")
+        os.makedirs(os.path.join(big, "docs", "memory", "teams", "ops"))
+        self.write(os.path.join(big, "docs", "memory", "teams", "ops", "a.md"), "x\n")
+        gitenv.git(big, "add", "-A")
+        gitenv.git(big, "commit", "-q", "-m", "x")
+        clone = gitenv.Clone(os.path.join(big, "docs", "memory"))
+        self.assertIsNone(savebranch.larger(clone))
+        self.write(os.path.join(big, "docs", "plan.txt"), "x\n")
+        gitenv.git(big, "add", "-A")
+        gitenv.git(big, "commit", "-q", "-m", "x")
+        self.assertEqual(savebranch.larger(clone), "docs/plan.txt")
+        self.assertEqual(savebranch.where(clone), self.slashes(big) + "/docs/memory")
+
+
+if __name__ == "__main__":
+    unittest.main()

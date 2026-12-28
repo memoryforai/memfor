@@ -40,6 +40,80 @@ SAVING_ROWS = (
      LOCAL, 22, "tests.unit.knowledge.test_indexlock",
      "go on without a lock where there is none: two saves at once lose one of the "
      "two notes, and both are told that it is saved"),
+    ("kb:a-local-file-never-goes-out", "kb_integrity",
+     "One place says what a file name means (`core.notenames`): files that "
+     "stay on this computer, names that another system cannot hold, two names "
+     "that are one file on a Mac or on Windows",
+     LOCAL, 22, "tests.unit.core.test_notenames",
+     "forget the names that Windows keeps for itself: one note called `aux.md` "
+     "and no colleague on Windows can fetch any more"),
+    ("kb:a-team-has-one-id-everywhere", "kb_integrity",
+     "The id of a team that was made before there were ids (`core.teamid`) is "
+     "the same on every computer, and a clone without its first commit is "
+     "refused with the command that completes it",
+     LOCAL, 22, "tests.unit.core.test_teamid",
+     "calculate it in a shallow clone too: that computer gets another id for "
+     "the same team"),
+    ("kb:a-save-takes-one-team-and-stops-for-no-file", "kb_integrity",
+     "`save()` (`ops.saver`) commits what one team has written, on the one "
+     "branch, beside whatever the person has staged; a file that a hook "
+     "refuses is left out and named, the others go",
+     LOCAL, 22, "tests.unit.ops.test_saver",
+     "do not look for the refused file: one text that a hook does not like "
+     "holds up all others"),
+    ("kb:a-note-never-vanishes-for-the-others", "kb_integrity",
+     "What a save takes along (`ops.savelist`): each left-out file has a "
+     "reason, and a deletion waits as long as the text of the note lies only "
+     "in a file that stays out",
+     LOCAL, 22, "tests.unit.ops.test_savelist",
+     "let the deletion go out at once: a note with a new name that is left out "
+     "is gone for all colleagues"),
+    ("kb:a-memory-has-one-branch", "kb_integrity",
+     "The branch of a memory (`ops.savebranch`) is noted with the address of "
+     "its server, or it is obvious, or a person says it once; it is never "
+     "guessed",
+     LOCAL, 22, "tests.unit.ops.test_savebranch",
+     "compare only the name of the branch on the server: a remote that leads "
+     "to another server then gets the notes"),
+    ("kb:the-word-for-the-branch-brings-nothing-back", "kb_integrity",
+     "The function behind `kb-git branch` (`ops.branchword`) prints a `git "
+     "merge` only if the new branch holds every state of a server that the old "
+     "one has had",
+     LOCAL, 22, "tests.unit.ops.test_branchword",
+     "print it always: the typed line brings back a password that a colleague "
+     "has taken out"),
+    ("kb:open-work-of-a-person-is-never-ended", "kb_integrity",
+     "What a person has open in git (`ops.saverundo`) is seen, named and left "
+     "alone; the lock file of a dead git goes, that of a living one is waited "
+     "for",
+     LOCAL, 22, "tests.unit.ops.test_saverundo",
+     "take a living git for a dead one: its lock file is deleted while it "
+     "writes"),
+    ("kb:what-git-may-throw-away-has-a-second-place", "kb_integrity",
+     "While something is open in git, `ops.savecopy` hands what is written to "
+     "the shelf, because `git rebase --abort` puts the folder back to an older "
+     "state",
+     LOCAL, 22, "tests.unit.ops.test_savecopy",
+     "copy only what git would take: a note that has grown too large has no "
+     "second place when the person ends the open work"),
+    ("kb:a-commit-is-made-beside-the-folder", "kb_integrity",
+     "Texts and commits are read and made with an index of their own "
+     "(`ops.gitobjects`), with one git call for thousands of files",
+     LOCAL, 22, "tests.unit.ops.test_gitobjects",
+     "take git's empty answer for a folder as its text: a folder is no note"),
+    ("kb:a-login-that-needs-more-is-named", "kb_integrity",
+     "`can_reach` (`ops.gitlogin`) tries the login where memfor calls git and "
+     "names the variables that are missing, never a value",
+     LOCAL, 22, "tests.unit.ops.test_gitlogin",
+     "take the first answer: the person only reads that it does not work, and "
+     "never which variable is missing"),
+    ("kb:a-new-entry-knows-its-team", "kb_integrity",
+     "An entry that `learn` or `index add` makes in a team memory has its "
+     "`origin` and `team`, as after `index rebuild`, so the recall of that "
+     "team finds it at once",
+     LOCAL, 22, "tests.unit.features.test_indexcmd",
+     "leave the two keys out: after a rebuild the next note is not found until "
+     "the one after"),
 )
 
 SAVING_PROBES = {
@@ -67,5 +141,73 @@ SAVING_PROBES = {
         "find": "        raise filelock.NoLock(\"no locks\", folder, "
                 "reason=\"this Python has none\")",
         "replace": "        return None"
+    },
+    "kb:a-local-file-never-goes-out": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/core/notenames.py",
+        "find": "    if any(_NOT_ON_WINDOWS.search(p) for p in parts):",
+        "replace": "    if False:"
+    },
+    "kb:a-team-has-one-id-everywhere": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/core/teamid.py",
+        "find": "    if shallow:\n"
+                "        raise Shallow()\n",
+        "replace": ""
+    },
+    "kb:a-save-takes-one-team-and-stops-for-no-file": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/saver.py",
+        "find": "            todo += [part[:middle], part[middle:]]",
+        "replace": "            no += [(name, bad) for name in part]"
+    },
+    "kb:a-note-never-vanishes-for-the-others": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/savelist.py",
+        "find": "                out.setdefault(note, path)",
+        "replace": "                pass"
+    },
+    "kb:a-memory-has-one-branch": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/savebranch.py",
+        "find": "    return bool(goes) and goes[1] == noted_[\"goal\"] and (\n"
+                "        spot(lead(clone, goes[0])) == spot(noted_[\"place\"]))",
+        "replace": "    return bool(goes) and goes[1] == noted_[\"goal\"]"
+    },
+    "kb:the-word-for-the-branch-brings-nothing-back": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/branchword.py",
+        "find": "    if not holds_all(clone, old, branch):\n",
+        "replace": "    if False:\n"
+    },
+    "kb:open-work-of-a-person-is-never-ended": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/saverundo.py",
+        "find": "        if time.monotonic() - start > LEFT_OVER and not living(clone):",
+        "replace": "        if time.monotonic() - start > LEFT_OVER:"
+    },
+    "kb:what-git-may-throw-away-has-a-second-place": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/savecopy.py",
+        "find": "        if not why or path in know and why != \"behind a link\":",
+        "replace": "        if not why:"
+    },
+    "kb:a-commit-is-made-beside-the-folder": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/gitobjects.py",
+        "find": "        out.append(said[at:at + size] if head[-2] == b\"blob\" else None)",
+        "replace": "        out.append(said[at:at + size])"
+    },
+    "kb:a-login-that-needs-more-is-named": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/gitlogin.py",
+        "find": "        return Reach(False, gitenv.why(first), True, _needed(works, sorted(more)))",
+        "replace": "        return Reach(False, gitenv.why(first), True, [])"
+    },
+    "kb:a-new-entry-knows-its-team": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/knowledge/index/indexwrite.py",
+        "find": "        entry[\"team\"] = team\n",
+        "replace": "        pass\n"
     },
 }

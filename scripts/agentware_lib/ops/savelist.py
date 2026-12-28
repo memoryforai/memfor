@@ -1,0 +1,295 @@
+"""agentware_lib.ops.savelist — which files a save takes along (layer: ops).
+
+Owns: listed(), the files of one team that may go into git and those that are left
+out, each with its reason; which deletions wait: only_renamed(), named_badly(),
+emptied(), lost_id(); hidden(), what git ignores and holds the text of a missing note.
+Does NOT own: types, sizes and sinks (agentware_lib.ops.kbstage, asked here); names
+(agentware_lib.core.notenames); the commit (agentware_lib.ops.saver). It only looks,
+and writes nothing but the list of the deletions that wait.
+Layer deps: ops -> core (notenames, teamid, wholefile) and ops (gitenv, gitobjects,
+kbstage).
+Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
+
+One file never stops the others: what cannot go is left out and named. And a note
+never vanishes for the others because its new name or its new place stays out: as
+long as the text has no other place in git, the deletion of the old name waits.
+"""
+
+import json
+import os
+
+import agentware_lib.core.notenames as notenames
+import agentware_lib.core.teamid as teamid
+import agentware_lib.core.wholefile as wholefile
+import agentware_lib.ops.gitenv as gitenv
+import agentware_lib.ops.gitobjects as gitobjects
+import agentware_lib.ops.kbstage as kbstage
+
+LITERAL = "--literal-pathspecs"  # a name with a star is a name, no pattern
+IGNORED = "git ignores it"
+#: Above this a left-out file is read only if its size is that of a missing note.
+_READ_AT_MOST = 1 << 22
+
+
+# --- one file ----------------------------------------------------------------
+def read(path):
+    """The bytes of a file, where a link leads, None if nothing is there."""
+    if os.path.islink(path):
+        return os.fsencode(os.readlink(path))
+    try:
+        with open(path, "rb") as f:
+            return f.read()
+    except (FileNotFoundError, NotADirectoryError, IsADirectoryError):
+        return None
+
+
+def _link(clone, path):
+    """Is it a link, or does it lie behind one, inside the memory?"""
+    here, end = clone.on_disk(path), len(clone.top) + len(clone.pre)
+    up = here
+    while len(up) > end:
+        if os.path.islink(up):
+            return "a link" if up == here else "behind a link"
+        up = os.path.dirname(up)
+    return None
+
+
+def _size(path):
+    """(its size or None if it is gone, why it cannot be read or None)."""
+    try:
+        with open(path, "rb"):
+            return os.path.getsize(path), None
+    except FileNotFoundError:
+        return None, None
+    except OSError as exc:
+        return None, "it cannot be read: %s" % (exc.strerror or exc)
+
+
+def left_out(clone, path):
+    """Why this file cannot go into git, or None. A deletion always can."""
+    if path.endswith("/"):
+        return "a git folder of its own"
+    link, here = _link(clone, path), clone.on_disk(path)
+    if link or not os.path.lexists(here):
+        return link
+    if os.path.isdir(here):
+        return "a folder has taken its name"
+    inner = clone.inner(path)
+    if inner is None:
+        return None
+    base = inner.rsplit("/", 1)[-1]
+    sink = kbstage._is_committed_sink(inner, base)
+    ending = os.path.splitext(base)[1].lower()
+    if ending in kbstage._KB_STAGE_REJECT_EXTS and not sink:
+        return "type %s" % ending
+    size, unreadable = _size(here)
+    if size is not None and size > kbstage.KB_BLOB_MAX_BYTES and not sink:
+        return "larger than %d KiB" % (kbstage.KB_BLOB_MAX_BYTES >> 10)
+    return unreadable
+
+
+def twins(clone, known):
+    """{name: the other one}: two names in git that are one file on this system.
+
+    Either would be saved with the text of the other.
+    """
+    first, out = {}, {}
+    for path in known:
+        other = first.setdefault(notenames.same_name(path), path)
+        a, b = clone.on_disk(path), clone.on_disk(other)
+        if (other != path and os.path.exists(a) and os.path.exists(b)
+                and os.path.samefile(a, b)):
+            out[path], out[other] = other, path
+    return out
+
+
+# --- all of them -------------------------------------------------------------
+def _pending(clone, area):
+    """What git status names below `area`, but not what is staged as deleted and
+    still lies there: somebody takes it out of git at this moment.
+    """
+    rows = gitenv.names(clone.top, LITERAL, "status", "--porcelain", "-z",
+                        "--no-renames", "--untracked-files=all", "--", area or ".")
+    return [row[3:] for row in rows
+            if row[:2] != "D " or not os.path.lexists(clone.on_disk(row[3:]))]
+
+
+def _may_go(clone, path):
+    """Neither a local file nor half of a write, and it belongs to the memory."""
+    inner = clone.inner(path)
+    return bool(inner) and not notenames.local(inner) and not wholefile.is_side_file(path)
+
+
+def listed(clone, area, known):
+    """(files for the commit, [(file that is left out, why)]).
+
+    `area`: the folder that is saved, that of a team or a part of it. `known`: all
+    that git has of the memory.
+    """
+    found = _pending(clone, area)
+    files = [f for f, spelled in zip(found, clone.spelled(found, known))
+             if f == spelled and _may_go(clone, f)]
+    double = twins(clone, known) if files else {}
+    have, go, no = set(known), [], []
+    for path in files:
+        why = left_out(clone, path)
+        if path in double:
+            why = ("git has a second name for it, %s, that differs only in upper and "
+                   "lower case" % double[path])
+        elif not why and path not in have and os.path.lexists(clone.on_disk(path)):
+            why = notenames.bad_name(clone.inner(path))
+        if why:
+            no.append((path, why))
+        else:
+            go.append(path)
+    return go, no
+
+
+def missing(clone, files):
+    """Those of them that are deleted here."""
+    return [f for f in files if not os.path.lexists(clone.on_disk(f))]
+
+
+# --- deletions that wait -----------------------------------------------------
+def _candidates(clone, path, names):
+    """The files that `path` stands for: itself, or those in a left-out folder that
+    are called like a missing note. A git folder of its own can be large.
+    """
+    here = clone.on_disk(path).rstrip("/")
+    if not os.path.isdir(here):
+        return [here]
+    out = []
+    for folder, folders, files in os.walk(here):
+        folders[:] = [d for d in folders if d != ".git"]
+        out += [os.path.join(folder, f) for f in files if f in names]
+    return out
+
+
+def _holds(path, notes, sizes):
+    """The names of the notes whose text lies in this file."""
+    try:
+        size = os.path.getsize(path)
+        text = b""
+        if size in sizes or size < _READ_AT_MOST:
+            with open(path, "rb") as f:
+                text = f.read()
+    except OSError:  # it cannot be read: then its size decides
+        size = os.path.getsize(path) if os.path.exists(path) else None
+        return [f for f, note in notes.items() if len(note) == size]
+    return [f for f, note in notes.items() if gitobjects.carries(text, note)]
+
+
+def only_renamed(clone, gone, no):
+    """{note that is missing here: the left-out file that holds its text}.
+
+    It has only got another name or another place. If its deletion went out, the
+    note would vanish for the others.
+    """
+    if not gone or not no:
+        return {}
+    notes = {f: t for f, t in gitobjects.texts(clone.top, "HEAD", gone).items()
+             if t and t.strip()}
+    sizes = {len(t) for t in notes.values()}
+    names = {f.rsplit("/", 1)[-1] for f in notes}
+    out = {}
+    for path, _why in no if notes else ():
+        for candidate in _candidates(clone, path, names):
+            for note in _holds(candidate, notes, sizes):
+                out.setdefault(note, path)
+    return out
+
+
+def named_badly(clone, gone, no, known):
+    """{note that is missing here: a new file left out because of its name}.
+
+    It may be the same note under a corrected name and with other lines, and
+    nobody can tell. So no deletion of this team goes out before that is put right.
+    """
+    have, first = set(known), {}
+    for path, _why in no:
+        if path not in have and notenames.bad_name(clone.inner(path) or ""):
+            first.setdefault(clone.team_of(path), path)
+    return {f: first[clone.team_of(f)] for f in gone if clone.team_of(f) in first}
+
+
+def hidden(clone, area, gone):
+    """The files that hold the text of a missing note under a name git ignores.
+
+    They are named, no more: whoever gives a note such a name may mean it.
+    """
+    if not gone:
+        return []
+    ignored = [f for f in gitenv.names(
+        clone.top, LITERAL, "ls-files", "-z", "-o", "-i", "--exclude-standard", "--",
+        area or ".") if _may_go(clone, f)]
+    found = only_renamed(clone, gone, [(f, IGNORED) for f in ignored])
+    return sorted(set(found.values()))
+
+
+# --- a folder that was emptied ------------------------------------------------
+def lost_id(clone, team):
+    """git has the id of this team, and its folder has not: it was emptied, and
+    nobody can say which deletion is meant.
+    """
+    if not team or clone.flat:
+        return False
+    path = clone.folder(team) + teamid.FILE
+    return (not os.path.lexists(clone.on_disk(path)) and clone.head() is not None
+            and gitobjects.texts(clone.top, "HEAD", [path])[path] is not None)
+
+
+def _waiting_list(clone):
+    """The notes whose deletion waits. If the list cannot be read it is empty."""
+    try:
+        files = json.loads(read(clone.missing) or b"[]")
+    except ValueError:
+        return []
+    return [f for f in files if isinstance(f, str)] if isinstance(files, list) else []
+
+
+def _put_in_order(clone, go, old):
+    """Those of the missing notes `old` whose text lies here under another name."""
+    new = [set(gitobjects.lines(read(clone.on_disk(f)))) | {b""}
+           for f in go if os.path.lexists(clone.on_disk(f))]
+    return {f for f, text in gitobjects.texts(clone.top, "HEAD", old).items()
+            if any(have.issuperset(gitobjects.lines(text)) for have in new)}
+
+
+def emptied(clone, team, area, go, known, wrote, whole):
+    """The deletions that wait because all known notes of the team are gone at once.
+
+    More than one, and beside what this command has written itself (`wrote`). They
+    stay for the others until they are back or somebody has deleted them in git.
+    `whole` False: only a part of the team is saved, then nothing new waits.
+    """
+    gone = {f for f in missing(clone, go) if f not in wrote}
+    before = _waiting_list(clone)
+    hold = set(before) & gone
+    if not whole:
+        return hold
+    old = [f for f in known if f not in wrote and f.startswith(area)
+           and not clone.inner(f).startswith(".")]
+    if len(old) > 1 and gone.issuperset(old) and set(old) - _put_in_order(clone, go, old):
+        hold = gone
+    now = [f for f in before if clone.team_of(f) != team] + sorted(hold)
+    if now != before:
+        wholefile.write_whole(clone.missing, json.dumps(now))
+    return hold
+
+
+_EXPORTS = [
+    "LITERAL",
+    "IGNORED",
+    "read",
+    "left_out",
+    "twins",
+    "listed",
+    "missing",
+    "only_renamed",
+    "named_badly",
+    "hidden",
+    "lost_id",
+    "emptied",
+]
+
+__all__ = list(_EXPORTS)

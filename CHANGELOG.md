@@ -37,9 +37,24 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
   goes into git now takes the lock of the memory first. If another save still holds
   it after ten seconds, or the drive has no locks, the command ends with exit code
   125 and the words "Nothing was saved." Before, it went on without the lock.
+- **One file never stops a save.** `kb-git commit` leaves out what cannot go into
+  git (too large, a type that stays out, a name Windows cannot hold, a file a hook
+  refuses), names it, and commits the rest. It takes only the files of the team,
+  also beside what you have staged yourself, and never ends a rebase or merge you
+  have open. A note never vanishes for the others because its new name stays out.
+- **A memory is kept on one branch.** Nothing is committed on another branch by
+  accident; if it is not clear which one is meant, `kb-git commit` asks once.
+- **The first `kb-git commit` in a new team repository takes the notes along.** It
+  used to stage nothing, because git names a new folder and not its files. Names
+  with a space or an accent are read right too.
+- **A note added after an `index rebuild` is found at once** by the recall of its
+  team; its entry lacked the team until the next rebuild.
 
 ### Added
 
+- **`kb-git commit --only fleet`** commits only the run log of a team.
+- **`kb-git status` says what waits and why**: on stderr, in words, beside the
+  unchanged fields and the unchanged `--format json`.
 - **Team setup is documented.** The README and `docs/GUIDE.md` now cover org mode:
   per-team folders, joining, the curated shared space, and its current limits.
 - **A layered, stdlib-only package.** All domain code moved out of a single

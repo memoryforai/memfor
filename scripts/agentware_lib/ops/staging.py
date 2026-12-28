@@ -1,29 +1,28 @@
-"""agentware_lib.ops.staging -- scoped-staging engine + KB-git commit/pull workflow (layer: ops).
+"""agentware_lib.ops.staging — the words around a commit and a pull of the KB repo (layer: ops).
 
-Owns: the cross-team-write-isolation scoped-staging engine -- the
-blob/artifact caps (KB_BLOB_MAX_BYTES / _KB_STAGE_REJECT_EXTS), the rel-prefix machinery
-(kb_rel_prefix / _strip_rel_prefix / _is_derived_rel / _is_derived_rel_scoped), the
-team-scoped stage allowlist (kb_git_stage_allowlist), the conventional-commit subject
-rules (COMMIT_MSG_RE / COMMIT_SUBJECT_MAX / COMMIT_TOPICS_LIMIT / kb_changed_knowledge_topics
-/ _format_topics_label / _truncate_subject) + the commit CLI (cmd_kb_git_commit), the
-fast-forward pull/fetch primitives (git_pull_ff / git_fetch) + pull CLI (cmd_kb_git_pull),
-the conflict-introspection helpers (git_unmerged_paths / git_rebase_in_progress /
-file_has_conflict_markers), the push primitive + rejection classifier (git_push /
-_push_was_rejected / RC_REPUSH_RACE), the entry-id readers the nothing-lost gate compares
-(git_entry_ids_at_ref / kb_entry_ids), and the bounded-retry backoff schedule
-(KB_PUSH_MAX_RETRIES / _KB_PUSH_BACKOFF_BASE / _KB_PUSH_BACKOFF_CAP / _kb_push_backoff_delay).
+Owns: `kb-git commit` (cmd_kb_git_commit): which memory is meant (_memory_of), the
+subject and its rules (COMMIT_MSG_RE / COMMIT_SUBJECT_MAX / COMMIT_TOPICS_LIMIT /
+kb_changed_knowledge_topics / _format_topics_label / _truncate_subject), what is
+printed; the fast-forward pull/fetch primitives (git_pull_ff / git_fetch) + pull CLI
+(cmd_kb_git_pull); the conflict-introspection helpers (git_unmerged_paths /
+git_rebase_in_progress / file_has_conflict_markers); the push primitive + rejection
+classifier (git_push / _push_was_rejected / RC_REPUSH_RACE); the entry-id readers the
+nothing-lost gate compares (git_entry_ids_at_ref / kb_entry_ids); and the bounded-retry
+backoff schedule (KB_PUSH_MAX_RETRIES / _KB_PUSH_BACKOFF_BASE / _KB_PUSH_BACKOFF_CAP /
+_kb_push_backoff_delay).
 
-Does NOT own: the nothing-lost gate kb_nothing_lost_gate and the push/merge orchestration
+Does NOT own: what goes into a commit and what stays out (agentware_lib.ops.saver);
+the team-scoped allowlist and the caps (agentware_lib.ops.kbstage, re-exported here).
+Nor the nothing-lost gate kb_nothing_lost_gate and the push/merge orchestration
 kb_git_push_once / kb_git_push_synced / kb_git_merge_continue + cmd_kb_git_push /
 cmd_kb_git_merge_continue + the `kb-git` registrar register_kb_git -- these CONSUME the
 primitives above and moved to a NEW pure-sink module ops.kbsync (wave-6 seam 20; the wave-5
 deferral is complete now that rebuild_kb / build_index_from_frontmatter live in
-knowledge.index). They were NOT folded back INTO staging because 581 + ~380 > the 900-line
-module cap. Also does NOT own the git state queries (ops.kbgit, imported downward as a
-same-layer ops->ops edge) or the low-level git runners (core.gitio).
+knowledge.index). Also does NOT own the git state queries (ops.kbgit) or the git runners
+(core.gitio, and ops.gitenv for a commit).
 
-Layer deps: ops.staging -> core (config/frontmatter/orgkeys/paths/gitio) + knowledge (index)
-+ a same-layer ops edge to ops.kbgit. Nothing above ops imports it.
+Layer deps: ops.staging -> core (config/frontmatter/orgkeys/paths/gitio/say) + knowledge
+(index) + same-layer ops edges to gitenv, kbgit, kbstage and saver.
 
 Determinism: read-only git introspection + deterministic string ops over the staged diff
 (INV-1: the retry backoff jitter is derived from attempt+pid, NO RNG). No new dependency
@@ -44,6 +43,7 @@ import sys
 import agentware_lib.core.config as config
 import agentware_lib.core.frontmatter as frontmatter
 import agentware_lib.core.orgkeys as orgkeys
+import agentware_lib.core.say as say
 # The staging ALLOWLIST moved to its own module when this file crossed the 600-line
 # cap (a hard cap: no debt rows). Re-exported BY NAME so `cmd_kb_git_commit`, the
 # entrypoint facade and every existing caller resolve exactly as before.
@@ -60,12 +60,10 @@ from agentware_lib.ops.kbstage import (   # noqa: F401  (re-export)
     kb_rel_prefix,
 )
 import agentware_lib.knowledge.index as index
+import agentware_lib.ops.gitenv as gitenv
+import agentware_lib.ops.saver as saver
 from agentware_lib.core.gitio import (
-    _git, _git_head, _git_noninteractive_env, git_pathspec_batches)
-from agentware_lib.core.kblayout import (
-    KB_DERIVED_GITIGNORE_RELS, KB_GITIGNORE_DIR_RULES, KB_INDEX_LOCK_REL,
-    _ensure_kb_gitignore)
-from agentware_lib.ops.kbgit import git_tracked_paths
+    _git, _git_head, _git_noninteractive_env)
 # Bound BY NAME because the ported pull path is the preserved monolith's body
 # verbatim and calls these bare. The two POST-PULL RECONCILIATIONS it restores
 # are the reason this port matters: without them a fast-forward that brought in
@@ -145,118 +143,6 @@ def _truncate_subject(subject, limit=COMMIT_SUBJECT_MAX):
     return subject
 
 
-def _decommit_derived(target):
-    """Untrack everything the KB ignore contract declares, that history still tracks.
-
-    `git rm --cached` stages the removal but PRESERVES the local file, and the
-    ignore rules are ensured in .gitignore FIRST so the staging that follows
-    cannot re-add them. Returns the paths untracked (empty when already clean, so
-    an already-migrated tree is a no-op). A fresh clone recovers the derived files
-    via the load_index/pull auto-rebuild, so removing them never bricks; the
-    run-state paths are local-only by policy and were never meant to leave the
-    machine at all.
-
-    SCOPE IS THE DECLARED CONTRACT, NOT JUST THE NINE (task 57). A .gitignore rule
-    does NOT untrack a file git already tracks, so on any knowledge dir predating a
-    rule the rule is inert forever — and every one of those paths is rewritten by
-    ordinary local activity, which is precisely the commit-on-every-push churn this
-    exists to end. Both extensions past the nine derived paths were REPRODUCED, not
-    supposed:
-      - `.index.lock`: the sidecar rewritten on every index mutation. It is in
-        KB_GITIGNORE_REQUIRED but was absent HERE, so a legacy KB committed it in
-        every single `kb-git commit` (measured: `.index.lock | 2 +-` in the tree).
-      - the run-state dirs (`logs/`, `.loop/`, `.cache/`): worse than churn — with
-        a tracked file under an ignored dir, `git add` REFUSES the pathspec, so
-        `cmd_kb_git_commit` failed outright (rc=1) and the KB stopped committing
-        knowledge at all until someone untracked it by hand.
-    Passing a dir rule as a pathspec makes `git ls-files` enumerate what it tracks
-    beneath it, so an untracked dir contributes nothing and the sweep can never
-    reach a path outside the declared rules.
-
-    UNION NOTE (task 54): this half comes from the preserved monolith and the
-    SCOPED-ALLOWLIST staging in the caller comes from the donor — neither tree had
-    both. They are complementary, not alternative: the allowlist stops a NEW
-    derived file from being staged, this stops an OLD one history already tracks
-    from staying tracked forever. It must run BEFORE the caller's clean-tree early
-    return, because the derived files are typically TRACKED BUT UNCHANGED — so
-    `git_changed_paths` reports nothing and returns on exactly the tree this
-    exists to migrate.
-    """
-    tracked_derived = git_tracked_paths(target, _kb_ignored_pathspecs())
-    if tracked_derived:
-        _ensure_kb_gitignore(target)
-        # BATCHED, because this list is now unbounded. While the sweep covered a
-        # fixed nine derived files it could never outgrow argv; once a DIRECTORY
-        # rule joined the contract it enumerates whatever the repo tracks beneath
-        # it, and a long-lived knowledge base tracks five figures of session
-        # transcripts. Splatting that raises `OSError: [Errno 7] Argument list too
-        # long` — reproduced at 14,000 paths — which would crash `kb-git commit`
-        # on precisely the large legacy tree this migration exists for, and crash
-        # it HARDER than the ignored-pathspec `rc=1` it was written to fix.
-        # Staging is cumulative across invocations, so N calls stage exactly what
-        # one call would have.
-        for batch in git_pathspec_batches(tracked_derived):
-            _git(target, "rm", "--cached", "--quiet", "--ignore-unmatch", *batch)
-    return tracked_derived
-
-
-def _kb_ignored_pathspecs():
-    """Pathspecs for every path the KB ignore contract declares local-only.
-
-    Derived from the contract itself (`core.kblayout`) rather than re-listed here,
-    so a rule added there is swept by the de-commit without a second edit — drift
-    between two hand-maintained copies of "what is local-only" is the bug class
-    this whole task is about. Directory rules are passed BARE (`logs`, not
-    `logs/`) because `git ls-files -- logs` enumerates the tracked files beneath.
-    """
-    return tuple(KB_DERIVED_GITIGNORE_RELS) + (KB_INDEX_LOCK_REL,) + tuple(
-        KB_GITIGNORE_DIR_RULES)
-
-
-def _git_add_batched(target, abs_paths):
-    """Stage `abs_paths` in argv-sized batches. Returns an error string, or None.
-
-    Batched for the same reason `_decommit_derived` is: the path list is derived
-    from what CHANGED, which on a first commit of a large knowledge base is every
-    file, and these are ABSOLUTE paths so each costs more argv than the
-    repo-relative ones the sweep handles. Staging is cumulative across
-    invocations, so N calls stage exactly what one call would have.
-    """
-    for batch in git_pathspec_batches(abs_paths):
-        add = _git(target, "add", "--", *batch)
-        if add.returncode != 0:
-            return add.stderr.strip()
-    return None
-
-
-def _repo_relative(kdir_rels, rel_prefix):
-    """Lift KDIR-relative paths into the REPO-ROOT-relative space, as a set.
-
-    The two halves of this commit path speak DIFFERENT path spaces and both
-    spellings are correct for their own caller, which is why the mismatch is
-    invisible on a flat KB and silent on a nested one:
-
-      - `_decommit_derived` reads `git -C <kdir> ls-files`, which prints paths
-        relative to the CURRENT DIRECTORY, and feeds them straight back to
-        `git -C <kdir> rm --cached`, which resolves pathspecs the same way. Both
-        ends are kdir-relative and the sweep is self-consistent.
-      - the allowlist reads `git status --porcelain`, which is documented to print
-        paths relative to the REPOSITORY ROOT regardless of cwd.
-
-    In flat mode (`rel_prefix == ''`) the two spaces are identical, so a raw
-    set-difference between them passes every flat test while doing nothing at all
-    in org mode (`kdir == <repo>/teams/<team>`). Reproduced, not supposed: a
-    legacy org KB tracking `teams/alpha/logs/sessions/s1.md` de-commits it, the
-    unconverted filter fails to drop `teams/alpha/logs/...` from the allowlist,
-    and `git add` refuses the now-ignored pathspec — `kb-git commit` exits 1 and
-    the team stops committing knowledge. That is precisely the failure the filter
-    exists to prevent, surviving in the one mode it was never exercised in.
-    """
-    if not rel_prefix:
-        return set(kdir_rels)
-    return set(rel_prefix.rstrip("/") + "/" + rel for rel in kdir_rels)
-
-
 def _kb_commit_subject(args, changed):
     """Derive the ENFORCED conventional-commit subject, or None to refuse.
 
@@ -297,14 +183,32 @@ def _kb_commit_subject(args, changed):
     return subject
 
 
-def cmd_kb_git_commit(args):
-    """Stage + commit ONLY the knowledge-base repo as one conventional commit.
+def _memory_of(target):
+    """The folder of the memory, the team and the part of it that `target` is.
 
-    Deterministic, opt-in commit discipline (feature 260625-kb-git-sync, Task
-    2.1). Scope is the KB repo ONLY (C-3): the helper operates with `git -C
-    <target>` against a SEPARATE git repo and refuses if the target's work-tree
-    root resolves to the agentware package repo, so the project/package can
-    never be staged. No-ops (rc 0) on a non-tracked KB (C-4) or a clean tree.
+    `teams/<team>` is that team, `shared` beside `teams/` is what belongs to all.
+    Anything else is a whole memory.
+    """
+    clone, here = gitenv.Clone(target), os.path.realpath(target)
+    if clone.known:
+        above = os.path.dirname(here)
+        team = re.search(r"(?:^|/)%s/([^/]+)/$" % orgkeys.ORG_TEAMS_DIR, clone.pre)
+        if team:
+            return os.path.dirname(above), team.group(1), None
+        if (os.path.basename(here) == orgkeys.ORG_SHARED_DIR and clone.pre
+                and os.path.isdir(os.path.join(above, orgkeys.ORG_TEAMS_DIR))):
+            return above, None, orgkeys.ORG_SHARED_DIR
+    return here, None, None
+
+
+def cmd_kb_git_commit(args):
+    """Save ONLY the knowledge-base repo, as one conventional commit; no network.
+
+    What goes along, and what is said of the rest, is `saver.save`. This command
+    finds the memory, derives the subject and prints. It refuses if the target's
+    work-tree root resolves to the agentware package repo (C-3), so the package can
+    never be staged. No-ops (rc 0) on a non-tracked KB (C-4) or a clean tree; rc 1
+    only if something could not be committed. `--only fleet` takes that folder alone.
 
     Message format is ENFORCED: `feat|chore(<tag>): <summary>`. The tag is
     derived deterministically (caller-supplied --tag, sanitized); when --message
@@ -335,80 +239,28 @@ def cmd_kb_git_commit(args):
             "package repo (%s); commits are scoped to the KB repo only "
             "(C-3).\n" % top)
         return 1
+    only = getattr(args, "only", None)
+    folder, team, area = _memory_of(target)
+    if only:
+        area = "/".join([orgkeys.ORG_TEAMS_DIR, team, only] if team else [only])
+
+    def title(files):
+        subject = _kb_commit_subject(args, files)
+        if subject is None:
+            raise saver.Refused()
+        return subject
+
     with index._index_lock(target):
-        return _commit_changes(args, target)
-
-
-def _commit_changes(args, target):
-    """cmd_kb_git_commit once its target is settled, under the memory's lock."""
-    tracked_derived = _decommit_derived(target)
-
-    changed = git_changed_paths(target)
-    if not changed:
+        answer = saver.save(folder, team, area=area, title=title)
+    for situation, parts in answer.notes:
+        sys.stderr.write(say.saved(situation, **parts) + "\n")
+    if answer.new:
+        print("kb-git commit: %s — %s" % tuple(gitenv.line(
+            target, "log", "-1", "--abbrev=9", "--format=%h%x00%s",
+            answer.commit).split("\0")))
+    elif not answer.failed:
         print("kb-git commit: nothing to commit — work tree clean.")
-        return 0
-
-    subject = _kb_commit_subject(args, changed)
-    if subject is None:
-        return 1
-
-    # Stage via the SCOPED ALLOWLIST — never a blanket `git add -A`.
-    # Team-scoped (refuses cross-team paths), drops derived/artifact/oversized blobs,
-    # allows the committed sink/data files. rel_prefix='' (flat KB) => stages the
-    # same knowledge files as before (byte-compatible), just guarded.
-    rel_prefix = kb_rel_prefix(target)
-    allow, rejected = kb_git_stage_allowlist(target, rel_prefix)
-    # NEVER re-add what the de-commit above just untracked. The allowlist reads
-    # `git status --porcelain`, which reports the staged `git rm --cached` as a
-    # pending change on a path that is now IGNORED — and `git add` REFUSES an
-    # ignored pathspec, failing the whole commit. The allowlist's own derived drop
-    # does not cover it: the contract is wider than the nine derived paths
-    # (`.index.lock`, `logs/`, `.loop/`, `.cache/`), and this is the only place
-    # that knows which of them were actually untracked in THIS run.
-    if tracked_derived:
-        decommitted = _repo_relative(tracked_derived, rel_prefix)
-        allow = [p for p in allow if p not in decommitted]
-    for path, reason in rejected:
-        sys.stderr.write("kb-git commit: skipping %s — %s\n" % (path, reason))
-    if not allow and not tracked_derived:
-        print("kb-git commit: nothing to stage after the scoped allowlist "
-              "(only derived/artifact/out-of-scope changes).")
-        return 0
-    # `tracked_derived` guards the early return because the de-commit above has
-    # ALREADY staged `git rm --cached` for those paths. Returning here on an empty
-    # allowlist would abandon that staged removal — the untracking would be redone
-    # and re-abandoned on every subsequent commit, so the derived artifacts would
-    # stay tracked forever while each run reported "nothing to stage". The two
-    # halves are unioned from different trees, and this is the seam between them.
-    # Stage exactly the allowlisted paths. `allow` holds REPO-ROOT-relative paths
-    # (from `git status --porcelain`), but `git -C <target> add` resolves pathspecs
-    # relative to <target> (the team subdir in org mode) — so we MUST convert to
-    # ABSOLUTE paths via the git toplevel, else org-mode staging fails with a
-    # `pathspec 'teams/<t>/teams/<t>/…' did not match` error (F1). Absolute paths
-    # are unambiguous regardless of git's cwd; flat KBs (toplevel==target) are
-    # unaffected.
-    top = git_toplevel(target) or target
-    abs_paths = [os.path.join(top, p) for p in allow]
-    # BATCHED for the same reason the de-commit above is: `allow` is derived from
-    # what CHANGED, which on a first commit of a large knowledge base is every
-    # file, and absolute paths cost more per entry than the repo-relative ones the
-    # sweep handles. Not yet reachable at the operator's ~2k tracked files, but it
-    # is the identical defect one line away from the one that was reproduced, and
-    # staging is cumulative so N calls stage exactly what one call would have.
-    add_err = _git_add_batched(target, abs_paths)
-    if add_err is not None:
-        sys.stderr.write("kb-git commit: git add failed: %s\n" % add_err)
-        return 1
-
-    commit = _git(target, "commit", "-m", subject)
-    if commit.returncode != 0:
-        sys.stderr.write("kb-git commit: git commit failed: %s\n"
-                         % (commit.stderr.strip() or commit.stdout.strip()))
-        return 1
-
-    head = _git(target, "rev-parse", "HEAD").stdout.strip()
-    print("kb-git commit: %s — %s" % (head[:9], subject))
-    return 0
+    return 1 if answer.failed else 0
 
 
 def git_unmerged_paths(target):
@@ -570,13 +422,12 @@ _EXPORTS = [
     "COMMIT_MSG_RE",
     "COMMIT_SUBJECT_MAX", "COMMIT_TOPICS_LIMIT", "kb_changed_knowledge_topics",
     "_format_topics_label", "_truncate_subject", "cmd_kb_git_commit",
-    "_commit_changes", "git_pull_ff",
+    "git_pull_ff",
     "git_fetch", "cmd_kb_git_pull", "_is_derived_rel", "git_unmerged_paths",
     "git_rebase_in_progress", "file_has_conflict_markers", "git_push", "_push_was_rejected",
     "RC_REPUSH_RACE", "git_entry_ids_at_ref", "kb_entry_ids", "KB_PUSH_MAX_RETRIES",
     "_KB_PUSH_BACKOFF_BASE", "_KB_PUSH_BACKOFF_CAP", "_kb_push_backoff_delay",
-    "_decommit_derived", "_kb_ignored_pathspecs", "_kb_commit_subject", "_git_add_batched",
-    "_repo_relative",
+    "_kb_commit_subject",
 ]
 
 __all__ = list(_EXPORTS)

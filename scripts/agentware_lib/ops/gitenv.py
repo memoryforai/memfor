@@ -3,21 +3,22 @@
 Owns: git(), through which every git call on a memory goes: an environment of
 its own (environment), answers in files, real flushes, no program that lives on
 with a lock of ours, on Windows a git that ends with its parent; the questions
-that git may answer with "no" (asked); the places of a clone and whose hooks run
-for a commit (Clone); too_old() and can_reach(address).
-Does NOT own: saving, merging, sending or repairing; the locks themselves; the
-git calls on the engine's own folder and on code (agentware_lib.core.gitio).
-Layer deps: ops -> core only (say, for addresses without a password; filelock, for
-a folder that is busy on Windows).
+that git may answer with "no" (asked); the places, names and locks of a clone, and
+whose hooks run for a commit (Clone, Lock); too_old(); and why something is not
+done now (GitError, NotYet, Busy).
+Does NOT own: saving, merging, sending or repairing; whether a login works in this
+environment (agentware_lib.ops.gitlogin); the lock of the index; the git calls on the
+engine's own folder and on code (agentware_lib.core.gitio).
+Layer deps: ops -> core only (say, for addresses without a password; filelock;
+notenames, for two names that are one file).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 Why an environment of its own: a project that sets XDG_CONFIG_HOME, GIT_DIR or a
 PATH of its own would otherwise decide where the notes go, and memfor would still
-say "sent". What the login needs is on the short list; can_reach() finds out if a
-person's login needs more, and says the name of the variable.
+say "sent". What the login needs is on the short list; ops.gitlogin finds out if a
+person's login needs more.
 """
 
-import collections
 import os
 import re
 import signal
@@ -27,7 +28,13 @@ import tempfile
 import time
 
 import agentware_lib.core.filelock as filelock
+import agentware_lib.core.notenames as notenames
 import agentware_lib.core.say as say
+
+try:
+    import fcntl as _locks
+except ImportError:  # Windows
+    _locks = filelock.windows_flock()
 
 #: Handed on from the calling shell, by name. Everything else stays behind.
 PASSED = ("HOME", "USER", "LANG", "TMPDIR", "PATH", "SSH_AUTH_SOCK",
@@ -62,6 +69,21 @@ _SUSPENDED = 0x4  # CREATE_SUSPENDED, which subprocess does not name
 
 class GitError(RuntimeError):
     """git has failed, or cannot be started; the text is its own first line."""
+
+
+class NotYet(Exception):
+    """The note is written, and cannot go into git now.
+
+    `situation` names the sentence (core.say.saved), `parts` what it asks for.
+    """
+
+    def __init__(self, situation, **parts):
+        super().__init__(parts.get("reason") or situation)
+        self.situation, self.parts = situation, parts
+
+
+class Busy(Exception):
+    """Somebody has held a lock of this clone for too long; the text says who."""
 
 
 def environment(source=None):
@@ -301,80 +323,6 @@ def too_old(env=None):
         (number.group(0) if number else say.shown(said.strip())), *OLDEST_GIT)
 
 
-# --- does the login work? ----------------------------------------------------
-#: ok: memfor's git reaches the address. reason: git's, if not. names: it would
-#: with these variables of the person's terminal, which memfor does not pass on.
-#: works_in_terminal is true without names if there was no time left to find them.
-Reach = collections.namedtuple("Reach", "ok reason works_in_terminal names")
-
-
-class _TooLate(Exception):
-    pass
-
-
-def can_reach(address, limit=30):
-    """Try `git ls-remote` once in memfor's environment -> Reach.
-
-    If only the person's whole environment gets through, the variables that make
-    the difference are found by trying. Without this such a person would read
-    "not sent yet" for ever. No value of a variable is kept or shown.
-    """
-    ours = environment()
-    end = time.monotonic() + 6 * limit
-
-    def attempt(env):
-        empty = tempfile.mkdtemp()  # no settings of a project
-        try:
-            return git(empty, "ls-remote", "--", address, ok=False, limit=limit,
-                       env=env)
-        finally:  # Windows: a program that is just ending still stands in it
-            try:
-                filelock.retry_busy(os.rmdir, empty)
-            except OSError:
-                pass
-
-    first = attempt(ours)
-    if first.returncode == 0:
-        return Reach(True, None, True, [])
-    known = {k.upper() for k in ours} if os.name == "nt" else ours
-    more = {k: v for k, v in os.environ.items() if k not in known}
-
-    def works(some):
-        if time.monotonic() > end:
-            raise _TooLate()
-        return attempt({**{k: more[k] for k in some}, **ours}).returncode == 0
-
-    try:
-        if not works(list(more)):
-            return Reach(False, why(first), False, [])
-        if works([]):  # git has handed the login to the person's password store
-            return Reach(True, None, True, [])
-        return Reach(False, why(first), True, _needed(works, sorted(more)))
-    except _TooLate:
-        return Reach(False, why(first), True, [])
-
-
-def _needed(works, some):
-    """The few of `some` without which works() says no, found by halving.
-
-    It is known that works() says no without any and yes with all of them.
-    """
-    need = []
-    while some:
-        low, high = 0, len(some)  # works with the first `high`, not with `low`
-        while high - low > 1:
-            middle = (low + high) // 2
-            if works(need + some[:middle]):
-                high = middle
-            else:
-                low = middle
-        need.append(some[high - 1])
-        some = some[:high - 1]
-        if works(need):
-            break
-    return sorted(need)
-
-
 # --- the places of a clone ---------------------------------------------------
 def _below_a_git_folder(folder):
     """True if this folder or one above it has a `.git`, readable or not."""
@@ -384,6 +332,46 @@ def _below_a_git_folder(folder):
             return False
         folder = os.path.dirname(folder)
     return True
+
+
+class Lock:
+    """`with Lock(path, seconds):` one of the locks of a clone, else Busy.
+
+    The system frees it when its holder dies, and that alone counts. What stands
+    in the file is for the message only. It begins behind the first sign: that one
+    is what Windows locks, and nobody else could read it.
+    """
+
+    def __init__(self, path, seconds):
+        self.path, self.seconds = path, seconds
+
+    def __enter__(self):
+        os.makedirs(os.path.dirname(self.path), exist_ok=True)
+        self._file = os.fdopen(os.open(self.path, os.O_RDWR | os.O_CREAT, 0o666), "r+b")
+        try:
+            if not filelock.flock_within(_locks, self._file.fileno(), self.seconds):
+                self._file.seek(1)
+                raise Busy(self._file.read(200).decode("utf-8", "replace")
+                           or "another process")
+        except BaseException:
+            self._file.close()
+            raise
+        try:
+            self._file.seek(0)
+            self._file.write(b" process %d, since %s" % (
+                os.getpid(), time.strftime("%H:%M:%S").encode()))
+            self._file.truncate()
+            self._file.flush()
+        except OSError:  # a full disk: the lock holds all the same
+            pass
+        return self
+
+    def __exit__(self, *_):
+        try:
+            _locks.flock(self._file.fileno(), _locks.LOCK_UN)
+            self._file.close()
+        except OSError:
+            pass
 
 
 class Clone:
@@ -435,6 +423,61 @@ class Clone:
         """The full name of the open branch, None if none is open."""
         return asked(self.top, "symbolic-ref", "-q", "HEAD")
 
+    # --- names of files, always as git has them: with "/", from the top
+    def folder(self, team):
+        """The folder of this team; that of a flat memory, whatever `team` is."""
+        return self.pre if self.flat else "%steams/%s/" % (self.pre, team)
+
+    def team_of(self, path):
+        """The team this file belongs to; None for `shared/` and all the rest."""
+        parts = path[len(self.pre):].split("/")
+        mine = not self.flat and parts[0] == "teams" and len(parts) > 2
+        return parts[1] if mine and path.startswith(self.pre) else None
+
+    def inner(self, path):
+        """The path inside its team, `shared/` or the flat memory, else None."""
+        if not path.startswith(self.pre):
+            return None
+        path = path[len(self.pre):]
+        if self.flat:
+            return path
+        if self.team_of(self.pre + path):
+            return path.split("/", 2)[2]
+        return path[7:] if path.startswith("shared/") else None
+
+    def on_disk(self, path):
+        """The full path of a file that git names."""
+        return self.top + "/" + path
+
+    def spelled(self, files, have):
+        """Each name from the disk as git has it: git's spelling counts.
+
+        `have`: the names in git. Another one of them is meant if both are one
+        file here and differ only in case or in the form of an accent. No other
+        place compares names in a way of its own.
+        """
+        known = set(have)
+        by_key = {notenames.same_name(f): f for f in known}
+        return [f if f in known
+                else self._twin(f, by_key.get(notenames.same_name(f))) for f in files]
+
+    def _twin(self, name, other):
+        if other is None:
+            return name
+        a, b = self.on_disk(name), self.on_disk(other)
+        if os.path.lexists(a) != os.path.lexists(b):
+            return name
+        one = not os.path.lexists(a) or os.path.samestat(os.lstat(a), os.lstat(b))
+        return other if one else name
+
+    def who(self):
+        """In front of a commit: the name or e-mail that git lacks here."""
+        me = os.environ.get("USER") or os.environ.get("USERNAME") or "memfor"
+        return tuple(word for key, value in (("user.name", me),
+                                             ("user.email", me + "@memfor.invalid"))
+                     if not asked(self.top, "config", key)
+                     for word in ("-c", "%s=%s" % (key, value)))
+
     def own_setting(self, name):
         """A setting of this clone itself, not the person's for all clones."""
         scopes = ["--local"]
@@ -478,6 +521,8 @@ _EXPORTS = [
     "ALWAYS",
     "FED",
     "GitError",
+    "NotYet",
+    "Busy",
     "environment",
     "find_git",
     "git",
@@ -487,8 +532,7 @@ _EXPORTS = [
     "names",
     "feed",
     "too_old",
-    "Reach",
-    "can_reach",
+    "Lock",
     "Clone",
 ]
 

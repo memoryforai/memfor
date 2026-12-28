@@ -75,6 +75,7 @@ _LINES = {
     "aside": ("agentware", "kb-git", "aside"),
     "aside_done": ("agentware", "kb-git", "aside", "--done", "{number}"),
     "keep": ("agentware", "kb-git", "branch", "{branch}"),
+    "keep_open": ("agentware", "kb-git", "branch", "{open}"),
     "keep_any": ("agentware", "kb-git", "branch", "NAME"),
     "commit_shared": ("agentware", "kb-git", "commit", "--path", "{shared}"),
     "register": ("agentware", "team", "register", "NAME", "--handle", "HANDLE"),
@@ -92,7 +93,8 @@ _LINES = {
     "stay_goal": ("git", "config", "branch.{branch}.merge", "refs/heads/{goal}"),
     "set_address": ("git", "remote", "set-url", "{remote}", "{old}"),
     "add_remote": ("git", "remote", "add", "{remote}", "{old}"),
-    "track": ("git", "branch", "--track", "{branch}", "{remote}/{branch}"),
+    "track": ("git", "branch", "--track", "{branch}", "{upstream}"),
+    "insteadof": ("git", "config", "--get-regexp", "insteadof"),
     "switch": ("git", "switch", "{branch}"),
     "merge": ("git", "merge", "--ff", "--no-edit", "{other}"),
     "gone_for_good": ("git", "commit", "-m", "{path} has gone", "--", "{path}"),
@@ -111,12 +113,26 @@ _TAKEN_BACK = "somebody has taken back what this clone had received from the ser
 _BRING_OVER = "To bring them along, type, " + _WHERE + ":  {switch}  then  {merge}"
 _ON_PURPOSE = ("What is missing here may have been taken out on purpose. Copy over "
                "only what you have written since.")
+_WHICH_BRANCH = ("Not in git yet: memfor does not know on which branch this memory is "
+                 "kept")
+_SAY_IT_ONCE = ("Say it once, " + _WHERE + ":\n  {keep_any}      (here: {branches})")
+_BRING_IT = "\nBranch {branch} is not here. This brings it:  {track}  then  {switch}"
 _NO_END = "This does not end by itself: "
 _KEPT_ELSEWHERE = "branch {open} is open, and this memory is kept on branch {branch}"
 _NEWS_FILE = ("news of the others wait: {file} has unsaved text here and was "
               "changed on the server. ")
 _PUT_BACK = "Put what is missing into the note, then:  {aside_done}"
-_BRANCH_HOLDS = "branch {other} holds notes that are not on the server and not on branch {branch}: {notes}. "
+_BRANCH_HOLDS = ("branch {other} holds notes that are not on the server and not on "
+                 "branch {branch}: {notes}. ")
+_BRANCH_HAS_MORE = "branch {other} holds notes that are not on branch {branch}: {notes}. "
+_ALSO = "The same holds for: {branches}. "
+_TWO_BEGINNINGS = ("The two have no common beginning: " + _NO_BEGINNING
+                   + "Clone anew and copy over only what you have written since. "
+                   "What is missing there may have been taken out on purpose.")
+_TWO_PLACES = ("Not sent: memfor has kept branch {branch} on {old}, branch {goal} "
+               "there, and git sends it ")
+_WHAT_GIT_SAYS = ("Nothing goes out until a person says which one is meant. For what "
+                  "git says now, type, " + _WHERE + ":\n  {keep}\nTo stay with {old}:  ")
 
 #: situation: (beginning, the rest). In the rest a word in braces is a part or a
 #: line of _LINES, and [one|many] follows the part `n`.
@@ -166,15 +182,13 @@ _SAVED = {
         "that was taken out comes back. If it is your new one, type once, " + _WHERE
         + ":\n  {send_back}"),
     "two places": (
-        "saved", "Not sent: memfor has kept branch {branch} on {old}, branch {goal} "
-        "there, and git sends it to {new}, branch {main} there now. Nothing goes out "
-        "until a person says which one is meant. For what git says now, type, "
-        + _WHERE + ":\n  {keep}\nTo stay with {old}:  {stay}"),
+        "saved", _TWO_PLACES + "to {new}, branch {main} there now. " + _WHAT_GIT_SAYS
+        + "{ways}"),
     "two places, nowhere now": (
-        "saved", "Not sent: memfor has kept branch {branch} on {old}, branch {goal} "
-        "there, and git sends it nowhere now. Nothing goes out until a person says "
-        "what is meant. To stay with {old}, type, " + _WHERE + ":\n  {stay}  then  "
-        "{stay_goal}"),
+        "saved", _TWO_PLACES + "nowhere now. " + _WHAT_GIT_SAYS + "{ways}"),
+    "two places, a setting": (
+        "saved", _TWO_PLACES + "to {new}, branch {main} there now. " + _WHAT_GIT_SAYS
+        + "{insteadof}      (this setting of git leads elsewhere now: take it out)"),
     # --- the server, or a hook before a push, says no
     "server refuses": (
         None, "not sent, only in this folder: {file}. The server refuses it: {reason}"),
@@ -214,20 +228,22 @@ _SAVED = {
         "written", "Not in git yet: " + _KEPT_ELSEWHERE + ", which is open in the "
         "folder {there}. From here nothing goes along: put it into that folder and "
         "save there."),
-    "which branch": (
-        "written", "Not in git yet: memfor does not know on which branch this memory "
-        "is kept. Say it once, " + _WHERE + ":\n  {keep_any}      (here: {branches})"),
+    "other branch, wrong one": (
+        None, "is {branch} the wrong one? Type in a terminal:  {keep_open}"),
+    "which branch": ("written", _WHICH_BRANCH + ". " + _SAY_IT_ONCE),
     "which branch, noted one gone": (
-        "written", "Not in git yet: memfor does not know on which branch this memory "
-        "is kept: branch {branch} is no longer here. Say it once, " + _WHERE
-        + ":\n  {keep_any}      (here: {branches})"),
+        "written", _WHICH_BRANCH + ": branch {branch} is no longer here. " + _SAY_IT_ONCE),
     "which branch, bring it": (
-        "written", "Not in git yet: memfor does not know on which branch this memory "
-        "is kept. Branch {branch} is not here. This brings it, " + _WHERE
-        + ":\n  {track}  then  {switch}"),
+        "written", _WHICH_BRANCH + ". " + _SAY_IT_ONCE + _BRING_IT),
+    "which branch, bring the noted one": (
+        "written", _WHICH_BRANCH + ": branch {branch} is no longer here. " + _SAY_IT_ONCE
+        + _BRING_IT),
     "just opened": (
         "written", "Not in git yet: branch {open} was opened during this save, and this "
         "memory is kept on branch {branch}. A copy lies in {shelf}."),
+    "just opened, no branch": (
+        "written", "Not in git yet: something else was opened in git during this save, "
+        "and this memory is kept on branch {branch}. A copy lies in {shelf}."),
     "open work": (
         "written", "Not in git yet: you have an open {work} in this folder. If you give "
         "it up, git may throw away what was written meanwhile: a copy lies in {shelf}."),
@@ -245,6 +261,10 @@ _SAVED = {
     "a clash": (
         "written", "Not in git yet: git has left both texts of a clash in {clash}. Put "
         "the text right and tell git that it is solved."),
+    "a clash, copy": (
+        "written", "Not in git yet: git has left both texts of a clash in {clash}. Put "
+        "the text right and tell git that it is solved. If you give it up, git may "
+        "throw away what was written meanwhile: a copy lies in {shelf}."),
     "a cut move": (
         "written", "Not in git yet: a move of this folder was cut, and memfor's note of "
         "it cannot be read: {path}.\nSee with git status that no file is missing, then "
@@ -255,10 +275,18 @@ _SAVED = {
     "hook refuses": (
         "written", "Not in git: the git hook of this memory refuses it: {reason}\n"
         "Change the text; the next save takes it along."),
+    "hook refuses, renamed": (
+        "written", "Not in git: the git hook of this memory refuses it: {reason}\n"
+        "Change the text; the next save takes it along. Until then {notes} "
+        "[stays|stay] for the others."),
     "notes gone": (
         None, "{n} notes are gone from {path} at once. Their deletion waits, so they "
         "stay for the others. This brings them back:  {pull}\nAre they meant to go? "
         "Then type, " + _WHERE + ":  {old_deleted}"),
+    "notes gone, all": (
+        None, "{n} notes are gone from this memory at once. Their deletion waits, so "
+        "they stay for the others. This brings them back:  {pull}\nAre they meant to "
+        "go? Then type, " + _WHERE + ":  {old_deleted}"),
     "notes are back": (None, "{n} missing [note is|notes are] back."),
     "left out": (None, "left out: {file}: {why}. It stays only in this folder."),
     "left out, renamed": (
@@ -339,6 +367,19 @@ _SAVED = {
         "is sent."),
     "other notes wait": (None, _BRANCH_HOLDS + _BRING_OVER),
     "other notes wait, on purpose": (None, _BRANCH_HOLDS + _ON_PURPOSE),
+    "other notes wait, two beginnings": (None, _BRANCH_HOLDS + _TWO_BEGINNINGS),
+    "other notes": (None, _BRANCH_HAS_MORE + _BRING_OVER),
+    "other notes, on purpose": (None, _BRANCH_HAS_MORE + _ON_PURPOSE),
+    "other notes, two beginnings": (None, _BRANCH_HAS_MORE + _TWO_BEGINNINGS),
+    "other notes wait in several": (None, _BRANCH_HOLDS + _ALSO + _BRING_OVER),
+    "other notes wait in several, on purpose": (
+        None, _BRANCH_HOLDS + _ALSO + _ON_PURPOSE),
+    "other notes wait in several, two beginnings": (
+        None, _BRANCH_HOLDS + _ALSO + _TWO_BEGINNINGS),
+    "kept on, larger": (
+        None, "this memory is kept on branch {branch} from now on. But this repository "
+        "also holds {path}, which is no memory: memfor commits its files on the open "
+        "branch and sends nothing."),
     "a person says this": (
         None, "only a person says this. Type it in a terminal of your own:  {keep}"),
     "no such branch": (
@@ -357,9 +398,9 @@ _SAVED = {
     "branch refused, notes wait": (
         None, _BRANCH_HOLDS + "Nothing was changed.\n" + _BRING_OVER),
     "branch refused, two beginnings": (
-        None, _BRANCH_HOLDS + "Nothing was changed.\nThe two have no common beginning: "
-        + _NO_BEGINNING + "Clone anew and copy over only what you have written since. "
-        "What is missing there may have been taken out on purpose."),
+        None, _BRANCH_HOLDS + "Nothing was changed.\n" + _TWO_BEGINNINGS),
+    "branch, no repository": (None, "there is no git repository here."),
+    "branch, git fails": (None, "{reason}. Nothing was changed."),
     # --- the rest
     "own fault": (
         None, "{done}: {file}. memfor itself has failed: {reason}. The place is in "
@@ -402,11 +443,16 @@ def saved(situation, **parts):
     text = re.sub(r"\[([^|\]]*)\|([^\]]*)\]",
                   lambda m: m.group(1 if parts["n"] == 1 else 2), text)
 
+    def typed(line):
+        return suggest([_PART_RE.sub(lambda m: str(parts[m.group(1)]), word)
+                        for word in _LINES[line]])
+
     def fill(match):
         name = match.group(1)
         if name in _LINES:
-            return suggest([_PART_RE.sub(lambda m: str(parts[m.group(1)]), word)
-                            for word in _LINES[name]])
+            return typed(name)
+        if name == "ways":  # the lines of this one case, by their names
+            return "  then  ".join(typed(line) for line in parts[name])
         value = parts[name]
         if isinstance(value, (list, tuple)):
             return _listed(value, _LISTED.get(name, 1))

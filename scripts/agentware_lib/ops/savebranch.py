@@ -1,0 +1,418 @@
+"""agentware_lib.ops.savebranch — the one branch on which a memory is kept (layer: ops).
+
+Owns: memfor's note of that branch (written, note, begin, keep), what is obvious
+without a note (obvious, home, noted), the question if nothing is (unknown), the
+refusal on another branch (elsewhere), the place of a memory (lead, spot), and
+whether the memory lies in a larger repository (beside, larger).
+Does NOT own: the word `kb-git branch` (agentware_lib.ops.branchword); commits
+(agentware_lib.ops.saver); any question to a server, for none is asked here.
+Layer deps: ops -> core (say, wholefile) and ops.gitenv.
+Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
+
+The branch is never guessed. It is noted, or it is obvious, or a person says it
+once. The note holds the address of the server and not only the name of the
+remote, because a name can lead to another server tomorrow.
+
+The note is a line of JSON: branch, remote, goal (the branch on the server), place
+(the address), and what this clone has seen there: state, had, look, empty.
+"""
+
+import json
+import os
+import re
+
+import agentware_lib.core.say as say
+import agentware_lib.core.wholefile as wholefile
+import agentware_lib.ops.gitenv as gitenv
+
+HEADS = "refs/heads/"
+REMOTES = "refs/remotes/"
+#: Beside a memory these are no other work: `logs` and `index.json` of an old one.
+_NO_WORK = ("LICENSE", "logs", "index.json")
+_KEYS = ("branch", "remote", "goal", "place")
+
+
+def short(ref):
+    """`main` for refs/heads/main."""
+    return ref[len(HEADS):] if ref.startswith(HEADS) else ref
+
+
+def known(clone, name):
+    """The id of a commit, a branch or `commit:path`, None if there is none."""
+    return gitenv.asked(clone.top, "rev-parse", "-q", "--verify", name)
+
+
+# --- what a branch holds -----------------------------------------------------
+def holds(clone, rev):
+    """Does this commit hold a memory of this kind?"""
+    return known(clone, "%s:%s" % (rev, "" if clone.flat else clone.mem[0])) is not None
+
+
+def beside(clone, rev):
+    """A path in `rev` that is no memory, or None if the repository is its own.
+
+    Looked for at the top and in each folder on the way to the memory.
+    """
+    at = ""
+    for part in clone.pre.split("/")[:-1] + [None]:
+        tree = "%s:%s" % (rev, at)
+        if known(clone, tree):
+            for name in gitenv.names(clone.top, "ls-tree", "-z", "--full-tree",
+                                     "--name-only", tree):
+                if not (_is_memory(clone, name, part) or name[0] == "."
+                        or name.endswith(".md") or name in _NO_WORK):
+                    return at + name
+        at += (part or "") + "/"
+    return None
+
+
+def _is_memory(clone, name, part):
+    """`part` is the next folder on the way, None in the memory's own folder."""
+    if part:
+        return name == part
+    return clone.flat or name in ("teams", "shared")
+
+
+def alone(clone, more):
+    """The branches, and the server's main one, that hold the memory and no other
+    work. `more`: what the open branch holds beside it.
+    """
+    refs = gitenv.line(clone.top, "for-each-ref", "--format=%(refname)", "refs/heads",
+                       "refs/remotes/*/HEAD").split("\n")
+    opened = clone.branch()
+    refs = [r for r in refs if r and r != opened]
+    if refs and "\n" not in more:  # most of them hold it too, and one git says which
+        said = gitenv.git(clone.top, "cat-file", "--batch-check", inp=b"".join(
+            os.fsencode("%s:%s\n" % (r, more)) for r in refs)).stdout.splitlines()
+        refs = [r for r, row in zip(refs, said) if row.endswith(b" missing")]
+    return [r for r in refs if holds(clone, r) and not beside(clone, r)]
+
+
+def larger(clone):
+    """What this repository holds beside the memory, or None.
+
+    The open branch may be a side branch of a memory's own repository: then the
+    memory is noted, obvious or alone on another one, and this is None.
+    """
+    more = beside(clone, "HEAD") if clone.head() else None
+    if not more or not clone.branch():
+        return more
+    kept = home(clone).get("branch")
+    if kept:
+        return None if kept != clone.branch() and not beside(clone, kept) else more
+    return None if written(clone) or alone(clone, more) else more
+
+
+# --- where git sends a branch ------------------------------------------------
+def follows(clone):
+    """{branch: [remote, branch there], or [] if it follows no server}, all here.
+
+    From the settings themselves: git's own list says nothing about a branch that
+    a narrow clone does not fetch. The remote "." is a branch here, no server.
+    """
+    rows = gitenv.asked(clone.top, "config", "-z", "--get-regexp",
+                        r"^(branch\..*\.(remote|merge)|remote\..*\.url)$") or ""
+    said = dict(row.split("\n", 1) for row in rows.split("\0") if "\n" in row)
+    here = gitenv.line(clone.top, "for-each-ref", "--format=%(refname)",
+                       "refs/heads").split("\n") + [clone.branch()]
+    out = {}
+    for branch in filter(None, here):
+        remote, goal = (said.get("branch.%s.%s" % (short(branch), key))
+                        for key in ("remote", "merge"))
+        server = remote and goal and "remote.%s.url" % remote in said
+        out[branch] = [remote, goal] if server else []
+    return out
+
+
+def lead(clone, remote):
+    """The address that git takes for this remote now, without a password.
+
+    A person can type it again. Before an https address no user either, for that
+    can be a token. A name that git does not know comes back as it is.
+    """
+    return say.without_login(gitenv.line(clone.top, "ls-remote", "--get-url", remote))
+
+
+def spot(address):
+    """What the ways of writing one place have in common.
+
+    git@host:a/b.git, ssh://git@host/a/b and https://host/a/b/ are one place. Any
+    other difference is another place, and a person is asked.
+    """
+    text = re.sub(r"^\w[\w+.-]*://", "", address)
+    if text == address:
+        text = re.sub(r"^([^/:]+):(?!//)", r"\1/", text)
+    return re.sub(r"/*(\.git)?/*$", "", re.sub(r"^git@", "", text))
+
+
+def leads_on(clone, noted_, goes):
+    """Does git send to the noted place, whatever the remote is called now?"""
+    return bool(goes) and goes[1] == noted_["goal"] and (
+        spot(lead(clone, goes[0])) == spot(noted_["place"]))
+
+
+def now(clone, branch, goes):
+    """What would be noted for this branch now. `goes`: its row of follows()."""
+    if not goes:
+        return dict(branch=branch, remote="", goal="", place="")
+    return dict(branch=branch, remote=goes[0], goal=goes[1], place=lead(clone, goes[0]))
+
+
+def tracking(noted_):
+    """git's own name here for the noted branch of the server."""
+    return "%s%s/%s" % (REMOTES, noted_["remote"], short(noted_["goal"]))
+
+
+def mains(clone):
+    """The main branch of each server, as git here knows it."""
+    rows = gitenv.line(clone.top, "for-each-ref", "--format=%(refname) %(symref)",
+                       "refs/remotes").split("\n")
+    pairs = [row.split(" ") for row in rows if row.count(" ") == 1]
+    return [main for name, main in pairs if name.endswith("/HEAD") and main]
+
+
+# --- memfor's note -----------------------------------------------------------
+def _on_disk(clone):
+    """The note as it stands there; {} if there is none or it cannot be read."""
+    try:
+        with open(clone.branch_note, "rb") as f:
+            data = json.loads(f.read() or b"{}")
+    except (FileNotFoundError, NotADirectoryError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def written(clone):
+    """The note, or {}: a power cut can leave one that is half."""
+    data = _on_disk(clone)
+    whole = data.get("branch") and all(isinstance(data.get(k), str) for k in _KEYS)
+    return data if whole else {}
+
+
+def note(clone):
+    """The note, or {} also if its branch does not exist here any more."""
+    data = written(clone)
+    branch = data.get("branch")
+    return data if branch and (known(clone, branch)
+                               or branch == clone.branch()) else {}
+
+
+def _candidate(clone, every):
+    """The branch that would be the obvious one, before anyone looks into it."""
+    up = {b: goes for b, goes in every.items() if goes}
+    if len(up or every) == 1:
+        return next(iter(up or every))
+    if len({goes[0] for goes in up.values()}) != 1:
+        return None
+    # Several follow one server: the one that git here knows as its main branch.
+    remote = next(iter(up.values()))[0]
+    prefix = "%s%s/" % (REMOTES, remote)
+    main = gitenv.asked(clone.top, "symbolic-ref", "-q", prefix + "HEAD") or ""
+    main = main.replace(prefix, HEADS, 1)
+    fit = [b for b in up if up[b][1] == main]
+    if len(fit) == 1:
+        return fit[0]
+    return main if main in fit else None  # its name decides between two
+
+
+def obvious(clone, every):
+    """What nobody has to be asked about, else {}. `every`: see follows().
+
+    The only branch that follows a server, or without a server the only branch. It
+    holds the memory and no other work, or it is open and holds nothing yet. If
+    the main branch of its server is another one that holds the memory alone, a
+    person says which one is meant.
+    """
+    branch = _candidate(clone, every)
+    if not branch:
+        return {}
+    remote, goal = every[branch] or (None, branch)
+    for main in mains(clone):
+        server, name = main[len(REMOTES):].split("/", 1)
+        if (remote in (server, None) and name != short(goal)
+                and holds(clone, main) and not beside(clone, main)):
+            return {}
+    if beside(clone, branch) or not (branch == clone.branch() or holds(clone, branch)):
+        return {}
+    return now(clone, branch, every[branch])
+
+
+def home(clone):
+    """The noted branch, else the obvious one, else {}. It writes nothing."""
+    data, every = written(clone), follows(clone)
+    branch = data.get("branch")
+    if not branch:
+        return obvious(clone, every)
+    if branch not in every:
+        return _moved_here(clone, data, every)
+    goes = every[branch]
+    # Not data["remote"]: a server has come since. A remote with a new name and
+    # the old address is the old one.
+    if goes and (not data["remote"] or leads_on(clone, data, goes)):
+        return dict(data, **now(clone, branch, goes))
+    return data
+
+
+def _moved_here(clone, data, every):
+    """The noted branch is gone here: only one that goes to the same place is it."""
+    fit = [b for b, goes in every.items()
+           if not data["remote"] or leads_on(clone, data, goes)]
+    if len(fit) != 1 or not holds(clone, fit[0]) or beside(clone, fit[0]):
+        return {}
+    goes = every[fit[0]]
+    return dict(data, branch=fit[0], remote=goes[0] if goes else "")
+
+
+def noted(clone):
+    """The note of this memory's branch, written down now if it is only obvious.
+
+    NotYet with the question if it is neither noted nor obvious.
+    """
+    data = home(clone)
+    if not data:
+        raise unknown(clone)
+    return data if data == _on_disk(clone) else begin(clone, data)
+
+
+def begin(clone, new):
+    """Write down that the memory is kept there from now on -> the note.
+
+    `state`, the last state of the server that is part of this branch, stays if
+    the same branch goes to another place: git's logs can be cleaned, this cannot.
+    What was seen under another branch goes into `had`. `look` says that the memory
+    goes on in another place than before, and is asked about before the next merge.
+    """
+    was = written(clone)
+    same_place = bool(was) and was["goal"] == new["goal"] and (
+        not was["remote"] or spot(was["place"]) == spot(new["place"]))
+    data = _what_stays(was, new, same_place)
+    data.update((key, new[key]) for key in _KEYS)
+    had = _had(was, new)
+    if had:
+        data["had"] = had
+    if not was and not known(clone, new["branch"]):
+        data["empty"] = True
+    if was.get("goal") and not same_place:
+        data["look"] = was.get("look") or tracking(_as_it_is_called(clone, was))
+    if new["remote"] and not data.get("state"):
+        data["state"] = gitenv.asked(clone.top, "merge-base", new["branch"],
+                                     tracking(new))
+    return keep(clone, data)
+
+
+def _had(was, new):
+    """The last states of the server under the branches that were noted before."""
+    had = dict(was.get("had") or {})
+    if was.get("state") and was["branch"] != new["branch"]:
+        had[was["branch"]] = was["state"]
+    return had
+
+
+def _what_stays(was, new, same_place):
+    if same_place:
+        return dict(was)
+    if was.get("branch") == new["branch"]:
+        return {k: was[k] for k in ("state", "empty") if was.get(k)}
+    return {}
+
+
+def _as_it_is_called(clone, was):
+    """The old note with the name that a remote to its place has now."""
+    for remote in gitenv.line(clone.top, "remote").split("\n"):
+        if remote and spot(lead(clone, remote)) == spot(was["place"]):
+            return dict(was, remote=remote)
+    return was
+
+
+def keep(clone, data, **new):
+    """Write the note, with these changes. Whoever has seen a state of a server did
+    not begin empty.
+    """
+    if new.get("state") or data.get("state"):
+        data.pop("empty", None)
+    if not new or any(data.get(k) != v for k, v in new.items()):
+        data.update(new)
+        wholefile.write_whole(clone.branch_note, json.dumps(data))
+    return data
+
+
+# --- what a person is told ---------------------------------------------------
+def where(clone):
+    """The folder in which a line is typed."""
+    return (clone.top + "/" + clone.pre).rstrip("/")
+
+
+def unknown(clone):
+    """The question on which branch the memory is kept: a NotYet."""
+    every, data = follows(clone), written(clone)
+    names = sorted(short(b) for b in every)
+    missing = []  # (branch, git's name for it): only here it is not
+    if data and data["remote"]:
+        missing = [(short(data["branch"]), tracking(data))]
+    elif not data:
+        missing = [(m[len(REMOTES):].split("/", 1)[1], m) for m in mains(clone)]
+    for branch, there in missing:
+        if HEADS + branch not in every and known(clone, there) and holds(clone, there):
+            return gitenv.NotYet(
+                "which branch, bring the noted one" if data else
+                "which branch, bring it", branch=branch, folder=where(clone),
+                upstream=there[len(REMOTES):], branches=names)
+    if data and data["branch"] not in every:
+        return gitenv.NotYet("which branch, noted one gone", folder=where(clone),
+                             branch=short(data["branch"]), branches=names)
+    return gitenv.NotYet("which branch", folder=where(clone), branches=names)
+
+
+def folder_of(clone, branch):
+    """The other folder of this clone in which `branch` is open (`git worktree`)."""
+    said = gitenv.line(clone.top, "worktree", "list", "--porcelain")
+    for block in said.split("\n\n"):
+        rows = block.split("\n")
+        folder = rows[0][len("worktree "):]
+        if ("branch " + branch in rows and os.path.isdir(folder)
+                and not os.path.samefile(folder, clone.top)):
+            return (folder + "/" + clone.pre).rstrip("/")
+    return None
+
+
+def elsewhere(clone, opened, kept):
+    """The refusal while another branch is open than the memory's own: a NotYet."""
+    if not opened:
+        return gitenv.NotYet("not in git", reason="no branch is open in this folder")
+    there = folder_of(clone, kept)
+    parts = dict(open=short(opened), branch=short(kept))
+    if there:
+        return gitenv.NotYet("other branch, other folder", there=there, **parts)
+    return gitenv.NotYet("other branch", **parts)
+
+
+_EXPORTS = [
+    "HEADS",
+    "REMOTES",
+    "short",
+    "known",
+    "holds",
+    "beside",
+    "alone",
+    "larger",
+    "follows",
+    "lead",
+    "spot",
+    "leads_on",
+    "now",
+    "tracking",
+    "mains",
+    "written",
+    "note",
+    "obvious",
+    "home",
+    "noted",
+    "begin",
+    "keep",
+    "where",
+    "unknown",
+    "folder_of",
+    "elsewhere",
+]
+
+__all__ = list(_EXPORTS)

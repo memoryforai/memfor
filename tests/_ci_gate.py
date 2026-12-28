@@ -90,9 +90,20 @@ START_MODULES = (
     ("tests.integration.test_wall_trial", ("windows",),
      "Only Windows has permissions that can lock a session out of a folder "
      "without an administrator."),
+    ("tests.unit.core.test_notenames", SYSTEMS, ""),
     ("tests.unit.core.test_say", SYSTEMS, ""),
+    ("tests.unit.core.test_teamid", SYSTEMS, ""),
     ("tests.unit.core.test_wholefile", SYSTEMS, ""),
+    ("tests.unit.ops.test_branchword", SYSTEMS, ""),
     ("tests.unit.ops.test_gitenv", SYSTEMS, ""),
+    ("tests.unit.ops.test_gitlogin", SYSTEMS, ""),
+    ("tests.unit.ops.test_gitobjects", SYSTEMS, ""),
+    ("tests.unit.ops.test_savebranch", SYSTEMS, ""),
+    ("tests.unit.ops.test_savecopy", SYSTEMS, ""),
+    ("tests.unit.ops.test_savelist", SYSTEMS, ""),
+    ("tests.unit.ops.test_saver", SYSTEMS, ""),
+    ("tests.unit.ops.test_saver_stopped", SYSTEMS, ""),
+    ("tests.unit.ops.test_saverundo", SYSTEMS, ""),
 )
 
 #: The modules of START_MODULES that open the real Claude Code and Codex. Only

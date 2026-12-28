@@ -31,9 +31,10 @@ except ImportError:  # Windows
 
 #: The side files of every writer: ours, and those of older engines, which may
 #: work in the same folder: the index and its search cache (`.index.x1y2.tmp`),
-#: plans, the member list and settings (`plan.md.tmp.4711`), links (`a.md.tmp`).
+#: plans, the member list and settings (`plan.md.tmp.4711`), links (`a.md.tmp`),
+#: and our eight signs behind a whole name (`a.md.tmp-0a1b2c3d`).
 _SIDE_FILE_RE = re.compile(
-    r"^\.tmp-[0-9a-f]{8}$|^\.(?:index|bm25)\..*\.tmp$|\.tmp\.\d+$|\.md\.tmp$")
+    r"\.tmp-[0-9a-f]{8}$|^\.(?:index|bm25)\..*\.tmp$|\.tmp\.\d+$|\.md\.tmp$")
 
 
 def is_side_file(name):

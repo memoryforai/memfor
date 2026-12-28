@@ -173,7 +173,8 @@ class SideFileNameTest(unittest.TestCase):
     def test_ours_and_those_of_older_engines(self):
         for name in (".tmp-0a1b2c3d", "work/x/.tmp-0a1b2c3d", "work\\x\\.tmp-0a1b2c3d",
                      ".index.k3_x.tmp", ".bm25.k3_x.tmp", "plan.md.tmp.4711",
-                     "registry.json.tmp.0", "a-note.md.tmp"):
+                     "registry.json.tmp.0", "a-note.md.tmp",
+                     "a-note.md.tmp-0a1b2c3d"):
             self.assertTrue(wholefile.is_side_file(name), name)
 
     def test_a_note_is_none(self):

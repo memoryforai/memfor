@@ -220,6 +220,11 @@
     {
       "layer": "lib",
       "line_cap": 600,
+      "path": "scripts/agentware_lib/core/notenames.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
       "path": "scripts/agentware_lib/core/orgidentity.py"
     },
     {
@@ -266,6 +271,11 @@
       "layer": "lib",
       "line_cap": 600,
       "path": "scripts/agentware_lib/core/say.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
+      "path": "scripts/agentware_lib/core/teamid.py"
     },
     {
       "layer": "lib",
@@ -775,6 +785,11 @@
     {
       "layer": "lib",
       "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/branchword.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
       "path": "scripts/agentware_lib/ops/checkupcmd.py"
     },
     {
@@ -851,6 +866,16 @@
       "layer": "lib",
       "line_cap": 600,
       "path": "scripts/agentware_lib/ops/gitguards.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/gitlogin.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/gitobjects.py"
     },
     {
       "layer": "lib",
@@ -1071,6 +1096,31 @@
       "layer": "lib",
       "line_cap": 600,
       "path": "scripts/agentware_lib/ops/reviewschema.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/savebranch.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/savecopy.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/savelist.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/saver.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/saverundo.py"
     },
     {
       "layer": "lib",
@@ -2650,6 +2700,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/core/test_notenames.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/core/test_org_isolation.py"
     },
     {
@@ -2661,6 +2716,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/core/test_say.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/core/test_teamid.py"
     },
     {
       "layer": "tests",
@@ -3220,6 +3280,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/ops/_gitenv_support.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/ops/_kb_git_support.py"
     },
     {
@@ -3265,6 +3330,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/ops/_saver_support.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/ops/_transcript_miner_support.py"
     },
     {
@@ -3286,6 +3356,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/ops/test_audit.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/ops/test_branchword.py"
     },
     {
       "layer": "tests",
@@ -3366,6 +3441,16 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/ops/test_gitenv.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/ops/test_gitlogin.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/ops/test_gitobjects.py"
     },
     {
       "layer": "tests",
@@ -3700,6 +3785,36 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/ops/test_savebranch.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/ops/test_savecopy.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/ops/test_savelist.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/ops/test_saver.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/ops/test_saver_stopped.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/ops/test_saverundo.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/ops/test_scaffoldcheck.py"
     },
     {
@@ -3731,6 +3846,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/ops/test_skill_pin_floor.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/ops/test_staging.py"
     },
     {
       "layer": "tests",
@@ -4815,6 +4935,7 @@
         "agentware_lib.knowledge.index.indexread",
         "agentware_lib.ops.audit",
         "agentware_lib.ops.gitenv",
+        "agentware_lib.ops.gitlogin",
         "agentware_lib.ops.planauthor.planedit",
         "agentware_lib.ops.planauthor.planstate",
         "agentware_lib.ops.preferqueue",
@@ -4880,6 +5001,7 @@
         "agentware_lib.knowledge.graph",
         "agentware_lib.knowledge.index.indexrebuild",
         "agentware_lib.knowledge.index.indexvalidate",
+        "agentware_lib.knowledge.index.indexwrite",
         "agentware_lib.knowledge.privacy",
         "agentware_lib.knowledge.relatecmd",
         "agentware_lib.knowledge.skillentry",
@@ -5002,6 +5124,7 @@
       ],
       "depended_on_by": [
         "agentware_lib.core.gitio",
+        "agentware_lib.core.notenames",
         "agentware_lib.features.configcmd.cfgidentity",
         "agentware_lib.features.configcmd.cfgshow",
         "agentware_lib.features.dreamgate",
@@ -5012,10 +5135,11 @@
         "agentware_lib.knowledge.index.indexlock",
         "agentware_lib.knowledge.index.indexread",
         "agentware_lib.knowledge.index.indexrebuild",
+        "agentware_lib.ops.kbgit",
         "agentware_lib.ops.orgmigrate",
         "agentware_lib.ops.planlint",
         "agentware_lib.ops.prefercapture",
-        "agentware_lib.ops.staging",
+        "agentware_lib.ops.saver",
         "agentware_lib.ops.team",
         "agentware_lib.retrieval.vectorcache"
       ],
@@ -5030,6 +5154,30 @@
       "path": "scripts/agentware_lib/core/kblayout.py",
       "test_file": "tests/unit/core/test_kblayout.py",
       "test_file_present": false,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "bad_name",
+        "local",
+        "same_name"
+      ],
+      "depended_on_by": [
+        "agentware_lib.ops.gitenv",
+        "agentware_lib.ops.savelist",
+        "agentware_lib.ops.saver"
+      ],
+      "dependency_direction": "core -> (nothing above)",
+      "depends_on": [
+        "agentware_lib.core.kblayout"
+      ],
+      "layer": "core",
+      "name": "agentware_lib.core.notenames",
+      "not_owns": "the ignore rules a memory is made with (core.kblayout, read here); side files of a writer (core.wholefile); types and sizes that stay out (agentware_lib.ops.kbstage).",
+      "owns": "local(), the files that never leave this computer; bad_name(), the names that another system cannot hold; same_name(), the key under which two names are one file on some system.",
+      "path": "scripts/agentware_lib/core/notenames.py",
+      "test_file": "tests/unit/core/test_notenames.py",
+      "test_file_present": true,
       "verbs": []
     },
     {
@@ -5141,6 +5289,7 @@
         "agentware_lib.ops.reviewaudit",
         "agentware_lib.ops.reviewremediate",
         "agentware_lib.ops.reviewreport",
+        "agentware_lib.ops.saver",
         "agentware_lib.ops.scaffoldunit",
         "agentware_lib.ops.staging",
         "agentware_lib.ops.steering",
@@ -5416,7 +5565,10 @@
       ],
       "depended_on_by": [
         "agentware_lib.cli",
-        "agentware_lib.ops.gitenv"
+        "agentware_lib.ops.gitenv",
+        "agentware_lib.ops.kbgit",
+        "agentware_lib.ops.savebranch",
+        "agentware_lib.ops.staging"
       ],
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [
@@ -5428,6 +5580,29 @@
       "owns": "the answers after a save (saved(), the table _SAVED) and the refusal of a writer that got no lock (no_lock(), the table _NO_LOCK); suggest(), the one function that builds a line for a person to type; and how a name or an address may be shown (shown, without_login).",
       "path": "scripts/agentware_lib/core/say.py",
       "test_file": "tests/unit/core/test_say.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "COMPLETE",
+        "FILE",
+        "Shallow",
+        "calculate",
+        "first_line",
+        "read"
+      ],
+      "depended_on_by": [
+        "agentware_lib.ops.savelist"
+      ],
+      "dependency_direction": "core -> (nothing above)",
+      "depends_on": [],
+      "layer": "core",
+      "name": "agentware_lib.core.teamid",
+      "not_owns": "git; the caller asks it for the first commits and says whether the clone is complete. Not the member list, and not the random id of a new team.",
+      "owns": "the file `.team-id` in the folder of a team (FILE, read()) and the id that a team gets that was made before there were ids (calculate()).",
+      "path": "scripts/agentware_lib/core/teamid.py",
+      "test_file": "tests/unit/core/test_teamid.py",
       "test_file_present": true,
       "verbs": []
     },
@@ -5453,6 +5628,8 @@
         "agentware_lib.ops.orgmigrate",
         "agentware_lib.ops.planauthor.planedit",
         "agentware_lib.ops.planauthor.workstamp",
+        "agentware_lib.ops.savebranch",
+        "agentware_lib.ops.savelist",
         "agentware_lib.ops.team",
         "agentware_lib.retrieval.bench.benchledger",
         "agentware_lib.retrieval.scorecard"
@@ -8158,6 +8335,7 @@
       "dependency_direction": "knowledge -> core",
       "depends_on": [
         "agentware_lib.core.dates",
+        "agentware_lib.core.frontmatter",
         "agentware_lib.core.wholefile",
         "agentware_lib.knowledge.index.indexread"
       ],
@@ -8488,6 +8666,40 @@
           "verb": "audit"
         }
       ]
+    },
+    {
+      "anchor_symbols": [
+        "SERVER",
+        "_beside_other_work",
+        "_free_name",
+        "_goes",
+        "_left_behind",
+        "_noted",
+        "_parts",
+        "_said",
+        "_stay",
+        "_way",
+        "_what_the_old_one_has",
+        "another",
+        "branch",
+        "holds_all",
+        "unsent"
+      ],
+      "depended_on_by": [],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [
+        "agentware_lib.ops.gitenv",
+        "agentware_lib.ops.gitobjects",
+        "agentware_lib.ops.savebranch"
+      ],
+      "layer": "ops",
+      "name": "agentware_lib.ops.branchword",
+      "not_owns": "the note itself and what is obvious without it (agentware_lib.ops.savebranch); the terminal and the exit of the command (agentware_lib.ops.kbsync); the sentences (agentware_lib.core.say). It commits, moves and sends nothing.",
+      "owns": "branch(), the function behind `kb-git branch [NAME]`; the notes that lie only on another branch (unsent) and whether they can be brought over without bringing back what somebody has taken out (holds_all); another(), the question when git now sends the branch to another place than the one noted, with the lines that lead back.",
+      "path": "scripts/agentware_lib/ops/branchword.py",
+      "test_file": "tests/unit/ops/test_branchword.py",
+      "test_file_present": true,
+      "verbs": []
     },
     {
       "anchor_symbols": [
@@ -8954,19 +9166,18 @@
     {
       "anchor_symbols": [
         "ALWAYS",
+        "Busy",
         "Clone",
         "FED",
         "GitError",
-        "Reach",
+        "Lock",
+        "NotYet",
         "_Job",
-        "_TooLate",
         "_below_a_git_folder",
         "_end",
-        "_needed",
         "_run",
         "_windows_home",
         "asked",
-        "can_reach",
         "environment",
         "feed",
         "find_git",
@@ -8976,16 +9187,27 @@
         "too_old",
         "why"
       ],
-      "depended_on_by": [],
+      "depended_on_by": [
+        "agentware_lib.ops.branchword",
+        "agentware_lib.ops.gitlogin",
+        "agentware_lib.ops.gitobjects",
+        "agentware_lib.ops.savebranch",
+        "agentware_lib.ops.savecopy",
+        "agentware_lib.ops.savelist",
+        "agentware_lib.ops.saver",
+        "agentware_lib.ops.saverundo",
+        "agentware_lib.ops.staging"
+      ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
         "agentware_lib.core.filelock",
+        "agentware_lib.core.notenames",
         "agentware_lib.core.say"
       ],
       "layer": "ops",
       "name": "agentware_lib.ops.gitenv",
-      "not_owns": "saving, merging, sending or repairing; the locks themselves; the git calls on the engine's own folder and on code (agentware_lib.core.gitio).",
-      "owns": "git(), through which every git call on a memory goes: an environment of its own (environment), answers in files, real flushes, no program that lives on with a lock of ours, on Windows a git that ends with its parent; the questions that git may answer with \"no\" (asked); the places of a clone and whose hooks run for a commit (Clone); too_old() and can_reach(address).",
+      "not_owns": "saving, merging, sending or repairing; whether a login works in this environment (agentware_lib.ops.gitlogin); the lock of the index; the git calls on the engine's own folder and on code (agentware_lib.core.gitio).",
+      "owns": "git(), through which every git call on a memory goes: an environment of its own (environment), answers in files, real flushes, no program that lives on with a lock of ours, on Windows a git that ends with its parent; the questions that git may answer with \"no\" (asked); the places, names and locks of a clone, and whose hooks run for a commit (Clone, Lock); too_old(); and why something is not done now (GitError, NotYet, Busy).",
       "path": "scripts/agentware_lib/ops/gitenv.py",
       "test_file": "tests/unit/ops/test_gitenv.py",
       "test_file_present": true,
@@ -9019,8 +9241,63 @@
     },
     {
       "anchor_symbols": [
+        "Reach",
+        "_TooLate",
+        "_needed",
+        "can_reach"
+      ],
+      "depended_on_by": [],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [
+        "agentware_lib.core.filelock",
+        "agentware_lib.ops.gitenv"
+      ],
+      "layer": "ops",
+      "name": "agentware_lib.ops.gitlogin",
+      "not_owns": "what git gets to see (agentware_lib.ops.gitenv, whose environment is tried here); the sentence for the person (agentware_lib.core.say.login_needs).",
+      "owns": "can_reach(address), which tries it once, and Reach, its answer: git's reason, or the names of the variables that the person's login needs and memfor does not hand on.",
+      "path": "scripts/agentware_lib/ops/gitlogin.py",
+      "test_file": "tests/unit/ops/test_gitlogin.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "MARK",
+        "blobs",
+        "carries",
+        "changed",
+        "entries",
+        "lines",
+        "make",
+        "nothing",
+        "same",
+        "texts"
+      ],
+      "depended_on_by": [
+        "agentware_lib.ops.branchword",
+        "agentware_lib.ops.savecopy",
+        "agentware_lib.ops.savelist",
+        "agentware_lib.ops.saver"
+      ],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [
+        "agentware_lib.ops.gitenv"
+      ],
+      "layer": "ops",
+      "name": "agentware_lib.ops.gitobjects",
+      "not_owns": "how git is called (agentware_lib.ops.gitenv); which commit is made and why (agentware_lib.ops.saver); any file in the person's folder, which nothing here reads or writes.",
+      "owns": "texts() and blobs(), the texts of many files with one git call; entries() and changed(), the files of a commit and what differs between two; make(), a commit built with an index of its own; and how two texts are compared (same, lines, carries).",
+      "path": "scripts/agentware_lib/ops/gitobjects.py",
+      "test_file": "tests/unit/ops/test_gitobjects.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
         "_first_line",
         "_sanitize_commit_tag",
+        "_say_what_waits",
         "cmd_kb_git_status",
         "git_changed_paths",
         "git_has_upstream",
@@ -9046,7 +9323,11 @@
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
-        "agentware_lib.core.gitio"
+        "agentware_lib.core.gitio",
+        "agentware_lib.core.kblayout",
+        "agentware_lib.core.say",
+        "agentware_lib.ops.saver",
+        "agentware_lib.ops.staging"
       ],
       "layer": "ops",
       "name": "agentware_lib.ops.kbgit",
@@ -9097,6 +9378,7 @@
         "kb_rel_prefix"
       ],
       "depended_on_by": [
+        "agentware_lib.ops.savelist",
         "agentware_lib.ops.staging"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
@@ -10648,6 +10930,225 @@
     },
     {
       "anchor_symbols": [
+        "HEADS",
+        "REMOTES",
+        "_as_it_is_called",
+        "_candidate",
+        "_had",
+        "_is_memory",
+        "_moved_here",
+        "_on_disk",
+        "_what_stays",
+        "alone",
+        "begin",
+        "beside",
+        "elsewhere",
+        "folder_of",
+        "follows",
+        "holds",
+        "home",
+        "keep",
+        "known",
+        "larger",
+        "lead",
+        "leads_on",
+        "mains",
+        "note",
+        "noted",
+        "now",
+        "obvious",
+        "short",
+        "spot",
+        "tracking",
+        "unknown",
+        "where",
+        "written"
+      ],
+      "depended_on_by": [
+        "agentware_lib.ops.branchword",
+        "agentware_lib.ops.savecopy",
+        "agentware_lib.ops.saver"
+      ],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [
+        "agentware_lib.core.say",
+        "agentware_lib.core.wholefile",
+        "agentware_lib.ops.gitenv"
+      ],
+      "layer": "ops",
+      "name": "agentware_lib.ops.savebranch",
+      "not_owns": "the word `kb-git branch` (agentware_lib.ops.branchword); commits (agentware_lib.ops.saver); any question to a server, for none is asked here.",
+      "owns": "memfor's note of that branch (written, note, begin, keep), what is obvious without a note (obvious, home, noted), the question if nothing is (unknown), the refusal on another branch (elsewhere), the place of a memory (lead, spot), and whether the memory lies in a larger repository (beside, larger).",
+      "path": "scripts/agentware_lib/ops/savebranch.py",
+      "test_file": "tests/unit/ops/test_savebranch.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "SHELF",
+        "_lay",
+        "_to_copy",
+        "_versions",
+        "landed",
+        "meanwhile"
+      ],
+      "depended_on_by": [
+        "agentware_lib.ops.saver"
+      ],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [
+        "agentware_lib.ops.gitenv",
+        "agentware_lib.ops.gitobjects",
+        "agentware_lib.ops.savebranch",
+        "agentware_lib.ops.savelist",
+        "agentware_lib.ops.saverundo"
+      ],
+      "layer": "ops",
+      "name": "agentware_lib.ops.savecopy",
+      "not_owns": "the shelf itself, its folders and slips (it registers in SHELF); the person's open work, which is never ended; the sentences (agentware_lib.core.say).",
+      "owns": "meanwhile(), the copy of what is written while a person has something open in git; landed(), the copy of what a save has put on a branch that was opened in its middle; and SHELF, the place where the shelf puts its function.",
+      "path": "scripts/agentware_lib/ops/savecopy.py",
+      "test_file": "tests/unit/ops/test_savecopy.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "IGNORED",
+        "LITERAL",
+        "_candidates",
+        "_holds",
+        "_link",
+        "_may_go",
+        "_pending",
+        "_put_in_order",
+        "_size",
+        "_waiting_list",
+        "emptied",
+        "hidden",
+        "left_out",
+        "listed",
+        "lost_id",
+        "missing",
+        "named_badly",
+        "only_renamed",
+        "read",
+        "twins"
+      ],
+      "depended_on_by": [
+        "agentware_lib.ops.savecopy",
+        "agentware_lib.ops.saver"
+      ],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [
+        "agentware_lib.core.notenames",
+        "agentware_lib.core.teamid",
+        "agentware_lib.core.wholefile",
+        "agentware_lib.ops.gitenv",
+        "agentware_lib.ops.gitobjects",
+        "agentware_lib.ops.kbstage"
+      ],
+      "layer": "ops",
+      "name": "agentware_lib.ops.savelist",
+      "not_owns": "types, sizes and sinks (agentware_lib.ops.kbstage, asked here); names (agentware_lib.core.notenames); the commit (agentware_lib.ops.saver). It only looks, and writes nothing but the list of the deletions that wait.",
+      "owns": "listed(), the files of one team that may go into git and those that are left out, each with its reason; which deletions wait: only_renamed(), named_badly(), emptied(), lost_id(); hidden(), what git ignores and holds the text of a missing note.",
+      "path": "scripts/agentware_lib/ops/savelist.py",
+      "test_file": "tests/unit/ops/test_savelist.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "Answer",
+        "FAULT",
+        "Refused",
+        "_GoneAgain",
+        "_Job",
+        "_as_git",
+        "_check_written",
+        "_commit",
+        "_committed",
+        "_committer",
+        "_emptied",
+        "_plain_title",
+        "_ready",
+        "_reason",
+        "_saved",
+        "_stage",
+        "_staged",
+        "_stands_in_the_way",
+        "_taken_out",
+        "_tell",
+        "_tidy",
+        "_unstage",
+        "_waiting_deletions",
+        "is_engine",
+        "save",
+        "sift",
+        "waiting"
+      ],
+      "depended_on_by": [
+        "agentware_lib.ops.kbgit",
+        "agentware_lib.ops.staging"
+      ],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [
+        "agentware_lib.core.kblayout",
+        "agentware_lib.core.notenames",
+        "agentware_lib.core.paths",
+        "agentware_lib.ops.gitenv",
+        "agentware_lib.ops.gitobjects",
+        "agentware_lib.ops.savebranch",
+        "agentware_lib.ops.savecopy",
+        "agentware_lib.ops.savelist",
+        "agentware_lib.ops.saverundo"
+      ],
+      "layer": "ops",
+      "name": "agentware_lib.ops.saver",
+      "not_owns": "which files go and which deletions wait (agentware_lib.ops.savelist); the copy of what git may throw away (agentware_lib.ops.savecopy); on which branch the memory is kept (agentware_lib.ops.savebranch); sending and receiving; the sentences (agentware_lib.core.say); the lock of the index, which the writer holds.",
+      "owns": "save(), one save under the clone's save lock, and its Answer; what has to leave git first (_tidy); the refusal of a hook, looked for by halves (sift); waiting(), what is written and cannot go into git now, asked without a lock.",
+      "path": "scripts/agentware_lib/ops/saver.py",
+      "test_file": "tests/unit/ops/test_saver.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "BUSY",
+        "Opened",
+        "_clear",
+        "_identity",
+        "_open_work",
+        "_read",
+        "_sign",
+        "_works_in",
+        "is_busy",
+        "living",
+        "opened",
+        "run",
+        "stop",
+        "stopped"
+      ],
+      "depended_on_by": [
+        "agentware_lib.ops.savecopy",
+        "agentware_lib.ops.saver"
+      ],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [
+        "agentware_lib.ops.gitenv"
+      ],
+      "layer": "ops",
+      "name": "agentware_lib.ops.saverundo",
+      "not_owns": "the person's open work itself, which nothing here ends or changes; the copy of what is written meanwhile (agentware_lib.ops.saver); how git is called (agentware_lib.ops.gitenv).",
+      "owns": "living(), whether a git runs in this clone; run(), a git call that gets past the lock file of a dead git; opened(), stop() and stopped(), what a person has open in git here and why nobody may commit now.",
+      "path": "scripts/agentware_lib/ops/saverundo.py",
+      "test_file": "tests/unit/ops/test_saverundo.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
         "FINDING_KINDS",
         "_finding",
         "_read_json",
@@ -11159,18 +11660,14 @@
         "_KB_PUSH_BACKOFF_BASE",
         "_KB_PUSH_BACKOFF_CAP",
         "_KB_STAGE_REJECT_EXTS",
-        "_commit_changes",
-        "_decommit_derived",
         "_format_topics_label",
-        "_git_add_batched",
         "_is_committed_sink",
         "_is_derived_rel",
         "_is_derived_rel_scoped",
         "_kb_commit_subject",
-        "_kb_ignored_pathspecs",
         "_kb_push_backoff_delay",
+        "_memory_of",
         "_push_was_rejected",
-        "_repo_relative",
         "_strip_rel_prefix",
         "_truncate_subject",
         "cmd_kb_git_commit",
@@ -11195,6 +11692,7 @@
         "agentware_lib.features.dreamsteps.stepkbpull",
         "agentware_lib.features.fanoutmq.mqintegrate",
         "agentware_lib.features.graphdag.graphlane",
+        "agentware_lib.ops.kbgit",
         "agentware_lib.ops.kbsync",
         "agentware_lib.ops.orglint"
       ],
@@ -11202,21 +11700,23 @@
       "depends_on": [
         "agentware_lib.core.frontmatter",
         "agentware_lib.core.gitio",
-        "agentware_lib.core.kblayout",
         "agentware_lib.core.orgkeys",
         "agentware_lib.core.paths",
+        "agentware_lib.core.say",
         "agentware_lib.features.skilllock",
+        "agentware_lib.ops.gitenv",
         "agentware_lib.ops.kbgit",
         "agentware_lib.ops.kbpull",
-        "agentware_lib.ops.kbstage"
+        "agentware_lib.ops.kbstage",
+        "agentware_lib.ops.saver"
       ],
       "layer": "ops",
       "name": "agentware_lib.ops.staging",
-      "not_owns": "the nothing-lost gate kb_nothing_lost_gate and the push/merge orchestration kb_git_push_once / kb_git_push_synced / kb_git_merge_continue + cmd_kb_git_push / cmd_kb_git_merge_continue + the `kb-git` registrar register_kb_git -- these CONSUME the primitives above and moved to a NEW pure-sink module ops.kbsync (wave-6 seam 20; the wave-5 deferral is complete now that rebuild_kb / build_index_from_frontmatter live in knowledge.index). They were NOT folded back INTO staging because 581 + ~380 > the 900-line module cap. Also does NOT own the git state queries (ops.kbgit, imported downward as a same-layer ops->ops edge) or the low-level git runners (core.gitio).",
-      "owns": "the cross-team-write-isolation scoped-staging engine -- the blob/artifact caps (KB_BLOB_MAX_BYTES / _KB_STAGE_REJECT_EXTS), the rel-prefix machinery (kb_rel_prefix / _strip_rel_prefix / _is_derived_rel / _is_derived_rel_scoped), the team-scoped stage allowlist (kb_git_stage_allowlist), the conventional-commit subject rules (COMMIT_MSG_RE / COMMIT_SUBJECT_MAX / COMMIT_TOPICS_LIMIT / kb_changed_knowledge_topics / _format_topics_label / _truncate_subject) + the commit CLI (cmd_kb_git_commit), the fast-forward pull/fetch primitives (git_pull_ff / git_fetch) + pull CLI (cmd_kb_git_pull), the conflict-introspection helpers (git_unmerged_paths / git_rebase_in_progress / file_has_conflict_markers), the push primitive + rejection classifier (git_push / _push_was_rejected / RC_REPUSH_RACE), the entry-id readers the nothing-lost gate compares (git_entry_ids_at_ref / kb_entry_ids), and the bounded-retry backoff schedule (KB_PUSH_MAX_RETRIES / _KB_PUSH_BACKOFF_BASE / _KB_PUSH_BACKOFF_CAP / _kb_push_backoff_delay).",
+      "not_owns": "what goes into a commit and what stays out (agentware_lib.ops.saver); the team-scoped allowlist and the caps (agentware_lib.ops.kbstage, re-exported here). Nor the nothing-lost gate kb_nothing_lost_gate and the push/merge orchestration kb_git_push_once / kb_git_push_synced / kb_git_merge_continue + cmd_kb_git_push / cmd_kb_git_merge_continue + the `kb-git` registrar register_kb_git -- these CONSUME the primitives above and moved to a NEW pure-sink module ops.kbsync (wave-6 seam 20; the wave-5 deferral is complete now that rebuild_kb / build_index_from_frontmatter live in knowledge.index). Also does NOT own the git state queries (ops.kbgit) or the git runners (core.gitio, and ops.gitenv for a commit).",
+      "owns": "`kb-git commit` (cmd_kb_git_commit): which memory is meant (_memory_of), the subject and its rules (COMMIT_MSG_RE / COMMIT_SUBJECT_MAX / COMMIT_TOPICS_LIMIT / kb_changed_knowledge_topics / _format_topics_label / _truncate_subject), what is printed; the fast-forward pull/fetch primitives (git_pull_ff / git_fetch) + pull CLI (cmd_kb_git_pull); the conflict-introspection helpers (git_unmerged_paths / git_rebase_in_progress / file_has_conflict_markers); the push primitive + rejection classifier (git_push / _push_was_rejected / RC_REPUSH_RACE); the entry-id readers the nothing-lost gate compares (git_entry_ids_at_ref / kb_entry_ids); and the bounded-retry backoff schedule (KB_PUSH_MAX_RETRIES / _KB_PUSH_BACKOFF_BASE / _KB_PUSH_BACKOFF_CAP / _kb_push_backoff_delay).",
       "path": "scripts/agentware_lib/ops/staging.py",
       "test_file": "tests/unit/ops/test_staging.py",
-      "test_file_present": false,
+      "test_file_present": true,
       "verbs": []
     },
     {

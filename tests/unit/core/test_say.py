@@ -37,6 +37,7 @@ PARTS = {
     "clash": "a.md", "refused": "a.md", "shared": "/home/ana/my notes/shared",
     "gitignore": ".gitignore", "log": "/home/ana/log", "repository": "work",
     "branches": ["main", "side"], "notes": ["a.md", "b.md", "c.md", "d.md", "e.md"],
+    "upstream": "origin/trunk", "ways": ["set_address", "stay", "stay_goal"],
     "address": "https://ana:secret-1@example.invalid/n.git",
     "old": "https://secret-2@example.invalid/o.git",
     "new": "ssh://git:secret-3@example.invalid/n.git",
@@ -166,8 +167,16 @@ class SuggestTest(unittest.TestCase):
 
     def test_every_line_belongs_to_a_sentence(self):
         used = {n for _h, text in say._SAVED.values() for n in say._PART_RE.findall(text)}
-        # A way out for "two places" whose words the sending puts together.
-        self.assertEqual(set(say._LINES) - used, {"set_address", "add_remote"})
+        # The ways out of "two places": the one who asks names those of his case.
+        self.assertEqual(set(say._LINES) - used,
+                         {"set_address", "add_remote", "stay", "stay_goal"})
+
+    def test_the_ways_of_one_case_stand_behind_each_other(self):
+        said = say.saved("two places", **dict(PARTS, old="/srv/my notes",
+                                              ways=["add_remote", "stay"]))
+        self.assertTrue(said.endswith(
+            "To stay with /srv/my notes:  git remote add origin '/srv/my notes'  then  "
+            "git config branch.main.remote origin"), said)
 
     def test_the_full_path_only_for_another_terminal(self):
         self.assertEqual(self.words(say.suggest(["agentware", "x"])), [ENGINE, "x"])

@@ -35,7 +35,12 @@ import builtins
 import json
 import os
 import sys
+import shutil
+import tempfile
 import unittest
+from unittest import mock
+
+from tests._fixtures import run_cli
 
 try:
     from tests.unit.features._indexcmd_support import (
@@ -283,6 +288,45 @@ class SyncGuardTests(IndexCmdCase):
             self.assertEqual(IC.cmd_index_sync(_Args(fix=True, format="text")), 1)
 
 
+class EntryOfATeamTest(unittest.TestCase):
+    """Not an `IndexCmdCase`: that one points every command at its own folder."""
+
+    def test_a_learning_after_a_rebuild_is_found_at_once(self):
+        """Without its team in the list the recall of that team left it out until
+        the next `index rebuild`."""
+        root = tempfile.mkdtemp(prefix="agentware-test-teamentry-")
+        self.addCleanup(shutil.rmtree, root, True)
+        team = os.path.join(root, "teams", "ops")
+        os.makedirs(team)
+
+        def run(*argv):
+            code, out, err = run_cli(list(argv), team)
+            self.assertEqual(code, 0, err)
+            return out
+
+        def learn(topic):
+            run("learn", "--topic", topic, "--summary", topic, "--tags", "birds",
+                "--content", topic)
+            found = json.loads(run("recall", topic, "--format", "json"))
+            self.assertIn("learn-" + topic.replace(" ", "-"),
+                          [r["id"] for r in found["results"]])
+
+        def rows():
+            with open(os.path.join(team, "index.json"), encoding="utf-8") as f:
+                return {e["id"]: (e["origin"], e["team"])
+                        for e in json.load(f)["entries"]}
+        with mock.patch.dict(os.environ, {"AGENTWARE_ORG_ROOT": root,
+                                          "AGENTWARE_TEAM": "ops"}):
+            learn("herons at night")
+            run("index", "rebuild")
+            learn("otters by day")
+            added = rows()
+            run("index", "rebuild")
+            self.assertEqual(added, rows())
+        self.assertEqual(len(added), 2)
+        self.assertEqual(set(added.values()), {("team", "ops")})
+
+
 # --- the other five handlers this module owns -------------------------------
 
 class AddRemoveTests(IndexCmdCase):
@@ -300,6 +344,12 @@ class AddRemoveTests(IndexCmdCase):
         self.assertIn("ADDED entry 'learn-new'", out.getvalue())
         ids = {e["id"] for e in self.read_index()["entries"]}
         self.assertIn("learn-new", ids)
+
+    def test_a_memory_without_teams_gets_no_team_keys(self):
+        with _captured():
+            IC.cmd_index_add(self._add_args())
+        added = {e["id"]: e for e in self.read_index()["entries"]}["learn-new"]
+        self.assertFalse({"origin", "team"} & set(added))
 
     def test_add_reports_the_frontmatter_backfill(self):
         with _captured() as (out, _err):

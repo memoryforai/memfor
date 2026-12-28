@@ -300,6 +300,18 @@ class GitStateTest(unittest.TestCase):
         _run(self.repo, "mv", "README.md", "RENAMED.md")
         self.assertEqual(kbgit.git_changed_paths(self.repo), ["RENAMED.md"])
 
+    def test_changed_paths_are_the_names_on_the_disk(self):
+        """git writes a name with a space or an accent in quotes, and a new folder as
+        one name, unless it is asked for exactly the names."""
+        os.makedirs(os.path.join(self.repo, "new", "deep"))
+        names = ["new/deep/a b.md", "new/caf\u00e9.md", "x -> y.md" if os.name != "nt"
+                 else "x - y.md"]
+        for name in names:
+            with open(os.path.join(self.repo, *name.split("/")), "w",
+                      encoding="utf-8"):
+                pass
+        self.assertEqual(kbgit.git_changed_paths(self.repo), sorted(names))
+
     def test_tracked_paths_reports_only_what_git_tracks(self):
         with open(os.path.join(self.repo, "untracked.md"), "w",
                   encoding="utf-8") as f:

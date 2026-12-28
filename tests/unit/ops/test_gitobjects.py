@@ -1,0 +1,88 @@
+"""Owning unit file for `agentware_lib.ops.gitobjects` (R-MOD-06)."""
+
+import os
+import unittest
+from unittest import mock
+
+from tests.unit.ops._gitenv_support import gitenv
+from tests.unit.ops._saver_support import LIST, SaverTestCase
+
+import agentware_lib.ops.gitobjects as gitobjects  # noqa: E402
+
+
+class TextsTest(SaverTestCase):
+
+    def test_many_texts_with_one_call(self):
+        names = [self.note("ops", "n%d.md" % i, "text %d" % i) for i in range(50)]
+        self.by_hand()
+        real, calls = gitenv.git, []
+        with mock.patch.object(gitenv, "git", lambda *a, **k: (
+                calls.append(a), real(*a, **k))[1]):
+            texts = gitobjects.texts(self.repo, "HEAD", names + ["teams/ops/none.md"])
+        self.assertEqual(texts, dict({n: b"text %d" % i for i, n in enumerate(names)},
+                                     **{"teams/ops/none.md": None}))
+        self.assertEqual(len(calls), 1)
+
+    def test_what_is_no_file_has_no_text(self):
+        self.assertEqual(gitobjects.texts(self.repo, "HEAD", ["teams/ops", "teams/ops/a b"]),
+                         {"teams/ops": None, "teams/ops/a b": None})
+        self.assertEqual(gitobjects.texts(self.repo, None, ["a"]), {"a": None})
+        self.assertEqual(gitobjects.texts(self.repo, "refs/heads/none", ["a"]), {"a": None})
+
+    def test_a_name_with_a_line_break(self):
+        at = gitenv.line(self.repo, "hash-object", "-w", "--stdin", inp=b"x\n")
+        new = gitobjects.make(self.clone, "HEAD", {"teams/ops/a\nb.md": ("100644", at)},
+                              ["HEAD"], "t")
+        self.assertEqual(gitobjects.texts(self.repo, new, ["teams/ops/a\nb.md"]),
+                         {"teams/ops/a\nb.md": b"x\n"})
+
+
+class MakeTest(SaverTestCase):
+
+    def test_a_commit_beside_the_folder(self):
+        """No branch moves, and neither the index nor a file of the person changes."""
+        self.put("teams/ops/list.md", "open\n")
+        self.git("add", "teams/ops/list.md")
+        status, head = self.git("status", "--porcelain"), self.git("rev-parse", "HEAD")
+        at = gitenv.line(self.repo, "hash-object", "-w", "--stdin", inp=b"beside\n")
+        new = gitobjects.make(self.clone, head, {
+            "teams/ui/list.md": None, "teams/ui/list.md/now a folder.md": ("100644", at),
+            "CON": ("100644", at)}, [head], "a title")
+        self.assertEqual(self.git("status", "--porcelain"), status)
+        self.assertEqual(self.git("rev-parse", "HEAD"), head)
+        self.assertEqual(set(gitobjects.changed(self.repo, head, new)), {
+            "teams/ui/list.md", "teams/ui/list.md/now a folder.md", "CON"})
+        self.assertEqual(gitenv.line(self.repo, "log", "-1", "--format=%s%n%b%n%P", new)
+                         .split("\n"), ["a title", gitobjects.MARK, "", head])
+        self.assertEqual([n for n in os.listdir(self.clone.memfor) if "tmp" in n], [])
+
+    def test_the_first_commit_of_all(self):
+        at = gitenv.line(self.repo, "hash-object", "-w", "--stdin", inp=b"x")
+        new = gitobjects.make(self.clone, None, {"a.md": ("100644", at)}, [], "t")
+        self.assertEqual(gitobjects.entries(self.repo, new), {"a.md": ("100644", at)})
+
+    def test_what_changed_is_never_a_rename(self):
+        head = self.git("rev-parse", "HEAD")
+        self.move("teams/ops/list.md", "teams/ops/other.md")
+        self.by_hand()
+        rows = gitobjects.changed(self.repo, head, "HEAD")
+        self.assertIsNone(rows["teams/ops/list.md"][1])
+        self.assertIsNone(rows["teams/ops/other.md"][0])
+        everything = gitobjects.changed(self.repo, None, "HEAD")
+        self.assertEqual(set(everything), self.files())
+
+
+class CompareTest(unittest.TestCase):
+
+    def test_line_ends_of_windows_are_no_change(self):
+        self.assertEqual(gitobjects.same(LIST.replace(b"\n", b"\r\n")), LIST)
+        self.assertIsNone(gitobjects.same(None))
+
+    def test_the_note_under_another_name(self):
+        for text, want in ((LIST, True), (b"three\r\ntwo\r\nnew\r\none\r\n", True),
+                           (b"one\ntwo\n", False), (b"", False)):
+            self.assertEqual(gitobjects.carries(text, LIST), want, text)
+
+
+if __name__ == "__main__":
+    unittest.main()

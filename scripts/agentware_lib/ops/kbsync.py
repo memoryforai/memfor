@@ -510,6 +510,9 @@ def register_kb_git(sub, fmt_parent):
     p_kbcommit.add_argument(
         "--message", default=None,
         help="commit summary (default: deterministic changed-dirs summary)")
+    p_kbcommit.add_argument(
+        "--only", choices=("fleet",), default=None,
+        help="commit only this folder of the knowledge base")
     p_kbcommit.set_defaults(func=staging.cmd_kb_git_commit)
 
     p_kbpull = kbgit_sub.add_parser(

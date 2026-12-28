@@ -1,0 +1,76 @@
+"""agentware_lib.core.teamid — the id of a team: read it, or calculate it (layer: core).
+
+Owns: the file `.team-id` in the folder of a team (FILE, read()) and the id that a
+team gets that was made before there were ids (calculate()).
+Does NOT own: git; the caller asks it for the first commits and says whether the
+clone is complete. Not the member list, and not the random id of a new team.
+Layer deps: core -> stdlib only (imports nothing from agentware_lib).
+Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
+
+A team is known by its id, never by its name: two people can give one name to two
+teams. The id of an older team is a hash over the first commit of its repository
+and its name, so two computers write the same line without asking each other.
+"""
+
+import hashlib
+import os
+
+#: In the folder of the team, one line, committed like every note.
+FILE = ".team-id"
+LENGTH = 20
+#: What completes a clone that was made with `git clone --depth`.
+COMPLETE = ("git", "fetch", "--unshallow")
+
+
+class Shallow(ValueError):
+    """The first commit is missing here, so every computer would get another id."""
+
+    def __init__(self):
+        super().__init__("this clone has no full history, so the id of a team cannot "
+                         "be calculated. This completes it:  %s" % " ".join(COMPLETE))
+
+
+def first_line(data):
+    """The id in the bytes of a `.team-id`, or None if there is none."""
+    if not data:
+        return None
+    return data.decode("utf-8", "replace").strip().split("\n")[0].strip() or None
+
+
+def read(folder):
+    """The id of the team in this folder, or None if it has none yet.
+
+    A file that is there and cannot be read raises OSError: that is no team
+    without an id.
+    """
+    try:
+        with open(os.path.join(folder, FILE), "rb") as f:
+            return first_line(f.read())
+    except (FileNotFoundError, NotADirectoryError):
+        return None
+
+
+def calculate(first_commits, name, shallow=False):
+    """The id of a team that was made before there were ids.
+
+    `first_commits`: the answer of `git rev-list --max-parents=0 HEAD`, a list.
+    Two histories that were joined have two; the last one git names is the oldest.
+    """
+    if shallow:
+        raise Shallow()
+    if not first_commits:
+        raise ValueError("nothing is in git here yet, so there is no first commit")
+    text = "%s/%s" % (first_commits[-1], name)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:LENGTH]
+
+
+_EXPORTS = [
+    "FILE",
+    "COMPLETE",
+    "Shallow",
+    "first_line",
+    "read",
+    "calculate",
+]
+
+__all__ = list(_EXPORTS)
