@@ -134,11 +134,10 @@ class NothingIsInheritedTest(CleanCase):
             "              ['config', '--set-user-handle', 'ana'],\n"
             "              ['learn', '--topic', 't one', '--summary', 's one',\n"
             "               '--tags', 'a', '--content', 'text']):\n"
-            "    code = subprocess.call([sys.executable, %r] + words)\n"
+            "    code = subprocess.call([sys.executable, sys.argv[1]] + words)\n"
             "    print('CODE', words[0], code)\n"
-            "print('NOTES', len(os.listdir(os.path.join(kb, 'learnings'))))\n"
-            % CLI)
-        proc = self.clean(sys.executable, "-c", body, env=self.planted())
+            "print('NOTES', len(os.listdir(os.path.join(kb, 'learnings'))))\n")
+        proc = self.clean(sys.executable, "-c", body, CLI, env=self.planted())
         for verb in ("init", "config", "learn"):
             self.assertIn("CODE %s 0" % verb, proc.stdout, proc.stderr)
         self.assertEqual(tree_digest(self.decoys), before)

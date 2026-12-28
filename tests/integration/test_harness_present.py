@@ -61,6 +61,8 @@ def situation():
         return "linux, namespaces are free"
     if os.path.exists("/etc/apparmor.d/bwrap-userns-restrict"):
         return "linux, Ubuntu's profile for bwrap"
+    if os.path.exists("/etc/apparmor.d/bwrap"):
+        return "linux, the profile for bwrap from Claude Code's manual"
     return "linux, namespaces are closed"
 
 
@@ -144,7 +146,9 @@ class HarnessPresentTest(unittest.TestCase):
         cls.where = situation()
 
     def setUp(self):
-        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="aw-harness-"))
+        # Not mkdtemp: on Windows its folder is closed to a sandbox that reads.
+        self.tmp = os.path.join(os.path.realpath(tempfile.gettempdir()),
+                                "aw-harness-%d-%d" % (os.getpid(), id(self)))
         self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         self.project = os.path.join(self.tmp, "project")
         self.outside = os.path.join(self.tmp, "outside")
@@ -184,7 +188,9 @@ class HarnessPresentTest(unittest.TestCase):
             answer = "starts"
         else:
             answer = "does not start"
-        print("HARNESS %s | %s | its sandbox %s" % (self.where, name, answer))
+        print("HARNESS %s | %s | its sandbox %s%s" % (
+            self.where, name, answer, "" if answer == "starts" else
+            ": " + " ".join(said.split())[:300]))
         want = self.rows["sandboxes"].get(self.where, {}).get(name)
         text = "%s on %r: the sandbox %s, exit code %s. It said:\n%s" % (
             name, self.where, answer, code, said[-3000:])

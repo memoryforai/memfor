@@ -78,6 +78,14 @@ jobs:
       - name: Install what the sandboxes of both programs need
         run: sudo apt-get update -q && sudo apt-get install --yes -q bubblewrap socat
 
+      # Without a profile Ubuntu 24.04 lets an ordinary user start no bwrap. This
+      # is the one from Claude Code's manual (sandbox-troubleshooting). With
+      # Ubuntu's own, bwrap-userns-restrict, only the sandbox of Codex starts.
+      - name: Allow bubblewrap to make namespaces
+        run: |
+          printf '%s\n' 'abi <abi/4.0>,' 'include <tunables/global>' 'profile bwrap /usr/bin/bwrap flags=(unconfined) {' '  userns,' '}' | sudo tee /etc/apparmor.d/bwrap
+          sudo apparmor_parser -r /etc/apparmor.d/bwrap
+
       - name: Install the two real programs
         run: npm install --global --no-fund --no-audit @anthropic-ai/claude-code@2.1.358 @openai/codex@0.180.0
 

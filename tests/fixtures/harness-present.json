@@ -19,8 +19,8 @@
       "claude": {"answer": "starts"},
       "codex": {"answer": "starts"}
     },
-    "linux, namespaces are free": {
-      "why": "an ordinary user may make namespaces, so bubblewrap needs no profile",
+    "linux, the profile for bwrap from Claude Code's manual": {
+      "why": "bwrap and what it starts may make namespaces; start.yml loads this profile",
       "claude": {"answer": "starts"},
       "codex": {"answer": "starts"}
     },
@@ -28,6 +28,11 @@
       "why": "AppArmor allows bwrap to make namespaces and takes all powers from what bwrap starts; Claude Code makes a second namespace in there",
       "claude": {"answer": "does not start", "says": "nested userns is capability-restricted"},
       "codex": {"answer": "starts"}
+    },
+    "linux, namespaces are closed": {
+      "why": "Ubuntu 24.04 without a profile for bwrap, as GitHub's machine is before start.yml loads one",
+      "claude": {"answer": "does not start", "says": "AppArmor"},
+      "codex": {"answer": "does not start", "says": "loopback: Failed RTM_NEWADDR"}
     },
     "windows": {
       "why": "Claude Code has no sandbox on Windows without WSL",

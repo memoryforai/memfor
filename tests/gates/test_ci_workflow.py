@@ -220,7 +220,11 @@ class StartWorkflowTest(unittest.TestCase):
                 "@anthropic-ai/claude-code@2.1.358 @openai/codex@0.180.0")
     VERSIONS = "claude --version && codex --version"
     LINUX = ("sudo apt-get update -q && sudo apt-get install --yes -q "
-             "bubblewrap socat",)
+             "bubblewrap socat",
+             "printf '%s\\n' 'abi <abi/4.0>,' 'include <tunables/global>' "
+             "'profile bwrap /usr/bin/bwrap flags=(unconfined) {' '  userns,' '}' "
+             "| sudo tee /etc/apparmor.d/bwrap",
+             "sudo apparmor_parser -r /etc/apparmor.d/bwrap")
     #: Every shell line of each job, in order.
     LINES = {
         "macos": (PROGRAMS, VERSIONS, PYTHON),
