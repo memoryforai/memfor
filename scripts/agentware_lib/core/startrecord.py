@@ -78,7 +78,8 @@ class Refused(Exception):
     part that asks about a session or a team. `situation` names the sentence
     (core.saystart).
 
-    `doing` is what was asked for, a word of saystart: START, RUN, READ, SAVE or ASK.
+    `doing` is what was asked for, a word of saystart: START, RUN, READ, SAVE, ASK
+    or TOOL.
     The parts may be completed until the sentence is printed. One of them is `line`, the
     words as typed; without it a suggested line names our own memfor.
     """

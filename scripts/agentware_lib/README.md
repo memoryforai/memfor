@@ -298,6 +298,8 @@ NOW (see `planned_layout` in the manifest for the full target map).
 | `agentware_lib.ops.closedplaces` | ops | what a session may not read: every other memory, item by item where my own lies in the same folder (`closed`), and the rest of the computer (`all_but`); skills of other teams (`foreign_skills`), where a harness keeps its chats (`chat_texts`) | `tests/unit/ops/test_closedplaces.py` |
 | `agentware_lib.ops.codexopts` | ops | the arguments for Codex (`argv`): the hand-over in every command, our texts behind those of the person, the permission profile, and which chat may go on | `tests/unit/ops/test_codexopts.py` |
 | `agentware_lib.ops.harnessopts` | ops | with which arguments, variables and files a start opens its harness (`options`), and `SAVING_WORDS`, the one list of commands that may save from inside a sandbox | `tests/unit/ops/test_harnessopts.py` |
+| `agentware_lib.ops.gate` | ops | main(), behind `scripts/hooks/gate.sh EVENT open\|locked RECORD`; the chat file of a chat in Claude Code; the note of a harness process that a start did not open itself; answer(), the decision for one event. | `tests/unit/ops/test_gate.py` |
+| `agentware_lib.ops.namedplaces` | ops | check(), which refuses a call of a tool that names another memory, a chat of another team, a file of memfor itself, or on Windows a program outside of the session; Lock, what it compares with. | `tests/unit/ops/test_namedplaces.py` |
 
 ## Naming disambiguation ("gate"/"lint" fan out — the manifest resolves each to ONE module)
 

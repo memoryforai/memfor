@@ -140,9 +140,8 @@ def _claude_settings(record, project, settings):
             data["disableAllHooks"] = False
         data["skillOverrides"] = {name: "off" for name in sorted(skills)}
         data["crossSessionInbound"] = "refuse"
-    gate = os.path.join(record["ENGINE"], "scripts", "hooks", "gate.sh")
-    if os.path.exists(gate):    # a hook that is not there would block every prompt
-        data["hooks"] = {event: [{"hooks": [_hook(gate, event)]}] for event in events}
+    data["hooks"] = {event: [{"hooks": [_hook(record, event, settings is not None)]}]
+                     for event in events}
     return data
 
 
@@ -170,10 +169,13 @@ def _open_folders(record, project):
     return [f for f in (project, record["MEMORY"], shared) if f and os.path.isdir(f)]
 
 
-def _hook(gate, event):
-    hook = {"type": "command", "timeout": 10,
-            "command": "%s %s" % (shlex.quote(gate.replace(os.sep, "/")), event)}
-    return hook if event == "SessionStart" else dict(hook, onFailure="block")
+def _hook(record, event, locked):
+    """`onFailure`: a gate that is too slow or broken stops the chat, but only with
+    another memory. Claude Code cannot stop at the start of a chat."""
+    gate = os.path.join(record["ENGINE"], "scripts", "hooks", "gate.sh")
+    words = [gate.replace(os.sep, "/"), event, "locked" if locked else "open", record.path]
+    hook = {"type": "command", "timeout": 10, "command": " ".join(map(shlex.quote, words))}
+    return dict(hook, onFailure="block") if locked and event != "SessionStart" else hook
 
 
 def claude_path(path):

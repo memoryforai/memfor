@@ -82,6 +82,20 @@ START_ROWS = (
      LOCAL, 22, "tests.unit.ops.test_closedplaces",
      "close a folder as a whole although my notes lie in it: the session cannot read "
      "its own memory any more"),
+    ("kb:the-gate-knows-whose-chat-it-is", "kb_integrity",
+     "The hook of a start in Claude Code (`scripts/hooks/gate.sh`, `ops.gate`): it "
+     "notes the chat, asks the checks before each prompt, and with another memory a "
+     "chat that nobody knows never reaches the model; one memory is never stopped",
+     LOCAL, 22, "tests.unit.ops.test_gate",
+     "let a chat without a chat file go on: an old chat of another team is continued "
+     "with the notes of this one"),
+    ("kb:a-command-names-no-other-memory", "kb_integrity",
+     "What a tool call names (`ops.namedplaces`): another memory in any spelling, a "
+     "search from above one, the history of all teams and the chats of others are "
+     "refused; a guard, no wall",
+     LOCAL, 22, "tests.unit.ops.test_namedplaces",
+     "look only at the full path: a relative path and a link lead into the other "
+     "memory"),
     ("kb:a-harness-is-opened-locked", "kb_integrity",
      "The options, variables and files of one start (`ops.harnessopts`): the "
      "hand-over, the closed places, no memory of the harness's own; no file of the "
@@ -170,6 +184,18 @@ START_PROBES = {
         "path": "scripts/agentware_lib/ops/closedplaces.py",
         "find": "        if not any(below(k, place) for k in self.keep):",
         "replace": "        if True:"
+    },
+    "kb:the-gate-knows-whose-chat-it-is": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/gate.py",
+        "find": "    known = startrecord.chat(number)\n    if not known and case.strict:",
+        "replace": "    known = startrecord.chat(number)\n    if False:"
+    },
+    "kb:a-command-names-no-other-memory": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/namedplaces.py",
+        "find": "        if any(_below(real, place) for place in lock.closed):",
+        "replace": "        if False:"
     },
     "kb:a-harness-is-opened-locked": {
         "kind": "replace",

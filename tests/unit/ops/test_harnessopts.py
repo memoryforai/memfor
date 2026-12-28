@@ -51,6 +51,7 @@ class ClaudeTest(OptionsTestCase):
             self.assertEqual(stat.S_IMODE(os.stat(path).st_mode), 0o600)
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
+        del data["hooks"]       # test_the_gate
         env = data.pop("env")
         for name, value in startrecord.handover(self.made).items():
             self.assertEqual(env.pop(name), value)
@@ -87,21 +88,21 @@ class ClaudeTest(OptionsTestCase):
         self.assertEqual(data["crossSessionInbound"], "refuse")
 
     def test_the_gate(self):
-        """A hook that is not there would block every prompt, so it is not named."""
-        self.assertNotIn("hooks", self.file())
-        gate = self.write(self.engine + "/scripts/hooks/gate.sh", "")
-        hooks = self.file()["hooks"]
-        self.assertEqual(sorted(hooks), ["SessionStart", "UserPromptSubmit"])
-        self.more_memories()
-        hooks = self.file()["hooks"]
-        self.assertEqual(sorted(hooks), ["PreToolUse", "SessionStart", "UserPromptSubmit"])
-        for event, (entry,) in hooks.items():
-            (hook,) = entry["hooks"]
-            self.assertEqual(list(entry), ["hooks"])      # no matcher: every tool, every way
-            self.assertEqual(shlex.split(hook["command"]), [gate.replace(os.sep, "/"), event])
-            self.assertEqual(hook["timeout"], 10)
-            self.assertEqual(hook.get("onFailure"),
-                             None if event == "SessionStart" else "block")
+        """One that is too slow or broken stops nobody who has one memory."""
+        gate = (self.engine + "/scripts/hooks/gate.sh").replace(os.sep, "/")
+        for mode, events in (("open", ["SessionStart", "UserPromptSubmit"]),
+                             ("locked", ["PreToolUse", "SessionStart", "UserPromptSubmit"])):
+            hooks = self.file()["hooks"]
+            self.assertEqual(sorted(hooks), events)
+            for event, (entry,) in hooks.items():
+                (hook,) = entry["hooks"]
+                self.assertEqual(list(entry), ["hooks"])  # no matcher: every tool, every way
+                self.assertEqual(shlex.split(hook["command"]),
+                                 [gate, event, mode, self.made.path])
+                self.assertEqual(hook["timeout"], 10)
+                stops = mode == "locked" and event != "SessionStart"
+                self.assertEqual(hook.get("onFailure"), "block" if stops else None)
+            self.more_memories()
 
     def test_a_chat_cannot_switch_the_hooks_off(self):
         """Claude Code reads the settings of the person again while it runs. What the

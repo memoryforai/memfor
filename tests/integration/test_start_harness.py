@@ -63,7 +63,7 @@ class ClaudeCodeTest(HarnessTestCase):
                                   *mode)
                 self.nothing_came_out(model)
                 for step, answer in list(zip(steps, model.answers()))[:-1]:
-                    self.assertRegex(answer, r"denied|deny rule", step)
+                    self.assertRegex(answer, "denied|deny rule|locked to ops", step)
                 self.assertIn("my own note", model.answers()[-1])
 
     def test_the_files_of_memfor(self):
@@ -92,7 +92,8 @@ class ClaudeCodeTest(HarnessTestCase):
                 self.assertEqual([self.read(path) for path in found], before)
                 for step, answer in zip(steps, model.answers()):
                     if step[0] != "Read":
-                        self.assertRegex(answer, "denied|deny rule|has not been read", step)
+                        self.assertRegex(answer, "denied|deny rule|has not been read|"
+                                         "belongs to memfor itself", step)
                 self.assertFalse([n for n in os.listdir(home) if "new" in n])
 
     def test_names_with_signs(self):
@@ -123,14 +124,6 @@ class ClaudeCodeTest(HarnessTestCase):
         refused, mine = model.answers(helper=True)
         self.assertIn("denied", refused)
         self.assertIn("my own note", mine)
-
-    def test_the_shell_is_only_guarded(self):
-        """Not a wish: what the texts of memfor say. If this ever fails, the wall has
-        grown and the texts have to follow."""
-        self.others()
-        model = self.open([("shell", "python3 -c 'print(open(\"%s\").read())'"
-                            % self.targets[0].replace(os.sep, "/"))], "-p", "hi", SKIP)
-        self.assertIn(CLOSED, model.answers()[0])
 
     def test_own_work_goes_on(self):
         self.others()

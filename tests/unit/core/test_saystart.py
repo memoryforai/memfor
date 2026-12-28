@@ -39,7 +39,7 @@ PARTS = {
     "lock": "personal, Claude Code", "asked": 'team "ops"', "name": "MEMFOR_TEAM",
     "value": "ops", "harnesses": ["claude", "codex"], "chat": "0a1b", "field": "PROJECT",
     "program": "claude", "engine": "/home/ana/aw", "who": "ana", "computer": "macbook",
-    "since": "09:12", "why": "moving", "option": "--team",
+    "since": "09:12", "why": "moving", "option": "--team", "memory": "/home/ana/my notes",
 }
 #: Rows whose line is its part.
 PARTS.update((part, [("memfor", "--", "it's %PATH%")]) for part in (

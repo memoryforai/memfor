@@ -925,6 +925,11 @@
     {
       "layer": "lib",
       "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/gate.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
       "path": "scripts/agentware_lib/ops/gitenv.py"
     },
     {
@@ -1011,6 +1016,11 @@
       "layer": "lib",
       "line_cap": 600,
       "path": "scripts/agentware_lib/ops/metricscmd.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/namedplaces.py"
     },
     {
       "layer": "lib",
@@ -1481,6 +1491,11 @@
       "layer": "hooks",
       "line_cap": 250,
       "path": "scripts/hooks/common.sh"
+    },
+    {
+      "layer": "hooks",
+      "line_cap": 250,
+      "path": "scripts/hooks/gate.sh"
     },
     {
       "layer": "hooks",
@@ -2750,6 +2765,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/integration/test_start_gate.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/integration/test_start_harness.py"
     },
     {
@@ -3695,6 +3715,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/ops/test_gate.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/ops/test_git_coauthor_guard.py"
     },
     {
@@ -3821,6 +3846,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/ops/test_minerscan.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/ops/test_namedplaces.py"
     },
     {
       "layer": "tests",
@@ -5152,7 +5182,9 @@
         "agentware_lib.core.mayuse",
         "agentware_lib.features.skillowner",
         "agentware_lib.ops.closedplaces",
+        "agentware_lib.ops.gate",
         "agentware_lib.ops.harnessopts",
+        "agentware_lib.ops.namedplaces",
         "agentware_lib.ops.startcmd"
       ],
       "dependency_direction": "core -> (nothing above)",
@@ -5667,7 +5699,8 @@
         "processes"
       ],
       "depended_on_by": [
-        "agentware_lib.core.startrecord"
+        "agentware_lib.core.startrecord",
+        "agentware_lib.ops.gate"
       ],
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [
@@ -5709,6 +5742,7 @@
         "agentware_lib.core.config.whichteam",
         "agentware_lib.core.startrecord",
         "agentware_lib.features.skillowner",
+        "agentware_lib.ops.gate",
         "agentware_lib.ops.harnessopts",
         "agentware_lib.ops.startcmd"
       ],
@@ -5816,6 +5850,7 @@
         "agentware_lib.ops.fleet.fleetshard",
         "agentware_lib.ops.harnessopts",
         "agentware_lib.ops.kbstage",
+        "agentware_lib.ops.namedplaces",
         "agentware_lib.ops.orglint",
         "agentware_lib.ops.orgmigrate",
         "agentware_lib.ops.staging",
@@ -5874,6 +5909,7 @@
         "agentware_lib.ops.gitguards",
         "agentware_lib.ops.kbsync",
         "agentware_lib.ops.metricscmd",
+        "agentware_lib.ops.namedplaces",
         "agentware_lib.ops.planauthor.plankernelpath",
         "agentware_lib.ops.releasegate",
         "agentware_lib.ops.releasepreflight",
@@ -6196,6 +6232,7 @@
         "RUN",
         "SAVE",
         "START",
+        "TOOL",
         "_filled",
         "_line",
         "_ours",
@@ -6220,6 +6257,7 @@
         "agentware_lib.core.startrecord",
         "agentware_lib.features.skillowner",
         "agentware_lib.ops.codexopts",
+        "agentware_lib.ops.gate",
         "agentware_lib.ops.harnessopts",
         "agentware_lib.ops.startcmd"
       ],
@@ -6282,7 +6320,9 @@
         "agentware_lib.core.mayuse",
         "agentware_lib.ops.closedplaces",
         "agentware_lib.ops.codexopts",
+        "agentware_lib.ops.gate",
         "agentware_lib.ops.harnessopts",
+        "agentware_lib.ops.namedplaces",
         "agentware_lib.ops.startcmd"
       ],
       "dependency_direction": "core -> (nothing above)",
@@ -9726,7 +9766,8 @@
       ],
       "depended_on_by": [
         "agentware_lib.ops.codexopts",
-        "agentware_lib.ops.harnessopts"
+        "agentware_lib.ops.harnessopts",
+        "agentware_lib.ops.namedplaces"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
@@ -9759,6 +9800,7 @@
         "_is_of_project",
         "_is_our_server",
         "_open",
+        "_opens_here",
         "_opens_nothing",
         "_own_sandbox",
         "_own_settings",
@@ -10101,6 +10143,42 @@
       "owns": "the advisory freshness + conflict-detection domain (Phase 2.2): the volatile- category set (VOLATILE_CATEGORIES) whose facts decay per R-FAIL-08, the same-category token-set Jaccard duplicate threshold (_CONFLICT_JACCARD), the two pure detectors -- stale_entries (volatile entries whose effective last_verified is older than the window) and conflict_pairs (same-category pairs at/above the Jaccard threshold) -- plus the advisory report assembler build_stale_report and its text renderer _print_stale_report.",
       "path": "scripts/agentware_lib/ops/freshness.py",
       "test_file": "tests/unit/ops/test_freshness.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "PROMPT",
+        "START",
+        "TOOL",
+        "_name",
+        "_note_process",
+        "_prompt",
+        "_same_start",
+        "_start",
+        "_stopped",
+        "_team",
+        "_tool",
+        "_unknown",
+        "answer",
+        "main"
+      ],
+      "depended_on_by": [],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [
+        "agentware_lib.core.config.mysettings",
+        "agentware_lib.core.livingprocs",
+        "agentware_lib.core.mayuse",
+        "agentware_lib.core.saystart",
+        "agentware_lib.core.startrecord",
+        "agentware_lib.ops.namedplaces"
+      ],
+      "layer": "ops",
+      "name": "agentware_lib.ops.gate",
+      "not_owns": "the checks 1 to 9 (core.mayuse); which places a tool call names (ops.namedplaces); the record and the chat files (core.startrecord); the sentences (core.saystart); the line that names this hook (ops.harnessopts).",
+      "owns": "main(), behind `scripts/hooks/gate.sh EVENT open|locked RECORD`; the chat file of a chat in Claude Code; the note of a harness process that a start did not open itself; answer(), the decision for one event.",
+      "path": "scripts/agentware_lib/ops/gate.py",
+      "test_file": "tests/unit/ops/test_gate.py",
       "test_file_present": true,
       "verbs": []
     },
@@ -10688,6 +10766,43 @@
           "verb": "dashboard"
         }
       ]
+    },
+    {
+      "anchor_symbols": [
+        "Lock",
+        "WINDOWS",
+        "_Look",
+        "_bare",
+        "_below",
+        "_filled",
+        "_fold",
+        "_may_be_path",
+        "_own_names",
+        "_parts",
+        "_plain",
+        "_shows_texts",
+        "_strings",
+        "check"
+      ],
+      "depended_on_by": [
+        "agentware_lib.ops.gate"
+      ],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [
+        "agentware_lib.core.config.mysettings",
+        "agentware_lib.core.orgkeys",
+        "agentware_lib.core.paths",
+        "agentware_lib.core.startrecord",
+        "agentware_lib.ops.closedplaces"
+      ],
+      "layer": "ops",
+      "name": "agentware_lib.ops.namedplaces",
+      "not_owns": "which places are closed (ops.closedplaces); when it is asked and how a harness hears the answer (ops.gate); the sentences (core.saystart).",
+      "owns": "check(), which refuses a call of a tool that names another memory, a chat of another team, a file of memfor itself, or on Windows a program outside of the session; Lock, what it compares with.",
+      "path": "scripts/agentware_lib/ops/namedplaces.py",
+      "test_file": "tests/unit/ops/test_namedplaces.py",
+      "test_file_present": true,
+      "verbs": []
     },
     {
       "anchor_symbols": [

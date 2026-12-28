@@ -32,11 +32,11 @@ RESERVED = ("status", "setup", "loop", "resume", "settings", "approve", "doctor"
 HARNESSES = {"claude": "Claude Code", "codex": "Codex"}
 
 #: What a command does, and so how its refusal ends.
-#: ASK is the hook that stops a prompt.
-START, RUN, READ, SAVE, ASK = "start", "run", "read", "save", "ask"
+#: ASK is the hook that stops a prompt, TOOL the one that stops a tool.
+START, RUN, READ, SAVE, ASK, TOOL = "start", "run", "read", "save", "ask", "tool"
 _ENDS = {START: "Nothing was started.", RUN: "Nothing was started.",
          READ: "Nothing was read.", SAVE: "Nothing was saved.",
-         ASK: "The model was not asked."}
+         ASK: "The model was not asked.", TOOL: "The tool did not run."}
 
 #: Lines that do not come from what was typed. `{value}` is one value of the part.
 _LINES = {
@@ -56,6 +56,8 @@ _LINES = {
     "unlock": ("agentware", "memory", "unlock"),
     "free_skill": ("agentware", "skill", "sync", "--uninstall", "{word}"),
     "git_init": ("git", "init"),
+    "own_history": ("git", "-C", "{memory}", "log", "-p", "--", "NOTE.md"),
+    "status": ("memfor", "status"),
     "tmux": ("tmux", "set-environment", "-gu", "MEMFOR_START"),
 }
 
@@ -208,6 +210,28 @@ _REFUSED = {
                      "the one in {engine}.", (), ""),
     "other memory": ("{path} belongs to {another}. This session is locked to {team}.",
                      (), ""),
+    "unknown chat": ("memfor does not know to which {kind} this chat ({chat}) belongs.\n"
+                     + _AGAIN, (), ""),
+    # --- what the gate stops before a tool runs
+    "gate broken": ("the check of memfor before this step has failed: {reason}.", (), ""),
+    "above a memory": (
+        "{path} also holds notes of {another}, and this session is locked to {team}. Name "
+        "the folder that you mean. Your notes are in {memory}.", (), ""),
+    "history of all": (
+        "git keeps the notes of every team there in one history, and this session is "
+        "locked to {team}. Name the files that you mean, for example:  {own_history}",
+        (), ""),
+    "chats of all": (
+        "{path} is not known as a chat of {team}. This session is locked to {team}.",
+        (), ""),
+    "file of memfor": (
+        "{path} belongs to memfor itself, and the lock of this session hangs on it. What "
+        "it says is told by:  {status}", (), ""),
+    "program outside": (
+        "{word} starts a program that does not belong to this session. If you need it, "
+        "type the line in a terminal of your own.", (), ""),
+    "network path": (
+        "{path} is a network path to this same computer. Take the ordinary path.", (), ""),
     # --- words for the harness that a start does not pass on
     "word not passed on": ("{word} does not go to {harness}: {reason}.", (), ""),
     "chat of nobody": ("memfor cannot see to which {kind} the chat of \"{word}\" belongs.",
@@ -340,7 +364,7 @@ def locked_to(team, harness=None):
 def refused(situation, command, line=("memfor",), alone=False, **parts):
     """The refusal, ready to be printed to the error output.
 
-    `command` is START, RUN, READ, SAVE or ASK; `line` the words as they were typed, the
+    `command` is START, RUN, READ, SAVE, ASK or TOOL; `line` the words as they were typed, the
     program first, as it was called. A part that the sentence needs and nobody gave
     raises KeyError here, never a sentence with a hole; a row without a value is left
     out. `by` is the name of the variable that said the wrong word. `alone`: a person
@@ -408,6 +432,8 @@ _TOLD = {
     # Once for each project, because Codex may change nothing in such a folder.
     "no git": "Codex cannot change files here because this folder has no git.\n"
               "To allow it:  {git_init}",
+    "lock missing": "since this chat was opened, another memory has come to this computer. "
+                    "This chat is not locked to {team} yet. " + _AGAIN,
 }
 
 
@@ -437,6 +463,7 @@ _EXPORTS = [
     "READ",
     "SAVE",
     "ASK",
+    "TOOL",
     "REASONS",
     "told",
     "retyped",
