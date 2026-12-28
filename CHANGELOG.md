@@ -52,6 +52,11 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
 
 ### Added
 
+- **A key stays out of git.** Before a commit memfor looks at the new lines of the
+  notes. A file with a private key or a token of AWS, GitHub, OpenAI, Anthropic,
+  Slack, Google, Stripe or npm is not committed, all others are; the answer names
+  the file, the line and the kind, never the text. What may be a password is
+  committed and named once.
 - **`kb-git commit --only fleet`** commits only the run log of a team.
 - **`kb-git status` says what waits and why**: on stderr, in words, beside the
   unchanged fields and the unchanged `--format json`.

@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 590,
+    "rows": 592,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 130,
@@ -42,7 +42,7 @@
       "dream_maintenance": 7,
       "env_config": 82,
       "evaluation_quality": 4,
-      "kb_integrity": 28,
+      "kb_integrity": 30,
       "loop_orchestration": 7,
       "modularity": 21,
       "org_team": 7,
@@ -51,13 +51,13 @@
       "test_corpus": 256
     },
     "by_status": {
-      "required": 581,
+      "required": 583,
       "excluded": 5,
       "superseded": 4
     },
     "by_verification": {
       "generated": 482,
-      "curated": 103,
+      "curated": 105,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -3340,6 +3340,48 @@
           "path": "scripts/agentware_lib/ops/gitobjects.py",
           "find": "        out.append(said[at:at + size] if head[-2] == b\"blob\" else None)",
           "replace": "        out.append(said[at:at + size])"
+        }
+      }
+    },
+    {
+      "id": "kb:a-key-is-known-by-its-form",
+      "dimension": "kb_integrity",
+      "capability": "`ops.keyscan` names the lines of a text that hold a key, by forms that nothing else has, and apart from them those that may hold a password; the answer never holds what was found",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_keyscan",
+        "mutation": "take each long word behind `sk-` for a key: a link to a news page then keeps the note out of git",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/keyscan.py",
+          "find": "     r\"\\bsk-(?=[A-Za-z0-9_-]{32})(?:[A-Za-z0-9_-]*[A-Za-z0-9]{20}\"",
+          "replace": "     r\"\\bsk-(?=[A-Za-z0-9_-]{32})(?:[A-Za-z0-9_-]*\""
+        }
+      }
+    },
+    {
+      "id": "kb:a-key-stays-out-of-git",
+      "dimension": "kb_integrity",
+      "capability": "A save looks for keys in the new lines of its files (`ops.savekeys`): the file with a key stays out whole, the others go, and what somebody writes between the look and the commit is looked at again",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_savekeys",
+        "mutation": "trust the first look: a key that an editor writes at the moment of the commit goes into git",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/savekeys.py",
+          "find": "        if not late:\n",
+          "replace": "        if True:\n"
         }
       }
     },

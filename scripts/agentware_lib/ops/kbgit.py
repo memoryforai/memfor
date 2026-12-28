@@ -109,14 +109,22 @@ def cmd_kb_git_status(args):
 
 
 def _say_what_waits(target):
-    """One line to the error output if something written cannot go into git now."""
+    """To the error output: what is written and cannot go into git now, and why."""
     # Function-local: the saver stands on kbstage, and that on this module.
     import agentware_lib.ops.saver as saver
     import agentware_lib.ops.staging as staging
     folder, team, area = staging._memory_of(target)
-    waits = saver.waiting(folder, team, area)
+    said = _refusal(saver.waiting(folder, team, area))
+    said += [say.saved(s, **parts) for s, parts in
+             saver.keys_waiting(folder, team, area)]
+    if said:
+        sys.stderr.write("\n".join(said) + "\n")
+
+
+def _refusal(waits):
+    """The lines for the answer of saver.waiting()."""
     if waits is None:
-        return
+        return []
     refusal, files = waits
     situation, parts = refusal.situation, dict(refusal.parts)
     if files and situation == "not in git":
@@ -126,7 +134,7 @@ def _say_what_waits(target):
     said = [say.saved(situation, **parts)]
     if situation.startswith("other branch"):
         said.append(say.saved("other branch, wrong one", **parts))
-    sys.stderr.write("\n".join(said) + "\n")
+    return said
 
 
 def git_toplevel(target):

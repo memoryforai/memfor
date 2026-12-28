@@ -1,0 +1,86 @@
+"""agentware_lib.ops.keyscan — does a text hold a key or a password? (layer: ops).
+
+Owns: scan(), which names the lines that hold one, in two strengths, and new_lines(),
+which of its lines a note has gained.
+Does NOT own: which files are asked about and what follows (agentware_lib.ops.savekeys);
+the patterns of what only may be a password: those of the redaction of chats
+(agentware_lib.ops.sessionparse.minerextract), used here as they are.
+Layer deps: ops -> ops (sessionparse.minerextract).
+Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
+
+Pure: text in, line numbers and kinds out. What is found is never handed back, not
+even a part of it, so no message and no log can hold it.
+"""
+
+import re
+
+from agentware_lib.ops.sessionparse.minerextract import _transcript_redact_secrets
+
+#: Forms that nothing else has. `sk-` alone stands in links (`sk-hynix-says-...`) and
+#: in names of branches: so 20 letters or digits in a row, or a capital and a digit.
+_EXACT = tuple((kind, re.compile(form, re.ASCII)) for kind, form in (
+    ("a private key", r"-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----"),
+    ("an AWS key", r"\bAKIA[0-9A-Z]{16}\b"),
+    ("a GitHub token", r"\bgh[pousr]_[A-Za-z0-9]{36,}|\bgithub_pat_[A-Za-z0-9_]{50,}"),
+    ("an OpenAI or Anthropic key",
+     r"\bsk-(?=[A-Za-z0-9_-]{32})(?:[A-Za-z0-9_-]*[A-Za-z0-9]{20}"
+     r"|(?=[a-z0-9_-]*[A-Z])(?=[A-Za-z_-]*[0-9])[A-Za-z0-9_-]{32})"),
+    ("a Slack token", r"\bxox[abprs]-[A-Za-z0-9-]{20,}"),
+    ("a Google key", r"\bAIza[0-9A-Za-z_-]{35}\b"),
+    ("a Stripe key", r"\b[sr]k_live_[0-9A-Za-z]{20,}"),
+    ("an npm token", r"\bnpm_[A-Za-z0-9]{36}\b"),
+))
+#: `task-key-scan-proposal`, `sk-hynix-says-...`: the redaction of chats hides them, for
+#: there one word too many costs nothing. Here a person would be asked about each.
+_ORDINARY = re.compile(r"(?<=[A-Za-z0-9])sk-|\bsk(?:-[a-z]{1,19}|-[0-9]{1,8})+(?![\w-])")
+PASSWORD = "a password"
+
+
+def plain(data):
+    """The text in these bytes, also in UTF-16: whatever cannot be read is replaced."""
+    return data.decode("utf-8", "replace").replace("\0", "")
+
+
+def _exact(line):
+    return next((kind for kind, form in _EXACT if form.search(line)), None)
+
+
+def _maybe(line):
+    line = _ORDINARY.sub("", line)
+    return PASSWORD if _transcript_redact_secrets(line) != line else None
+
+
+def scan(data):
+    """(exact, maybe), each [(line number, kind)] of these bytes; a line stands in one
+    of them at most.
+    """
+    text = plain(data)
+    sure = any(form.search(text) for _, form in _EXACT)
+    if not sure and _transcript_redact_secrets(text) == text:
+        return [], []  # as with nearly every note
+    exact, maybe = [], []
+    for number, line in enumerate(text.split("\n"), 1):
+        kind = _exact(line) if sure else None
+        if kind:
+            exact.append((number, kind))
+        elif _maybe(line):
+            maybe.append((number, PASSWORD))
+    return exact, maybe
+
+
+def new_lines(data, before):
+    """The numbers of the lines that `before` does not have; None: all are new."""
+    old = set() if before is None else {
+        line.rstrip("\r") for line in plain(before).split("\n")}
+    return {number for number, line in enumerate(plain(data).split("\n"), 1)
+            if line.rstrip("\r") not in old}
+
+
+_EXPORTS = [
+    "PASSWORD",
+    "plain",
+    "scan",
+    "new_lines",
+]
+
+__all__ = list(_EXPORTS)

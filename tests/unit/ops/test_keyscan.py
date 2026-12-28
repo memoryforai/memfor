@@ -1,0 +1,91 @@
+"""Owning unit file for `agentware_lib.ops.keyscan` (R-MOD-06).
+
+No file here holds a whole key: each form is put together when the test runs.
+"""
+
+from tests._paths import REPO_ROOT
+from tests.unit.ops._key_forms import FORMS, ORDINARY
+
+import os
+import random
+import sys
+import unittest
+
+SCRIPTS = os.path.join(REPO_ROOT, "scripts")
+if SCRIPTS not in sys.path:
+    sys.path.insert(0, SCRIPTS)
+
+import agentware_lib.ops.keyscan as keyscan  # noqa: E402
+
+
+class ExactTest(unittest.TestCase):
+
+    def test_every_form_with_its_line_and_kind(self):
+        for kind, forms in FORMS.items():
+            for form in forms:
+                with self.subTest(kind=kind, length=len(form)):
+                    text = "# A note\n\nuse %s here\n" % form
+                    self.assertEqual(keyscan.scan(text.encode()), ([(3, kind)], []))
+
+    def test_in_other_encodings_and_with_line_ends_of_windows(self):
+        (form, *_), text = FORMS["an AWS key"], "caf\u00e9\r\nx %s\r\n"
+        for how in ("utf-8", "utf-8-sig", "utf-16", "utf-16-le", "utf-16-be", "latin-1"):
+            with self.subTest(how=how):
+                self.assertEqual(keyscan.scan((text % form).encode(how)),
+                                 ([(2, "an AWS key")], []))
+
+    def test_what_is_nearly_a_key(self):
+        """One sign less than the form asks for, or a longer word around it."""
+        for kind in ("an AWS key", "a Google key", "an npm token"):
+            form = FORMS[kind][0]
+            self.assertEqual(keyscan.scan(form[:-1].encode())[0], [], kind)
+            self.assertEqual(keyscan.scan(("X" + form).encode())[0], [], kind)
+
+    def test_links_branches_and_ordinary_words(self):
+        for text in ORDINARY:
+            with self.subTest(text=text):
+                self.assertEqual(keyscan.scan(text.encode()), ([], []))
+
+
+class MaybeTest(unittest.TestCase):
+
+    def test_what_only_may_be_a_password(self):
+        for line in ("password = x", "Token: abc", "API_KEY=1",
+                     "see https://ana:geheim@example.org/a",
+                     "Authorization: Bearer abc"):
+            with self.subTest(line=line):
+                self.assertEqual(keyscan.scan(b"one\n" + line.encode()),
+                                 ([], [(2, keyscan.PASSWORD)]))
+
+    def test_a_line_stands_in_one_of_the_two_lists(self):
+        text = "password = %s\npassword = x\n" % FORMS["a GitHub token"][0]
+        self.assertEqual(keyscan.scan(text.encode()),
+                         ([(1, "a GitHub token")], [(2, keyscan.PASSWORD)]))
+
+    def test_the_word_alone_is_none(self):
+        self.assertEqual(keyscan.scan(b"The password for the door is with ana.\n"),
+                         ([], []))
+
+
+class NewLinesTest(unittest.TestCase):
+
+    def test_only_what_was_not_there(self):
+        new = keyscan.new_lines
+        self.assertEqual(new(b"a\nb\nc", b"c\na"), {2})
+        self.assertEqual(new(b"a\r\nb\r\n", b"a\nb\n"), set())
+        self.assertEqual(new(b"a\nb", None), {1, 2})
+
+
+class AnswerTest(unittest.TestCase):
+
+    def test_the_answer_never_holds_what_was_found(self):
+        random.seed(1)
+        for forms in FORMS.values():
+            for form in forms:
+                said = repr(keyscan.scan(("password = x %s" % form).encode()))
+                at = random.randrange(len(form) - 8)
+                self.assertNotIn(form[at:at + 8], said)
+
+
+if __name__ == "__main__":
+    unittest.main()

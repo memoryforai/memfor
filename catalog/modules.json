@@ -900,6 +900,11 @@
     {
       "layer": "lib",
       "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/keyscan.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
       "path": "scripts/agentware_lib/ops/loopanalytics.py"
     },
     {
@@ -1106,6 +1111,11 @@
       "layer": "lib",
       "line_cap": 600,
       "path": "scripts/agentware_lib/ops/savecopy.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/savekeys.py"
     },
     {
       "layer": "lib",
@@ -3295,6 +3305,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/ops/_key_forms.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/ops/_metrics_support.py"
     },
     {
@@ -3486,6 +3501,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/ops/test_kbsync_handlers.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/ops/test_keyscan.py"
     },
     {
       "layer": "tests",
@@ -3791,6 +3811,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/ops/test_savecopy.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/ops/test_savekeys.py"
     },
     {
       "layer": "tests",
@@ -5629,6 +5654,7 @@
         "agentware_lib.ops.planauthor.planedit",
         "agentware_lib.ops.planauthor.workstamp",
         "agentware_lib.ops.savebranch",
+        "agentware_lib.ops.savekeys",
         "agentware_lib.ops.savelist",
         "agentware_lib.ops.team",
         "agentware_lib.retrieval.bench.benchledger",
@@ -9277,6 +9303,7 @@
       "depended_on_by": [
         "agentware_lib.ops.branchword",
         "agentware_lib.ops.savecopy",
+        "agentware_lib.ops.savekeys",
         "agentware_lib.ops.savelist",
         "agentware_lib.ops.saver"
       ],
@@ -9296,6 +9323,7 @@
     {
       "anchor_symbols": [
         "_first_line",
+        "_refusal",
         "_sanitize_commit_tag",
         "_say_what_waits",
         "cmd_kb_git_status",
@@ -9438,6 +9466,31 @@
           "verb": "kb-git"
         }
       ]
+    },
+    {
+      "anchor_symbols": [
+        "PASSWORD",
+        "_exact",
+        "_maybe",
+        "new_lines",
+        "plain",
+        "scan"
+      ],
+      "depended_on_by": [
+        "agentware_lib.ops.savekeys"
+      ],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [
+        "agentware_lib.ops.sessionparse.minerextract"
+      ],
+      "layer": "ops",
+      "name": "agentware_lib.ops.keyscan",
+      "not_owns": "which files are asked about and what follows (agentware_lib.ops.savekeys); the patterns of what only may be a password: those of the redaction of chats (agentware_lib.ops.sessionparse.minerextract), used here as they are.",
+      "owns": "scan(), which names the lines that hold one, in two strengths, and new_lines(), which of its lines a note has gained.",
+      "path": "scripts/agentware_lib/ops/keyscan.py",
+      "test_file": "tests/unit/ops/test_keyscan.py",
+      "test_file_present": true,
+      "verbs": []
     },
     {
       "anchor_symbols": [
@@ -11015,6 +11068,35 @@
     },
     {
       "anchor_symbols": [
+        "Look",
+        "WHY",
+        "_first",
+        "_id",
+        "_named",
+        "_sign",
+        "look"
+      ],
+      "depended_on_by": [
+        "agentware_lib.ops.saver"
+      ],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [
+        "agentware_lib.core.wholefile",
+        "agentware_lib.ops.gitobjects",
+        "agentware_lib.ops.keyscan",
+        "agentware_lib.ops.savelist"
+      ],
+      "layer": "ops",
+      "name": "agentware_lib.ops.savekeys",
+      "not_owns": "the forms of a key (agentware_lib.ops.keyscan); the commit (agentware_lib.ops.saver); the sentences (agentware_lib.core.say).",
+      "owns": "look(), which of the files of a save hold a key or what may be a password, in lines that git does not have yet; Look.again(), the same question for what git has really committed; what a person is told, and that a password is named once per text.",
+      "path": "scripts/agentware_lib/ops/savekeys.py",
+      "test_file": "tests/unit/ops/test_savekeys.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
         "IGNORED",
         "LITERAL",
         "_candidates",
@@ -11038,6 +11120,7 @@
       ],
       "depended_on_by": [
         "agentware_lib.ops.savecopy",
+        "agentware_lib.ops.savekeys",
         "agentware_lib.ops.saver"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
@@ -11071,6 +11154,7 @@
         "_committed",
         "_committer",
         "_emptied",
+        "_look_back",
         "_plain_title",
         "_ready",
         "_reason",
@@ -11080,10 +11164,12 @@
         "_stands_in_the_way",
         "_taken_out",
         "_tell",
+        "_tell_all",
         "_tidy",
         "_unstage",
         "_waiting_deletions",
         "is_engine",
+        "keys_waiting",
         "save",
         "sift",
         "waiting"
@@ -11101,12 +11187,13 @@
         "agentware_lib.ops.gitobjects",
         "agentware_lib.ops.savebranch",
         "agentware_lib.ops.savecopy",
+        "agentware_lib.ops.savekeys",
         "agentware_lib.ops.savelist",
         "agentware_lib.ops.saverundo"
       ],
       "layer": "ops",
       "name": "agentware_lib.ops.saver",
-      "not_owns": "which files go and which deletions wait (agentware_lib.ops.savelist); the copy of what git may throw away (agentware_lib.ops.savecopy); on which branch the memory is kept (agentware_lib.ops.savebranch); sending and receiving; the sentences (agentware_lib.core.say); the lock of the index, which the writer holds.",
+      "not_owns": "which files go and which deletions wait (agentware_lib.ops.savelist); the look for keys (agentware_lib.ops.savekeys); the copy of what git may throw away (agentware_lib.ops.savecopy); on which branch the memory is kept (agentware_lib.ops.savebranch); sending and receiving; the sentences (agentware_lib.core.say); the lock of the index, which the writer holds.",
       "owns": "save(), one save under the clone's save lock, and its Answer; what has to leave git first (_tidy); the refusal of a hook, looked for by halves (sift); waiting(), what is written and cannot go into git now, asked without a lock.",
       "path": "scripts/agentware_lib/ops/saver.py",
       "test_file": "tests/unit/ops/test_saver.py",
@@ -11335,6 +11422,7 @@
         "_transcript_tool_target"
       ],
       "depended_on_by": [
+        "agentware_lib.ops.keyscan",
         "agentware_lib.ops.preferqueue",
         "agentware_lib.ops.sessionparse.minererrors",
         "agentware_lib.ops.sessionparse.minerscan"

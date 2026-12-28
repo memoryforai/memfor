@@ -1,0 +1,39 @@
+"""The forms of a key for the tests, put together here: no file holds a whole one."""
+
+_LETTERS = "Ab3dEf6hIj9lMn2pQr5tUv8xYz1BcD4fGh7jKl0nOp"  # 42, made up
+
+
+def _of(length):
+    return (_LETTERS * 3)[:length]
+
+
+def _block(words):
+    return "-" * 5 + "BEGIN " + words + "-" * 5
+
+
+#: {kind: its forms}, the kinds as `keyscan` names them.
+FORMS = {
+    "a private key": [_block("PRIVATE" + " KEY"), _block("RSA PRIVATE" + " KEY"),
+                      _block("PGP PRIVATE" + " KEY BLOCK")],
+    "an AWS key": ["AK" + "IA" + _of(16).upper()],
+    "a GitHub token": [front + "_" + _of(36) for front in
+                       ("gh" + "p", "gh" + "o", "gh" + "u", "gh" + "s", "gh" + "r")]
+    + ["github" + "_pat_" + _of(60)],
+    "an OpenAI or Anthropic key": [
+        "sk" + "-" + _of(48), "sk" + "-proj-" + _of(48),
+        "sk" + "-ant-api03-" + "-".join([_of(12)] * 4),
+        "sk" + "-" + "abcdefgh" * 4],
+    "a Slack token": ["xo" + "x" + kind + "-" + _of(24) for kind in "abprs"],
+    "a Google key": ["AI" + "za" + _of(35)],
+    "a Stripe key": ["sk" + "_live_" + _of(24), "rk" + "_live_" + _of(24)],
+    "an npm token": ["np" + "m_" + _of(36)],
+}
+
+#: Ordinary notes: a link, a branch, names of files and folders.
+ORDINARY = [
+    "https://news.example.org/sk-hynix-says-hbm-chips-almost-sold-out-for-2025",
+    "the branch feat/sk-login-page-remembers-the-last-team",
+    "see work/task-key-scan-proposal-for-the-next-week.md",
+    "the disk-usage-report-of-the-old-computers and the risk-table-for-next-year",
+    "public keys begin with ssh-ed25519, and a block with BEGIN PUBLIC KEY",
+]

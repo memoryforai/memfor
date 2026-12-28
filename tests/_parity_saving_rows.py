@@ -114,6 +114,20 @@ SAVING_ROWS = (
      LOCAL, 22, "tests.unit.features.test_indexcmd",
      "leave the two keys out: after a rebuild the next note is not found until "
      "the one after"),
+    ("kb:a-key-is-known-by-its-form", "kb_integrity",
+     "`ops.keyscan` names the lines of a text that hold a key, by forms that nothing "
+     "else has, and apart from them those that may hold a password; the answer never "
+     "holds what was found",
+     LOCAL, 22, "tests.unit.ops.test_keyscan",
+     "take each long word behind `sk-` for a key: a link to a news page then keeps "
+     "the note out of git"),
+    ("kb:a-key-stays-out-of-git", "kb_integrity",
+     "A save looks for keys in the new lines of its files (`ops.savekeys`): the file "
+     "with a key stays out whole, the others go, and what somebody writes between the "
+     "look and the commit is looked at again",
+     LOCAL, 22, "tests.unit.ops.test_savekeys",
+     "trust the first look: a key that an editor writes at the moment of the commit "
+     "goes into git"),
 )
 
 SAVING_PROBES = {
@@ -209,5 +223,17 @@ SAVING_PROBES = {
         "path": "scripts/agentware_lib/knowledge/index/indexwrite.py",
         "find": "        entry[\"team\"] = team\n",
         "replace": "        pass\n"
+    },
+    "kb:a-key-is-known-by-its-form": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/keyscan.py",
+        "find": "     r\"\\bsk-(?=[A-Za-z0-9_-]{32})(?:[A-Za-z0-9_-]*[A-Za-z0-9]{20}\"",
+        "replace": "     r\"\\bsk-(?=[A-Za-z0-9_-]{32})(?:[A-Za-z0-9_-]*\""
+    },
+    "kb:a-key-stays-out-of-git": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/savekeys.py",
+        "find": "        if not late:\n",
+        "replace": "        if True:\n"
     },
 }
