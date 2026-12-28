@@ -44,7 +44,7 @@ class ClosedTest(StartTestCase):
         closed = self.closed()
         self.assertNotIn(flat, closed)
         self.assertIn(self.shop, closed)
-        self.assertIn(self.ops + "/deep", closed)
+        self.assertIn(os.path.join(self.ops, "deep"), closed)
         self.assertFalse([p for p in closed if self.ops.startswith(p)], closed)
         self.assertTrue(inner.startswith(self.ops))
 
@@ -71,7 +71,8 @@ class ClosedTest(StartTestCase):
     def link(target, path):
         """A link to a folder; on Windows a junction, which everybody may make."""
         if os.name == "nt":
-            subprocess.run(["cmd", "/c", "mklink", "/J", path, target], check=True,
+            subprocess.run(["cmd", "/c", "mklink", "/J",
+                            os.path.normpath(path), os.path.normpath(target)], check=True,
                            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
         else:
             os.symlink(target, path)

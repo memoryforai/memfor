@@ -39,10 +39,19 @@ class HarnessTestCase(StartTestCase):
         cls.program = [shutil.which(cls.harness)]
         if os.name == "nt":     # not the .cmd file: options are full of quotes
             real = os.path.join(os.path.dirname(package), about["bin"][cls.harness])
-            cls.program = [real] if real.endswith(".exe") else [shutil.which("node"), real]
+            cls.program = [real if real.endswith(".exe") else cls.behind(package)]
         said = subprocess.run(cls.program + ["--version"], stdin=subprocess.DEVNULL,
                               stdout=subprocess.PIPE, timeout=LIMIT).stdout.decode()
         assert row["version_line"] in said.splitlines(), said
+
+    @classmethod
+    def behind(cls, package):
+        """The program that the script of npm opens. A start names one file, no `node`."""
+        above = os.path.dirname(os.path.dirname(package))
+        found = [os.path.join(folder, name) for folder, _, names in os.walk(above)
+                 for name in names if name == cls.harness + ".exe"]
+        assert len(found) == 1, found
+        return found[0]
 
     def setUp(self):
         super().setUp()

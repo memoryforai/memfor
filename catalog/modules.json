@@ -9792,6 +9792,7 @@
     {
       "anchor_symbols": [
         "NO_LOCK",
+        "WINDOWS",
         "_chat_is_ours",
         "_chats",
         "_handed_over",

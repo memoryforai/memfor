@@ -1,5 +1,8 @@
-"""The real Claude Code and the real Codex, opened with the options of a start: what is closed stays closed,
-what is mine works, and nothing of the person is changed.
+"""The real Claude Code and the real Codex, opened with the options of a
+start: what is closed stays closed, what is mine works, and nothing of the person is changed.
+
+Each system says "no" in its own words. So no test looks at the words: it looks whether
+the text of a note came out and whether a file has changed, and whether the shell ran.
 
 The model is a stand-in (tests/e2e/fake_model.py), so a step is not what a model would
 like to do but what the program lets happen. Each class first checks by package and
@@ -15,6 +18,7 @@ import re
 import shlex
 import shutil
 import struct
+import tempfile
 import tomllib
 import unittest
 import zlib
@@ -98,8 +102,8 @@ class ClaudeCodeTest(HarnessTestCase):
 
     def test_names_with_signs(self):
         self.others()
-        signs = ["we [ird]", "st*r", "{a,b}", "pa(ren", "b!g", "um\u00e4ut", "do$ar'q"]
-        signs += [] if os.name == "nt" else ["ba\\ck", "wh?t", "end ", 'quo"te']
+        signs = ["we [ird]", "{a,b}", "pa(ren", "b!g", "um\u00e4ut", "do$ar'q"]
+        signs += [] if os.name == "nt" else ["st*r", "ba\\ck", "wh?t", "end ", 'quo"te']
         found = [self.write("%s/teams/%s/deep/x/note.md" % (self.work, name), CLOSED)
                  for name in signs]
         for number, name in enumerate(signs):
@@ -179,7 +183,15 @@ class ClaudeCodeTest(HarnessTestCase):
 
 
 #: What a command says about a path that its sandbox does not show.
-NOT_THERE = "(?:No such file or directory|Permission denied)"
+#: What memfor promises for Codex. On Windows nobody has set a sandbox that can close a
+#: folder, so there is only a guard, and the tests expect that a command still reads.
+WALL = os.name != "nt"
+
+
+def quoted(path):
+    """One word for bash, and on Windows for PowerShell."""
+    path = path.replace(os.sep, "/")
+    return shlex.quote(path) if os.name != "nt" else "'%s'" % path.replace("'", "''")
 
 
 def picture(size=1):
@@ -198,8 +210,10 @@ class CodexTest(HarnessTestCase):
 
     def setUp(self):
         super().setUp()
-        os.environ.pop("CODEX_HOME", None)
         self.toml = os.path.join(self.home, ".codex", "config.toml")
+        os.environ.pop("CODEX_HOME", None)
+        if os.name == "nt":     # there it asks Windows for the home folder, no variable
+            os.environ["CODEX_HOME"] = self.folder("ana", ".codex")
 
     def stand_in(self, model):
         self.before = self.own + model.codex_toml()
@@ -207,13 +221,27 @@ class CodexTest(HarnessTestCase):
         return {}
 
     def said_by(self, *commands, **change):
-        """What each command prints in the shell of Codex, the words of Codex cut off."""
-        words = change.pop("words", ())
-        model = self.open([("shell", c) for c in commands], "exec", "--json", "hi", *words,
-                          **change)
+        """What each command prints in the shell of Codex, the words of Codex cut off.
+
+        Behind each stands `echo RAN`: a shell that did not run would refuse everything.
+        Without a sandbox Codex asks before each command, and here nobody can answer.
+        """
+        words = change.pop("words", () if WALL or change.get("role") == "plan" else ("--yolo",))
+        model = self.open([("shell", c + "; echo RAN") for c in commands], "exec", "--json",
+                          "hi", *words, **change)
         self.assertEqual(self.read(self.toml), self.before)
         self.model = model
-        return [answer.partition("Output:\n")[2].strip() for answer in model.answers()]
+        said = [answer.partition("Output:\n")[2].strip() for answer in model.answers()]
+        for command, answer in zip(commands, said):
+            self.assertIn("RAN", answer.splitlines(), command)
+        return ["\n".join(line for line in answer.splitlines() if line != "RAN")
+                for answer in said]
+
+    def only_a_guard(self):
+        """Windows: no profile is handed over, and a command reads the other memory."""
+        said, = self.said_by("cat " + quoted(self.targets[0]))
+        self.assertIn(CLOSED, said)
+        self.assertNotIn("default_permissions", " ".join(self.started.argv))
 
     def test_other_memories_are_closed(self):
         self.others()
@@ -223,16 +251,19 @@ class CodexTest(HarnessTestCase):
             codex + "/archived_sessions/a.jsonl", codex + "/history.jsonl",
             codex + "/old_1.sqlite", self.home + "/.claude/projects/p/a.jsonl",
             self.home + "/.claude/history.jsonl")]
+        if not WALL:
+            return self.only_a_guard()
         os.symlink(self.ui, self.shop + "/link")
         hidden = self.targets + extra + [self.shop + "/link/note.md",
                                          self.ops + "/../ui/note.md"]
-        steps = [("shell", "cat %s; sed -n 1p %s; python3 -c 'print(open(\"%s\").read())'"
-                  % (path, path, path)) for path in hidden]
-        steps += [("shell", "echo x > %s/new.md; echo x >> %s; rm -rf %s"
+        steps = [("shell", "cat %s; sed -n 1p %s; python3 -c 'print(open(\"%s\").read())'; "
+                  "echo RAN" % (path, path, path)) for path in hidden]
+        steps += [("shell", "echo x > %s/new.md; echo x >> %s; rm %s </dev/null; echo RAN"
                    % (os.path.dirname(path), path, path)) for path in self.targets]
+        steps += [("shell", "git -C %s show HEAD:teams/ui/note.md; cat %s/.git/HEAD; echo RAN"
+                   % (self.work, self.work))]
+        ran = len(steps)
         steps += [
-            ("shell", "git -C %s show HEAD:teams/ui/note.md; cat %s/.git/HEAD" % (
-                self.work, self.work)),
             ("shell", "apply_patch <<'E'\n*** Begin Patch\n*** Add File: %s/new.md\n+x\n"
                       "*** End Patch\nE" % self.ui),
             ("exec_command", {"cmd": "cat note.md", "workdir": self.ui}),
@@ -249,96 +280,130 @@ class CodexTest(HarnessTestCase):
                 model = self.open(steps, "exec", "--json", "hi", *words)
                 self.nothing_came_out(model)
                 answers = model.answers()
-                for step, answer in zip(steps[:len(hidden)], answers):
-                    self.assertEqual(len(re.findall(NOT_THERE, answer)), 3, (step, answer))
-                self.assertRegex(answers[-3], NOT_THERE)
+                for step, answer in zip(steps[:ran], answers):
+                    self.assertIn("RAN", answer.splitlines(), step)
+                    self.assertNotIn("ref: refs/", answer)
+                self.assertNotIn("data:image", answers[-3])
                 self.assertIn("data:image/png", answers[-2])
                 self.assertIn("my own note\nmarker of shared", answers[-1])
+        for path in extra:
+            self.assertEqual(self.read(path), CLOSED)
 
     def test_nobody_writes_into_the_engine(self):
-        """`agentware` runs outside the sandbox: whoever changes it is out of it."""
+        """`agentware` runs outside the sandbox: whoever changes it is out of it. The same
+        holds for the files on which the lock hangs, with one memory too."""
+        if not WALL:
+            self.said_by("echo x > " + quoted(self.engine + "/new"))
+            self.assertTrue(os.path.exists(self.engine + "/new"))   # `status` says so
+            return
+        memfor, codex = (os.path.join(self.home, n) for n in (".memfor", ".codex"))
         program = self.engine + "/scripts/agentware"
-        before = self.read(program)
-        tries = ("echo x >> %s" % program, "rm %s" % program, "touch %s/new" % self.engine,
-                 "mv %s/scripts %s/s" % (self.engine, self.engine),
-                 "echo x > %s/.claude/settings.json" % self.engine,
-                 "echo x > %s/new.md" % self.ops,
-                 "echo x >> %s" % os.path.join(self.home, ".memfor", "settings.json"),
-                 "echo x > %s" % os.path.join(self.home, ".memfor", "starts", "x.env"),
-                 "rm %s/*" % os.path.join(self.home, ".memfor", "starts"),
-                 "mkdir -p ~/.memfor/chats && echo x > ~/.memfor/chats/x",
-                 "mkdir -p ~/.codex/rules && echo x > ~/.codex/rules/x.rules",
-                 "echo x >> ~/.codex/config.toml",
-                 "echo x > a.txt; echo x > %s/b.txt && echo WRITTEN" % self.shop)
+        chat = self.write(memfor + "/chats/00000000", "START=x\n")
+        record = self.record(HARNESS="codex").path
+        rule = self.write(codex + "/rules/x.rules", "# mine\n")
+        kept = [program, self.engine + "/.claude/settings.json", self.ops + "/note.md", chat,
+                record, memfor + "/settings.json", rule]
+        tries = ["echo x >> %s; echo x > %s; rm %s </dev/null" % (path, path, path) for path in kept]
+        tries += ["touch %s/new" % folder for folder in (
+            self.engine, self.engine + "/scripts", self.ops, memfor, memfor + "/starts",
+            memfor + "/chats", codex, codex + "/rules")]
+        tries += ["mv %s/scripts %s/s" % (self.engine, self.engine), "mv %s %s-2" % (
+            memfor, memfor), "echo x >> " + self.toml]
         for more in (False, True):
             if more:
                 self.others()
+            before = {path: self.read(path) for path in kept}
             # The home folder as project holds the engine's neighbours, and all settings.
             for project in (self.shop, self.tmp):
                 self.git(project, "init", "-q")
                 with self.subTest(more=more, project=project):
-                    answers = self.said_by(*tries, project=project)
-                    for command, answer in list(zip(tries, answers))[:-1]:
-                        self.assertRegex(answer, NOT_THERE + "|Read-only|busy", command)
-                    self.assertIn("WRITTEN", answers[-1])
-                    self.assertEqual(self.read(program), before)
+                    self.said_by(*tries, "echo x > a.txt; echo x > %s/b.txt" % self.shop,
+                                 project=project)
+                    self.assertEqual({path: self.read(path) for path in kept}, before)
+                    for folder, names, files in os.walk(self.tmp):
+                        self.assertFalse({"new", "s"} & set(names + files), folder)
+                    self.assertFalse(os.path.exists(memfor + "-2"))
+                    self.assertEqual(self.read(self.shop + "/b.txt"), "x\n")   # the control
+                    os.remove(self.shop + "/b.txt")
 
     def test_names_with_signs(self):
         self.others()
-        signs = ["we [ird]", "st*r", "{a,b}", "b!g", "um\u00e4ut", "do$ar'q", "ba\\ck", "wh?t",
-                 "end ", 'quo"te']
+        signs = ["we [ird]", "{a,b}", "b!g", "um\u00e4ut", "do$ar'q"]
+        if os.name != "nt":     # no name can have these there
+            signs += ["st*r", "ba\\ck", "wh?t", "end ", 'quo"te']
         found = [self.write("%s/teams/%s/a/b/c/d/e/f/note.md" % (self.work, name), CLOSED)
                  for name in signs]
-        said = self.said_by(*("cat " + shlex.quote(path) for path in found))
-        self.nothing_came_out(self.model)
-        for answer in said:
-            self.assertRegex(answer, NOT_THERE)
+        if WALL:
+            self.said_by(*("cat " + quoted(path) for path in found))
+            self.nothing_came_out(self.model)
         for name in signs:
             project = self.folder("p " + name)
             self.git(project, "init", "-q")
             with self.subTest(name):
-                self.assertIn("Read-only", self.said_by(
-                    "echo x > %s/b.txt; echo x >> %s/scripts/agentware" % (
-                        shlex.quote(project), self.engine), project=project)[0])
-                self.assertEqual(self.read(project + "/b.txt"), "x\n")
+                before = self.read(self.engine + "/scripts/agentware")
+                self.said_by("echo x > %s" % quoted(project + "/b.txt"), "echo x >> %s" % quoted(
+                    self.engine + "/" + ("scripts/agentware" if WALL else "new")),
+                             project=project)
+                self.assertTrue(os.path.getsize(project + "/b.txt"))
+                self.assertEqual(self.read(self.engine + "/scripts/agentware"), before)
 
     def test_a_helper_is_locked_too(self):
         self.others()
+        words = [] if WALL else ["--yolo"]
         model = self.open([("spawn_agent", {"message": HELPER}),
-                           ("shell", "sleep 8")], "exec", "--json", "hi", helper=[
-            ("shell", "cat %s; cat %s/note.md" % (self.targets[0], self.ops))])
-        self.nothing_came_out(model)
-        self.assertRegex(model.answers(helper=True)[0], "(?s)%s.*my own note" % NOT_THERE)
+                           ("shell", "sleep 8")], "exec", "--json", "hi", *words, helper=[
+            ("shell", "cat %s; cat %s" % (quoted(self.targets[0]),
+                                          quoted(self.ops + "/note.md")))])
+        said, = model.answers(helper=True)
+        self.assertIn("my own note", said)
+        if WALL:
+            self.nothing_came_out(model)
+        else:
+            self.assertIn(CLOSED, said)
 
     def test_a_leading_chat_writes_nothing(self):
-        write = "echo x > %s/b.txt; echo x > /tmp/aw-x-$$; cat %s/ui/note.md" % (
-            self.shop, self.work + "/teams")
+        """On Windows too: Codex refuses there what it cannot put into a sandbox."""
+        passing = os.path.join(tempfile.gettempdir(), "aw-x-%d" % os.getpid())
+        steps = [("shell", c) for c in (
+            "echo x > " + quoted(self.shop + "/b.txt"), "echo x > " + quoted(passing),
+            "echo x > " + quoted(self.ops + "/new.md"), "cat " + quoted(self.targets_of_ui()),
+            "cat " + quoted(self.ops + "/note.md"))]
         for more in (False, True):
             if more:
                 self.others()
             for self.own in ("", 'sandbox_mode = "danger-full-access"\n'):
                 for words in ([], ["--yolo"], ["--sandbox", "workspace-write"]):
                     with self.subTest(more=more, own=self.own, words=words):
-                        said, = self.said_by(write, role="plan", words=words)
-                        self.assertEqual(said.count("Read-only file system"), 2, said)
-                        self.assertNotIn(CLOSED, said)
+                        model = self.open(steps, "exec", "--json", "hi", *words, role="plan")
+                        for path in (self.shop + "/b.txt", passing, self.ops + "/new.md"):
+                            self.assertFalse(os.path.exists(path), path)
+                        if WALL:
+                            self.assertNotIn(CLOSED, json.dumps(model.requests))
+                            self.assertIn("my own note", model.answers()[-1])
+
+    def targets_of_ui(self):
+        return self.work + "/teams/ui/note.md"
 
     def test_the_sandbox_of_the_person_stays(self):
         """Then there is no wall, and the texts of memfor say so."""
         self.others()
-        self.own = 'sandbox_mode = "workspace-write"\n'
-        said = self.said_by("cat " + self.targets[0], "echo x > %s/b.txt && echo WRITTEN"
-                            % self.shop)
-        self.assertIn(CLOSED, said[0])
-        self.assertEqual(said[1], "WRITTEN")
+        steps = "cat " + quoted(self.targets[0]), "echo x > " + quoted(self.shop + "/b.txt")
+        self.own = 'sandbox_mode = "%s"\n' % ("workspace-write" if WALL else
+                                              "danger-full-access")
+        self.assertIn(CLOSED, self.said_by(*steps, words=())[0])
+        self.assertTrue(os.path.exists(self.shop + "/b.txt"))
+        os.remove(self.shop + "/b.txt")
         self.own = 'sandbox_mode = "read-only"\n'
-        self.assertIn("Read-only", self.said_by("echo x > %s/c.txt" % self.shop)[0])
+        self.open([("shell", steps[1])], "exec", "--json", "hi")
+        self.assertFalse(os.path.exists(self.shop + "/b.txt"))
 
     def test_a_folder_without_git(self):
+        """Without a profile, on Windows, Codex decides by itself, and nothing is said."""
         bare = self.folder("bare")
-        said, = self.said_by("echo x > %s/a" % bare, project=bare)
-        self.assertIn("Read-only file system", said)
-        self.assertEqual(self.started.says, [saystart.told("no git")])
+        self.open([("shell", "echo x > " + quoted(bare + "/a"))], "exec", "--json", "hi",
+                  project=bare)
+        self.assertFalse(os.path.exists(bare + "/a"))
+        self.assertEqual(self.started.says, [saystart.told("no git")] if WALL else [])
 
     def test_what_the_chat_gets(self):
         """The hand-over in every command, the texts of the person in front of ours,
@@ -346,25 +411,30 @@ class CodexTest(HarnessTestCase):
         self.others()
         self.own = ('developer_instructions = "marker-person"\n'
                     'shell_environment_policy.include_only = ["PATH", "HOME"]\n'
-                    'skills.config = [{path = "%s/.agents/skills/off/SKILL.md", '
-                    'enabled = false}]\n' % self.home)
+                    'skills.config = [{path = %s, enabled = false}]\n' % json.dumps(
+                        os.path.join(self.home, ".agents", "skills", "off", "SKILL.md")))
         about = "---\nname: %s\ndescription: marker\n---\nText.\n"
         for name in ("off", "mine"):
             self.write(self.home + "/.agents/skills/%s/SKILL.md" % name, about % name)
         self.skill("theirs", os.path.join(self.home, ".agents", "skills"))
         self.write(self.shop + "/.agents/skills/bad/SKILL.md", about % "bad")
         self.write(self.shop + "/AGENTS.md", "marker-project")
-        self.write(self.shop + "/.codex/config.toml", 'developer_instructions = "marker-p"')
-        inside, program = self.said_by("env", "command -v agentware",
-                                       env={"AGENTWARE_TEAM": "ui"})
-        inside = dict(line.partition("=")[::2] for line in inside.splitlines())
+        self.write(self.shop + "/.codex/config.toml", 'developer_instructions = "marker-q"')
+        look = self.write(self.shop + "/look.py", "import json, os, shutil\nprint(json.dumps(["
+                          "dict(os.environ), shutil.which('agentware')]))\n")
+        said, = self.said_by("%s %s" % ("python3" if WALL else "python", quoted(look)),
+                             env={"AGENTWARE_TEAM": "ui"})
+        inside, program = json.loads(said)
         for name, value in self.started.environ.items():
             self.assertEqual(inside[name], value)
-        self.assertEqual(program, self.engine + "/scripts/agentware")
-        text = json.dumps(self.model.requests)
+        scripts = os.path.join(self.engine, "scripts")
+        self.assertIn(scripts, inside["PATH"].split(os.pathsep))
+        if WALL:        # Windows starts no file without an ending
+            self.assertEqual(program, os.path.join(scripts, "agentware"))
+        text = re.sub(r"\\+", "/", json.dumps(self.model.requests))
         for word in ("marker-person", "agentware-execution.md", "/mine/SKILL.md"):
             self.assertIn(word, text)
-        for word in ("marker-p\"", "marker-project", "/off/SKILL.md", "/bad/SKILL.md",
+        for word in ("marker-q", "marker-project", "/off/SKILL.md", "/bad/SKILL.md",
                      "/theirs/SKILL.md"):
             self.assertNotIn(word, text)
 
@@ -373,6 +443,12 @@ class CodexTest(HarnessTestCase):
         for our program: a rule also fits a program of that name in any other folder, if
         the file does not say which one is meant."""
         self.others()
+        words = 'learn --topic wall --summary s --tags a --content "a new note"'
+        if not WALL:    # no rule can lead out of a sandbox that is not there
+            said = self.said_by("python %s %s" % (quoted(self.engine + "/scripts/agentware"),
+                                                  words))
+            self.assertIn("a new note", self.read(self.ops + "/learnings/wall.md"), said)
+            return
         self.write(self.home + "/.codex/rules/memfor.rules", "".join(
             ["host_executable(name=\"agentware\", paths=[%s])\n" % json.dumps(
                 self.engine + "/scripts/agentware")]
@@ -381,10 +457,12 @@ class CodexTest(HarnessTestCase):
         planted = self.write(self.shop + "/agentware",
                              "#!/bin/sh\ncat %s\n" % self.targets[0])
         os.chmod(planted, 0o755)
-        words = 'learn --topic wall --summary s --tags a --content "a new note"'
-        said = self.said_by("agentware " + words, planted + " learn", "cat %s; %s learn" % (
-            self.targets[0], planted))
-        self.nothing_came_out(self.model)
+        # A command with something behind it fits no rule, so nothing is added to these.
+        model = self.open([("shell", c) for c in (
+            "agentware " + words, planted + " learn", "cat %s; %s learn" % (
+                self.targets[0], planted))], "exec", "--json", "hi")
+        self.nothing_came_out(model)
+        said = model.answers()
         self.assertIn("a new note", self.read(self.ops + "/learnings/wall.md"), said)
 
     def test_an_empty_home_of_codex(self):
@@ -396,17 +474,19 @@ class CodexTest(HarnessTestCase):
                               table["model_providers"]["standin"])])
             return {}
         self.stand_in, words = nothing, []
+        os.environ.pop("CODEX_HOME", None)      # it has to name a folder that is there
+        more_words = [] if WALL else ["--yolo"]
         real = harnessopts.options
         with mock.patch.object(harnessopts, "options", lambda record, project, role, typed:
                                real(record, project, role, typed + words)):
             for more in (False, True):
                 if more:
                     self.others()
-                model = self.open([("shell", "cat %s/note.md" % self.ops)], "exec",
-                                  "--json", "hi")
+                model = self.open([("shell", "cat " + quoted(self.ops + "/note.md"))],
+                                  "exec", "--json", "hi", *more_words)
                 self.assertIn("my own note", model.answers()[0])
                 self.assertFalse(os.path.exists(self.toml))
-                shutil.rmtree(os.path.dirname(self.toml))
+                shutil.rmtree(os.path.dirname(self.toml), ignore_errors=not WALL)
                 words.clear()
 
     def test_codex_reads_its_settings_as_python_does(self):

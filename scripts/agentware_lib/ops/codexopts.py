@@ -36,6 +36,7 @@ _WITH_VALUE = ("-c", "--config", "--enable", "--disable", "--remote", "--env",
                "--profile", "-s", "--sandbox", "-C", "--cd", "--add-dir", "-a",
                "--ask-for-approval", "--output-schema", "-o", "--output-last-message",
                "--color")
+WINDOWS = os.name == "nt"
 _IMAGES = ("-i", "--image")         # takes all words up to the next option
 _FULL_ACCESS = ("--dangerously-bypass-approvals-and-sandbox", "--yolo")
 #: Subcommands that open a chat which they do not name before.
@@ -190,8 +191,9 @@ def _own_sandbox(own, words, role):
 
 
 def _too_weak(own):
-    """This sandbox of Windows cannot close a folder for reading: Codex runs nothing then."""
-    return os.name == "nt" and _table(own, "windows").get("sandbox") == "unelevated"
+    """Windows only: `unelevated` cannot close a folder for reading, and without a sandbox
+    Codex asks for each command. With a profile it would run nothing at all."""
+    return WINDOWS and _table(own, "windows").get("sandbox") not in ("elevated", "mxc")
 
 
 def _profile(record, project, writes, closed):
@@ -422,6 +424,7 @@ def _read_with_codex(path, program):
 
 _EXPORTS = [
     "NO_LOCK",
+    "WINDOWS",
     "argv",
 ]
 

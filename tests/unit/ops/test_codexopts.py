@@ -41,6 +41,10 @@ class CodexTestCase(StartTestCase):
         for name in ("CODEX_HOME", "CLAUDE_CONFIG_DIR"):
             os.environ.pop(name, None)
         self.folder("shop", ".git")
+        # The profile is the same everywhere. When Windows gets one: its own test below.
+        change = mock.patch.object(codexopts, "WINDOWS", False)
+        change.start()
+        self.addCleanup(change.stop)
 
     def options(self, *words, role="work", project=None):
         project = self.shop if project is None else project
@@ -72,7 +76,8 @@ class HandOverTest(CodexTestCase):
     def test_what_every_chat_gets(self):
         given = self.config()
         inside = given["shell_environment_policy"]["set"]
-        self.assertEqual(inside.pop("PATH").split(os.pathsep)[0], self.engine + "/scripts")
+        self.assertEqual(inside.pop("PATH").split(os.pathsep)[0],
+                         os.path.join(self.engine, "scripts"))
         self.assertEqual(inside, dict(startrecord.handover(self.made),
                                       AGENTWARE_INVOKED_FROM=self.shop))
         self.assertEqual(self.done.environ, inside)
@@ -167,6 +172,7 @@ class PermissionTest(CodexTestCase):
         profile = settings_of(self.done.argv)["permissions"]["memfor"]
         lines = dict(dict.fromkeys(profile["workspace_roots"], "read"),
                      **profile["filesystem"])
+        path = os.path.normpath(path)
         while path not in lines:
             above = os.path.dirname(path)
             if above == path:
@@ -241,11 +247,17 @@ class PermissionTest(CodexTestCase):
         self.assertNotIn("permissions", self.config())
 
     def test_a_sandbox_that_cannot_close_a_folder(self):
-        """`unelevated` on Windows: Codex would run no command at all with a profile."""
+        """On Windows without `elevated` or `mxc` Codex would run no command at all with a
+        profile. So there is none, and only a guard."""
         self.more_memories()
-        with mock.patch.object(codexopts, "_too_weak", return_value=True):
-            self.assertEqual(self.options()[-2:], ["--add-dir", self.shop])
-            self.assertEqual(self.options(role="plan")[-2:], ["--sandbox", "read-only"])
+        with mock.patch.object(codexopts, "WINDOWS", True):
+            for own in ("", '[windows]\nsandbox = "unelevated"\n', '[windows]\nx = 1\n'):
+                self.own(own)
+                self.assertEqual(self.options()[-2:], ["--add-dir", self.shop], own)
+                self.assertEqual(self.options(role="plan")[-2:], ["--sandbox", "read-only"])
+            for sandbox in ("elevated", "mxc"):
+                self.own('[windows]\nsandbox = "%s"\n' % sandbox)
+                self.assertNotIn("extends", self.profile())
 
     def test_a_folder_without_git(self):
         bare = self.folder("bare", "deep")
