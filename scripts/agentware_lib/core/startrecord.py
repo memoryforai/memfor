@@ -12,7 +12,8 @@ mayuse inside a function).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 A start decides once: team, harness, memory. Everything in its session reads this
-one file and asks for no default again. The file is written whole and never changed
+one file and asks for no default again; shell programs read it with `scripts/aw-record`,
+which has to change with this module. The file is written whole and never changed
 afterwards. Whoever reads it takes it completely or not at all: a record that is
 half, somebody else's or planted is a refusal, never "there is none".
 """
@@ -60,7 +61,7 @@ MINE, UNKNOWN, ENDED, ELSEWHERE = "mine", "unknown", "ended", "elsewhere"
 KEEP_DAYS = 60
 
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
-_ID = re.compile(r"\d{6}-[0-9a-f]{12}")
+_ID = re.compile(r"[0-9]{6}-[0-9a-f]{12}")
 #: Both programs number their chats with a UUID. The number becomes the name of a
 #: file, so nothing else is taken.
 _CHAT_NUMBER = re.compile(r"[0-9A-Za-z][0-9A-Za-z_-]{7,99}")
@@ -129,12 +130,14 @@ def _text(lines):
 
 
 def _lines(data):
-    """The other way round. ValueError for a line that is cut off, has no name, or
-    stands there twice. Names of folders come back sign for sign.
+    """The other way round. ValueError for a line that is cut off, has no name, holds a
+    control sign, or stands there twice. Names of folders come back sign for sign.
     """
     text = os.fsdecode(data)
     if not text.endswith("\n"):
         raise ValueError("cut off")
+    if _CONTROL.search(text.replace("\n", "")):
+        raise ValueError("a sign that nobody writes")
     pairs = [line.partition("=") for line in text[:-1].split("\n")]
     lines = {name: value for name, _, value in pairs}
     if len(lines) != len(pairs) or not all(name and sign for name, sign, _ in pairs):

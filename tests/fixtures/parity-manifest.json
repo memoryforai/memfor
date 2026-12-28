@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 603,
+    "rows": 604,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 130,
@@ -42,7 +42,7 @@
       "dream_maintenance": 7,
       "env_config": 82,
       "evaluation_quality": 4,
-      "kb_integrity": 41,
+      "kb_integrity": 42,
       "loop_orchestration": 7,
       "modularity": 21,
       "org_team": 7,
@@ -51,13 +51,13 @@
       "test_corpus": 256
     },
     "by_status": {
-      "required": 594,
+      "required": 595,
       "excluded": 5,
       "superseded": 4
     },
     "by_verification": {
       "generated": 482,
-      "curated": 116,
+      "curated": 117,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -4120,6 +4120,27 @@
           "path": "scripts/agentware_lib/core/config/oldplace.py",
           "find": "if not (name == \".gitignore\" or notenames.local(place)",
           "replace": "if not (notenames.local(place)"
+        }
+      }
+    },
+    {
+      "id": "kb:the-record-has-one-answer-in-two-languages",
+      "dimension": "kb_integrity",
+      "capability": "`scripts/aw-record` reads the start record for shell programs: the same folder or the same refusal as `core.mayuse` for reading, and no if Python cannot start",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 24,
+      "evidence": {
+        "test": "tests.integration.test_record_twin",
+        "mutation": "let bash take a memory whose id is another one: the hooks then log into another team than the chat works for",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/aw-record",
+          "find": "  [ \"$REPLY\" = \"$AW_RECORD_TEAM_ID\" ] || _aw_record_no \"id gone\"",
+          "replace": "  return 0"
         }
       }
     },

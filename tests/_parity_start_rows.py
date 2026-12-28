@@ -29,6 +29,12 @@ START_ROWS = (
      LOCAL, 22, "tests.unit.core.test_mayuse",
      "do not compare the id in the folder: after a rename the notes of one team go "
      "into the folder of another"),
+    ("kb:the-record-has-one-answer-in-two-languages", "kb_integrity",
+     "`scripts/aw-record` reads the start record for shell programs: the same folder or "
+     "the same refusal as `core.mayuse` for reading, and no if Python cannot start",
+     LOCAL, 24, "tests.integration.test_record_twin",
+     "let bash take a memory whose id is another one: the hooks then log into another "
+     "team than the chat works for"),
     ("kb:many-writers-one-settings-file", "kb_integrity",
      "One file says which repositories and teams are mine "
      "(`core.config.mysettings`), with one writer: lock, read anew, move into "
@@ -75,6 +81,12 @@ START_PROBES = {
         "path": "scripts/agentware_lib/core/mayuse.py",
         "find": "    if known != record[\"TEAM_ID\"]:",
         "replace": "    if False:"
+    },
+    "kb:the-record-has-one-answer-in-two-languages": {
+        "kind": "replace",
+        "path": "scripts/aw-record",
+        "find": "  [ \"$REPLY\" = \"$AW_RECORD_TEAM_ID\" ] || _aw_record_no \"id gone\"",
+        "replace": "  return 0"
     },
     "kb:many-writers-one-settings-file": {
         "kind": "replace",

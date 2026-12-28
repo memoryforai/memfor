@@ -22,6 +22,9 @@ the answer is the strict one.
   5 no variable leads elsewhere                    6 nothing else was typed
   7 this engine is the one of the start            8 the place lies in this memory
   9 for writing: 3 again, still a member, and nobody has locked the team
+
+Shell programs ask with `scripts/aw-record`, for reading only. A check that changes
+here changes there too.
 """
 
 import collections
@@ -342,8 +345,8 @@ class _Question:
             if not value:
                 continue
             wanted = given.get(name, "")
-            same = value == wanted or (wanted and name in _FOLDERS and _same(
-                os.path.realpath(os.path.expanduser(value)), os.path.realpath(wanted)))
+            same = value == wanted or (name in _FOLDERS and mysettings.same_folder(
+                os.path.expanduser(value), wanted))
             if not same:
                 raise Refused("variable inside", name=name, value=value)
         for kind, name in CHOICES:

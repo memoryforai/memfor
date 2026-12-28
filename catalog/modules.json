@@ -1428,6 +1428,11 @@
       "path": "scripts/aw-knowledge-dir"
     },
     {
+      "layer": "scripts",
+      "line_cap": 250,
+      "path": "scripts/aw-record"
+    },
+    {
       "layer": "hooks",
       "line_cap": 250,
       "path": "scripts/hooks/codex-stream.py"
@@ -2661,6 +2666,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/integration/test_provenance_observability.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/integration/test_record_twin.py"
     },
     {
       "layer": "tests",

@@ -87,6 +87,7 @@ START_MODULES = (
     ("tests.gates.test_clean_wrapper", SYSTEMS, ""),
     ("tests.integration.test_harness_present", SYSTEMS, ""),
     ("tests.integration.test_no_lock_no_write", SYSTEMS, ""),
+    ("tests.integration.test_record_twin", SYSTEMS, ""),
     ("tests.integration.test_start", SYSTEMS, ""),
     ("tests.integration.test_wall_trial", ("windows",),
      "Only Windows has permissions that can lock a session out of a folder "
