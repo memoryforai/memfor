@@ -149,8 +149,12 @@ def spot(address):
 
 def leads_on(clone, noted_, goes):
     """Does git send to the noted place, whatever the remote is called now?"""
-    return bool(goes) and goes[1] == noted_["goal"] and (
-        spot(lead(clone, goes[0])) == spot(noted_["place"]))
+    return bool(goes) and _one_place(noted_, now(clone, "", goes))
+
+
+def _one_place(noted_, fresh):
+    return (fresh["goal"], spot(fresh["place"])) == (
+        noted_["goal"], spot(noted_["place"]))
 
 
 def now(clone, branch, goes):
@@ -248,11 +252,14 @@ def home(clone):
     if branch not in every:
         return _moved_here(clone, data, every)
     goes = every[branch]
+    if not goes:
+        return data
+    fresh = now(clone, branch, goes)
     # Not data["remote"]: a server has come since. A remote with a new name and
     # the old address is the old one.
-    if goes and (not data["remote"] or leads_on(clone, data, goes)):
-        return dict(data, **now(clone, branch, goes))
-    return data
+    if data["remote"] and not _one_place(data, fresh):
+        return data
+    return dict(data, **fresh)
 
 
 def _moved_here(clone, data, every):

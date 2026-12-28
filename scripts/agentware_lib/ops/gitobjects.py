@@ -14,13 +14,16 @@ Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; re
 No step here runs one git for each file: a first save has thousands of them.
 """
 
+import functools
 import os
+import re
 import tempfile
 
 import agentware_lib.ops.gitenv as gitenv
 
 #: A line of every commit that memfor makes. Nothing else is ever taken back.
 MARK = "Saved-by: memfor"
+_ID = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 
 
 # --- texts -------------------------------------------------------------------
@@ -118,6 +121,14 @@ def changed(top, before, after):
 
     Never a rename: two notes made from one template would be taken for one.
     """
+    if before == after:
+        return {}
+    if _ID.fullmatch(before or "") and _ID.fullmatch(after):
+        return dict(_changed_once(top, before, after))
+    return _changed(top, before, after)
+
+
+def _changed(top, before, after):
     rows = gitenv.names(top, "diff-tree", "-r", "-z", "--no-renames",
                         before or nothing(top), after)
     out = {}
@@ -126,6 +137,10 @@ def changed(top, before, after):
         out[path] = (None if not old.strip("0") else (old_mode, old),
                      None if not new.strip("0") else (new_mode, new))
     return out
+
+
+#: What differs between two commits never changes, and one save asks up to four times.
+_changed_once = functools.lru_cache(maxsize=8)(_changed)
 
 
 def make(clone, rev, new, parents, title):

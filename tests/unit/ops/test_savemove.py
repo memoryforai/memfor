@@ -22,6 +22,25 @@ import agentware_lib.ops.savemove as savemove  # noqa: E402
 NEW = "teams/ops/his.md"
 
 
+def held_elsewhere(test, folder):
+    """Another process holds the lock of this folder's writers -> what ends it."""
+    code = ("import sys, time; sys.path.insert(0, %r)\n"
+            "import agentware_lib.knowledge.index.indexlock as lock\n"
+            "with lock._index_lock(%r):\n"
+            "    print('held', flush=True); time.sleep(600)\n"
+            % (os.path.join(REPO_ROOT, "scripts"), test.path(folder)))
+    child = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE)
+
+    def end():
+        child.kill()
+        child.wait()
+        child.stdout.close()
+
+    test.addCleanup(end)
+    test.assertEqual(child.stdout.readline().strip(), b"held")
+    return end
+
+
 class MoveTestCase(MergeTestCase):
 
     def move(self, to=None, team="ops", stays=None):
@@ -250,27 +269,116 @@ class OpenFilesTest(MoveTestCase):
         self.assertWaits(said, "another git command is running in this folder. The next "
                                "save tries again.")
 
-    def test_git_was_stopped_while_it_wrote(self):
-        """The note of the move stays, so the next save knows what has happened."""
-        self.news({LIST: tag(l1=" b")})
+    # --- git breaks off the move itself
+    def stopped(self, write, at_new=False):
+        """git writes something of the move and ends by a signal."""
         real = savemove.saverundo.run
 
-        def cut(name, text):
-            def run(clone, *words, **how):
-                if "--ff-only" in words:
-                    self.put(name, text)
-                    return subprocess.CompletedProcess(words, -9, b"", b"")
+        def run(clone, *words, **how):
+            if "--ff-only" not in words:
                 return real(clone, *words, **how)
-            return mock.patch.object(savemove.saverundo, "run", run)
+            write()
+            if at_new:
+                self.git("merge", "-q", "--ff-only", self.up)
+            return subprocess.CompletedProcess(words, -9, b"", b"error: it was ended")
+        return mock.patch.object(savemove.saverundo, "run", run)
 
-        for name, text in ((NEW, b"his\n"), (LIST, tag(l1=" b"))):
-            with self.subTest(name), cut(name, text):
-                said = self.move()
-                self.assertIn("a move of this folder was cut, and %s" % name, said)
-                with open(self.clone.moving) as f:
-                    self.assertEqual(json.load(f), {
-                        "from": self.start_of_move, "to": self.up, "here": []})
-            os.unlink(self.path(name))
+    def test_git_was_stopped_while_it_wrote(self):
+        """What it has written goes back at once, and the news wait."""
+        self.news({LIST: tag(l1=" b")})
+        for name, text in ((NEW, b"his\n"), (LIST, tag(l1=" b")), (LIST, b"1 b\n2")):
+            with self.subTest(name), self.stopped(lambda: self.put(name, text)):
+                self.assertWaits(self.move(), "it was ended", "The next save tries again")
+                self.assertEqual(self.read(LIST), tag())
+                self.assertFalse(os.path.exists(self.path(NEW)))
+        self.assertIsNone(self.move())
+        self.assertThere(NEW, LIST)
+
+    def test_what_git_has_written_cannot_go_back(self):
+        """The note of the move stays, so nothing goes into git before it is right."""
+        self.news({LIST: tag(l1=" b")})
+        refusal = gitenv.NotYet("a cut move, one file", path=LIST, reason="x is stuck")
+        with self.stopped(lambda: self.put(LIST, tag(l1=" b"))), \
+                mock.patch.object(savemove.saverundo, "put_back", side_effect=refusal):
+            self.assertIn("news of the others wait: x is stuck", self.move())
+        with open(self.clone.moving) as f:
+            self.assertEqual(json.load(f), {"from": self.start_of_move, "to": self.up,
+                                            "here": []})
+
+    def test_git_was_stopped_when_all_was_done(self):
+        self.news({LIST: tag(l1=" b")})
+        with self.stopped(lambda: None, at_new=True):
+            self.assertIsNone(self.move())
+        self.assertThere(NEW, LIST)
+
+
+class SettleTest(MoveTestCase):
+    """The next save after a kill puts the move right before it does anything else."""
+
+    def settle(self):
+        self.notes = []
+        savemove.settle(self.clone, lambda s, **p: self.notes.append((s, p)))
+
+    def test_nothing_was_cut(self):
+        self.put(LIST, b"open\n")
+        self.settle()
+        self.assertEqual(self.read(LIST), b"open\n")
+
+    def test_the_branch_is_at_the_old_commit(self):
+        self.news({LIST: tag(l1=" b"), UI_LIST: tag(l1=" b")})
+        self.cut_short({LIST: None, UI_LIST: b"1 b"})
+        self.settle()
+        self.assertFalse(os.path.exists(self.clone.moving))
+        self.assertEqual(self.git("status", "--porcelain"), "")
+        self.assertIsNone(self.move())
+        self.assertThere(NEW, LIST, UI_LIST)
+
+    def test_the_branch_is_at_the_new_commit(self):
+        """Only the last part is missing: unsaved text follows its team."""
+        self.there({}, moves=[("teams/ui", "teams/ux")])
+        self.put("teams/ui/open.md", b"never saved\n")
+        self.git("merge", "-q", "--ff-only", self.up)
+        self.note_of_a_move(json.dumps({"from": self.base, "to": self.up, "here": []}))
+        self.settle()
+        self.assertEqual(self.read("teams/ux/open.md"), b"never saved\n")
+        self.assertFalse(os.path.exists(self.path("teams/ui/open.md")))
+        self.assertFalse(os.path.exists(self.clone.moving))
+
+    def test_what_follows_and_is_laid_aside_is_told(self):
+        self.there({name: None for name in self.files() if name.startswith("teams/ui/")})
+        self.put("teams/ui/open.md", b"never saved\n")
+        self.git("merge", "-q", "--ff-only", self.up)
+        self.note_of_a_move(json.dumps({"from": self.base, "to": self.up, "here": []}))
+        self.settle()
+        self.assertEqual([s for s, _ in self.notes], ["team gone"])
+        self.assertEqual(self.kept("teams/ui/open.md"), [b"never saved\n"])
+
+    def test_the_note_stays_until_all_is_right(self):
+        self.news({LIST: tag(l1=" b")})
+        self.cut_short({LIST: None})
+        for name in ("put_back", "wait_for_git"):
+            with self.subTest(name), mock.patch.object(
+                    savemove.saverundo, name, side_effect=gitenv.NotYet("x", reason="r")):
+                with self.assertRaises(gitenv.NotYet):
+                    self.settle()
+            self.assertTrue(os.path.exists(self.clone.moving))
+        self.settle()
+        self.assertEqual(self.read(LIST), tag())
+
+    def test_somebody_is_writing_there(self):
+        """Else his text would be written over in the moment after the look."""
+        self.news({UI_LIST: tag(l1=" b")})
+        self.cut_short({UI_LIST: None})
+        end = held_elsewhere(self, "teams/ui")
+        with mock.patch.object(indexlock, "LOCK_WAIT_SECONDS", 0.2):
+            with self.assertRaises(gitenv.NotYet) as said:
+                self.settle()
+        self.assertIn("somebody is writing there now", str(said.exception))
+        self.assertFalse(os.path.exists(self.path(UI_LIST)))
+        self.assertTrue(os.path.exists(self.clone.moving))
+        end()
+        self.settle()
+        self.assertEqual(self.read(UI_LIST), tag())
 
 
 class FlatTest(MoveTestCase):
@@ -301,30 +409,12 @@ class FlatTest(MoveTestCase):
 
 class WritersTest(MoveTestCase):
 
-    def held_elsewhere(self, folder):
-        """Another process holds the lock of this folder's writers."""
-        code = ("import sys, time; sys.path.insert(0, %r)\n"
-                "import agentware_lib.knowledge.index.indexlock as lock\n"
-                "with lock._index_lock(%r):\n"
-                "    print('held', flush=True); time.sleep(600)\n"
-                % (os.path.join(REPO_ROOT, "scripts"), self.path(folder)))
-        child = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE)
-
-        def end():
-            child.kill()
-            child.wait()
-            child.stdout.close()
-
-        self.addCleanup(end)
-        self.assertEqual(child.stdout.readline().strip(), b"held")
-        return end
-
     def test_another_team_is_writing(self):
         self.news({UI_LIST: tag(l1=" b"), "shared/a.md": b"a\n"})
         self.put("shared/b.md")
         for folder in ("teams/ui", "shared"):
             with self.subTest(folder):
-                end = self.held_elsewhere(folder)
+                end = held_elsewhere(self, folder)
                 with mock.patch.object(indexlock, "LOCK_WAIT_SECONDS", 0.2):
                     self.assertWaits(self.move(), "somebody is writing in 1 other folder.")
                 end()
@@ -333,7 +423,7 @@ class WritersTest(MoveTestCase):
 
     def test_a_team_without_news_may_go_on_writing(self):
         self.news()
-        self.held_elsewhere("teams/ui")
+        held_elsewhere(self, "teams/ui")
         with mock.patch.object(indexlock, "LOCK_WAIT_SECONDS", 0.2):
             self.assertIsNone(self.move())
 

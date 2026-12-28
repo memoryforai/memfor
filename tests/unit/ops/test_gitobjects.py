@@ -82,6 +82,19 @@ class MakeTest(SaverTestCase):
         new = gitobjects.make(self.clone, None, {"a.md": ("100644", at)}, [], "t")
         self.assertEqual(gitobjects.entries(self.repo, new), {"a.md": ("100644", at)})
 
+    def test_what_changed_is_remembered_for_commits_only(self):
+        """A branch moves, and nobody changes what is remembered."""
+        first = self.git("rev-parse", "HEAD")
+        one = self.note("ops", "one.md", "1")
+        self.by_hand()
+        second = self.git("rev-parse", "HEAD")
+        gitobjects.changed(self.repo, first, second).clear()
+        self.assertEqual(set(gitobjects.changed(self.repo, first, second)), {one})
+        self.assertEqual(set(gitobjects.changed(self.repo, first, "HEAD")), {one})
+        two = self.note("ops", "two.md", "2")
+        self.by_hand()
+        self.assertEqual(set(gitobjects.changed(self.repo, first, "HEAD")), {one, two})
+
     def test_what_changed_is_never_a_rename(self):
         head = self.git("rev-parse", "HEAD")
         self.move("teams/ops/list.md", "teams/ops/other.md")

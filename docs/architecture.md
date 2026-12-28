@@ -96,7 +96,7 @@ _237 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.config.orgresolve` | `tests/unit/core/test_orgresolve.py` | 0 |
 | `agentware_lib.core.dates` | `tests/unit/core/test_dates.py` | 55 |
 | `agentware_lib.core.embedderapi` | `tests/unit/core/test_embedderapi.py` | 1 |
-| `agentware_lib.core.filelock` | `tests/unit/core/test_filelock.py` | 19 |
+| `agentware_lib.core.filelock` | `tests/unit/core/test_filelock.py` | 20 |
 | `agentware_lib.core.frontmatter` | `tests/unit/core/test_frontmatter.py` | 33 |
 | `agentware_lib.core.gitio` | `tests/unit/core/test_gitio.py` | 28 |
 | `agentware_lib.core.kblayout` | `tests/unit/core/test_kblayout.py` | 21 |
@@ -112,7 +112,7 @@ _237 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.routing` | `tests/unit/core/test_routing.py` | 25 |
 | `agentware_lib.core.say` | `tests/unit/core/test_say.py` | 7 |
 | `agentware_lib.core.teamid` | `tests/unit/core/test_teamid.py` | 3 |
-| `agentware_lib.core.wholefile` | `tests/unit/core/test_wholefile.py` | 22 |
+| `agentware_lib.core.wholefile` | `tests/unit/core/test_wholefile.py` | 23 |
 
 #### `knowledge/` — 17 modules
 
@@ -189,7 +189,7 @@ _237 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.ops.gitenv` | `tests/unit/ops/test_gitenv.py` | 20 |
 | `agentware_lib.ops.gitguards` | `tests/unit/ops/test_gitguards.py` | 1 |
 | `agentware_lib.ops.gitlogin` | `tests/unit/ops/test_gitlogin.py` | 0 |
-| `agentware_lib.ops.gitobjects` | `tests/unit/ops/test_gitobjects.py` | 16 |
+| `agentware_lib.ops.gitobjects` | `tests/unit/ops/test_gitobjects.py` | 17 |
 | `agentware_lib.ops.kbgit` | `tests/unit/ops/test_kbgit.py` | 12 |
 | `agentware_lib.ops.kbpull` | `tests/unit/ops/test_kbpull.py` | 2 |
 | `agentware_lib.ops.kbstage` | `tests/unit/ops/test_kbstage.py` | 2 |
@@ -237,11 +237,11 @@ _237 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.ops.savebranch` | `tests/unit/ops/test_savebranch.py` | 8 |
 | `agentware_lib.ops.savecopy` | `tests/unit/ops/test_savecopy.py` | 1 |
 | `agentware_lib.ops.savekeys` | `tests/unit/ops/test_savekeys.py` | 3 |
-| `agentware_lib.ops.savelist` | `tests/unit/ops/test_savelist.py` | 5 |
+| `agentware_lib.ops.savelist` | `tests/unit/ops/test_savelist.py` | 6 |
 | `agentware_lib.ops.savelists` | `tests/unit/ops/test_savelists.py` | 1 |
 | `agentware_lib.ops.savelook` | `tests/unit/ops/test_savelook.py` | 2 |
-| `agentware_lib.ops.savemerge` | `tests/unit/ops/test_savemerge.py` | 2 |
-| `agentware_lib.ops.savemove` | `tests/unit/ops/test_savemove.py` | 1 |
+| `agentware_lib.ops.savemerge` | `tests/unit/ops/test_savemerge.py` | 3 |
+| `agentware_lib.ops.savemove` | `tests/unit/ops/test_savemove.py` | 2 |
 | `agentware_lib.ops.saver` | `tests/unit/ops/test_saver.py` | 5 |
 | `agentware_lib.ops.saverundo` | `tests/unit/ops/test_saverundo.py` | 8 |
 | `agentware_lib.ops.savesend` | `tests/unit/ops/test_savesend.py` | 0 |

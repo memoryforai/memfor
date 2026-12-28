@@ -481,8 +481,9 @@ class Clone:
     def own_setting(self, name):
         """A setting of this clone itself, not the person's for all clones."""
         scopes = ["--local"]
-        if asked(self.top, "config", "--type=bool", "--get",
-                 "extensions.worktreeConfig") == "true":
+        if os.path.exists(self.own + "/config.worktree") and asked(
+                self.top, "config", "--type=bool", "--get",
+                "extensions.worktreeConfig") == "true":
             scopes.insert(0, "--worktree")
         for scope in scopes:
             value = asked(self.top, "config", scope, "--includes", "--get", name)

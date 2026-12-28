@@ -1,5 +1,6 @@
 """What stands in the way of a save of `agentware_lib.ops.saver`: another branch, open
-work of the person, a git that fails. The save itself: `test_saver.py`.
+work of the person, a move that a kill has cut, a git that fails. The save itself:
+`test_saver.py`.
 """
 
 import os
@@ -10,8 +11,10 @@ from unittest import mock
 
 from tests.unit.ops._gitenv_support import gitenv
 from tests.unit.ops._saver_support import LIST, At, SaverTestCase, plain_git
+from tests.unit.ops._send_support import OPS_LIST, SendTestCase, lines
 
 import agentware_lib.ops.saver as saver  # noqa: E402
+import agentware_lib.ops.savesend as savesend  # noqa: E402
 import agentware_lib.ops.shelfcopy as shelfcopy  # noqa: E402
 
 
@@ -117,6 +120,104 @@ class OpenWorkTest(SaverTestCase):
         note = self.note("ops", "n.md")
         self.refused(self.save("ops", note), "no branch is open in this folder")
         self.assertNotIn(note, self.files())
+
+
+class Killed(BaseException):
+    """The process is gone: nothing of it goes on, no clean-up either."""
+
+
+class CutMoveTest(SendTestCase):
+    """S22: a kill while git writes the news into the folder. Afterwards one file is
+    half, one is missing, one is new, and the branch stands where it stood.
+    """
+
+    HIS = {OPS_LIST: lines("his"), "teams/ui/list.md": lines("his"),
+           "teams/ui/new.md": "new text\n"}
+
+    def setUp(self):
+        super().setUp()
+        self.first_save()
+        self.he(self.HIS)
+        index = self.clone.own + "/index"
+
+        def die():
+            with open(index, "rb") as f:
+                old = f.read()
+            self.git("read-tree", "-m", "-u", "HEAD", "refs/memfor/server")
+            self.put(OPS_LIST, b"his\nt")
+            os.unlink(self.path("teams/ui/list.md"))
+            with open(index, "wb") as f:
+                f.write(old)
+            raise Killed()
+
+        with At(before=lambda w: "--ff-only" in w, do=die), self.assertRaises(Killed):
+            self.saves("ops", self.note("ops", "mine.md"))
+        self.assertTrue(os.path.exists(self.clone.moving))
+
+    def assertAllThere(self):
+        self.assertFalse(os.path.exists(self.clone.moving))
+        self.assertEqual(self.git("status", "--porcelain", "-uno"), "")
+        for name, text in self.HIS.items():
+            self.assertEqual(self.read(name), self.there(name), name)
+            self.assertEqual(self.there(name).decode(),
+                             text if isinstance(text, str) else text.decode())
+
+    def test_the_next_save_puts_it_right(self):
+        note = self.note("ops", "next.md")
+        self.put("notes.txt", b"staged\n")
+        self.git("add", "notes.txt")
+        self.assertIsNone(saver.waiting(self.repo, "ops"))
+        self.assertSent(self.saves("ops", note), note, "teams/ops/mine.md")
+        self.assertEqual(self.git("diff", "--cached", "--name-only"), "notes.txt")
+        self.git("rm", "-q", "--cached", "notes.txt")
+        self.assertAllThere()
+
+    def test_a_typed_pull_puts_it_right(self):
+        sent = savesend.pull(self.repo)
+        self.assertEqual((self.words(sent), sent.state), ("", "here"))
+        self.assertAllThere()
+
+    def test_what_was_written_since_arrives(self):
+        self.put(OPS_LIST, lines("his", "mine since"))
+        self.assertSent(self.saves("ops", OPS_LIST), OPS_LIST)
+        self.assertEqual(self.there(OPS_LIST), lines("his", "mine since"))
+
+    def test_the_person_has_put_it_right_himself(self):
+        self.git("reset", "-q", "--hard")
+        self.assertSent(self.saves("ops", self.note("ops", "next.md")))
+        self.assertAllThere()
+
+    def test_a_file_that_cannot_be_put_back(self):
+        """Nothing goes into git, or the missing file would count as deleted."""
+        real, note = gitenv.git, self.note("ops", "next.md")
+        top = self.git("rev-parse", "HEAD")
+        with mock.patch.object(gitenv, "git", lambda folder, *words, **how: real(
+                folder, *(["version"] if words[0] == "checkout-index" else words),
+                **how)):
+            answer = self.save("ops", note)
+            sent = self.send("ops", saved=answer)
+        self.refused(answer, "a move of this folder was cut, and %s cannot be written "
+                     "back. The next save tries again" % OPS_LIST)
+        self.assertEqual(self.git("rev-parse", "HEAD"), top)
+        self.assertEqual((sent.state, sent.why[0]), ("here", "a cut move, one file"))
+        self.assertTrue(os.path.exists(self.clone.moving))
+        self.assertSent(self.saves("ops", note), note)
+        self.assertAllThere()
+
+    def test_a_note_of_the_move_that_cannot_be_read(self):
+        """S30: nobody knows which files are missing, so nothing goes into git."""
+        with open(self.clone.moving, "rb") as f:
+            kept = f.read()
+        self.write(self.clone.moving, '{"fr')
+        note = self.note("ops", "next.md")
+        self.refused(self.save("ops", note), "memfor's note of it cannot be read: "
+                     + self.clone.moving, "git status", "delete that note")
+        refusal, files = saver.waiting(self.repo, "ops")
+        self.assertEqual(refusal.situation, "a cut move")
+        self.assertIn(note, files)
+        with open(self.clone.moving, "wb") as f:
+            f.write(kept)
+        self.assertSent(self.saves("ops", note), note)
 
 
 class GitThatFailsTest(SaverTestCase):

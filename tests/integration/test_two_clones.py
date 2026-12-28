@@ -16,6 +16,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 SCRIPTS = os.path.join(REPO_ROOT, "scripts")
@@ -238,6 +239,44 @@ class TwoComputersTest(TwoClonesTestCase):
         self.lead(self.ben, "ops")
         self.assertEqual(self.ben.save(), ("", "sent"))
         self.assertIn("learn-kettle", self.ben.agentware("query", "--tag", "kettle"))
+
+
+class KilledTest(TwoClonesTestCase):
+
+    def test_a_save_that_is_killed_while_the_folder_moves(self):
+        """S22: whatever a kill leaves, the next save sends every note, and nobody's
+        text is half or old anywhere.
+        """
+        ana = self.begin(self.folders)
+        ben = Computer(self, "ben", self.hub)
+        self.lead(ana)
+        self.lead(ben, "ui")
+        names = ["teams/ui/work/p/%03d.md" % n for n in range(200)]
+        for day in range(4):
+            for name in names:
+                ben.write(name, b"day %d\n" % day * 3000)
+            ben.git("pull", "-q", "--no-rebase", "--no-edit")
+            self.assertEqual(ben.save(), ("", "sent"))
+            mine = "teams/ops/work/p/%d.md" % day
+            ana.write(mine, b"mine\n")
+            child = subprocess.Popen(ana.sending(), cwd=ana.clone, env=ana.env,
+                                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                     stderr=subprocess.DEVNULL)
+            note = os.path.join(ana.clone, ".git", "memfor", "moving")
+            while child.poll() is None and not os.path.exists(note):
+                time.sleep(0.001)
+            time.sleep(0.02 * day)
+            child.kill()
+            child.wait()
+            ana.write("open.txt", b"open\n")
+            self.assertEqual(ana.save(), ("", "sent"))
+            self.assertFalse(os.path.exists(note))
+            self.assertEqual(self.there(mine), b"mine\n")
+            for name in names:
+                self.assertEqual(self.there(name), b"day %d\n" % day * 3000)
+                self.assertEqual(ana.read(name), self.there(name))
+            self.assertEqual(ana.read("open.txt"), b"open\n")
+            self.assertEqual(ana.git("status", "--porcelain"), "?? open.txt")
 
 
 class OddClonesTest(TwoClonesTestCase):

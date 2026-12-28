@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 603,
+    "rows": 604,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 130,
@@ -42,7 +42,7 @@
       "dream_maintenance": 7,
       "env_config": 82,
       "evaluation_quality": 4,
-      "kb_integrity": 41,
+      "kb_integrity": 42,
       "loop_orchestration": 7,
       "modularity": 21,
       "org_team": 7,
@@ -51,13 +51,13 @@
       "test_corpus": 256
     },
     "by_status": {
-      "required": 594,
+      "required": 595,
       "excluded": 5,
       "superseded": 4
     },
     "by_verification": {
       "generated": 482,
-      "curated": 116,
+      "curated": 117,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -3365,6 +3365,27 @@
       }
     },
     {
+      "id": "kb:a-cut-move-is-put-right-before-anything-is-saved",
+      "dimension": "kb_integrity",
+      "capability": "If a kill has cut the move of the folder to the merged commit, `ops.saverundo` gives its files the text of the branch again and git compares them; while one differs nothing goes into git",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_saverundo",
+        "mutation": "believe that git has written every file: half a text goes to everybody",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/saverundo.py",
+          "find": "            raise _stuck(min(differ))",
+          "replace": "            pass"
+        }
+      }
+    },
+    {
       "id": "kb:a-file-that-may-not-go-out-stays-here",
       "dimension": "kb_integrity",
       "capability": "Unsent commits are made again (`ops.saveagain`): without the files that the server refuses, or as one with only the last texts; the folder is not touched",
@@ -3485,8 +3506,8 @@
         "probe": {
           "kind": "replace",
           "path": "scripts/agentware_lib/ops/savebranch.py",
-          "find": "    return bool(goes) and goes[1] == noted_[\"goal\"] and (\n        spot(lead(clone, goes[0])) == spot(noted_[\"place\"]))",
-          "replace": "    return bool(goes) and goes[1] == noted_[\"goal\"]"
+          "find": "    return (fresh[\"goal\"], spot(fresh[\"place\"])) == (\n        noted_[\"goal\"], spot(noted_[\"place\"]))",
+          "replace": "    return fresh[\"goal\"] == noted_[\"goal\"]"
         }
       }
     },

@@ -89,7 +89,9 @@ except ImportError:  # pragma: no cover - non-POSIX
 # writing team A's KB block a thread writing team B's, which is pure lost liveness
 # for zero safety (they contend for nothing; their lockfiles differ).
 _INDEX_LOCK_GUARD = threading.RLock()
-# abs lockpath -> {"rlock": <RLock>, "file": <fileobj|None>, "depth": int}
+# (device, number) of the folder -> {"rlock": <RLock>, "file": <fileobj|None>,
+# "depth": int}. Not its name: a link, or `Ops` and `ops` on a Mac, are two names of
+# one folder, and whoever holds the lock under one would wait for himself.
 _INDEX_LOCK_STATE = {}
 
 
@@ -105,11 +107,16 @@ def _index_lock_path(kdir):
 
 def _lock_state(lockpath):
     """Get-or-create the per-knowledge-dir lock record, atomically."""
+    try:
+        folder = os.stat(os.path.dirname(lockpath))
+        key = folder.st_dev, folder.st_ino
+    except OSError:  # there is none; taking the lock says so
+        key = lockpath
     with _INDEX_LOCK_GUARD:
-        st = _INDEX_LOCK_STATE.get(lockpath)
+        st = _INDEX_LOCK_STATE.get(key)
         if st is None:
             st = {"rlock": threading.RLock(), "file": None, "depth": 0}
-            _INDEX_LOCK_STATE[lockpath] = st
+            _INDEX_LOCK_STATE[key] = st
         return st
 
 

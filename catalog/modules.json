@@ -5095,6 +5095,7 @@
         "agentware_lib.ops.planauthor.planstate",
         "agentware_lib.ops.preferqueue",
         "agentware_lib.ops.savemove",
+        "agentware_lib.ops.saverundo",
         "agentware_lib.ops.team",
         "agentware_lib.retrieval.bm25"
       ],
@@ -5800,6 +5801,7 @@
         "agentware_lib.ops.savekeys",
         "agentware_lib.ops.savelist",
         "agentware_lib.ops.savemove",
+        "agentware_lib.ops.saverundo",
         "agentware_lib.ops.shelf",
         "agentware_lib.ops.team",
         "agentware_lib.retrieval.bench.benchledger",
@@ -9534,6 +9536,7 @@
     {
       "anchor_symbols": [
         "MARK",
+        "_changed",
         "blobs",
         "carries",
         "changed",
@@ -9558,6 +9561,7 @@
         "agentware_lib.ops.savemerge",
         "agentware_lib.ops.savemove",
         "agentware_lib.ops.saver",
+        "agentware_lib.ops.saverundo",
         "agentware_lib.ops.savesend",
         "agentware_lib.ops.saveserver",
         "agentware_lib.ops.shelf",
@@ -11286,6 +11290,7 @@
         "_is_memory",
         "_moved_here",
         "_on_disk",
+        "_one_place",
         "_what_stays",
         "alone",
         "begin",
@@ -11433,6 +11438,7 @@
         "agentware_lib.ops.savekeys",
         "agentware_lib.ops.savemove",
         "agentware_lib.ops.saver",
+        "agentware_lib.ops.saverundo",
         "agentware_lib.ops.shelfcopy"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
@@ -11533,6 +11539,7 @@
       ],
       "depended_on_by": [
         "agentware_lib.ops.savemove",
+        "agentware_lib.ops.saverundo",
         "agentware_lib.ops.savesend"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
@@ -11563,15 +11570,18 @@
         "_git_moves",
         "_half_done",
         "_moved",
+        "_put_right",
         "_refusal",
         "_several_teams",
         "_unsaved",
         "_writers_wait",
         "follow",
         "move",
-        "news"
+        "news",
+        "settle"
       ],
       "depended_on_by": [
+        "agentware_lib.ops.saver",
         "agentware_lib.ops.savesend"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
@@ -11591,8 +11601,8 @@
       ],
       "layer": "ops",
       "name": "agentware_lib.ops.savemove",
-      "not_owns": "the commit that it goes to (agentware_lib.ops.savemerge); what a killed move leaves behind (agentware_lib.ops.saverundo); the lists of a team, which are built anew afterwards; the sentences (agentware_lib.core.say).",
-      "owns": "move(), which brings the news of the others into the folder, all of them or none; the note about it while git writes (journal, `clone.moving`); news(), why they wait and who can end that; and follow(), which takes unsaved files along when a team has another folder now.",
+      "not_owns": "the commit that it goes to (agentware_lib.ops.savemerge); which file of a cut move gets which text (agentware_lib.ops.saverundo); the lists of a team, which are built anew afterwards; the sentences (agentware_lib.core.say).",
+      "owns": "move(), which brings the news of the others into the folder, all of them or none; the note about it while git writes (journal, `clone.moving`); settle(), which puts a move right that a kill has cut; news(), why they wait and who can end that; and follow(), which takes unsaved files along when a team has another folder now.",
       "path": "scripts/agentware_lib/ops/savemove.py",
       "test_file": "tests/unit/ops/test_savemove.py",
       "test_file_present": true,
@@ -11652,6 +11662,7 @@
         "agentware_lib.ops.savecopy",
         "agentware_lib.ops.savekeys",
         "agentware_lib.ops.savelist",
+        "agentware_lib.ops.savemove",
         "agentware_lib.ops.saverundo",
         "agentware_lib.ops.shelf",
         "agentware_lib.ops.shelfcopy"
@@ -11668,19 +11679,29 @@
     {
       "anchor_symbols": [
         "BUSY",
+        "Cut",
         "Opened",
         "_clear",
         "_identity",
+        "_needs_git",
+        "_of_the_move",
         "_open_work",
         "_read",
         "_sign",
+        "_stuck",
+        "_take_away",
+        "_text",
         "_works_in",
+        "cut",
         "is_busy",
         "living",
         "opened",
+        "prune",
+        "put_back",
         "run",
         "stop",
-        "stopped"
+        "stopped",
+        "wait_for_git"
       ],
       "depended_on_by": [
         "agentware_lib.ops.asideword",
@@ -11694,12 +11715,17 @@
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
-        "agentware_lib.ops.gitenv"
+        "agentware_lib.core.filelock",
+        "agentware_lib.core.wholefile",
+        "agentware_lib.ops.gitenv",
+        "agentware_lib.ops.gitobjects",
+        "agentware_lib.ops.savelist",
+        "agentware_lib.ops.savemerge"
       ],
       "layer": "ops",
       "name": "agentware_lib.ops.saverundo",
-      "not_owns": "the person's open work itself, which nothing here ends or changes; the copy of what is written meanwhile (agentware_lib.ops.saver); how git is called (agentware_lib.ops.gitenv).",
-      "owns": "living(), whether a git runs in this clone; run(), a git call that gets past the lock file of a dead git; opened(), stop() and stopped(), what a person has open in git here and why nobody may commit now.",
+      "not_owns": "the person's open work itself, which nothing here ends or changes; the copy of what is written meanwhile (agentware_lib.ops.saver); the move and when a cut one is put right (agentware_lib.ops.savemove); how git is called (agentware_lib.ops.gitenv).",
+      "owns": "living(), whether a git runs in this clone; run(), a git call that gets past the lock file of a dead git; opened(), stop() and stopped(), what a person has open in git here and why nobody may commit now; cut(), the move of the folder that a kill has cut, and put_back(), which gives its files the text of the branch again.",
       "path": "scripts/agentware_lib/ops/saverundo.py",
       "test_file": "tests/unit/ops/test_saverundo.py",
       "test_file_present": true,

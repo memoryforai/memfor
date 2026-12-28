@@ -1,11 +1,12 @@
 """agentware_lib.ops.savemove — the person's folder follows to a commit (layer: ops).
 
 Owns: move(), which brings the news of the others into the folder, all of them or
-none; the note about it while git writes (journal, `clone.moving`); news(), why they
-wait and who can end that; and follow(), which takes unsaved files along when a team
+none; the note about it while git writes (journal, `clone.moving`); settle(), which
+puts a move right that a kill has cut; news(), why they wait and who can end that;
+and follow(), which takes unsaved files along when a team
 has another folder now.
-Does NOT own: the commit that it goes to (agentware_lib.ops.savemerge); what a killed
-move leaves behind (agentware_lib.ops.saverundo); the lists of a team, which are
+Does NOT own: the commit that it goes to (agentware_lib.ops.savemerge); which file of
+a cut move gets which text (agentware_lib.ops.saverundo); the lists of a team, which are
 built anew afterwards; the sentences (agentware_lib.core.say).
 Layer deps: ops -> core (filelock, kblayout, notenames, wholefile), knowledge (index.indexlock, the lock
 of every writer) and ops (fetchedlook, gitenv, gitobjects, savelist, savemerge,
@@ -124,9 +125,9 @@ def move(clone, to, team, say, stays=None):
         return "news, git", dict(reason=str(exc))
 
 
-def _unsaved(clone):
-    """The files that differ from the last commit here, the missing ones too."""
-    if clone.head() is None:
+def _unsaved(clone, head):
+    """The files that differ from `head`, the last commit here, the missing ones too."""
+    if head is None:
         return set()
     return set(gitenv.names(clone.top, "diff", "-z", "--name-only", "--no-renames",
                             "HEAD"))
@@ -137,7 +138,7 @@ def _moved(clone, now, to, came, say, waits):
     def here(path):
         return os.path.lexists(clone.on_disk(path))
 
-    unsaved = _unsaved(clone)
+    unsaved = _unsaved(clone, now)
     for path in sorted(unsaved.intersection(came)):
         if here(path):  # a missing file has no text, it comes back
             return waits(path, OPEN)
@@ -147,15 +148,51 @@ def _moved(clone, now, to, came, say, waits):
     wholefile.write_whole(clone.moving, json.dumps(
         {"from": now, "to": to, "here": in_the_way}))
     done = _git_moves(clone, to)
-    if done.returncode:
-        cut = _half_done(clone, done, came, unsaved, in_the_way)
-        if cut:  # the note stays: the next save puts this right first
-            return "a cut move, one file", dict(path=cut)
+    if done.returncode and not _half_done(clone, done, came, unsaved, in_the_way):
         os.unlink(clone.moving)
         return _refusal(done, waits)
+    if done.returncode:
+        try:
+            if not _put_right(clone, saverundo.Cut(now, to, in_the_way), came, say):
+                return _refusal(done, waits)
+        except gitenv.NotYet as exc:  # the note stays: the next save tries again
+            return "news, git", dict(reason=str(exc))
+        return None
     follow(clone, now, to, say)
     os.unlink(clone.moving)
     return None
+
+
+def settle(clone, say):
+    """If a kill has cut the last move, it is put right before anything else is done
+    here. NotYet if that cannot be now: then nothing may go into git.
+    """
+    found = saverundo.cut(clone)
+    if found is None:
+        return
+    saverundo.wait_for_git(clone)
+    came = gitobjects.changed(clone.top, found.before, found.to)
+    try:
+        with _writers_wait(clone, came):
+            _put_right(clone, found, came, say)
+    except filelock.NoLock as exc:
+        raise gitenv.NotYet("not in git", reason=(
+            "a move of this folder was cut, and somebody is writing there now"
+            if exc.situation == "held" else str(exc))) from None
+
+
+def _put_right(clone, found, came, say):
+    """-> True if the branch is at the new commit: then only the last part of the move
+    is made up. Else what git has written goes back, and False.
+    """
+    head = clone.head()
+    there = bool(head) and gitobjects.contains(clone.top, head, found.to)
+    if there:
+        follow(clone, found.before, found.to, say)
+    else:
+        saverundo.put_back(clone, found, came, head)
+    os.unlink(clone.moving)
+    return there
 
 
 def _git_moves(clone, to):
@@ -168,13 +205,13 @@ def _git_moves(clone, to):
 
 
 def _half_done(clone, done, came, unsaved, in_the_way):
-    """git has refused or was stopped: a file that it has written already, or None."""
+    """git has refused or was stopped: has it written something already?"""
     if b"\nAborting" in done.stderr:  # git's word for "nothing was written"
-        return None
-    for path, (old, _) in sorted(came.items()):
-        if not old and path not in in_the_way and os.path.lexists(clone.on_disk(path)):
-            return path
-    return min((_unsaved(clone) - unsaved).intersection(came), default=None)
+        return False
+    new = [path for path, (old, _) in came.items()
+           if not old and path not in in_the_way]
+    return (any(os.path.lexists(clone.on_disk(path)) for path in new)
+            or bool((_unsaved(clone, clone.head()) - unsaved).intersection(came)))
 
 
 def _refusal(done, waits):
@@ -290,13 +327,7 @@ class _Following:
         if unlink:
             with contextlib.suppress(FileNotFoundError):
                 os.unlink(old)
-        folder = os.path.dirname(old)
-        while len(folder) >= len(end):
-            try:
-                os.rmdir(folder)
-            except OSError:  # something still lies there
-                return
-            folder = os.path.dirname(folder)
+        saverundo.prune(os.path.dirname(old), end)
 
 
 _EXPORTS = [
@@ -305,6 +336,7 @@ _EXPORTS = [
     "IN_THE_WAY",
     "news",
     "move",
+    "settle",
     "follow",
 ]
 

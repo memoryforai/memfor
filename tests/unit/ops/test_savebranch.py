@@ -149,6 +149,9 @@ class PlaceTest(SaverTestCase):
         note = savebranch.home(self.clone)
         self.assertEqual(note["place"], self.slashes(self.hub),
                          "a fork does not take the place by its name")
+        self.git("branch", "-q", "-m", "main", "trunk")
+        self.assertEqual(savebranch.home(self.clone), {},
+                         "nor if the noted branch is gone")
 
 
 class LargerTest(SaverTestCase):

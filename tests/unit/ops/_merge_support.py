@@ -5,6 +5,7 @@ made in the test's own folder, and the shelf is the real one.
 """
 
 import contextlib
+import json
 import os
 import shutil
 import stat
@@ -107,6 +108,26 @@ class MergeTestCase(ShelfTestCase):
 
     def mine(self, files, **how):
         self.ours = self.commit(files, **how)
+
+    def cut_short(self, left):
+        """A kill while git moved the folder to `there`: all is written, but of `left`
+        {name: what lies there now, None: nothing}. The branch and the index are still
+        at the old commit, and the note of the move is there.
+        """
+        head, index = self.git("rev-parse", "main"), self.clone.own + "/index"
+        shutil.copyfile(index, index + ".old")
+        self.git("read-tree", "-m", "-u", head, self.up)
+        for name, value in left.items():
+            if value is None:
+                os.unlink(self.path(name))
+            else:
+                self.put(name, value)
+        os.replace(index + ".old", index)
+        self.note_of_a_move(json.dumps({"from": head, "to": self.up, "here": []}))
+
+    def note_of_a_move(self, text):
+        os.makedirs(os.path.dirname(self.clone.moving), exist_ok=True)
+        self.write(self.clone.moving, text)
 
     # --- the merge
     def merge(self, runs=(), **commits):

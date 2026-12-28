@@ -245,7 +245,8 @@ def look(clone, note, ours, up, limit=None):
     NotYet that says what a person can do.
     """
     back = _taken_back(clone, note, ours, up)
-    if apart(clone, note, ours, up):
+    base = gitenv.asked(clone.top, "merge-base", ours, up) if ours and up else None
+    if not base and apart(clone, note, ours, up):
         raise made_anew(clone, note, back)
     if up and "look" in note:
         _on_in_another_place(clone, note, ours, up)
@@ -257,7 +258,6 @@ def look(clone, note, ours, up, limit=None):
         _no_branch(clone, note, ours, back, limit)
     if not up:
         return None
-    base = gitenv.asked(clone.top, "merge-base", ours, up) if ours else None
     _only_a_memory(clone, base, up)
     if base:
         savebranch.keep(clone, note, state=base)

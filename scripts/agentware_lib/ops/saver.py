@@ -10,7 +10,7 @@ the copy of what git may throw away (agentware_lib.ops.savecopy); on which branc
 the memory is kept (agentware_lib.ops.savebranch); sending and receiving; the
 sentences (agentware_lib.core.say); the lock of the index, which the writer holds.
 Layer deps: ops -> core (kblayout, notenames, paths) and ops (gitenv, gitobjects,
-savebranch, savecopy, savekeys, savelist, saverundo, shelf, shelfcopy).
+savebranch, savecopy, savekeys, savelist, savemove, saverundo, shelf, shelfcopy).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 A save never raises for something that git, a hook or the disk says no to: the note
@@ -33,6 +33,7 @@ import agentware_lib.ops.savebranch as savebranch
 import agentware_lib.ops.savecopy as savecopy
 import agentware_lib.ops.savekeys as savekeys
 import agentware_lib.ops.savelist as savelist
+import agentware_lib.ops.savemove as savemove
 import agentware_lib.ops.saverundo as saverundo
 import agentware_lib.ops.shelf as shelf
 import agentware_lib.ops.shelfcopy as shelfcopy
@@ -242,6 +243,7 @@ def _ready(clone, job):
     opened = clone.branch()
     if opened is None:
         raise savebranch.elsewhere(clone, None, None)
+    savemove.settle(clone, job.say)
     if not savebranch.larger(clone):
         job.on = savebranch.noted(clone)["branch"]
         if opened != job.on:
@@ -546,6 +548,10 @@ def _stands_in_the_way(clone):
     bad = saverundo.stopped(clone)
     if bad:
         return bad
+    try:
+        saverundo.cut(clone)  # one that can be read is put right by the next save
+    except NotYet as exc:
+        return exc
     kept, opened = savebranch.home(clone).get("branch"), clone.branch()
     if kept == opened or savebranch.larger(clone):
         return None

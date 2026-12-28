@@ -165,8 +165,10 @@ class _Send:
         the person's half done. The save lock is held.
         """
         clone, kept = self.clone, self.note["branch"]
-        bad = saverundo.stopped(clone)
         opened = clone.branch()
+        bad = saverundo.stopped(clone, opened)
+        if not bad:
+            savemove.settle(clone, self._say)
         if not bad and opened != kept:
             bad = NotYet("not sent, other branch", open=short(opened), branch=short(kept))
         bad = bad or branchword.another(clone, self.note)
@@ -449,9 +451,10 @@ def _rounds(at_work, limit):
     if more:
         raise NotYet("larger repository", path=more,
                      open=short(clone.branch() or "(none)"))
-    if not savebranch.home(clone):
+    home = savebranch.home(clone)
+    if not home:
         raise savebranch.unknown(clone)
-    if not savebranch.home(clone)["remote"]:
+    if not home["remote"]:
         at_work.sent.state = "alone"
         return
     with gitenv.Lock(clone.send_lock, limit or WAIT):

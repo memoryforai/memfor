@@ -89,6 +89,12 @@ SAVING_ROWS = (
      LOCAL, 22, "tests.unit.ops.test_saverundo",
      "take a living git for a dead one: its lock file is deleted while it "
      "writes"),
+    ("kb:a-cut-move-is-put-right-before-anything-is-saved", "kb_integrity",
+     "If a kill has cut the move of the folder to the merged commit, "
+     "`ops.saverundo` gives its files the text of the branch again and git "
+     "compares them; while one differs nothing goes into git",
+     LOCAL, 22, "tests.unit.ops.test_saverundo",
+     "believe that git has written every file: half a text goes to everybody"),
     ("kb:what-git-may-throw-away-has-a-second-place", "kb_integrity",
      "While something is open in git, `ops.savecopy` hands what is written to "
      "the shelf, because `git rebase --abort` puts the folder back to an older "
@@ -257,9 +263,9 @@ SAVING_PROBES = {
     "kb:a-memory-has-one-branch": {
         "kind": "replace",
         "path": "scripts/agentware_lib/ops/savebranch.py",
-        "find": "    return bool(goes) and goes[1] == noted_[\"goal\"] and (\n"
-                "        spot(lead(clone, goes[0])) == spot(noted_[\"place\"]))",
-        "replace": "    return bool(goes) and goes[1] == noted_[\"goal\"]"
+        "find": "    return (fresh[\"goal\"], spot(fresh[\"place\"])) == (\n"
+                "        noted_[\"goal\"], spot(noted_[\"place\"]))",
+        "replace": "    return fresh[\"goal\"] == noted_[\"goal\"]"
     },
     "kb:the-word-for-the-branch-brings-nothing-back": {
         "kind": "replace",
@@ -272,6 +278,12 @@ SAVING_PROBES = {
         "path": "scripts/agentware_lib/ops/saverundo.py",
         "find": "        if time.monotonic() - start > LEFT_OVER and not living(clone):",
         "replace": "        if time.monotonic() - start > LEFT_OVER:"
+    },
+    "kb:a-cut-move-is-put-right-before-anything-is-saved": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/saverundo.py",
+        "find": "            raise _stuck(min(differ))",
+        "replace": "            pass"
     },
     "kb:what-git-may-throw-away-has-a-second-place": {
         "kind": "replace",
