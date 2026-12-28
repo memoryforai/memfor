@@ -391,6 +391,93 @@ class PlaceTest(SessionTestCase):
         self.save_settings()
         self.refused("other memory", writing=False, source=self.tmp + "/far/a.md")
 
+    def test_8b_a_folder_above_a_memory_is_not_in_it(self):
+        """The text of 8b forbids "in another memory", so what holds one goes through.
+        Whoever reads everything below such a folder has to ask for each file.
+        """
+        projects = self.folder("projects")
+        os.makedirs(projects + "/old/teams")
+        self.write(projects + "/old/teams/registry.json", "{}")
+        for above in (projects, self.tmp, os.path.dirname(self.tmp), os.sep):
+            self.goes(writing=False, source=above)
+        for inside in (projects + "/old", projects + "/old/teams", projects + "/old/src/a.md"):
+            self.refused("other memory", writing=False, source=inside)
+
+    def test_8b_a_project_that_itself_holds_a_mark(self):
+        for name, mark in (("one", "teams/registry.json"), ("two", ".initialized")):
+            project = self.folder(name)
+            self.goes(writing=False, source=project)
+            self.write(os.path.join(project, mark), "")
+            self.refused("other memory", writing=False, source=project)
+        for name, no_mark in (("three", "registry.json"), ("four", "teams/registry.json.md"),
+                              ("five", "teams/ops/registry.json"), ("six", "initialized")):
+            project = self.folder(name)
+            self.write(os.path.join(project, no_mark), "")
+            self.goes(writing=False, source=project)
+
+    def test_8b_links_and_dots(self):
+        os.makedirs(self.shop + "/a/b")
+        self.link(self.link(self.ui, self.shop, "one"), self.shop, "two")
+        for source in (self.link(self.ui + "/note.md", self.shop, "file"),
+                       self.link(self.tmp + "/work/teams", self.shop, "all") + "/ui",
+                       self.link("../work/teams/ui", self.shop, "short")
+                       if CAN_SYMLINK else self.ui,
+                       self.shop + ("/two/x" if CAN_SYMLINK else "/../work/teams/ui/x"),
+                       self.shop + "/a/b/../../../work/teams/ui/note.md",
+                       self.shop + "/../work/teams/ops/../ui",
+                       self.ops + "/../ui/note.md", self.ui + "/", self.ui + "/.",
+                       "//" + self.ui.lstrip("/") if os.name != "nt" else self.ui,
+                       os.path.relpath(self.ui, os.getcwd()) if os.name != "nt" else self.ui):
+            with self.subTest(source=source):
+                self.refused("other memory", writing=False, source=source)
+        for source in (self.ui + "/../ops/note.md", self.shop + "/a/../b",
+                       self.link(self.ops, self.shop, "mine") + "/a.md"):
+            self.goes(writing=False, source=source)
+        if CAN_SYMLINK:  # `..` behind a link goes up from where the link leads
+            os.symlink(self.ui, self.shop + "/a/ui")
+            self.refused("other memory", writing=False, source=self.shop + "/a/ui/../x.md")
+
+    def test_8b_another_case_of_letters(self):
+        """On a Mac and on Windows WORK is work. A system that tells them apart is made to
+        do as those do, for the calls that ask it for a file.
+        """
+        real = os.lstat
+
+        def without_case(path, *args, **kwargs):
+            place = os.sep
+            for name in os.path.normpath(path).split(os.sep):
+                try:
+                    found = [n for n in os.listdir(place) if n.lower() == name.lower()]
+                except OSError:
+                    found = []
+                place = os.path.join(place, name if name in found or not found else found[0])
+            return real(place, *args, **kwargs)
+
+        self.folder("work", "shared")
+        self.settings["repositories"]["far"] = {"folder": self.folder("far"), "teams": {}}
+        self.save_settings()
+        same = os.path.exists(self.tmp + "/WORK")
+        with mock.patch.object(os, "lstat", real if same else without_case):
+            for source in ("/WORK/teams/ui/a.md", "/work/TEAMS/UI", "/FAR/a.md", "/NOTES"):
+                self.refused("other memory", writing=False, source=self.tmp + source)
+            for source in ("/WORK/Teams/OPS/a.md", "/work/SHARED/a.md", "/SHOP"):
+                self.goes(writing=False, source=self.tmp + source)
+
+    def test_8b_another_memory_inside_mine(self):
+        """The nearest memory above a place is the one in which it lies."""
+        self.settings["flat"] = self.folder("work", "teams", "ops", "old notes")
+        self.save_settings()
+        copy = self.folder("work", "shared", "copy")
+        self.write(copy + "/teams/registry.json", "{}")
+        for source in (self.settings["flat"], self.settings["flat"] + "/a.md", copy + "/x/a.md"):
+            self.refused("other memory", writing=False, source=source)
+        self.goes(writing=False, source=self.ops + "/a.md")
+        self.settings["flat"] = self.tmp  # and mine inside another one
+        self.save_settings()
+        self.goes(writing=False, source=self.ops + "/a.md")
+        self.goes(writing=False, source=self.work + "/teams/registry.json")
+        self.refused("other memory", writing=False, source=self.shop)
+
 
 class WriteTest(SessionTestCase):
     """Check 9."""

@@ -250,17 +250,6 @@ def _inside(path, folder):
         path = above
 
 
-def _in_a_memory(path):
-    """Does a memory, whosever it is, lie at this place or above it?"""
-    while True:
-        if any(os.path.lexists(os.path.join(path, mark)) for mark in _MARKS):
-            return True
-        above = os.path.dirname(path)
-        if above == path:
-            return False
-        path = above
-
-
 def _only_said(typed):
     return {kind: word for kind, word in (typed or {}).items() if word}
 
@@ -392,25 +381,41 @@ class _Question:
             raise Refused("other memory", path=folder)
         if source is None:
             return
-        place = os.path.realpath(source)
-        if not self.in_my_memory(place) and (
-                _in_a_memory(place) or self.in_a_known_memory(place)):
+        if not self.fits_as_source(os.path.realpath(source)):
             raise Refused("other memory", path=source)
 
     def in_my_memory(self, place):
-        """My team's folder, what all teams share, or the member list. The last two are
+        return any(_inside(place, mine) for mine in self.my_places())
+
+    def my_places(self):
+        """My team's folder, what all teams share, and the member list. The last two are
         looked for where they have to lie: a link there leads out.
         """
         repo = os.path.realpath(self.record["REPO"])
-        return (_inside(place, os.path.realpath(self.record["MEMORY"]))
-                or _inside(place, os.path.join(repo, orgkeys.ORG_SHARED_DIR))
-                or _same(place, os.path.join(repo, *orgkeys.ORG_REGISTRY_REL.split("/"))))
+        return [os.path.realpath(self.record["MEMORY"]),
+                os.path.join(repo, orgkeys.ORG_SHARED_DIR),
+                os.path.join(repo, *orgkeys.ORG_REGISTRY_REL.split("/"))]
 
-    def in_a_known_memory(self, place):
-        """Also if its marks are gone, or cannot be seen."""
+    def fits_as_source(self, place):
+        """False in another memory. A place lies in the nearest memory above it, so one
+        inside mine is another one, and mine may lie inside another one. Those in the
+        settings count also if their marks are gone, or cannot be seen. A folder that
+        only holds a memory further down is none: who reads all below it asks for each
+        file.
+        """
         settings = self.settings or {}
-        return any(_inside(place, os.path.realpath(folder)) for folder in
-                   mysettings.roots(settings) + [settings.get("flat")] if folder)
+        known = [os.path.realpath(folder) for folder in
+                 mysettings.roots(settings) + [settings.get("flat")] if folder]
+        while True:
+            if any(_same(place, mine) for mine in self.my_places()):
+                return True
+            if any(os.path.lexists(os.path.join(place, mark)) for mark in _MARKS) \
+                    or any(_same(place, other) for other in known):
+                return False
+            above = os.path.dirname(place)
+            if above == place:
+                return True
+            place = above
 
 
 _EXPORTS = [
