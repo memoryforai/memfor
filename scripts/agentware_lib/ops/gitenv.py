@@ -347,15 +347,20 @@ def can_reach(address, limit=30):
     try:
         if not works(list(more)):
             return Reach(False, why(first), False, [])
+        if works([]):  # git has handed the login to the person's password store
+            return Reach(True, None, True, [])
         return Reach(False, why(first), True, _needed(works, sorted(more)))
     except _TooLate:
         return Reach(False, why(first), True, [])
 
 
 def _needed(works, some):
-    """The few of `some` without which works() says no, found by halving."""
+    """The few of `some` without which works() says no, found by halving.
+
+    It is known that works() says no without any and yes with all of them.
+    """
     need = []
-    while some and not works(need):
+    while some:
         low, high = 0, len(some)  # works with the first `high`, not with `low`
         while high - low > 1:
             middle = (low + high) // 2
@@ -365,6 +370,8 @@ def _needed(works, some):
                 low = middle
         need.append(some[high - 1])
         some = some[:high - 1]
+        if works(need):
+            break
     return sorted(need)
 
 

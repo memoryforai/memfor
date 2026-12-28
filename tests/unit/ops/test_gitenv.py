@@ -472,6 +472,9 @@ class CanReachTest(GitCase):
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
         self.address = "http://127.0.0.1:%d/" % server.server_port
+        # An empty name takes out the store of the system (keychain, Windows),
+        # which would ask on the screen and keep the login of this test.
+        self.person("[credential]\n\thelper =\n")
 
     def helper(self, condition):
         """The person's password store; it answers only if `condition` holds."""
@@ -497,6 +500,17 @@ class CanReachTest(GitCase):
         self.assertEqual((found.ok, found.works_in_terminal, found.names),
                          (False, True, ["STORE_KEY", "STORE_PLACE"]))
         self.assertNotIn("secret", repr(found))
+
+    def test_a_login_that_the_store_keeps_works_from_then_on(self):
+        """The try with the person's environment has filled the store."""
+        kept = self.slashes(os.path.join(self.tmp, "kept"))
+        self.person("[credential]\n\thelper = \"!f() { case $1 in store) : > '%s' ;; "
+                    "get) { test -e '%s' || test -n \\\"$STORE_KEY\\\"; } && "
+                    "echo username=ana && echo password=let-me-in ;; esac; }; f\"\n"
+                    % (kept, kept))
+        with mock.patch.dict(os.environ, {"STORE_KEY": "x"}):
+            self.assertEqual(gitenv.can_reach(self.address), (True, None, True, []))
+        self.assertTrue(os.path.exists(kept))
 
     def test_a_store_is_told_not_to_ask_the_person(self):
         """Else the one of Git for Windows opens a window, and the save waits."""
