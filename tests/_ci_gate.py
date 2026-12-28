@@ -86,6 +86,9 @@ SYSTEMS = ("macos", "linux", "windows")
 START_MODULES = (
     ("tests.gates.test_clean_wrapper", SYSTEMS, ""),
     ("tests.integration.test_harness_present", SYSTEMS, ""),
+    ("tests.integration.test_wall_trial", ("windows",),
+     "Only Windows has permissions that can lock a session out of a folder "
+     "without an administrator."),
 )
 
 #: The modules of START_MODULES that open the real Claude Code and Codex. Only
@@ -93,6 +96,7 @@ START_MODULES = (
 #: (`leave_to_start_yml`) and a run of the suite prints their names.
 NEEDS_REAL_PROGRAMS = (
     "tests.integration.test_harness_present",
+    "tests.integration.test_wall_trial",
 )
 
 #: The tiers of the test corpus, in the order CI runs them: cheapest and most

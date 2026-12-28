@@ -1,0 +1,10 @@
+{
+  "schema": "agentware/wall-trial@1",
+  "description": "The answer of tests/integration/test_wall_trial.py on GitHub's Windows machine. If it changes, the test is red. With `wall` = no, `why` says what gets through or breaks.",
+  "answer": {
+    "wall": "yes",
+    "network": "closed",
+    "network into the own memory": "open",
+    "wmi": "closed"
+  }
+}

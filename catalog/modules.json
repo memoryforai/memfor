@@ -1905,6 +1905,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/_wall_trial.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/_whereami_gate.py"
     },
     {
@@ -2340,6 +2345,21 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/integration/_wall_accounts.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/integration/_wall_steps.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/integration/_wall_ways.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/integration/test_adopted_capabilities.py"
     },
     {
@@ -2521,6 +2541,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/integration/test_transcript_miner_wiring.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/integration/test_wall_trial.py"
     },
     {
       "layer": "tests",
