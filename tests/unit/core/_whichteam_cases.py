@@ -1,10 +1,12 @@
 """The 106 cases of the reference model, and where each of them is judged.
 
 They come from the lab of the design (`judge/cases.py`), where a small model of
-memfor answered them. Three tables hold every case once, by its old name:
+memfor answered them. Four tables hold every case once, by its old name:
 
   JUDGED   asked in `test_whichteam.py`. Where the model and the design differ, the
            design counts; a comment says so.
+  INSIDE   a save or a start inside a session whose record, chat or place is not what
+           it should be; judged in `tests/integration/test_start.py`, by both questions.
   OTHERS   belongs to another task of the same plan: its number stands behind it.
   LATER    belongs to a word that a later plan brings: `resume` and the setting of a
            project (plan 2), `loop start` (plan 1).
@@ -142,16 +144,37 @@ JUDGED = (
      ['the repository "client" is not at', "setup repo client NEW-FOLDER"]),
 )
 
+#: (name, session, the line as typed, what is wrong, what must come out). In a session
+#: of work/ops in the world "several". What is wrong: a word that the test knows, or
+#: the variables that were set. As in the model only MEMFOR_START is handed over.
+INSIDE = (
+    ("record is gone", ENDED, "memfor", {"MEMFOR_START": "{record}x"},
+     ["has lost its start record", "Nothing was started."]),
+    ("record from elsewhere", ENDED, "memfor", {"MEMFOR_START": "{tmp}/evil.env"},
+     ["has lost its start record", "Nothing was started."]),
+    ("a half record", ALIVE, "agentware learn h1", "half",
+     ["has lost its start record", "Nothing was saved."]),
+    ("60 a test inside a chat names its own folder", ALIVE, "agentware learn t5",
+     {"AGENTWARE_KNOWLEDGE_DIR": "{tmp}/test-memory"},
+     ["AGENTWARE_KNOWLEDGE_DIR=", "but the session belongs to ops."]),
+    ("another copy of the engine", ALIVE, "agentware learn t6", "engine",
+     ["belongs to another copy of memfor"]),
+    ("note outside of the memory", ALIVE, "agentware learn x", "outside",
+     ["belongs to another team. This session is locked to ops."]),
+    ("note through a link into another team", ALIVE, "agentware learn x", "link",
+     ["belongs to another team. This session is locked to ops."]),
+    # The model compared the lines of the record with each other. D 6.1, 3: the id.
+    ("a record changed to the folder of another team", ALIVE, "agentware learn h2",
+     "folder", ["does not carry the id of ops any more", "memfor --team ops"]),
+    # The model named the new name. D 3.3, M12: the folder is not this team's any more.
+    ("33 open chat after a rename", ALIVE, "agentware learn r1", "rename",
+     ["does not carry the id of ops any more"]),
+    ("33 another team took the old name", ALIVE, "agentware learn r2", "replaced",
+     ["does not carry the id of ops any more"]),
+)
+
 #: Task of this plan -> (name, session). Each becomes a test of that task.
 OTHERS = {
-    20: (("record is gone", ENDED), ("record from elsewhere", ENDED),
-         ("a half record", ALIVE)),
-    22: (("60 a test inside a chat names its own folder", ALIVE),
-         ("another copy of the engine", ALIVE), ("note outside of the memory", ALIVE),
-         ("note through a link into another team", ALIVE),
-         ("a record changed to the folder of another team", ALIVE),
-         ("33 open chat after a rename", ALIVE),
-         ("33 another team took the old name", ALIVE)),
     27: (("--team without a name", NONE), ("--team twice", NONE), ("shortened option", NONE)),
     28: (("5 a word that is a folder", NONE), ("5 the folder with a slash", NONE),
          ("5 the folder as the shell completes it", NONE), ("5 a word that is a team", NONE),

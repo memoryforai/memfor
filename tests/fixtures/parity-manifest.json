@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 604,
+    "rows": 603,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 130,
@@ -42,7 +42,7 @@
       "dream_maintenance": 7,
       "env_config": 82,
       "evaluation_quality": 4,
-      "kb_integrity": 42,
+      "kb_integrity": 41,
       "loop_orchestration": 7,
       "modularity": 21,
       "org_team": 7,
@@ -51,13 +51,13 @@
       "test_corpus": 256
     },
     "by_status": {
-      "required": 595,
+      "required": 594,
       "excluded": 5,
       "superseded": 4
     },
     "by_verification": {
       "generated": 482,
-      "curated": 117,
+      "curated": 116,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -3556,7 +3556,7 @@
     {
       "id": "kb:a-refusal-names-the-way-out",
       "dimension": "kb_integrity",
-      "capability": "One table for every refusal about team, harness and memory (`core.saystart`): the typed line again, only the wrong word changed",
+      "capability": "One table for every reason why a command, a session or a start does not go on (`core.saystart`): the typed line again, only the wrong word changed, and what did not happen; a person with one memory never reads the word \"team\"",
       "sides": [
         "local"
       ],
@@ -3571,27 +3571,6 @@
           "path": "scripts/agentware_lib/core/saystart.py",
           "find": "    end = line.index(\"--\") if \"--\" in line else len(line)",
           "replace": "    end = len(line)"
-        }
-      }
-    },
-    {
-      "id": "kb:a-refusal-says-what-did-not-happen",
-      "dimension": "kb_integrity",
-      "capability": "One table for every reason why a session or a start does not go on (`core.refusals`); a person with one memory never reads the word \"team\"",
-      "sides": [
-        "local"
-      ],
-      "status": "required",
-      "verification": "curated",
-      "task": 22,
-      "evidence": {
-        "test": "tests.unit.core.test_refusals",
-        "mutation": "print a value as it is: a folder name with a line break writes a sentence of ours into the terminal",
-        "probe": {
-          "kind": "replace",
-          "path": "scripts/agentware_lib/core/refusals.py",
-          "find": "else say.shown(parts[m.group(1)])",
-          "replace": "else str(parts[m.group(1)])"
         }
       }
     },
@@ -4118,8 +4097,8 @@
         "probe": {
           "kind": "replace",
           "path": "scripts/agentware_lib/core/config/whichteam.py",
-          "find": "    _refuse_another(q, _is_mine, lock, rec[\"TEAM\"])\n",
-          "replace": ""
+          "find": "        if mayuse.bound(q.record, q.typed._asdict(), q.command):",
+          "replace": "        if True:"
         }
       }
     },

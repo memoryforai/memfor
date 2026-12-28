@@ -1,17 +1,21 @@
 """agentware_lib.core.saystart — the sentences about team, harness and memory (layer: core).
 
-Owns: the refusals of a command that cannot say which memory it means (refused(),
-the table _REFUSED); the start line of a chat (start_line, notes_line, REASONS);
-retyped(), which changes one word of the line that was typed; and the words that
-memfor keeps for itself (RESERVED, may_be_called).
-Does NOT own: which answer is true (agentware_lib.core.config.whichteam); the
-answers after a save, and the quoting of a line (agentware_lib.core.say).
+Owns: why a command, a session or a start does not go on (refused(), the table
+_REFUSED, and asked_for() and locked_to(), two of its parts); the start line of a chat
+(start_line, notes_line, REASONS); retyped(), which changes one word of the line that
+was typed; and the words that memfor keeps for itself (RESERVED, may_be_called).
+Does NOT own: which answer is true (agentware_lib.core.config.whichteam, core.mayuse
+and core.startrecord, whose Refused carries the parts until the sentence is printed);
+the answers after a save, and the quoting of a line (agentware_lib.core.say).
 Layer deps: core -> core only (notenames, say).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 One situation has one wording, in one table. A refusal says what is wrong, gives the
 line that puts it right, and ends with what did not happen. That line is the one the
 person typed, with only the wrong word changed.
+
+For a person with one memory no sentence holds the word "team": they have never heard
+of one. And inside a session no sentence names another team than the word just typed.
 """
 
 import os
@@ -28,9 +32,11 @@ RESERVED = ("status", "setup", "loop", "resume", "settings", "approve", "doctor"
 HARNESSES = {"claude": "Claude Code", "codex": "Codex"}
 
 #: What a command does, and so how its refusal ends.
-START, RUN, READ, SAVE = "start", "run", "read", "save"
+#: ASK is the hook that stops a prompt.
+START, RUN, READ, SAVE, ASK = "start", "run", "read", "save", "ask"
 _ENDS = {START: "Nothing was started.", RUN: "Nothing was started.",
-         READ: "Nothing was read.", SAVE: "Nothing was saved."}
+         READ: "Nothing was read.", SAVE: "Nothing was saved.",
+         ASK: "The model was not asked."}
 
 #: Lines that do not come from what was typed. `{value}` is one value of the part.
 _LINES = {
@@ -47,17 +53,22 @@ _LINES = {
     "start": ("memfor",),
     "start_team": ("memfor", "--team", "{team}"),
     "history": ("git", "-C", "{path}", "log", "--", "teams/{team}"),
+    "unlock": ("agentware", "memory", "unlock"),
     "tmux": ("tmux", "set-environment", "-gu", "MEMFOR_START"),
 }
 
 _EDITOR = ("In an editor: close it completely and open it again from the Dock or the "
            "start menu.")
 _MOVED = "Moved? On a drive that is not connected?\nIf it moved:  "
+_AGAIN = "Close this chat and start again:  {again}"
 _TYPED = "typed"  # a row whose line is the typed one, with the options in its part
 
 #: situation: (sentence, rows, what stands below them). A row is (label, line, part):
 #: one line for each value of the part, and none without a value. In a sentence a
-#: word in braces is a part or a line; `{by}` names the variable that said it.
+#: word in braces is a part or a line; `{by}` names the variable that said it,
+#: `{again}` is the line that opens this memory anew, `{another}` "another team", or
+#: "another memory" for a person who is alone. None below: the sentence says itself
+#: what did not happen (`{nothing}`), and nothing is put behind it.
 _REFUSED = {
     # --- the team
     "no team": ('there is no team "{word}" on this computer{by}.', (
@@ -129,7 +140,7 @@ _REFUSED = {
     "locked": ("this session is locked to {lock}.\nYou asked for {asked}. Open a new "
                "terminal and type this line there:", (("  ", _TYPED, "elsewhere"),), ""),
     "variable inside": (
-        "{name}={value} is set inside this session, but the session belongs to {lock}.\n"
+        "{name}={value} is set inside this session, but the session belongs to {team}.\n"
         "It was probably set in ~/.zshenv or a project file. Remove it there and open "
         "the chat again.", (), ""),
     "ended": ("this terminal was opened by a session that has ended.",
@@ -139,6 +150,31 @@ _REFUSED = {
         "this terminal belongs to another session that is still open, or to a job it "
         "left behind.\nOpen a new terminal.\n" + _EDITOR + "\nIn tmux: close this window, "
         "type  {tmux}  and open a new window.", (), ""),
+    "lost start": ("this chat has lost its start record. Close it and start again:  "
+                   "{again}", (), ""),
+    "newer record": ("the start record of this session was made by a newer memfor. "
+                     + _AGAIN, (), ""),
+    "bad value": ("{field} holds a sign that cannot be seen, for example a line break: "
+                  "{value}\nGive it another name.", (), ""),
+    "id gone": ("the folder of {team} at {path} does not carry the id of {team} any "
+                "more.\n" + _AGAIN, (), ""),
+    "other chat": ("this chat ({chat}) belongs to {another}.\nClose it. Go on with it in "
+                   "a terminal of that {kind}.", (), ""),
+    "chat not noted": ("memfor cannot note that this chat ({chat}) belongs to {team}: "
+                       "{reason}.", (), ""),
+    "no hook": ("the hook of memfor did not run in this chat. {nothing} Open it with "
+                "memfor, not with {program}.", (), None),
+    "no hook, run": ("the hook of memfor did not run in Claude Code. No task was "
+                     "started.\nLook for \"disableAllHooks\" in your settings, or ask who "
+                     "manages this computer.", (), None),
+    "other engine": ("this command belongs to another copy of memfor. This session uses "
+                     "the one in {engine}.", (), ""),
+    "other memory": ("{path} belongs to {another}. This session is locked to {team}.",
+                     (), ""),
+    "no member": ("you are no longer a member of {team}. Ask who has changed the member "
+                  "list.", (), ""),
+    "memory locked": ("{team} is locked by {who} ({computer}) since {since}: \"{why}\".\n"
+                      "{nothing} A person can end it in a terminal:  {unlock}", (), None),
 }
 #: Here the suggestion stands behind the sentence, not below it.
 _ONE_LINE = ("no harness",)
@@ -220,19 +256,40 @@ def _line(name, line, parts):
                      for w in _LINES[name]], line)
 
 
-def refused(situation, command, line=("memfor",), **parts):
+def asked_for(words, alone=False):
+    """`team "ops", Codex`: words that somebody has typed, as M7 repeats them."""
+    out = []
+    for kind, word in words.items():
+        known = HARNESSES.get(word) if kind == "harness" else None
+        before = {"team": "" if alone else "team ", "repo": "repository "}.get(
+            kind, kind + " ")
+        out.append(known or '%s"%s"' % (before, word))
+    return ", ".join(out)
+
+
+def locked_to(team, harness=None):
+    """`ops, Claude Code`: what a session is locked to."""
+    return ", ".join(filter(None, (team, HARNESSES.get(harness, harness))))
+
+
+def refused(situation, command, line=("memfor",), alone=False, **parts):
     """The refusal, ready to be printed to the error output.
 
-    `command` is START, RUN, READ or SAVE; `line` the words as they were typed, the
+    `command` is START, RUN, READ, SAVE or ASK; `line` the words as they were typed, the
     program first, as it was called. A part that the sentence needs and nobody gave
     raises KeyError here, never a sentence with a hole; a row without a value is left
-    out. `by` is the name of the variable that said the wrong word.
+    out. `by` is the name of the variable that said the wrong word. `alone`: a person
+    with one memory, who never reads the word "team".
     """
     text, rows, below = _REFUSED[situation]
-    parts["by"] = " (%s)" % parts["by"] if parts.get("by") else ""
+    kind = "memory" if alone else "team"
+    parts.update(by=" (%s)" % parts["by"] if parts.get("by") else "",
+                 nothing=_ENDS[command], kind=kind, another="another " + kind)
 
     def fill(match):
         name = match.group(1)
+        if name == "again":
+            name = "start_team" if parts.get("team") and not alone else "start"
         if name in _LINES:
             return _line(name, line, parts)
         if name == "folders":
@@ -250,8 +307,8 @@ def refused(situation, command, line=("memfor",), **parts):
         first = label.ljust(wide) + "  " if label.strip() else label
         said += "".join("\n%s%s" % (first if i == 0 else " " * len(first), one)
                         for i, one in enumerate(lines))
-    for more in (below, _ENDS[command]):
-        said += "\n" + more if more else ""
+    if below is not None:
+        said += "".join("\n" + more for more in (below, _ENDS[command]) if more)
     return "memfor: " + said.replace("\n", "\n      ")
 
 
@@ -292,8 +349,11 @@ _EXPORTS = [
     "RUN",
     "READ",
     "SAVE",
+    "ASK",
     "REASONS",
     "retyped",
+    "asked_for",
+    "locked_to",
     "refused",
     "start_line",
     "notes_line",

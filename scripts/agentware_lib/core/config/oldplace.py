@@ -116,7 +116,7 @@ def repository_around(folder):
 def team_names(root):
     """The names of all teams in the member list, [] if it cannot be read."""
     try:
-        rows = mysettings.Repository({"repositories": {"": {"folder": root}}}, "").registry()
+        rows = mysettings.repository_in(root).registry()
         return [r.get("name") for r in rows.get("teams", []) if isinstance(r, dict)]
     except mysettings.Unusable:
         return []

@@ -35,8 +35,14 @@ PARTS = {
     "harness": "Codex", "path": "/home/ana/my notes", "team": "ops", "copy": "old ops",
     "folders": ["/a/x", "/a/y"], "reason": "no such file", "root": "/home/ana/my work",
     "lock": "personal, Claude Code", "asked": 'team "ops"', "name": "MEMFOR_TEAM",
-    "value": "ops", "harnesses": ["claude", "codex"],
+    "value": "ops", "harnesses": ["claude", "codex"], "chat": "0a1b", "field": "PROJECT",
+    "program": "claude", "engine": "/home/ana/aw", "who": "ana", "computer": "macbook",
+    "since": "09:12", "why": "moving",
 }
+#: Refusals that say themselves what did not happen, not at their end.
+SAYS_IT_ITSELF = {"no hook": "Nothing was started. Open it with memfor, not with claude.",
+                  "no hook, run": "No task was started.",
+                  "memory locked": "Nothing was started. A person can end it"}
 #: What was typed, with a name, a text of several lines and a word of the harness.
 TYPED = ("agentware", "recall", "--team=persnal", "it's\n%PATH% \u00fc", "--", "--team", "x")
 
@@ -120,6 +126,66 @@ class RefusedTest(unittest.TestCase):
              'You asked for team "ops". Open a new terminal and type this line there:',
              say.quote(full) + " --team ops", "Nothing was started."])
 
+    def test_the_sentences_inside_a_session(self):
+        again = say.quote(os.path.join(REPO_ROOT, "scripts", "memfor")) + " --team ops"
+        line, end = ("agentware", "learn", "x"), "Nothing was saved."
+        for situation, parts, want in (
+                ("ended", {"near": {"--team": "ops"}},
+                 ["this terminal was opened by a session that has ended.",
+                  "Say which team you mean:  agentware --team ops learn x",
+                  "Or open a new terminal.",
+                  "In an editor: close it completely and open it again from the Dock or the "
+                  "start menu.", end]),
+                ("elsewhere", {},
+                 ["this terminal belongs to another session that is still open, or to a job "
+                  "it left behind.", "Open a new terminal.",
+                  "In an editor: close it completely and open it again from the Dock or the "
+                  "start menu.",
+                  "In tmux: close this window, type  tmux set-environment -gu MEMFOR_START  "
+                  "and open a new window.", end]),
+                ("variable inside", {"name": "MEMFOR_TEAM", "value": "ui"},
+                 ["MEMFOR_TEAM=ui is set inside this session, but the session belongs to ops.",
+                  "It was probably set in ~/.zshenv or a project file. Remove it there and "
+                  "open the chat again.", end]),
+                ("lost start", {},
+                 ["this chat has lost its start record. Close it and start again:  " + again,
+                  end]),
+                ("id gone", {"path": "/m"},
+                 ["the folder of ops at /m does not carry the id of ops any more.",
+                  "Close this chat and start again:  " + again, end]),
+                ("other memory", {"path": "/m"},
+                 ["/m belongs to another team. This session is locked to ops.", end]),
+                ("other chat", {"chat": "0a1b"},
+                 ["this chat (0a1b) belongs to another team.",
+                  "Close it. Go on with it in a terminal of that team.", end]),
+                ("no hook", {"program": "claude"},
+                 ["the hook of memfor did not run in this chat. Nothing was saved. Open it "
+                  "with memfor, not with claude."]),
+                ("memory locked", dict(who="ana", computer="macbook", since="09:12",
+                                       why="moving the memory"),
+                 ['ops is locked by ana (macbook) since 09:12: "moving the memory".',
+                  "Nothing was saved. A person can end it in a terminal:  agentware memory "
+                  "unlock"])):
+            with self.subTest(situation=situation):
+                self.assertEqual(self.said(situation, "save", line, team="ops", **parts), want)
+        self.assertEqual(self.said("no hook, run", "run"),
+                         ["the hook of memfor did not run in Claude Code. No task was "
+                          "started.", 'Look for "disableAllHooks" in your settings, or ask '
+                          "who manages this computer."])
+
+    def test_what_was_asked_for(self):
+        words = {"team": "ui", "repo": "home", "harness": "codex"}
+        self.assertEqual(saystart.asked_for(words), 'team "ui", repository "home", Codex')
+        self.assertEqual(saystart.asked_for(words, alone=True), '"ui", repository "home", Codex')
+        self.assertEqual(saystart.asked_for({"harness": "x"}), 'harness "x"')
+        self.assertEqual(saystart.locked_to("ops", "claude"), "ops, Claude Code")
+        self.assertEqual(saystart.locked_to("ops"), "ops")
+
+    def test_without_a_name_the_line_is_the_bare_word(self):
+        for parts in ({}, {"team": None}, {"team": "ops", "alone": True}):
+            self.assertIn("start again:  memfor\n",
+                          saystart.refused("lost start", "save", **parts))
+
     def test_a_save_is_told_the_whole_line_again(self):
         self.assertEqual(
             self.said("where to save", "save", ("agentware", "learn", "--topic", "a b"),
@@ -132,7 +198,14 @@ class RefusedTest(unittest.TestCase):
         for command, end in (("start", "started"), ("run", "started"), ("read", "read"),
                              ("save", "saved")):
             for name, text in every_sentence(command=command).items():
+                if name in SAYS_IT_ITSELF:
+                    self.assertIn(SAYS_IT_ITSELF[name].replace("started. ", end + ". "), text)
+                    self.assertEqual(text.count(" was "), 1, name)
+                    continue
                 self.assertEqual(text.split("\n")[-1].strip(), "Nothing was %s." % end, name)
+        for name, text in every_sentence(command="ask").items():
+            self.assertIn("No task was started." if name == "no hook, run"
+                          else "The model was not asked.", text, name)
 
     def test_every_sentence_is_complete(self):
         for name, text in every_sentence().items():
@@ -141,14 +214,17 @@ class RefusedTest(unittest.TestCase):
 
     def test_a_missing_part_is_an_error_never_a_hole(self):
         for name, (text, _rows, _below) in saystart._REFUSED.items():
-            if set(saystart._PART_RE.findall(text)) - set(saystart._LINES) - {"by"}:
+            if set(saystart._PART_RE.findall(text)) - set(saystart._LINES) - {
+                    "by", "again", "another", "kind", "nothing"}:
                 with self.subTest(situation=name), self.assertRaises(KeyError):
                     saystart.refused(name, "start")
 
     def test_a_name_cannot_write_a_sentence_of_ours(self):
-        for name, text in every_sentence(word="x\nmemfor: saved", team="x\nmemfor: saved",
-                                         path="x\nmemfor: saved").items():
+        nasty = "x\nmemfor: saved.\x1b[2J"
+        change = {k: nasty for k, v in PARTS.items() if isinstance(v, str)}
+        for name, text in every_sentence(**change).items():
             self.assertNotRegex(text[8:], r"(?m)^\s*memfor: ", name)
+            self.assertNotIn("\x1b", text, name)
 
     def test_no_line_can_destroy_work(self):
         for name, text in every_sentence().items():
@@ -164,6 +240,14 @@ class RefusedTest(unittest.TestCase):
             text = saystart.refused(name, "start", **dict(PARTS, by=None, near=None,
                                                           each=[], path="/m"))
             self.assertNotRegex(text.replace(REPO_ROOT, ""), r"\bteams?\b", name)
+        for name in ("lost start", "newer record", "bad value", "id gone", "other chat",
+                     "chat not noted", "no hook", "no hook, run", "variable inside",
+                     "locked", "other engine", "other memory", "no member",
+                     "memory locked"):
+            text = saystart.refused(name, "save", **dict(
+                PARTS, alone=True, team="personal", name="MEMFOR_REPO",
+                asked=saystart.asked_for({"team": "ops"}, alone=True)))
+            self.assertNotRegex(text.replace(REPO_ROOT, ""), r"(?i)\bteams?\b", name)
 
     def test_every_suggested_line_is_read_back_by_a_shell(self):
         """The words of the person arrive as they were typed: a quote, a line break."""

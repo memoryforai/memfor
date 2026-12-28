@@ -1,8 +1,6 @@
 """What the tests of `agentware_lib.core.config.whichteam` share: real folders with
-repositories and teams, a session with a real process, and a line as a person types it.
-
-The start record and the question whether its session is alive belong to another
-module. Here a record is a plain dict and `alive` looks at the process of the test.
+repositories and teams, a session with a real start record and a real process, and a
+line as a person types it.
 """
 
 from tests.unit.core import _whichteam_cases as cases
@@ -18,6 +16,7 @@ import sys
 from unittest import mock
 
 import agentware_lib.core.config.whichteam as whichteam  # noqa: E402
+import agentware_lib.core.startrecord as startrecord  # noqa: E402
 
 MINE = {"memories": ("ana", ["personal"], []), "work": ("a.miller", ["ui", "ops"], ["black"]),
         "client": ("ana", ["ui"], [])}
@@ -76,32 +75,28 @@ class WorldTestCase(HomeTestCase):
                                                folder=os.path.join(self.tmp, "old"))
             self.settings(**data)
 
-    def session(self, state, repository="work", team="ops"):
-        """A record like that of a start, and the process that it names."""
-        child = subprocess.Popen([sys.executable, "-c", "input()"], stdin=subprocess.PIPE,
-                                 stderr=subprocess.DEVNULL)
-
-        def end():
+    def session(self, state, repository="work", team="ops", harness="claude"):
+        """The variables that a start hands to its harness. The harness is this test
+        program if the session is alive, else a program that has ended."""
+        pid = os.getpid()
+        if state == cases.ENDED:
+            child = subprocess.Popen([sys.executable, "-c", "input()"],
+                                     stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            pid = child.pid
+        root = os.path.join(self.tmp, repository)
+        record = startrecord.write({
+            "KIND": "chat", "ROLE": "work", "TEAM_ID": "id-%s-%s" % (repository, team),
+            "TEAM": team, "REPO_NAME": repository, "REPO": root,
+            "MEMORY": os.path.join(root, "teams", team), "ME": MINE[repository][0],
+            "HARNESS": harness, "PROGRAM": self.programs[harness], "WHY": "typed"}, pid=pid)
+        if state == cases.ENDED:
             child.stdin.close()
             child.wait(60)
-        if state == cases.ENDED:
-            end()
-        else:
-            self.addCleanup(end)
-        root = os.path.join(self.tmp, repository)
-        self.child = child
-        return {"TEAM_ID": "id-%s-%s" % (repository, team), "TEAM": team, "PID": child.pid,
-                "REPO_NAME": repository, "REPO": root, "ME": MINE[repository][0],
-                "MEMORY": os.path.join(root, "teams", team), "HARNESS": "claude",
-                "PROGRAM": self.programs["claude"]}
+        return startrecord.handover(record)
 
-    def alive(self, record):
-        """The stand-in for the real question: does the process of the record run?"""
-        self.assertEqual(record["PID"], self.child.pid)
-        return "mine" if self.child.poll() is None else "ended"
-
-    def ask(self, line, env=None, record=None, alive=None, **more):
-        """decide() for a line as a person types it."""
+    def ask(self, line, env=None, inside=None, **more):
+        """decide() for a line as a person types it. `inside`: the variables of a
+        session; those in `env` were set in it afterwards."""
         words = shlex.split(line)
         end = words.index("--") if "--" in words else len(words)
         typed, bare = {}, []
@@ -115,9 +110,8 @@ class WorldTestCase(HomeTestCase):
         name = os.path.basename(words[0])
         command = COMMANDS[bare[0]] if name == "agentware" else whichteam.START
         env = {k: v.replace("{tmp}", self.tmp) for k, v in (env or {}).items()}
-        with mock.patch.dict(os.environ, env):
-            return whichteam.decide(command, whichteam.Typed(**typed), record,
-                                    alive or self.alive, words, **more)
+        with mock.patch.dict(os.environ, dict(inside or {}, **env)):
+            return whichteam.decide(command, whichteam.Typed(**typed), words, **more)
 
     def short(self, choice):
         """`repository/team why`, or the way and the folder of a memory as today."""

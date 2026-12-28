@@ -2,13 +2,14 @@
 
 Owns: `~/.memfor/settings.json`: load(), the one reader, and change(), the ONLY
 writer; the edits that go through it (enter_repository, enter_team, enter_harness,
-choose_default); what the file says about teams (teams, others, team_at, moved_to);
+choose_default); what the file says about teams (teams, short_name, split_name,
+ids_called, others, team_at, moved_to) and repositories (roots, repository_in);
 Repository, one of my repositories as it lies on the disk; and is_shared().
 Does NOT own: which team a command means (agentware_lib.core.config.whichteam);
 the sentence for a refusal (agentware_lib.core.saystart); when the file is made
 (`memfor setup`); config.env (…config.configwrite); git, so the caller says whether
 a repository has a server.
-Layer deps: core -> core only (filelock, orgkeys, say, teamid, wholefile).
+Layer deps: core -> core only (filelock, orgkeys, paths, say, teamid, wholefile).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 Every writer holds `settings.lock`, reads the file anew, changes it and moves the
@@ -28,6 +29,7 @@ import re
 
 import agentware_lib.core.filelock as filelock
 import agentware_lib.core.orgkeys as orgkeys
+import agentware_lib.core.paths as paths
 import agentware_lib.core.say as say
 import agentware_lib.core.teamid as teamid
 import agentware_lib.core.wholefile as wholefile
@@ -60,10 +62,17 @@ class Unusable(Exception):
         self.parts = parts
 
 
+def situation(exc, data):
+    """What core.saystart calls an Unusable: one that stops one of several repositories
+    says that the others go on."""
+    if len((data or {}).get("repositories", {})) > 1:
+        return {"file unreadable": "file unreadable, several"}.get(
+            exc.situation, exc.situation)
+    return {"repository gone": "memory gone"}.get(exc.situation, exc.situation)
+
+
 # --- the file ------------------------------------------------------------------
-def home():
-    """memfor's own folder of this person."""
-    return os.path.join(os.path.expanduser("~"), ".memfor")
+home = paths.memfor_home
 
 
 def path():
@@ -78,6 +87,8 @@ def _read(name):
             data = json.loads(f.read().decode("utf-8-sig"))
     except FileNotFoundError:
         return None
+    except RecursionError:
+        raise ValueError("it is nested too deeply") from None
     if not isinstance(data, dict):
         raise ValueError("it holds no list of settings")
     return data
@@ -93,8 +104,9 @@ def _checked(data):
     for key in ("repositories", "default", "harnesses"):
         if not isinstance(data.get(key, {}), dict):
             raise ValueError('"%s" is no list of settings' % key)
-    if not isinstance(data.get("flat", ""), (str, type(None))):
-        raise ValueError('"flat" is no folder')
+    for key in ("flat", "switches"):
+        if not isinstance(data.get(key, ""), (str, type(None))):
+            raise ValueError('"%s" is no folder' % key)
     return data
 
 
@@ -258,6 +270,37 @@ def teams(data):
                    for i, n in _mine(row).items()), key=lambda t: (t.name, t.repository))
 
 
+def short_name(data, team):
+    """The shortest name that says it: the bare one while no other team of mine has it."""
+    twins = [t for t in teams(data) if t.name == team.name]
+    return team.name if len(twins) < 2 else "%s/%s" % (team.repository, team.name)
+
+
+def split_name(word):
+    """`work/ui` -> (work, ui); a word of another form is a name that nobody has."""
+    part, slash, name = word.partition("/")
+    return (part, name) if slash and part and name and "/" not in name else (None, word)
+
+
+def ids_called(data, word):
+    """The ids of my teams that `ui` or `work/ui` can mean; two if two have the name."""
+    part, name = split_name(word)
+    return {t.id for t in teams(data) if t.name == name and part in (None, t.repository)}
+
+
+def broken_rows(data):
+    """The names of repositories whose row somebody broke by hand: what they hold is
+    not known."""
+    return [name for name, row in data.get("repositories", {}).items()
+            if not isinstance(row, dict) or not isinstance(row.get("teams", {}), dict)]
+
+
+def roots(data):
+    """The folders of all my repositories, there or not."""
+    return [row["folder"] for row in _rows(data).values()
+            if isinstance(row.get("folder"), str) and row["folder"]]
+
+
 def the_repository(data, name=None):
     """The repository that `team create` and `team register` write into: the typed
     one, or the only one. Unusable if it is not known or if there are several."""
@@ -389,6 +432,11 @@ class Repository:
                        copy=copies[-1])
 
 
+def repository_in(folder):
+    """The repository in this folder, whether or not the settings know it."""
+    return Repository({"repositories": {"": {"folder": folder}}}, "")
+
+
 def is_shared(folder, has_server):
     """True if somebody else can read or write this memory: the repository has a
     server, or more than one member. `folder` is the repository or the flat memory.
@@ -410,6 +458,7 @@ _EXPORTS = [
     "FORMAT",
     "Team",
     "Unusable",
+    "situation",
     "home",
     "path",
     "load",
@@ -421,12 +470,18 @@ _EXPORTS = [
     "enter_harness",
     "choose_default",
     "teams",
+    "short_name",
+    "split_name",
+    "ids_called",
+    "broken_rows",
+    "roots",
     "the_repository",
     "same_folder",
     "team_at",
     "moved_to",
     "others",
     "Repository",
+    "repository_in",
     "is_shared",
 ]
 

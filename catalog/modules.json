@@ -290,11 +290,6 @@
     {
       "layer": "lib",
       "line_cap": 600,
-      "path": "scripts/agentware_lib/core/refusals.py"
-    },
-    {
-      "layer": "lib",
-      "line_cap": 600,
       "path": "scripts/agentware_lib/core/routing.py"
     },
     {
@@ -2690,6 +2685,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/integration/test_start.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/integration/test_strangler_routing.py"
     },
     {
@@ -2831,11 +2831,6 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/core/test_pkg_trust_anchor.py"
-    },
-    {
-      "layer": "tests",
-      "line_cap": 600,
-      "path": "tests/unit/core/test_refusals.py"
     },
     {
       "layer": "tests",
@@ -4975,12 +4970,14 @@
         "_read",
         "_rows",
         "_text",
+        "broken_rows",
         "change",
         "choose_default",
         "enter_harness",
         "enter_repository",
         "enter_team",
         "home",
+        "ids_called",
         "is_shared",
         "load",
         "moved_to",
@@ -4988,19 +4985,26 @@
         "path",
         "proposed_name",
         "real_folder",
+        "repository_in",
+        "roots",
         "same_folder",
+        "short_name",
+        "situation",
+        "split_name",
         "team_at",
         "teams",
         "the_repository"
       ],
       "depended_on_by": [
         "agentware_lib.core.config.oldplace",
-        "agentware_lib.core.config.whichteam"
+        "agentware_lib.core.config.whichteam",
+        "agentware_lib.core.mayuse"
       ],
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [
         "agentware_lib.core.filelock",
         "agentware_lib.core.orgkeys",
+        "agentware_lib.core.paths",
         "agentware_lib.core.say",
         "agentware_lib.core.teamid",
         "agentware_lib.core.wholefile"
@@ -5008,7 +5012,7 @@
       "layer": "core",
       "name": "agentware_lib.core.config.mysettings",
       "not_owns": "which team a command means (agentware_lib.core.config.whichteam); the sentence for a refusal (agentware_lib.core.saystart); when the file is made (`memfor setup`); config.env (…config.configwrite); git, so the caller says whether a repository has a server.",
-      "owns": "`~/.memfor/settings.json`: load(), the one reader, and change(), the ONLY writer; the edits that go through it (enter_repository, enter_team, enter_harness, choose_default); what the file says about teams (teams, others, team_at, moved_to); Repository, one of my repositories as it lies on the disk; and is_shared().",
+      "owns": "`~/.memfor/settings.json`: load(), the one reader, and change(), the ONLY writer; the edits that go through it (enter_repository, enter_team, enter_harness, choose_default); what the file says about teams (teams, short_name, split_name, ids_called, others, team_at, moved_to) and repositories (roots, repository_in); Repository, one of my repositories as it lies on the disk; and is_shared().",
       "path": "scripts/agentware_lib/core/config/mysettings.py",
       "test_file": "tests/unit/core/test_mysettings.py",
       "test_file_present": true,
@@ -5082,7 +5086,6 @@
         "START",
         "Typed",
         "_Question",
-        "_alone",
         "_as_today",
         "_beside_old_names",
         "_contradiction",
@@ -5093,8 +5096,6 @@
         "_in_old_start",
         "_in_repository",
         "_in_session",
-        "_is_mine",
-        "_name_now",
         "_named",
         "_near",
         "_near_team",
@@ -5103,30 +5104,31 @@
         "_no_team",
         "_opened",
         "_outside",
-        "_refuse_another",
         "_refuse_another_than",
         "_refuse_moved",
         "_refuse_wrong",
-        "_split",
         "_typed",
         "_usual",
         "_variables",
         "_which_harness",
         "_without_settings",
         "decide",
-        "every"
+        "every",
+        "for_record"
       ],
       "depended_on_by": [],
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [
         "agentware_lib.core.config.mysettings",
         "agentware_lib.core.config.oldplace",
-        "agentware_lib.core.saystart"
+        "agentware_lib.core.mayuse",
+        "agentware_lib.core.saystart",
+        "agentware_lib.core.startrecord"
       ],
       "layer": "core",
       "name": "agentware_lib.core.config.whichteam",
-      "not_owns": "the settings and the look into a repository (agentware_lib.core.config. mysettings); where the names of before lead (agentware_lib.core.config.oldplace); the start record and whether its session is alive: the caller hands both over; the sentences (agentware_lib.core.saystart); whether the chosen folder may be used, which is asked again at each access.",
-      "owns": "decide(), the one order for start, run, read and save: the living session, what was typed, the variables, the default or the only team, else a refusal; and every(), the same for a nightly job, which visits each team.",
+      "not_owns": "the settings and the look into a repository (agentware_lib.core.config. mysettings); where the names of before lead (agentware_lib.core.config.oldplace); the start record (agentware_lib.core.startrecord); what binds a living session, and whether the chosen folder may be used, which is asked again at each access (agentware_lib.core.mayuse); the sentences (agentware_lib.core.saystart).",
+      "owns": "decide(), the one order for start, run, read and save: the living session, what was typed, the variables, the default or the only team, else a refusal; for_record(), the answer as the fields of a start record; and every(), the same for a nightly job, which visits each team.",
       "path": "scripts/agentware_lib/core/config/whichteam.py",
       "test_file": "tests/unit/core/test_whichteam.py",
       "test_file_present": true,
@@ -5536,29 +5538,32 @@
         "_only_said",
         "_same",
         "_sentence_for",
-        "_settings",
-        "_teams",
         "_write_fits",
+        "bound",
         "may_use",
         "memory_lock",
+        "name_today",
         "others",
         "still_may_write"
       ],
       "depended_on_by": [
+        "agentware_lib.core.config.whichteam",
         "agentware_lib.core.startrecord"
       ],
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [
+        "agentware_lib.core.config.mysettings",
         "agentware_lib.core.filelock",
         "agentware_lib.core.orgkeys",
         "agentware_lib.core.paths",
+        "agentware_lib.core.saystart",
         "agentware_lib.core.startrecord",
         "agentware_lib.core.teamid"
       ],
       "layer": "core",
       "name": "agentware_lib.core.mayuse",
-      "not_owns": "the record and alive() (core.startrecord); what holds without a record, and which team counts in a plain terminal; the writer of settings.json; taking the lock (knowledge.index.indexlock); the sentences (core.refusals).",
-      "owns": "may_use(), the one answer for every read and every write of a session, checks 1 to 9 in their order; still_may_write(), the last of them, for the moment under the lock; others(), is there another memory on this computer; memory_lock(), who has locked a team.",
+      "not_owns": "the record and alive() (core.startrecord); what holds without a record, and which team counts in a plain terminal (core.config.whichteam); settings.json (core.config.mysettings); taking the lock (knowledge.index.indexlock); the sentences (core.saystart).",
+      "owns": "may_use(), the one answer for every read and every write of a session, checks 1 to 9 in their order; bound(), those of them that need no place, for whoever decides which team is meant; still_may_write(), the last of them, for the moment under the lock; others(), is there another memory on this computer; memory_lock(), who has locked a team.",
       "path": "scripts/agentware_lib/core/mayuse.py",
       "test_file": "tests/unit/core/test_mayuse.py",
       "test_file_present": true,
@@ -5668,10 +5673,12 @@
         "CLI_SELF",
         "REPO_ROOT",
         "_find_repo_root",
-        "cli_argv"
+        "cli_argv",
+        "memfor_home"
       ],
       "depended_on_by": [
         "agentware_lib.core.config.configkeys",
+        "agentware_lib.core.config.mysettings",
         "agentware_lib.core.gitio",
         "agentware_lib.core.mayuse",
         "agentware_lib.core.pkgchannel",
@@ -5721,7 +5728,7 @@
       "layer": "core",
       "name": "agentware_lib.core.paths",
       "not_owns": "config values or git runners — see agentware_lib.core.config and agentware_lib.core.gitio.",
-      "owns": "the REPO_ROOT marker-walk and the CLI_SELF entrypoint-path constant.",
+      "owns": "the REPO_ROOT marker-walk, the CLI_SELF entrypoint-path constant, and memfor_home(), memfor's own folder of this person.",
       "path": "scripts/agentware_lib/core/paths.py",
       "test_file": "tests/unit/core/test_paths.py",
       "test_file_present": false,
@@ -5910,28 +5917,6 @@
     },
     {
       "anchor_symbols": [
-        "HARNESS_NAMES",
-        "_asked_for",
-        "refused"
-      ],
-      "depended_on_by": [
-        "agentware_lib.core.startrecord"
-      ],
-      "dependency_direction": "core -> (nothing above)",
-      "depends_on": [
-        "agentware_lib.core.say"
-      ],
-      "layer": "core",
-      "name": "agentware_lib.core.refusals",
-      "not_owns": "which refusal is true; the answers after a save and suggest(), which builds a line to type (core.say). It stands beside core.say because that file is nearly full, and because these sentences have a rule of their own: each ends with what did not happen.",
-      "owns": "refused(), the table _REFUSED and the names of the harnesses as a person reads them: what is said if a command may not use a memory (core.mayuse) or a start record is no good (core.startrecord).",
-      "path": "scripts/agentware_lib/core/refusals.py",
-      "test_file": "tests/unit/core/test_refusals.py",
-      "test_file_present": true,
-      "verbs": []
-    },
-    {
-      "anchor_symbols": [
         "_normalize_user_handle",
         "_parse_dream",
         "_parse_dream_max_runtime",
@@ -6006,7 +5991,6 @@
       "depended_on_by": [
         "agentware_lib.cli",
         "agentware_lib.core.config.mysettings",
-        "agentware_lib.core.refusals",
         "agentware_lib.core.saystart",
         "agentware_lib.ops.asideword",
         "agentware_lib.ops.gitenv",
@@ -6029,6 +6013,7 @@
     },
     {
       "anchor_symbols": [
+        "ASK",
         "HARNESSES",
         "READ",
         "REASONS",
@@ -6041,6 +6026,8 @@
         "_rows",
         "_suggest",
         "_values",
+        "asked_for",
+        "locked_to",
         "may_be_called",
         "notes_line",
         "refused",
@@ -6048,7 +6035,9 @@
         "start_line"
       ],
       "depended_on_by": [
-        "agentware_lib.core.config.whichteam"
+        "agentware_lib.core.config.whichteam",
+        "agentware_lib.core.mayuse",
+        "agentware_lib.core.startrecord"
       ],
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [
@@ -6057,8 +6046,8 @@
       ],
       "layer": "core",
       "name": "agentware_lib.core.saystart",
-      "not_owns": "which answer is true (agentware_lib.core.config.whichteam); the answers after a save, and the quoting of a line (agentware_lib.core.say).",
-      "owns": "the refusals of a command that cannot say which memory it means (refused(), the table _REFUSED); the start line of a chat (start_line, notes_line, REASONS); retyped(), which changes one word of the line that was typed; and the words that memfor keeps for itself (RESERVED, may_be_called).",
+      "not_owns": "which answer is true (agentware_lib.core.config.whichteam, core.mayuse and core.startrecord, whose Refused carries the parts until the sentence is printed); the answers after a save, and the quoting of a line (agentware_lib.core.say).",
+      "owns": "why a command, a session or a start does not go on (refused(), the table _REFUSED, and asked_for() and locked_to(), two of its parts); the start line of a chat (start_line, notes_line, REASONS); retyped(), which changes one word of the line that was typed; and the words that memfor keeps for itself (RESERVED, may_be_called).",
       "path": "scripts/agentware_lib/core/saystart.py",
       "test_file": "tests/unit/core/test_saystart.py",
       "test_file_present": true,
@@ -6102,6 +6091,7 @@
         "write"
       ],
       "depended_on_by": [
+        "agentware_lib.core.config.whichteam",
         "agentware_lib.core.mayuse"
       ],
       "dependency_direction": "core -> (nothing above)",
@@ -6109,12 +6099,12 @@
         "agentware_lib.core.livingprocs",
         "agentware_lib.core.mayuse",
         "agentware_lib.core.paths",
-        "agentware_lib.core.refusals",
+        "agentware_lib.core.saystart",
         "agentware_lib.core.wholefile"
       ],
       "layer": "core",
       "name": "agentware_lib.core.startrecord",
-      "not_owns": "the checks behind may_use (core.mayuse); which team a start takes; how processes are listed (core.livingprocs); the sentences (core.refusals).",
+      "not_owns": "the checks behind may_use (core.mayuse); which team a start takes; how processes are listed (core.livingprocs); the sentences (core.saystart).",
       "owns": "the start record `~/.memfor/starts/<id>.env`: write(), read(), current(), records(), clean_up(), and handover(), the variables that a start hands to its harness; `<id>.live`, the harness processes of a session (add_living); alive(), is that session mine; the chat files `~/.memfor/chats/<number>` (chat, note_chat); Refused, what every check raises. It offers may_use().",
       "path": "scripts/agentware_lib/core/startrecord.py",
       "test_file": "tests/unit/core/test_startrecord.py",

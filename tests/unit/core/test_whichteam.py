@@ -9,7 +9,7 @@ that it suggests is typed again and has to work.
 
 from tests.unit.core import _whichteam_cases as cases
 from tests.unit.core._settings_support import SCRIPTS, config, mysettings
-from tests.unit.core._whichteam_support import WorldTestCase, whichteam
+from tests.unit.core._whichteam_support import WorldTestCase, startrecord, whichteam
 
 import concurrent.futures
 import json
@@ -19,6 +19,7 @@ import subprocess
 import sys
 import threading
 import unittest
+from unittest import mock
 
 
 class CasesTest(WorldTestCase):
@@ -26,14 +27,14 @@ class CasesTest(WorldTestCase):
     def test_every_case_of_the_model_stands_somewhere_once(self):
         """106 cases: a word that comes later takes its cases out of LATER, and this
         number says that none is forgotten."""
-        names = ([c[0] for c in cases.JUDGED]
+        names = ([c[0] for c in cases.JUDGED + cases.INSIDE]
                  + [n for rows in cases.OTHERS.values() for n, _s in rows]
                  + [n for rows in cases.LATER.values() for n, _s in rows])
         self.assertEqual(len(names), len(set(names)))
         self.assertEqual(len(names), 106)
-        self.assertEqual(len(cases.JUDGED), 50)
+        self.assertEqual((len(cases.JUDGED), len(cases.INSIDE)), (50, 10))
         self.assertEqual({k: len(v) for k, v in cases.OTHERS.items()},
-                         {20: 3, 22: 7, 27: 3, 28: 15, 29: 1, 30: 5, 31: 1})
+                         {27: 3, 28: 15, 29: 1, 30: 5, 31: 1})
         self.assertEqual({k: len(v) for k, v in cases.LATER.items()}, {1: 10, 2: 11})
         marks = {c[2] for c in cases.JUDGED} | {
             s for t in (cases.OTHERS, cases.LATER) for rows in t.values() for _n, s in rows}
@@ -46,21 +47,21 @@ class CasesTest(WorldTestCase):
                 self.doCleanups()
                 self.setUp()
                 self.world(world)
-                record = None if state == cases.NONE else self.session(state)
+                inside = None if state == cases.NONE else self.session(state)
                 if isinstance(want, str):
-                    self.assertEqual(self.short(self.ask(line, env, record)), want)
+                    self.assertEqual(self.short(self.ask(line, env, inside)), want)
                     continue
-                said = self.refusal(line, *want, env=env, record=record)
+                said = self.refusal(line, *want, env=env, inside=inside)
                 if name in ("14 not a member", "a team made by an older memfor"):
                     self.assertNotIn("New team:", said, "a repository of mine has it")
-                self.type_again(said, env, record)
+                self.type_again(said, env, inside)
 
-    def type_again(self, said, env, record):
+    def type_again(self, said, env, inside):
         """What memfor suggests works: here, or in a new terminal if it says so."""
         if "new terminal and type" in said:
-            env, record = {}, None
+            env, inside = {}, None
         for line in self.suggested(said):
-            self.ask(line, env, record)
+            self.ask(line, env, inside)
 
     def test_the_harness_has_the_same_order(self):
         self.build("memories", harness="codex")
@@ -145,90 +146,125 @@ class SessionTest(WorldTestCase):
 
     def test_the_same_combination_typed_again_is_fine(self):
         self.build("memories", "work", "client")
-        record = self.session(cases.ALIVE)
+        inside = self.session(cases.ALIVE)
         for line in ("memfor --team ops", "memfor --team work/ops", "memfor --repo work",
                      "memfor --harness claude", "agentware --team ops learn x"):
-            self.assertEqual(self.short(self.ask(line, record=record)), "work/ops chat", line)
-        env = {"MEMFOR_TEAM": "work/ops", "MEMFOR_REPO": "work", "MEMFOR_HARNESS": "claude",
-               "AGENTWARE_KNOWLEDGE_DIR": "{tmp}/client/teams/ui"}
-        self.assertEqual(self.short(self.ask("memfor", env, record)), "work/ops chat",
-                         "the names of before are the hand-over of the start")
+            self.assertEqual(self.short(self.ask(line, inside=inside)), "work/ops chat", line)
+        env = {"MEMFOR_TEAM": "work/ops", "MEMFOR_REPO": "work", "MEMFOR_HARNESS": "claude"}
+        self.assertEqual(self.short(self.ask("memfor", env, inside)), "work/ops chat")
+
+    def test_a_name_of_before_that_leads_elsewhere_is_refused(self):
+        """In a session they are the hand-over of its start, and nothing else."""
+        self.build("memories", "work", "client")
+        self.refusal("agentware learn x", "AGENTWARE_KNOWLEDGE_DIR=", "belongs to ops",
+                     env={"AGENTWARE_KNOWLEDGE_DIR": "{tmp}/client/teams/ui"},
+                     inside=self.session(cases.ALIVE))
 
     def test_a_new_label_of_the_same_team(self):
         data = self.build("memories", "work")
-        record = self.session(cases.ALIVE)
+        inside = self.session(cases.ALIVE)
         data["repositories"]["work"]["teams"]["id-work-ops"] = "platform"
         self.settings(**data)
-        self.assertEqual(self.short(self.ask("memfor --team platform", record=record)),
-                         "work/ops chat")
+        got = self.ask("memfor --team platform", inside=inside)
+        self.assertEqual((self.short(got), got.team), ("work/ops chat", "platform"))
+        data["repositories"]["work"]["teams"]["id-work-ui"] = "ops"
+        self.settings(**data)
+        self.refusal("memfor --team ops", "locked to platform", inside=inside)
+
+    def test_a_name_that_two_teams_have_does_not_say_which(self):
+        self.build("memories", "work", "client")
+        inside = self.session(cases.ALIVE, "work", "ui")
+        self.refusal("memfor --team ui", "locked to work/ui", inside=inside)
+        self.assertEqual(self.ask("memfor --team work/ui", inside=inside).team, "work/ui")
 
     def test_another_combination_is_refused_and_no_other_name_is_said(self):
         self.build("memories", "work", "client")
-        record = self.session(cases.ALIVE)
+        inside = self.session(cases.ALIVE)
         for line, asked in (("memfor --repo client", 'repository "client"'),
                             ("memfor --harness codex", "Codex"),
+                            ("memfor --harness nix", 'harness "nix"'),
+                            ("memfor --team ops --harness codex", "Codex."),
                             ("memfor --team nix", 'team "nix"'),
                             ("memfor --team client/ops", 'team "client/ops"')):
             said = self.refusal(line, "locked to ops, Claude Code", "You asked for " + asked,
-                                record=record)
+                                inside=inside)
             self.assertNotIn("personal", said)
         for name, value in (("MEMFOR_REPO", "client"), ("MEMFOR_HARNESS", "codex")):
             self.refusal("memfor", "%s=%s is set inside" % (name, value),
-                         env={name: value}, record=record)
+                         env={name: value}, inside=inside)
+        self.refusal("memfor --team work/ui --repo client", "Say it once:", inside=inside)
 
     def test_the_four_answers_of_alive(self):
-        """Two teams, then one alone, whose text can reach no other memory."""
+        """Two teams, then one alone, whose text can reach no other memory. The answers
+        themselves are tried with real processes in `test_startrecord.py`."""
         ended, elsewhere = "a session that has ended", "belongs to another session"
-        for names, others, want in (
-                (("memories", "work"), [], {"mine": None, "unknown": None, "ended": ended,
-                                            "elsewhere": elsewhere, "nonsense": elsewhere}),
-                (("client",), [], {"mine": None, "unknown": None, "ended": None,
-                                   "elsewhere": None})):
+        for names, want in (
+                (("memories", "work"), {"mine": None, "unknown": None, "ended": ended,
+                                        "elsewhere": elsewhere}),
+                (("client",), {"mine": None, "unknown": None, "ended": None,
+                               "elsewhere": None})):
             self.build(*names, default={"harness": "claude"})
-            record = self.session(cases.ALIVE, *(("work", "ops") if len(names) > 1
+            inside = self.session(cases.ALIVE, *(("work", "ops") if len(names) > 1
                                                  else ("client", "ui")))
             for state, text in want.items():
                 for line, end in (("memfor", "started"), ("agentware learn x", "saved"),
                                   ("agentware recall x", "read")):
-                    how = {"record": record, "alive": lambda _r, s=state: s}
-                    with self.subTest(teams=names, alive=state, line=line):
+                    with self.subTest(teams=names, alive=state, line=line), \
+                            mock.patch.object(startrecord, "alive", lambda _r: state):
                         if text:
-                            self.refusal(line, text, "Nothing was %s." % end, **how)
+                            self.refusal(line, text, "Nothing was %s." % end, inside=inside)
                         else:
-                            self.ask(line, **how)
-        self.assertEqual(self.ask("memfor", record=record, alive=lambda r: "ended").why,
-                         "only", "as in a plain terminal")
-        self.assertEqual(self.ask("memfor", record=record, alive=lambda r: "elsewhere").way,
-                         "session")
+                            self.ask(line, inside=inside)
+        with mock.patch.object(startrecord, "alive", lambda _r: "ended"):
+            self.assertEqual(self.ask("memfor", inside=inside).why, "only",
+                             "as in a plain terminal")
+        with mock.patch.object(startrecord, "alive", lambda _r: "elsewhere"):
+            self.assertEqual(self.ask("memfor", inside=inside).way, "session")
 
     def test_the_hand_over_of_an_ended_session_counts_no_more(self):
         self.build("client", default={"harness": "claude"})
-        record = self.session(cases.ENDED, "client", "ui")
+        inside = self.session(cases.ENDED, "client", "ui")
         self.assertEqual(self.short(self.ask(
-            "agentware learn x", {"AGENTWARE_KNOWLEDGE_DIR": "{tmp}/nowhere"}, record)),
+            "agentware learn x", {"AGENTWARE_KNOWLEDGE_DIR": "{tmp}/nowhere"}, inside)),
             "client/ui only")
 
     def test_a_neighbour_in_the_repository_is_another_memory(self):
         self.build("client", default={"harness": "claude"})
         self.team(os.path.join(self.tmp, "client"), "black", "id-client-black")
-        record = self.session(cases.ALIVE, "client", "ui")
-        self.refusal("memfor", "has ended", "memfor --team ui", record=record,
-                     alive=lambda r: "ended")
+        self.refusal("memfor", "has ended", "memfor --team ui",
+                     inside=self.session(cases.ENDED, "client", "ui"))
 
     def test_an_ended_session_needs_a_typed_team(self):
         self.build("memories", "work")
-        record = self.session(cases.ENDED)
+        inside = self.session(cases.ENDED)
         for line, env in (("memfor --repo work", {}), ("memfor", {"MEMFOR_TEAM": "ops"}),
                           ("memfor --harness claude", {})):
-            self.refusal(line, "has ended", env=env, record=record)
+            self.refusal(line, "has ended", env=env, inside=inside)
 
     def test_nobody_asks_twice_whether_a_session_is_alive(self):
         self.build("memories", "work")
         asked = []
-        with self.assertRaises(whichteam.Refused):
-            self.ask("memfor", record=self.session(cases.ALIVE),
-                     alive=lambda r: asked.append(r) or "ended")
+        with mock.patch.object(startrecord, "alive",
+                               lambda r: asked.append(r) or "ended"):
+            with self.assertRaises(whichteam.Refused):
+                self.ask("memfor", inside=self.session(cases.ALIVE))
         self.assertEqual(len(asked), 1)
+
+    def test_a_choice_as_the_fields_of_a_record(self):
+        data = self.build("memories", "work", "client", switches=self.folder("off"))
+        given = whichteam.for_record(self.ask("memfor --team work/ui"), KIND="chat",
+                                     ROLE="work")
+        self.assertEqual((given["TEAM"], given["REPO_NAME"], given["WHY"], given["ME"]),
+                         ("ui", "work", "typed", "a.miller"))
+        self.assertEqual(given["SWITCHES"], data["switches"])
+        inside = startrecord.handover(startrecord.write(given))
+        again = self.ask("memfor", inside=inside)
+        self.assertEqual(whichteam.for_record(again, KIND="chat", ROLE="work"),
+                         dict(given, WHY="chat"), "a start inside is the same one")
+        self.build("memories", flat=self.folder("notes"), default={})
+        for line in ("agentware recall x", "agentware --team personal recall x"):
+            with self.assertRaises(ValueError, msg="no harness is opened, or no team"):
+                whichteam.for_record(self.ask(line))
 
 
 #: One start as a process of its own, as a person or a chat would begin it.
@@ -237,7 +273,7 @@ import json, sys
 sys.path.insert(0, sys.argv[1])
 import agentware_lib.core.config.whichteam as w
 how = json.loads(sys.argv[2])
-got = w.decide(w.START, w.Typed(**how["typed"]), how["record"], lambda r: "mine")
+got = w.decide(w.START, w.Typed(**how["typed"]))
 print(json.dumps([got.memory, got.harness]))
 """
 
@@ -247,7 +283,7 @@ class ManyStartsTest(WorldTestCase):
     def test_sixty_starts_while_the_default_changes(self):
         """R2: ten at a time; typed, by variable, inside a session. None is wrong."""
         self.build("memories", "work", "client")
-        record = self.session(cases.ALIVE)
+        inside = self.session(cases.ALIVE)
         done = threading.Event()
         changes = []
 
@@ -263,17 +299,18 @@ class ManyStartsTest(WorldTestCase):
             repository, team = (("work", "ops"), ("client", "ui"), ("memories", "personal"),
                                 ("work", "ops"))[number % 4]
             harness = ("claude", "codex")[number // 4 % 2]
-            typed, env, given = {}, dict(os.environ), None
+            typed, env = {}, dict(os.environ)
             word = "%s/%s" % (repository, team)
             if number % 4 == 3:
-                given, harness = record, "claude"
+                env.update(inside)
+                harness = "claude"
             elif number % 8 < 4:
                 typed = {"team": word, "harness": harness}
             else:
                 env.update(MEMFOR_TEAM=word, MEMFOR_HARNESS=harness)
             out = subprocess.run(
                 [sys.executable, "-c", STARTER, SCRIPTS,
-                 json.dumps({"typed": typed, "record": given})],
+                 json.dumps({"typed": typed})],
                 env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120)
             want = [os.path.join(self.tmp, repository, "teams", team), harness]
             return None if out.returncode == 0 and json.loads(out.stdout) == want else (

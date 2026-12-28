@@ -155,31 +155,6 @@ SAVING_ROWS = (
      LOCAL, 22, "tests.unit.ops.test_fetchedlook",
      "take a team that the server does not have for a gone one: a new team is set "
      "aside when a colleague's news arrive first"),
-    ("kb:many-writers-one-settings-file", "kb_integrity",
-     "One file says which repositories and teams are mine "
-     "(`core.config.mysettings`), with one writer: lock, read anew, move into "
-     "place; a key that nobody knows stays, a newer file is refused",
-     LOCAL, 22, "tests.unit.core.test_mysettings",
-     "write without the lock: of twenty teams that are entered at once most "
-     "are missing afterwards"),
-    ("kb:the-names-of-before-lead-to-the-same-folder", "kb_integrity",
-     "Where the variables of before lead (`core.config.oldplace`): the folder that "
-     "today's lookup finds, with the name that says it",
-     LOCAL, 22, "tests.unit.core.test_oldplace",
-     "count `.gitignore` as a note: a mistyped folder in which one `recall` ran "
-     "then passes for a memory"),
-    ("kb:the-first-word-decides-the-memory", "kb_integrity",
-     "One order for every command (`core.config.whichteam`): session, typed, "
-     "variables, default; what cannot be used stops the command",
-     LOCAL, 22, "tests.unit.core.test_whichteam",
-     "let a session go on with another team that is typed in it: its note goes "
-     "to a memory that this chat may not write"),
-    ("kb:a-refusal-names-the-way-out", "kb_integrity",
-     "One table for every refusal about team, harness and memory "
-     "(`core.saystart`): the typed line again, only the wrong word changed",
-     LOCAL, 22, "tests.unit.core.test_saystart",
-     "change words behind `--` too: what belongs to the harness is lost in the "
-     "suggested line"),
 )
 
 SAVING_PROBES = {
@@ -312,28 +287,4 @@ SAVING_PROBES = {
         "find": "        if (team.name, team.id) not in same and not new:",
         "replace": "        if (team.name, team.id) not in same:"
     },
-    "kb:many-writers-one-settings-file": {
-        "kind": "replace",
-        "path": "scripts/agentware_lib/core/config/mysettings.py",
-        "find": "    with _locked():\n        before = load()",
-        "replace": "    if True:\n        before = load()"
-    },
-    "kb:the-names-of-before-lead-to-the-same-folder": {
-        "kind": "replace",
-        "path": "scripts/agentware_lib/core/config/oldplace.py",
-        "find": "if not (name == \".gitignore\" or notenames.local(place)",
-        "replace": "if not (notenames.local(place)"
-    },
-    "kb:the-first-word-decides-the-memory": {
-        "kind": "replace",
-        "path": "scripts/agentware_lib/core/config/whichteam.py",
-        "find": "    _refuse_another(q, _is_mine, lock, rec[\"TEAM\"])\n",
-        "replace": ""
-    },
-    "kb:a-refusal-names-the-way-out": {
-        "kind": "replace",
-        "path": "scripts/agentware_lib/core/saystart.py",
-        "find": "    end = line.index(\"--\") if \"--\" in line else len(line)",
-        "replace": "    end = len(line)"
-    }
 }

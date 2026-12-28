@@ -6,8 +6,8 @@ harness; `<id>.live`, the harness processes of a session (add_living); alive(), 
 that session mine; the chat files `~/.memfor/chats/<number>` (chat, note_chat);
 Refused, what every check raises. It offers may_use().
 Does NOT own: the checks behind may_use (core.mayuse); which team a start takes; how
-processes are listed (core.livingprocs); the sentences (core.refusals).
-Layer deps: core -> core only (livingprocs, paths, refusals, wholefile;
+processes are listed (core.livingprocs); the sentences (core.saystart).
+Layer deps: core -> core only (livingprocs, paths, saystart, wholefile;
 mayuse inside a function).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
@@ -28,7 +28,7 @@ import uuid
 
 import agentware_lib.core.livingprocs as livingprocs
 import agentware_lib.core.paths as paths
-import agentware_lib.core.refusals as refusals
+import agentware_lib.core.saystart as saystart
 import agentware_lib.core.wholefile as wholefile
 
 #: Raised when a reader of today would misunderstand a record of tomorrow.
@@ -67,18 +67,25 @@ _CHAT_NUMBER = re.compile(r"[0-9A-Za-z][0-9A-Za-z_-]{7,99}")
 
 
 class Refused(Exception):
-    """memfor does not do it. `situation` names the sentence (core.refusals).
+    """memfor does not do it, and the command ends with `code`. The one refusal of every
+    part that asks about a session or a team. `situation` names the sentence
+    (core.saystart).
 
-    `doing` is what was asked for: "start", "read", "save", or "ask" for the hook that
-    stops a prompt. The parts may be completed until the sentence is printed.
+    `doing` is what was asked for, a word of saystart: START, RUN, READ, SAVE or ASK.
+    The parts may be completed until the sentence is printed. One of them is `line`, the
+    words as typed; without it a suggested line names our own memfor.
     """
+
+    code = 125
 
     def __init__(self, situation, **parts):
         super().__init__(situation)
-        self.situation, self.parts, self.doing = situation, parts, "read"
+        self.situation, self.parts, self.doing = situation, parts, saystart.READ
 
     def __str__(self):
-        return refusals.refused(self.situation, self.doing, **self.parts)
+        ours = (os.path.join(paths.REPO_ROOT, "scripts", "memfor"),)
+        return saystart.refused(self.situation, self.doing, **dict({"line": ours},
+                                                                   **self.parts))
 
 
 class Record(dict):
@@ -96,9 +103,7 @@ class Record(dict):
 
 
 # --- places ------------------------------------------------------------------
-def home():
-    """memfor's own folder. Nothing in it ever goes into git."""
-    return os.path.join(os.path.expanduser("~"), ".memfor")
+home = paths.memfor_home
 
 
 def starts():
@@ -118,7 +123,7 @@ def _text(lines):
         if _CONTROL.search(value):
             shown = "not shown" if name.startswith("GIT_") else value  # maybe a password
             refused = Refused("bad value", field=name, value=shown)
-            refused.doing = "start"
+            refused.doing = saystart.START
             raise refused
     return os.fsencode("".join("%s=%s\n" % line for line in lines.items()))
 

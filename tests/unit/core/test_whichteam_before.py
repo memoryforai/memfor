@@ -202,8 +202,8 @@ class FlatTest(WorldTestCase):
 
     def test_it_is_another_memory(self):
         self.build("memories", flat=self.notes)
-        record = self.session(cases.ENDED, "memories", "personal")
-        self.refusal("memfor", "has ended", record=record)
+        self.refusal("memfor", "has ended",
+                     inside=self.session(cases.ENDED, "memories", "personal"))
 
 
 if __name__ == "__main__":

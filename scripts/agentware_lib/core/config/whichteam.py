@@ -1,14 +1,16 @@
 """agentware_lib.core.config.whichteam — which team, harness and memory a command means (layer: core).
 
 Owns: decide(), the one order for start, run, read and save: the living session, what
-was typed, the variables, the default or the only team, else a refusal; and
-every(), the same for a nightly job, which visits each team.
+was typed, the variables, the default or the only team, else a refusal; for_record(),
+the answer as the fields of a start record; and every(), the same for a nightly job,
+which visits each team.
 Does NOT own: the settings and the look into a repository (agentware_lib.core.config.
 mysettings); where the names of before lead (agentware_lib.core.config.oldplace); the
-start record and whether its session is alive: the caller hands both over; the
-sentences (agentware_lib.core.saystart); whether the chosen folder may be used, which
-is asked again at each access.
-Layer deps: core -> core only (config.mysettings, config.oldplace, saystart).
+start record (agentware_lib.core.startrecord); what binds a living session, and
+whether the chosen folder may be used, which is asked again at each access
+(agentware_lib.core.mayuse); the sentences (agentware_lib.core.saystart).
+Layer deps: core -> core only (config.mysettings, config.oldplace, mayuse, saystart,
+startrecord).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 The first line that says something decides. If that cannot be used, the command
@@ -17,13 +19,16 @@ that nobody named. Nothing here writes a file or makes a folder.
 """
 
 import collections
+import contextlib
 import difflib
 import os
 import sys
 
 import agentware_lib.core.config.mysettings as mysettings
 import agentware_lib.core.config.oldplace as oldplace
+import agentware_lib.core.mayuse as mayuse
 import agentware_lib.core.saystart as saystart
+import agentware_lib.core.startrecord as startrecord
 
 START, RUN, READ, SAVE = (saystart.START, saystart.RUN, saystart.READ, saystart.SAVE)
 
@@ -35,26 +40,21 @@ Typed.__new__.__defaults__ = (None, None, None)
 #: "team" (a team of the settings), or as today, without a record: "today", "old
 #: start" (a chat from before) and "flat" (a memory of the old kind). In these three
 #: only `memory` is known, None if today's lookup finds nothing. `why` is the WHY of
-#: a record, `by` the variable that said it.
-Choice = collections.namedtuple(
-    "Choice", "way why by team_id team repository root memory me harness program")
-Choice.__new__.__defaults__ = (None,) * 10
+#: a record, `by` the variable that said it. `team` is the name to type: with its
+#: repository if two teams have one name. `switches`: the folder of settings.json with
+#: what this person has switched off.
+Choice = collections.namedtuple("Choice", "way why by team_id team repository root memory "
+                                "me harness program switches")
+Choice.__new__.__defaults__ = (None,) * 11
 
 _Found = collections.namedtuple("_Found", "team why by")
 
 #: A chat sets these in its tool shells.
-_MARKS = {"CLAUDECODE": "claude", "CLAUDE_CODE_SESSION_ID": "claude",
-          "CODEX_THREAD_ID": "codex"}
+_MARKS = dict([("CLAUDECODE", "claude")] + [(name, harness) for harness, name
+                                            in mayuse.CHATS])
 
-
-class Refused(Exception):
-    """The command stops with exit code 125; the text is ready to be printed."""
-
-    code = 125
-
-    def __init__(self, situation, text):
-        super().__init__(text)
-        self.situation = situation
+#: The one refusal, whoever finds it: the command stops with its code, 125.
+Refused = startrecord.Refused
 
 
 def _env(name):
@@ -65,10 +65,10 @@ def _env(name):
 class _Question:
     """One command, what was typed, and what this computer knows; read when needed."""
 
-    def __init__(self, command, typed, record, line, makes):
+    def __init__(self, command, typed, line, makes=False):
         self.command = command
         self.typed = Typed(*[(word or "").strip() or None for word in typed])
-        self.record = record
+        self.record = None  # that of MEMFOR_START, as soon as decide() has read it
         self.line = tuple(line)
         self.makes = makes
         self.harness = None  # that of a chat from before, which has no record
@@ -88,25 +88,25 @@ class _Question:
     def refuse(self, situation, **parts):
         if situation == "nothing set up" and not (sys.stdin and sys.stdin.isatty()):
             situation = "nothing set up, no terminal"
-        raise Refused(situation, saystart.refused(situation, self.command, self.line,
-                                                  **parts))
+        raise Refused(situation, **parts)
 
-    def unusable(self, exc):
-        """The refusal for something that mysettings could not use."""
-        situation, parts = exc.situation, dict(exc.parts)
-        several = len((self.data or {}).get("repositories", {})) > 1 \
-            if situation in ("repository gone", "file unreadable") else False
-        if situation == "repository gone" and not several:
-            situation = "memory gone"
-        if situation == "file unreadable" and several:
-            situation = "file unreadable, several"
-        self.refuse(situation, **parts)
+    @contextlib.contextmanager
+    def told(self):
+        """Every refusal in here learns what was asked for, and the line as typed."""
+        try:
+            try:
+                yield
+            except mysettings.Unusable as exc:
+                # Settings that cannot be read cannot say how many repositories I have.
+                data = self._data if isinstance(self._data, dict) else None
+                self.refuse(mysettings.situation(exc, data), **exc.parts)
+        except Refused as refused:
+            refused.doing, refused.parts["line"] = self.command, self.line
+            raise
 
     # --- names
     def name(self, team):
-        """The shortest name that says it: the bare one while no other team has it."""
-        twins = [t for t in self.teams if t.name == team.name]
-        return team.name if len(twins) < 2 else "%s/%s" % (team.repository, team.name)
+        return mysettings.short_name(self.data, team)
 
     def each(self, teams):
         """For every team the option that means it."""
@@ -118,35 +118,24 @@ class _Question:
 
 
 # --- the order ---------------------------------------------------------------------
-def decide(command, typed=Typed(), record=None, alive=None, line=("memfor",),
-           makes=False):
+def decide(command, typed=Typed(), line=("memfor",), makes=False):
     """The one combination that `command` means, or Refused.
 
-    `command`: START, RUN, READ (status too) or SAVE. `record`: the start record that
-    MEMFOR_START names, a dict with the fields of the file, None without the variable;
-    one that cannot be used is refused before. `alive(record)` answers mine, unknown,
-    ended or elsewhere, and is asked at most once. `line`: the words as typed, for the
-    suggestions. `makes`: this command may go on where no memory is yet (init, config,
-    team, setup, kb-git pull).
+    `command`: START, RUN, READ (status too) or SAVE. `line`: the words as typed, for
+    the suggestions. `makes`: this command may go on where no memory is yet (init,
+    config, team, setup, kb-git pull). The start record is the one that MEMFOR_START
+    names; one that cannot be used is a refusal, never "there is none".
     """
-    question = _Question(command, typed, record, line, makes)
-    try:
-        return _decide(question, alive)
-    except mysettings.Unusable as exc:
-        question.unusable(exc)
+    question = _Question(command, typed, line, makes)
+    with question.told():
+        question.record = startrecord.current()
+        return _decide(question)
 
 
-def _decide(q, alive):
+def _decide(q):
     if q.record is not None:
-        state = alive(q.record)
-        if state in ("mine", "unknown"):
-            return _in_session(q)
-        if not _alone(q):
-            if state != "ended":
-                q.refuse("elsewhere")
-            if not q.typed.team:
-                q.refuse("ended", near={"--team": _name_now(q), "--repo": None})
-        elif state != "ended":
+        _contradiction(q)
+        if mayuse.bound(q.record, q.typed._asdict(), q.command):
             return _in_session(q)
         return _outside(q)
     if any(_env(mark) for mark in _MARKS) or _env("AGENTWARE_ORIGIN").startswith("loop"):
@@ -154,23 +143,6 @@ def _decide(q, alive):
         if old:
             return old
     return _outside(q)
-
-
-def _alone(q):
-    """True if this session's team is the only memory here, so no text can go wrong."""
-    try:
-        return ([t.id for t in q.teams] == [q.record["TEAM_ID"]]
-                and not mysettings.others(q.data, q.record["TEAM_ID"]))
-    except mysettings.Unusable:
-        return False
-
-
-def _name_now(q):
-    """What the team of the record is called on the command line today."""
-    try:
-        return next(q.name(t) for t in q.teams if t.id == q.record["TEAM_ID"])
-    except (StopIteration, mysettings.Unusable):
-        return q.record["TEAM"]
 
 
 def _outside(q):
@@ -184,58 +156,32 @@ def _outside(q):
 # --- 1. the living session -----------------------------------------------------------
 def _contradiction(q):
     """`--team work/ui --repo home`: the typed words themselves do not agree."""
-    part, name = _split(q.typed.team or "")
+    part, name = mysettings.split_name(q.typed.team or "")
     if part and q.typed.repo and part != q.typed.repo:
         q.refuse("two answers", one="--team", first=q.typed.team, other="--repo",
                  second=q.typed.repo, ways=[{"--team": q.typed.team, "--repo": None},
                                             {"--team": name, "--repo": q.typed.repo}])
 
 
-def _split(word):
-    """`work/ui` -> (work, ui); a word of another form is a name that nobody has."""
-    part, slash, name = word.partition("/")
-    return (part, name) if slash and part and name and "/" not in name else (None, word)
-
-
 def _in_session(q):
     """The combination of this session is fixed: the same one again is fine."""
     rec = q.record
-    _contradiction(q)
-    lock = "%s, %s" % (rec["TEAM"], saystart.HARNESSES.get(rec["HARNESS"], rec["HARNESS"]))
-    _refuse_another(q, _is_mine, lock, rec["TEAM"])
-    return Choice(way="session", why="chat", team_id=rec["TEAM_ID"], team=rec["TEAM"],
-                  repository=rec["REPO_NAME"], root=rec["REPO"], memory=rec["MEMORY"],
-                  me=rec["ME"], harness=rec["HARNESS"], program=rec["PROGRAM"])
+    return Choice("session", "chat", None, rec["TEAM_ID"], mayuse.name_today(rec),
+                  rec["REPO_NAME"], rec["REPO"], rec["MEMORY"], rec["ME"], rec["HARNESS"],
+                  rec["PROGRAM"], rec["SWITCHES"] or None)
 
 
-def _refuse_another(q, is_mine, lock, team):
-    """M7 for a typed word, M18 for a variable that names another combination."""
-    for kind, word in zip(Typed._fields, q.typed):
-        if word and not is_mine(q, kind, word):
-            q.refuse("locked", lock=lock, elsewhere={},
-                     asked=saystart.HARNESSES.get(word, 'harness "%s"' % word)
-                     if kind == "harness"
-                     else '%s "%s"' % ({"repo": "repository"}.get(kind, kind), word))
-    for kind, name in zip(Typed._fields, ("MEMFOR_TEAM", "MEMFOR_REPO", "MEMFOR_HARNESS")):
-        if _env(name) and not is_mine(q, kind, _env(name)):
-            q.refuse("variable inside", name=name, value=_env(name), lock=team)
-
-
-def _is_mine(q, kind, word):
-    """True if a word means this session: by its own names, else by the id."""
-    rec = q.record
-    if kind == "harness":
-        return word == rec["HARNESS"]
-    if kind == "repo":
-        return word == rec["REPO_NAME"]
-    part, name = _split(word)
-    if name == rec["TEAM"].split("/")[-1] and part in (None, rec["REPO_NAME"]):
-        return True
-    try:  # the label in the settings can be newer than the record
-        hits = [t.id for t in q.teams if t.name == name and part in (None, t.repository)]
-    except mysettings.Unusable:
-        return False
-    return hits == [rec["TEAM_ID"]]
+def for_record(choice, **more):
+    """What startrecord.write() wants to know, from a team that decide() has chosen for
+    a start or a run. `more`: KIND, ROLE, PROJECT, PARENT, … Its TEAM is the bare name.
+    """
+    if choice.team_id is None or choice.harness is None:
+        raise ValueError("only a start or a run of a team has a record")
+    return dict({"TEAM_ID": choice.team_id, "TEAM": choice.team.rpartition("/")[2],
+                 "REPO_NAME": choice.repository, "REPO": choice.root,
+                 "MEMORY": choice.memory, "ME": choice.me, "HARNESS": choice.harness,
+                 "PROGRAM": choice.program, "SWITCHES": choice.switches or "",
+                 "WHY": choice.why}, **more)
 
 
 def _in_old_start(q):
@@ -261,23 +207,29 @@ def _in_old_start(q):
 
 def _refuse_another_than(q, place, marks):
     """The team of an old start, None for a folder that is none of mine. Words that
-    name another combination are refused as in a session with a record."""
+    name another combination are refused as in a session with a record: M18 for a
+    variable, M7 for a typed word."""
     team = mysettings.team_at(q.data, place.folder) if q.data else None
     _contradiction(q)
 
-    def is_mine(_q, kind, word):
+    def is_mine(kind, word):
         if kind == "harness":
             return not marks or word in marks
         if team is None:
             return False
         if kind == "repo":
             return word == team.repository
-        part, name = _split(word)
-        return name == team.name and part in (None, team.repository)
+        return mysettings.ids_called(q.data, word) == {team.id}
 
     label = q.name(team) if team else place.folder
-    _refuse_another(q, is_mine, ", ".join([label] + [saystart.HARNESSES[m] for m in
-                                                     marks[:1]]), label)
+    for kind, name in mayuse.CHOICES:
+        if _env(name) and not is_mine(kind, _env(name)):
+            q.refuse("variable inside", name=name, value=_env(name), team=label)
+    wrong = {kind: word for kind, word in q.typed._asdict().items()
+             if word and not is_mine(kind, word)}
+    if wrong:
+        q.refuse("locked", lock=saystart.locked_to(label, *marks[:1]), elsewhere={},
+                 asked=saystart.asked_for(wrong))
     return team
 
 
@@ -292,7 +244,7 @@ def _typed(q):
 def _named(q, word, repo, by=None):
     """My one team that these words mean: by its name in the settings, never by a
     folder. Refused if there is none, or more than one."""
-    part, name = _split(word or "")
+    part, name = mysettings.split_name(word or "")
     repo = part or repo
     known = sorted(q.data.get("repositories", {}))
     if repo and repo not in known:
@@ -347,9 +299,7 @@ def _near_team(q, word):
 
 
 def _no_team(q, word, name, by):
-    roots = [r.get("folder") for r in (q.data or {}).get("repositories", {}).values()
-             if isinstance(r, dict)]
-    known = any(name in oldplace.team_names(root) for root in roots if isinstance(root, str))
+    known = any(name in oldplace.team_names(root) for root in mysettings.roots(q.data or {}))
     q.refuse("no team", word=word, by=by, teams=[q.name(t) for t in q.teams],
              near=_near_team(q, word), new=None if known else _new_name(name))
 
@@ -519,24 +469,20 @@ def _opened(q, found):
     harness, program = _harness(q) if q.command in (START, RUN) else (None, None)
     return Choice("team", found.why, found.by, found.team.id, q.name(found.team),
                   repository.name, repository.folder, memory, repository.me, harness,
-                  program)
+                  program, q.data.get("switches") or None)
 
 
 def every(command, line=("memfor",)):
     """For a nightly job: (team, its Choice or its Refused) for each of my teams. It
     has no default, and a team that cannot be opened does not stop the others."""
-    question = _Question(command, Typed(), None, line, False)
-    try:
+    question = _Question(command, Typed(), line)
+    with question.told():
         teams = question.teams
-    except mysettings.Unusable as exc:
-        question.unusable(exc)
     out = []
     for team in teams:
         try:
-            try:
+            with question.told():
                 out.append((team, _opened(question, _Found(team, "only", None))))
-            except mysettings.Unusable as exc:
-                question.unusable(exc)
         except Refused as refused:
             out.append((team, refused))
     return out
@@ -551,6 +497,7 @@ _EXPORTS = [
     "Choice",
     "Refused",
     "decide",
+    "for_record",
     "every",
 ]
 

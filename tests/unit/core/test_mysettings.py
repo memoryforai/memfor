@@ -20,6 +20,7 @@ import unittest
 from unittest import mock
 
 import agentware_lib.core.filelock as filelock
+import agentware_lib.core.startrecord as startrecord
 
 #: One writer as a process of its own. The pause stands between reading and writing:
 #: without the lock most entries would be lost.
@@ -59,6 +60,11 @@ class FileTest(HomeTestCase):
         with mock.patch.object(mysettings, "_locked", waited):
             self.assertIsNone(mysettings.change(self.fail))
         self.assertFalse(os.path.exists(mysettings.path()))
+
+    def test_it_lies_in_the_folder_of_the_start_records(self):
+        self.assertEqual(mysettings.path(),
+                         os.path.join(self.home, ".memfor", "settings.json"))
+        self.assertEqual(os.path.dirname(startrecord.starts()), mysettings.home())
 
     def test_setup_begins_the_file_and_it_is_private(self):
         mysettings.change(lambda d: mysettings.enter_repository(
@@ -132,7 +138,9 @@ class FileTest(HomeTestCase):
                 ('{"format": 0}', "settings unreadable"),
                 ('{"format": 1, "repositories": []}', "settings unreadable"),
                 ('{"format": 1, "default": "x"}', "settings unreadable"),
-                ('{"format": 1, "flat": {}}', "settings unreadable")):
+                ('{"format": 1, "flat": {}}', "settings unreadable"),
+                ('{"format": 1, "switches": 1}', "settings unreadable"),
+                ("[" * 100000, "settings unreadable")):
             self.write(mysettings.path(), text)
             for ask in (mysettings.load, lambda: mysettings.change(self.fail),
                         lambda: mysettings.change(self.fail, create=True)):
@@ -264,6 +272,36 @@ class EditTest(HomeTestCase):
             with self.assertRaises(mysettings.Unusable) as got:
                 mysettings.the_repository(data, name)
             self.assertEqual(got.exception.situation, situation)
+
+
+class NamesTest(HomeTestCase):
+    """What a person types for a team, and what a line for them says."""
+
+    def test_the_names_of_a_team(self):
+        data = {"repositories": {"work": {"teams": {"1": "ops", "2": "ui"}},
+                                 "home": {"teams": {"3": "ui"}}, "bad": 7}}
+        for word, ids in (("ops", {"1"}), ("work/ops", {"1"}), ("home/ops", set()),
+                          ("ui", {"2", "3"}), ("work/ui", {"2"}), ("/ui", set()),
+                          ("x/work/ui", set()), ("work/", set()), ("", set())):
+            self.assertEqual(mysettings.ids_called(data, word), ids, word)
+        self.assertEqual({t.id: mysettings.short_name(data, t) for t in mysettings.teams(data)},
+                         {"1": "ops", "2": "work/ui", "3": "home/ui"})
+
+    def test_a_row_that_somebody_broke_is_named(self):
+        rows = {"a": 7, "b": {"teams": []}, "c": {}, "d": {"folder": "/d", "teams": {}},
+                "e": {"folder": 7}}
+        self.assertEqual(mysettings.broken_rows({"repositories": rows}), ["a", "b"])
+        self.assertEqual(mysettings.roots({"repositories": rows}), ["/d"])
+
+    def test_the_sentence_knows_whether_there_are_others(self):
+        for name, one, several in (
+                ("repository gone", "memory gone", "repository gone"),
+                ("file unreadable", "file unreadable", "file unreadable, several"),
+                ("team gone", "team gone", "team gone")):
+            exc = mysettings.Unusable(name)
+            self.assertEqual([mysettings.situation(exc, data) for data in (
+                None, {"repositories": {"a": {}}}, {"repositories": {"a": {}, "b": {}}})],
+                [one, one, several])
 
 
 class RepositoryTest(HomeTestCase):

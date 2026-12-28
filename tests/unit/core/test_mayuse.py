@@ -16,7 +16,9 @@ import unittest
 import uuid
 from unittest import mock
 
+import agentware_lib.core.config.mysettings as mysettings  # noqa: E402
 import agentware_lib.core.mayuse as mayuse  # noqa: E402
+import agentware_lib.core.say as say  # noqa: E402
 import agentware_lib.core.startrecord as startrecord  # noqa: E402
 
 Refused = startrecord.Refused
@@ -91,8 +93,8 @@ class RecordChecksTest(SessionTestCase):
         harness.end()
         self.begin(record)
         for writing in (True, False):
-            self.refused("ended", "opened by a session that has ended", "--team ops",
-                         writing=writing)
+            self.refused("ended", "opened by a session that has ended", say.suggest(
+                ["memfor", "--team", "ops"]), writing=writing)
         self.refused("ended", typed={"harness": "claude"})
         with mock.patch.dict(os.environ, {"MEMFOR_TEAM": "ops"}):
             self.refused("ended")
@@ -118,7 +120,7 @@ class OthersTest(SessionTestCase):
     """What counts as a second memory."""
 
     def others(self):
-        return mayuse.others(self.record, mayuse._settings())
+        return mayuse._Question(self.record, False, {}).alone is False
 
     def test_only_my_team(self):
         self.assertFalse(self.others())
@@ -133,10 +135,28 @@ class OthersTest(SessionTestCase):
     def test_a_team_of_a_colleague_in_this_repository(self):
         self.team("work", "ui", "id-ui", mine=False)
         self.assertTrue(self.others())
+        os.unlink(mysettings.path())
+        self.assertTrue(self.others(), "nobody has to tell me")
+
+    def test_a_team_of_mine_whose_folder_is_gone(self):
+        self.settings["repositories"]["work"]["teams"]["id-ui"] = "ui"
+        self.save_settings()
+        self.assertTrue(self.others())
 
     def test_a_team_in_another_repository_also_if_it_is_not_there(self):
         self.settings["repositories"]["home"] = {"folder": "/gone", "teams": {"id-x": "x"}}
         self.save_settings()
+        self.assertTrue(self.others())
+
+    def test_a_team_beside_me_in_the_folder_that_the_settings_name(self):
+        """The clone was made anew somewhere else; this session is still in the old one."""
+        self.team("clone", "ops", "id-ops", mine=False)
+        self.settings["repositories"]["work"]["folder"] = self.tmp + "/clone"
+        self.save_settings()
+        self.assertFalse(self.others())
+        self.folder("clone", "teams", ".old")
+        self.assertFalse(self.others())
+        self.team("clone", "ui", "id-ui", mine=False)
         self.assertTrue(self.others())
 
     def test_a_memory_of_the_old_kind(self):
@@ -145,8 +165,8 @@ class OthersTest(SessionTestCase):
         self.assertTrue(self.others())
 
     def test_settings_that_cannot_be_understood_count_as_a_second_memory(self):
-        path = os.path.join(startrecord.home(), "settings.json")
-        for text in ("{", "[]", "{}", '{"format": 2}', '{"format": "1"}',
+        path = mysettings.path()
+        for text in ("{", "[]", "{}", "[" * 100000, '{"format": 2}', '{"format": "1"}',
                      '{"format": 1, "repositories": []}',
                      '{"format": 1, "repositories": {"a": 1}}',
                      '{"format": 1, "repositories": {"a": {"teams": 1}}}'):
@@ -255,7 +275,7 @@ class SaidTest(SessionTestCase):
                 ("AGENTWARE_CONFIG_HOME", self.shop)):
             with mock.patch.dict(os.environ, {name: value}):
                 for writing in (True, False):
-                    self.refused("variable", name + "=" + value,
+                    self.refused("variable inside", name + "=" + value,
                                  "belongs to ops", writing=writing)
             with mock.patch.dict(os.environ, {name: ""}):
                 self.goes()
@@ -279,7 +299,10 @@ class SaidTest(SessionTestCase):
                 ({"team": "nobody"}, ("--team nobody",)),
                 ({"repo": "home"}, ('repository "home"', "--repo home")),
                 ({"harness": "codex"}, ("asked for Codex", "--harness codex")),
-                ({"team": "ops", "harness": "codex"}, ("--team ops --harness codex",))):
+                ({"team": "ops", "harness": "codex"}, ("asked for Codex. Open",
+                                                       "--team ops --harness codex")),
+                ({"team": "/ops"}, ('team "/ops"',)),
+                ({"team": "x/work/ops"}, ('team "x/work/ops"',))):
             self.refused("locked", "locked to ops, Claude Code", *words, typed=typed)
         self.refused("locked", writing=False, typed={"team": "ui"})
         for typed in ({"team": "ops"}, {"team": "work/ops", "repo": "work"},
@@ -295,6 +318,7 @@ class SaidTest(SessionTestCase):
     def test_6_a_team_that_has_got_a_new_name(self):
         self.settings["repositories"]["work"]["teams"]["id-ops"] = "operations"
         self.save_settings()
+        self.refused("locked", "locked to operations", typed={"team": "ui"})
         self.goes(typed={"team": "operations"})
         self.goes(typed={"team": "ops"})
         self.settings["repositories"]["work"]["teams"]["id-new"] = "ops"
@@ -389,9 +413,12 @@ class WriteTest(SessionTestCase):
         path = os.path.join(self.tmp, "work", "teams", "registry.json")
         for text in ("{", "[]", "{}", '{"members": {}}', "<<<<<<< HEAD\n"):
             self.write(path, text)
-            self.refused("member list", "registry.json cannot be read")
+            self.refused("file unreadable", "registry.json cannot be read")
         os.unlink(path)
-        self.refused("member list")
+        said = self.refused("file unreadable")
+        self.assertNotIn("Other repositories", said)
+        self.team("home", "shop", "id-shop")
+        self.refused("file unreadable, several", "Other repositories go on working.")
 
     def test_9_somebody_has_locked_the_team(self):
         path = self.ops + "/" + mayuse.MEMORY_LOCK
@@ -445,6 +472,7 @@ class WordsTest(SessionTestCase):
         del os.environ["CLAUDE_CODE_SESSION_ID"]
         said += self.refused("other memory", folder=self.shop)
         said += self.refused("locked", typed={"harness": "codex"})
+        said += self.refused("locked", typed={"team": "ui"}).replace("--team ui", "")
         self.write(self.ops + "/.team-id", "x")
         said += self.refused("id gone")
         self.assertNotRegex(said.replace(self.ops, ""), r"(?i)team")

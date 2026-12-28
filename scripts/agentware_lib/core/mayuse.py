@@ -1,13 +1,16 @@
 """agentware_lib.core.mayuse — may this program use this folder? (layer: core).
 
 Owns: may_use(), the one answer for every read and every write of a session, checks 1
-to 9 in their order; still_may_write(), the last of them, for the moment under the
+to 9 in their order; bound(), those of them that need no place, for whoever decides
+which team is meant; still_may_write(), the last of them, for the moment under the
 lock; others(), is there another memory on this computer; memory_lock(), who has
 locked a team.
 Does NOT own: the record and alive() (core.startrecord); what holds without a record,
-and which team counts in a plain terminal; the writer of settings.json; taking the
-lock (knowledge.index.indexlock); the sentences (core.refusals).
-Layer deps: core -> core only (filelock, orgkeys, paths, startrecord, teamid).
+and which team counts in a plain terminal (core.config.whichteam); settings.json
+(core.config.mysettings); taking the lock (knowledge.index.indexlock); the sentences
+(core.saystart).
+Layer deps: core -> core only (config.mysettings, filelock, orgkeys, paths, saystart,
+startrecord, teamid).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 A session is locked to one memory. A team is compared by its id, never by its name: a
@@ -27,17 +30,15 @@ import functools
 import json
 import os
 
+import agentware_lib.core.config.mysettings as mysettings
 import agentware_lib.core.filelock as filelock
 import agentware_lib.core.orgkeys as orgkeys
 import agentware_lib.core.paths as paths
+import agentware_lib.core.saystart as saystart
 import agentware_lib.core.startrecord as startrecord
 import agentware_lib.core.teamid as teamid
 
 Refused = startrecord.Refused
-
-#: Below the home folder of memfor. Its one writer is core.config.mysettings.
-SETTINGS = "settings.json"
-SETTINGS_FORMAT = 1
 
 MEMORY_LOCK = ".memory-lock.json"
 #: Who has locked a team. `start`: the session that holds it, "" for a terminal.
@@ -68,7 +69,7 @@ def may_use(folder, for_writing, typed=None, source=None, doing=None):
     Whoever writes asks under the lock of the memory, and still_may_write() again if
     much time has passed: a merge can put another team into the same folder.
     """
-    doing = doing or ("save" if for_writing else "read")
+    doing = doing or (saystart.SAVE if for_writing else saystart.READ)
     with _sentence_for(doing):
         record = startrecord.current()                                      # 1
     if record is None:
@@ -84,14 +85,35 @@ def may_use(folder, for_writing, typed=None, source=None, doing=None):
         question.engine_fits()                                              # 7
         question.place_fits(folder, source)                                 # 8
         if for_writing:
-            _write_fits(record)                                             # 9
+            _write_fits(question)                                           # 9
     return record
+
+
+def bound(record, typed=None, doing=saystart.READ):
+    """Does a living session bind this program to its combination? Checks 2, 5 and 6.
+
+    For whoever decides which team is meant, before there is a place. False: its
+    session has ended and nothing is at risk, so it decides as in a plain terminal.
+    """
+    question = _Question(record, False, _only_said(typed))
+    with _sentence_for(doing, question):
+        if not question.lives():
+            return False
+        question.variables_fit()
+        question.typed_fits()
+    return True
+
+
+def name_today(record):
+    """What the team of a session is called on the command line now."""
+    return _Question(record, False, {}).label()
 
 
 def still_may_write(record):
     """Check 9, for the holder of the memory's lock, right before the file is written."""
-    with _sentence_for("save", _Question(record, True, {})):
-        _write_fits(record)
+    question = _Question(record, True, {})
+    with _sentence_for(saystart.SAVE, question):
+        _write_fits(question)
 
 
 @contextlib.contextmanager
@@ -107,17 +129,18 @@ def _sentence_for(doing, question=None):
 
 
 # --- 3 and 9 -----------------------------------------------------------------
-def _write_fits(record):
+def _write_fits(question):
+    """Check 9."""
+    record = question.record
     _id_fits(record)
-    path = os.path.join(record["REPO"], *orgkeys.ORG_REGISTRY_REL.split("/"))
     try:
-        with filelock.retry_busy(open, path, "rb") as f:
-            rows = json.loads(f.read())["members"]
-        if not isinstance(rows, list):
-            raise ValueError("it has no list of members")
-    except (OSError, ValueError, KeyError, TypeError, RecursionError) as exc:
-        raise Refused("member list", path=path,
-                      reason=getattr(exc, "strerror", None) or "it is broken") from None
+        rows = mysettings.repository_in(record["REPO"]).registry().get("members")
+    except mysettings.Unusable as exc:
+        raise Refused(mysettings.situation(exc, question.settings), **dict(
+            exc.parts, repository=record["REPO_NAME"])) from None
+    if rows is None:
+        raise Refused("file unreadable", reason="it has no list of members", path=os.path.join(
+            record["REPO"], *orgkeys.ORG_REGISTRY_REL.split("/")))
     if not any(_is_my_row(row, record) for row in rows):
         raise Refused("no member")
     lock = _lock_of(record["MEMORY"])
@@ -173,50 +196,29 @@ def _lock_of(memory):
 
 
 # --- which memories there are ------------------------------------------------
-def _settings():
-    """settings.json as a dict, {} if there is none, None if it cannot be understood."""
-    path = os.path.join(startrecord.home(), SETTINGS)
-    try:
-        with filelock.retry_busy(open, path, "rb") as f:
-            data = json.loads(f.read())
-    except FileNotFoundError:
-        return {}
-    except (OSError, ValueError, RecursionError):
-        return None
-    try:
-        if data["format"] > SETTINGS_FORMAT:
-            return None
-        for repository in data.get("repositories", {}).values():
-            repository.get("teams", {}).items()
-    except (AttributeError, KeyError, TypeError):
-        return None
-    return data
-
-
-def _teams(settings):
-    """(repository, id, name) of all teams that are mine."""
-    return [(repo, number, name)
-            for repo, about in (settings or {}).get("repositories", {}).items()
-            for number, name in about.get("teams", {}).items()]
-
-
 def others(record, settings):
     """Is there another memory on this computer than the one of this record?
 
     Another team of mine, another folder of a team in this repository, or a memory of
-    the old kind. Settings that cannot be read count as "yes".
+    the old kind. `settings` is None if they cannot be read: that counts as "yes", and
+    so does a row that somebody broke. A folder whose name begins with a dot is no team.
     """
-    if settings is None or settings.get("flat"):
+    if settings is None or mysettings.broken_rows(settings):
         return True
-    if any(number != record["TEAM_ID"] for _, number, _ in _teams(settings)):
+    mine = record["TEAM_ID"]
+    if any(team.id != mine for team in mysettings.teams(settings)):
         return True
-    mine = os.path.realpath(record["MEMORY"])
-    try:
-        with os.scandir(os.path.join(record["REPO"], orgkeys.ORG_TEAMS_DIR)) as found:
-            return any(e.is_dir() and not e.name.startswith(".")
-                       and not _same(os.path.realpath(e.path), mine) for e in found)
+    folders = [f for f in mysettings.others(settings, mine) if f != settings.get("flat")]
+    try:  # the folder of the record, too: the settings can name a newer clone
+        teams = os.path.join(record["REPO"], orgkeys.ORG_TEAMS_DIR)
+        with os.scandir(teams) as found:
+            folders += [e.path for e in found if e.is_dir()]
     except OSError:  # the memory is not there either, and check 3 says so
-        return False
+        pass
+    memory = os.path.realpath(record["MEMORY"])
+    return bool(settings.get("flat")) or any(
+        not os.path.basename(folder).startswith(".")
+        and not _same(os.path.realpath(folder), memory) for folder in folders)
 
 
 # --- places ------------------------------------------------------------------
@@ -268,7 +270,11 @@ class _Question:
 
     @functools.cached_property
     def settings(self):
-        return _settings()
+        """{} if there are none, None if they cannot be used."""
+        try:
+            return mysettings.load() or {}
+        except mysettings.Unusable:
+            return None
 
     @functools.cached_property
     def alone(self):
@@ -276,11 +282,13 @@ class _Question:
         return not others(self.record, self.settings)
 
     def label(self):
-        """The name of the session's team, with its repository if two have one name."""
-        name = self.record["TEAM"]
-        twice = any(other == name and number != self.record["TEAM_ID"]
-                    for _, number, other in _teams(self.settings))
-        return "%s/%s" % (self.record["REPO_NAME"], name) if twice else name
+        """What the session's team is called on the command line today: a line that a
+        refusal suggests has to work. The record's own word if the settings do not say.
+        """
+        for team in mysettings.teams(self.settings or {}):
+            if team.id == self.record["TEAM_ID"]:
+                return mysettings.short_name(self.settings, team)
+        return self.record["TEAM"]
 
     # --- 2
     def lives(self):
@@ -289,7 +297,7 @@ class _Question:
         if state == startrecord.ENDED:
             if self.alone or "team" in self.typed:
                 return False
-            raise Refused("ended")
+            raise Refused("ended", near={"--team": self.label(), "--repo": None})
         if state == startrecord.ELSEWHERE and not self.alone:
             raise Refused("elsewhere")
         return True
@@ -337,15 +345,22 @@ class _Question:
             same = value == wanted or (wanted and name in _FOLDERS and _same(
                 os.path.realpath(os.path.expanduser(value)), os.path.realpath(wanted)))
             if not same:
-                raise Refused("variable", variable="%s=%s" % (name, value))
+                raise Refused("variable inside", name=name, value=value)
         for kind, name in CHOICES:
             value = os.environ.get(name, "").strip()
             if value and not self.is_mine(kind, value):
-                raise Refused("variable", variable="%s=%s" % (name, value))
+                raise Refused("variable inside", name=name, value=value)
 
     def typed_fits(self):
-        if not all(self.is_mine(kind, word) for kind, word in self.typed.items()):
-            raise Refused("locked", harness=self.record["HARNESS"], typed=self.typed)
+        wrong = {kind: word for kind, word in self.typed.items()
+                 if not self.is_mine(kind, word)}
+        if wrong:
+            ours = os.path.join(paths.REPO_ROOT, "scripts", "memfor")
+            raise Refused(
+                "locked", lock=saystart.locked_to(self.label(), self.record["HARNESS"]),
+                asked=saystart.asked_for(wrong, self.alone), elsewhere={},
+                line=[ours] + [word for kind, value in self.typed.items()
+                               for word in ("--" + kind, value)])
 
     def is_mine(self, kind, word):
         """Does this word choose what the session has already?
@@ -356,12 +371,11 @@ class _Question:
         """
         if kind != "team":
             return word == self.record["HARNESS" if kind == "harness" else "REPO_NAME"]
-        repo, _, name = word.rpartition("/")
-        found = {number for where, number, known in _teams(self.settings)
-                 if known == name and repo in ("", where)}
+        found = mysettings.ids_called(self.settings or {}, word)
         if found:
             return found == {self.record["TEAM_ID"]}
-        return name == self.record["TEAM"] and repo in ("", self.record["REPO_NAME"])
+        repo, name = mysettings.split_name(word)
+        return name == self.record["TEAM"] and repo in (None, self.record["REPO_NAME"])
 
     # --- 7
     def engine_fits(self):
@@ -392,9 +406,8 @@ class _Question:
     def in_a_known_memory(self, place):
         """Also if its marks are gone, or cannot be seen."""
         settings = self.settings or {}
-        known = [about.get("folder") for about in settings.get("repositories", {}).values()]
-        return any(_inside(place, os.path.realpath(folder))
-                   for folder in known + [settings.get("flat")] if folder)
+        return any(_inside(place, os.path.realpath(folder)) for folder in
+                   mysettings.roots(settings) + [settings.get("flat")] if folder)
 
 
 _EXPORTS = [
@@ -402,6 +415,8 @@ _EXPORTS = [
     "MemoryLock",
     "memory_lock",
     "may_use",
+    "bound",
+    "name_today",
     "still_may_write",
     "others",
 ]

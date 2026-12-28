@@ -1,6 +1,7 @@
 """agentware_lib.core.paths — repo-root + CLI-self anchors (layer: core).
 
-Owns: the REPO_ROOT marker-walk and the CLI_SELF entrypoint-path constant.
+Owns: the REPO_ROOT marker-walk, the CLI_SELF entrypoint-path constant, and
+memfor_home(), memfor's own folder of this person.
 Does NOT own: config values or git runners — see agentware_lib.core.config and agentware_lib.core.gitio.
 Layer deps: core -> stdlib only (imports nothing else from agentware_lib).
 Fan-in: 20 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
@@ -55,4 +56,9 @@ def cli_argv(cli=CLI_SELF):
     return [sys.executable, cli] if os.name == "nt" else [cli]
 
 
-__all__ = ["REPO_ROOT", "CLI_SELF", "cli_argv"]
+def memfor_home():
+    """`~/.memfor`: settings, start records, chat files. Nothing in it goes into git."""
+    return os.path.join(os.path.expanduser("~"), ".memfor")
+
+
+__all__ = ["REPO_ROOT", "CLI_SELF", "cli_argv", "memfor_home"]

@@ -1,4 +1,5 @@
-"""The parity rows of ONE START: which processes live, the record, may a folder be used.
+"""The parity rows of ONE START: which processes live, the record, may a folder be used,
+which repositories and teams are mine, and which one a command means.
 
 Rows and probes in one file, as in `_parity_saving_rows.py`, whose words on the
 grammar and on the number 22 hold here too. This file imports nothing.
@@ -21,12 +22,6 @@ START_ROWS = (
      LOCAL, 22, "tests.unit.core.test_startrecord",
      "take a record that others can write: another user of this computer then chooses "
      "where the notes go"),
-    ("kb:a-refusal-says-what-did-not-happen", "kb_integrity",
-     "One table for every reason why a session or a start does not go on "
-     "(`core.refusals`); a person with one memory never reads the word \"team\"",
-     LOCAL, 22, "tests.unit.core.test_refusals",
-     "print a value as it is: a folder name with a line break writes a sentence of "
-     "ours into the terminal"),
     ("kb:a-session-uses-one-memory", "kb_integrity",
      "One question before every read and write (`core.mayuse`): record, session, id of "
      "the team, chat, variables, typed words, engine, place, and for writing the "
@@ -34,6 +29,32 @@ START_ROWS = (
      LOCAL, 22, "tests.unit.core.test_mayuse",
      "do not compare the id in the folder: after a rename the notes of one team go "
      "into the folder of another"),
+    ("kb:many-writers-one-settings-file", "kb_integrity",
+     "One file says which repositories and teams are mine "
+     "(`core.config.mysettings`), with one writer: lock, read anew, move into "
+     "place; a key that nobody knows stays, a newer file is refused",
+     LOCAL, 22, "tests.unit.core.test_mysettings",
+     "write without the lock: of twenty teams that are entered at once most "
+     "are missing afterwards"),
+    ("kb:the-names-of-before-lead-to-the-same-folder", "kb_integrity",
+     "Where the variables of before lead (`core.config.oldplace`): the folder that "
+     "today's lookup finds, with the name that says it",
+     LOCAL, 22, "tests.unit.core.test_oldplace",
+     "count `.gitignore` as a note: a mistyped folder in which one `recall` ran "
+     "then passes for a memory"),
+    ("kb:the-first-word-decides-the-memory", "kb_integrity",
+     "One order for every command (`core.config.whichteam`): session, typed, "
+     "variables, default; what cannot be used stops the command",
+     LOCAL, 22, "tests.unit.core.test_whichteam",
+     "let a session go on with another team that is typed in it: its note goes "
+     "to a memory that this chat may not write"),
+    ("kb:a-refusal-names-the-way-out", "kb_integrity",
+     "One table for every reason why a command, a session or a start does not go on "
+     "(`core.saystart`): the typed line again, only the wrong word changed, and what did "
+     "not happen; a person with one memory never reads the word \"team\"",
+     LOCAL, 22, "tests.unit.core.test_saystart",
+     "change words behind `--` too: what belongs to the harness is lost in the "
+     "suggested line"),
 )
 
 START_PROBES = {
@@ -49,16 +70,34 @@ START_PROBES = {
         "find": "            if not _private(about):",
         "replace": "            if False:"
     },
-    "kb:a-refusal-says-what-did-not-happen": {
-        "kind": "replace",
-        "path": "scripts/agentware_lib/core/refusals.py",
-        "find": "else say.shown(parts[m.group(1)])",
-        "replace": "else str(parts[m.group(1)])"
-    },
     "kb:a-session-uses-one-memory": {
         "kind": "replace",
         "path": "scripts/agentware_lib/core/mayuse.py",
         "find": "    if known != record[\"TEAM_ID\"]:",
         "replace": "    if False:"
     },
+    "kb:many-writers-one-settings-file": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/core/config/mysettings.py",
+        "find": "    with _locked():\n        before = load()",
+        "replace": "    if True:\n        before = load()"
+    },
+    "kb:the-names-of-before-lead-to-the-same-folder": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/core/config/oldplace.py",
+        "find": "if not (name == \".gitignore\" or notenames.local(place)",
+        "replace": "if not (notenames.local(place)"
+    },
+    "kb:the-first-word-decides-the-memory": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/core/config/whichteam.py",
+        "find": "        if mayuse.bound(q.record, q.typed._asdict(), q.command):",
+        "replace": "        if True:"
+    },
+    "kb:a-refusal-names-the-way-out": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/core/saystart.py",
+        "find": "    end = line.index(\"--\") if \"--\" in line else len(line)",
+        "replace": "    end = len(line)"
+    }
 }
