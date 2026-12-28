@@ -12,6 +12,7 @@ for its repetitions it is told what `may_use` has said to this program about the
 """
 
 from tests._paths import HAS_MODE_BITS, REPO_ROOT, link_folder
+from tests.integration._twin_support import BASH, TWIN, UTF8, Shell
 from tests.unit.core import _whichteam_cases as cases
 from tests.unit.core._session_support import Session, in_own_process_list
 from tests.unit.core._whichteam_support import WorldTestCase, startrecord
@@ -20,102 +21,11 @@ import os
 import re
 import shutil
 import subprocess
-import sys
-import tempfile
-import threading
 import unittest
 from unittest import mock
 
 import agentware_lib.core.livingprocs as livingprocs
-from agentware_lib.core.gitio import git_bash
 
-BASH = git_bash() if os.name == "nt" else (
-    "/bin/bash" if sys.platform == "darwin" else shutil.which("bash"))  # a Mac's own, 3.2
-UTF8 = "en_US.UTF-8" if sys.platform == "darwin" else "C.UTF-8"
-TWIN = os.path.join(REPO_ROOT, "scripts", "aw-record").replace("\\", "/")
-
-#: What a hook will do, once for each case: `real` or what Python would say, then the
-#: variables that change. The last word of an answer is what bash finds out alone.
-ASK = """
-set -euo pipefail
-. "$1"
-. "${1%/*}/hooks/python.sh"
-eval "real_$(declare -f aw_find_python)"
-python=''
-aw_find_python() {
-  if [ "$said_before" != real ]; then AW_PYTHON=stand_in; return; fi
-  AW_PYTHON=$python
-  real_aw_find_python && python=$AW_PYTHON
-}
-stand_in() { printf '%s' "$said_before"; }
-while IFS= read -r -d '' said_before; do
-  while IFS= read -r -d '' change && [ -n "$change" ]; do
-    case $change in
-      +*) export "${change#+}" ;;
-      -*) unset "${change#-}" ;;
-    esac
-  done
-  code=0
-  aw_record || code=$?
-  printf '%s\\0' "$code" "$AW_RECORD_WHY" "$AW_RECORD_MEMORY" "$AW_RECORD_TEAM_ID" "$AW_RECORD_SAYS"
-  if [ -n "${MEMFOR_START:-}" ]; then
-    _aw_record_trim "$MEMFOR_START"; _aw_record_path "$REPLY"
-    LC_ALL=C _aw_record_look "$REPLY" || :
-  fi
-  printf '%s\\0' "$AW_RECORD_WHY"
-done
-"""
-
-
-class Shell:
-    """One bash that answers case after case."""
-
-    def __init__(self, test):
-        self.test, self.sent = test, {}
-        self.errors = tempfile.TemporaryFile()
-        self.process = subprocess.Popen(
-            [BASH, "-c", ASK, "hook", TWIN], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-            stderr=self.errors, cwd=test.tmp)
-        test.addCleanup(self.end)
-
-    def ask(self, said_before, env):
-        """The six words of its answer. `env`: the variables that this case adds."""
-        changes = []
-        for name in sorted(set(self.sent) | set(env)):
-            value = env.get(name, os.environ.get(name))
-            if value is None:
-                changes.append("-" + name)
-            elif self.sent.get(name) != value:
-                changes.append("+%s=%s" % (name, value))
-        self.sent = dict(env)
-        self.process.stdin.write(os.fsencode("\0".join([said_before] + changes + ["", ""])))
-        self.process.stdin.flush()
-        said, watch = b"", threading.Timer(60, self.process.kill)
-        watch.start()
-        try:
-            while said.count(b"\0") < 6:
-                more = self.process.stdout.read1(65536)
-                if not more:
-                    break
-                said += more
-        finally:
-            watch.cancel()
-        self.errors.seek(0)
-        self.test.assertEqual((self.errors.read(), said.count(b"\0")), (b"", 6), said)
-        return [os.fsdecode(word) for word in said.split(b"\0")[:-1]]
-
-    def end(self):
-        """It ends by itself when nothing more can come. To kill it is the last way: on
-        Windows that hits only the program in front of the real bash.
-        """
-        try:
-            self.process.stdin.close()
-            self.process.wait(20)
-        except (OSError, subprocess.TimeoutExpired):
-            self.process.kill()
-            self.process.wait()
-        self.process.stdout.close()
-        self.errors.close()
 #: The same without any help: the twin finds its Python itself.
 ALONE = """
 set -euo pipefail; . "$1"; code=0; aw_record || code=$?
@@ -177,30 +87,36 @@ class TwinTestCase(WorldTestCase):
         """Both say `want`: "session", "plain" or a situation. `alone`: what bash finds
         without Python, if that is something else.
         """
-        env = dict(self.inside if inside is None else inside, **(more or {}))
+        more = more or {}
+        env = dict(self.inside if inside is None else inside, **more)
         theirs = self.python(env)
         said_before = {"0": "session", "1": "plain"}.get(
             theirs[0], "refused %s\n%s" % (theirs[1], theirs[4]))
-        changed_by_bash = [v for v in (more or {}).values() if v.startswith("/no")]
-        first = (want, tuple(more or ()), *changed_by_bash)
-        code, why, memory, number, says, found = self.twin(
-            env, said_before if first in self.asked else "real")
+        first = (want, *more, *(v for v in more.values() if v.startswith("/no")))
+        *ours, says, found = self.twin(env, said_before if first in self.asked else "real")
         self.asked.add(first)
         self.assertEqual({"0": "session", "1": "plain"}.get(theirs[0], theirs[1]), want)
-        self.assertEqual((code, why, memory), theirs[:3])
-        if os.name == "nt" and any(v.startswith("/") for v in (more or {}).values()):
-            # Git Bash hands /x to a program as C:/Program Files/Git/x: one folder.
-            self.assertEqual(says.split("\n")[1:], theirs[4].split("\n")[1:])
-        else:
-            self.assertEqual(says, theirs[4])
+        self.assertEqual(ours[:3], list(theirs[:3]))
+        self.assertEqual(self.shown(says, more), self.shown(theirs[4], more))
         if want == "session":
-            self.assertEqual(number, theirs[3])
-        ours = want in OWN or any(
-            name.startswith("AGENTWARE_") for name in more or ()) and want != "session"
+            self.assertEqual(ours[3], theirs[3])
         if want not in ("plain", "ended", "elsewhere"):
-            self.assertEqual(found, (want if ours else "") if alone is None else alone,
+            self.assertEqual(found, self.of_bash(want, more) if alone is None else alone,
                              "what bash finds alone")
         return says
+
+    def shown(self, says, more):
+        """Git Bash hands /x to a program as C:/Program Files/Git/x, one folder with two
+        names, so there the first line, which holds it, is left out.
+        """
+        named = os.name == "nt" and any(v.startswith("/") for v in more.values())
+        return says.split("\n")[1:] if named else says
+
+    def of_bash(self, want, more):
+        """What bash finds without Python, if both together say `want`."""
+        if want in OWN or want != "session" and any(n.startswith("AGENTWARE_") for n in more):
+            return want
+        return ""
 
 
 class FileTest(TwinTestCase):
@@ -345,7 +261,8 @@ class FileTest(TwinTestCase):
                 f.write(re.sub(rb"(?m)^ID=.*$", b"ID=" + strange_name.encode(), self.data))
             os.chmod(odd[number], 0o600)
         for path, want in (
-                *((path, "lost start") for path in odd), (planted, "lost start"), (other, "lost start"), (strange, "lost start"),
+                *((path, "lost start") for path in odd), (planted, "lost start"),
+                (other, "lost start"), (strange, "lost start"),
                 (self.path + "x", "lost start"), (self.path[:-4], "lost start"),
                 (self.path[:-4] + ".claude.json", "lost start"), (starts, "lost start"),
                 (name, "lost start"), ("/" + name, "lost start"), ("/", "lost start"),

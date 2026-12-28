@@ -2505,6 +2505,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/integration/_twin_support.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/integration/_wall_accounts.py"
     },
     {
