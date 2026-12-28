@@ -250,6 +250,7 @@ class MemforTest(StartTestCase):
     def setUp(self):
         super().setUp()
         self.shop = self.folder("code", "shop")
+        self.folder("code", "shop", ".git")
         self.programs["codex"] = os.path.realpath(sys.executable)
         self.got = self.write(os.path.join(self.tmp, "got.py"), GOT)
         bin_ = self.folder("bin")
@@ -279,7 +280,10 @@ class MemforTest(StartTestCase):
         words = ["--", self.got, "a b", 'c"d', "\u00fc", "--team", "--", ""]
         got, said = self.memfor("--team", "ops", *words, **outer)
         self.assertEqual(said, "memfor: shop, Codex, team ops (you typed it).\n")
-        self.assertEqual(got["words"], words[2:])
+        # Before the bare `--` stand the options of Codex, behind the words of the person.
+        end = got["words"].index("--")
+        self.assertEqual(got["words"][:4] + got["words"][end:], words[2:])
+        self.assertIn(got["env"][startrecord.VARIABLE], " ".join(got["words"][4:end]))
         self.assertTrue(os.path.samefile(got["folder"], REPO_ROOT))
         record = startrecord.read(got["env"][startrecord.VARIABLE])
         self.assertEqual((record["TEAM"], record["PROJECT"]), ("ops", self.shop))
@@ -299,7 +303,7 @@ class MemforTest(StartTestCase):
         if os.name != "nt":
             self.assertEqual(record["PID"], str(got["pid"]), "memfor became the harness")
 
-    def test_claude_code_gets_the_persona_and_ordinary_signals(self):
+    def test_claude_code_gets_its_options_and_ordinary_signals(self):
         """Python ignores SIGPIPE, and a program inherits that: `yes | head` would never
         end in the shells of a chat. Only another program than Python can see it."""
         if os.name == "nt":  # no such signal, and a script is no program there
@@ -310,12 +314,12 @@ class MemforTest(StartTestCase):
                                             "kill -PIPE $$\nexit 3\n")
         os.chmod(self.programs["claude"], 0o755)
         got, said = self.memfor("--role", "plan", "--", "hi", code=-signal.SIGPIPE)
-        self.assertEqual((got, said), ("--agent agentware-planner hi",
-                                       "memfor: shop, Claude Code.\n"))
+        self.assertRegex(got, r"^--settings \S+\.claude\.json --agent agentware-planner hi$")
+        self.assertEqual(said, "memfor: shop, Claude Code.\n")
 
     def test_the_folder_of_a_team_and_a_folder_of_its_name(self):
         self.build("memories", "work", harness="codex")
-        folder = self.folder("code", "shop", "ui")
+        folder = self.folder("code", "shop", "ui")      # in the git folder of the shop
         got, said = self.memfor("./ui", "--", self.got)
         self.assertEqual(said, "memfor: ui, Codex, team personal (your default).\n")
         self.assertEqual(got["env"]["AGENTWARE_INVOKED_FROM"], folder)

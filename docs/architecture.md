@@ -90,7 +90,7 @@ _243 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 |--------|-------------|--------|
 | `agentware_lib.core.capture` | `tests/unit/core/test_capture.py` | 10 |
 | `agentware_lib.core.cmdline` | `tests/unit/core/test_cmdline.py` | 2 |
-| `agentware_lib.core.config.configkeys` | `tests/unit/core/test_configkeys.py` | 3 |
+| `agentware_lib.core.config.configkeys` | `tests/unit/core/test_configkeys.py` | 2 |
 | `agentware_lib.core.config.configresolve` | `tests/unit/core/test_configresolve.py` | 0 |
 | `agentware_lib.core.config.configvalidate` | `tests/unit/core/test_configvalidate.py` | 1 |
 | `agentware_lib.core.config.configwrite` | `tests/unit/core/test_configwrite.py` | 0 |
@@ -116,10 +116,10 @@ _243 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.pkgtrust` | `tests/unit/core/test_pkgtrust.py` | 6 |
 | `agentware_lib.core.projectcontext` | `tests/unit/core/test_projectcontext.py` | 7 |
 | `agentware_lib.core.routing` | `tests/unit/core/test_routing.py` | 25 |
-| `agentware_lib.core.say` | `tests/unit/core/test_say.py` | 11 |
+| `agentware_lib.core.say` | `tests/unit/core/test_say.py` | 10 |
 | `agentware_lib.core.saystart` | `tests/unit/core/test_saystart.py` | 8 |
 | `agentware_lib.core.startrecord` | `tests/unit/core/test_startrecord.py` | 8 |
-| `agentware_lib.core.teamid` | `tests/unit/core/test_teamid.py` | 6 |
+| `agentware_lib.core.teamid` | `tests/unit/core/test_teamid.py` | 7 |
 | `agentware_lib.core.wholefile` | `tests/unit/core/test_wholefile.py` | 26 |
 
 #### `knowledge/` — 17 modules
@@ -200,7 +200,7 @@ _243 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.ops.gitguards` | `tests/unit/ops/test_gitguards.py` | 1 |
 | `agentware_lib.ops.gitlogin` | `tests/unit/ops/test_gitlogin.py` | 0 |
 | `agentware_lib.ops.gitobjects` | `tests/unit/ops/test_gitobjects.py` | 8 |
-| `agentware_lib.ops.harnessopts` | `tests/unit/ops/test_harnessopts.py` | 0 |
+| `agentware_lib.ops.harnessopts` | `tests/unit/ops/test_harnessopts.py` | 1 |
 | `agentware_lib.ops.kbgit` | `tests/unit/ops/test_kbgit.py` | 12 |
 | `agentware_lib.ops.kbpull` | `tests/unit/ops/test_kbpull.py` | 1 |
 | `agentware_lib.ops.kbstage` | `tests/unit/ops/test_kbstage.py` | 2 |
@@ -341,7 +341,7 @@ _243 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.features.skillcandidate` | `tests/unit/features/test_skillcandidate.py` | 1 |
 | `agentware_lib.features.skilllock` | `tests/unit/features/test_skilllock.py` | 4 |
 | `agentware_lib.features.skillmanifest` | `tests/unit/features/test_skillmanifest.py` | 1 |
-| `agentware_lib.features.skillowner` | `tests/unit/features/test_skillowner.py` | 2 |
+| `agentware_lib.features.skillowner` | `tests/unit/features/test_skillowner.py` | 3 |
 | `agentware_lib.features.skillpropose` | `tests/unit/features/test_skillpropose.py` | 2 |
 | `agentware_lib.features.skills` | `tests/unit/features/test_skills.py` | 5 |
 | `agentware_lib.features.skillsync` | `tests/unit/features/test_skillsync.py` | 3 |

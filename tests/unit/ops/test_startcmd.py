@@ -24,6 +24,7 @@ from unittest import mock
 
 import agentware_lib.core.mayuse as mayuse  # noqa: E402
 import agentware_lib.core.saystart as saystart  # noqa: E402
+import agentware_lib.ops.harnessopts as harnessopts  # noqa: E402
 import agentware_lib.ops.startcmd as startcmd  # noqa: E402
 
 #: Every command that is reserved, as if it were there: it says what it was given.
@@ -56,7 +57,8 @@ class LineTestCase(WorldTestCase):
         return 3
 
     def run_line(self, *words, options=None, env=None):
-        """(exit code, what was printed). What would be opened is in `self.opened`."""
+        """(exit code, what was printed). What would be opened is in `self.opened`.
+        `options`: instead of the real ones of the harness."""
         self.opened = None
 
         def open_(line, variables):
@@ -66,8 +68,9 @@ class LineTestCase(WorldTestCase):
         said = io.StringIO()
         with contextlib.redirect_stderr(said), contextlib.redirect_stdout(said), \
                 mock.patch.object(startcmd, "_open", open_), \
+                mock.patch.object(harnessopts, "options", options or harnessopts.options), \
                 mock.patch.dict(os.environ, env or {}):
-            code = startcmd.main(list(words), {"status": STATUS}, options)
+            code = startcmd.main(list(words), {"status": STATUS})
         text = said.getvalue()
         for name in say.PROGRAMS:
             text = text.replace(say.program(name), name)
@@ -254,6 +257,7 @@ class StartTest(LineTestCase):
 
     def test_the_record(self):
         self.build("memories", "work")
+        self.folder("code", "shop", ".git")
         said = self.opens("./shop", "--team", "work/ops", "--harness", "codex")
         self.assertEqual(said, "memfor: shop, Codex, team ops (you typed it).\n")
         record = self.record()
@@ -263,7 +267,7 @@ class StartTest(LineTestCase):
                 "WHY": "typed", "PARENT": "", "PID": str(os.getpid()),
                 "MEMORY": os.path.join(self.tmp, "work", "teams", "ops")}
         self.assertEqual({name: record[name] for name in want}, want)
-        self.assertEqual(self.opened[0], [self.programs["codex"]])
+        self.assertEqual(self.opened[0][0], self.programs["codex"])
 
     def test_why_this_team(self):
         self.build("memories")
@@ -320,14 +324,14 @@ class StartTest(LineTestCase):
         def options(record, project, role, words):
             asked.append((record["ID"], project, role, words))
             self.write(record.beside(".claude.json"), "{}")
-            return startcmd.Options(["--a", "b c"] + list(words), {
+            return harnessopts.Options(["--a", "b c"] + list(words), {
                 "NEW": "1", "TAKEN": None, "AGENTWARE_CLI": "x"},
                 (record.beside(".claude.json"),), ("memfor: one more line.",))
 
         said = self.opens("--role", "plan", "./shop", "--", "hi", "--", "-x",
                           options=options, env={"TAKEN": "1"})
         self.assertEqual(asked, [(self.record()["ID"], self.shop, "plan",
-                                  ("hi", "--", "-x"))])
+                                  ["hi", "--", "-x"])])
         line, env = self.opened
         self.assertEqual(line, [self.programs["claude"], "--a", "b c", "hi", "--", "-x"])
         self.assertEqual((env["NEW"], env["AGENTWARE_CLI"]), ("1", "claude"),
@@ -335,14 +339,31 @@ class StartTest(LineTestCase):
         self.assertNotIn("TAKEN", env)
         self.assertEqual(said, "memfor: shop, Claude Code.\nmemfor: one more line.\n")
 
-    def test_the_persona_until_then(self):
-        got = startcmd.persona_only({"HARNESS": "claude"}, "", "plan", ("hi",))
-        self.assertEqual(got, (["--agent", "agentware-planner", "hi"], {}, (), ()))
-        got = startcmd.persona_only({"HARNESS": "codex"}, "", "work", ("hi",))
-        self.assertEqual(got.argv, ["hi"])
+    def test_the_real_options_of_both(self):
+        """The start and the module of the options fit together, for each harness."""
+        self.build("memories", "work")
+        self.opens("--team", "ops", "--role", "plan", "./shop", "--", "hi")
+        line = self.opened[0]
+        path = self.record().beside(".claude.json")
+        self.assertEqual(line[1:], ["--settings", path, "--agent", "agentware-planner", "hi"])
+        self.assertTrue(os.path.isfile(path))
+        said = self.opens("--team", "ops", "--harness", "codex", "./shop", "--", "exec", "hi")
+        line = self.opened[0]
+        self.assertEqual(line[1:3], ["exec", "hi"])
+        self.assertIn(self.record()["MEMORY"], " ".join(line))
+        self.assertIn('default_permissions="memfor"', line)
+        self.assertIn(saystart.told("no git"), said)
         for role in startcmd.ROLES.values():
             self.assertTrue(os.path.isfile(
                 os.path.join(REPO_ROOT, ".claude", "agents", role + ".md")))
+
+    def test_a_word_that_opens_the_lock_is_refused(self):
+        self.build("memories", "work")
+        self.opens()
+        self.refused("--", "--settings", "x.json", want="--settings does not go to Claude Code")
+        said = self.refused("--harness", "codex", "--", "resume", "--last",
+                            want="to which team the chat of \"resume --last\" belongs")
+        self.assertIn("Go on with a chat by its number:  memfor -- resume NUMBER\n", said)
 
     def test_what_fails_after_the_record_takes_it_back(self):
         self.build("memories")

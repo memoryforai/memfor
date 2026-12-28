@@ -8,6 +8,7 @@ import unittest
 from unittest import mock
 
 import agentware_lib.core.startrecord as startrecord
+import agentware_lib.features.skillowner as skillowner
 import agentware_lib.ops.closedplaces as closedplaces
 
 
@@ -133,16 +134,20 @@ class RestTest(StartTestCase):
 class SkillTest(StartTestCase):
 
     def test_whose_skill_it_is(self):
-        self.write(self.ops + "/skills/ours/SKILL.md", "x")
         self.write(self.ops + "/skills/lent/SKILL.md", "x")
-        self.skill("ours")
+        self.write(self.ops + "/skills/older/SKILL.md", "another text than the approved one")
+        ours, older = self.skill("ours", ours=True), self.skill("older")
         self.skill("theirs")
         self.skill("mine", team_id="id-ops")
         lent = self.skill("lent", self.folder("cache"), team_id="id-ui")
         self.skill("asked", status="quarantined")
         found = closedplaces.foreign_skills(self.record())
-        self.assertEqual(found, {"lent": lent, "theirs": os.path.join(
-            self.home, ".claude", "skills", "theirs")})
+        self.assertEqual(found, {"lent": lent, "older": older, "theirs": os.path.join(
+            self.home, ".claude", "skills", "theirs")}, "nothing is taken on a guess")
+        self.assertEqual(closedplaces.own_skills(self.record())["ours"], ours)
+        # The sync of the team says the same of each of them: it is one rule.
+        lock = skillowner.load(self.ops)
+        self.assertEqual(sorted(lock.others), sorted([*found, "asked"]))
 
     def test_no_lock_file_and_a_broken_one(self):
         record = self.record()

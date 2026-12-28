@@ -173,7 +173,7 @@ class TwoTeams(SkillsCase):
         done = typed("ops")
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn("quarantined=1", done.stdout)
-        self.assertIn("review: REFUSED", done.stderr)
+        self.assertIn('memfor: the skill "review" was not taken over', done.stderr)
         self.assertEqual(typed("ops", "--approve", "review").returncode, 1)
         self.assertEqual(self.rows(), {"review": (UI, "installed"),
                                        "deploy": (OPS, "quarantined")})

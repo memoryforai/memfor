@@ -153,7 +153,7 @@ def _permission(record, project, role, words, own, closed):
         return (["--add-dir", project] if project else []), words, []
     writes, says = role == "work" and _has_git(project), []
     if role == "work" and project and not writes and not _said_before(record):
-        says = [saystart.NO_GIT]
+        says = [saystart.told("no git")]
     return _set("default_permissions", "memfor") + _set("permissions.memfor", _profile(
         record, project, writes, closed)), words, says
 
@@ -306,7 +306,7 @@ def _chat_is_ours(record, words):
     command, number = (said + ["", ""])[:2]
     if command in _ANY_CHAT or command == "resume" and (last or not number):
         raise startrecord.Refused("chat of nobody", word=" ".join(filter(None, (
-            command, "--last" if last else ""))), way="memfor -- resume NUMBER")
+            command, "--last" if last else ""))), way=[("memfor", "--", "resume", "NUMBER")])
     if command == "resume":
         known = startrecord.chat(number)
         if not known or known["TEAM_ID"] != record["TEAM_ID"]:

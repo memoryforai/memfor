@@ -1,13 +1,13 @@
 """agentware_lib.ops.closedplaces — what a session may not read (layer: ops).
 
-Owns: closed(), the paths of every other memory on this computer, and all_but(), the rest; foreign_skills() and
-own_skills(), whose the approved skills in the harness's folder are; chat_texts(), where Claude Code
-and Codex keep what was said.
-Does NOT own: the words of a harness for "closed" (ops.harnessopts, ops.codexopts); is
+Owns: closed(), the paths of every other memory on this computer, and all_but(), the
+rest; foreign_skills() and own_skills(), the approved skills in the folder of the harness;
+chat_texts(), where Claude Code and Codex keep what was said.
+Does NOT own: whose a skill is (features.skillowner); the words of a harness for "closed" (ops.harnessopts, ops.codexopts); is
 there another memory at all (core.mayuse.others); which repositories and teams there are
 (core.config.mysettings).
-Layer deps: ops -> core (config.configkeys, config.mysettings, orgkeys, paths,
-startrecord).
+Layer deps: ops -> core (config.mysettings, orgkeys, paths,
+startrecord, teamid), and inside one function features.skillowner.
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 Every path is a real one, without a link in it: Codex cannot close a link. A folder that
@@ -18,17 +18,16 @@ by item. Codex 0.180.0 opens nothing for reading below a folder that is closed, 
 The price: what a later pull brings is not in the list before the next start.
 """
 
-import json
 import os
 import re
 import string
 import tempfile
 
-import agentware_lib.core.config.configkeys as configkeys
 import agentware_lib.core.config.mysettings as mysettings
 import agentware_lib.core.orgkeys as orgkeys
 import agentware_lib.core.paths as paths
 import agentware_lib.core.startrecord as startrecord
+import agentware_lib.core.teamid as teamid
 
 
 def closed(record, settings, here=()):
@@ -171,26 +170,20 @@ def own_skills(record):
 
 def _skills(record, ours):
     """`skill sync` copies them into one folder for all chats and notes it in its lock file.
-    A row with a `team_id` says whose skill it is. An older row does not: then it counts
-    as ours only if our memory holds a skill of this name.
+    Whose an entry is says one rule, that of the sync, also for an entry of before.
     """
-    lock = os.environ.get("AGENTWARE_SKILLS_LOCK_PATH") or os.path.join(
-        os.path.dirname(configkeys.HOME_CONFIG), "skills.lock.json")
+    # Upward, so not at the top: a second rule here would open what the sync keeps apart.
+    import agentware_lib.features.skillowner as skillowner
     try:
-        with open(os.path.expanduser(lock), encoding="utf-8") as f:
-            data = json.load(f)
-        rows = data["skills"].items()
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
-        return {}
+        lock = skillowner.load(record["MEMORY"])
+    except OSError as exc:
+        raise startrecord.Refused("file unreadable", path=os.path.join(
+            record["MEMORY"], teamid.FILE), reason=exc.strerror or str(exc)) from None
     out = {}
-    for name, row in rows:
-        if not isinstance(row, dict) or row.get("status") != "installed":
-            continue
-        mine = row["team_id"] == record["TEAM_ID"] if row.get("team_id") else os.path.isdir(
-            os.path.join(record["MEMORY"], "skills", name))
-        if mine == ours:
-            folder = row.get("harness_dir") or data.get("harness_dir") or os.path.join(
-                "~", ".claude", "skills")
+    for name, row in (lock["skills"] if ours else lock.others).items():
+        if row.get("status") == "installed":
+            folder = (row.get("harness_dir") or lock.places.get(row.get(skillowner.FIELD))
+                      or lock.place or os.path.join("~", ".claude", "skills"))
             out[name] = os.path.realpath(os.path.join(os.path.expanduser(folder), name))
     return out
 

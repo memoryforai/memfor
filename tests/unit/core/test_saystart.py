@@ -40,16 +40,16 @@ PARTS = {
     "value": "ops", "harnesses": ["claude", "codex"], "chat": "0a1b", "field": "PROJECT",
     "program": "claude", "engine": "/home/ana/aw", "who": "ana", "computer": "macbook",
     "since": "09:12", "why": "moving", "option": "--team",
-    "way": "memfor -- resume NUMBER",
 }
 #: Rows whose line is its part.
 PARTS.update((part, [("memfor", "--", "it's %PATH%")]) for part in (
     "as_folder", "as_team", "as_harness", "meant", "passed_on", "open", "message", "does",
-    "install"))
+    "install", "way"))
 #: Refusals that say themselves what did not happen, not at their end.
 SAYS_IT_ITSELF = {"no hook": "Nothing was started. Open it with memfor, not with claude.",
                   "no hook, run": "No task was started.",
-                  "memory locked": "Nothing was started. A person can end it"}
+                  "memory locked": "Nothing was started. A person can end it",
+                  "skill taken": "was not taken over", "skill unclear": "was not taken over"}
 #: What was typed, with a name, a text of several lines and a word of the harness.
 TYPED = ("agentware", "recall", "--team=persnal", "it's\n%PATH% \u00fc", "--", "--team", "x")
 
@@ -221,6 +221,7 @@ class RefusedTest(unittest.TestCase):
                 self.assertEqual(text.split("\n")[-1].strip(), "Nothing was %s." % end, name)
         for name, text in every_sentence(command="ask").items():
             self.assertIn("No task was started." if name == "no hook, run"
+                          else "was not taken over" if name.startswith("skill ")
                           else "The model was not asked.", text, name)
 
     def test_every_sentence_is_complete(self):
@@ -360,6 +361,12 @@ class StartLineTest(unittest.TestCase):
 
 
 class NameTest(unittest.TestCase):
+
+    def test_what_is_told(self):
+        """No refusal: nothing did not happen."""
+        self.assertEqual(saystart.told("no git"),
+                         "memfor: Codex cannot change files here because this folder has no "
+                         "git.\n      To allow it:  git init")
 
     def test_a_new_name(self):
         for word in ("ops", "a", "ui-2", "a" * 40):

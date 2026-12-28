@@ -313,7 +313,7 @@ class CodexTest(HarnessTestCase):
         bare = self.folder("bare")
         said, = self.said_by("echo x > %s/a" % bare, project=bare)
         self.assertIn("Read-only file system", said)
-        self.assertEqual(self.started.says, [saystart.NO_GIT])
+        self.assertEqual(self.started.says, [saystart.told("no git")])
 
     def test_what_the_chat_gets(self):
         """The hand-over in every command, the texts of the person in front of ours,

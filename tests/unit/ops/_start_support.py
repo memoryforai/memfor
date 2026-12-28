@@ -5,9 +5,11 @@ from tests.unit.core._record_support import ComputerTestCase
 
 import json
 import os
+import shutil
 
 import agentware_lib.core.paths as paths
 import agentware_lib.core.startrecord as startrecord
+import agentware_lib.features.skilllock as skilllock
 
 
 class StartTestCase(ComputerTestCase):
@@ -40,8 +42,9 @@ class StartTestCase(ComputerTestCase):
     def private(self, number):
         return os.path.join(paths.memfor_home(), "private", number)
 
-    def skill(self, name, folder=None, **row):
-        """An approved skill as `skill sync` notes it."""
+    def skill(self, name, folder=None, ours=False, **row):
+        """An approved skill as `skill sync` notes it. `ours`: my memory holds it, and an
+        entry from before there were ids says so only by its text."""
         lock = os.path.join(self.home, "skills.lock.json")
         os.environ["AGENTWARE_SKILLS_LOCK_PATH"] = lock
         try:
@@ -52,6 +55,9 @@ class StartTestCase(ComputerTestCase):
         folder = folder or os.path.join(self.home, ".claude", "skills")
         self.write(os.path.join(folder, name, "SKILL.md"),
                    "---\nname: %s\ndescription: marker of skill %s\n---\nText.\n" % (name, name))
+        if ours:
+            shutil.copytree(os.path.join(folder, name), os.path.join(self.ops, "skills", name))
+            row["tree_sha256"] = skilllock._skill_tree_sha256(os.path.join(folder, name))
         data["skills"][name] = dict({"status": "installed", "harness_dir": folder}, **row)
         self.write(lock, json.dumps(data))
         return os.path.join(folder, name)

@@ -94,7 +94,7 @@ def _claude(record, project, role, words, settings):
                                       reason=_CLAUDE_NEVER[name])
         if name == "--fork-session" and settings is not None:
             raise startrecord.Refused("chat of nobody", word=name,
-                                      way="memfor -- --resume NUMBER")
+                                      way=[("memfor", "--", "--resume", "NUMBER")])
     path = record.beside(".claude.json")
     wholefile.write_whole(path, json.dumps(
         _claude_settings(record, project, settings), indent=1) + "\n", 0o600)

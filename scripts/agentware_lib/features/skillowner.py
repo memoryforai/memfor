@@ -6,7 +6,7 @@ team holds (free, refusal, refuse, say_refused).
 Does NOT own: the file and its entries -> features.skilllock; vetting, installing and
 removing -> features.skillsync; what a chat of another team sees of a skill -> the
 options of a start.
-Layer deps: features -> features (skilllock), core (config.mysettings, mayuse, say,
+Layer deps: features -> features (skilllock), core (config.mysettings, mayuse,
 saystart, teamid).
 Fan-in: 2 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
@@ -29,7 +29,6 @@ import sys
 
 import agentware_lib.core.config.mysettings as mysettings
 import agentware_lib.core.mayuse as mayuse
-import agentware_lib.core.say as say
 import agentware_lib.core.saystart as saystart
 import agentware_lib.core.teamid as teamid
 import agentware_lib.features.skilllock as skilllock
@@ -39,12 +38,6 @@ FIELD = "team_id"
 #: The folder of the last approval: one for the file, as before there were ids, and
 #: one for each team, so that no team installs into the folder that another has typed.
 PLACE, PLACES = "harness_dir", "harness_dirs"
-
-_TAKEN = ("a skill of another team on this computer has this name. Until memfor can keep "
-          "two apart, a name belongs to one team: give this skill another name")
-_UNCLEAR = ("a skill of this name was approved before skills belonged to a team, and its "
-            "text is not the one in this memory. If it is yours, type:  %s  and approve "
-            "it again")
 
 
 class OneTeam(dict):
@@ -66,7 +59,8 @@ def load(memory):
     lock = OneTeam(skilllock.load_skill_lock())
     lock.memory, lock.team = memory, teamid.read(memory) if memory else None
     lock.place, lock.places = lock.get(PLACE), dict(lock.get(PLACES) or {})
-    every, lock["skills"], lock.others = lock["skills"], {}, {}
+    every = {n: e for n, e in lock["skills"].items() if isinstance(e, dict)}
+    lock["skills"], lock.others = {}, {}
     old = [name for name, entry in every.items() if not entry.get(FIELD)]
     several = bool(lock.team and old) and (
         any(entry.get(FIELD) not in (None, lock.team) for entry in every.values())
@@ -154,12 +148,11 @@ def free(lock, skills):
 
 
 def refusal(lock, name):
-    """Why this team cannot have a skill of this name, or None if it can."""
+    """The sentence why this team cannot have a skill of this name, or None if it can."""
     if name not in lock.others:
         return None
-    if lock.others[name].get(FIELD):
-        return _TAKEN
-    return _UNCLEAR % say.suggest(("agentware", "skill", "sync", "--uninstall", name))
+    return saystart.refused("skill taken" if lock.others[name].get(FIELD) else
+                            "skill unclear", saystart.SAVE, word=name)
 
 
 def refuse(lock, name, claim=False):
@@ -172,7 +165,7 @@ def refuse(lock, name, claim=False):
         lock["skills"][name] = lock.others.pop(name)
     why = refusal(lock, name)
     if why:
-        sys.stderr.write("skill sync: %s: REFUSED — %s\n" % (name, why))
+        sys.stderr.write(why + "\n")
     return bool(why)
 
 

@@ -54,6 +54,8 @@ _LINES = {
     "start_team": ("memfor", "--team", "{team}"),
     "history": ("git", "-C", "{path}", "log", "--", "teams/{team}"),
     "unlock": ("agentware", "memory", "unlock"),
+    "free_skill": ("agentware", "skill", "sync", "--uninstall", "{word}"),
+    "git_init": ("git", "init"),
     "tmux": ("tmux", "set-environment", "-gu", "MEMFOR_START"),
 }
 
@@ -208,8 +210,17 @@ _REFUSED = {
                      (), ""),
     # --- words for the harness that a start does not pass on
     "word not passed on": ("{word} does not go to {harness}: {reason}.", (), ""),
-    "chat of nobody": ("memfor cannot see to which {kind} the chat of \"{word}\" belongs."
-                       "\nGo on with a chat by its number:  {way}", (), ""),
+    "chat of nobody": ("memfor cannot see to which {kind} the chat of \"{word}\" belongs.",
+                       (("Go on with a chat by its number:", _WORDS, "way"),), ""),
+    # --- the skills of a team
+    "skill taken": (
+        'the skill "{word}" was not taken over: a skill of {another} on this computer has '
+        "this name. Until memfor can keep two apart, a name belongs to one {kind}: give "
+        "this skill another name.", (), None),
+    "skill unclear": (
+        'the skill "{word}" was not taken over: one of this name is approved here from '
+        "before skills belonged to a team, and its text is not the one in this memory. If it is "
+        "yours, type:  {free_skill}  and approve it again.", (), None),
     "no member": ("you are no longer a member of {team}. Ask who has changed the member "
                   "list.", (), ""),
     "memory locked": ("{team} is locked by {who} ({computer}) since {since}: \"{why}\".\n"
@@ -340,17 +351,7 @@ def refused(situation, command, line=("memfor",), alone=False, **parts):
     parts.update(by=" (%s)" % parts["by"] if parts.get("by") else "",
                  nothing=_ENDS[command], kind=kind, another="another " + kind)
 
-    def fill(match):
-        name = match.group(1)
-        if name == "again":
-            name = "start_team" if parts.get("team") and not alone else "start"
-        if name in _LINES:
-            return _line(name, line, parts)
-        if name == "folders":
-            return "\n".join("  " + say.shown(f) for f in parts[name])
-        return say.shown(parts[name])
-
-    said = _PART_RE.sub(fill, text)
+    said = _filled(text, line, parts, alone)
     found = _rows(rows, line, parts)
     if situation in _ONE_LINE:
         said += "".join(" %s  %s" % (label, "  or  ".join(lines))
@@ -363,6 +364,25 @@ def refused(situation, command, line=("memfor",), alone=False, **parts):
                         for i, one in enumerate(lines))
     if below is not None:
         said += "".join("\n" + more for more in (below, _ENDS[command]) if more)
+    return _printed(said)
+
+
+def _filled(text, line, parts, alone=False):
+    """The sentence with its parts and lines."""
+    def fill(match):
+        name = match.group(1)
+        if name == "again":
+            name = "start_team" if parts.get("team") and not alone else "start"
+        if name in _LINES:
+            return _line(name, line, parts)
+        if name == "folders":
+            return "\n".join("  " + say.shown(f) for f in parts[name])
+        return say.shown(parts[name])
+
+    return _PART_RE.sub(fill, text)
+
+
+def _printed(said):
     return "memfor: " + said.replace("\n", "\n      ")
 
 
@@ -383,9 +403,17 @@ def start_line(project, harness, team=None, why=None, **parts):
     return said + "."
 
 
-#: Said once for each project, because Codex may change nothing in such a folder.
-NO_GIT = ("memfor: Codex cannot change files here because this folder has no git.\n"
-          "      To allow it:  git init")
+#: What is no refusal: said below the start line, or by a status.
+_TOLD = {
+    # Once for each project, because Codex may change nothing in such a folder.
+    "no git": "Codex cannot change files here because this folder has no git.\n"
+              "To allow it:  {git_init}",
+}
+
+
+def told(situation, **parts):
+    """One sentence of _TOLD, ready to be printed."""
+    return _printed(_filled(_TOLD[situation], ("memfor",), parts))
 
 
 def notes_line(team=None):
@@ -410,7 +438,7 @@ _EXPORTS = [
     "SAVE",
     "ASK",
     "REASONS",
-    "NO_GIT",
+    "told",
     "retyped",
     "asked_for",
     "locked_to",

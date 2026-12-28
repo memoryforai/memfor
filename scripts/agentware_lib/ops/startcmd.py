@@ -6,10 +6,10 @@ harness gets of the calling shell, and the one named list of what it does not ge
 open_child(), the only place that starts a harness on Windows.
 Does NOT own: which team, harness and memory are meant (agentware_lib.core.config.
 whichteam); the record (core.startrecord); may this person open it (core.mayuse); the
-options of each harness (they come with a module of their own, see Options); the
+options of each harness (ops.harnessopts); the
 sentences (core.saystart); the other commands of `memfor`, whose modules
 `scripts/memfor` names.
-Layer deps: ops -> core, ops (gitenv).
+Layer deps: ops -> core, ops (gitenv, harnessopts).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 A start decides everything before it writes anything: a refusal leaves no file behind.
@@ -17,7 +17,6 @@ Then the program becomes the harness (on macOS and Linux) or waits for it (on Wi
 so that the number of its process, which stands in the record, stays the right one.
 """
 
-import collections
 import difflib
 import importlib
 import os
@@ -33,17 +32,12 @@ import agentware_lib.core.paths as paths
 import agentware_lib.core.saystart as saystart
 import agentware_lib.core.startrecord as startrecord
 import agentware_lib.ops.gitenv as gitenv
+import agentware_lib.ops.harnessopts as harnessopts
 
 Refused = startrecord.Refused
 
-#: What a harness is opened with. `argv`: its arguments, without the program.
-#: `environ`: {name: text, or None to take it out}. `files`: what was written for it;
-#: it lies beside the record and goes with it. `says`: lines for below the start line.
-Options = collections.namedtuple("Options", "argv environ files says")
-Options.__new__.__defaults__ = ({}, (), ())
-
 OPTIONS = ("--team", "--repo", "--harness", "--role")
-ROLES = {"work": "agentware-execution", "plan": "agentware-planner"}
+ROLES = harnessopts.PERSONAS
 #: Words that are settings, no commands (D 3.2, 3).
 _SETTINGS = ("team", "repo", "harness", "project")
 
@@ -89,12 +83,10 @@ MEMFOR_TEAM, MEMFOR_REPO and MEMFOR_HARNESS mean the same as the options.
 """
 
 
-def main(argv=None, commands=None, options=None):
+def main(argv=None, commands=None):
     """Run one line of `memfor` and return its exit code.
 
-    `commands`: {word: the module whose main(argv) does it}. `options`: the function
-    that makes the Options of a harness, options(record, project, role, words). It may
-    refuse: the record is then taken back.
+    `commands`: {word: the module whose main(argv) does it}.
     """
     argv = list(sys.argv[1:] if argv is None else argv)
     line = _Line(argv, commands or {})
@@ -105,19 +97,12 @@ def main(argv=None, commands=None, options=None):
             return 0
         if line.command:
             return importlib.import_module(line.commands[line.command]).main(line.others)
-        return _start(line, options or persona_only)
+        return _start(line)
     except Refused as refused:
         refused.doing = saystart.START
         refused.parts.setdefault("line", line.typed)
         sys.stderr.write("%s\n" % refused)
         return refused.code
-
-
-def persona_only(record, project, role, words):
-    """The options until each harness has its own: the persona as today, then the words
-    of the person."""
-    persona = ["--agent", ROLES[role]] if record["HARNESS"] == "claude" else []
-    return Options(persona + list(words))
 
 
 # --- the words -----------------------------------------------------------------------
@@ -276,8 +261,9 @@ def _near(word, words, least=0.6):
 
 
 # --- the start -----------------------------------------------------------------------
-def _start(line, options):
-    """From the decision to the exit code of the harness."""
+def _start(line):
+    """From the decision to the exit code of the harness. The options may refuse, too:
+    the record is then taken back, and what was written beside it."""
     role = line.chosen.get("--role", "work")
     typed = whichteam.Typed(*[line.chosen.get(o) for o in ("--team", "--repo", "--harness")])
     project = project_of(line.folder)
@@ -297,7 +283,7 @@ def _start(line, options):
         raise Refused("no record", reason=exc.strerror or str(exc)) from None
     opened = False
     try:
-        wanted = options(record, project, role, tuple(line.words))
+        wanted = harnessopts.options(record, project, role, line.words)
         env = environment(record, project, wanted.environ)
         _say(choice, record, wanted.says)
         code = _open([choice.program] + list(wanted.argv), env)
@@ -429,12 +415,9 @@ def open_child(words, folder, env):
 
 
 _EXPORTS = [
-    "Options",
     "OPTIONS",
-    "ROLES",
     "HELP",
     "main",
-    "persona_only",
     "project_of",
     "environment",
     "open_child",

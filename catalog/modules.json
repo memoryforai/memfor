@@ -2755,6 +2755,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/integration/test_start_real.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/integration/test_strangler_routing.py"
     },
     {
@@ -5003,8 +5008,7 @@
       ],
       "depended_on_by": [
         "agentware_lib.core.config.configresolve",
-        "agentware_lib.core.config.configvalidate",
-        "agentware_lib.ops.closedplaces"
+        "agentware_lib.core.config.configvalidate"
       ],
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [
@@ -6162,7 +6166,6 @@
         "agentware_lib.core.mayuse",
         "agentware_lib.core.saystart",
         "agentware_lib.core.startrecord",
-        "agentware_lib.features.skillowner",
         "agentware_lib.ops.asideword",
         "agentware_lib.ops.gitenv",
         "agentware_lib.ops.kbgit",
@@ -6186,16 +6189,17 @@
       "anchor_symbols": [
         "ASK",
         "HARNESSES",
-        "NO_GIT",
         "READ",
         "REASONS",
         "RESERVED",
         "RUN",
         "SAVE",
         "START",
+        "_filled",
         "_line",
         "_ours",
         "_own",
+        "_printed",
         "_rows",
         "_suggest",
         "_values",
@@ -6205,7 +6209,8 @@
         "notes_line",
         "refused",
         "retyped",
-        "start_line"
+        "start_line",
+        "told"
       ],
       "depended_on_by": [
         "agentware_lib.core.cmdline",
@@ -6310,6 +6315,7 @@
         "agentware_lib.core.config.mysettings",
         "agentware_lib.core.mayuse",
         "agentware_lib.features.skillowner",
+        "agentware_lib.ops.closedplaces",
         "agentware_lib.ops.fetchedlook",
         "agentware_lib.ops.savelist",
         "agentware_lib.ops.shelf"
@@ -8482,13 +8488,13 @@
       ],
       "depended_on_by": [
         "agentware_lib.features.skillsync",
+        "agentware_lib.ops.closedplaces",
         "agentware_lib.ops.kbpull"
       ],
       "dependency_direction": "features -> core, knowledge, ops, retrieval",
       "depends_on": [
         "agentware_lib.core.config.mysettings",
         "agentware_lib.core.mayuse",
-        "agentware_lib.core.say",
         "agentware_lib.core.saystart",
         "agentware_lib.core.teamid",
         "agentware_lib.features.skilllock"
@@ -9720,16 +9726,17 @@
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
-        "agentware_lib.core.config.configkeys",
         "agentware_lib.core.config.mysettings",
         "agentware_lib.core.orgkeys",
         "agentware_lib.core.paths",
-        "agentware_lib.core.startrecord"
+        "agentware_lib.core.startrecord",
+        "agentware_lib.core.teamid",
+        "agentware_lib.features.skillowner"
       ],
       "layer": "ops",
       "name": "agentware_lib.ops.closedplaces",
-      "not_owns": "the words of a harness for \"closed\" (ops.harnessopts, ops.codexopts); is there another memory at all (core.mayuse.others); which repositories and teams there are (core.config.mysettings).",
-      "owns": "closed(), the paths of every other memory on this computer, and all_but(), the rest; foreign_skills() and own_skills(), whose the approved skills in the harness's folder are; chat_texts(), where Claude Code and Codex keep what was said.",
+      "not_owns": "whose a skill is (features.skillowner); the words of a harness for \"closed\" (ops.harnessopts, ops.codexopts); is there another memory at all (core.mayuse.others); which repositories and teams there are (core.config.mysettings).",
+      "owns": "closed(), the paths of every other memory on this computer, and all_but(), the rest; foreign_skills() and own_skills(), the approved skills in the folder of the harness; chat_texts(), where Claude Code and Codex keep what was said.",
       "path": "scripts/agentware_lib/ops/closedplaces.py",
       "test_file": "tests/unit/ops/test_closedplaces.py",
       "test_file_present": true,
@@ -10245,7 +10252,9 @@
         "claude_path",
         "options"
       ],
-      "depended_on_by": [],
+      "depended_on_by": [
+        "agentware_lib.ops.startcmd"
+      ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
         "agentware_lib.core.config.mysettings",
@@ -12856,8 +12865,6 @@
       "anchor_symbols": [
         "HELP",
         "OPTIONS",
-        "Options",
-        "ROLES",
         "_Line",
         "_install_line",
         "_is_dir",
@@ -12870,7 +12877,6 @@
         "environment",
         "main",
         "open_child",
-        "persona_only",
         "project_of"
       ],
       "depended_on_by": [],
@@ -12883,11 +12889,12 @@
         "agentware_lib.core.paths",
         "agentware_lib.core.saystart",
         "agentware_lib.core.startrecord",
-        "agentware_lib.ops.gitenv"
+        "agentware_lib.ops.gitenv",
+        "agentware_lib.ops.harnessopts"
       ],
       "layer": "ops",
       "name": "agentware_lib.ops.startcmd",
-      "not_owns": "which team, harness and memory are meant (agentware_lib.core.config. whichteam); the record (core.startrecord); may this person open it (core.mayuse); the options of each harness (they come with a module of their own, see Options); the sentences (core.saystart); the other commands of `memfor`, whose modules `scripts/memfor` names.",
+      "not_owns": "which team, harness and memory are meant (agentware_lib.core.config. whichteam); the record (core.startrecord); may this person open it (core.mayuse); the options of each harness (ops.harnessopts); the sentences (core.saystart); the other commands of `memfor`, whose modules `scripts/memfor` names.",
       "owns": "main(), the line of `memfor` from its words to the exit code of the harness; what a word there means (_Line); the project of a start (project_of); environment(), what the harness gets of the calling shell, and the one named list of what it does not get; and open_child(), the only place that starts a harness on Windows.",
       "path": "scripts/agentware_lib/ops/startcmd.py",
       "test_file": "tests/unit/ops/test_startcmd.py",

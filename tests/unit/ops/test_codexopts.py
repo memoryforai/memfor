@@ -114,8 +114,7 @@ class HandOverTest(CodexTestCase):
 
     def test_the_texts(self):
         self.own('developer_instructions = """\nBe "kind".\n"""\n')
-        self.write(self.ops + "/skills/ours/SKILL.md", "x")
-        ours, theirs = self.skill("ours"), self.skill("theirs")
+        ours, theirs = self.skill("ours", ours=True), self.skill("theirs", team_id="id-ui")
         text = self.config()["developer_instructions"]
         self.assertTrue(text.startswith('Be "kind".\n\nRead %s' % self.engine), text)
         for part in ("agentware-execution.md", self.shop, self.ops, "`agentware ...`",
@@ -252,11 +251,11 @@ class PermissionTest(CodexTestCase):
         bare = self.folder("bare", "deep")
         profile = self.profile(project=bare)
         self.assertEqual((profile["extends"], self.done.says),
-                         (":read-only", [saystart.NO_GIT]))
+                         (":read-only", [saystart.told("no git")]))
         self.options(project=bare)
         self.assertEqual(self.done.says, [])        # said once for each project
         self.options(project=self.folder("bare", "other"))
-        self.assertEqual(self.done.says, [saystart.NO_GIT])
+        self.assertEqual(self.done.says, [saystart.told("no git")])
         self.write(self.tmp + "/bare/.git", "gitdir: /x\n")
         self.assertEqual(self.profile(project=bare)["extends"], ":workspace")
 
