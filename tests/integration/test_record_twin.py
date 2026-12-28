@@ -7,7 +7,7 @@ Python, and both the answer and the sentence have to be the same. What bash look
 itself is asked once more alone, because the question to Python would hide a hole in it.
 """
 
-from tests._paths import CAN_SYMLINK, HAS_MODE_BITS, REPO_ROOT
+from tests._paths import HAS_MODE_BITS, REPO_ROOT, link_folder
 from tests.unit.core import _whichteam_cases as cases
 from tests.unit.core._session_support import Session, in_own_process_list
 from tests.unit.core._whichteam_support import WorldTestCase, startrecord
@@ -16,13 +16,16 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import unittest
 from unittest import mock
 
 import agentware_lib.core.livingprocs as livingprocs
 from agentware_lib.core.gitio import git_bash
 
-BASH = git_bash() if os.name == "nt" else shutil.which("bash")
+BASH = git_bash() if os.name == "nt" else (
+    "/bin/bash" if sys.platform == "darwin" else shutil.which("bash"))  # a Mac's own, 3.2
+UTF8 = "en_US.UTF-8" if sys.platform == "darwin" else "C.UTF-8"
 TWIN = os.path.join(REPO_ROOT, "scripts", "aw-record").replace("\\", "/")
 
 #: What a hook will do. The second line is what bash finds out alone.
@@ -80,19 +83,27 @@ class TwinTestCase(WorldTestCase):
             return "1", "", "", None, ""
         return "0", "", record["MEMORY"].replace(os.sep, "/"), record["TEAM_ID"], ""
 
-    def same(self, want, more=None, inside=None):
-        """Both say `want`: "session", "plain" or a situation."""
+    def same(self, want, more=None, inside=None, alone=None):
+        """Both say `want`: "session", "plain" or a situation. `alone`: what bash finds
+        without Python, if that is something else.
+        """
         env = dict(self.inside if inside is None else inside, **(more or {}))
-        code, why, memory, number, says, alone, _ = self.bash(env)
+        code, why, memory, number, says, found, _ = self.bash(env)
         theirs = self.python(env)
         self.assertEqual({"0": "session", "1": "plain"}.get(theirs[0], theirs[1]), want)
-        self.assertEqual((code, why, memory, says), theirs[:3] + theirs[4:])
+        self.assertEqual((code, why, memory), theirs[:3])
+        if os.name == "nt" and any(v.startswith("/") for v in (more or {}).values()):
+            # Git Bash hands /x to a program as C:/Program Files/Git/x: one folder.
+            self.assertEqual(says.split("\n")[1:], theirs[4].split("\n")[1:])
+        else:
+            self.assertEqual(says, theirs[4])
         if want == "session":
             self.assertEqual(number, theirs[3])
         ours = want in OWN or any(
             name.startswith("AGENTWARE_") for name in more or ()) and want != "session"
         if want not in ("plain", "ended", "elsewhere"):
-            self.assertEqual(alone, want if ours else "", "what bash finds alone")
+            self.assertEqual(found, (want if ours else "") if alone is None else alone,
+                             "what bash finds alone")
         return says
 
 
@@ -101,7 +112,7 @@ class FileTest(TwinTestCase):
 
     def test_a_good_one(self):
         self.same("session")
-        self.same("session", {"LC_ALL": "C.UTF-8"})
+        self.same("session", {"LC_ALL": UTF8})
         self.same("plain", inside={})
         self.same("plain", inside={"MEMFOR_START": "  "})
         self.same("session", {"MEMFOR_START": " %s " % self.path})
@@ -179,13 +190,18 @@ class FileTest(TwinTestCase):
                     self.same("lost start")
 
     def test_signs_that_are_no_control_characters(self):
-        for text in ("\u00fc \u65e5".encode(), b"\xff\xfe", "\u0085\u00a0".encode(),
-                     b"it's \"$(touch boom)\" `touch boom` $HOME * \\ %PATH% ="):
-            for language in ({}, {"LC_ALL": "C.UTF-8"}, {"LC_ALL": "C"}):
+        # No name on Windows holds bytes that are no text, so no start has written them:
+        # there Python refuses the record, which is what counts.
+        no_text = ("lost start", "") if os.name == "nt" else ("session", None)
+        for text, want, alone in (
+                ("\u00fc \u65e5".encode(), "session", None), (b"\xff\xfe", *no_text),
+                ("\u0085\u00a0".encode(), "session", None),
+                (b"it's \"$(touch boom)\" `touch boom` $HOME * \\ %PATH% =", "session", None)):
+            for language in ({}, {"LC_ALL": UTF8}, {"LC_ALL": "C"}):
                 with self.subTest(text=text, language=language):
                     self.put(re.sub(rb"(?m)^PROJECT=.*$", lambda _: b"PROJECT=/" + text,
                                     self.data))
-                    self.same("session", language)
+                    self.same(want, language, alone=alone)
         self.assertFalse(os.path.exists(os.path.join(self.tmp, "boom")))
 
     def test_the_mode_of_the_file_and_of_its_folder(self):
@@ -259,10 +275,10 @@ class FileTest(TwinTestCase):
             self.same("lost start")
             os.unlink(self.path)
         os.replace(kept, self.path)
-        if CAN_SYMLINK:  # a person may keep the whole folder on another drive
-            starts, away = startrecord.starts(), os.path.join(self.tmp, "away")
-            os.rename(starts, away)
-            os.symlink(away, starts, target_is_directory=True)
+        # A person may keep the whole folder on another drive.
+        starts, away = startrecord.starts(), os.path.join(self.tmp, "away")
+        os.rename(starts, away)
+        link_folder(away, starts)
         self.same("session")
 
 
@@ -329,6 +345,7 @@ class MemoryTest(TwinTestCase):
         for name, value, want in (
                 ("AGENTWARE_KNOWLEDGE_DIR", ui, "variable inside"),
                 ("AGENTWARE_KNOWLEDGE_DIR", "/nowhere", "variable inside"),
+                ("AGENTWARE_KNOWLEDGE_DIR", self.tmp + "/nowhere", "variable inside"),
                 ("AGENTWARE_KNOWLEDGE_DIR", self.ops + "/", "session"),
                 ("AGENTWARE_KNOWLEDGE_DIR", " %s " % self.ops, "session"),
                 ("AGENTWARE_KNOWLEDGE_DIR", ui + "/../ops", "session"),
@@ -353,6 +370,13 @@ class MemoryTest(TwinTestCase):
             with self.subTest(name=name, value=value):
                 self.same(want, {name: value})
         self.assertFalse(os.path.exists(os.path.join(self.tmp, "boom")))
+
+    def test_a_folder_as_git_bash_writes_it(self):
+        """/c/x is C:/x for Git Bash, and it says so to the programs that it starts."""
+        drive, rest = os.path.splitdrive(self.ops)
+        written = ("/" + drive[0].lower() if drive else "") + rest.replace(os.sep, "/")
+        code, why, memory = self.bash(dict(self.inside, AGENTWARE_KNOWLEDGE_DIR=written))[:3]
+        self.assertEqual((code, why, memory), ("0", "", self.ops.replace(os.sep, "/")))
 
     def test_what_the_person_has_switched_off(self):
         off = self.folder("off")
@@ -448,7 +472,7 @@ class Manners(TwinTestCase):
         code = ('set -eu; . "$1"; before=${LC_ALL-unset}\n'
                 'aw_record || :\n'
                 'printf "%s\\0" "${LC_ALL-unset}" "$before" "$-" "$(cat)"')
-        for language in ("C.UTF-8", None):
+        for language in (UTF8, None):
             env = dict(self.inside, **({"LC_ALL": language} if language else {}))
             with mock.patch.dict(os.environ):
                 os.environ.pop("LC_ALL", None)
