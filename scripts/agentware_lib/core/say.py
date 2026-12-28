@@ -73,6 +73,7 @@ _LINES = {
     "push": ("agentware", "kb-git", "push"),
     "pull": ("agentware", "kb-git", "pull"),
     "aside": ("agentware", "kb-git", "aside"),
+    "rebuild": ("agentware", "index", "rebuild"),
     "aside_done": ("agentware", "kb-git", "aside", "--done", "{number}"),
     "keep": ("agentware", "kb-git", "branch", "{branch}"),
     "keep_open": ("agentware", "kb-git", "branch", "{open}"),
@@ -82,8 +83,8 @@ _LINES = {
     "second_copy": ("memfor", "setup", "repo", "{repository}", "--address",
                     "ADDRESS-OR-FOLDER"),
     "name_any": ("agentware", "config", "{pointer}", "NEW-FOLDER"),
-    "name_new": ("agentware", "config", "{pointer}", "{fresh}"),
-    "clone": ("git", "clone", "-b", "{goal}", "{address}", "{fresh}"),
+    "name_new": ("agentware", "config", "{pointer}", "{memory}"),
+    "clone": ("git", "clone", "-b", "{take}", "{address}", "{fresh}"),
     "bring_back": ("git", "pull", "--no-rebase", "--ff", "--no-edit", "{remote}",
                    "{goal}"),
     "send_back": ("git", "push", "{remote}", "{refs}"),
@@ -92,6 +93,7 @@ _LINES = {
     "stay": ("git", "config", "branch.{branch}.remote", "{remote}"),
     "stay_goal": ("git", "config", "branch.{branch}.merge", "refs/heads/{goal}"),
     "set_address": ("git", "remote", "set-url", "{remote}", "{old}"),
+    "pushurl": ("git", "config", "--get-regexp", "pushurl"),
     "add_remote": ("git", "remote", "add", "{remote}", "{old}"),
     "track": ("git", "branch", "--track", "{branch}", "{upstream}"),
     "insteadof": ("git", "config", "--get-regexp", "insteadof"),
@@ -104,7 +106,7 @@ _LINES = {
 _WHERE = "in a terminal, in the folder {folder}"
 _CLONE_ANEW = (
     "Clone anew and copy over only what you have written since. What is missing "
-    "there may have been taken out on purpose. To clone, type, " + _WHERE + ":\n"
+    "there may have been taken out on purpose. {fits?}To clone, type, " + _WHERE + ":\n"
     "  {clone}\nthen, to name the new folder to memfor:\n  {name_new}")
 _NO_BEGINNING = (
     "somebody has made this memory anew, or this folder was begun on its own. Ask "
@@ -126,6 +128,8 @@ _BRANCH_HOLDS = ("branch {other} holds notes that are not on the server and not 
                  "branch {branch}: {notes}. ")
 _BRANCH_HAS_MORE = "branch {other} holds notes that are not on branch {branch}: {notes}. "
 _ALSO = "The same holds for: {branches}. "
+_MADE_ANEW = ("branch {goal} on the server have no common beginning: " + _NO_BEGINNING
+              + _CLONE_ANEW)
 _TWO_BEGINNINGS = ("The two have no common beginning: " + _NO_BEGINNING
                    + "Clone anew and copy over only what you have written since. "
                    "What is missing there may have been taken out on purpose.")
@@ -159,23 +163,24 @@ _SAVED = {
         "If it was a mistake: this clone still has the notes. To bring them back, "
         "type, " + _WHERE + ":\n  {bring_back}  then  {send_back}"),
     "branch gone": (
-        "saved", "Not sent: branch {branch} {gone}. Its main branch is {main} now. If "
+        "saved", "Not sent: branch {goal} {gone}. Its main branch is {main} now. If "
         "this memory goes on there, type, " + _WHERE + ":\n  {follow}  then  {keep}"),
     "branch gone, no main one": (
-        "saved", "Not sent: branch {branch} {gone}. Ask who knows why. It has: "
+        "saved", "Not sent: branch {goal} {gone}. Ask who knows why. It has: "
         "{branches}. If this memory goes on there, type, " + _WHERE
         + ":\n  {follow_any}  then  {keep}"),
     "branch gone, clone anew": (
-        "saved", "Not sent: branch {branch} {gone}. " + _CLONE_ANEW),
+        "saved", "Not sent: branch {goal} {gone}. {main?}{all?}{anew?}" + _CLONE_ANEW),
     "branch gone, no memory there": (
-        "saved", "Not sent: branch {branch} {gone}. No branch there holds a memory. "
-        "Ask who knows why."),
+        "saved", "Not sent: branch {goal} {gone}. {main?}{anew?}No branch there holds a "
+        "memory. Ask who knows why."),
     "other name": (
         "saved", "Not sent: nothing here shows that branch {goal} on the server holds "
         "all that this clone has had from a server. " + _CLONE_ANEW),
     "made anew": (
-        "saved", "Not sent: this clone and branch {goal} on the server have no common "
-        "beginning: " + _NO_BEGINNING + _CLONE_ANEW),
+        "saved", "Not sent: this clone and " + _MADE_ANEW),
+    "taken back, made anew": (
+        "saved", "Not sent: " + _TAKEN_BACK + " This clone and " + _MADE_ANEW),
     "empty server": (
         "saved", "Not sent: the server is empty, it has no branch at all. memfor does "
         "not fill it by itself. If somebody else has emptied it, ask first, or all "
@@ -189,12 +194,33 @@ _SAVED = {
     "two places, a setting": (
         "saved", _TWO_PLACES + "to {new}, branch {main} there now. " + _WHAT_GIT_SAYS
         + "{insteadof}      (this setting of git leads elsewhere now: take it out)"),
+    "pushes elsewhere": (
+        "saved", "Not sent: git in this folder pushes to another place than it fetches "
+        "from, and what goes there does not arrive here. Nothing more goes there. This "
+        "shows the setting, take it out, " + _WHERE + ":\n  {pushurl}"),
+    "other work there": (
+        "saved", "Not sent: the server's state also holds {path}, which is no memory. "
+        "Until somebody takes it out, nothing is mixed or sent."),
+    "nothing there": (
+        None, "nothing is in git yet, neither here nor on the server."),
+    "no longer a member": (
+        "saved", "Not sent: you are no longer a member of {team}. Somebody has taken "
+        "you out of the member list on the server. Nothing is mixed or sent."),
+    "locked": (
+        None, "{team} is locked by {who} on {computer} since {since}: \"{reason}\".\n"
+        "Not sent, only in this folder: {file}. When the lock is gone, the next save "
+        "sends it."),
+    "locked, own commit": (
+        "saved", "Not sent: {team} is locked by {who} on {computer} since {since}: "
+        "\"{reason}\". Your commit {commit} waits beside it, so memfor takes nothing "
+        "back. When the lock is gone, the next save sends it."),
     # --- the server, or a hook before a push, says no
     "server refuses": (
         None, "not sent, only in this folder: {file}. The server refuses it: {reason}"),
     "push hook refuses": (
         None, "not sent, only in this folder: {file}. The hook before a push of this "
         "clone refuses it: {reason}"),
+    "old names stay": (None, "{notes} [stays|stay] for the others until then."),
     "no file named": (
         "saved", "Not sent: {who} refuses it: {reason}\nIf something in these notes "
         "must not go out: take it out, then\n  {as_one}\n(it saves, and sends all that "
@@ -328,6 +354,9 @@ _SAVED = {
     "news, a name": (
         None, "news of the others wait: this computer cannot hold the name {file}. "
         "Somebody must rename it on another computer."),
+    "lists fail": (
+        None, "the notes of the others are here, but the list of {path} could not be "
+        "made anew: {reason}. This makes it:\n  {rebuild}"),
     # --- the shelf
     "lost a conflict": (
         None, "{file}: somebody changed the same line. Their line stands. Your whole "
@@ -424,15 +453,23 @@ _SAVED = {
         "{second_copy}"),
 }
 
+#: `{main?}` in a sentence: these words, but only if the part `main` is there.
+_SOMETIMES = {
+    "main": "Its main branch is {main} now. ",
+    "all": "Ask who knows why. It has: {all}. ",
+    "anew": "This clone and {anew} there have no common beginning: " + _NO_BEGINNING,
+    "fits": "These branches there hold a memory: {fits}. ",
+}
 #: Parts that are nearly always the same.
 _USUAL = {"gone": "is no longer on the server", "who": "the server",
           "pointer": "--set-org-root",
           "how": "has unsaved text here and was changed on the server"}
-#: Lists: `branches` names all, `notes` the first three, any other the first one.
-_LISTED = {"branches": None, "notes": 3}
+#: Lists: of branches all are named, of `notes` the first three, else the first one.
+_LISTED = {"branches": None, "all": None, "anew": None, "fits": None, "notes": 3}
 #: Addresses, never with a password.
 _ADDRESSES = ("address", "old", "new")
 _PART_RE = re.compile(r"\{(\w+)\}")
+_SOMETIMES_RE = re.compile(r"\{(\w+)\?\}")
 
 
 def _listed(value, most):
@@ -459,6 +496,8 @@ def saved(situation, **parts):
     head, text = _SAVED[situation]
     if head and parts.get("file") is not None:
         text = _HEADS[head] + text
+    text = _SOMETIMES_RE.sub(
+        lambda m: _SOMETIMES[m.group(1)] if parts.get(m.group(1)) else "", text)
     parts = dict(_USUAL, **parts)
     parts.update((k, without_login(parts[k])) for k in _ADDRESSES if k in parts)
     text = re.sub(r"\[([^|\]]*)\|([^\]]*)\]",

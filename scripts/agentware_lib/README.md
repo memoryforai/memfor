@@ -287,6 +287,11 @@ NOW (see `planned_layout` in the manifest for the full target map).
 | `agentware_lib.ops.fetchedlook` | ops | the questions to a fetched commit, read-only: teams that moved or are gone, locks, membership, plans that another run holds (`Look`), and the member list joined row by row (`join_registry`) | `tests/unit/ops/test_fetchedlook.py` |
 | `agentware_lib.ops.savemerge` | ops | `Merge`: my commit and the server's state become one commit beside the folder, and my text goes to the shelf where the server's stands; `join`, three texts line by line; `only_added` | `tests/unit/ops/test_savemerge.py` |
 | `agentware_lib.ops.savemove` | ops | `move`: the person's folder follows to a commit, all files or none, and `news`, why it waits and who can end that; `follow`, which takes unsaved files along when their team has another folder | `tests/unit/ops/test_savemove.py` |
+| `agentware_lib.ops.saveserver` | ops | `fetch`, the state of the one branch on the server; `branches`, all of them, only to look; `push`, one commit, and what the answer means | `tests/unit/ops/test_saveserver.py` |
+| `agentware_lib.ops.savelook` | ops | `look`: may what stands on the server be merged at all, or has somebody taken something back, made the memory anew or renamed the branch; `seen`, the states this clone has had; `new_clone`, the lines for another clone | `tests/unit/ops/test_savelook.py` |
+| `agentware_lib.ops.saveagain` | ops | Unsent commits made again as one: `without` the files that may not go out, `as_one` with the last texts only; `named`, the files that an answer names | `tests/unit/ops/test_saveagain.py` |
+| `agentware_lib.ops.savesend` | ops | `send` and `pull`: fetch, look, merge beside the folder, push exactly that commit, then the folder follows; `Sent`, what became of it | `tests/unit/ops/test_savesend.py` |
+| `agentware_lib.ops.savelists` | ops | `changed`, the folders whose entries a move has changed, and `renew`, their lists made anew | `tests/unit/ops/test_savelists.py` |
 
 ## Naming disambiguation ("gate"/"lint" fan out — the manifest resolves each to ONE module)
 

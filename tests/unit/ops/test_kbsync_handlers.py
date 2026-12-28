@@ -158,7 +158,7 @@ class MergeContinueTest(SeamRestoringTest):
         staging.file_has_conflict_markers = lambda p: False
         staging.kb_git_stage_scoped = lambda t, **k: (0, 1, [])
         index.rebuild_kb = lambda t: ({}, {}, [])
-        kbsync.kb_nothing_lost_gate = lambda t, refs: (True, "ok")
+        kbsync.kb_nothing_lost_gate = lambda t, refs, base=None: (True, "ok")
         staging.git_push = lambda t: _CP(returncode=0)
 
     def test_no_rebase_in_progress_is_a_fail_loud_no_op(self):
@@ -195,7 +195,8 @@ class MergeContinueTest(SeamRestoringTest):
     def test_no_entry_files_unmerged_skips_the_add(self):
         staging.git_unmerged_paths = lambda t: []
         kbsync.kb_git_merge_continue(KB)
-        self.assertEqual(self.calls, [("rebase", "--continue")])
+        self.assertEqual(self.calls, [("merge-base", "ORIG_HEAD", "@{upstream}"),
+                                      ("rebase", "--continue")])
 
     def test_a_failed_add_fails_loud_with_the_stderr(self):
         def _git(t, *a, **k):
@@ -239,7 +240,7 @@ class MergeContinueTest(SeamRestoringTest):
                          (1, "git add (derived) failed (scoped allowlist)"))
 
     def test_a_failing_gate_stops_before_the_push_and_leaves_the_rebase(self):
-        kbsync.kb_nothing_lost_gate = lambda t, refs: (False, "would DROP y")
+        kbsync.kb_nothing_lost_gate = lambda t, refs, base=None: (False, "would DROP y")
         staging.git_push = _raiser("push after a failed nothing-lost gate")
         rc, note = kbsync.kb_git_merge_continue(KB)
         self.assertEqual((rc, note), (1, "would DROP y"))
@@ -247,7 +248,7 @@ class MergeContinueTest(SeamRestoringTest):
 
     def test_the_gate_names_both_parents_including_the_upstream(self):
         seen = []
-        kbsync.kb_nothing_lost_gate = lambda t, refs: (seen.append(list(refs))
+        kbsync.kb_nothing_lost_gate = lambda t, refs, base=None: (seen.append(list(refs))
                                                        or (True, "ok"))
         kbsync.kb_git_merge_continue(KB)
         self.assertEqual(seen, [["ORIG_HEAD", "@{upstream}"]])

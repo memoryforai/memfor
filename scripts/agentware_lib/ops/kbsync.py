@@ -49,7 +49,19 @@ from agentware_lib.core.gitio import _git, _git_noninteractive_env, _git_upstrea
 from agentware_lib.core.paths import REPO_ROOT
 
 
-def kb_nothing_lost_gate(target, parent_refs):
+def _entry_ids(target, ref):
+    """The ids at a ref; a set of ids stays as it is."""
+    if isinstance(ref, (set, frozenset)):
+        return ref
+    return staging.git_entry_ids_at_ref(target, ref)
+
+
+def _both_had(target, upstream):
+    """The commit before the two went apart, "" if there is none."""
+    return _git(target, "merge-base", "ORIG_HEAD", upstream).stdout.strip()
+
+
+def kb_nothing_lost_gate(target, parent_refs, base=None, merged=None):
     """Mechanical "nothing lost" gate after a merge resolution (C-2).
 
     Runs ON the resolved work tree, BEFORE the network push, so a lossy or
@@ -61,30 +73,37 @@ def kb_nothing_lost_gate(target, parent_refs):
       2. entry-ID superset check: the merged entry-ID set MUST be a SUPERSET of
          the UNION of every resolvable parent's entry-ID set. A parent ref that
          does not resolve is skipped (not counted as empty). If any id was dropped
-         the gate fails.
+         the gate fails. With `base`, what both parents had last, an id may be
+         missing if one of them has deleted it since then.
+
+    `merged`: the ids of a commit that was merged beside the folder. Then the work
+    tree says nothing about it, and only (2) is asked. Each parent, `base` and
+    `merged` is a ref or a set of ids.
 
     Returns (ok, note). The caller aborts/leaves the rebase and fails loud on a
     False result — no silent loss. Deterministic, no agent, no new dependency.
     """
-    data, errors = index.build_index_from_frontmatter(target)
-    if errors:
-        return False, ("nothing-lost gate: invalid frontmatter after merge: %s"
-                       % "; ".join(errors))
-    verrs = index.validate_index(target, data)
-    if verrs:
-        return False, ("nothing-lost gate: index invalid after merge: %s"
-                       % "; ".join(verrs))
+    if merged is None:
+        data, errors = index.build_index_from_frontmatter(target)
+        if errors:
+            return False, ("nothing-lost gate: invalid frontmatter after merge: %s"
+                           % "; ".join(errors))
+        verrs = index.validate_index(target, data)
+        if verrs:
+            return False, ("nothing-lost gate: index invalid after merge: %s"
+                           % "; ".join(verrs))
+        merged = {e.get("id") for e in data["entries"] if e.get("id")}
+    else:
+        merged = _entry_ids(target, merged) or set()
 
-    merged = {e.get("id") for e in data["entries"] if e.get("id")}
-    union = set()
-    for ref in parent_refs:
-        if not ref:
-            continue
-        pids = staging.git_entry_ids_at_ref(target, ref)
-        if pids is None:
-            continue  # parent ref unavailable (e.g. detached @{upstream}) — skip
-        union |= pids
+    # A parent ref that is unavailable (e.g. detached @{upstream}) gives None: skip.
+    parents = [ids for ids in (_entry_ids(target, ref) for ref in parent_refs
+                               if ref not in (None, "")) if ids is not None]
+    union = set().union(*parents)
     dropped = union - merged
+    if dropped and base:
+        had = _entry_ids(target, base) or set()
+        dropped -= {i for i in had if any(i not in ids for ids in parents)}
     if dropped:
         return False, ("nothing-lost gate: merge would DROP entry id(s): %s — "
                        "merged set is not a superset of the parents (C-2 abort)"
@@ -180,7 +199,8 @@ def _resolve_derived_conflict(target, env, upstream_name):
     # Nothing-lost gate (C-2): the resolved (mid-rebase) work tree must rebuild to
     # a valid index whose entry-ID set is a superset of BOTH parents. Fail loud +
     # abort the rebase BEFORE the push if anything was dropped — no silent loss.
-    ok, gnote = kb_nothing_lost_gate(target, ["ORIG_HEAD", upstream_name])
+    ok, gnote = kb_nothing_lost_gate(target, ["ORIG_HEAD", upstream_name],
+                                     base=_both_had(target, upstream_name))
     if not ok:
         _git(target, "rebase", "--abort", env=env)
         return 1, gnote
@@ -438,7 +458,8 @@ def kb_git_merge_continue(target):
     # to a valid index whose entry-ID set is a superset of BOTH parents. On
     # failure leave the rebase in place (never silently abort — the partial work
     # is preserved for another reconciliation pass) and fail loud BEFORE the push.
-    ok, gnote = kb_nothing_lost_gate(target, ["ORIG_HEAD", "@{upstream}"])
+    ok, gnote = kb_nothing_lost_gate(target, ["ORIG_HEAD", "@{upstream}"],
+                                     base=_both_had(target, "@{upstream}"))
     if not ok:
         return 1, gnote
 

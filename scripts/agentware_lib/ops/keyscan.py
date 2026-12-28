@@ -34,6 +34,10 @@ _EXACT = tuple((kind, re.compile(form, re.ASCII)) for kind, form in (
 #: there one word too many costs nothing. Here a person would be asked about each.
 _ORDINARY = re.compile(r"(?<=[A-Za-z0-9])sk-|\bsk(?:-[a-z]{1,19}|-[0-9]{1,8})+(?![\w-])")
 PASSWORD = "a password"
+#: A word of so many signs is a picture or data. The redaction begins anew at each of
+#: its letters, so at one of 250,000 it would work for minutes.
+_ENDLESS = re.compile(r"\S{600,}")
+_PIECE, _LAP = 500, 100
 
 
 def plain(data):
@@ -45,8 +49,17 @@ def _exact(line):
     return next((kind for kind, form in _EXACT if form.search(line)), None)
 
 
+def _in_pieces(text):
+    """The text with each endless word cut by spaces. Each piece begins a little before
+    the end of the last one, so no password is lost in a cut. The lines stay the same.
+    """
+    return _ENDLESS.sub(lambda word: " ".join(
+        word.group()[at:at + _PIECE + _LAP]
+        for at in range(0, len(word.group()), _PIECE)), text)
+
+
 def _maybe(line):
-    line = _ORDINARY.sub("", line)
+    line = _in_pieces(_ORDINARY.sub("", line))
     return PASSWORD if _transcript_redact_secrets(line) != line else None
 
 
@@ -56,7 +69,8 @@ def scan(data):
     """
     text = plain(data)
     sure = any(form.search(text) for _, form in _EXACT)
-    if not sure and _transcript_redact_secrets(text) == text:
+    pieces = _in_pieces(text)
+    if not sure and _transcript_redact_secrets(pieces) == pieces:
         return [], []  # as with nearly every note
     exact, maybe = [], []
     for number, line in enumerate(text.split("\n"), 1):

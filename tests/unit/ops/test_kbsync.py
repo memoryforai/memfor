@@ -92,6 +92,25 @@ class NothingLostGateTest(SeamRestoringTest):
         ok, _note = kbsync.kb_nothing_lost_gate("/kb", [None, ""])
         self.assertTrue(ok)
 
+    def asked(self, base, mine, theirs, merged):
+        """The gate about sets of ids, as the saver asks: nothing is on the disk."""
+        index.build_index_from_frontmatter = _raiser("the work tree")
+        return kbsync.kb_nothing_lost_gate("/kb", [mine, theirs], base=base,
+                                           merged=merged)
+
+    def test_what_one_side_has_deleted_may_be_missing(self):
+        for mine, theirs in (({"a"}, {"a", "b"}), ({"a", "b"}, {"a"}), ({"a"}, {"a"})):
+            self.assertTrue(self.asked({"a", "b"}, mine, theirs, {"a"})[0])
+        self.assertTrue(self.asked({"a"}, {"a"}, set(), set())[0])  # the last entry
+
+    def test_what_nobody_has_deleted_may_not(self):
+        for base, mine, theirs in (({"a", "b"}, {"a", "b"}, {"a", "b"}),
+                                   ({"a"}, {"a", "b"}, {"a"}), ({"a"}, {"a"}, {"b"}),
+                                   (None, {"a"}, {"a", "b"})):
+            ok, note = self.asked(base, mine, theirs, {"a"})
+            self.assertFalse(ok, (base, mine, theirs))
+            self.assertIn("would DROP entry id(s): b", note)
+
 
 class PushAttemptTest(SeamRestoringTest):
     """`_push_attempt` — the first push and its two TERMINAL dispositions."""
@@ -202,14 +221,15 @@ class ResolveDerivedConflictTest(SeamRestoringTest):
                                           or _CP(returncode=0))
         index.rebuild_kb = lambda t: ({}, {}, [])
         staging.kb_git_stage_scoped = lambda t, **k: (0, 1, [])
-        kbsync.kb_nothing_lost_gate = lambda t, refs: (True, "ok")
+        kbsync.kb_nothing_lost_gate = lambda t, refs, base=None: (True, "ok")
         staging.git_push = lambda t: _CP(returncode=0)
 
     def test_success(self):
         rc, note = kbsync._resolve_derived_conflict("/kb", {}, "origin/main")
         self.assertEqual(rc, 0)
         self.assertIn("auto-resolved via index rebuild", note)
-        self.assertEqual(self.calls, [("rebase", "--continue")])
+        self.assertEqual(self.calls, [("merge-base", "ORIG_HEAD", "origin/main"),
+                                      ("rebase", "--continue")])
 
     def test_a_rebuild_error_aborts_and_fails_loud(self):
         index.rebuild_kb = lambda t: ({}, {}, ["bad fm", "dup id"])
@@ -233,18 +253,21 @@ class ResolveDerivedConflictTest(SeamRestoringTest):
         self.assertNotIn(("add", "-A"), self.calls)
 
     def test_a_failing_gate_aborts_before_the_push(self):
-        kbsync.kb_nothing_lost_gate = lambda t, refs: (False, "would DROP x")
+        kbsync.kb_nothing_lost_gate = lambda t, refs, base=None: (False, "would DROP x")
         staging.git_push = _raiser("push after a failed nothing-lost gate")
         rc, note = kbsync._resolve_derived_conflict("/kb", {}, "origin/main")
         self.assertEqual((rc, note), (1, "would DROP x"))
-        self.assertEqual(self.calls, [("rebase", "--abort")])
+        self.assertEqual(self.calls, [("merge-base", "ORIG_HEAD", "origin/main"),
+                                      ("rebase", "--abort")])
 
     def test_the_gate_is_asked_about_both_parents(self):
         seen = []
-        kbsync.kb_nothing_lost_gate = lambda t, refs: (seen.append(list(refs))
-                                                       or (True, "ok"))
+        kbsync.kb_nothing_lost_gate = lambda t, refs, base=None: (
+            seen.append((list(refs), base)) or (True, "ok"))
+        kbsync._git = lambda t, *a, **k: _CP(
+            returncode=0, stdout="1234567\n" if a[0] == "merge-base" else "")
         kbsync._resolve_derived_conflict("/kb", {}, "origin/trunk")
-        self.assertEqual(seen, [["ORIG_HEAD", "origin/trunk"]])
+        self.assertEqual(seen, [(["ORIG_HEAD", "origin/trunk"], "1234567")])
 
     def test_a_failed_continue_reports_the_first_stderr_line(self):
         def _git(t, *a, **k):

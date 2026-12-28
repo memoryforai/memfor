@@ -36,9 +36,11 @@ PARTS = {
     "fresh": "/home/ana/my notes-new", "shelf": "/home/ana/.memfor/x/aside/2",
     "clash": "a.md", "refused": "a.md", "shared": "/home/ana/my notes/shared",
     "gitignore": ".gitignore", "log": "/home/ana/log", "repository": "work",
-    "branches": ["main", "side"], "notes": ["a.md", "b.md", "c.md", "d.md", "e.md"],
+    "branches": ["main", "side"], "all": ["main", "side"], "anew": ["trunk"],
+    "fits": ["trunk", "side"], "notes": ["a.md", "b.md", "c.md", "d.md", "e.md"],
     "upstream": "origin/trunk", "ways": ["set_address", "stay", "stay_goal"],
-    "computer": "ubuntu-1",
+    "computer": "ubuntu-1", "since": "09:12", "take": "trunk",
+    "memory": "/home/ana/my notes-new/x",
     "address": "https://ana:secret-1@example.invalid/n.git",
     "old": "https://secret-2@example.invalid/o.git",
     "new": "ssh://git:secret-3@example.invalid/n.git",
@@ -99,6 +101,18 @@ class SavedTest(unittest.TestCase):
             with self.subTest(situation=name):
                 self.assertTrue(said.startswith("memfor: "), said)
                 self.assertNotRegex(said, r"[{}|]|\[|  \.|None")
+
+    def test_words_that_stand_there_only_with_their_part(self):
+        parts = {k: v for k, v in PARTS.items() if k not in say._SOMETIMES}
+        self.assertIn("branch main is no longer on the server. Clone anew and copy ",
+                      say.saved("branch gone, clone anew", **parts))
+        said = say.saved("branch gone, clone anew", **dict(
+            parts, main="site", fits=["mem", "pr"]))
+        self.assertIn("on the server. Its main branch is site now. Clone anew", said)
+        self.assertIn(" on purpose. These branches there hold a memory: mem, pr. To ", said)
+        for name in say._SOMETIMES:
+            self.assertTrue(any("{%s?}" % name in text for _, text in say._SAVED.values()),
+                            name)
 
     def test_a_missing_part_is_an_error_never_a_hole(self):
         for name, (head, text) in say._SAVED.items():

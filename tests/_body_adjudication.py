@@ -316,9 +316,12 @@ ADJUDICATIONS = {
     # for doing exactly that.
     "git_entry_ids_at_ref": {
         "adjudication": "superseded",
-        "floor_chars": 1648,
-        "rationale": "Task 20 removed the internal plan-artifact reference from "
-                     "the docstring. Prose only -- the code is byte-identical.",
+        "floor_chars": 1480,
+        "rationale": "The ids are read by `entry_ids_of`, which the saver asks "
+                     "too, from one listing and one git for all texts. The old "
+                     "code asked git once per file, and listed only below the top "
+                     "of the repository: in a team it found no entry at all "
+                     "(tests/unit/ops/test_kb_git_contract.py, `..._of_a_team`).",
     },
 
     # ----------------------------------------------------------------------

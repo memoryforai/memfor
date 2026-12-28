@@ -134,6 +134,6 @@ class SeamRestoringTest(unittest.TestCase):
         kbsync._git_upstream_name = lambda t: "origin/main"
         index.rebuild_kb = lambda t: ({}, {}, [])
         staging.kb_git_stage_scoped = lambda t, **k: (0, 1, [])
-        kbsync.kb_nothing_lost_gate = lambda t, refs: (True, "gate ok")
+        kbsync.kb_nothing_lost_gate = lambda t, refs, base=None: (True, "gate ok")
 
 

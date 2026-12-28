@@ -2,10 +2,12 @@
 
 Owns: look(), which of the files of a save hold a key or what may be a password, in
 lines that git does not have yet; Look.again(), the same question for what git has
-really committed; what a person is told, and that a password is named once per text.
+really committed; in_commits() and in_change(), the same before anything is sent;
+arrived(), what came from others; what a person is told, and that a password is named
+once per text.
 Does NOT own: the forms of a key (agentware_lib.ops.keyscan); the commit
 (agentware_lib.ops.saver); the sentences (agentware_lib.core.say).
-Layer deps: ops -> core (wholefile) and ops (gitobjects, keyscan, savelist).
+Layer deps: ops -> core (wholefile) and ops (gitenv, gitobjects, keyscan, savelist).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 git is asked nothing as long as nothing is found. No answer holds what was found, only
@@ -17,6 +19,7 @@ import json
 import os
 
 import agentware_lib.core.wholefile as wholefile
+import agentware_lib.ops.gitenv as gitenv
 import agentware_lib.ops.gitobjects as gitobjects
 import agentware_lib.ops.keyscan as keyscan
 import agentware_lib.ops.savelist as savelist
@@ -114,16 +117,23 @@ class Look:
 
     def password_notes(self, files):
         """What is told of these files, once for each text."""
-        place = self.clone.memfor + _NAMED
-        named, out = _named(place), []
-        for path in sorted(self.maybe.keys() & set(files)):
-            line, number = self.maybe[path]
-            if number not in named:
-                named.append(number)
-                out.append(("maybe a password", dict(file=path, line=line)))
-        if out:
-            wholefile.write_whole(place, json.dumps(named[-_KEPT:]))
-        return out
+        return _once(self.clone, [(path, *self.maybe[path]) for path
+                                  in sorted(self.maybe.keys() & set(files))])
+
+
+def _once(clone, rows):
+    """`rows`: [(file, line, the id of its text)] -> what is told of those that were
+    never named here.
+    """
+    place = clone.memfor + _NAMED
+    named, out = _named(place), []
+    for path, line, number in rows:
+        if number not in named:
+            named.append(number)
+            out.append(("maybe a password", dict(file=path, line=line)))
+    if out:
+        wholefile.write_whole(place, json.dumps(named[-_KEPT:]))
+    return out
 
 
 def _named(place):
@@ -140,10 +150,81 @@ def look(clone, files):
     return Look(clone).read(files)
 
 
+# --- in commits --------------------------------------------------------------
+def _found(clone, rows, maybe=False):
+    """The hits in new lines of `rows`: [(file, the entry before, the entry now)]
+    -> [(file, (line, kind), text)]. `maybe`: also what may only be a password.
+    """
+    rows = [row for row in rows if row[2]]
+    texts = gitobjects.blobs(clone.top, [now[1] for _, _, now in rows])
+    hits = []
+    for (path, old, _), text in zip(rows, texts):
+        exact, perhaps = keyscan.scan(text) if text else ([], [])
+        if exact or maybe and perhaps:
+            hits.append((path, old, text, sorted(exact + (perhaps if maybe else []))))
+    before = gitobjects.blobs(clone.top, [old[1] for _, old, _, _ in hits if old])
+    out = []
+    for path, old, text, found in hits:
+        first = _first(found, keyscan.new_lines(text, before.pop(0) if old else None))
+        if first:
+            out.append((path, first, text))
+    return out
+
+
+def _named_in(hits):
+    """The first one as the parts of a sentence, None without one."""
+    if not hits:
+        return None
+    path, (line, kind), _text = hits[0]
+    return dict(file=path, line=line, what=kind)
+
+
+def in_change(clone, before, after):
+    """A key in what is new in `after` -> dict(file, line, what), or None."""
+    return _named_in(_found(clone, [
+        (path, old, now) for path, (old, now)
+        in gitobjects.changed(clone.top, before, after).items()]))
+
+
+def in_commits(clone, ours, up):
+    """A key in one of the commits of `ours` that the server does not have, also if a
+    later one took it out again -> dict(file, line, what), or None.
+
+    A merge that was made by hand brings no text of its own.
+    """
+    commits = gitenv.git(clone.top, "rev-list", "--no-merges", ours,
+                         *(["^" + up] if up else [])).stdout
+    if not commits:
+        return None
+    said = iter(gitenv.names(clone.top, "diff-tree", "--stdin", "-r", "--root", "-z",
+                             "--no-renames", "--raw", "--no-abbrev", inp=commits))
+    rows = []
+    for word in said:
+        if word.startswith(":"):  # else it is the id of the next commit
+            _, _, old, now, _ = word.split(" ")
+            rows.append((next(said), *(("", number) if number.strip("0") else None
+                                       for number in (old, now))))
+    return _named_in(_found(clone, rows))
+
+
+def arrived(clone, base, up):
+    """What may be a key or a password in the news of others, once for each text. It
+    is merged all the same: one note must not stop the news of everybody.
+    """
+    if not base:
+        return []
+    changed = gitobjects.changed(clone.top, base, up).items()
+    hits = _found(clone, [(path, old, now) for path, (old, now) in changed], maybe=True)
+    return _once(clone, [(path, found[0], _id(text)) for path, found, text in hits])
+
+
 _EXPORTS = [
     "WHY",
     "Look",
     "look",
+    "in_change",
+    "in_commits",
+    "arrived",
 ]
 
 __all__ = list(_EXPORTS)

@@ -79,6 +79,30 @@ class KbNothingLostGateTest(unittest.TestCase):
             repo, ["HEAD", "refs/does/not/exist"])
         self.assertTrue(ok, note)
 
+    def test_gate_sees_the_entries_of_a_team(self):
+        """A team is a folder of the repository: its entries were not seen there."""
+        repo = _init_repo(self._mk("team"), with_commit=False)
+        team = os.path.join(repo, "teams", "ops")
+        self._build_frontmatter_kb(team, "alpha")
+        self._add_learning_and_commit(team, "beta")
+        self.assertEqual(self.cli.git_entry_ids_at_ref(team, "HEAD"),
+                         {"learn-alpha", "learn-beta"})
+        os.remove(os.path.join(team, "learnings", "beta.md"))
+        ok, note = self.cli.kb_nothing_lost_gate(team, ["HEAD"])
+        self.assertFalse(ok)
+        self.assertIn("learn-beta", note)
+
+    def test_gate_lets_a_deletion_of_one_side_through(self):
+        repo = _init_repo(self._mk("gone"), with_commit=False)
+        self._build_frontmatter_kb(repo, "alpha")
+        self._add_learning_and_commit(repo, "beta")
+        base = self._rev(repo)
+        os.remove(os.path.join(repo, "learnings", "beta.md"))
+        _run(repo, "add", "-A")
+        _run(repo, "commit", "-q", "-m", "beta is not true any more")
+        ok, note = self.cli.kb_nothing_lost_gate(repo, [base, "HEAD"], base=base)
+        self.assertTrue(ok, note)
+
     def test_entry_ids_at_ref(self):
         """git_entry_ids_at_ref reads entry ids from a ref tree (no checkout)."""
         repo = _init_repo(self._mk("ids"), with_commit=False)

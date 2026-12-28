@@ -47,6 +47,9 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
 - **The first `kb-git commit` in a new team repository takes the notes along.** It
   used to stage nothing, because git names a new folder and not its files. Names
   with a space or an accent are read right too.
+- **`kb-git push` sees a lost entry in a team too.** Its check before a push looked
+  at the top of the repository only, so in a team it found nothing and always said
+  yes. And a note that somebody has deleted on purpose no longer counts as lost.
 - **A note added after an `index rebuild` is found at once** by the recall of its
   team; its entry lacked the team until the next rebuild.
 

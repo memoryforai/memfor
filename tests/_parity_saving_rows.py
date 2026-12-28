@@ -170,6 +170,37 @@ SAVING_ROWS = (
      LOCAL, 22, "tests.unit.ops.test_savemove",
      "take a missing file for an open one: one note deleted by hand then stops the "
      "news of everybody"),
+    ("kb:the-server-is-asked-for-one-branch", "kb_integrity",
+     "What is asked of the server (`ops.saveserver`): the state of one branch, and a "
+     "push of exactly one commit, only while the server stands where it was looked at "
+     "and only if that commit contains its state",
+     LOCAL, 22, "tests.unit.ops.test_saveserver",
+     "push without the question whether the commit contains the server's state: the "
+     "notes of a colleague are written over"),
+    ("kb:what-was-taken-out-never-comes-back", "kb_integrity",
+     "Before anything is merged or sent (`ops.savelook`): if somebody has taken "
+     "something back, made the memory anew or given its branch another name, nothing "
+     "is mixed, and a person reads what to type",
+     LOCAL, 22, "tests.unit.ops.test_savelook",
+     "take a take-back for a server that is only behind: a password that somebody "
+     "took out of the memory comes back with the next save of anybody"),
+    ("kb:a-file-that-may-not-go-out-stays-here", "kb_integrity",
+     "Unsent commits are made again (`ops.saveagain`): without the files that the "
+     "server refuses, or as one with only the last texts; the folder is not touched",
+     LOCAL, 22, "tests.unit.ops.test_saveagain",
+     "make `--as-one` without a look at the last texts: a key goes to the server"),
+    ("kb:sent-is-only-said-of-what-is-there", "kb_integrity",
+     "One send (`ops.savesend`): fetch, merge beside the folder, push, then the folder "
+     "follows; two computers never lose a text, and `sent` is only said of a file that "
+     "the server has",
+     LOCAL, 22, "tests.unit.ops.test_savesend",
+     "clear the shelf although the answer to a push was lost: a text that lost a "
+     "conflict is nowhere any more"),
+    ("kb:a-note-that-came-is-found-at-once", "kb_integrity",
+     "After news (`ops.savelists`): the index and the lists of each folder whose "
+     "entries have changed are made anew, and what fails is named and ends nothing",
+     LOCAL, 22, "tests.unit.ops.test_savelists",
+     "make no list anew: the note of a colleague lies here and no search finds it"),
 )
 
 SAVING_PROBES = {
@@ -314,5 +345,35 @@ SAVING_PROBES = {
         "path": "scripts/agentware_lib/ops/savemove.py",
         "find": "        if here(path):  # a missing file has no text, it comes back",
         "replace": "        if True:"
+    },
+    "kb:the-server-is-asked-for-one-branch": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/saveserver.py",
+        "find": "    if up and not gitobjects.contains(clone.top, new, up):",
+        "replace": "    if False:"
+    },
+    "kb:what-was-taken-out-never-comes-back": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/savelook.py",
+        "find": "    if back and up:",
+        "replace": "    if False:"
+    },
+    "kb:a-file-that-may-not-go-out-stays-here": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/saveagain.py",
+        "find": "    if found:",
+        "replace": "    if False:"
+    },
+    "kb:sent-is-only-said-of-what-is-there": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/savesend.py",
+        "find": "        if self.merge and not self.unsure:",
+        "replace": "        if self.merge:"
+    },
+    "kb:a-note-that-came-is-found-at-once": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/savelists.py",
+        "find": "        if kind in kblayout.KNOWLEDGE_SUBDIRS:",
+        "replace": "        if False:"
     },
 }

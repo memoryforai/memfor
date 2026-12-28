@@ -165,6 +165,8 @@ _EXPECTED_INDEX_WRITER_DEFS = {
     # policing and is not.
     "_resolve_derived_conflict": "cmd_kb_git_commit",  # git-sync rebuild-before-commit
     "kb_git_merge_continue": "cmd_kb_git_merge_continue",
+    # The lists of the folders whose notes came with a receive (`ops.savelists`).
+    "renew": "cmd_kb_git_pull",
     "_mq_integrate_kb": "cmd_fanout_merge_queue",
     # `_dream_step_kb_pull` was here until the monolith was deleted. It is NOT a
     # capability that went away: the lib's copy delegates its whole derived

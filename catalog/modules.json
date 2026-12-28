@@ -1115,6 +1115,11 @@
     {
       "layer": "lib",
       "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/saveagain.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
       "path": "scripts/agentware_lib/ops/savebranch.py"
     },
     {
@@ -1135,6 +1140,16 @@
     {
       "layer": "lib",
       "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/savelists.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/savelook.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
       "path": "scripts/agentware_lib/ops/savemerge.py"
     },
     {
@@ -1151,6 +1166,16 @@
       "layer": "lib",
       "line_cap": 600,
       "path": "scripts/agentware_lib/ops/saverundo.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/savesend.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/saveserver.py"
     },
     {
       "layer": "lib",
@@ -2675,6 +2700,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/integration/test_two_clones.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/integration/test_wall_trial.py"
     },
     {
@@ -3385,6 +3415,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/ops/_send_support.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/ops/_shelf_support.py"
     },
     {
@@ -3855,6 +3890,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/ops/test_saveagain.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/ops/test_savebranch.py"
     },
     {
@@ -3871,6 +3911,16 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/ops/test_savelist.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/ops/test_savelists.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/ops/test_savelook.py"
     },
     {
       "layer": "tests",
@@ -3896,6 +3946,16 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/ops/test_saverundo.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/ops/test_savesend.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/ops/test_saveserver.py"
     },
     {
       "layer": "tests",
@@ -5235,6 +5295,7 @@
         "agentware_lib.ops.orgmigrate",
         "agentware_lib.ops.planlint",
         "agentware_lib.ops.prefercapture",
+        "agentware_lib.ops.savelists",
         "agentware_lib.ops.savemove",
         "agentware_lib.ops.saver",
         "agentware_lib.ops.team",
@@ -5672,6 +5733,7 @@
         "agentware_lib.ops.gitenv",
         "agentware_lib.ops.kbgit",
         "agentware_lib.ops.savebranch",
+        "agentware_lib.ops.saveserver",
         "agentware_lib.ops.staging"
       ],
       "dependency_direction": "core -> (nothing above)",
@@ -8365,7 +8427,8 @@
         "scan_unindexed"
       ],
       "depended_on_by": [
-        "agentware_lib.knowledge.index.indexread"
+        "agentware_lib.knowledge.index.indexread",
+        "agentware_lib.ops.savelists"
       ],
       "dependency_direction": "knowledge -> core",
       "depends_on": [
@@ -8825,7 +8888,10 @@
         "holds_all",
         "unsent"
       ],
-      "depended_on_by": [],
+      "depended_on_by": [
+        "agentware_lib.ops.savelook",
+        "agentware_lib.ops.savesend"
+      ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
         "agentware_lib.ops.gitenv",
@@ -9170,7 +9236,8 @@
       ],
       "depended_on_by": [
         "agentware_lib.ops.savemerge",
-        "agentware_lib.ops.savemove"
+        "agentware_lib.ops.savemove",
+        "agentware_lib.ops.savesend"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
@@ -9385,13 +9452,18 @@
         "agentware_lib.ops.fetchedlook",
         "agentware_lib.ops.gitlogin",
         "agentware_lib.ops.gitobjects",
+        "agentware_lib.ops.saveagain",
         "agentware_lib.ops.savebranch",
         "agentware_lib.ops.savecopy",
+        "agentware_lib.ops.savekeys",
         "agentware_lib.ops.savelist",
+        "agentware_lib.ops.savelook",
         "agentware_lib.ops.savemerge",
         "agentware_lib.ops.savemove",
         "agentware_lib.ops.saver",
         "agentware_lib.ops.saverundo",
+        "agentware_lib.ops.savesend",
+        "agentware_lib.ops.saveserver",
         "agentware_lib.ops.shelf",
         "agentware_lib.ops.shelfcopy",
         "agentware_lib.ops.staging"
@@ -9477,14 +9549,20 @@
       "depended_on_by": [
         "agentware_lib.ops.branchword",
         "agentware_lib.ops.fetchedlook",
+        "agentware_lib.ops.saveagain",
         "agentware_lib.ops.savecopy",
         "agentware_lib.ops.savekeys",
         "agentware_lib.ops.savelist",
+        "agentware_lib.ops.savelists",
+        "agentware_lib.ops.savelook",
         "agentware_lib.ops.savemerge",
         "agentware_lib.ops.savemove",
         "agentware_lib.ops.saver",
+        "agentware_lib.ops.savesend",
+        "agentware_lib.ops.saveserver",
         "agentware_lib.ops.shelf",
-        "agentware_lib.ops.shelfcopy"
+        "agentware_lib.ops.shelfcopy",
+        "agentware_lib.ops.staging"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
@@ -9556,6 +9634,7 @@
         "git_pull_ff"
       ],
       "depended_on_by": [
+        "agentware_lib.ops.savelists",
         "agentware_lib.ops.staging"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
@@ -9606,6 +9685,8 @@
     },
     {
       "anchor_symbols": [
+        "_both_had",
+        "_entry_ids",
         "_prose_conflict_disposition",
         "_push_after_clean_rebase",
         "_push_attempt",
@@ -9622,7 +9703,8 @@
       ],
       "depended_on_by": [
         "agentware_lib.features.dreamsteps.stepkbgit",
-        "agentware_lib.features.fanoutmq.mqintegrate"
+        "agentware_lib.features.fanoutmq.mqintegrate",
+        "agentware_lib.ops.savesend"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
@@ -9651,6 +9733,7 @@
       "anchor_symbols": [
         "PASSWORD",
         "_exact",
+        "_in_pieces",
         "_maybe",
         "new_lines",
         "plain",
@@ -11163,6 +11246,37 @@
     },
     {
       "anchor_symbols": [
+        "TITLE",
+        "_newest_state",
+        "as_one",
+        "named",
+        "without"
+      ],
+      "depended_on_by": [
+        "agentware_lib.ops.savesend"
+      ],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [
+        "agentware_lib.ops.gitenv",
+        "agentware_lib.ops.gitobjects",
+        "agentware_lib.ops.savebranch",
+        "agentware_lib.ops.savekeys",
+        "agentware_lib.ops.savelook",
+        "agentware_lib.ops.saver",
+        "agentware_lib.ops.saverundo",
+        "agentware_lib.ops.saveserver"
+      ],
+      "layer": "ops",
+      "name": "agentware_lib.ops.saveagain",
+      "not_owns": "the answer of the server (agentware_lib.ops.saveserver); when it is tried again (agentware_lib.ops.savesend); the sentences (agentware_lib.core.say).",
+      "owns": "without(), the same without some files, when the server, a hook or a lock says no to them; as_one(), all that is not on the server as one commit with the last texts, so that what was in between never goes out; named(), the files that a refusal names, with those that have to stay for the others.",
+      "path": "scripts/agentware_lib/ops/saveagain.py",
+      "test_file": "tests/unit/ops/test_saveagain.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
         "HEADS",
         "REMOTES",
         "SERVER",
@@ -11200,8 +11314,12 @@
       ],
       "depended_on_by": [
         "agentware_lib.ops.branchword",
+        "agentware_lib.ops.saveagain",
         "agentware_lib.ops.savecopy",
+        "agentware_lib.ops.savelook",
         "agentware_lib.ops.saver",
+        "agentware_lib.ops.savesend",
+        "agentware_lib.ops.saveserver",
         "agentware_lib.ops.shelfcopy"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
@@ -11254,17 +11372,26 @@
         "Look",
         "WHY",
         "_first",
+        "_found",
         "_id",
         "_named",
+        "_named_in",
+        "_once",
         "_sign",
+        "arrived",
+        "in_change",
+        "in_commits",
         "look"
       ],
       "depended_on_by": [
-        "agentware_lib.ops.saver"
+        "agentware_lib.ops.saveagain",
+        "agentware_lib.ops.saver",
+        "agentware_lib.ops.savesend"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
         "agentware_lib.core.wholefile",
+        "agentware_lib.ops.gitenv",
         "agentware_lib.ops.gitobjects",
         "agentware_lib.ops.keyscan",
         "agentware_lib.ops.savelist"
@@ -11272,7 +11399,7 @@
       "layer": "ops",
       "name": "agentware_lib.ops.savekeys",
       "not_owns": "the forms of a key (agentware_lib.ops.keyscan); the commit (agentware_lib.ops.saver); the sentences (agentware_lib.core.say).",
-      "owns": "look(), which of the files of a save hold a key or what may be a password, in lines that git does not have yet; Look.again(), the same question for what git has really committed; what a person is told, and that a password is named once per text.",
+      "owns": "look(), which of the files of a save hold a key or what may be a password, in lines that git does not have yet; Look.again(), the same question for what git has really committed; in_commits() and in_change(), the same before anything is sent; arrived(), what came from others; what a person is told, and that a password is named once per text.",
       "path": "scripts/agentware_lib/ops/savekeys.py",
       "test_file": "tests/unit/ops/test_savekeys.py",
       "test_file_present": true,
@@ -11328,6 +11455,75 @@
     },
     {
       "anchor_symbols": [
+        "changed",
+        "renew"
+      ],
+      "depended_on_by": [
+        "agentware_lib.ops.savesend"
+      ],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [
+        "agentware_lib.core.kblayout",
+        "agentware_lib.knowledge.index.indexrebuild",
+        "agentware_lib.ops.gitobjects",
+        "agentware_lib.ops.kbpull",
+        "agentware_lib.ops.saver"
+      ],
+      "layer": "ops",
+      "name": "agentware_lib.ops.savelists",
+      "not_owns": "how a list is made (agentware_lib.knowledge.index.indexrebuild); the move (agentware_lib.ops.savemove); the sentences (agentware_lib.core.say).",
+      "owns": "changed(), the folders whose entries a move has changed; and renew(), which makes the index and the lists of those folders anew, and the skill list, so that a colleague's note is found at once.",
+      "path": "scripts/agentware_lib/ops/savelists.py",
+      "test_file": "tests/unit/ops/test_savelists.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "_another_clone",
+        "_before",
+        "_commits",
+        "_had_a_branch",
+        "_kept",
+        "_lines_back",
+        "_log",
+        "_no_branch",
+        "_on_in_another_place",
+        "_only_a_memory",
+        "_setting",
+        "_taken_back",
+        "_title",
+        "apart",
+        "foreign",
+        "goes_on",
+        "look",
+        "made_anew",
+        "new_clone",
+        "seen"
+      ],
+      "depended_on_by": [
+        "agentware_lib.ops.saveagain",
+        "agentware_lib.ops.savesend"
+      ],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [
+        "agentware_lib.ops.branchword",
+        "agentware_lib.ops.gitenv",
+        "agentware_lib.ops.gitobjects",
+        "agentware_lib.ops.savebranch",
+        "agentware_lib.ops.saveserver"
+      ],
+      "layer": "ops",
+      "name": "agentware_lib.ops.savelook",
+      "not_owns": "the fetch (agentware_lib.ops.saveserver); teams, locks and members in the fetched state (agentware_lib.ops.fetchedlook); the note of the branch (agentware_lib.ops.savebranch); the sentences (agentware_lib.core.say).",
+      "owns": "look(), asked after every fetch and before anything is merged or sent: does the server still have all that this clone has had from it, is it the same memory, and is it only a memory; seen(), those states; the lines for a new clone.",
+      "path": "scripts/agentware_lib/ops/savelook.py",
+      "test_file": "tests/unit/ops/test_savelook.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
         "Merge",
         "TITLE",
         "_Names",
@@ -11336,7 +11532,8 @@
         "only_added"
       ],
       "depended_on_by": [
-        "agentware_lib.ops.savemove"
+        "agentware_lib.ops.savemove",
+        "agentware_lib.ops.savesend"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
@@ -11374,7 +11571,9 @@
         "move",
         "news"
       ],
-      "depended_on_by": [],
+      "depended_on_by": [
+        "agentware_lib.ops.savesend"
+      ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
         "agentware_lib.core.filelock",
@@ -11417,7 +11616,6 @@
         "_look_back",
         "_plain_title",
         "_ready",
-        "_reason",
         "_saved",
         "_stage",
         "_staged",
@@ -11426,17 +11624,21 @@
         "_tell",
         "_tell_all",
         "_tidy",
-        "_unstage",
         "_waiting_deletions",
         "is_engine",
         "keys_waiting",
         "lies",
+        "reason_of",
         "save",
         "sift",
+        "unstage",
         "waiting"
       ],
       "depended_on_by": [
         "agentware_lib.ops.kbgit",
+        "agentware_lib.ops.saveagain",
+        "agentware_lib.ops.savelists",
+        "agentware_lib.ops.savesend",
         "agentware_lib.ops.staging"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
@@ -11482,9 +11684,12 @@
       ],
       "depended_on_by": [
         "agentware_lib.ops.asideword",
+        "agentware_lib.ops.saveagain",
         "agentware_lib.ops.savecopy",
         "agentware_lib.ops.savemove",
         "agentware_lib.ops.saver",
+        "agentware_lib.ops.savesend",
+        "agentware_lib.ops.saveserver",
         "agentware_lib.ops.shelfcopy"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
@@ -11497,6 +11702,84 @@
       "owns": "living(), whether a git runs in this clone; run(), a git call that gets past the lock file of a dead git; opened(), stop() and stopped(), what a person has open in git here and why nobody may commit now.",
       "path": "scripts/agentware_lib/ops/saverundo.py",
       "test_file": "tests/unit/ops/test_saverundo.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "Sent",
+        "WAIT",
+        "_Send",
+        "_as_news",
+        "_listed",
+        "_rounds",
+        "pull",
+        "send"
+      ],
+      "depended_on_by": [],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [
+        "agentware_lib.ops.branchword",
+        "agentware_lib.ops.fetchedlook",
+        "agentware_lib.ops.gitenv",
+        "agentware_lib.ops.gitobjects",
+        "agentware_lib.ops.kbsync",
+        "agentware_lib.ops.saveagain",
+        "agentware_lib.ops.savebranch",
+        "agentware_lib.ops.savekeys",
+        "agentware_lib.ops.savelists",
+        "agentware_lib.ops.savelook",
+        "agentware_lib.ops.savemerge",
+        "agentware_lib.ops.savemove",
+        "agentware_lib.ops.saver",
+        "agentware_lib.ops.saverundo",
+        "agentware_lib.ops.saveserver",
+        "agentware_lib.ops.shelf",
+        "agentware_lib.ops.shelfcopy",
+        "agentware_lib.ops.staging"
+      ],
+      "layer": "ops",
+      "name": "agentware_lib.ops.savesend",
+      "not_owns": "the server's answers (agentware_lib.ops.saveserver); whether its state may be merged (agentware_lib.ops.savelook); the merge (agentware_lib.ops.savemerge) and the move (agentware_lib.ops.savemove); commits made again (agentware_lib.ops.saveagain); the lists afterwards (agentware_lib.ops.savelists); the commit of the notes (agentware_lib.ops.saver).",
+      "owns": "send() and pull(), one word in rounds: fetch, look, merge beside the folder, push exactly that commit, then let the folder follow; and Sent, what became of it.",
+      "path": "scripts/agentware_lib/ops/savesend.py",
+      "test_file": "tests/unit/ops/test_savesend.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "FASTER",
+        "HOOK",
+        "NO_ANSWER",
+        "REFUSED",
+        "SENT",
+        "_answer",
+        "branches",
+        "fetch",
+        "no_answer",
+        "push",
+        "shown"
+      ],
+      "depended_on_by": [
+        "agentware_lib.ops.saveagain",
+        "agentware_lib.ops.savelook",
+        "agentware_lib.ops.savesend"
+      ],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [
+        "agentware_lib.core.say",
+        "agentware_lib.ops.gitenv",
+        "agentware_lib.ops.gitobjects",
+        "agentware_lib.ops.savebranch",
+        "agentware_lib.ops.saverundo"
+      ],
+      "layer": "ops",
+      "name": "agentware_lib.ops.saveserver",
+      "not_owns": "whether what stands there may be merged (agentware_lib.ops.savelook); when something is sent, and how often it is tried (agentware_lib.ops.savesend); the sentences (agentware_lib.core.say).",
+      "owns": "fetch(), the state of the one branch; branches(), all of them, only to look; push(), one commit to that branch, and what the answer means.",
+      "path": "scripts/agentware_lib/ops/saveserver.py",
+      "test_file": "tests/unit/ops/test_saveserver.py",
       "test_file_present": true,
       "verbs": []
     },
@@ -11996,6 +12279,7 @@
         "agentware_lib.ops.savemerge",
         "agentware_lib.ops.savemove",
         "agentware_lib.ops.saver",
+        "agentware_lib.ops.savesend",
         "agentware_lib.ops.shelfcopy"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
@@ -12031,7 +12315,8 @@
       "depended_on_by": [
         "agentware_lib.ops.asideword",
         "agentware_lib.ops.savecopy",
-        "agentware_lib.ops.saver"
+        "agentware_lib.ops.saver",
+        "agentware_lib.ops.savesend"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
@@ -12112,6 +12397,7 @@
         "_truncate_subject",
         "cmd_kb_git_commit",
         "cmd_kb_git_pull",
+        "entry_ids_of",
         "file_has_conflict_markers",
         "git_entry_ids_at_ref",
         "git_fetch",
@@ -12135,7 +12421,8 @@
         "agentware_lib.ops.asideword",
         "agentware_lib.ops.kbgit",
         "agentware_lib.ops.kbsync",
-        "agentware_lib.ops.orglint"
+        "agentware_lib.ops.orglint",
+        "agentware_lib.ops.savesend"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
@@ -12146,6 +12433,7 @@
         "agentware_lib.core.say",
         "agentware_lib.features.skilllock",
         "agentware_lib.ops.gitenv",
+        "agentware_lib.ops.gitobjects",
         "agentware_lib.ops.kbgit",
         "agentware_lib.ops.kbpull",
         "agentware_lib.ops.kbstage",

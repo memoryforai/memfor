@@ -8,7 +8,7 @@
  },
  "counts": {
   "legacy": 227,
-  "lib": 699,
+  "lib": 718,
   "legacy_only": 248,
   "shared": 227,
   "divergent": 17
@@ -34,15 +34,27 @@
    0,
    2
   ],
+  "REFUSED": [
+   0,
+   2
+  ],
   "WAIT": [
    0,
    2
   ],
   "_EXPORTS": [
    0,
-   223
+   228
   ],
   "_HELD": [
+   0,
+   2
+  ],
+  "_LONGEST": [
+   0,
+   2
+  ],
+  "_REFUSALS": [
    0,
    2
   ]

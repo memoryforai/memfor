@@ -32,6 +32,7 @@ _BRING, _PURPOSE, _BEGINNINGS = "", ", on purpose", ", two beginnings"
 
 #: git's own log of a branch: everything but these counts as received.
 _OWN = re.compile(r"commit( \((initial|amend)\))?:|Branch: renamed ")
+_MERGE = re.compile(r"merge (\S+): ")
 
 
 # --- where it goes -----------------------------------------------------------
@@ -122,12 +123,14 @@ def unsent(clone, old, branch):
                   if there.get(path) != at)
 
 
-def holds_all(clone, old, branch):
+def holds_all(clone, old, branch, looked=False):
     """Does `branch` hold every state of a server that `old` has had?
 
     By memfor's note, by git's names for the server's branches, and by git's log of
     `old`. If not, somebody may have taken it out of the history. A branch whose
     server branch git here no longer has may have received all that it holds.
+    `looked`: the caller has asked about that for `old` already, and a merge of
+    another branch here is no news from a server.
     """
     def rows(*words):
         return (gitenv.asked(clone.top, *words) or "").split("\n")
@@ -135,12 +138,15 @@ def holds_all(clone, old, branch):
     note = savebranch.written(clone)
     states = list((note.get("had") or {}).values()) + [note.get("state")]
     refs = rows("for-each-ref", "--format=%(refname)", "refs/remotes")
-    gone = [b for b, goes in savebranch.follows(clone).items()
-            if goes and savebranch.tracking(dict(remote=goes[0], goal=goes[1])) not in refs]
+    here = savebranch.follows(clone)
+    gone = [b for b, goes in here.items() if goes and not (looked and b == old)
+            and savebranch.tracking(dict(remote=goes[0], goal=goes[1])) not in refs]
     new = set(rows("rev-list", old, "^" + branch))  # what a merge would bring
     for row in rows("reflog", "show", "--format=%H %gs", old, "--"):
         commit, _, said = row.partition(" ")
-        if said and commit in new and not _OWN.match(said):
+        merged = _MERGE.match(said) if looked else None
+        own = _OWN.match(said) or merged and HEADS + merged.group(1) in here
+        if said and commit in new and not own:
             return False
     return not any(gitenv.asked(clone.top, "merge-base", old, rev) in new
                    for rev in filter(None, states + refs + gone))

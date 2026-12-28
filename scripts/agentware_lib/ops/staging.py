@@ -61,6 +61,7 @@ from agentware_lib.ops.kbstage import (   # noqa: F401  (re-export)
 )
 import agentware_lib.knowledge.index as index
 import agentware_lib.ops.gitenv as gitenv
+import agentware_lib.ops.gitobjects as gitobjects
 import agentware_lib.ops.saver as saver
 from agentware_lib.core.gitio import (
     _git, _git_head, _git_noninteractive_env)
@@ -342,8 +343,8 @@ def git_entry_ids_at_ref(target, ref, rel_prefix=None):
 
     Lists the tree at `ref` WITHOUT a checkout (`git ls-tree -r`), keeps only
     indexable entry files (the same `<sub>/…md` candidate rule as
-    `scan_entry_files`, minus the `<sub>/index.md` rosters), reads each blob via
-    `git show <ref>:<path>`, and parses its frontmatter `id`. Returns None when
+    `scan_entry_files`, minus the `<sub>/index.md` rosters), reads all of them with
+    one git, and parses the frontmatter `id` of each. Returns None when
     `ref` does not resolve, so the nothing-lost gate can SKIP an unavailable
     parent (e.g. `@{upstream}` during a detached-HEAD rebase) rather than
     mis-count it as empty. Pure git — no new dependency (C-5).
@@ -355,12 +356,13 @@ def git_entry_ids_at_ref(target, ref, rel_prefix=None):
     """
     if rel_prefix is None:
         rel_prefix = kb_rel_prefix(target)
-    ls = _git(target, "ls-tree", "-r", "--name-only", ref)
+    # --full-tree: in a team's folder git lists only that folder else, by names that
+    # begin there, and then no entry matches the prefix.
+    ls = _git(target, "ls-tree", "-r", "-z", "--full-tree", "--name-only", ref)
     if ls.returncode != 0:
         return None
-    ids = set()
-    for rel in ls.stdout.splitlines():
-        rel = rel.strip().strip('"')
+    files = []
+    for rel in ls.stdout.split("\0"):
         if not rel.endswith(".md"):
             continue
         inner = _strip_rel_prefix(rel, rel_prefix)
@@ -371,10 +373,16 @@ def git_entry_ids_at_ref(target, ref, rel_prefix=None):
             continue
         if not index._is_sync_candidate(inner):
             continue
-        show = _git(target, "show", "%s:%s" % (ref, rel))
-        if show.returncode != 0:
-            continue
-        fields, _body = frontmatter.split_frontmatter(show.stdout)
+        files.append(rel)
+    return entry_ids_of(gitobjects.texts(target, ref, files).values())
+
+
+def entry_ids_of(texts):
+    """The ids in the frontmatter of these texts (bytes, None for a missing one)."""
+    ids = set()
+    for text in texts:
+        fields, _body = frontmatter.split_frontmatter(
+            (text or b"").decode("utf-8", "replace"))
         if fields and fields.get("id"):
             ids.add(fields["id"])
     return ids
@@ -425,7 +433,7 @@ _EXPORTS = [
     "git_pull_ff",
     "git_fetch", "cmd_kb_git_pull", "_is_derived_rel", "git_unmerged_paths",
     "git_rebase_in_progress", "file_has_conflict_markers", "git_push", "_push_was_rejected",
-    "RC_REPUSH_RACE", "git_entry_ids_at_ref", "kb_entry_ids", "KB_PUSH_MAX_RETRIES",
+    "RC_REPUSH_RACE", "git_entry_ids_at_ref", "entry_ids_of", "kb_entry_ids", "KB_PUSH_MAX_RETRIES",
     "_KB_PUSH_BACKOFF_BASE", "_KB_PUSH_BACKOFF_CAP", "_kb_push_backoff_delay",
     "_kb_commit_subject",
 ]
