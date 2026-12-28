@@ -28,13 +28,15 @@ class CasesTest(WorldTestCase):
         """106 cases: a word that comes later takes its cases out of LATER, and this
         number says that none is forgotten."""
         names = ([c[0] for c in cases.JUDGED + cases.INSIDE]
+                 + [c[0] for rows in cases.LINES.values() for c in rows]
                  + [n for rows in cases.OTHERS.values() for n, _s in rows]
                  + [n for rows in cases.LATER.values() for n, _s in rows])
         self.assertEqual(len(names), len(set(names)))
         self.assertEqual(len(names), 106)
         self.assertEqual((len(cases.JUDGED), len(cases.INSIDE)), (50, 10))
+        self.assertEqual({k: len(v) for k, v in cases.LINES.items()}, {27: 3})
         self.assertEqual({k: len(v) for k, v in cases.OTHERS.items()},
-                         {27: 3, 28: 15, 29: 1, 30: 5, 31: 1})
+                         {28: 15, 29: 1, 30: 5, 31: 1})
         self.assertEqual({k: len(v) for k, v in cases.LATER.items()}, {1: 10, 2: 11})
         marks = {c[2] for c in cases.JUDGED} | {
             s for t in (cases.OTHERS, cases.LATER) for rows in t.values() for _n, s in rows}

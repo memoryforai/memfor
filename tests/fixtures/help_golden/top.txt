@@ -1,4 +1,6 @@
-usage: agentware [-h] [--format {text,json}] <command> ...
+usage: agentware [-h] [--format {text,json}] [--team TEAM] [--repo REPO]
+                 [--args-file FILE]
+                 <command> ...
 
 Deterministic CLI toolkit for an agentware workspace.
 
@@ -88,3 +90,7 @@ positional arguments:
 options:
   -h, --help            show this help message and exit
   --format {text,json}  output format (default: text)
+  --team TEAM           the team that the command is for (before the command)
+  --repo REPO           the repository of that team (before the command)
+  --args-file FILE      take the next words from this file, a list in JSON; it
+                        is deleted afterwards (any command takes it)

@@ -160,6 +160,11 @@
     {
       "layer": "lib",
       "line_cap": 600,
+      "path": "scripts/agentware_lib/core/cmdline.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
       "path": "scripts/agentware_lib/core/config/__init__.py"
     },
     {
@@ -2795,6 +2800,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/core/test_cmdline.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/core/test_embedderapi.py"
     },
     {
@@ -4766,9 +4776,11 @@
       ],
       "dependency_direction": "cli -> core, features, knowledge, ops, retrieval",
       "depends_on": [
+        "agentware_lib.core.cmdline",
         "agentware_lib.core.filelock",
         "agentware_lib.core.projectcontext",
         "agentware_lib.core.say",
+        "agentware_lib.core.startrecord",
         "agentware_lib.features.migratecmd",
         "agentware_lib.verbs"
       ],
@@ -4812,6 +4824,41 @@
       "path": "scripts/agentware_lib/core/capture.py",
       "test_file": "tests/unit/core/test_capture.py",
       "test_file_present": false,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "ARGS_FILE",
+        "Line",
+        "Parser",
+        "_TooLate",
+        "_add_args_file",
+        "_is_args_file",
+        "_knows_teams",
+        "_own_file",
+        "_refused",
+        "_typed_words",
+        "_without_team",
+        "add_options",
+        "takes_a_note"
+      ],
+      "depended_on_by": [
+        "agentware_lib.cli"
+      ],
+      "dependency_direction": "core -> (nothing above)",
+      "depends_on": [
+        "agentware_lib.core.config.mysettings",
+        "agentware_lib.core.config.whichteam",
+        "agentware_lib.core.saystart",
+        "agentware_lib.core.startrecord"
+      ],
+      "layer": "core",
+      "name": "agentware_lib.core.cmdline",
+      "not_owns": "the commands and their own options (each module declares its own); which team is meant (agentware_lib.core.config.whichteam); whether a place may be used (agentware_lib.core.mayuse); the sentences (agentware_lib.core.saystart).",
+      "owns": "Parser, which takes no shortened option on any level; the options of every command (add_options): `--team` and `--repo` before the command word, and `--args-file`, whose words come from a file; Line, one typed line from its words to its end; and takes_a_note(), which commands may not fall back on the default team.",
+      "path": "scripts/agentware_lib/core/cmdline.py",
+      "test_file": "tests/unit/core/test_cmdline.py",
+      "test_file_present": true,
       "verbs": []
     },
     {
@@ -5011,6 +5058,7 @@
         "the_repository"
       ],
       "depended_on_by": [
+        "agentware_lib.core.cmdline",
         "agentware_lib.core.config.oldplace",
         "agentware_lib.core.config.whichteam",
         "agentware_lib.core.mayuse"
@@ -5131,7 +5179,9 @@
         "every",
         "for_record"
       ],
-      "depended_on_by": [],
+      "depended_on_by": [
+        "agentware_lib.core.cmdline"
+      ],
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [
         "agentware_lib.core.config.mysettings",
@@ -6044,6 +6094,7 @@
         "SAVE",
         "START",
         "_line",
+        "_ours",
         "_own",
         "_rows",
         "_suggest",
@@ -6057,6 +6108,7 @@
         "start_line"
       ],
       "depended_on_by": [
+        "agentware_lib.core.cmdline",
         "agentware_lib.core.config.whichteam",
         "agentware_lib.core.mayuse",
         "agentware_lib.core.startrecord"
@@ -6113,6 +6165,8 @@
         "write"
       ],
       "depended_on_by": [
+        "agentware_lib.cli",
+        "agentware_lib.core.cmdline",
         "agentware_lib.core.config.whichteam",
         "agentware_lib.core.mayuse"
       ],

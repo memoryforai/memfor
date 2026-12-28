@@ -39,7 +39,7 @@ PARTS = {
     "lock": "personal, Claude Code", "asked": 'team "ops"', "name": "MEMFOR_TEAM",
     "value": "ops", "harnesses": ["claude", "codex"], "chat": "0a1b", "field": "PROJECT",
     "program": "claude", "engine": "/home/ana/aw", "who": "ana", "computer": "macbook",
-    "since": "09:12", "why": "moving",
+    "since": "09:12", "why": "moving", "option": "--team",
 }
 #: Refusals that say themselves what did not happen, not at their end.
 SAYS_IT_ITSELF = {"no hook": "Nothing was started. Open it with memfor, not with claude.",
@@ -253,8 +253,8 @@ class RefusedTest(unittest.TestCase):
 
     def test_every_suggested_line_is_read_back_by_a_shell(self):
         """The words of the person arrive as they were typed: a quote, a line break."""
-        wanted = [["--team", "it's $HOME", "recall", "it's\n%PATH% \u00fc", "--", "--team", "x"],
-                  ["--team", "ui", "recall", "it's\n%PATH% \u00fc", "--", "--team", "x"]]
+        # What stands behind `recall` is its own.
+        wanted = [["--team", name] + list(TYPED[1:]) for name in ("it's $HOME", "ui")]
         with mock.patch.object(say, "_powershell", lambda: False):  # test_say has both
             lines = re.findall(r"(?m)^ +(\S*agentware .*)$", every_sentence()["which team"])
         got = []
@@ -262,8 +262,7 @@ class RefusedTest(unittest.TestCase):
             out = subprocess.run([BASH], input=os.fsencode("printf '%s\\0' " + line + "\n"),
                                  stdout=subprocess.PIPE, check=True).stdout
             got.append([os.fsdecode(w) for w in out.split(b"\0")[1:-1]])
-        # `--team=` stood behind `recall`, so the new value stands there too.
-        self.assertEqual(got, [[w[2]] + w[:2] + w[3:] for w in wanted])
+        self.assertEqual(got, wanted)
 
 
     def test_on_windows_every_line_can_be_typed(self):
@@ -298,8 +297,15 @@ class RetypedTest(unittest.TestCase):
                  "memfor --team work/ui"),
                 ("memfor --repo wrk", {"--repo": "work"}, "memfor --repo work"),
                 ("memfor --repo=home", {"--team": "ui", "--repo": None}, "memfor --team ui"),
+                # Behind the command of agentware nothing is ours to change.
                 ("agentware learn --topic --team", {"--team": "ui"},
-                 "agentware learn --topic --team ui"),
+                 "agentware --team ui learn --topic --team"),
+                ("/x/agentware --team opz --format json fanout teardown a --repo /p",
+                 {"--team": "ops", "--repo": None},
+                 "/x/agentware --team ops --format json fanout teardown a --repo /p"),
+                ("agentware --format=json --repo wrk recall --team ui", {"--repo": "work"},
+                 "agentware --format=json --repo work recall --team ui"),
+                ("agentware --help", {"--team": "ui"}, "agentware --team ui --help"),
                 ("memfor -- --team x", {"--team": "ops"}, "memfor --team ops -- --team x"),
                 ("memfor --team", {"--team": "ops"}, "memfor --team ops")):
             with self.subTest(line=line):

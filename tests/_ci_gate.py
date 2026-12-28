@@ -92,6 +92,7 @@ START_MODULES = (
     ("tests.integration.test_wall_trial", ("windows",),
      "Only Windows has permissions that can lock a session out of a folder "
      "without an administrator."),
+    ("tests.unit.core.test_cmdline", SYSTEMS, ""),
     ("tests.unit.core.test_livingprocs", SYSTEMS, ""),
     ("tests.unit.core.test_mayuse", SYSTEMS, ""),
     ("tests.unit.core.test_mysettings", SYSTEMS, ""),

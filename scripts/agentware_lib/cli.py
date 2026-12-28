@@ -27,7 +27,7 @@ import os
 import sys
 
 from . import verbs
-from .core import filelock, projectcontext, say
+from .core import cmdline, filelock, projectcontext, say, startrecord
 from .features import migratecmd
 
 
@@ -45,7 +45,7 @@ def assemble_parser():
     fmt_parent.add_argument("--format", choices=("text", "json"), default="text",
                             help="output format (default: text)")
 
-    parser = argparse.ArgumentParser(
+    parser = cmdline.Parser(
         prog="agentware",
         parents=[fmt_parent],
         description="Deterministic CLI toolkit for an agentware workspace.")
@@ -54,7 +54,7 @@ def assemble_parser():
 
     for verb, module, attr in verbs.registration():
         verbs.resolve(verb, module, attr)(sub, fmt_parent)
-    return parser
+    return cmdline.add_options(parser)
 
 
 def build_parser():
@@ -97,15 +97,21 @@ def main(argv=None):
     by forgetting to call it.
 
     A writer that gets no lock on the memory ends here too, whichever verb it is:
-    one sentence, exit code 125, and nothing was written.
+    one sentence, exit code 125, and nothing was written. The same for a team, a file
+    of words or a memory that this command cannot have (`core.cmdline`).
     """
     parser = build_parser()
-    args = parser.parse_args(argv)
     try:
-        rc = migratecmd._kb_predispatch_gate(args)
-        if rc is not None:
-            return rc
-        return args.func(args)
+        with cmdline.Line(argv) as line:
+            args = parser.parse_args(line.words())
+            line.settle(args, migratecmd._kb_writer_funcs())
+            rc = migratecmd._kb_predispatch_gate(args)
+            if rc is not None:
+                return rc
+            return line.done(args.func(args))
+    except startrecord.Refused as refused:
+        sys.stderr.write("%s\n" % refused)
+        return refused.code
     except filelock.NoLock as refused:
         sys.stderr.write(say.no_lock(refused.situation, folder=refused.folder,
                                      seconds=refused.seconds,

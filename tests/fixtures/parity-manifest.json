@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 604,
+    "rows": 605,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 130,
@@ -42,7 +42,7 @@
       "dream_maintenance": 7,
       "env_config": 82,
       "evaluation_quality": 4,
-      "kb_integrity": 42,
+      "kb_integrity": 43,
       "loop_orchestration": 7,
       "modularity": 21,
       "org_team": 7,
@@ -51,13 +51,13 @@
       "test_corpus": 256
     },
     "by_status": {
-      "required": 595,
+      "required": 596,
       "excluded": 5,
       "superseded": 4
     },
     "by_verification": {
       "generated": 482,
-      "curated": 117,
+      "curated": 118,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -166,6 +166,7 @@
         22,
         23,
         24,
+        27,
         53,
         57,
         91
@@ -3319,6 +3320,27 @@
           "kind": "write",
           "path": "scripts/_unclaimed_coverage_probe.py",
           "text": "import os\n\n\ndef probe():\n    return os.getcwd()\n"
+        }
+      }
+    },
+    {
+      "id": "cli:the-words-arrive-as-they-were-typed",
+      "dimension": "kb_integrity",
+      "capability": "No shortened option on any level, `--team` and `--repo` before each command, and `--args-file`, whose words arrive byte for byte (`core.cmdline`); a note is not saved into the default team if there are several",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 27,
+      "evidence": {
+        "test": "tests.unit.core.test_cmdline",
+        "mutation": "take any file for `--args-file`: a file of the person is deleted after the command",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/cmdline.py",
+          "find": "    if not _FILE_NAME.fullmatch(name):",
+          "replace": "    if False:"
         }
       }
     },

@@ -1,12 +1,13 @@
-"""One start, from the first question to the last, with real processes.
+"""One start, from the typed line to the end of the session, with real processes.
 
 A start decides (`core.config.whichteam`) and writes its record (`core.startrecord`).
 Everything in its session finds that record by itself, and both questions, "which team
 is meant" and "may this place be used" (`core.mayuse`), have to give one answer: the
-same team, or the same refusal.
+same team, or the same refusal. The command line of `agentware` brings a typed team and
+the words of a file to the command that they are for.
 """
 
-from tests._paths import link_folder
+from tests._paths import REPO_ROOT, link_folder
 from tests.unit.core import _whichteam_cases as cases
 from tests.unit.core._session_support import Session
 from tests.unit.core._whichteam_support import WorldTestCase, bare, startrecord, whichteam
@@ -14,8 +15,13 @@ from tests.unit.core._whichteam_support import WorldTestCase, bare, startrecord,
 import json
 import os
 import re
+import subprocess
+import sys
 import unittest
 from unittest import mock
+
+#: What PowerShell and a `.cmd` file change or cut off.
+TEXT = 'one "two"\nthree %PATH% & \'four\' ^ | > `five` $HOME\n\u00fcber \u4e2d\\'
 
 #: A command of a session, as one program: it decides, then asks for the place.
 COMMAND = """
@@ -127,6 +133,99 @@ class OneStartTest(StartTestCase):
         session.end()
         got = self.command(outside, dict(env, AGENTWARE_KNOWLEDGE_DIR=self.tmp + "/gone"))
         self.assertEqual((got["decide"][:2], got["may_use"]), (["team", only], None))
+
+
+class CommandLineTest(StartTestCase):
+    """`scripts/agentware` itself, as a terminal starts it."""
+
+    def setUp(self):
+        super().setUp()
+        self.temporary = self.folder("tmp")
+
+    def agentware(self, *words, **env):
+        words = [sys.executable, os.path.join(REPO_ROOT, "scripts", "agentware")] + list(words)
+        env = dict(os.environ, TMPDIR=self.temporary, TEMP=self.temporary,
+                   TMP=self.temporary, **env)
+        done = subprocess.run(words, env=env, stdin=subprocess.DEVNULL, encoding="utf-8",
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=self.tmp)
+        return done.returncode, done.stdout + done.stderr
+
+    def learn(self, topic, *front, **env):
+        return self.agentware(*front, "learn", "--topic", topic, "--summary", "s",
+                              "--tags", "a", "--content", "c", **env)
+
+    def memory(self, repository, team):
+        return os.path.join(self.tmp, repository, "teams", team)
+
+    def note(self, repository, team, topic):
+        return os.path.join(self.memory(repository, team), "learnings", topic + ".md")
+
+    def test_a_typed_team_gets_the_note(self):
+        self.build("memories", "work", "client")
+        for front, place in ((["--team", "ops"], ("work", "ops")),
+                             (["--team", "client/ui"], ("client", "ui")),
+                             (["--team", "personal", "--team", "ui", "--repo=work"],
+                              ("work", "ui"))):
+            code, said = self.learn("typed", *front)
+            self.assertEqual(code, 0, said)
+            self.assertTrue(os.path.isfile(self.note(*place, "typed")), said)
+        self.assertFalse(os.path.exists(self.note("memories", "personal", "typed")))
+        code, said = self.agentware("--team", "ops", "config", "--knowledge-dir-only")
+        self.assertEqual((code, said.strip()), (0, self.memory("work", "ops")))
+
+    def test_a_save_without_a_team_is_refused_if_there_are_several(self):
+        self.build("memories", "work")
+        before = self.everything()
+        for front, env, want in (
+                ([], {}, "you have 3 teams. Say where this goes:"),
+                (["--team", "persnal"], {}, "--team personal learn --topic lost"),
+                ([], {"MEMFOR_TEAM": "opz"}, "(MEMFOR_TEAM)"),
+                (["--team", ""], {}, "--team needs a name.")):
+            code, said = self.learn("lost", *front, **env)
+            self.assertEqual(code, 125, said)
+            self.assertIn(want, said)
+            self.assertIn("Nothing was saved.", said)
+            self.assertNotIn("Traceback", said)
+        for words in (["--te", "ops", "recall", "x"], ["--team"], ["recall", "x", "--form"]):
+            code, said = self.agentware(*words)
+            self.assertEqual(code, 2, said)
+        self.assertEqual(self.everything(), before)
+        self.build("client", default={"harness": "claude"})
+        code, said = self.learn("alone")
+        self.assertEqual(code, 0, said)
+        self.assertTrue(os.path.isfile(self.note("client", "ui", "alone")), said)
+
+    def test_a_text_from_a_file_arrives_byte_for_byte(self):
+        self.build("memories", "work")
+        words = ["--topic", "whole", "--summary", "s", "--tags", "a", "--content", TEXT]
+        path = self.write(os.path.join(self.temporary, "memfor-args-1.json"),
+                          json.dumps(words, ensure_ascii=False))
+        code, said = self.agentware("learn", "--args-file", path)
+        self.assertEqual(code, 125, said)
+        self.assertTrue(os.path.exists(path), "the line that it names can be typed")
+        self.assertIn("--team ops learn --args-file", said)
+        code, said = self.agentware("--team", "ops", "learn", "--args-file", path)
+        self.assertEqual(code, 0, said)
+        self.assertIn(TEXT.encode(), self.read(self.note("work", "ops", "whole")))
+        self.assertFalse(os.path.exists(path))
+        self.write(path, json.dumps(words)[:-1])
+        before = self.everything()
+        code, said = self.agentware("--team", "ops", "learn", "--args-file", path)
+        self.assertEqual(code, 125, said)
+        self.assertIn("cannot be used for --args-file", said)
+        self.assertEqual(self.everything(), before, "a broken file is refused and stays")
+
+    def test_recall_inside_a_session(self):
+        self.build("memories", "work")
+        self.learn("in-ops", "--team", "ops")
+        env = self.session(cases.ALIVE)
+        code, said = self.agentware("recall", "in ops", "--team", "ops", **env)
+        self.assertEqual(code, 0, said)
+        self.assertIn("learn-in-ops", said)
+        code, said = self.agentware("recall", "in ops", "--team", "ui", **env)
+        self.assertEqual(code, 125, said)
+        self.assertIn("this session is locked to ops, Claude Code.", said)
+        self.assertNotIn("learn-in-ops", said)
 
 
 class CasesTest(StartTestCase):

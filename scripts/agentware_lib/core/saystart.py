@@ -99,6 +99,13 @@ _REFUSED = {
                       ""),
     "no harness yet": ("no harness is set up for memfor.",
                        (("Set it up:", "setup_harness", "harnesses"),), ""),
+    # --- the words of the line
+    "no name": ("{option} needs a name.", (), ""),
+    "no args file": ("--args-file needs a file.", (), ""),
+    "two args files": ("--args-file can stand only once in a line.", (), ""),
+    "args file": ("{path} cannot be used for --args-file: {reason}.\nNothing in it was "
+                  "changed. It has to be a file memfor-args-NAME.json in the folder for "
+                  "temporary files, with a list of texts in JSON.", (), ""),
     # --- the repository, the folder, the files
     "no repository": ('there is no repository "{word}" on this computer{by}.', (
         ("Did you mean:", _TYPED, "near"), ("Your repositories:", "", "repositories"),
@@ -182,15 +189,28 @@ _ONE_LINE = ("no harness",)
 _PART_RE = re.compile(r"\{(\w+)\}")
 
 
+def _ours(line):
+    """How many words from the left are ours to change: those before `--`, which belong
+    to the harness. In a line of agentware only those before the command: behind it
+    `--repo` is a folder (`fanout`), and `--team` only sorts what `recall` finds.
+    """
+    end = line.index("--") if "--" in line else len(line)
+    if _own("agentware", line) != line[0]:
+        return end
+    at = 1
+    while at < end and line[at].startswith("-"):
+        at += 1 if "=" in line[at] else 2
+    return min(at, end)
+
+
 def retyped(line, change):
     """The words of `line` with other values for the options in `change`.
 
     None takes an option out. One that was not typed goes in front of the other
-    words, where both programs take it. Behind `--` nothing is touched: these words
-    belong to the harness.
+    words, where both programs take it. Words that are not ours stay (_ours).
     """
     line = list(line)
-    end = line.index("--") if "--" in line else len(line)
+    end = _ours(line)
     words, left, place = [line[0]], dict(change), {}
     rest = iter(line[1:end])
     for word in rest:

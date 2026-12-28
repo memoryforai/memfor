@@ -1,12 +1,14 @@
 """The 106 cases of the reference model, and where each of them is judged.
 
 They come from the lab of the design (`judge/cases.py`), where a small model of
-memfor answered them. Four tables hold every case once, by its old name:
+memfor answered them. Five tables hold every case once, by its old name:
 
   JUDGED   asked in `test_whichteam.py`. Where the model and the design differ, the
            design counts; a comment says so.
   INSIDE   a save or a start inside a session whose record, chat or place is not what
            it should be; judged in `tests/integration/test_start.py`, by both questions.
+  LINES    a line that is wrong before anybody asks for a team; judged beside the parser
+           that reads it, by the task that built it.
   OTHERS   belongs to another task of the same plan: its number stands behind it.
   LATER    belongs to a word that a later plan brings: `resume` and the setting of a
            project (plan 2), `loop start` (plan 1).
@@ -173,9 +175,20 @@ INSIDE = (
      ["does not carry the id of ops any more"]),
 )
 
+#: Task of this plan -> (name, the words as typed, exit code, what must come out).
+#: 27 in `test_cmdline.py`.
+LINES = {
+    # The model spoke of memfor alone; a wrong line of agentware ends with 2, as before.
+    27: (("--team without a name", ["agentware", "--team"], 2, ["expected one argument"]),
+         # The model refused it. D 3.2, 5: the last one counts, as in every parser.
+         ("--team twice", ["agentware", "--team", "personal", "--team", "x", "recall", "q"],
+          125, ['there is no team "x" on this computer.', "Your teams:  personal"]),
+         ("shortened option", ["agentware", "--te", "personal", "recall", "q"], 2,
+          ["agentware: error: "])),
+}
+
 #: Task of this plan -> (name, session). Each becomes a test of that task.
 OTHERS = {
-    27: (("--team without a name", NONE), ("--team twice", NONE), ("shortened option", NONE)),
     28: (("5 a word that is a folder", NONE), ("5 the folder with a slash", NONE),
          ("5 the folder as the shell completes it", NONE), ("5 a word that is a team", NONE),
          ("5 a word that is a harness", NONE), ("5 a word that is nothing", NONE),

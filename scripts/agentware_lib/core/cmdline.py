@@ -1,0 +1,307 @@
+"""agentware_lib.core.cmdline — what stands on a command line of `agentware` (layer: core).
+
+Owns: Parser, which takes no shortened option on any level; the options of every
+command (add_options): `--team` and `--repo` before the command word, and
+`--args-file`, whose words come from a file; Line, one typed line from its words to its
+end; and takes_a_note(), which commands may not fall back on the default team.
+Does NOT own: the commands and their own options (each module declares its own); which
+team is meant (agentware_lib.core.config.whichteam); whether a place may be used
+(agentware_lib.core.mayuse); the sentences (agentware_lib.core.saystart).
+Layer deps: core -> core only (config.mysettings, config.whichteam, saystart,
+startrecord).
+Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
+
+Why a file with words: on Windows PowerShell hands a line to a `.cmd` file as one raw
+text. After a line break the rest is lost, `%PATH%` is replaced, and the note is still
+reported as saved. A file arrives as it was written.
+"""
+
+import argparse
+import json
+import os
+import re
+import stat
+import sys
+import tempfile
+
+import agentware_lib.core.config.mysettings as mysettings
+import agentware_lib.core.config.whichteam as whichteam
+import agentware_lib.core.saystart as saystart
+import agentware_lib.core.startrecord as startrecord
+
+ARGS_FILE = "--args-file"
+#: Only a file with such a name is read, and deleted: never one of the person's own.
+_FILE_NAME = re.compile(r"memfor-args-[^/\\]*\.json")
+
+#: Commands that can write into a memory and still take no note of one team.
+_NO_NOTE = {
+    "dream": "a scheduled job",
+    "checkup": "a scheduled job",
+    "fleet-emit": "a run writes it at its end",
+    "team": "it makes the team, or enters it",
+}
+#: Of these the words that take none: they only read, a hook runs them, or (pull) they
+#: bring what the others wrote.
+_ONLY_LOOKS = {
+    "prefer": ("prefer_command", (None, "digest", "list", "scan-queue", "seed-cursor")),
+    "kb-git": ("kb_git_command", ("pull",)),
+}
+
+
+class Parser(argparse.ArgumentParser):
+    """`--te ops` is no `--team ops`. argparse makes each sub-parser of its parent's
+    class, so this holds on every level. A shortened word would change its meaning on
+    the day on which a second option begins with it.
+    """
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **dict(kwargs, allow_abbrev=False))
+
+
+def add_options(parser):
+    """Give the whole parser, when it is complete, the options of every command."""
+    parser.add_argument("--team", dest="chosen_team", metavar="TEAM",
+                        help="the team that the command is for (before the command)")
+    parser.add_argument("--repo", dest="chosen_repo", metavar="REPO",
+                        help="the repository of that team (before the command)")
+    _add_args_file(parser, "take the next words from this file, a list in JSON; it is "
+                           "deleted afterwards (any command takes it)")
+    return parser
+
+
+def _add_args_file(parser, text):
+    # Never filled: Line puts the words in before argparse sees the line. It stands in
+    # each parser, because "every option of every command" is read from there.
+    parser.add_argument(ARGS_FILE, metavar="FILE", action=_TooLate, help=text)
+    for action in parser._actions:
+        if isinstance(action, argparse._SubParsersAction):
+            for below in dict.fromkeys(action.choices.values()):
+                _add_args_file(below, argparse.SUPPRESS)
+
+
+class _TooLate(argparse.Action):
+    def __call__(self, parser, namespace, values, option_string=None):
+        parser.error("%s cannot stand here" % ARGS_FILE)
+
+
+def takes_a_note(args, writers):
+    """Does this command write a note of one team? `writers`: the handlers that can
+    write into a memory. In a plain terminal it then wants to hear which team, if there
+    are several: a note in the wrong memory is seen too late.
+    """
+    if args.func not in writers or args.command in _NO_NOTE:
+        return False
+    word, looks = _ONLY_LOOKS.get(args.command, (None, ()))
+    return word is None or getattr(args, word) not in looks
+
+
+class Line:
+    """One line as it was typed. A `with` block of it is the time in which the command
+    runs: the variables that settle() has set are gone afterwards.
+    """
+
+    def __init__(self, argv=None):
+        self.typed = list(sys.argv[1:] if argv is None else argv)
+        self._file = None     # (path, what the system says about it)
+        self._before = None   # the variables of the caller, once settle() changes them
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        if self._before is not None:
+            os.environ.clear()
+            os.environ.update(self._before)
+
+    # --- the words
+    def words(self):
+        """The words, those of an args file in its place."""
+        end = self.typed.index("--") if "--" in self.typed else len(self.typed)
+        places = [i for i, word in enumerate(self.typed[:end]) if _is_args_file(word)]
+        if not places:
+            return list(self.typed)
+        if len(places) > 1:
+            raise _refused("two args files")
+        at, (_, is_, path) = places[0], self.typed[places[0]].partition("=")
+        after = at + 1
+        if not is_:
+            path = "".join(self.typed[after:end][:1])
+            after += 1
+        if not path:
+            raise _refused("no args file")
+        return self.typed[:at] + self._from_file(path) + self.typed[after:]
+
+    def _from_file(self, path):
+        try:
+            data, about = _own_file(path)
+            words = json.loads(data.decode("utf-8-sig"))
+            if not isinstance(words, list) or not all(isinstance(w, str) for w in words):
+                raise ValueError("it is no list of texts")
+            for word in words:
+                word.encode("utf-8")  # half a sign cannot be written into a note
+                if "\0" in word:
+                    raise ValueError("a word in it holds the sign 0")
+                if _is_args_file(word):
+                    raise ValueError("it names a second file")
+        except OSError as exc:
+            raise _refused("args file", path=path,
+                           reason=exc.strerror or str(exc)) from None
+        except (ValueError, RecursionError) as exc:  # not UTF-8, no JSON, or as above
+            raise _refused("args file", path=path, reason=str(exc)) from None
+        self._file = os.path.abspath(path), about
+        return words
+
+    def done(self, code):
+        """The command has ended with `code`. After a success its file goes; after a
+        failure it stays, so that nothing has to be written twice."""
+        if self._file and not code:
+            path, about = self._file
+            try:
+                if os.path.samestat(os.lstat(path), about):
+                    os.unlink(path)
+            except OSError:  # gone already, or an editor holds it: the command is done
+                pass
+        return code
+
+    # --- the team
+    def settle(self, args, writers):
+        """Find the memory of this command where only the command line knows it: a team
+        was typed, or a note is to be saved. Every other command finds it when it asks
+        for its memory.
+        """
+        typed = _typed_words(args)
+        inside = bool(os.environ.get(startrecord.VARIABLE))
+        note = takes_a_note(args, writers)
+        if args.command == "team" and typed.repo and not typed.team and not inside:
+            self._take_repository(typed.repo)
+        elif any(typed) or (note and _knows_teams()):
+            choice = whichteam.decide(whichteam.SAVE if note else whichteam.READ, typed,
+                                      self._as_typed(self.typed), args.command == "team")
+            self._take(choice)
+        if inside and args.command == "recall" and args.team:
+            self._only_this_team(args)
+
+    def _as_typed(self, words):
+        """With the program in front, as it was called."""
+        called = os.path.basename(sys.argv[0] or "")
+        ours = re.sub(r"\.(cmd|exe|py)$", "", called) == "agentware"
+        return [sys.argv[0] if ours else "agentware"] + words
+
+    def _take(self, choice):
+        """Hand the choice to the rest of this process, and to the programs it starts,
+        in the names that every part of the engine asks for its memory."""
+        if choice.way == "team":
+            self._set(AGENTWARE_KNOWLEDGE_DIR=choice.memory,
+                      AGENTWARE_ORG_ROOT=choice.root,
+                      AGENTWARE_TEAM=os.path.basename(choice.memory),
+                      AGENTWARE_USER_HANDLE=choice.me,
+                      AGENTWARE_CONFIG_HOME=choice.switches)
+        elif choice.way == "flat":
+            self._set(AGENTWARE_KNOWLEDGE_DIR=choice.memory)
+
+    def _set(self, **names):
+        """An empty value takes nothing away. What named another team is taken out: an
+        ended start, and a variable that lost against the typed word."""
+        if self._before is None:
+            self._before = dict(os.environ)
+        for name in (startrecord.VARIABLE, "MEMFOR_TEAM", "MEMFOR_REPO"):
+            os.environ.pop(name, None)
+        os.environ.update((name, value) for name, value in names.items() if value)
+
+    def _take_repository(self, name):
+        """`agentware --repo work team create ops`: a team that is not there yet."""
+        try:
+            data = mysettings.load() or {}
+            folder = mysettings.Repository(
+                data, mysettings.the_repository(data, name)).folder
+        except mysettings.Unusable as exc:
+            raise _refused(mysettings.situation(exc, None),
+                           **dict(exc.parts, line=self._as_typed(self.typed))) from None
+        self._set(AGENTWARE_ORG_ROOT=folder)
+
+    def _only_this_team(self, args):
+        """`recall --team`: inside a session only its own team, by whatever name. The
+        entries carry the name of the folder."""
+        choice = whichteam.decide(whichteam.READ, whichteam.Typed(args.team),
+                                  self._as_typed(["--team", args.team]
+                                                 + _without_team(self.typed)))
+        if choice.way == "session":
+            args.team = os.path.basename(choice.memory)
+
+
+def _typed_words(args):
+    """What stands before the command. An empty word is a mistake, not a missing one:
+    `--team "$T"` without a T would go to the default team."""
+    typed = whichteam.Typed(args.chosen_team, args.chosen_repo)
+    for option, word in (("--team", typed.team), ("--repo", typed.repo)):
+        if word is not None and not word.strip():
+            raise _refused("no name", option=option)
+    return typed
+
+
+def _knows_teams():
+    """Has somebody typed `memfor setup` here, or set a variable that names a team?"""
+    if os.environ.get(startrecord.VARIABLE):
+        return False  # a session has its answer; it is asked where the memory is opened
+    return os.path.lexists(mysettings.path()) or any(
+        os.environ.get(name, "").strip(startrecord.SPACE)
+        for name in ("MEMFOR_TEAM", "MEMFOR_REPO"))
+
+
+def _without_team(words):
+    """The words without any `--team NAME`, up to `--`."""
+    out, rest = [], iter(words)
+    for word in rest:
+        if word == "--":
+            return out + [word] + list(rest)
+        if word == "--team":
+            next(rest, None)
+        elif not word.startswith("--team="):
+            out.append(word)
+    return out
+
+
+# --- the file with words -------------------------------------------------------------
+def _is_args_file(word):
+    return word == ARGS_FILE or word.startswith(ARGS_FILE + "=")
+
+
+def _refused(situation, **parts):
+    refused = startrecord.Refused(situation, **parts)
+    refused.doing = saystart.SAVE  # the words for which there is such a file save
+    return refused
+
+
+def _own_file(path):
+    """(bytes, what the system says) of a file that may be read here and deleted: an
+    ordinary one of this person, with our name, in the folder for temporary files.
+    ValueError with the reason for any other.
+    """
+    folder, name = os.path.split(os.path.abspath(path))
+    if not _FILE_NAME.fullmatch(name):
+        raise ValueError("its name is not memfor-args-….json")
+    if not os.path.samefile(folder, tempfile.gettempdir()):
+        raise ValueError("it does not lie in %s" % tempfile.gettempdir())
+    # A link would lead to another file, and a pipe would let us wait for ever.
+    if not stat.S_ISREG(os.lstat(path).st_mode):
+        raise ValueError("it is no ordinary file")
+    fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+                 | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0))
+    with os.fdopen(fd, "rb") as f:
+        about = os.fstat(f.fileno())
+        if not stat.S_ISREG(about.st_mode):
+            raise ValueError("it is no ordinary file")
+        if hasattr(os, "getuid") and about.st_uid != os.getuid():
+            raise ValueError("it belongs to somebody else")
+        return f.read(), about
+
+
+_EXPORTS = [
+    "ARGS_FILE",
+    "Parser",
+    "add_options",
+    "takes_a_note",
+    "Line",
+]
+
+__all__ = list(_EXPORTS)
