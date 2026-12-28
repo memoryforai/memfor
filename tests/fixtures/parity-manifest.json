@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 596,
+    "rows": 600,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 130,
@@ -42,7 +42,7 @@
       "dream_maintenance": 7,
       "env_config": 82,
       "evaluation_quality": 4,
-      "kb_integrity": 34,
+      "kb_integrity": 38,
       "loop_orchestration": 7,
       "modularity": 21,
       "org_team": 7,
@@ -51,13 +51,13 @@
       "test_corpus": 256
     },
     "by_status": {
-      "required": 587,
+      "required": 591,
       "excluded": 5,
       "superseded": 4
     },
     "by_verification": {
       "generated": 482,
-      "curated": 109,
+      "curated": 113,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -3512,6 +3512,69 @@
       }
     },
     {
+      "id": "kb:a-process-is-its-number-and-its-start",
+      "dimension": "kb_integrity",
+      "capability": "Every living process with its parent and a start time that no time zone, no language and no clock changes (`core.livingprocs`), and one number for this computer that a copied home folder does not bring along",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.core.test_livingprocs",
+        "mutation": "take a program that has ended and is not cleared away for a living one: an ended session looks like somebody else's, and every command is refused",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/livingprocs.py",
+          "find": "    if words[0] in (b\"Z\", b\"X\", b\"x\"):",
+          "replace": "    if False:"
+        }
+      }
+    },
+    {
+      "id": "kb:a-record-is-whole-and-mine-or-refused",
+      "dimension": "kb_integrity",
+      "capability": "One file says what a start has decided (`core.startrecord`): written whole, never changed, refused if it is half, planted, somebody else's or from a newer memfor; `alive` tells the own session from another one and from an ended one",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.core.test_startrecord",
+        "mutation": "take a record that others can write: another user of this computer then chooses where the notes go",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/startrecord.py",
+          "find": "            if not _private(about):",
+          "replace": "            if False:"
+        }
+      }
+    },
+    {
+      "id": "kb:a-refusal-says-what-did-not-happen",
+      "dimension": "kb_integrity",
+      "capability": "One table for every reason why a session or a start does not go on (`core.refusals`); a person with one memory never reads the word \"team\"",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.core.test_refusals",
+        "mutation": "print a value as it is: a folder name with a line break writes a sentence of ours into the terminal",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/refusals.py",
+          "find": "else say.shown(parts[m.group(1)])",
+          "replace": "else str(parts[m.group(1)])"
+        }
+      }
+    },
+    {
       "id": "kb:a-save-takes-one-team-and-stops-for-no-file",
       "dimension": "kb_integrity",
       "capability": "`save()` (`ops.saver`) commits what one team has written, on the one branch, beside whatever the person has staged; a file that a hook refuses is left out and named, the others go",
@@ -3529,6 +3592,27 @@
           "path": "scripts/agentware_lib/ops/saver.py",
           "find": "            todo += [part[:middle], part[middle:]]",
           "replace": "            no += [(name, bad) for name in part]"
+        }
+      }
+    },
+    {
+      "id": "kb:a-session-uses-one-memory",
+      "dimension": "kb_integrity",
+      "capability": "One question before every read and write (`core.mayuse`): record, session, id of the team, chat, variables, typed words, engine, place, and for writing the member list and the lock of the team",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.core.test_mayuse",
+        "mutation": "do not compare the id in the folder: after a rename the notes of one team go into the folder of another",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/mayuse.py",
+          "find": "    if known != record[\"TEAM_ID\"]:",
+          "replace": "    if False:"
         }
       }
     },

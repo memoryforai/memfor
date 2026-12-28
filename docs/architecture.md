@@ -82,9 +82,9 @@ modules import it, i.e. what a change here ripples into).
 
 <!-- BEGIN GENERATED: module-map (python3 tests/_doc_sync.py --write) -->
 
-_230 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in the [router table](../scripts/agentware_lib/README.md) beside it._
+_234 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in the [router table](../scripts/agentware_lib/README.md) beside it._
 
-#### `core/` — 25 modules
+#### `core/` — 29 modules
 
 | Module | Owning test | Fan-in |
 |--------|-------------|--------|
@@ -96,23 +96,27 @@ _230 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.config.orgresolve` | `tests/unit/core/test_orgresolve.py` | 0 |
 | `agentware_lib.core.dates` | `tests/unit/core/test_dates.py` | 55 |
 | `agentware_lib.core.embedderapi` | `tests/unit/core/test_embedderapi.py` | 1 |
-| `agentware_lib.core.filelock` | `tests/unit/core/test_filelock.py` | 18 |
+| `agentware_lib.core.filelock` | `tests/unit/core/test_filelock.py` | 20 |
 | `agentware_lib.core.frontmatter` | `tests/unit/core/test_frontmatter.py` | 33 |
 | `agentware_lib.core.gitio` | `tests/unit/core/test_gitio.py` | 28 |
 | `agentware_lib.core.kblayout` | `tests/unit/core/test_kblayout.py` | 19 |
+| `agentware_lib.core.livingprocs` | `tests/unit/core/test_livingprocs.py` | 1 |
+| `agentware_lib.core.mayuse` | `tests/unit/core/test_mayuse.py` | 1 |
 | `agentware_lib.core.notenames` | `tests/unit/core/test_notenames.py` | 4 |
 | `agentware_lib.core.orgidentity` | `tests/unit/core/test_orgidentity.py` | 2 |
-| `agentware_lib.core.orgkeys` | `tests/unit/core/test_orgkeys.py` | 13 |
-| `agentware_lib.core.paths` | `tests/unit/core/test_paths.py` | 42 |
+| `agentware_lib.core.orgkeys` | `tests/unit/core/test_orgkeys.py` | 14 |
+| `agentware_lib.core.paths` | `tests/unit/core/test_paths.py` | 44 |
 | `agentware_lib.core.pkgchannel` | `tests/unit/core/test_pkgchannel.py` | 6 |
 | `agentware_lib.core.pkghome` | `tests/unit/core/test_pkghome.py` | 10 |
 | `agentware_lib.core.pkgstate` | `tests/unit/core/test_pkgstate.py` | 6 |
 | `agentware_lib.core.pkgtrust` | `tests/unit/core/test_pkgtrust.py` | 6 |
 | `agentware_lib.core.projectcontext` | `tests/unit/core/test_projectcontext.py` | 7 |
+| `agentware_lib.core.refusals` | `tests/unit/core/test_refusals.py` | 1 |
 | `agentware_lib.core.routing` | `tests/unit/core/test_routing.py` | 25 |
-| `agentware_lib.core.say` | `tests/unit/core/test_say.py` | 6 |
-| `agentware_lib.core.teamid` | `tests/unit/core/test_teamid.py` | 3 |
-| `agentware_lib.core.wholefile` | `tests/unit/core/test_wholefile.py` | 21 |
+| `agentware_lib.core.say` | `tests/unit/core/test_say.py` | 7 |
+| `agentware_lib.core.startrecord` | `tests/unit/core/test_startrecord.py` | 1 |
+| `agentware_lib.core.teamid` | `tests/unit/core/test_teamid.py` | 4 |
+| `agentware_lib.core.wholefile` | `tests/unit/core/test_wholefile.py` | 23 |
 
 #### `knowledge/` — 17 modules
 

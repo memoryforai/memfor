@@ -220,6 +220,16 @@
     {
       "layer": "lib",
       "line_cap": 600,
+      "path": "scripts/agentware_lib/core/livingprocs.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
+      "path": "scripts/agentware_lib/core/mayuse.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
       "path": "scripts/agentware_lib/core/notenames.py"
     },
     {
@@ -265,12 +275,22 @@
     {
       "layer": "lib",
       "line_cap": 600,
+      "path": "scripts/agentware_lib/core/refusals.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
       "path": "scripts/agentware_lib/core/routing.py"
     },
     {
       "layer": "lib",
       "line_cap": 600,
       "path": "scripts/agentware_lib/core/say.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
+      "path": "scripts/agentware_lib/core/startrecord.py"
     },
     {
       "layer": "lib",
@@ -1895,6 +1915,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/_parity_start_rows.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/_parity_sweep.py"
     },
     {
@@ -2710,6 +2735,16 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/core/_record_support.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/core/_session_support.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/core/test_embedderapi.py"
     },
     {
@@ -2730,6 +2765,16 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/core/test_livingprocs.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/core/test_mayuse.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/core/test_notenames.py"
     },
     {
@@ -2745,7 +2790,17 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/core/test_refusals.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/core/test_say.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/core/test_startrecord.py"
     },
     {
       "layer": "tests",
@@ -4994,6 +5049,8 @@
       ],
       "depended_on_by": [
         "agentware_lib.cli",
+        "agentware_lib.core.livingprocs",
+        "agentware_lib.core.mayuse",
         "agentware_lib.core.pkghome",
         "agentware_lib.core.pkgstate",
         "agentware_lib.core.wholefile",
@@ -5228,6 +5285,84 @@
     },
     {
       "anchor_symbols": [
+        "Process",
+        "_ask",
+        "_from_proc",
+        "_from_ps",
+        "_from_stat",
+        "_from_windows",
+        "_mac_number",
+        "_made_number",
+        "_noted_number",
+        "_older",
+        "_own_number",
+        "_seconds",
+        "_windows_number",
+        "computer",
+        "lineage",
+        "namespace",
+        "processes"
+      ],
+      "depended_on_by": [
+        "agentware_lib.core.startrecord"
+      ],
+      "dependency_direction": "core -> (nothing above)",
+      "depends_on": [
+        "agentware_lib.core.filelock",
+        "agentware_lib.core.wholefile"
+      ],
+      "layer": "core",
+      "name": "agentware_lib.core.livingprocs",
+      "not_owns": "what a session is, and who belongs to it (core.startrecord); ending a process.",
+      "owns": "processes(), every living process with its parent and its start time; lineage(), a process and its parents; namespace(), the process list that a Linux sandbox gives its programs; computer(), the number of this computer.",
+      "path": "scripts/agentware_lib/core/livingprocs.py",
+      "test_file": "tests/unit/core/test_livingprocs.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "MEMORY_LOCK",
+        "MemoryLock",
+        "_Question",
+        "_id_fits",
+        "_in_a_memory",
+        "_inside",
+        "_is_my_row",
+        "_lock_of",
+        "_only_said",
+        "_same",
+        "_sentence_for",
+        "_settings",
+        "_teams",
+        "_write_fits",
+        "may_use",
+        "memory_lock",
+        "others",
+        "still_may_write"
+      ],
+      "depended_on_by": [
+        "agentware_lib.core.startrecord"
+      ],
+      "dependency_direction": "core -> (nothing above)",
+      "depends_on": [
+        "agentware_lib.core.filelock",
+        "agentware_lib.core.orgkeys",
+        "agentware_lib.core.paths",
+        "agentware_lib.core.startrecord",
+        "agentware_lib.core.teamid"
+      ],
+      "layer": "core",
+      "name": "agentware_lib.core.mayuse",
+      "not_owns": "the record and alive() (core.startrecord); what holds without a record, and which team counts in a plain terminal; the writer of settings.json; taking the lock (knowledge.index.indexlock); the sentences (core.refusals).",
+      "owns": "may_use(), the one answer for every read and every write of a session, checks 1 to 9 in their order; still_may_write(), the last of them, for the moment under the lock; others(), is there another memory on this computer; memory_lock(), who has locked a team.",
+      "path": "scripts/agentware_lib/core/mayuse.py",
+      "test_file": "tests/unit/core/test_mayuse.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
         "bad_name",
         "local",
         "same_name"
@@ -5297,6 +5432,7 @@
       "depended_on_by": [
         "agentware_lib.core.config.orgresolve",
         "agentware_lib.core.frontmatter",
+        "agentware_lib.core.mayuse",
         "agentware_lib.features.configcmd.cfgorg",
         "agentware_lib.knowledge.readguard",
         "agentware_lib.ops.fetchedlook",
@@ -5330,9 +5466,11 @@
       "depended_on_by": [
         "agentware_lib.core.config.configkeys",
         "agentware_lib.core.gitio",
+        "agentware_lib.core.mayuse",
         "agentware_lib.core.pkgchannel",
         "agentware_lib.core.pkgtrust",
         "agentware_lib.core.say",
+        "agentware_lib.core.startrecord",
         "agentware_lib.features.dreamsched",
         "agentware_lib.features.dreamsteps.dreamcapture",
         "agentware_lib.features.dreamsteps.stephealthgate",
@@ -5565,6 +5703,28 @@
     },
     {
       "anchor_symbols": [
+        "HARNESS_NAMES",
+        "_asked_for",
+        "refused"
+      ],
+      "depended_on_by": [
+        "agentware_lib.core.startrecord"
+      ],
+      "dependency_direction": "core -> (nothing above)",
+      "depends_on": [
+        "agentware_lib.core.say"
+      ],
+      "layer": "core",
+      "name": "agentware_lib.core.refusals",
+      "not_owns": "which refusal is true; the answers after a save and suggest(), which builds a line to type (core.say). It stands beside core.say because that file is nearly full, and because these sentences have a rule of their own: each ends with what did not happen.",
+      "owns": "refused(), the table _REFUSED and the names of the harnesses as a person reads them: what is said if a command may not use a memory (core.mayuse) or a start record is no good (core.startrecord).",
+      "path": "scripts/agentware_lib/core/refusals.py",
+      "test_file": "tests/unit/core/test_refusals.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
         "_normalize_user_handle",
         "_parse_dream",
         "_parse_dream_max_runtime",
@@ -5638,6 +5798,7 @@
       ],
       "depended_on_by": [
         "agentware_lib.cli",
+        "agentware_lib.core.refusals",
         "agentware_lib.ops.asideword",
         "agentware_lib.ops.gitenv",
         "agentware_lib.ops.kbgit",
@@ -5659,6 +5820,63 @@
     },
     {
       "anchor_symbols": [
+        "ELSEWHERE",
+        "ENDED",
+        "FORMAT",
+        "GIT_PASS",
+        "GIT_PASS_LINUX",
+        "MINE",
+        "Record",
+        "Refused",
+        "UNKNOWN",
+        "VARIABLE",
+        "_chat_path",
+        "_faults",
+        "_is_starts",
+        "_lines",
+        "_own_file",
+        "_private",
+        "_text",
+        "add_living",
+        "alive",
+        "chat",
+        "chat_began",
+        "chats",
+        "clean_up",
+        "current",
+        "handover",
+        "home",
+        "living",
+        "look",
+        "may_use",
+        "note_chat",
+        "read",
+        "records",
+        "starts",
+        "write"
+      ],
+      "depended_on_by": [
+        "agentware_lib.core.mayuse"
+      ],
+      "dependency_direction": "core -> (nothing above)",
+      "depends_on": [
+        "agentware_lib.core.livingprocs",
+        "agentware_lib.core.mayuse",
+        "agentware_lib.core.paths",
+        "agentware_lib.core.refusals",
+        "agentware_lib.core.wholefile"
+      ],
+      "layer": "core",
+      "name": "agentware_lib.core.startrecord",
+      "not_owns": "the checks behind may_use (core.mayuse); which team a start takes; how processes are listed (core.livingprocs); the sentences (core.refusals).",
+      "owns": "the start record `~/.memfor/starts/<id>.env`: write(), read(), current(), records(), clean_up(), and handover(), the variables that a start hands to its harness; `<id>.live`, the harness processes of a session (add_living); alive(), is that session mine; the chat files `~/.memfor/chats/<number>` (chat, note_chat); Refused, what every check raises. It offers may_use().",
+      "path": "scripts/agentware_lib/core/startrecord.py",
+      "test_file": "tests/unit/core/test_startrecord.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
         "COMPLETE",
         "FILE",
         "Shallow",
@@ -5667,6 +5885,7 @@
         "read"
       ],
       "depended_on_by": [
+        "agentware_lib.core.mayuse",
         "agentware_lib.ops.fetchedlook",
         "agentware_lib.ops.savelist",
         "agentware_lib.ops.shelf"
@@ -5692,6 +5911,8 @@
       "depended_on_by": [
         "agentware_lib.core.frontmatter",
         "agentware_lib.core.kblayout",
+        "agentware_lib.core.livingprocs",
+        "agentware_lib.core.startrecord",
         "agentware_lib.features.curationcmd",
         "agentware_lib.features.dreamsteps.stepbenchredact",
         "agentware_lib.features.proposals.proposalpromote",
