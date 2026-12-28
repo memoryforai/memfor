@@ -61,6 +61,7 @@ import sys
 
 import agentware_lib.core.config as config
 import agentware_lib.core.routing as routing
+import agentware_lib.knowledge.index as index
 import agentware_lib.ops.planauthor.planedit as planedit
 import agentware_lib.ops.planauthor.plankernelpath as plankernelpath
 import agentware_lib.ops.planauthor.plansanitize as plansanitize
@@ -365,7 +366,7 @@ def _plannew_context_seed(args):
     return plansanitize._sanitize_context_block(context_raw), None
 
 
-@planedit.plan_writer
+@index.memory_writer
 def cmd_plan_new(args):
     kdir = config.require_knowledge_dir()
     if not kdir:

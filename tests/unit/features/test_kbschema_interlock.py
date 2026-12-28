@@ -85,7 +85,7 @@ def writer_registry_errors(ported, writer_verbs, targets, resolve):
         except (ImportError, AttributeError) as exc:
             problems.append("unresolvable writer row %s.%s: %s" % (module, attr, exc))
             continue
-        by_verb[_verb_of_handler(attr)] = func
+        by_verb[_verb_of_handler(attr, ported | writer_verbs)] = func
     for verb in sorted(ported & writer_verbs):
         if verb not in by_verb:
             problems.append(
@@ -96,10 +96,17 @@ def writer_registry_errors(ported, writer_verbs, targets, resolve):
     return problems
 
 
-def _verb_of_handler(attr):
-    """`cmd_index_add` -> `index`; `cmd_learn` -> `learn`. The router's key."""
-    stem = attr[len("cmd_"):] if attr.startswith("cmd_") else attr
-    return stem.split("_")[0].replace("_", "-")
+def _verb_of_handler(attr, verbs):
+    """`cmd_index_add` -> `index`; `cmd_kb_git_pull` -> `kb-git`. The router's key.
+
+    The longest beginning that is a verb: `cmd_review_report` belongs to
+    `review-report`, although `review` is a verb too.
+    """
+    words = (attr[len("cmd_"):] if attr.startswith("cmd_") else attr).split("_")
+    for n in range(len(words), 0, -1):
+        if "-".join(words[:n]) in verbs:
+            return "-".join(words[:n])
+    return words[0]
 
 
 class InterlockAuthorityTest(unittest.TestCase):
@@ -305,6 +312,14 @@ class WriterRegistryCorrespondenceTest(unittest.TestCase):
                                        self.mig._KB_WRITER_TARGETS,
                                        self._resolve))
 
+    def test_interlock_a_verb_of_two_words_is_known_by_both(self):
+        verbs = self.strangler.PORTED_VERBS
+        self.assertEqual(
+            ["kb-git", "kb-git", "fleet-emit", "review-report", "review", "work"],
+            [_verb_of_handler(name, verbs) for name in (
+                "cmd_kb_git_commit", "cmd_kb_git_merge_continue", "cmd_fleet_emit",
+                "cmd_review_report", "cmd_review", "cmd_work_stamp")])
+
     def test_interlock_a_ported_writer_with_no_row_REDDENS(self):
         problems = writer_registry_errors({"migrate", "learn"},
                                           self.mig._KB_WRITER_VERBS,
@@ -336,7 +351,8 @@ class WriterRegistryCorrespondenceTest(unittest.TestCase):
         # named, so a later port cannot quietly narrow the obligation by
         # promoting a writer this table never claimed.
         cli = load_cli()
-        monolith = {_verb_of_handler(f.__name__) for f in cli._kb_writer_funcs()}
+        monolith = {_verb_of_handler(f.__name__, self.strangler.PORTED_VERBS)
+                    for f in cli._kb_writer_funcs()}
         self.assertTrue(
             monolith <= set(self.mig._KB_WRITER_VERBS),
             "unclaimed writer verbs: %s"

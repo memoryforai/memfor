@@ -45,6 +45,7 @@ import agentware_lib.core.config as config
 import agentware_lib.core.frontmatter as frontmatter
 import agentware_lib.core.routing as routing
 import agentware_lib.core.wholefile as wholefile
+import agentware_lib.knowledge.index as index
 
 
 # A work-artifact team stamp in EITHER supported layout:
@@ -258,6 +259,7 @@ def _stamp_work_tree(work_dir, team, author, do_fm):
     return scanned, stamped, fm_added
 
 
+@index.memory_writer
 def cmd_work_stamp(args):
     """`agentware work stamp` — backfill/repair team+author on work/ artifacts (Task 6/op).
 

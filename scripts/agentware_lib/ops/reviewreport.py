@@ -61,6 +61,7 @@ import re
 import sys
 
 import agentware_lib.core.config as config
+import agentware_lib.knowledge.index as index
 from agentware_lib.core.config import require_knowledge_dir
 from agentware_lib.core.paths import REPO_ROOT
 from agentware_lib.core.capture import _dream_capture
@@ -412,13 +413,14 @@ def _review_load_round_artifacts(state_dir):
     return rounds
 
 
+@index.memory_writer
 def cmd_review_report(args):
     """`review-report`: consolidate the gate's per-round audit + remediation JSON
     into `<feature>/adversarial-review.md`, append a self-closing worklog call-out
     per MATERIAL (confirmed high/med) finding, and file a follow-up workorder for
     each LOW finding not auto-fixed (SANITIZED `--context` seam). Best-effort +
-    deterministic; ALWAYS returns 0 (a call-out surface must never itself fail the
-    gate). R-SEC-02: finding text is only ever fenced/collapsed — never a
+    deterministic; returns 0 whatever happens to a write (a call-out surface must
+    never itself fail the gate), but a memory that another save holds is refused. R-SEC-02: finding text is only ever fenced/collapsed — never a
     `--target` or a Verify line."""
     rounds = _review_load_round_artifacts(getattr(args, "state_dir", None))
     report = _review_render_report(

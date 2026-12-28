@@ -41,12 +41,14 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = TESTS_DIR
 REPO = os.path.dirname(HERE)
 if os.path.join(REPO, "scripts") not in sys.path:
     sys.path.insert(0, os.path.join(REPO, "scripts"))
 
+import agentware_lib.core.filelock as filelock  # noqa: E402
 import agentware_lib.retrieval.bench.benchswe as benchswe  # noqa: E402
 
 SUITE_DIR = os.path.join(TESTS_DIR, "fixtures", "swe_tasks")
@@ -487,6 +489,18 @@ class SweHandlerTest(_SweSeamMixin, unittest.TestCase):
         rc, out, _err = self._run(dry_run=False, seeds=1)
         self.assertEqual(rc, 0)
         self.assertIn("bench swe: completed", out)
+
+
+    def test_benchswe_prints_the_numbers_before_a_memory_refuses_the_row(self):
+        """The run took minutes and money: another save may not cost its result."""
+        self._inject(_Spawn(stdout="x"), passed=True)
+        out = io.StringIO()
+        with mock.patch.object(filelock, "flock_within", lambda *_a: False), \
+                contextlib.redirect_stdout(out), \
+                self.assertRaises(filelock.NoLock):
+            benchswe.cmd_bench_swe(_Args(suite=SUITE_DIR, seeds=1, arms="with-context",
+                                         dry_run=False))
+        self.assertIn("bench swe: completed", out.getvalue())
 
 
 class BenchSweSurfaceTest(unittest.TestCase):

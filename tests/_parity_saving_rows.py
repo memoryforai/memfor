@@ -34,6 +34,12 @@ SAVING_ROWS = (
      LOCAL, 22, "tests.unit.core.test_say",
      "do not quote the words of a suggested line: a folder with a space becomes two "
      "words in the person's terminal"),
+    ("kb:no-lock-no-write", "kb_integrity",
+     "A command whose file goes into git has the memory's lock within ten seconds or "
+     "is refused with exit code 125; so is one on a drive without locks",
+     LOCAL, 22, "tests.unit.knowledge.test_indexlock",
+     "go on without a lock where there is none: two saves at once lose one of the "
+     "two notes, and both are told that it is saved"),
 )
 
 SAVING_PROBES = {
@@ -54,5 +60,12 @@ SAVING_PROBES = {
         "path": "scripts/agentware_lib/core/say.py",
         "find": "    return \" \".join(quote(w) for w in words)",
         "replace": "    return \" \".join(words)"
+    },
+    "kb:no-lock-no-write": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/knowledge/index/indexlock.py",
+        "find": "        raise filelock.NoLock(\"no locks\", folder, "
+                "reason=\"this Python has none\")",
+        "replace": "        return None"
     },
 }

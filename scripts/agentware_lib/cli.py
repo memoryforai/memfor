@@ -24,9 +24,10 @@ accept ``fmt_parent`` for a uniform signature.
 import argparse
 import json
 import os
+import sys
 
 from . import verbs
-from .core import projectcontext
+from .core import filelock, projectcontext, say
 from .features import migratecmd
 
 
@@ -94,13 +95,22 @@ def main(argv=None):
     every lib-routed verb takes — rather than in each handler, exactly as the
     monolith's own dispatch does it, so a writer cannot be ported past the guard
     by forgetting to call it.
+
+    A writer that gets no lock on the memory ends here too, whichever verb it is:
+    one sentence, exit code 125, and nothing was written.
     """
     parser = build_parser()
     args = parser.parse_args(argv)
-    rc = migratecmd._kb_predispatch_gate(args)
-    if rc is not None:
-        return rc
-    return args.func(args)
+    try:
+        rc = migratecmd._kb_predispatch_gate(args)
+        if rc is not None:
+            return rc
+        return args.func(args)
+    except filelock.NoLock as refused:
+        sys.stderr.write(say.no_lock(refused.situation, folder=refused.folder,
+                                     seconds=refused.seconds,
+                                     reason=refused.reason) + "\n")
+        return 125
 
 
 def cmd_whereami(args):

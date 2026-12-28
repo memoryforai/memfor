@@ -234,6 +234,7 @@ def _promote_emit(slug, fmt, promoted_by, reviewed_by, count, threshold):
     return 0
 
 
+@index.memory_writer
 def cmd_skill_promote(args):
     """Human-gated promotion of a PROPOSED skill into the always-on `skills/` tier.
 

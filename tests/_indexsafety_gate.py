@@ -207,7 +207,7 @@ def lock_primitive_errors():
         errs.append("%s: no depth counter — a reentrant acquisition would take a "
                     "second LOCK_EX on a new fd and block on itself"
                     % _rel(LOCK_MODULE))
-    # best-effort degrade: a lock problem may never be why a knowledge write fails.
+    # The package must import where there are no locks; a writer is refused there.
     if "ImportError" not in src:
         errs.append("%s: the fcntl import is not guarded — the package must still "
                     "import where flock is unavailable" % _rel(LOCK_MODULE))

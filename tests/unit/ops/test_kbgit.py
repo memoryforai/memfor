@@ -224,6 +224,23 @@ class GitStateTest(unittest.TestCase):
             f.write("x\n")
         self.assertFalse(kbgit.git_is_clean(self.repo))
 
+    def test_the_lock_file_of_a_memory_is_no_change(self):
+        """In a memory that does not ignore it, each save would make the next pull
+        skip, and the commit after it would send the file to everybody."""
+        os.makedirs(os.path.join(self.repo, "teams", "ui"))
+        for rel in ("teams/ui/a.md", ".index.lock", "teams/ui/.index.lock"):
+            with open(os.path.join(self.repo, rel), "w", encoding="utf-8"):
+                pass
+        _run(self.repo, "add", "teams/ui/a.md")
+        _run(self.repo, "commit", "-q", "-m", "a text")
+        self.assertTrue(kbgit.git_is_clean(self.repo))
+        self.assertEqual(kbgit.git_changed_paths(self.repo), [])
+
+    def test_a_name_that_only_ends_like_the_lock_file_is_a_change(self):
+        with open(os.path.join(self.repo, "my.index.lock"), "w", encoding="utf-8"):
+            pass
+        self.assertEqual(kbgit.git_changed_paths(self.repo), ["my.index.lock"])
+
     def test_is_clean_false_with_a_modified_tracked_file(self):
         with open(os.path.join(self.repo, "README.md"), "a",
                   encoding="utf-8") as f:

@@ -115,24 +115,6 @@ def _plan_marker_indices(lines):
     return [i for i, ln in enumerate(lines) if _PLAN_TASK_LINE_RE.match(ln)]
 
 
-def plan_writer(handler):
-    """Make a command that reads, changes and saves a plan or graph run alone.
-
-    Without this, two agents editing one plan each save their own copy: the later
-    save drops the earlier edit, and both are told they claimed the plan. It takes
-    the knowledge dir's index lock, which one process may take again while nested.
-    A missing knowledge dir is left for the handler to report.
-    """
-    @functools.wraps(handler)
-    def locked(args):
-        kdir = config.resolve_knowledge_dir()
-        if not kdir or not os.path.isdir(kdir):
-            return handler(args)
-        with index._index_lock(kdir):
-            return handler(args)
-    return locked
-
-
 def _load_plan_for_edit(kdir, feature):
     """Read a plan for mutation, refusing if it is missing or fails lint.
 
@@ -152,7 +134,7 @@ def _load_plan_for_edit(kdir, feature):
     return text, None
 
 
-@plan_writer
+@index.memory_writer
 def cmd_plan_add_task(args):
     kdir = config.require_knowledge_dir()
     if not kdir:
@@ -195,7 +177,7 @@ def cmd_plan_add_task(args):
     return 0
 
 
-@plan_writer
+@index.memory_writer
 def cmd_plan_set_status(args):
     kdir = config.require_knowledge_dir()
     if not kdir:
@@ -462,7 +444,6 @@ _EXPORTS = [
     "_plan_renumber",
     "_plan_marker_indices",
     "_load_plan_for_edit",
-    "plan_writer",
     "cmd_plan_add_task",
     "cmd_plan_set_status",
     "cmd_plan_target_dirs",

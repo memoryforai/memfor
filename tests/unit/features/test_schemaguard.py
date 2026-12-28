@@ -27,7 +27,8 @@ Runner: python3 -m unittest tests.unit.features.test_schemaguard -v
 
 from tests.unit.features._schemaguard_support import (  # noqa: F401
     _EXPECTED_INDEX_WRITER_DEFS, _GROUND_TRUTH_WRITERS,
-    _INDEX_WRITER_EXEMPT_COMMANDS, _RETIRED_INTO, _collect_dispatch_funcs,
+    _INDEX_WRITER_EXEMPT_COMMANDS, _LOCK_ONLY_WRITERS, _RETIRED_INTO,
+    _collect_dispatch_funcs,
     _expected_index_writer_defs, _lib_cli, _load, _migrate_mod, argparse,
     build_synthetic_kb, contextlib, io, json, os, run_cli, shutil,
     tempfile, unittest)
@@ -149,8 +150,10 @@ class SchemaGuardTest(unittest.TestCase):
         # dual-mode verbs whose read-only path must never write .schema: cmd_dream
         # (--dry-run) and cmd_prefer (digest/list/scan-queue run at session-start /
         # Stop-hook time). All three still carry version-refusal via the superset.
+        # So do the writers that a loop or a hook runs without a person.
         self.assertEqual(self._registry() - self._autoapply(),
-                         {"cmd_plan_state_backfill", "cmd_dream", "cmd_prefer"})
+                         {"cmd_plan_state_backfill", "cmd_dream", "cmd_prefer"}
+                         | _LOCK_ONLY_WRITERS)
 
     def test_schemaguard_dream_registered_but_not_autoapply(self):
         reg = {f.__name__ for f in self.m._kb_writer_funcs()}

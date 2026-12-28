@@ -38,6 +38,7 @@ import os
 import subprocess
 
 from agentware_lib.core import paths
+from agentware_lib.core.kblayout import KB_INDEX_LOCK_REL
 from agentware_lib.core.paths import REPO_ROOT
 
 
@@ -136,12 +137,25 @@ def git_has_upstream(target):
     return cp.returncode == 0 and bool(cp.stdout.strip())
 
 
+def git_status_lines(target):
+    """The lines of `git status --porcelain`, or None if git cannot say.
+
+    The lock file of a memory is no change. Most memories ignore it; in one that
+    does not, each save would else make a pull skip and send the file along.
+    """
+    cp = _git(target, "status", "--porcelain")
+    if cp.returncode != 0:
+        return None
+    return [line for line in cp.stdout.splitlines()
+            if not (line.startswith("?? ")
+                    and line[3:].strip('"').split("/")[-1] == KB_INDEX_LOCK_REL)]
+
+
 def git_is_clean(target):
     """True iff the work tree has no staged/unstaged/untracked changes."""
     if not git_is_work_tree(target):
         return False
-    cp = _git(target, "status", "--porcelain")
-    return cp.returncode == 0 and cp.stdout.strip() == ""
+    return git_status_lines(target) == []
 
 
 def git_fetch(target):
@@ -287,7 +301,8 @@ def _pinned_ref():
 
 
 __all__ = ["_git", "_git_capture", "_git_noninteractive_env", "_git_upstream_name",
-           "git_is_work_tree", "git_has_upstream", "git_is_clean", "git_fetch",
+           "git_is_work_tree", "git_has_upstream", "git_is_clean", "git_status_lines",
+           "git_fetch",
            "_git_head", "_is_ancestor", "DREAM_PULL_TIMEOUT", "_git_timed",
            "_pinned_ref", "git_pathspec_batches", "GIT_ARGV_BATCH_BYTES",
            "GIT_ARGV_BATCH_COUNT"]

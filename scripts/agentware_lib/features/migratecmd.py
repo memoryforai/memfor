@@ -67,6 +67,7 @@ import sys
 import agentware_lib.core.config as config
 import agentware_lib.core.dates as dates
 import agentware_lib.core.kblayout as kblayout
+import agentware_lib.knowledge.index as index
 import agentware_lib.ops.planauthor.planedit as planedit
 # The schema-sidecar READER moved DOWN to core.kblayout at task 39, beside the
 # SCHEMA_REL name it reads, and is re-exported here so `CLI._kb_schema_read` and
@@ -177,6 +178,13 @@ def _kb_journal_migration(kdir, record):
 
 
 def _kb_migrate_apply(kdir):
+    """_kb_migrate_apply_locked under the memory's lock, taken here and not by the
+    command, so that `migrate --list` stays free."""
+    with index.lock_if_there(kdir):
+        return _kb_migrate_apply_locked(kdir)
+
+
+def _kb_migrate_apply_locked(kdir):
     """Apply pending ADDITIVE migrations in order (journal each), then stamp
     .schema. A RESTRUCTURING migration STOPS the run (refusal) without applying
     it. Returns (result, error): error is set only for the older-CLI guard.
@@ -211,8 +219,36 @@ def _kb_migrate_apply(kdir):
 # both and fails on the difference — see tests/unit/features/test_kbschema_interlock.py.
 _KB_WRITER_VERBS = frozenset((
     "index", "learn", "decide", "ingest", "relate", "prefer", "plan",
-    "features", "skill", "dream",
+    "features", "skill", "dream", "kb-git", "fleet-emit", "graph", "team",
+    "checkup", "review-report", "work", "bench",
 ))
+
+# Commands that write files which git keeps, and that no list named before: an older
+# engine went on writing with them into a newer memory. They take the memory's lock
+# like the others. None of them may raise `.schema`: a loop, a pull at the start of
+# a chat and a nightly job run them, and no person has asked for a migration there.
+# So this list stands in both tables below.
+_KB_LOCK_ONLY_TARGETS = (
+    ("agentware_lib.ops.staging", "cmd_kb_git_commit"),
+    ("agentware_lib.ops.kbpull", "cmd_kb_git_pull"),
+    ("agentware_lib.ops.kbsync", "cmd_kb_git_push"),
+    ("agentware_lib.ops.kbsync", "cmd_kb_git_merge_continue"),
+    ("agentware_lib.ops.fleet.fleetshard", "cmd_fleet_emit"),
+    ("agentware_lib.features.graphdag.graphedit", "cmd_graph_new"),
+    ("agentware_lib.features.graphdag.graphedit", "cmd_graph_add_node"),
+    ("agentware_lib.features.graphdag.graphedit", "cmd_graph_rm_node"),
+    ("agentware_lib.features.graphdag.graphedit", "cmd_graph_add_edge"),
+    ("agentware_lib.features.graphdag.graphedit", "cmd_graph_rm_edge"),
+    ("agentware_lib.features.graphdag.graphrun", "cmd_graph_run"),
+    ("agentware_lib.features.graphdag.graphrun", "cmd_graph_resume"),
+    ("agentware_lib.features.graphdag.graphrun", "cmd_graph_checkpoint"),
+    ("agentware_lib.features.graphdag.graphrun", "cmd_graph_cancel"),
+    ("agentware_lib.ops.team", "cmd_team"),
+    ("agentware_lib.ops.checkupcmd", "cmd_checkup"),
+    ("agentware_lib.ops.reviewreport", "cmd_review_report"),
+    ("agentware_lib.ops.planauthor.workstamp", "cmd_work_stamp"),
+    ("agentware_lib.retrieval.bench.benchcmd", "cmd_bench"),
+)
 
 # The PORTED writer handlers, as (module, attr) resolved at call time. Every port
 # appends its own row here in the same commit that appends its verb to
@@ -276,7 +312,7 @@ _KB_WRITER_TARGETS = (
     # are work/auto drafts), so it stays exempt-by-omission.
     ("agentware_lib.features.skills", "cmd_skill_add"),
     ("agentware_lib.features.skills", "cmd_skill_remove"),
-)
+) + _KB_LOCK_ONLY_TARGETS
 
 # Ported handlers that carry a READ-ONLY mode and therefore must never trip the
 # auto-apply (a read that writes `.schema` is the failure this set prevents):
@@ -302,7 +338,7 @@ _KB_AUTOAPPLY_EXCLUDED_TARGETS = (
     # KB `.schema` with no operator present. Version-REFUSAL still applies (it
     # stays in _KB_WRITER_TARGETS above); only the auto-apply is withheld.
     ("agentware_lib.features.dream", "cmd_dream"),
-)
+) + _KB_LOCK_ONLY_TARGETS
 
 
 def _resolve_targets(targets):

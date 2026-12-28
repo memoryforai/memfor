@@ -37,7 +37,7 @@ import subprocess  # noqa: F401 — resolves the by-name-imported gitio._git's L
 import sys
 
 import agentware_lib.core.config as config
-from agentware_lib.core.gitio import _git
+from agentware_lib.core.gitio import _git, git_status_lines
 
 
 def git_is_work_tree(target):
@@ -63,8 +63,7 @@ def git_is_clean(target):
     """True iff the work tree has no staged/unstaged/untracked changes."""
     if not git_is_work_tree(target):
         return False
-    cp = _git(target, "status", "--porcelain")
-    return cp.returncode == 0 and cp.stdout.strip() == ""
+    return git_status_lines(target) == []
 
 
 def git_status(target):
@@ -120,11 +119,8 @@ def git_changed_paths(target):
     Parses `status --porcelain` (machine-stable). Rename entries (`old -> new`)
     contribute the NEW path. Returns a de-duplicated, sorted list.
     """
-    cp = _git(target, "status", "--porcelain")
-    if cp.returncode != 0:
-        return []
     paths = set()
-    for line in cp.stdout.splitlines():
+    for line in git_status_lines(target) or []:
         if len(line) < 4:
             continue
         p = line[3:]

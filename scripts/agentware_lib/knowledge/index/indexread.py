@@ -126,9 +126,10 @@ def _try_rebuild_missing_index(kdir):
     """Best-effort rebuild of a MISSING/corrupt derived index.json from entry
     frontmatter. Returns True iff a valid index.json now exists on disk.
 
-    Never raises: a KB with no rebuildable entries, or a frontmatter error the
-    quarantine path still rejects wholesale, leaves the caller's original error
-    intact (returns False). Guarded so this is only ever a RECOVERY, never a silent
+    A KB with no rebuildable entries, or a frontmatter error the quarantine path
+    still rejects wholesale, leaves the caller's original error intact (returns
+    False). Only NoLock is raised: the rebuild is a write, and "run init" would be
+    the wrong advice while another save is at work. Guarded so this is only ever a RECOVERY, never a silent
     data mutation on a healthy index — the caller only invokes it after a genuine
     load failure.
 
@@ -140,6 +141,8 @@ def _try_rebuild_missing_index(kdir):
     import agentware_lib.knowledge.index.indexrebuild as indexrebuild
     try:
         data, _rosters, errors = indexrebuild.rebuild_kb(kdir)
+    except filelock.NoLock:
+        raise
     except Exception:  # noqa: BLE001 — recovery must never crash the caller
         return False
     if errors or data is None:

@@ -207,8 +207,9 @@ def _dream_health_gate_checks(kdir):
     _dream_hg_check_kdir_drift(kdir, fixes)          # 6
     _dream_hg_check_cron(kdir, fixes, issues)        # 7
     _dream_hg_check_kb_structure(kdir, issues)       # 8, 9
-    _dream_hg_check_templates(kdir, fixes, issues)   # 10
-    _dream_hg_check_gitignore(kdir)                  # 11
+    with index.lock_if_there(kdir):   # these two write into the memory
+        _dream_hg_check_templates(kdir, fixes, issues)   # 10
+        _dream_hg_check_gitignore(kdir)                  # 11
     _dream_hg_check_rebase(kdir, issues)             # 12
     return fixes, issues
 

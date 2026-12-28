@@ -19,7 +19,7 @@ same absorbers, same rationales. `_body_adjudication` merges this into
 `ADJUDICATIONS`, which stays the ONE name every consumer imports.
 """
 
-#: THE ROSTER. Ten tables, ten obligations, one per file:
+#: THE ROSTER. Eleven tables, eleven obligations, one per file:
 #:   shimretirement  (task 56/91) — the rows the deleted monolith used to pay for
 #:   loopobs         (task 99 w4) — the loop-observability split's receivers
 #:   ceilingpaydown  (task 99 w7) — the rows a CEILING PAYDOWN created, waves 7-10
@@ -54,12 +54,14 @@ same absorbers, same rationales. `_body_adjudication` merges this into
 #:                                  lost body.
 #:   wholefile       — the bodies that write through `core.wholefile` instead of
 #:                                  into the file itself.
+#:   lock            — the bodies whose write moved under the lock of the memory.
 #:                                  The next wave adds the next file here.
 from _body_adjudication_ceilingpaydown import CEILING_PAYDOWN_ROWS
 from _body_adjudication_curationwrite import CURATION_WRITE_ROWS
 from _body_adjudication_derivation import DERIVATION_ROWS
 from _body_adjudication_fence import FENCE_ROWS
 from _body_adjudication_flagverbs import FLAG_VERB_ROWS
+from _body_adjudication_lock import LOCK_ROWS
 from _body_adjudication_loopobs import LOOP_OBSERVABILITY_ROWS
 from _body_adjudication_shimretirement import SHIM_RETIREMENT_ROWS
 from _body_adjudication_skilllifecycle import SKILL_LIFECYCLE_ROWS
@@ -72,7 +74,7 @@ from _body_adjudication_wholefile import WHOLE_FILE_ROWS
 _TABLES = (SHIM_RETIREMENT_ROWS, LOOP_OBSERVABILITY_ROWS,
            CEILING_PAYDOWN_ROWS, SKILL_LIFECYCLE_ROWS, CURATION_WRITE_ROWS,
            FLAG_VERB_ROWS, FENCE_ROWS, VERB_EMIT_ROWS, DERIVATION_ROWS,
-           WHOLE_FILE_ROWS)
+           WHOLE_FILE_ROWS, LOCK_ROWS)
 _seen = set()
 for _t in _TABLES:
     _clash = _seen & set(_t)

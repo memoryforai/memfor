@@ -1530,6 +1530,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/_body_adjudication_lock.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/_body_adjudication_loopobs.py"
     },
     {
@@ -1731,6 +1736,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/_neutrality_redact.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/_no_lock_rows.py"
     },
     {
       "layer": "tests",
@@ -2491,6 +2501,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/integration/test_mcp_server.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/integration/test_no_lock_no_write.py"
     },
     {
       "layer": "tests",
@@ -4426,7 +4441,9 @@
       ],
       "dependency_direction": "cli -> core, features, knowledge, ops, retrieval",
       "depends_on": [
+        "agentware_lib.core.filelock",
         "agentware_lib.core.projectcontext",
+        "agentware_lib.core.say",
         "agentware_lib.features.migratecmd",
         "agentware_lib.verbs"
       ],
@@ -4767,19 +4784,26 @@
       "anchor_symbols": [
         "BUSY_WAITS",
         "LOCK_EX",
+        "LOCK_NB",
         "LOCK_UN",
+        "NoLock",
         "flock",
+        "flock_within",
         "retry_busy",
         "windows_flock"
       ],
       "depended_on_by": [
+        "agentware_lib.cli",
         "agentware_lib.core.pkghome",
         "agentware_lib.core.pkgstate",
         "agentware_lib.core.wholefile",
         "agentware_lib.features.dreamgate",
+        "agentware_lib.features.fanoutmq.mqintegrate",
+        "agentware_lib.features.graphdag.graphledger",
         "agentware_lib.features.skillsync",
         "agentware_lib.knowledge.index.indexlock",
         "agentware_lib.knowledge.index.indexread",
+        "agentware_lib.ops.audit",
         "agentware_lib.ops.gitenv",
         "agentware_lib.ops.planauthor.planedit",
         "agentware_lib.ops.planauthor.planstate",
@@ -4792,7 +4816,7 @@
       "layer": "core",
       "name": "agentware_lib.core.filelock",
       "not_owns": "any lock's scope, path or reentrancy (the index lock lives in agentware_lib.knowledge.index.indexlock); POSIX locking, which stays on `fcntl`.",
-      "owns": "the `msvcrt`-backed stand-in for the slice of `fcntl` this package uses — LOCK_EX / LOCK_UN / flock() — and windows_flock(), which a caller's guarded `import fcntl` falls back to; and retry_busy(), for a file another process has open.",
+      "owns": "the `msvcrt`-backed stand-in for the slice of `fcntl` this package uses — LOCK_EX / LOCK_NB / LOCK_UN / flock() — and windows_flock(), which a caller's guarded `import fcntl` falls back to; flock_within(), which waits for a lock at most so long, on every system; NoLock, what a writer that got no lock raises; and retry_busy(), for a file another process has open.",
       "path": "scripts/agentware_lib/core/filelock.py",
       "test_file": "tests/unit/core/test_filelock.py",
       "test_file_present": true,
@@ -4901,7 +4925,8 @@
         "git_has_upstream",
         "git_is_clean",
         "git_is_work_tree",
-        "git_pathspec_batches"
+        "git_pathspec_batches",
+        "git_status_lines"
       ],
       "depended_on_by": [
         "agentware_lib.core.pkgchannel",
@@ -4935,6 +4960,7 @@
       ],
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [
+        "agentware_lib.core.kblayout",
         "agentware_lib.core.paths"
       ],
       "layer": "core",
@@ -4965,6 +4991,7 @@
         "kb_pointable"
       ],
       "depended_on_by": [
+        "agentware_lib.core.gitio",
         "agentware_lib.features.configcmd.cfgidentity",
         "agentware_lib.features.configcmd.cfgshow",
         "agentware_lib.features.dreamgate",
@@ -5370,6 +5397,7 @@
         "PROGRAMS",
         "_listed",
         "login_needs",
+        "no_lock",
         "quote",
         "saved",
         "shown",
@@ -5377,6 +5405,7 @@
         "without_login"
       ],
       "depended_on_by": [
+        "agentware_lib.cli",
         "agentware_lib.ops.gitenv"
       ],
       "dependency_direction": "core -> (nothing above)",
@@ -5386,7 +5415,7 @@
       "layer": "core",
       "name": "agentware_lib.core.say",
       "not_owns": "which answer is true. The caller names it and hands over the parts.",
-      "owns": "the answers after a save (saved(), the table _SAVED); suggest(), the one function that builds a line for a person to type; and how a name or an address may be shown (shown, without_login).",
+      "owns": "the answers after a save (saved(), the table _SAVED) and the refusal of a writer that got no lock (no_lock(), the table _NO_LOCK); suggest(), the one function that builds a line for a person to type; and how a name or an address may be shown (shown, without_login).",
       "path": "scripts/agentware_lib/core/say.py",
       "test_file": "tests/unit/core/test_say.py",
       "test_file_present": true,
@@ -6228,6 +6257,7 @@
     },
     {
       "anchor_symbols": [
+        "_dream_pull_fetched",
         "_dream_pull_head_sha",
         "_dream_pull_offline_reason",
         "_dream_pull_ok",
@@ -6423,10 +6453,12 @@
       "anchor_symbols": [
         "FANOUT_APPEND_ONLY_PATHS",
         "FANOUT_DEFAULT_GATES",
+        "_mq_commit_artifacts",
         "_mq_dry_run_report",
         "_mq_emit",
         "_mq_integrate_kb",
         "_mq_integrate_package",
+        "_mq_locked",
         "_mq_prepare_integration",
         "_mq_process_lane",
         "_mq_queue_opts",
@@ -6439,6 +6471,7 @@
       ],
       "dependency_direction": "features -> core, knowledge, ops, retrieval",
       "depends_on": [
+        "agentware_lib.core.filelock",
         "agentware_lib.core.gitio",
         "agentware_lib.core.paths",
         "agentware_lib.features.fanout",
@@ -6733,6 +6766,7 @@
       ],
       "dependency_direction": "features -> core, knowledge, ops, retrieval",
       "depends_on": [
+        "agentware_lib.core.filelock",
         "agentware_lib.features.fanout",
         "agentware_lib.features.graphdag.graphconst",
         "agentware_lib.features.graphdag.graphmanifest",
@@ -7015,6 +7049,7 @@
         "_kb_autoapply_funcs",
         "_kb_journal_migration",
         "_kb_migrate_apply",
+        "_kb_migrate_apply_locked",
         "_kb_pending_migrations",
         "_kb_predispatch_gate",
         "_kb_schema_read",
@@ -7285,6 +7320,7 @@
         "_propose_dedup_guard",
         "_propose_emit",
         "_propose_ledger_event",
+        "_propose_write",
         "_render_proposal_skill_md",
         "_report_dry_run",
         "_slug_token_set",
@@ -7947,11 +7983,15 @@
     },
     {
       "anchor_symbols": [
+        "LOCK_WAIT_SECONDS",
         "_acquire_flock",
         "_index_lock",
         "_index_lock_path",
         "_lock_state",
-        "_release_flock"
+        "_release_flock",
+        "lock_if_there",
+        "memory_writer",
+        "wait_for_turn"
       ],
       "depended_on_by": [
         "agentware_lib.knowledge.index.indexrebuild"
@@ -7963,8 +8003,8 @@
       ],
       "layer": "knowledge",
       "name": "agentware_lib.knowledge.index.indexlock",
-      "not_owns": "the Windows stand-in for flock -> agentware_lib.core.filelock; the atomic index writer (save_index) -> agentware_lib.knowledge.index.indexwrite; the READ primitives + the lockfile's relative name (KB_INDEX_LOCK_REL lives with the rest of the KB layout in agentware_lib.core.kblayout, which also gitignores it) -> indexread / core; the rebuild orchestrators that TAKE this lock -> indexrebuild.",
-      "owns": "the gitignored lockfile path helper (_index_lock_path) and the reentrant, thread-safe, cross-process critical section (_index_lock) that every mutating verb wraps around its whole `load_index -> mutate -> save_index`, plus the process-wide state it needs (_INDEX_LOCK_GUARD / _INDEX_LOCK_STATE) and the guarded `fcntl` import (_fcntl, on Windows the msvcrt stand-in) that lets the whole thing degrade best-effort where neither is available.",
+      "not_owns": "the Windows stand-in for flock, the wait with a time limit and the refusal itself (NoLock) -> agentware_lib.core.filelock; its sentence -> core.say; the atomic index writer (save_index) -> agentware_lib.knowledge.index.indexwrite; the READ primitives + the lockfile's relative name (KB_INDEX_LOCK_REL lives with the rest of the KB layout in agentware_lib.core.kblayout, which also gitignores it) -> indexread / core; the rebuild orchestrators that TAKE this lock -> indexrebuild.",
+      "owns": "the gitignored lockfile path helper (_index_lock_path) and the reentrant, thread-safe, cross-process critical section (_index_lock) that every mutating verb wraps around its whole `load_index -> mutate -> save_index`, plus the process-wide state it needs (_INDEX_LOCK_GUARD / _INDEX_LOCK_STATE), the guarded `fcntl` import (_fcntl, on Windows the msvcrt stand-in), memory_writer(), which runs a whole command handler under the lock, lock_if_there(), for a folder that may be missing, and wait_for_turn(), which only looks whether the lock is to be had.",
       "path": "scripts/agentware_lib/knowledge/index/indexlock.py",
       "test_file": "tests/unit/knowledge/test_indexlock.py",
       "test_file_present": true,
@@ -8407,6 +8447,7 @@
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
         "agentware_lib.core.dates",
+        "agentware_lib.core.filelock",
         "agentware_lib.core.frontmatter",
         "agentware_lib.core.paths",
         "agentware_lib.core.routing",
@@ -8443,6 +8484,7 @@
         "_checkup_aggregate",
         "_checkup_render_report",
         "_checkup_run",
+        "_checkup_save",
         "_checkup_status_line",
         "_render_drift_section",
         "_render_workorder_sections",
@@ -9068,6 +9110,7 @@
         "_prose_conflict_disposition",
         "_push_after_clean_rebase",
         "_push_attempt",
+        "_rebase_and_push",
         "_resolve_derived_conflict",
         "_resolve_sync_target",
         "cmd_kb_git_merge_continue",
@@ -9436,7 +9479,6 @@
         "cmd_plan_add_task",
         "cmd_plan_set_status",
         "cmd_plan_target_dirs",
-        "plan_writer",
         "register_plan"
       ],
       "depended_on_by": [
@@ -11107,6 +11149,7 @@
         "_KB_PUSH_BACKOFF_BASE",
         "_KB_PUSH_BACKOFF_CAP",
         "_KB_STAGE_REJECT_EXTS",
+        "_commit_changes",
         "_decommit_derived",
         "_format_topics_label",
         "_git_add_batched",
@@ -11217,6 +11260,7 @@
       "anchor_symbols": [
         "_registry_add_member",
         "_registry_add_member_locked",
+        "_registry_lock",
         "_registry_lock_dir",
         "_scaffold_team_dir",
         "_team_caller_handle",
@@ -11224,6 +11268,7 @@
         "_team_list",
         "_team_org_root",
         "cmd_team",
+        "cmd_team_list",
         "load_registry",
         "register_team",
         "registry_membership_errors",
@@ -11431,6 +11476,7 @@
       "anchor_symbols": [
         "_gold_coverage",
         "_print_bench_lint_text",
+        "_redact_and_render",
         "cmd_bench_lint",
         "cmd_bench_redact",
         "redact_ledger_gold_paths"
@@ -11727,6 +11773,7 @@
         "active_default_strategy",
         "active_recall_strategy",
         "append_ledger_row",
+        "append_to_memory",
         "build_acr_gate_row",
         "build_ledger_row",
         "compute_reliability",

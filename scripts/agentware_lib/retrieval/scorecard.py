@@ -31,6 +31,7 @@ stays the immutable system of record.
 import os
 
 import agentware_lib.core.wholefile as wholefile
+import agentware_lib.knowledge.index as index
 from agentware_lib.retrieval import ledger as _ledger
 
 
@@ -164,13 +165,10 @@ def write_scorecard(kdir):
     """Read the ledger and (over)write SCORECARD.md as a derived VIEW. Returns
     (path, row_count). The ledger is read-only here; only the derived markdown
     view is regenerated."""
-    rows = _ledger._read_ledger(os.path.join(kdir, _ledger.HISTORY_REL))
-    text = render_scorecard(rows)
     path = os.path.join(kdir, SCORECARD_REL)
-    parent = os.path.dirname(path)
-    if parent:
-        os.makedirs(parent, exist_ok=True)
-    wholefile.write_whole(path, text)
+    with index._index_lock(kdir):
+        rows = _ledger._read_ledger(os.path.join(kdir, _ledger.HISTORY_REL))
+        wholefile.write_whole(path, render_scorecard(rows))
     return path, len(rows)
 
 

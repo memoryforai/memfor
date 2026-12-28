@@ -40,6 +40,7 @@ import subprocess  # noqa: F401 — resolves the by-name-imported gitio._git's L
 import sys
 
 import agentware_lib.core.config as config
+import agentware_lib.knowledge.index as index
 from agentware_lib.core.config import require_knowledge_dir
 from agentware_lib.core.gitio import (
     _git, _git_head, _git_noninteractive_env, git_is_clean, git_is_work_tree)
@@ -63,7 +64,7 @@ def git_pull_ff(target):
     """
     env = dict(os.environ)
     env["GIT_TERMINAL_PROMPT"] = "0"
-    return _git(target, "pull", "--ff-only", env=env)
+    return _git(target, "merge", "--ff-only", "@{upstream}", env=env)
 
 
 def git_fetch(target):
@@ -215,19 +216,27 @@ def cmd_kb_git_pull(args):
     if not _pull_preconditions(target):
         return 0
 
-    before = _git_head(target)
-    cp = git_pull_ff(target)
+    # The network first: the memory's lock is held only while files change, so no
+    # save has to wait for a slow server.
+    cp = git_fetch(target)
+    if cp.returncode == 0:
+        with index.lock_if_there(target):
+            before = _git_head(target)
+            cp = git_pull_ff(target)
+            # Trigger (ii): a fast-forward that ADVANCED HEAD and changed tracked
+            # entry `.md` files makes the DERIVED index stale — teammates' pulled
+            # entries would be silently dropped by recall (they are not in our old
+            # index.json) until the next rebuild. Reconcile now so a pull leaves the
+            # KB immediately recallable.
+            rebuilt = cp.returncode == 0 and _rebuild_kb_after_pull(
+                target, before, _git_head(target))
     if cp.returncode != 0:
         print("kb-git pull: skipped — %s (offline or diverged; not blocking "
               "work)." % _first_line(cp.stderr, "fetch failed"))
         return 0
 
     summary = _first_line(cp.stdout, "up to date")
-    # Trigger (ii): a fast-forward that ADVANCED HEAD and changed tracked entry
-    # `.md` files makes the DERIVED index stale — teammates' pulled entries would
-    # be silently dropped by recall (they are not in our old index.json) until the
-    # next rebuild. Reconcile now so a pull leaves the KB immediately recallable.
-    if _rebuild_kb_after_pull(target, before, _git_head(target)):
+    if rebuilt:
         summary += " (index rebuilt from pulled frontmatter)"
     # Trigger (feature 260713-p4): a QUARANTINE-ONLY skills reconcile so a freshly
     # pulled skill reaches the pending-approval roster. NEVER installs, NEVER

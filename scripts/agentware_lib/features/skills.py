@@ -436,19 +436,20 @@ def _skill_add_kb(data, skill_dir, name, trust, provenance, fmt):
         return 1
     rel_dir = os.path.join("skills", name)
     dest_dir = os.path.join(kdir, rel_dir)
-    copied, note = _copy_skill_tree(skill_dir, dest_dir)
-    if copied:
-        skillentry.skill_md_to_lf(dest_dir)
-    rel_md = "skills/%s/SKILL.md" % name  # an index path is POSIX on every platform
+    with index._index_lock(kdir):   # the copy too: a refusal leaves no half skill
+        copied, note = _copy_skill_tree(skill_dir, dest_dir)
+        if copied:
+            skillentry.skill_md_to_lf(dest_dir)
+        rel_md = "skills/%s/SKILL.md" % name  # an index path is POSIX on every platform
 
-    eid = skillentry.skill_entry_id(name)
-    cat_entry = _catalog_skill(data, name) or {}
-    indexed, rerr = skillentry.skill_register_entry(
-        kdir, eid, name, rel_md,
-        description=read_skill_frontmatter(
-            skillentry.skill_md_path(dest_dir)).get("description"),
-        catalog_summary=cat_entry.get("summary"),
-        catalog_tags=cat_entry.get("tags"))
+        eid = skillentry.skill_entry_id(name)
+        cat_entry = _catalog_skill(data, name) or {}
+        indexed, rerr = skillentry.skill_register_entry(
+            kdir, eid, name, rel_md,
+            description=read_skill_frontmatter(
+                skillentry.skill_md_path(dest_dir)).get("description"),
+            catalog_summary=cat_entry.get("summary"),
+            catalog_tags=cat_entry.get("tags"))
     if rerr is not None:
         sys.stderr.write("agentware: %s\n" % rerr)
         return 1
@@ -511,6 +512,7 @@ def cmd_skill_add(args):
     return _skill_add_kb(data, skill_dir, name, trust, provenance, fmt)
 
 
+@index.memory_writer
 def cmd_skill_remove(args):
     name = args.name
     kdir = config.require_knowledge_dir()

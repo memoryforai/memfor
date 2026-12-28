@@ -238,9 +238,13 @@ def kb_git_push_once(target, on_prose_conflict="abort"):
     settled = _push_attempt(target)
     if settled is not None:
         return settled
+    with index.lock_if_there(target):   # from here on files of the memory change
+        return _rebase_and_push(target, upstream_name, on_prose_conflict)
 
-    # Upstream moved: rebase our local commits on top of it, resolving any
-    # derived-file conflicts deterministically.
+
+def _rebase_and_push(target, upstream_name, on_prose_conflict):
+    """Upstream moved: rebase our local commits on top of it, resolving any
+    derived-file conflicts deterministically. The caller holds the memory's lock."""
     env = _git_noninteractive_env()
     rebase = _git(target, "pull", "--rebase", env=env)
     if rebase.returncode == 0:
@@ -352,6 +356,7 @@ def cmd_kb_git_push(args):
     if target is None:
         return rc
 
+    index.wait_for_turn(target)
     mode = getattr(args, "on_prose_conflict", "abort")
     retries = getattr(args, "max_retries", 3) or 3
     rc, note = kb_git_push_synced(target, on_prose_conflict=mode,
@@ -461,7 +466,8 @@ def cmd_kb_git_merge_continue(args):
     if target is None:
         return rc
 
-    rc, note = kb_git_merge_continue(target)
+    with index.lock_if_there(target):
+        rc, note = kb_git_merge_continue(target)
     stream = sys.stdout if rc == 0 else sys.stderr
     stream.write("kb-git merge-continue: %s\n" % note)
     return rc
@@ -547,7 +553,7 @@ def register_kb_git(sub, fmt_parent):
 _EXPORTS = [
     "kb_nothing_lost_gate", "_push_attempt", "_push_after_clean_rebase",
     "_prose_conflict_disposition", "_resolve_derived_conflict",
-    "kb_git_push_once", "kb_git_push_synced", "_resolve_sync_target",
+    "kb_git_push_once", "_rebase_and_push", "kb_git_push_synced", "_resolve_sync_target",
     "cmd_kb_git_push", "kb_git_merge_continue", "cmd_kb_git_merge_continue",
 ]
 

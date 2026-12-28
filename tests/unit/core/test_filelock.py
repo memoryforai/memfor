@@ -63,6 +63,12 @@ class FlockLogicTest(unittest.TestCase):
             self.run_flock(fake)
         self.assertEqual(len(fake.calls), 1)
 
+    def test_without_waiting_a_held_lock_is_an_error_at_once(self):
+        fake = FakeMsvcrt(errno.EACCES)
+        with self.assertRaises(OSError):
+            self.run_flock(fake, filelock.LOCK_EX | filelock.LOCK_NB)
+        self.assertEqual(len(fake.calls), 1)
+
     def test_lock_and_unlock_name_the_same_byte(self):
         fake = FakeMsvcrt()
         self.run_flock(fake)
@@ -75,6 +81,62 @@ class FlockLogicTest(unittest.TestCase):
             self.assertIsNone(filelock.windows_flock())
         with mock.patch.object(filelock, "_msvcrt", FakeMsvcrt()):
             self.assertIs(filelock.windows_flock(), filelock)
+
+
+class FakeLocks:
+    """`fcntl`, as far as flock_within() uses it: raises each errno, then has it."""
+
+    LOCK_EX, LOCK_NB = 2, 4
+
+    def __init__(self, *errnos):
+        self.errnos = list(errnos)
+        self.operations = []
+
+    def flock(self, _fd, operation):
+        self.operations.append(operation)
+        if self.errnos:
+            code = self.errnos.pop(0)
+            raise OSError(code, os.strerror(code))
+
+
+class FlockWithinTest(unittest.TestCase):
+    """The time limit, the same on every system."""
+
+    def test_a_free_lock_is_ours_at_once_and_without_blocking(self):
+        locks = FakeLocks()
+        self.assertTrue(filelock.flock_within(locks, 3, 0))
+        self.assertEqual(locks.operations, [locks.LOCK_EX | locks.LOCK_NB])
+
+    def test_every_way_to_say_held_is_waited_out(self):
+        locks = FakeLocks(errno.EAGAIN, errno.EWOULDBLOCK, errno.EACCES, errno.EDEADLK)
+        self.assertTrue(filelock.flock_within(locks, 3, 30))
+        self.assertEqual(len(locks.operations), 5)
+
+    def test_the_wait_ends_at_the_limit(self):
+        locks = FakeLocks(*[errno.EAGAIN] * 100000)
+        start = time.monotonic()
+        self.assertFalse(filelock.flock_within(locks, 3, 0.2))
+        self.assertGreaterEqual(time.monotonic() - start, 0.2)
+
+    def test_a_drive_without_locks_is_not_waited_for(self):
+        for code in (errno.ENOLCK, errno.EINVAL, getattr(errno, "ENOTSUP", errno.EINVAL)):
+            locks = FakeLocks(code)
+            with self.subTest(code=code), self.assertRaises(OSError):
+                filelock.flock_within(locks, 3, 30)
+            self.assertEqual(len(locks.operations), 1)
+
+    def test_the_stand_in_for_windows_keeps_the_limit_too(self):
+        fake = FakeMsvcrt(*[errno.EACCES] * 100000)
+        with tempfile.TemporaryFile() as fh, \
+                mock.patch.object(filelock, "_msvcrt", fake):
+            self.assertFalse(filelock.flock_within(filelock, fh.fileno(), 0.2))
+
+    def test_no_lock_is_no_oserror(self):
+        # Many places take an OSError for "this extra did not work" and go on.
+        refused = filelock.NoLock("held", "/m", seconds=10)
+        self.assertNotIsInstance(refused, OSError)
+        self.assertEqual((refused.situation, refused.folder, refused.seconds,
+                          refused.reason), ("held", "/m", 10, None))
 
 
 _HOLDER = (

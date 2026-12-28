@@ -30,6 +30,7 @@ import os
 import sys
 
 import agentware_lib.core.config as config
+import agentware_lib.knowledge.index as index
 from agentware_lib.core.config import require_knowledge_dir, resolve_knowledge_dir
 from agentware_lib.core.dates import _now_iso
 from agentware_lib.core.projectcontext import _canonical_project_key
@@ -368,7 +369,8 @@ def _prefer_classify_drain(kdir):
     qpath = os.path.join(kdir, PREFER_QUEUE_REL)
     if not os.path.isfile(qpath):
         return base
-    with _prefer_queue_lock(qpath) as lf:
+    # The memory's lock first, then the queue's: the same order everywhere.
+    with index._index_lock(kdir), _prefer_queue_lock(qpath) as lf:
         if lf is None:
             return dict(base, status="error", errors=["cannot lock queue"])
         try:

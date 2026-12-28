@@ -139,6 +139,28 @@ def _dream_pull_resolve_derived(kdir, sha0, env):
             "resolved": "derived files regenerated"}
 
 
+def _dream_pull_fetched(kdir, sha0, env):
+    """Put the fetched commits into the folder; the caller holds the memory's lock.
+
+    None: commits of both sides change the same lines and the rebase stands open.
+    """
+    ff = _git_timed(kdir, "merge", "--ff-only", "--autostash", "@{upstream}", env=env)
+    if ff.returncode == 0:
+        return _dream_pull_ok(kdir, sha0, "ff")
+    rb = _git_timed(kdir, "rebase", "--fork-point", "--autostash", "@{upstream}",
+                    env=env)
+    if rb.returncode == 0:
+        return _dream_pull_ok(kdir, sha0, "rebase", updated=True)
+    stderr = rb.stderr or ""
+    if rb.returncode == 124:
+        if staging.git_rebase_in_progress(kdir):
+            _git(kdir, "rebase", "--abort", env=env)
+        return {"status": "skipped", "reason": "timed out after %ds" % DREAM_PULL_TIMEOUT}
+    if not staging.git_rebase_in_progress(kdir):
+        return _dream_pull_offline_reason(stderr)
+    return None
+
+
 def _dream_step_kb_pull(kdir, dry_run):
     """Step 1 — pull latest KB commits from upstream.
 
@@ -157,20 +179,15 @@ def _dream_step_kb_pull(kdir, dry_run):
         return skip
     sha0 = _dream_pull_head_sha(kdir)
     env = _git_noninteractive_env()
-    ff = _git_timed(kdir, "pull", "--ff-only", "--autostash", env=env)
-    if ff.returncode == 0:
-        return _dream_pull_ok(kdir, sha0, "ff")
-    rb = _git_timed(kdir, "pull", "--rebase", "--autostash", env=env)
-    if rb.returncode == 0:
-        return _dream_pull_ok(kdir, sha0, "rebase", updated=True)
-    stderr = rb.stderr or ""
-    if rb.returncode == 124:
-        if staging.git_rebase_in_progress(kdir):
-            _git(kdir, "rebase", "--abort", env=env)
+    # The network first, so that no save waits for a slow server.
+    got = _git_timed(kdir, "fetch", "--quiet", env=env)
+    if got.returncode == 124:
         return {"status": "skipped", "reason": "timed out after %ds" % DREAM_PULL_TIMEOUT}
-    if not staging.git_rebase_in_progress(kdir):
-        return _dream_pull_offline_reason(stderr)
-    return _dream_pull_resolve_derived(kdir, sha0, env)
+    if got.returncode != 0:
+        return _dream_pull_offline_reason(got.stderr or "")
+    with index._index_lock(kdir):
+        return (_dream_pull_fetched(kdir, sha0, env)
+                or _dream_pull_resolve_derived(kdir, sha0, env))
 
 
 _EXPORTS = [
@@ -179,5 +196,6 @@ _EXPORTS = [
     "_dream_pull_ok",
     "_dream_pull_offline_reason",
     "_dream_pull_resolve_derived",
+    "_dream_pull_fetched",
     "_dream_step_kb_pull",
 ]

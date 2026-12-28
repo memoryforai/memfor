@@ -30,6 +30,7 @@ import sys
 
 from agentware_lib.core.paths import REPO_ROOT
 import agentware_lib.core.config as config
+import agentware_lib.core.filelock as filelock
 import agentware_lib.core.routing as routing
 import agentware_lib.core.frontmatter as frontmatter
 import agentware_lib.core.dates as dates
@@ -143,7 +144,7 @@ def _audit_gate_check(kdir):
             details.extend((proc.stderr or "").splitlines()[-6:])
     try:
         _scorecard.write_scorecard(kdir)
-    except OSError as exc:
+    except (OSError, filelock.NoLock) as exc:
         details.append("scorecard regen failed: %s" % exc)
     return {"name": "benchmark_gate", "ok": ok, "details": details}
 

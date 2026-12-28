@@ -168,12 +168,13 @@ CEILING_PAYDOWN_ROWS.update({
     "kb_git_push_once": {
         "adjudication": "decomposed",
         "host": _KBSYNC,
-        "floor_chars": 2793,
+        "floor_chars": 2301,
         "absorbs": [_KBSYNC + "::" + n for n in (
             "_push_attempt",                # attempt + the two terminal arms
             "_push_after_clean_rebase",     # the conflict-free replay's tail
             "_prose_conflict_disposition",  # abort vs pause, C-1
-            "_resolve_derived_conflict")]   # rebuild, stage, gate, continue, push
+            "_resolve_derived_conflict",    # rebuild, stage, gate, continue, push
+            "_rebase_and_push")]            # all of that, under the memory's lock
         + [_FIRST_LINE],
         "rationale": "Task 99 wave 8 paid down the widest body left in the lib "
                      "after wave 7: 22 branches, now 6. What remains in the "
@@ -521,12 +522,13 @@ CEILING_PAYDOWN_ROWS.update({
     "cmd_bench_swe": {
         "adjudication": "decomposed",
         "host": _BENCHSWE,
-        "floor_chars": 1410,
+        "floor_chars": 1307,
         "absorbs": [
             _BENCHSWE + "::_print_swe_dry_run",   # the plan, human form
             _BENCHSWE + "::_run_swe_arm",         # seeds x tasks for ONE arm
             _BENCHSWE + "::_run_swe_task",        # one spawn, one grade
-            _BENCHSWE + "::_print_swe_report"],   # the completed-run report
+            _BENCHSWE + "::_print_swe_report",    # the completed-run report
+            "scripts/agentware_lib/retrieval/ledger.py::append_to_memory"],  # locked
         "rationale": "Task 99 wave 10: 20 branches / 119 lines -> 8 / 51. The "
                      "live arm was a TRIPLE-NESTED loop, and its nesting order "
                      "is the measurement design rather than an accident: the "

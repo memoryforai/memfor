@@ -508,7 +508,7 @@
    "adjudication": "superseded",
    "winner_chars": 752,
    "floor_chars": 719,
-   "rationale": "The body no longer opens the file and writes into it: `core.wholefile.write_whole` does, with a side file, a flush and a move, so that a crash leaves the old scorecard and not half of the new one. Only that block changed. The row ratchets against the shorter body; tests/unit/core/test_wholefile.py holds that every writer goes through that one function."
+   "rationale": "The body no longer opens the file and writes into it: `core.wholefile.write_whole` does, with a side file, a flush and a move, so that a crash leaves the old scorecard and not half of the new one. It also writes under the memory's lock now. The row ratchets against the shorter body; tests/unit/core/test_wholefile.py holds that every writer goes through that one function."
   },
   {
    "name": "_dream_step_detect_report",
@@ -590,15 +590,16 @@
    "adjudication": "decomposed",
    "winner_chars": 3833,
    "host": "scripts/agentware_lib/features/dreamsteps/stepkbpull.py",
-   "floor_chars": 1366,
+   "floor_chars": 1078,
    "absorbs": [
     "scripts/agentware_lib/features/dreamsteps/stepkbpull.py::_dream_pull_resolve_derived",
     "scripts/agentware_lib/features/dreamsteps/stepkbpull.py::_dream_pull_skip_reason",
     "scripts/agentware_lib/features/dreamsteps/stepkbpull.py::_dream_pull_ok",
     "scripts/agentware_lib/features/dreamsteps/stepkbpull.py::_dream_pull_offline_reason",
-    "scripts/agentware_lib/features/dreamsteps/stepkbpull.py::_dream_pull_head_sha"
+    "scripts/agentware_lib/features/dreamsteps/stepkbpull.py::_dream_pull_head_sha",
+    "scripts/agentware_lib/features/dreamsteps/stepkbpull.py::_dream_pull_fetched"
    ],
-   "rationale": "Each precondition that can SKIP the pull became its own named reason function, so the step reads as the sequence of reasons it can decline. The derived-file reconcile is the one that mutates and is named separately for that reason."
+   "rationale": "Each precondition that can SKIP the pull became its own named reason function, so the step reads as the sequence of reasons it can decline. The derived-file reconcile is the one that mutates and is named separately for that reason. The step asks the server first, without the memory's lock; `_dream_pull_fetched` then moves the branch under it."
   },
   {
    "name": "_embed_corpus_vectors",
@@ -1911,8 +1912,8 @@
    ],
    "adjudication": "superseded",
    "winner_chars": 1348,
-   "floor_chars": 1319,
-   "rationale": "The body no longer opens the file and writes into it: `core.wholefile.write_whole` does, with a side file, a flush and a move, so that a crash leaves the old scorecard and not half of the new one. Only that block changed. The row ratchets against the shorter body; tests/unit/core/test_wholefile.py holds that every writer goes through that one function."
+   "floor_chars": 1111,
+   "rationale": "The body no longer opens the file and writes into it: `core.wholefile.write_whole` does, with a side file, a flush and a move, so that a crash leaves the old scorecard and not half of the new one. It also writes under the memory's lock now. Its two writes are in `_redact_and_render`. The row ratchets against the shorter body; tests/unit/core/test_wholefile.py holds that every writer goes through that one function."
   },
   {
    "name": "cmd_bench_swe",
@@ -1928,12 +1929,13 @@
    "adjudication": "decomposed",
    "winner_chars": 4055,
    "host": "scripts/agentware_lib/retrieval/bench/benchswe.py",
-   "floor_chars": 1410,
+   "floor_chars": 1307,
    "absorbs": [
     "scripts/agentware_lib/retrieval/bench/benchswe.py::_print_swe_dry_run",
     "scripts/agentware_lib/retrieval/bench/benchswe.py::_run_swe_arm",
     "scripts/agentware_lib/retrieval/bench/benchswe.py::_run_swe_task",
-    "scripts/agentware_lib/retrieval/bench/benchswe.py::_print_swe_report"
+    "scripts/agentware_lib/retrieval/bench/benchswe.py::_print_swe_report",
+    "scripts/agentware_lib/retrieval/ledger.py::append_to_memory"
    ],
    "rationale": "Task 99 wave 10: 20 branches / 119 lines -> 8 / 51. The live arm was a TRIPLE-NESTED loop, and its nesting order is the measurement design rather than an accident: the pass RATE is per SEED (one number per full sweep of the suite) while turns and tokens are averaged over every individual RUN. Collapsing the two levels produces a number that looks like a pass rate and is not one, which is what `swe_aggregate_seeds` then reports a spread over -- so `_run_swe_arm` and `_run_swe_task` are named separately, at exactly that boundary. `_run_swe_task` also holds the two degradations the benchmark depends on: an agent that TIMES OUT and one whose binary is missing both score zero turns and are then GRADED ANYWAY, because an abstain task passes by leaving the repo alone and swallowing the run would drop it from the denominator. `_print_swe_report` prints its delta on `is not None`, so a delta of exactly 0.0 -- the most interesting NEGATIVE result this benchmark produces -- is not dropped as falsy. Pinned by `tests/unit/retrieval/test_benchswe.py`, which injects the spawn at the module's own `subprocess` name rather than patching the real module (that would also redirect `ledger.git_info()`, three statements later and OUTSIDE the try)."
   },
@@ -2339,12 +2341,13 @@
    "adjudication": "decomposed",
    "winner_chars": 3132,
    "host": "scripts/agentware_lib/ops/staging.py",
-   "floor_chars": 2643,
+   "floor_chars": 1396,
    "absorbs": [
     "scripts/agentware_lib/ops/staging.py::_kb_commit_subject",
-    "scripts/agentware_lib/ops/staging.py::_git_add_batched"
+    "scripts/agentware_lib/ops/staging.py::_git_add_batched",
+    "scripts/agentware_lib/ops/staging.py::_commit_changes"
    ],
-   "rationale": "Task 57 widened the de-commit sweep from the nine derived artifacts to the whole declared ignore contract, which pushed this handler further past caps it was already over (the ceiling fixture named it at 20 branches). Its densest branch cluster was subject derivation -- a pure function of (args, changed paths) with no git state in it -- so that became `_kb_commit_subject`, and the three-statement `git add` tail became `_git_add_batched` when the path list stopped being bounded. Every statement that left the handler is accounted for in one of the two receivers; the extraction was verified statement-by-statement against the pre-move body, not by eye. The move CREATED a contract no gate can see -- the refusal is now signalled by returning None -- and that CLI-unreachable defensive branch is locked behaviourally by `KbCommitSubjectContractTest` in `tests/unit/ops/test_kb_git.py`, whose three cases were each proven to redden (drop the handler's None arm; make the helper fall back instead of refusing; give the handler its own diverging copy of one branch). The four derivation branches keep their pre-existing end-to-end coverage, untouched."
+   "rationale": "Task 57 widened the de-commit sweep from the nine derived artifacts to the whole declared ignore contract, which pushed this handler further past caps it was already over (the ceiling fixture named it at 20 branches). Its densest branch cluster was subject derivation -- a pure function of (args, changed paths) with no git state in it -- so that became `_kb_commit_subject`, and the three-statement `git add` tail became `_git_add_batched` when the path list stopped being bounded. Every statement that left the handler is accounted for in one of the two receivers; the extraction was verified statement-by-statement against the pre-move body, not by eye. The move CREATED a contract no gate can see -- the refusal is now signalled by returning None -- and that CLI-unreachable defensive branch is locked behaviourally by `KbCommitSubjectContractTest` in `tests/unit/ops/test_kb_git.py`, whose three cases were each proven to redden (drop the handler's None arm; make the helper fall back instead of refusing; give the handler its own diverging copy of one branch). The four derivation branches keep their pre-existing end-to-end coverage, untouched. Then the part that looks at the changes, stages and commits them became `_commit_changes`: it runs under the memory's lock, the checks before it do not."
   },
   {
    "name": "cmd_kb_git_merge_continue",
@@ -3284,12 +3287,13 @@
    "adjudication": "decomposed",
    "winner_chars": 4015,
    "host": "scripts/agentware_lib/ops/kbsync.py",
-   "floor_chars": 2793,
+   "floor_chars": 2301,
    "absorbs": [
     "scripts/agentware_lib/ops/kbsync.py::_push_attempt",
     "scripts/agentware_lib/ops/kbsync.py::_push_after_clean_rebase",
     "scripts/agentware_lib/ops/kbsync.py::_prose_conflict_disposition",
     "scripts/agentware_lib/ops/kbsync.py::_resolve_derived_conflict",
+    "scripts/agentware_lib/ops/kbsync.py::_rebase_and_push",
     "scripts/agentware_lib/ops/kbgit.py::_first_line"
    ],
    "rationale": "Task 99 wave 8 paid down the widest body left in the lib after wave 7: 22 branches, now 6. What remains in the parent is the ORDER and nothing else -- attempt, classify, rebase, classify the conflicts, dispatch -- and each receiver is named individually because each is a disposition an operator can lose. Drop `_push_attempt` and a push that failed for being OFFLINE stops being a graceful C-4 skip and starts rebasing the operator's tree; drop `_resolve_derived_conflict` and the nothing-lost gate (C-2) goes with it, so a lossy merge reaches the remote; drop `_prose_conflict_disposition` and the agent-free contract (C-1) loses its abort arm. Nothing was dropped, and that is PROVEN rather than asserted: `evidence/task99/kbsync_boundary.py` captures 112 rows across the CLI and function boundaries -- including each repo's porcelain, branch list, rebase-in-progress state, commit subjects and entry-id set after every row -- and the before/after diff is EMPTY at 32,704 bytes. The order is pinned by `tests/unit/ops/test_kbsync.py`, and the non-vacuity sweep transposes it for real (86 mutations, 86 RED)."
@@ -3543,8 +3547,10 @@
    "donor_sites": [
     "scripts/agentware_lib/retrieval/ledger.py"
    ],
-   "adjudication": "longer-body",
-   "winner_chars": 707
+   "adjudication": "superseded",
+   "winner_chars": 707,
+   "floor_chars": 679,
+   "rationale": "The body no longer builds the path of the ledger: `append_to_memory(kdir, row)` does, under the memory's lock, for all four places that record a row. Only that call changed. tests/unit/retrieval/test_ledger.py holds that a row without the lock is not written."
   },
   {
    "name": "record_ledger",
@@ -3557,8 +3563,10 @@
    "donor_sites": [
     "scripts/agentware_lib/retrieval/ledger.py"
    ],
-   "adjudication": "longer-body",
-   "winner_chars": 585
+   "adjudication": "superseded",
+   "winner_chars": 585,
+   "floor_chars": 557,
+   "rationale": "The body no longer builds the path of the ledger: `append_to_memory(kdir, row)` does, under the memory's lock, for all four places that record a row. Only that call changed. tests/unit/retrieval/test_ledger.py holds that a row without the lock is not written."
   },
   {
    "name": "record_ledger_suite",
@@ -3571,8 +3579,10 @@
    "donor_sites": [
     "scripts/agentware_lib/retrieval/ledger.py"
    ],
-   "adjudication": "longer-body",
-   "winner_chars": 746
+   "adjudication": "superseded",
+   "winner_chars": 746,
+   "floor_chars": 718,
+   "rationale": "The body no longer builds the path of the ledger: `append_to_memory(kdir, row)` does, under the memory's lock, for all four places that record a row. Only that call changed. tests/unit/retrieval/test_ledger.py holds that a row without the lock is not written."
   },
   {
    "name": "redact_gold_path",
@@ -4096,8 +4106,8 @@
    ],
    "adjudication": "superseded",
    "winner_chars": 488,
-   "floor_chars": 459,
-   "rationale": "The body no longer opens the file and writes into it: `core.wholefile.write_whole` does, with a side file, a flush and a move, so that a crash leaves the old scorecard and not half of the new one. Only that block changed. The row ratchets against the shorter body; tests/unit/core/test_wholefile.py holds that every writer goes through that one function."
+   "floor_chars": 404,
+   "rationale": "The body no longer opens the file and writes into it: `core.wholefile.write_whole` does, with a side file, a flush and a move, so that a crash leaves the old scorecard and not half of the new one. It also writes under the memory's lock now. The row ratchets against the shorter body; tests/unit/core/test_wholefile.py holds that every writer goes through that one function."
   }
  ]
 }

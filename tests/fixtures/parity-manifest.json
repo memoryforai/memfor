@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 578,
+    "rows": 579,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 130,
@@ -42,7 +42,7 @@
       "dream_maintenance": 7,
       "env_config": 82,
       "evaluation_quality": 4,
-      "kb_integrity": 16,
+      "kb_integrity": 17,
       "loop_orchestration": 7,
       "modularity": 21,
       "org_team": 7,
@@ -51,13 +51,13 @@
       "test_corpus": 256
     },
     "by_status": {
-      "required": 569,
+      "required": 570,
       "excluded": 5,
       "superseded": 4
     },
     "by_verification": {
       "generated": 482,
-      "curated": 91,
+      "curated": 92,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -3493,6 +3493,27 @@
       }
     },
     {
+      "id": "kb:no-lock-no-write",
+      "dimension": "kb_integrity",
+      "capability": "A command whose file goes into git has the memory's lock within ten seconds or is refused with exit code 125; so is one on a drive without locks",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.knowledge.test_indexlock",
+        "mutation": "go on without a lock where there is none: two saves at once lose one of the two notes, and both are told that it is saved",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/knowledge/index/indexlock.py",
+          "find": "        raise filelock.NoLock(\"no locks\", folder, reason=\"this Python has none\")",
+          "replace": "        return None"
+        }
+      }
+    },
+    {
       "id": "kb:one-table-of-sentences",
       "dimension": "kb_integrity",
       "capability": "One table for every answer after a save (`core.say`), and one function that builds a line to type, quoted for the shell",
@@ -3614,7 +3635,7 @@
         "probe": {
           "kind": "replace",
           "path": "scripts/agentware_lib/knowledge/index/indexlock.py",
-          "find": "    st[\"rlock\"].acquire()  # RLock: reentrant per-thread, serializes threads\n",
+          "find": "    end = time.monotonic() + LOCK_WAIT_SECONDS\n",
           "replace": "    yield\n    return\n"
         }
       }

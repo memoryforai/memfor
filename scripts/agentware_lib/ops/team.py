@@ -30,6 +30,7 @@ in this module's `__verbs__`).
 Fan-in: 1 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 """
 
+import contextlib
 import hashlib
 import json
 import os
@@ -105,13 +106,30 @@ def _registry_lock_dir(org_root):
     return os.path.join(os.path.dirname(config.HOME_CONFIG), "locks", name)
 
 
+@contextlib.contextmanager
+def _registry_lock(org_root):
+    """Hold this org root's registry, or NoLock names the org root.
+
+    The lock itself makes no folder; this one is ours, so it is made here.
+    """
+    folder = _registry_lock_dir(org_root)
+    os.makedirs(folder, exist_ok=True)
+    try:
+        with index._index_lock(folder):
+            yield
+    except filelock.NoLock as refused:
+        if refused.folder == folder:
+            refused.folder = org_root
+        raise
+
+
 def _registry_add_member(org_root, user, team, max_retries=8):
     """Append a UNIQUE (user, team) row to teams/registry.json (idempotent).
 
     The whole load -> append -> save runs under one lock per org root, so one
     user's concurrent joins on one host all land. Others meet in git.
     """
-    with index._index_lock(_registry_lock_dir(org_root)):
+    with _registry_lock(org_root):
         return _registry_add_member_locked(org_root, user, team, max_retries)
 
 
@@ -242,9 +260,10 @@ def _team_join(args, sub, org_root, handle, as_json):
         sys.stderr.write("agentware team register: team %r does not exist "
                          "(use `team create`)\n" % team)
         return 1
-    if sub == "create" and not exists:
-        _scaffold_team_dir(org_root, team)
-    ok, note = _registry_add_member(org_root, handle, team)
+    with _registry_lock(org_root):   # the folder too: a refusal leaves none behind
+        if sub == "create" and not exists:
+            _scaffold_team_dir(org_root, team)
+        ok, note = _registry_add_member(org_root, handle, team)
     if not ok:
         sys.stderr.write("agentware team %s: %s\n" % (sub, note))
         return 1
@@ -261,17 +280,28 @@ def _team_join(args, sub, org_root, handle, as_json):
     return 0
 
 
-def cmd_team(args):
-    """`agentware team list|create|register` — org team onboarding (Task 6).
+def cmd_team_list(args):
+    """`agentware team list` — print the teams/registry.json membership.
 
-    list     — print the teams/registry.json membership (a plain co-resident read).
+    A handler of its own, because cmd_team is a writer: it stands in the list that
+    refuses an older engine and takes a lock, and a read needs neither.
+    """
+    org_root = _team_org_root()
+    if not org_root:
+        sys.stderr.write("agentware team: no org root (set AGENTWARE_ORG_ROOT)\n")
+        return 1
+    return _team_list(load_registry(org_root),
+                      getattr(args, "format", "text") == "json")
+
+
+def cmd_team(args):
+    """`agentware team create|register` — org team onboarding (Task 6).
+
     create   — scaffold teams/<name>/ + append a registry row + persist AGENTWARE_TEAM.
     register — add the caller (handle) to an EXISTING team (JOIN); never re-scaffolds.
 
     A DISPATCH and nothing else: it resolves the org root every subcommand needs,
-    picks the arm, and returns what the arm returns. The handle is resolved on the
-    way to the mutating arms and NOT before the `list` arm, because reading the
-    registry is not entitled to an identity.
+    picks the arm, and returns what the arm returns.
     """
     sub = getattr(args, "team_cmd", None)
     org_root = _team_org_root()
@@ -279,9 +309,6 @@ def cmd_team(args):
         sys.stderr.write("agentware team: no org root (set AGENTWARE_ORG_ROOT)\n")
         return 1
     as_json = getattr(args, "format", "text") == "json"
-
-    if sub == "list":
-        return _team_list(load_registry(org_root), as_json)
 
     handle = _team_caller_handle(args)
 
@@ -310,7 +337,7 @@ def register_team(sub, fmt_parent):
     team_sub = p_team.add_subparsers(dest="team_cmd")
     p_team_list = team_sub.add_parser("list", parents=[fmt_parent],
                                       help="list teams + members from teams/registry.json")
-    p_team_list.set_defaults(func=cmd_team)
+    p_team_list.set_defaults(func=cmd_team_list)
     p_team_create = team_sub.add_parser("create", parents=[fmt_parent],
                                         help="scaffold a NEW team folder + register the caller")
     p_team_create.add_argument("--name", required=True, help="team folder name")

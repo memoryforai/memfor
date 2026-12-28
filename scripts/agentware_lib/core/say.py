@@ -1,6 +1,7 @@
 """agentware_lib.core.say — the sentences that memfor says, word for word (layer: core).
 
-Owns: the answers after a save (saved(), the table _SAVED); suggest(), the one
+Owns: the answers after a save (saved(), the table _SAVED) and the refusal of a
+writer that got no lock (no_lock(), the table _NO_LOCK); suggest(), the one
 function that builds a line for a person to type; and how a name or an address
 may be shown (shown, without_login).
 Does NOT own: which answer is true. The caller names it and hands over the parts.
@@ -417,6 +418,24 @@ def saved(situation, **parts):
     return "memfor: " + text.replace("\n", "\n      ")
 
 
+#: Why a command that writes got no lock. Then no file was written at all.
+_NO_LOCK = {
+    "held": "another save is at work in {folder} and did not end within {seconds} "
+            "seconds.\nNothing was saved. Type the same line again.",
+    "no locks": "files cannot be locked in {folder}: {reason}. Two saves at once "
+                "could destroy each other's notes there.\nNothing was saved. Move the "
+                "memory to a drive that has locks.",
+    "not writable": "memfor cannot write in {folder}: {reason}.\nNothing was saved.",
+    "no folder": "there is no folder {folder}.\nNothing was saved.",
+}
+
+
+def no_lock(situation, **parts):
+    """The refusal of a command that writes: it got no lock on the memory."""
+    text = _PART_RE.sub(lambda m: shown(parts[m.group(1)]), _NO_LOCK[situation])
+    return "memfor: " + text.replace("\n", "\n      ")
+
+
 def login_needs(address, names):
     """git reaches the address in the person's terminal, but not started by memfor."""
     return ("memfor: Git in your terminal can reach %s, memfor cannot. Your login "
@@ -431,6 +450,7 @@ _EXPORTS = [
     "quote",
     "suggest",
     "saved",
+    "no_lock",
     "login_needs",
 ]
 

@@ -47,6 +47,7 @@ import os
 import sys
 import time
 
+import agentware_lib.knowledge.index as index
 from agentware_lib.core.config import require_knowledge_dir, resolve_knowledge_dir
 from agentware_lib.core.dates import _now_iso, utc_now_iso
 from agentware_lib.features.fanout import load_lanes
@@ -72,7 +73,7 @@ from agentware_lib.features.graphdag.graphmanifest import (
 )
 from agentware_lib.features.graphdag.graphtopo import _graph_transitive_successors
 from agentware_lib.ops.planauthor.planedit import (
-    _atomic_write, _plan_path, plan_writer)
+    _atomic_write, _plan_path)
 from agentware_lib.ops.planauthor.planstate import (
     _load_plan_tolerant,
     cmd_plan_set_state,
@@ -233,9 +234,11 @@ def cmd_graph_run(args):
         return 1
     now = getattr(args, "now", None) or utc_now_iso()
     sha = _graph_manifest_sha256(manifest)
-    _graph_ledger_append(kdir, name, {
-        "event": "approval", "graph": name, "manifest_sha256": sha,
-        "actor": "operator", "ts": now})
+    # Without this line the run has no approval, so no lock means: no run.
+    with index.lock_if_there(kdir):
+        _graph_ledger_append(kdir, name, {
+            "event": "approval", "graph": name, "manifest_sha256": sha,
+            "actor": "operator", "ts": now})
     _graph_emit_metric(kdir, {
         "event": "graph", "graph": name, "phase": "approve",
         "manifest_sha256": sha, "ts": now})
@@ -279,6 +282,7 @@ def cmd_graph_resume(args):
             "--i-approve-manifest` first.\n" % name)
         return 1
     now = getattr(args, "now", None) or utc_now_iso()
+    index.wait_for_turn(kdir)
     current = _graph_manifest_sha256(manifest)
     if current != approved:
         result = _graph_result("halt", "manifest-mutated", node=name)
@@ -340,7 +344,7 @@ def cmd_graph_status(args):
     return 0
 
 
-@plan_writer
+@index.memory_writer
 def cmd_graph_checkpoint(args):
     """Record an explicit checkpoint verdict on a graph node (append-only barrier).
 
@@ -384,6 +388,7 @@ def cmd_graph_checkpoint(args):
     return 0
 
 
+@index.memory_writer
 def cmd_graph_cancel(args):
     """Cancel graph nodes through the six-state plan machine (operator actor).
 

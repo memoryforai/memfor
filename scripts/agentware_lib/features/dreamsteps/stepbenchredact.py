@@ -22,6 +22,7 @@ byte-stable for unchanged inputs (INV-1).
 import os
 
 import agentware_lib.core.wholefile as wholefile
+import agentware_lib.knowledge.index as index
 import agentware_lib.retrieval.bench as _bench
 import agentware_lib.retrieval.ledger as _ledger
 import agentware_lib.retrieval.scorecard as _scorecard
@@ -40,14 +41,15 @@ def _dream_step_bench_redact(kdir, dry_run):
     if not os.path.isfile(ledger):
         return {"status": "skipped", "reason": "no ledger"}
     before = _dream_file_fp(ledger)
-    total, changed = _bench.redact_ledger_gold_paths(ledger)
-    try:
-        rows = _ledger._read_ledger(ledger)
-        scorecard = os.path.join(os.path.dirname(ledger),
-                                 os.path.basename(SCORECARD_REL))
-        wholefile.write_whole(scorecard, _scorecard.render_scorecard(rows))
-    except OSError:
-        pass
+    with index._index_lock(kdir):
+        total, changed = _bench.redact_ledger_gold_paths(ledger)
+        try:
+            rows = _ledger._read_ledger(ledger)
+            scorecard = os.path.join(os.path.dirname(ledger),
+                                     os.path.basename(SCORECARD_REL))
+            wholefile.write_whole(scorecard, _scorecard.render_scorecard(rows))
+        except OSError:
+            pass
     return {"status": "ok", "rows": total, "scrubbed": changed,
             "ledger_changed": before != _dream_file_fp(ledger)}
 

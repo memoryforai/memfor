@@ -83,6 +83,17 @@ def redact_ledger_gold_paths(ledger_path):
     return (total, changed)
 
 
+def _redact_and_render(ledger):
+    """Scrub one ledger and rewrite the scorecard beside it: (total, changed, path)."""
+    total, changed = redact_ledger_gold_paths(ledger)
+    # Regenerate the derived scorecard VIEW beside the scrubbed ledger.
+    scorecard = os.path.join(
+        os.path.dirname(ledger) or ".", os.path.basename(_scorecard.SCORECARD_REL))
+    wholefile.write_whole(
+        scorecard, _scorecard.render_scorecard(_ledger._read_ledger(ledger)))
+    return total, changed, scorecard
+
+
 def cmd_bench_redact(args):
     """`bench redact` scrubs operator personal data (R-LOC-03) from the committed
     benchmark ledger: it rewrites ONLY the leaking `gold_path` field to its
@@ -101,15 +112,9 @@ def cmd_bench_redact(args):
     if not os.path.isfile(ledger):
         print("bench redact: no ledger at %s (nothing to scrub)" % ledger)
         return 0
-    total, changed = redact_ledger_gold_paths(ledger)
-    # Regenerate the derived scorecard VIEW beside the scrubbed ledger.
-    scorecard = os.path.join(
-        os.path.dirname(ledger) or ".", os.path.basename(_scorecard.SCORECARD_REL))
-    rows = _ledger._read_ledger(ledger)
-    parent = os.path.dirname(scorecard)
-    if parent:
-        os.makedirs(parent, exist_ok=True)
-    wholefile.write_whole(scorecard, _scorecard.render_scorecard(rows))
+    from agentware_lib.knowledge import index  # lazy: retrieval -> knowledge (layer discipline)
+    with index.lock_if_there(kdir):
+        total, changed, scorecard = _redact_and_render(ledger)
     print("bench redact: scrubbed %d/%d row gold_path(s) in %s; "
           "regenerated %s" % (changed, total, ledger, scorecard))
     return 0

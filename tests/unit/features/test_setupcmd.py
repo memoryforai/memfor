@@ -486,7 +486,8 @@ class CmdInitOrderTest(_InitCase):
         self.assertEqual(payload["created_dirs"], [])
         self.assertEqual(payload["installed_templates"], [])
         self.assertEqual(payload["gitignore"], "kept")
-        self.assertEqual(_tree(self.kdir), before)
+        # The lock of the memory is a file of this computer; git never takes it.
+        self.assertEqual(_tree(self.kdir), sorted(before + [".index.lock:0"]))
 
     def test_the_home_path_is_expanded_and_the_path_normalised(self):
         home = os.path.join(self.root, "fakehome")

@@ -32,6 +32,11 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
   one writer now: a file beside the note, flushed to the drive, then moved into
   place. A computer that stops in the middle leaves the old text, not half of the
   new one, and a half-written file never gets into a save.
+- **No lock, no write.** Two saves at once could each read the old state, and the
+  later one then dropped the earlier one without a word. Every command whose file
+  goes into git now takes the lock of the memory first. If another save still holds
+  it after ten seconds, or the drive has no locks, the command ends with exit code
+  125 and the words "Nothing was saved." Before, it went on without the lock.
 
 ### Added
 

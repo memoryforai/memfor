@@ -36,6 +36,7 @@ import agentware_lib.core.config as config
 import agentware_lib.core.dates as dates
 import agentware_lib.core.orgkeys as orgkeys
 import agentware_lib.core.routing as routing
+import agentware_lib.knowledge.index as index
 from agentware_lib.core.gitio import _git, _git_noninteractive_env
 from agentware_lib.core.paths import REPO_ROOT
 
@@ -185,8 +186,9 @@ def cmd_fleet_emit(args):
 
     Called from run_kb_sync BEFORE the KB commit (R3 fix — the committed sink must
     be staged inside the same commit, NOT written in the EXIT trap which fires
-    after the push and would leave the tree permanently dirty). Best-effort: any
-    failure returns 0 (never blocks/fails the loop). Reuses the terminal schema +
+    after the push and would leave the tree permanently dirty). Best-effort: a
+    failed write returns 0 (never blocks/fails the loop). Only a memory that
+    another save holds is refused, as for every writer. Reuses the terminal schema +
     stamps steering_sha (the causal join key) + team (from the kdir path) + the
     per-USER handle (shard filename never textually collides on rebase).
     """
@@ -212,22 +214,23 @@ def cmd_fleet_emit(args):
         "tasks_done": int(getattr(args, "tasks_done", 0) or 0),
         "promise_status": getattr(args, "promise_status", None) or "unknown",
     }
-    path = fleet_shard_path(kdir, handle)
-    try:
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "a", encoding="utf-8", newline="\n") as f:
-            f.write(json.dumps(event, ensure_ascii=False, sort_keys=True) + "\n")
-    except OSError:
-        return 0  # best-effort — never block the loop
-    # Stage it so it rides the SAME KB commit. Best-effort. Use -f because the
-    # fleet dir may sit under a broad *.jsonl ignore that is negated for the sink
-    # (teams/*/fleet/*.jsonl) — force-add guarantees the committed sink is staged
-    # even if a future gitignore ordering would otherwise skip it. Add by ABSOLUTE
-    # path so it is unambiguous regardless of git's cwd.
-    try:
-        _git(kdir, "add", "-f", "--", path)
-    except Exception:
-        pass
+    with index._index_lock(kdir):
+        path = fleet_shard_path(kdir, handle)
+        try:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "a", encoding="utf-8", newline="\n") as f:
+                f.write(json.dumps(event, ensure_ascii=False, sort_keys=True) + "\n")
+        except OSError:
+            return 0  # best-effort — never block the loop
+        # Stage it so it rides the SAME KB commit. Best-effort. Use -f because the
+        # fleet dir may sit under a broad *.jsonl ignore that is negated for the sink
+        # (teams/*/fleet/*.jsonl) — force-add guarantees the committed sink is staged
+        # even if a future gitignore ordering would otherwise skip it. Add by ABSOLUTE
+        # path so it is unambiguous regardless of git's cwd.
+        try:
+            _git(kdir, "add", "-f", "--", path)
+        except Exception:
+            pass
     if getattr(args, "format", "text") == "json":
         json.dump({"emitted": True, "path": path, "event": event},
                   sys.stdout, ensure_ascii=False)

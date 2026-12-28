@@ -96,10 +96,10 @@ _214 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.config.orgresolve` | `tests/unit/core/test_orgresolve.py` | 0 |
 | `agentware_lib.core.dates` | `tests/unit/core/test_dates.py` | 55 |
 | `agentware_lib.core.embedderapi` | `tests/unit/core/test_embedderapi.py` | 1 |
-| `agentware_lib.core.filelock` | `tests/unit/core/test_filelock.py` | 13 |
+| `agentware_lib.core.filelock` | `tests/unit/core/test_filelock.py` | 17 |
 | `agentware_lib.core.frontmatter` | `tests/unit/core/test_frontmatter.py` | 32 |
 | `agentware_lib.core.gitio` | `tests/unit/core/test_gitio.py` | 28 |
-| `agentware_lib.core.kblayout` | `tests/unit/core/test_kblayout.py` | 16 |
+| `agentware_lib.core.kblayout` | `tests/unit/core/test_kblayout.py` | 17 |
 | `agentware_lib.core.orgidentity` | `tests/unit/core/test_orgidentity.py` | 2 |
 | `agentware_lib.core.orgkeys` | `tests/unit/core/test_orgkeys.py` | 12 |
 | `agentware_lib.core.paths` | `tests/unit/core/test_paths.py` | 41 |
@@ -109,7 +109,7 @@ _214 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.pkgtrust` | `tests/unit/core/test_pkgtrust.py` | 6 |
 | `agentware_lib.core.projectcontext` | `tests/unit/core/test_projectcontext.py` | 7 |
 | `agentware_lib.core.routing` | `tests/unit/core/test_routing.py` | 25 |
-| `agentware_lib.core.say` | `tests/unit/core/test_say.py` | 1 |
+| `agentware_lib.core.say` | `tests/unit/core/test_say.py` | 2 |
 | `agentware_lib.core.wholefile` | `tests/unit/core/test_wholefile.py` | 17 |
 
 #### `knowledge/` — 17 modules

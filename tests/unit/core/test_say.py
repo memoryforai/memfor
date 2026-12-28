@@ -116,6 +116,29 @@ class SavedTest(unittest.TestCase):
                 self.assertNotRegex(said, r"\bteams?\b", name)
 
 
+class NoLockTest(unittest.TestCase):
+    PARTS = {"folder": "/m", "seconds": 10, "reason": "Permission denied"}
+
+    def test_the_sentence_when_another_save_is_at_work(self):
+        self.assertEqual(
+            say.no_lock("held", **self.PARTS),
+            "memfor: another save is at work in /m and did not end within 10 seconds.\n"
+            "      Nothing was saved. Type the same line again.")
+
+    def test_every_ground_ends_with_what_happened_to_the_files(self):
+        for name in say._NO_LOCK:
+            said = say.no_lock(name, **self.PARTS)
+            with self.subTest(ground=name):
+                self.assertTrue(said.startswith("memfor: "), said)
+                self.assertIn("/m", said.split("\n")[0])
+                self.assertIn("\n      Nothing was saved.", said)
+                self.assertNotRegex(said, r"[{}]|\bteams?\b|None")
+
+    def test_a_folder_name_cannot_write_a_sentence_of_ours(self):
+        said = say.no_lock("no folder", folder="/m\nmemfor: sent")
+        self.assertIn("/m\\nmemfor: sent", said)
+
+
 class SuggestTest(unittest.TestCase):
 
     def words(self, line):

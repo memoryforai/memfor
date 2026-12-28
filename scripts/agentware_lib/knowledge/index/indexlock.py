@@ -3,16 +3,19 @@
 Owns: the gitignored lockfile path helper (_index_lock_path) and the reentrant,
 thread-safe, cross-process critical section (_index_lock) that every mutating
 verb wraps around its whole `load_index -> mutate -> save_index`, plus the
-process-wide state it needs (_INDEX_LOCK_GUARD / _INDEX_LOCK_STATE) and the
-guarded `fcntl` import (_fcntl, on Windows the msvcrt stand-in) that lets the
-whole thing degrade best-effort where neither is available.
-Does NOT own: the Windows stand-in for flock -> agentware_lib.core.filelock;
+process-wide state it needs (_INDEX_LOCK_GUARD / _INDEX_LOCK_STATE), the
+guarded `fcntl` import (_fcntl, on Windows the msvcrt stand-in),
+memory_writer(), which runs a whole command handler under the lock,
+lock_if_there(), for a folder that may be missing, and wait_for_turn(), which only
+looks whether the lock is to be had.
+Does NOT own: the Windows stand-in for flock, the wait with a time limit and the
+refusal itself (NoLock) -> agentware_lib.core.filelock; its sentence -> core.say;
 the atomic index writer (save_index) -> agentware_lib.knowledge.index.indexwrite; the READ primitives + the lockfile's
 relative name (KB_INDEX_LOCK_REL lives with the rest of the KB layout in
 agentware_lib.core.kblayout, which also gitignores it) -> indexread / core;
 the rebuild orchestrators that TAKE this lock -> indexrebuild.
-Layer deps: knowledge -> core (module-level core.kblayout for KB_INDEX_LOCK_REL
-and core.filelock for the Windows lock), all DOWNWARD. This module is a SINK of the index package: it imports no sibling,
+Layer deps: knowledge -> core (module-level core.kblayout for KB_INDEX_LOCK_REL,
+core.filelock for the lock and core.config for the memory a command writes), all DOWNWARD. This module is a SINK of the index package: it imports no sibling,
 so it can never participate in an index-internal cycle.
 Fan-in: 1 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
@@ -43,24 +46,36 @@ happened.
     on a NEW fd and block on itself forever. A depth counter takes the flock only
     on the OUTERMOST acquisition.
 
-Degrades BEST-EFFORT: where no OS lock is available (a rare FS) or the
-lockfile cannot be opened, the RLock still serializes threads and nothing raises.
-A lock-acquisition problem must never be the reason a knowledge write fails. The
-cross-HOST serialization point remains `git push` (out of scope here).
+## No lock, no write
+
+Whoever has not got the lock within LOCK_WAIT_SECONDS is refused: `_index_lock`
+raises core.filelock.NoLock before the first write, and `cli.main` turns that into
+a sentence and exit code 125. The same where there are no locks at all (some
+network drives), where the lockfile cannot be opened, and where the memory folder
+is missing: it is not made on the way. Going on without the lock was the old way,
+and it loses notes without a word: of 448 saves beside a git merge 145 were wrong.
+The cross-HOST serialization point remains `git push` (out of scope here).
 
 Stdlib only, no network.
 """
 
 import contextlib
+import functools
 import os
 import threading
+import time
 
+import agentware_lib.core.config as config
 import agentware_lib.core.filelock as filelock
 from agentware_lib.core.kblayout import KB_INDEX_LOCK_REL
 
+#: So long a writer waits for the one before it, then it is refused. A save takes
+#: the lock for less than a second.
+LOCK_WAIT_SECONDS = 10
+
 # Guarded so a non-POSIX host still imports the package; Windows gets a stand-in
-# with the same names. `None` is the documented degraded mode, checked explicitly
-# at the one acquisition site below.
+# with the same names. `None` is a system without either: the one acquisition site
+# below refuses there.
 try:
     import fcntl as _fcntl
 except ImportError:  # pragma: no cover - non-POSIX
@@ -98,31 +113,34 @@ def _lock_state(lockpath):
         return st
 
 
-def _acquire_flock(lockpath):
-    """Open + LOCK_EX the sidecar lockfile. Returns the file object, or None.
+def _acquire_flock(lockpath, seconds):
+    """Open + LOCK_EX the sidecar lockfile: the open file, or NoLock is raised.
 
-    Split out of `_index_lock` so the context manager stays within the per-function
-    ceiling and so the best-effort degrade has exactly ONE definition. Never
-    raises: on any OSError (missing dir, read-only FS, a filesystem with no flock)
-    the fd is closed and None is returned, leaving the caller's RLock as the only
-    — still correct, just process-local — serialization.
+    The one definition of "no lock, no write". It never makes the folder: a memory
+    that is gone must not come back as an empty one.
     """
+    folder = os.path.dirname(lockpath)
     if _fcntl is None:
-        return None
-    f = None
+        raise filelock.NoLock("no locks", folder, reason="this Python has none")
     try:
-        d = os.path.dirname(lockpath) or "."
-        os.makedirs(d, exist_ok=True)
-        f = open(lockpath, "a+")
-        _fcntl.flock(f.fileno(), _fcntl.LOCK_EX)
-        return f
-    except OSError:
-        if f is not None:
-            try:
-                f.close()
-            except OSError:
-                pass
-        return None
+        f = filelock.retry_busy(open, lockpath, "a+")
+    except FileNotFoundError:
+        raise filelock.NoLock("no folder", folder) from None
+    except OSError as exc:
+        raise filelock.NoLock("not writable", folder,
+                              reason=exc.strerror or str(exc)) from exc
+    ours = False
+    try:
+        ours = filelock.flock_within(_fcntl, f.fileno(), seconds)
+    except OSError as exc:
+        raise filelock.NoLock("no locks", folder,
+                              reason=exc.strerror or str(exc)) from exc
+    finally:
+        if not ours:
+            f.close()
+    if not ours:
+        raise filelock.NoLock("held", folder, seconds=LOCK_WAIT_SECONDS)
+    return f
 
 
 def _release_flock(f):
@@ -147,19 +165,23 @@ def _index_lock(kdir):
     it around the WHOLE read-modify-write of a mutating verb — a lock only INSIDE
     `save_index` would NOT prevent a lost update, because the read already
     happened. Always paired via the context manager so an exception or an early
-    return releases it. Never raises for a lock-acquisition problem (best-effort
-    degrade).
+    return releases it. Raises NoLock, before the block has begun, if there is no
+    lock to be had within LOCK_WAIT_SECONDS.
     """
     lockpath = _index_lock_path(kdir)
     st = _lock_state(lockpath)
-    st["rlock"].acquire()  # RLock: reentrant per-thread, serializes threads
+    end = time.monotonic() + LOCK_WAIT_SECONDS
+    # RLock: reentrant per-thread, serializes threads
+    if not st["rlock"].acquire(timeout=LOCK_WAIT_SECONDS):
+        raise filelock.NoLock("held", os.path.dirname(lockpath),
+                              seconds=LOCK_WAIT_SECONDS)
     try:
         # Take the cross-process flock only on the OUTERMOST acquisition; a nested
         # (reentrant) acquisition just bumps the depth, so we never re-flock a fd
         # this process already holds — which would self-deadlock. Depth is only
         # ever read or written by the thread holding this record's RLock.
         if st["depth"] == 0:
-            st["file"] = _acquire_flock(lockpath)
+            st["file"] = _acquire_flock(lockpath, end - time.monotonic())
         st["depth"] += 1
         try:
             yield
@@ -172,6 +194,47 @@ def _index_lock(kdir):
         st["rlock"].release()
 
 
+def lock_if_there(folder):
+    """`_index_lock` for a folder that may be missing: then there is nothing to lock.
+
+    What a missing folder means is for the command to say, not for the lock.
+    """
+    return _index_lock(folder) if os.path.isdir(folder) else contextlib.nullcontext()
+
+
+def wait_for_turn(kdir):
+    """Take the lock and give it back at once: NoLock if it is not to be had.
+
+    For a command that works long before it writes, or that starts others: it is
+    refused before it begins, not after half an hour. Each of its writes takes the
+    lock again.
+    """
+    with lock_if_there(kdir):
+        pass
+
+
+def memory_writer(handler):
+    """Run a command that writes the memory wholly under its lock.
+
+    For a handler that only reads, changes and saves: two agents that edit one plan
+    would else each save their own copy, the later one drops the earlier edit, and
+    both are told that they did it. A command that starts others or waits for a
+    server takes `_index_lock` itself, around its write alone.
+
+    The lock is taken before the first line of the handler, so a refusal has
+    changed nothing. A memory that is not set up or not there is left for the
+    handler to report.
+    """
+    @functools.wraps(handler)
+    def locked(args):
+        kdir = config.resolve_knowledge_dir()
+        if not kdir:
+            return handler(args)
+        with lock_if_there(kdir):
+            return handler(args)
+    return locked
+
+
 # Explicit facade export list (public AND underscore-private) — the entrypoint
 # binds these onto its own namespace via the re-export loop so external consumers
 # (tests/_fixtures.load_cli, the dashboard sidecar) keep reaching them as CLI.<name>.
@@ -179,4 +242,8 @@ _EXPORTS = [
     "_index_lock",
     "_index_lock_path",
     "_lock_state",
+    "LOCK_WAIT_SECONDS",
+    "lock_if_there",
+    "memory_writer",
+    "wait_for_turn",
 ]

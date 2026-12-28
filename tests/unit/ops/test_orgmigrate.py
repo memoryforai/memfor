@@ -131,7 +131,9 @@ class FlatInstallIsUntouchedTest(OrgMigrateTestCase):
         code, _out, err = self.run_cli(["migrate", "--apply"], self.kdir)
         self.assertEqual(code, 0, err)
         after = tree_manifest(self.kdir, skip_rels=(".schema",))
-        # logs/migrations.jsonl is the runner's audit journal, not this step's.
+        # logs/migrations.jsonl is the runner's audit journal, not this step's, and
+        # .index.lock is the lock it holds: git takes neither.
+        after.pop(".index.lock")
         for rel in list(after):
             if rel.startswith("logs/"):
                 after.pop(rel)

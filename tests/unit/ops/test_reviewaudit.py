@@ -49,22 +49,26 @@ indistinguishable from a clean one at the call site.
                      `reviewers_total` follows the truncation, not the registry.
 
 Hermetic: the `_review_invoke_agent` seam is monkeypatched; no CLI, no network,
-no tempdirs, stdlib unittest only.
+stdlib unittest only; one temporary folder, for the lock around the skip line.
 """
 
 from tests._paths import TESTS_DIR
 
+import argparse
 import io
 import json
 import os
 import sys
+import tempfile
 import unittest
+from unittest import mock
 
 HERE = TESTS_DIR
 REPO = os.path.dirname(HERE)
 if os.path.join(REPO, "scripts") not in sys.path:
     sys.path.insert(0, os.path.join(REPO, "scripts"))
 
+from agentware_lib.core import filelock  # noqa: E402
 from agentware_lib.ops import reviewaudit  # noqa: E402
 from agentware_lib.ops.reviewaudit import (  # noqa: E402
     _review_fanout_reviewers,
@@ -468,6 +472,25 @@ class RunAuditRoundTest(_SeamCase):
         _review_run_audit("d", "c", CFG, dimensions=["correctness"],
                           stream=self.stream)
         self.assertEqual(order, ["reviewer", "verify", "critic"])
+
+
+class SkipLineTest(unittest.TestCase):
+    """SKIP/LOCK — the line that a skipped review leaves in the worklog is a write
+    into the memory: it waits for the lock like every other."""
+
+    def test_the_line_is_written_under_the_lock_or_not_at_all(self):
+        args = argparse.Namespace(adversarial=True, worklog="/w/worklog.md")
+        with tempfile.TemporaryDirectory() as memory, \
+                mock.patch.object(reviewaudit.config, "resolve_knowledge_dir",
+                                  lambda: memory), \
+                mock.patch.object(reviewaudit, "_review_skip_requested", lambda: True), \
+                mock.patch.object(reviewaudit, "_review_record_skip") as record:
+            with mock.patch.object(filelock, "flock_within", lambda *_a: False):
+                with self.assertRaises(filelock.NoLock):
+                    reviewaudit.cmd_review(args)
+            record.assert_not_called()
+            self.assertEqual(reviewaudit.cmd_review(args), 0)
+            record.assert_called_once_with("/w/worklog.md")
 
 
 if __name__ == "__main__":

@@ -223,7 +223,7 @@ MUTATION_PROBES = {
     "kb:reentrant-index-lock": {
         "kind": "replace",
         "path": "scripts/agentware_lib/knowledge/index/indexlock.py",
-        "find": "    st[\"rlock\"].acquire()  # RLock: reentrant per-thread, serializes threads\n",
+        "find": "    end = time.monotonic() + LOCK_WAIT_SECONDS\n",
         "replace": "    yield\n    return\n"
     },
     "kb:quarantine-and-continue-rebuild": {

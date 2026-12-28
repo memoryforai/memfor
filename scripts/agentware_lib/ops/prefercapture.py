@@ -33,6 +33,7 @@ import os
 import re
 
 import agentware_lib.core.config as config
+import agentware_lib.knowledge.index as index
 from agentware_lib.core.config import require_knowledge_dir, resolve_knowledge_dir
 from agentware_lib.core.dates import _now_iso
 from agentware_lib.core.frontmatter import _operator_handle
@@ -400,6 +401,7 @@ def _capture_tags(args, proj):
     return tags
 
 
+@index.memory_writer
 def _prefer_capture(args):
     """`prefer capture` — the steering-capture WRITE path (R-CAP-01/02/03).
 
@@ -457,6 +459,7 @@ def _prefer_list(args):
     return cmd_query(ns)
 
 
+@index.memory_writer
 def _prefer_forget(args):
     """Revoke a captured preference by id. Refuses anything that is not a genuine
     capture (source=user AND tag=preference — see `_prefer_delete_entry`), ARCHIVES

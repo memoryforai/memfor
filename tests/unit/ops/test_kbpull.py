@@ -99,6 +99,8 @@ class SeamRestoringTest(unittest.TestCase):
             (kbpull, "_git", kbpull._git),
             (kbpull, "_git_head", kbpull._git_head),
             (kbpull, "git_pull_ff", kbpull.git_pull_ff),
+            (kbpull, "git_fetch", kbpull.git_fetch),
+            (kbpull.index, "lock_if_there", kbpull.index.lock_if_there),
             (kbpull, "git_is_work_tree", kbpull.git_is_work_tree),
             (kbpull, "git_has_upstream", kbpull.git_has_upstream),
             (kbpull, "git_is_clean", kbpull.git_is_clean),
@@ -132,7 +134,7 @@ class GitPrimitivesTest(SeamRestoringTest):
         KB's history behind the operator's back."""
         kbpull.git_pull_ff(KB)
         _t, argv, _kw = self.calls[0]
-        self.assertEqual(argv, ("pull", "--ff-only"))
+        self.assertEqual(argv, ("merge", "--ff-only", "@{upstream}"))
 
     def test_pull_ff_never_prompts_for_credentials(self):
         kbpull.git_pull_ff(KB)
@@ -378,6 +380,7 @@ class CmdKbGitPullTest(SeamRestoringTest):
         SeamRestoringTest.setUp(self)
         kbpull._pull_preconditions = lambda t: True
         kbpull._git_head = lambda t: "aaa"
+        kbpull.git_fetch = lambda t: _CP(returncode=0)
         kbpull.git_pull_ff = lambda t: _CP(returncode=0,
                                            stdout="Already up to date.\n")
         kbpull._rebuild_kb_after_pull = lambda t, b, a: False
@@ -414,6 +417,30 @@ class CmdKbGitPullTest(SeamRestoringTest):
         kbpull.git_pull_ff = _raiser("fetch on an unmet precondition")
         self.assertEqual(
             _capture(kbpull.cmd_kb_git_pull, _Args(path=KB))[0], 0)
+
+    def test_the_server_is_asked_before_the_lock_is_taken(self):
+        """A slow server must not make every save of this memory wait."""
+        order = []
+
+        @contextlib.contextmanager
+        def lock(folder):
+            order.append("lock")
+            yield
+            order.append("free")
+
+        kbpull.index.lock_if_there = lock
+        kbpull.git_fetch = lambda t: order.append("fetch") or _CP(returncode=0)
+        kbpull.git_pull_ff = lambda t: order.append("files") or _CP(returncode=0)
+        kbpull._rebuild_kb_after_pull = lambda t, b, a: order.append("index")
+        _capture(kbpull.cmd_kb_git_pull, _Args(path=KB))
+        self.assertEqual(order, ["fetch", "lock", "files", "index", "free"])
+
+    def test_an_unreachable_server_changes_no_file(self):
+        kbpull.git_fetch = lambda t: _CP(returncode=1, stderr="offline\n")
+        kbpull.git_pull_ff = _raiser("files after a failed fetch")
+        rc, out, _err = _capture(kbpull.cmd_kb_git_pull, _Args(path=KB))
+        self.assertEqual(rc, 0)
+        self.assertIn("skipped — offline", out)
 
     def test_a_failed_fetch_is_a_graceful_skip_naming_the_first_line(self):
         kbpull.git_pull_ff = lambda t: _CP(

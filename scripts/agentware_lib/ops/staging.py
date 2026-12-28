@@ -335,7 +335,12 @@ def cmd_kb_git_commit(args):
             "package repo (%s); commits are scoped to the KB repo only "
             "(C-3).\n" % top)
         return 1
+    with index._index_lock(target):
+        return _commit_changes(args, target)
 
+
+def _commit_changes(args, target):
+    """cmd_kb_git_commit once its target is settled, under the memory's lock."""
     tracked_derived = _decommit_derived(target)
 
     changed = git_changed_paths(target)
@@ -346,7 +351,6 @@ def cmd_kb_git_commit(args):
     subject = _kb_commit_subject(args, changed)
     if subject is None:
         return 1
-
 
     # Stage via the SCOPED ALLOWLIST — never a blanket `git add -A`.
     # Team-scoped (refuses cross-team paths), drops derived/artifact/oversized blobs,
@@ -405,18 +409,6 @@ def cmd_kb_git_commit(args):
     head = _git(target, "rev-parse", "HEAD").stdout.strip()
     print("kb-git commit: %s — %s" % (head[:9], subject))
     return 0
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 def git_unmerged_paths(target):
@@ -577,7 +569,8 @@ _EXPORTS = [
     "_is_derived_rel_scoped", "kb_git_stage_allowlist", "kb_git_stage_scoped",
     "COMMIT_MSG_RE",
     "COMMIT_SUBJECT_MAX", "COMMIT_TOPICS_LIMIT", "kb_changed_knowledge_topics",
-    "_format_topics_label", "_truncate_subject", "cmd_kb_git_commit", "git_pull_ff",
+    "_format_topics_label", "_truncate_subject", "cmd_kb_git_commit",
+    "_commit_changes", "git_pull_ff",
     "git_fetch", "cmd_kb_git_pull", "_is_derived_rel", "git_unmerged_paths",
     "git_rebase_in_progress", "file_has_conflict_markers", "git_push", "_push_was_rejected",
     "RC_REPUSH_RACE", "git_entry_ids_at_ref", "kb_entry_ids", "KB_PUSH_MAX_RETRIES",

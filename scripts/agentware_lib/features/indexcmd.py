@@ -263,6 +263,7 @@ def cmd_index_sync(args):
         return _sync_fix_report(added, failures, as_json)
 
 
+@index.memory_writer
 def cmd_index_migrate(args):
     """One-time backfill: give every indexed entry file its index frontmatter.
 

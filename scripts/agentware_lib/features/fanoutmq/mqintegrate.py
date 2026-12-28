@@ -33,7 +33,7 @@ helpers (`git_unmerged_paths` / `_is_derived_rel`) -> ops.staging; the work-tree
 STATE booleans (`git_is_work_tree` / `git_is_clean`) -> ops.kbgit; the
 nothing-lost superset gate (`kb_nothing_lost_gate`) -> ops.kbsync.
 
-Layer deps: features.fanoutmq.mqintegrate -> core (config/gitio/paths) +
+Layer deps: features.fanoutmq.mqintegrate -> core (config/filelock/gitio/paths) +
 knowledge (index) + ops (kbgit/kbsync/staging) + same-layer edges to
 features.fanout and the fanoutmq.mqbranch sibling -- ALL DOWNWARD or same-layer.
 No cli, no retrieval, no upward edge.
@@ -52,6 +52,7 @@ import subprocess  # noqa: F401 -- resolves by-name gitio._git's LOAD_GLOBAL 'su
 import sys
 
 import agentware_lib.core.config as config
+import agentware_lib.core.filelock as filelock
 import agentware_lib.knowledge.index as index
 import agentware_lib.features.fanout as fanout
 import agentware_lib.ops.kbgit as kbgit
@@ -303,8 +304,8 @@ def _mq_process_lane(feature, reg, opts, repo, kb_repo, have_kb):
 
     # 2) KB — deterministic derived merge + nothing-lost gate.
     if have_kb:
-        kstatus, kdetail = _mq_integrate_kb(kb_repo, opts["integration"],
-                                            rec["kb_branch"])
+        kstatus, kdetail = _mq_locked(kb_repo, _mq_integrate_kb, kb_repo,
+                                      opts["integration"], rec["kb_branch"])
         if kstatus in ("prose-conflict", "error"):
             return ({"feature": feature, "status": "halt-kb",
                      "detail": kdetail},
@@ -328,14 +329,37 @@ def _mq_process_lane(feature, reg, opts, repo, kb_repo, have_kb):
     # the next merge (which the silent-drop guard turns into a halt) and the
     # final lane's rows would never be committed.
     if have_kb and kbgit.git_is_work_tree(kb_repo) and not kbgit.git_is_clean(kb_repo):
-        staging.kb_git_stage_scoped(kb_repo, allow_derived=True)
-        _git(kb_repo, "commit", "--no-edit",
-             "-m", "fanout: gate artifacts for %s" % feature,
-             env=_git_noninteractive_env())
+        kstatus, kdetail = _mq_locked(kb_repo, _mq_commit_artifacts, kb_repo, feature)
+        if kstatus == "error":
+            return ({"feature": feature, "status": "halt-kb", "detail": kdetail},
+                    "fanout merge-queue HALTED on lane '%s' — the gates' files are "
+                    "not committed (%s)." % (feature, kdetail))
 
     rec["merged"] = True
     fanout.save_lanes(reg)
     return {"feature": feature, "status": "merged", "detail": "ok"}, None
+
+
+def _mq_locked(kb_repo, step, *args):
+    """One step of git in the memory, under its lock: (status, detail).
+
+    No lock halts the lane like a failed merge does: what the lanes before it brought
+    in is there, so the queue may not say that nothing was saved.
+    """
+    try:
+        with index._index_lock(kb_repo):
+            return step(*args)
+    except filelock.NoLock as refused:
+        return "error", str(refused)
+
+
+def _mq_commit_artifacts(kb_repo, feature):
+    """Commit what the gates wrote into the memory."""
+    staging.kb_git_stage_scoped(kb_repo, allow_derived=True)
+    _git(kb_repo, "commit", "--no-edit",
+         "-m", "fanout: gate artifacts for %s" % feature,
+         env=_git_noninteractive_env())
+    return "committed", ""
 
 
 def _mq_run_gates(gates, repo, kb_repo):
