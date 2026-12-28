@@ -27,6 +27,13 @@ START_ROWS = (
      LOCAL, 22, "tests.unit.core.test_refusals",
      "print a value as it is: a folder name with a line break writes a sentence of "
      "ours into the terminal"),
+    ("kb:a-session-uses-one-memory", "kb_integrity",
+     "One question before every read and write (`core.mayuse`): record, session, id of "
+     "the team, chat, variables, typed words, engine, place, and for writing the "
+     "member list and the lock of the team",
+     LOCAL, 22, "tests.unit.core.test_mayuse",
+     "do not compare the id in the folder: after a rename the notes of one team go "
+     "into the folder of another"),
 )
 
 START_PROBES = {
@@ -47,5 +54,11 @@ START_PROBES = {
         "path": "scripts/agentware_lib/core/refusals.py",
         "find": "else say.shown(parts[m.group(1)])",
         "replace": "else str(parts[m.group(1)])"
+    },
+    "kb:a-session-uses-one-memory": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/core/mayuse.py",
+        "find": "    if known != record[\"TEAM_ID\"]:",
+        "replace": "    if False:"
     },
 }

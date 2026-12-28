@@ -4,10 +4,11 @@ Owns: the start record `~/.memfor/starts/<id>.env`: write(), read(), current(),
 records(), clean_up(), and handover(), the variables that a start hands to its
 harness; `<id>.live`, the harness processes of a session (add_living); alive(), is
 that session mine; the chat files `~/.memfor/chats/<number>` (chat, note_chat);
-Refused, what every check raises.
-Does NOT own: whether a folder may be used; which team a start takes; how
+Refused, what every check raises. It offers may_use().
+Does NOT own: the checks behind may_use (core.mayuse); which team a start takes; how
 processes are listed (core.livingprocs); the sentences (core.refusals).
-Layer deps: core -> core only (livingprocs, paths, refusals, wholefile).
+Layer deps: core -> core only (livingprocs, paths, refusals, wholefile;
+mayuse inside a function).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 A start decides once: team, harness, memory. Everything in its session reads this
@@ -408,6 +409,15 @@ def chat_began(number):
     return (known.int >> 80) / 1000 if known.version == 7 else None
 
 
+# --- the one question --------------------------------------------------------
+def may_use(folder, for_writing, **asked):
+    """core.mayuse.may_use: may this program use this folder? It stands in a file of its
+    own for its length, and is offered here, where the other parts look for it.
+    """
+    import agentware_lib.core.mayuse as mayuse  # it imports this module
+    return mayuse.may_use(folder, for_writing, **asked)
+
+
 _EXPORTS = [
     "FORMAT",
     "VARIABLE",
@@ -433,6 +443,7 @@ _EXPORTS = [
     "chat",
     "note_chat",
     "chat_began",
+    "may_use",
 ]
 
 __all__ = list(_EXPORTS)
