@@ -85,6 +85,15 @@ class ParserTest(unittest.TestCase):
             self.assertEqual(got.exception.code, 2, "as every wrong line of today")
 
 
+class CalledTest(unittest.TestCase):
+
+    def test_our_program_as_it_was_typed(self):
+        for first, want in (("/x/memfor", "/x/memfor"), ("/x/memfor.cmd", "/x/memfor.cmd"),
+                            ("/x/agentware", "memfor"), ("-c", "memfor"), ("", "memfor")):
+            with mock.patch.object(sys, "argv", [first]):
+                self.assertEqual(cmdline.called("memfor"), want)
+
+
 class NoteTest(unittest.TestCase):
 
     #: Write into a memory, and are not in the one table of the commands that save.

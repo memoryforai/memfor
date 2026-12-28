@@ -1275,6 +1275,11 @@
     {
       "layer": "lib",
       "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/startcmd.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
       "path": "scripts/agentware_lib/ops/steering.py"
     },
     {
@@ -1606,6 +1611,11 @@
       "layer": "loop",
       "line_cap": 250,
       "path": "scripts/loop/usage.sh"
+    },
+    {
+      "layer": "entrypoint",
+      "line_cap": 120,
+      "path": "scripts/memfor"
     },
     {
       "layer": "tests",
@@ -2831,6 +2841,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/core/test_mayuse.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/core/test_mayuse_start.py"
     },
     {
       "layer": "tests",
@@ -4070,6 +4085,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/ops/test_startcmd.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/ops/test_steering.py"
     },
     {
@@ -4840,10 +4860,12 @@
         "_typed_words",
         "_without_team",
         "add_options",
+        "called",
         "takes_a_note"
       ],
       "depended_on_by": [
-        "agentware_lib.cli"
+        "agentware_lib.cli",
+        "agentware_lib.ops.startcmd"
       ],
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [
@@ -4855,7 +4877,7 @@
       "layer": "core",
       "name": "agentware_lib.core.cmdline",
       "not_owns": "the commands and their own options (each module declares its own); which team is meant (agentware_lib.core.config.whichteam); whether a place may be used (agentware_lib.core.mayuse); the sentences (agentware_lib.core.saystart).",
-      "owns": "Parser, which takes no shortened option on any level; the options of every command (add_options): `--team` and `--repo` before the command word, and `--args-file`, whose words come from a file; Line, one typed line from its words to its end; and takes_a_note(), which commands may not fall back on the default team.",
+      "owns": "Parser, which takes no shortened option on any level; the options of every command (add_options): `--team` and `--repo` before the command word, and `--args-file`, whose words come from a file; Line, one typed line from its words to its end; takes_a_note(), which commands may not fall back on the default team; and called(), our program as the line has named it.",
       "path": "scripts/agentware_lib/core/cmdline.py",
       "test_file": "tests/unit/core/test_cmdline.py",
       "test_file_present": true,
@@ -5061,7 +5083,8 @@
         "agentware_lib.core.cmdline",
         "agentware_lib.core.config.oldplace",
         "agentware_lib.core.config.whichteam",
-        "agentware_lib.core.mayuse"
+        "agentware_lib.core.mayuse",
+        "agentware_lib.ops.startcmd"
       ],
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [
@@ -5180,7 +5203,8 @@
         "for_record"
       ],
       "depended_on_by": [
-        "agentware_lib.core.cmdline"
+        "agentware_lib.core.cmdline",
+        "agentware_lib.ops.startcmd"
       ],
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [
@@ -5597,6 +5621,7 @@
         "_Question",
         "_id_fits",
         "_inside",
+        "_is_member",
         "_is_my_row",
         "_lock_of",
         "_only_said",
@@ -5604,6 +5629,7 @@
         "_sentence_for",
         "_write_fits",
         "bound",
+        "may_start",
         "may_use",
         "memory_lock",
         "name_today",
@@ -5612,7 +5638,8 @@
       ],
       "depended_on_by": [
         "agentware_lib.core.config.whichteam",
-        "agentware_lib.core.startrecord"
+        "agentware_lib.core.startrecord",
+        "agentware_lib.ops.startcmd"
       ],
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [
@@ -5628,7 +5655,7 @@
       "layer": "core",
       "name": "agentware_lib.core.mayuse",
       "not_owns": "the record and alive() (core.startrecord); what holds without a record, and which team counts in a plain terminal (core.config.whichteam); settings.json (core.config.mysettings); taking the lock (knowledge.index.indexlock); the sentences (core.saystart).",
-      "owns": "may_use(), the one answer for every read and every write of a session, checks 1 to 9 in their order; bound(), those of them that need no place, for whoever decides which team is meant; still_may_write(), the last of them, for the moment under the lock; others(), is there another memory on this computer; memory_lock(), who has locked a team.",
+      "owns": "may_use(), the one answer for every read and every write of a session, checks 1 to 9 in their order; bound(), those of them that need no place, for whoever decides which team is meant; may_start(), for a start before it has a record; still_may_write(), the last of them, for the moment under the lock; others(), is there another memory on this computer; memory_lock(), who has locked a team.",
       "path": "scripts/agentware_lib/core/mayuse.py",
       "test_file": "tests/unit/core/test_mayuse.py",
       "test_file_present": true,
@@ -5781,6 +5808,7 @@
         "agentware_lib.ops.saver",
         "agentware_lib.ops.scaffoldunit",
         "agentware_lib.ops.staging",
+        "agentware_lib.ops.startcmd",
         "agentware_lib.ops.steering",
         "agentware_lib.ops.templaterefresh",
         "agentware_lib.ops.tickcmd",
@@ -6111,7 +6139,8 @@
         "agentware_lib.core.cmdline",
         "agentware_lib.core.config.whichteam",
         "agentware_lib.core.mayuse",
-        "agentware_lib.core.startrecord"
+        "agentware_lib.core.startrecord",
+        "agentware_lib.ops.startcmd"
       ],
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [
@@ -6153,6 +6182,7 @@
         "chats",
         "clean_up",
         "current",
+        "forget",
         "handover",
         "home",
         "living",
@@ -6168,7 +6198,8 @@
         "agentware_lib.cli",
         "agentware_lib.core.cmdline",
         "agentware_lib.core.config.whichteam",
-        "agentware_lib.core.mayuse"
+        "agentware_lib.core.mayuse",
+        "agentware_lib.ops.startcmd"
       ],
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [
@@ -6182,7 +6213,7 @@
       "layer": "core",
       "name": "agentware_lib.core.startrecord",
       "not_owns": "the checks behind may_use (core.mayuse); which team a start takes; how processes are listed (core.livingprocs); the sentences (core.saystart).",
-      "owns": "the start record `~/.memfor/starts/<id>.env`: write(), read(), current(), records(), clean_up(), and handover(), the variables that a start hands to its harness; `<id>.live-<number>-<start time>`, one empty file for each harness process of a session (add_living); alive(), is that session mine; the chat files `~/.memfor/chats/<number>` (chat, note_chat); Refused, what every check raises. It offers may_use().",
+      "owns": "the start record `~/.memfor/starts/<id>.env`: write(), read(), current(), records(), clean_up(), forget(), and handover(), the variables that a start hands to its harness; `<id>.live-<number>-<start time>`, one empty file for each harness process of a session (add_living); alive(), is that session mine; the chat files `~/.memfor/chats/<number>` (chat, note_chat); Refused, what every check raises. It offers may_use().",
       "path": "scripts/agentware_lib/core/startrecord.py",
       "test_file": "tests/unit/core/test_startrecord.py",
       "test_file_present": true,
@@ -9875,6 +9906,7 @@
         "environment",
         "feed",
         "find_git",
+        "find_program",
         "git",
         "line",
         "names",
@@ -9894,7 +9926,8 @@
         "agentware_lib.ops.saverundo",
         "agentware_lib.ops.shelf",
         "agentware_lib.ops.shelfcopy",
-        "agentware_lib.ops.staging"
+        "agentware_lib.ops.staging",
+        "agentware_lib.ops.startcmd"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
@@ -12578,6 +12611,48 @@
       "owns": "`kb-git commit` (cmd_kb_git_commit): which memory is meant (_memory_of), the subject and its rules (COMMIT_MSG_RE / COMMIT_SUBJECT_MAX / COMMIT_TOPICS_LIMIT / kb_changed_knowledge_topics / _format_topics_label / _truncate_subject), what is printed; the fast-forward pull/fetch primitives (git_pull_ff / git_fetch) + pull CLI (cmd_kb_git_pull); the conflict-introspection helpers (git_unmerged_paths / git_rebase_in_progress / file_has_conflict_markers); the push primitive + rejection classifier (git_push / _push_was_rejected / RC_REPUSH_RACE); the entry-id readers the nothing-lost gate compares (git_entry_ids_at_ref / kb_entry_ids); and the bounded-retry backoff schedule (KB_PUSH_MAX_RETRIES / _KB_PUSH_BACKOFF_BASE / _KB_PUSH_BACKOFF_CAP / _kb_push_backoff_delay).",
       "path": "scripts/agentware_lib/ops/staging.py",
       "test_file": "tests/unit/ops/test_staging.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "HELP",
+        "OPTIONS",
+        "Options",
+        "ROLES",
+        "_Line",
+        "_install_line",
+        "_is_dir",
+        "_is_path",
+        "_near",
+        "_open",
+        "_programs_are_there",
+        "_say",
+        "_start",
+        "environment",
+        "main",
+        "open_child",
+        "persona_only",
+        "project_of"
+      ],
+      "depended_on_by": [],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [
+        "agentware_lib.core.cmdline",
+        "agentware_lib.core.config.mysettings",
+        "agentware_lib.core.config.whichteam",
+        "agentware_lib.core.mayuse",
+        "agentware_lib.core.paths",
+        "agentware_lib.core.saystart",
+        "agentware_lib.core.startrecord",
+        "agentware_lib.ops.gitenv"
+      ],
+      "layer": "ops",
+      "name": "agentware_lib.ops.startcmd",
+      "not_owns": "which team, harness and memory are meant (agentware_lib.core.config. whichteam); the record (core.startrecord); may this person open it (core.mayuse); the options of each harness (they come with a module of their own, see Options); the sentences (core.saystart); the other commands of `memfor`, whose modules `scripts/memfor` names.",
+      "owns": "main(), the line of `memfor` from its words to the exit code of the harness; what a word there means (_Line); the project of a start (project_of); environment(), what the harness gets of the calling shell, and the one named list of what it does not get; and open_child(), the only place that starts a harness on Windows.",
+      "path": "scripts/agentware_lib/ops/startcmd.py",
+      "test_file": "tests/unit/ops/test_startcmd.py",
       "test_file_present": true,
       "verbs": []
     },

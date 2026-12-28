@@ -98,6 +98,9 @@ class EnvironmentTest(GitTestCase):
             self.assertIsNone(gitenv.find_git({"PATH": path}))
         self.assertEqual(gitenv.find_git({"PATH": planted}),
                          os.path.join(planted, name))
+        self.assertEqual(gitenv.find_program("git", {"PATH": planted}),
+                         os.path.join(planted, name))
+        self.assertIsNone(gitenv.find_program("jq", {"PATH": planted}))
 
 
 class AnswerTest(GitTestCase):

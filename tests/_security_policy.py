@@ -115,7 +115,7 @@ class Policy(object):
 #: corpus before every `tests/` rule).
 POLICIES = (
     Policy(
-        "cli-entrypoint", ("scripts/agentware",), True, True,
+        "cli-entrypoint", ("scripts/agentware", "scripts/memfor"), True, True,
         "the installed entrypoint: INV-6 says a clone runs with a stock "
         "python3 and INV-1 says ranking never reaches the network."),
     Policy(

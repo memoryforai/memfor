@@ -176,7 +176,8 @@ INSIDE = (
 )
 
 #: Task of this plan -> (name, the words as typed, exit code, what must come out).
-#: 27 in `test_cmdline.py`.
+#: 27 in `test_cmdline.py`, 28 in `test_startcmd.py`: one team, personal, and both
+#: programs; the folder of the terminal is `code`, in it lies `shop`.
 LINES = {
     # The model spoke of memfor alone; a wrong line of agentware ends with 2, as before.
     27: (("--team without a name", ["agentware", "--team"], 2, ["expected one argument"]),
@@ -185,18 +186,38 @@ LINES = {
           125, ['there is no team "x" on this computer.', "Your teams:  personal"]),
          ("shortened option", ["agentware", "--te", "personal", "recall", "q"], 2,
           ["agentware: error: "])),
+    28: (("5 a word that is a folder", ["memfor", "shop"], 125,
+          ["The folder:  memfor ./shop"]),
+         ("5 the folder with a slash", ["memfor", "./shop"], 0,
+          ["memfor: shop, Claude Code."]),
+         ("5 the folder as the shell completes it", ["memfor", "shop/"], 0,
+          ["memfor: shop, Claude Code."]),
+         ("5 a word that is a team", ["memfor", "personal"], 125,
+          ["The team:  memfor --team personal"]),
+         ("5 a word that is a harness", ["memfor", "codex"], 125,
+          ["The harness:  memfor --harness codex"]),
+         ("5 a word that is nothing", ["memfor", "banana"], 125, ["with a slash"]),
+         ("5 a mistyped command", ["memfor", "stauts"], 125,
+          ["Did you mean:  memfor status"]),
+         ("6 a question", ["memfor", "why", "does", "the", "login", "fail"], 125,
+          ["With a first message:  memfor -- 'why does the login fail'"]),
+         ("6 a sentence in quotes", ["memfor", "fix the header"], 125,
+          ["memfor -- 'fix the header'"]),
+         ("6 first message for the harness", ["memfor", "--", "fix the header"], 0,
+          ["memfor: code, Claude Code."]),
+         # The model knew options of an older draft. Now they are words like any other.
+         ("no --store", ["memfor", "--store", "work"], 125,
+          ["there is no option --store."]),
+         ("no --personal", ["memfor", "--personal"], 125, ["memfor --team personal"]),
+         ("no --codex", ["memfor", "--codex"], 125, ["memfor --harness codex"]),
+         ("option of the harness", ["memfor", "--model", "opus"], 125,
+          ["memfor -- --model opus"]),
+         ("other variables of the project are taken out", ["memfor"], 0,
+          ["memfor: code, Claude Code."])),
 }
 
 #: Task of this plan -> (name, session). Each becomes a test of that task.
 OTHERS = {
-    28: (("5 a word that is a folder", NONE), ("5 the folder with a slash", NONE),
-         ("5 the folder as the shell completes it", NONE), ("5 a word that is a team", NONE),
-         ("5 a word that is a harness", NONE), ("5 a word that is nothing", NONE),
-         ("5 a mistyped command", NONE), ("6 a question", NONE),
-         ("6 a sentence in quotes", NONE), ("6 first message for the harness", NONE),
-         ("no --store", NONE), ("no --personal", NONE), ("no --codex", NONE),
-         ("option of the harness", NONE),
-         ("other variables of the project are taken out", NONE)),
     29: (("own --settings", NONE),),
     30: (("start of a chat", ALIVE), ("the next prompt of that chat", ALIVE),
          ("the same chat opened for another team", ALIVE),

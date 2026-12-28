@@ -41,6 +41,10 @@ PARTS = {
     "program": "claude", "engine": "/home/ana/aw", "who": "ana", "computer": "macbook",
     "since": "09:12", "why": "moving", "option": "--team",
 }
+#: Rows whose line is its part.
+PARTS.update((part, [("memfor", "--", "it's %PATH%")]) for part in (
+    "as_folder", "as_team", "as_harness", "meant", "passed_on", "open", "message", "does",
+    "install"))
 #: Refusals that say themselves what did not happen, not at their end.
 SAYS_IT_ITSELF = {"no hook": "Nothing was started. Open it with memfor, not with claude.",
                   "no hook, run": "No task was started.",
@@ -63,6 +67,15 @@ class RefusedTest(unittest.TestCase):
         self.assertTrue(text.startswith("memfor: "), text)
         return [one.strip() for one in text[8:].replace(
             say.program("agentware"), "{engine}").split("\n")]
+
+    def test_a_line_that_is_not_the_typed_one(self):
+        self.assertEqual(
+            self.said("not a sentence", line=("/x/memfor", "why", "now"), open=[("memfor",)],
+                      message=[("memfor", "--", "why now")])[1:3],
+            ["Open this folder:      /x/memfor", "With a first message:  /x/memfor -- 'why now'"])
+        self.assertIn("Install it:  brew install jq",
+                      self.said("no jq", install=[("brew", "install", "jq")]))
+        self.assertEqual(len(self.said("no jq", install=None)), 2, "no line, no label")
 
     def test_a_team_that_is_not_there(self):
         self.assertEqual(

@@ -287,9 +287,9 @@ DIMENSIONS = [
         # the entry can never be seen as that marker's promotion. That is an
         # integrity defect in what the KB holds, not a CLI-surface question,
         # and it is the write path that has to refuse it.
-        # 27 too: a word that a shell has cut off, or a team that a shortened option
-        # did not mean, is a note that is wrong in the memory.
-        "plan_tasks": [15, 22, 23, 24, 27, 53, 57, 91],
+        # 27 and 28 too: a word that a shell has cut off, or a chat that was opened for
+        # another team, is a note that is wrong in the memory.
+        "plan_tasks": [15, 22, 23, 24, 27, 28, 53, 57, 91],
     },
     {
         "name": "loop_orchestration",

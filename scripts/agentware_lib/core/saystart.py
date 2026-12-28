@@ -62,6 +62,7 @@ _EDITOR = ("In an editor: close it completely and open it again from the Dock or
 _MOVED = "Moved? On a drive that is not connected?\nIf it moved:  "
 _AGAIN = "Close this chat and start again:  {again}"
 _TYPED = "typed"  # a row whose line is the typed one, with the options in its part
+_WORDS = "words"  # a row whose line is its part: all the words of it
 
 #: situation: (sentence, rows, what stands below them). A row is (label, line, part):
 #: one line for each value of the part, and none without a value. In a sentence a
@@ -106,6 +107,33 @@ _REFUSED = {
     "args file": ("{path} cannot be used for --args-file: {reason}.\nNothing in it was "
                   "changed. It has to be a file memfor-args-NAME.json in the folder for "
                   "temporary files, with a list of texts in JSON.", (), ""),
+    "no option": ("there is no option {option}.", (
+        ("Did you mean:", _WORDS, "meant"), ("For the harness:", _WORDS, "passed_on")), ""),
+    "no word": ('there is no command "{word}".', (
+        ("The folder:", _WORDS, "as_folder"), ("The team:", _WORDS, "as_team"),
+        ("The harness:", _WORDS, "as_harness"), ("Did you mean:", _WORDS, "meant")), ""),
+    "nothing of this name": (
+        'there is no command, no team and no folder "{word}". A folder is written with '
+        "a slash, for example shop/.", (), ""),
+    "not a sentence": (
+        "the words after memfor are a folder or a command; you talk in the chat.", (
+            ("Open this folder:", _WORDS, "open"),
+            ("With a first message:", _WORDS, "message")), ""),
+    "team or folder": ('"{word}" is the name of a team, and it can be a folder.', (
+        ("The team:", _WORDS, "as_team"), ("The folder:", _WORDS, "as_folder")), ""),
+    "is set elsewhere": ('"{word}" is no command.', (("This does it:", _WORDS, "does"),),
+                         ""),
+    "not yet": ("{word} comes with a later version.", (), ""),
+    "no role": ('there is no role "{word}".', (("You can say:", _TYPED, "each"),), ""),
+    "no folder": ("there is no folder {path}.",
+                  (("With a first message:", _WORDS, "message"),), ""),
+    # --- what a start needs
+    "no jq": ("memfor needs the program jq, and it is not on the PATH.",
+              (("Install it:", _WORDS, "install"),), ""),
+    "project elsewhere": ("{path} belongs to {another}. A chat of {team} cannot work "
+                          "there.", (), ""),
+    "no record": ("the record of this start cannot be written: {reason}.", (), ""),
+    "not opened": ("{harness} could not be opened: {reason}.", (), ""),
     # --- the repository, the folder, the files
     "no repository": ('there is no repository "{word}" on this computer{by}.', (
         ("Did you mean:", _TYPED, "near"), ("Your repositories:", "", "repositories"),
@@ -262,6 +290,8 @@ def _rows(rows, line, parts):
             lines = [_suggest(retyped(line, v), line, part == "elsewhere") for v in values]
             if part == "ways":
                 lines = ["    or    ".join(lines)] if lines else []
+        elif kind == _WORDS:
+            lines = [_suggest(value, line) for value in values]
         elif kind:
             lines = [_line(kind, line, dict(parts, value=v)) for v in values]
         else:

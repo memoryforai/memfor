@@ -1,7 +1,7 @@
 """agentware_lib.core.startrecord — what one start has decided, for all that it starts (layer: core).
 
 Owns: the start record `~/.memfor/starts/<id>.env`: write(), read(), current(),
-records(), clean_up(), and handover(), the variables that a start hands to its
+records(), clean_up(), forget(), and handover(), the variables that a start hands to its
 harness; `<id>.live-<number>-<start time>`, one empty file for each harness process of
 a session (add_living); alive(), is
 that session mine; the chat files `~/.memfor/chats/<number>` (chat, note_chat);
@@ -301,16 +301,22 @@ def clean_up(now=None):
     for record in records():
         if record.written >= before or alive(record, sight) != ENDED:
             continue
-        beside = [n for n in os.listdir(starts()) if n.startswith(record["ID"] + ".")]
-        # The record goes last: after a cut the next clean-up finds the rest by it.
-        for name in sorted(beside, key=lambda n: n == record["ID"] + ".env"):
-            try:
-                os.unlink(os.path.join(starts(), name))
-            except OSError:
-                break
-        else:
+        if forget(record):
             gone.append(record["ID"])
     return gone
+
+
+def forget(record):
+    """Delete a record and what lies beside it. False if something could not go."""
+    # The record goes last: after a cut the next clean-up finds the rest by it.
+    ending = record["ID"] + ".env"
+    try:
+        beside = [n for n in os.listdir(starts()) if n.startswith(record["ID"] + ".")]
+        for name in sorted(beside, key=lambda n: n == ending):
+            os.unlink(os.path.join(starts(), name))
+    except OSError:
+        return False
+    return True
 
 
 # --- is that session mine ----------------------------------------------------
@@ -448,6 +454,7 @@ _EXPORTS = [
     "current",
     "records",
     "clean_up",
+    "forget",
     "handover",
     "look",
     "add_living",

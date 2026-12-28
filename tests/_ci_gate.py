@@ -95,6 +95,7 @@ START_MODULES = (
     ("tests.unit.core.test_cmdline", SYSTEMS, ""),
     ("tests.unit.core.test_livingprocs", SYSTEMS, ""),
     ("tests.unit.core.test_mayuse", SYSTEMS, ""),
+    ("tests.unit.core.test_mayuse_start", SYSTEMS, ""),
     ("tests.unit.core.test_mysettings", SYSTEMS, ""),
     ("tests.unit.core.test_notenames", SYSTEMS, ""),
     ("tests.unit.core.test_oldplace", SYSTEMS, ""),
@@ -121,6 +122,7 @@ START_MODULES = (
     ("tests.unit.ops.test_saverundo", SYSTEMS, ""),
     ("tests.unit.ops.test_shelf", SYSTEMS, ""),
     ("tests.unit.ops.test_shelfcopy", SYSTEMS, ""),
+    ("tests.unit.ops.test_startcmd", SYSTEMS, ""),
 )
 
 #: The modules of START_MODULES that open the real Claude Code and Codex. Only

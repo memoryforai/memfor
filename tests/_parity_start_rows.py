@@ -1,5 +1,5 @@
 """The parity rows of ONE START: which processes live, the record, may a folder be used,
-which repositories and teams are mine, which one a command means, and the typed line.
+which repositories and teams are mine, which one a command means, the typed line, and `memfor`.
 
 Rows and probes in one file, as in `_parity_saving_rows.py`, whose words on the
 grammar and on the number 22 hold here too. This file imports nothing.
@@ -67,6 +67,13 @@ START_ROWS = (
      "saved into the default team if there are several",
      LOCAL, 27, "tests.unit.core.test_cmdline",
      "take any file for `--args-file`: a file of the person is deleted after the command"),
+    ("cli:memfor-opens-a-chat", "kb_integrity",
+     "`memfor [FOLDER]` decides, writes the record and becomes the harness, or waits for "
+     "it on Windows; it gets the variables outside without one named list, and a wrong "
+     "word leaves no file behind (`ops.startcmd`)",
+     LOCAL, 28, "tests.unit.ops.test_startcmd",
+     "let the variables of the calling shell through: a surrounding chat and an old "
+     "team name reach the new one"),
 )
 
 START_PROBES = {
@@ -123,5 +130,11 @@ START_PROBES = {
         "path": "scripts/agentware_lib/core/cmdline.py",
         "find": "    if not _FILE_NAME.fullmatch(name):",
         "replace": "    if False:"
+    },
+    "cli:memfor-opens-a-chat": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/startcmd.py",
+        "find": "        if known in _GONE or known.startswith(_GONE_BEGINNINGS):",
+        "replace": "        if False:"
     }
 }

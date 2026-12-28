@@ -428,6 +428,15 @@ class CleanUpTest(RecordTestCase):
         self.assertEqual(startrecord.clean_up(later), [old["ID"]])
         self.assertEqual(os.listdir(startrecord.starts()), [])
 
+    def test_a_start_that_opened_nothing_leaves_nothing(self):
+        one, other = startrecord.write(self.given()), startrecord.write(self.given())
+        self.write(one.beside(".claude.json"), "{}")
+        self.assertTrue(startrecord.forget(one))
+        left = os.listdir(startrecord.starts())
+        self.assertIn(other["ID"] + ".env", left)
+        self.assertEqual([n for n in left if not n.startswith(other["ID"])], [])
+        self.assertTrue(startrecord.forget(one), "gone already")
+
     def test_without_a_folder_there_is_nothing(self):
         self.assertEqual((startrecord.records(), startrecord.clean_up()), ([], []))
 

@@ -4,7 +4,8 @@ A start decides (`core.config.whichteam`) and writes its record (`core.startreco
 Everything in its session finds that record by itself, and both questions, "which team
 is meant" and "may this place be used" (`core.mayuse`), have to give one answer: the
 same team, or the same refusal. The command line of `agentware` brings a typed team and
-the words of a file to the command that they are for.
+the words of a file to the command that they are for. And `memfor` itself opens a
+stand-in program, which says what it got; no real chat is opened here.
 """
 
 from tests._paths import REPO_ROOT, link_folder
@@ -15,10 +16,13 @@ from tests.unit.core._whichteam_support import WorldTestCase, bare, startrecord,
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import unittest
 from unittest import mock
+
+import agentware_lib.ops.startcmd as startcmd  # noqa: E402
 
 #: What PowerShell and a `.cmd` file change or cut off.
 TEXT = 'one "two"\nthree %PATH% & \'four\' ^ | > `five` $HOME\n\u00fcber \u4e2d\\'
@@ -226,6 +230,136 @@ class CommandLineTest(StartTestCase):
         self.assertEqual(code, 125, said)
         self.assertIn("this session is locked to ops, Claude Code.", said)
         self.assertNotIn("learn-in-ops", said)
+
+
+#: The stand-in for a harness: it says what it got.
+GOT = """
+import json, os, sys
+print(json.dumps({"words": sys.argv[1:], "folder": os.getcwd(), "env": dict(os.environ),
+                  "pid": os.getpid()}))
+sys.exit(7)
+"""
+#: What /bin/sh, through which memfor starts, may set for the programs it runs.
+OF_THE_SHELL = ("SHLVL", "_", "OLDPWD")
+
+
+class MemforTest(StartTestCase):
+    """`scripts/memfor` itself. The stand-in is this Python, set up as Codex: its words
+    after `--` are the program that says what it got."""
+
+    def setUp(self):
+        super().setUp()
+        self.shop = self.folder("code", "shop")
+        self.programs["codex"] = os.path.realpath(sys.executable)
+        self.got = self.write(os.path.join(self.tmp, "got.py"), GOT)
+        bin_ = self.folder("bin")
+        jq = self.write(os.path.join(bin_, "jq" + (".exe" if os.name == "nt" else "")), "")
+        os.chmod(jq, 0o755)
+        self.path = bin_ + os.pathsep + os.environ["PATH"]
+
+    def memfor(self, *words, code=7, typed=os.name != "nt", **env):
+        """(what the stand-in got, or None; what memfor said). `typed`: started as a
+        person does it, through sh. Windows does that with a file that comes later."""
+        ours = os.path.join(REPO_ROOT, "scripts", "memfor")
+        first = [ours] if typed else [sys.executable, ours]
+        self.outside = dict(os.environ, **dict({"PATH": self.path}, **env))
+        done = subprocess.run(first + list(words), env=self.outside, cwd=self.shop,
+                              stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                              stderr=subprocess.PIPE, encoding="utf-8")
+        self.assertNotIn("Traceback", done.stderr)
+        self.assertEqual(done.returncode, code, done.stdout + done.stderr)
+        return json.loads(done.stdout) if done.stdout else None, done.stderr
+
+    def test_what_the_harness_gets(self):
+        """The environment inside is the one outside without the named list."""
+        self.build("memories", "work", harness="codex")
+        outer = {"MEMFOR_TEAM": "ui", "MEMFOR_REPO": "work", "GIT_DIR": "/y",
+                 "BASH_ENV": "/x", "CLAUDE_CODE_ENTRYPOINT": "cli", "AI_AGENT": "x",
+                 "KEPT": "a \u00fc\nb", "PWD": self.shop, "ANTHROPIC_MODEL": "m"}
+        words = ["--", self.got, "a b", 'c"d', "\u00fc", "--team", "--", ""]
+        got, said = self.memfor("--team", "ops", *words, **outer)
+        self.assertEqual(said, "memfor: shop, Codex, team ops (you typed it).\n")
+        self.assertEqual(got["words"], words[2:])
+        self.assertTrue(os.path.samefile(got["folder"], REPO_ROOT))
+        record = startrecord.read(got["env"][startrecord.VARIABLE])
+        self.assertEqual((record["TEAM"], record["PROJECT"]), ("ops", self.shop))
+        want = {k: v for k, v in self.outside.items() if k not in outer or k in (
+            "KEPT", "ANTHROPIC_MODEL")}
+        want.update(startrecord.handover(record), AGENTWARE_INVOKED_FROM=self.shop,
+                    PWD=REPO_ROOT, PATH=os.path.join(REPO_ROOT, "scripts")
+                    + os.pathsep + self.path)
+        # What the system itself adds to each program is there with and without memfor.
+        plain = json.loads(subprocess.run(
+            [self.programs["codex"], self.got], env=want, cwd=REPO_ROOT,
+            stdout=subprocess.PIPE, encoding="utf-8").stdout)
+        for name in OF_THE_SHELL:
+            got["env"].pop(name, None)
+            plain["env"].pop(name, None)
+        self.assertEqual(got["env"], plain["env"])
+        if os.name != "nt":
+            self.assertEqual(record["PID"], str(got["pid"]), "memfor became the harness")
+
+    def test_claude_code_gets_the_persona_and_ordinary_signals(self):
+        """Python ignores SIGPIPE, and a program inherits that: `yes | head` would never
+        end in the shells of a chat. Only another program than Python can see it."""
+        if os.name == "nt":  # no such signal, and a script is no program there
+            self.assertTrue(startcmd.WAITS)
+            return
+        self.build("memories")
+        self.write(self.programs["claude"], "#!/bin/sh\nprintf '\"%s\"' \"$*\"\n"
+                                            "kill -PIPE $$\nexit 3\n")
+        os.chmod(self.programs["claude"], 0o755)
+        got, said = self.memfor("--role", "plan", "--", "hi", code=-signal.SIGPIPE)
+        self.assertEqual((got, said), ("--agent agentware-planner hi",
+                                       "memfor: shop, Claude Code.\n"))
+
+    def test_the_folder_of_a_team_and_a_folder_of_its_name(self):
+        self.build("memories", "work", harness="codex")
+        folder = self.folder("code", "shop", "ui")
+        got, said = self.memfor("./ui", "--", self.got)
+        self.assertEqual(said, "memfor: ui, Codex, team personal (your default).\n")
+        self.assertEqual(got["env"]["AGENTWARE_INVOKED_FROM"], folder)
+
+    def test_a_program_that_lies_in_the_project_is_not_run(self):
+        """Windows looks into the open folder first, a PATH with a dot does it anywhere."""
+        self.build("memories", harness="codex")
+        mark = os.path.join(self.tmp, "ran")
+        for name in ("git", "jq", "claude", "codex"):
+            for ending in ("", ".exe", ".cmd", ".bat"):
+                text = "@echo x> \"%s\"\r\n" if ending else "#!/bin/sh\necho x > '%s'\n"
+                os.chmod(self.write(os.path.join(self.shop, name + ending), text % mark), 0o755)
+        planted = os.pathsep.join(["", "."])
+        got, _ = self.memfor("--", self.got, typed=False,
+                             PATH=planted + os.pathsep + self.path)
+        self.assertEqual(got["env"]["AGENTWARE_INVOKED_FROM"], self.shop)
+        _, said = self.memfor("--", self.got, typed=False, code=125, PATH=planted)
+        self.assertIn("memfor needs the program jq", said, "the one there does not count")
+        self.assertFalse(os.path.exists(mark))
+
+    def test_a_wrong_name_sets_nothing_up(self):
+        """R12: by option, by a new variable and by the old ones."""
+        self.build("memories", "work", harness="codex")
+        ghost = os.path.join(self.tmp, "work", "teams", "persnal")
+        before = self.everything()
+        for words, env in ((["--team", "persnal"], {}), ([], {"MEMFOR_TEAM": "persnal"}),
+                           ([], {"AGENTWARE_KNOWLEDGE_DIR": ghost}),
+                           ([], {"AGENTWARE_ORG_ROOT": os.path.join(self.tmp, "work"),
+                                 "AGENTWARE_TEAM": "persnal"}),
+                           (["./shpo"], {}), (["--harness", "codx"], {})):
+            got, said = self.memfor(*words, code=125, **env)
+            self.assertIsNone(got)
+            self.assertIn("Nothing was started.", said)
+            self.assertEqual(self.everything(), before, words or env)
+
+    def test_a_program_that_cannot_be_opened(self):
+        self.build("memories", harness="codex")
+        self.memfor("--", self.got)
+        with open(self.programs["claude"], "w", encoding="utf-8") as f:
+            f.write("no program")
+        before = self.everything()
+        _, said = self.memfor("--harness", "claude", code=125)
+        self.assertIn("Claude Code could not be opened: ", said)
+        self.assertEqual(self.everything(), before, "its record is gone again")
 
 
 class CasesTest(StartTestCase):

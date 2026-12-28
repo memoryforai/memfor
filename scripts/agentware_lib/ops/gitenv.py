@@ -114,15 +114,19 @@ def _windows_home(source):
 
 
 def find_git(env=None):
-    """The full path of the git on this PATH, or None.
+    """The full path of the git on this PATH, or None."""
+    return find_program("git", environment() if env is None else env)
+
+
+def find_program(name, env):
+    """The full path of a program on the PATH of `env`, or None.
 
     Only in folders with a full path. Windows would else look into the folder
     that happens to be open first, and a project could bring a git of its own.
     There it has to be git.exe: a git.cmd is read by cmd, which would run a part
     of a branch name like `a&b` as a command.
     """
-    env = environment() if env is None else env
-    name = "git.exe" if os.name == "nt" else "git"
+    name += ".exe" if os.name == "nt" else ""
     for folder in env.get("PATH", os.defpath).split(os.pathsep):
         path = os.path.join(folder, name)
         if os.path.isabs(folder) and os.path.isfile(path) and os.access(path, os.X_OK):

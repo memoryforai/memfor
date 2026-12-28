@@ -3,7 +3,8 @@
 Owns: Parser, which takes no shortened option on any level; the options of every
 command (add_options): `--team` and `--repo` before the command word, and
 `--args-file`, whose words come from a file; Line, one typed line from its words to its
-end; and takes_a_note(), which commands may not fall back on the default team.
+end; takes_a_note(), which commands may not fall back on the default team; and
+called(), our program as the line has named it.
 Does NOT own: the commands and their own options (each module declares its own); which
 team is meant (agentware_lib.core.config.whichteam); whether a place may be used
 (agentware_lib.core.mayuse); the sentences (agentware_lib.core.saystart).
@@ -183,9 +184,7 @@ class Line:
 
     def _as_typed(self, words):
         """With the program in front, as it was called."""
-        called = os.path.basename(sys.argv[0] or "")
-        ours = re.sub(r"\.(cmd|exe|py)$", "", called) == "agentware"
-        return [sys.argv[0] if ours else "agentware"] + words
+        return [called("agentware")] + words
 
     def _take(self, choice):
         """Hand the choice to the rest of this process, and to the programs it starts,
@@ -227,6 +226,13 @@ class Line:
                                                  + _without_team(self.typed)))
         if choice.way == "session":
             args.team = os.path.basename(choice.memory)
+
+
+def called(name):
+    """Our program as this line has named it. Its bare name if another program runs us."""
+    first = sys.argv[0] or ""
+    ours = re.sub(r"\.(cmd|exe|py)$", "", os.path.basename(first)) == name
+    return first if ours else name
 
 
 def _typed_words(args):
@@ -301,6 +307,7 @@ _EXPORTS = [
     "Parser",
     "add_options",
     "takes_a_note",
+    "called",
     "Line",
 ]
 

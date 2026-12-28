@@ -2,8 +2,8 @@
 
 Owns: may_use(), the one answer for every read and every write of a session, checks 1
 to 9 in their order; bound(), those of them that need no place, for whoever decides
-which team is meant; still_may_write(), the last of them, for the moment under the
-lock; others(), is there another memory on this computer; memory_lock(), who has
+which team is meant; may_start(), for a start before it has a record;
+still_may_write(), the last of them, for the moment under the lock; others(), is there another memory on this computer; memory_lock(), who has
 locked a team.
 Does NOT own: the record and alive() (core.startrecord); what holds without a record,
 and which team counts in a plain terminal (core.config.whichteam); settings.json
@@ -108,6 +108,20 @@ def bound(record, typed=None, doing=saystart.READ):
     return True
 
 
+def may_start(given):
+    """For a start, with the lines of its record before they are written: check 3, am I
+    a member, and the project lies in no other memory. A team that somebody has locked
+    can be opened: reading goes on there.
+    """
+    question = _Question(given, False, {})
+    with _sentence_for(saystart.START, question):
+        _is_member(question)
+        project = given.get("PROJECT")
+        if project and not question.alone \
+                and not question.fits_as_source(os.path.realpath(project)):
+            raise Refused("project elsewhere", path=project)
+
+
 def name_today(record):
     """What the team of a session is called on the command line now."""
     return _Question(record, False, {}).label()
@@ -136,6 +150,15 @@ def _sentence_for(doing, question=None):
 def _write_fits(question):
     """Check 9."""
     record = question.record
+    _is_member(question)
+    lock = _lock_of(record["MEMORY"])
+    if lock and lock.start != record["ID"]:
+        raise Refused("memory locked", who=lock.who, computer=lock.computer, why=lock.why,
+                      since=lock.since)
+
+
+def _is_member(question):
+    record = question.record
     _id_fits(record)
     try:
         rows = mysettings.repository_in(record["REPO"]).registry().get("members")
@@ -147,10 +170,6 @@ def _write_fits(question):
             record["REPO"], *orgkeys.ORG_REGISTRY_REL.split("/")))
     if not any(_is_my_row(row, record) for row in rows):
         raise Refused("no member")
-    lock = _lock_of(record["MEMORY"])
-    if lock and lock.start != record["ID"]:
-        raise Refused("memory locked", who=lock.who, computer=lock.computer, why=lock.why,
-                      since=lock.since)
 
 
 def _id_fits(record):
@@ -424,6 +443,7 @@ _EXPORTS = [
     "memory_lock",
     "may_use",
     "bound",
+    "may_start",
     "name_today",
     "still_may_write",
     "others",
