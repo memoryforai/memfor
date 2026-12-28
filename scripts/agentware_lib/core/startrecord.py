@@ -62,7 +62,11 @@ MINE, UNKNOWN, ENDED, ELSEWHERE = "mine", "unknown", "ended", "elsewhere"
 #: So long the record of a session that has ended stays.
 KEEP_DAYS = 60
 
+#: Bytes, not the signs of a language, so that `scripts/aw-record` can do the same:
+#: what no value may hold, and what does not count around one. U+0085 and U+00A0 are
+#: neither; they can stand in the name of a folder.
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
+SPACE = " \t\n\r\v\f"
 _ID = re.compile(r"[0-9]{6}-[0-9a-f]{12}")
 #: Both programs number their chats with a UUID. The number becomes the name of a
 #: file, so nothing else is taken.
@@ -196,7 +200,7 @@ def _faults(lines):
 
 def current():
     """The record of the session in which this program runs, or None if none is named."""
-    path = os.environ.get(VARIABLE, "").strip()
+    path = os.environ.get(VARIABLE, "").strip(SPACE)
     return read(path) if path else None
 
 

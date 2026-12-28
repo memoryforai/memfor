@@ -216,6 +216,23 @@ class FileTest(TwinTestCase):
                     self.same(want, language, alone=alone)
         self.assertFalse(os.path.exists(os.path.join(self.tmp, "boom")))
 
+    def test_the_language_does_not_say_what_a_space_is(self):
+        """Python and some languages of bash also take these two for one."""
+        marker = os.path.join(self.ops, ".team-id")
+        for language in ({}, {"LC_ALL": UTF8}, {"LC_ALL": "C"}):
+            for sign in ("\u0085", "\u00a0"):
+                with self.subTest(language=language, sign=sign):
+                    for name, value, want in (
+                            ("MEMFOR_START", self.path + sign, "lost start"),
+                            ("MEMFOR_START", sign, "lost start"),
+                            ("AGENTWARE_KNOWLEDGE_DIR", self.ops + sign, "variable inside"),
+                            ("AGENTWARE_TEAM", "ops" + sign, "variable inside"),
+                            ("AGENTWARE_USER_HANDLE", sign, "variable inside")):
+                        self.same(want, dict(language, **{name: value}))
+                    self.write(marker, "id-work-ops" + sign + "\n")
+                    self.same("id gone", language)
+                    self.write(marker, "id-work-ops\n")
+
     def test_the_mode_of_the_file_and_of_its_folder(self):
         for mode in (0o644, 0o640, 0o602, 0o400, 0o700, 0o4600, 0o1600):
             with self.subTest(mode=oct(mode)):
@@ -298,7 +315,7 @@ class FileTest(TwinTestCase):
     def test_the_way_that_bash_goes_on_windows(self):
         """Paths with `\\`, neither owner nor mode; asked on every system."""
         look = 'OSTYPE=msys; . "$1"; _aw_record_path "$MEMFOR_START"\n' \
-               '_aw_record_look "$REPLY" || :; printf "%s\\0" "$AW_RECORD_WHY"'
+               'LC_ALL=C; _aw_record_look "$REPLY" || :; printf "%s\\0" "$AW_RECORD_WHY"'
         os.chmod(self.path, 0o644)
         env = {k: v.replace("/", "\\") for k, v in self.inside.items()}
         for name in (b"MEMORY", b"REPO", b"ENGINE"):
@@ -522,6 +539,8 @@ class Manners(TwinTestCase):
             self.assertTrue(says.endswith("Nothing was read."))
         os.unlink(self.path)
         self.assertEqual(self.bash(dict(self.inside, PATH=empty), ALONE)[:2], ["125", "lost start"])
+        # A terminal without a start needs none: every hook there would wait for it.
+        self.assertEqual(self.bash({"PATH": empty}, ALONE)[:2], ["1", ""])
 
     def test_if_the_two_disagree_the_answer_is_no(self):
         """Python says yes to something that bash has refused, and the other way round."""

@@ -59,7 +59,7 @@ _aw_record_path() {
   if _aw_record_windows; then REPLY=${1//\\//}; fi
 }
 
-# _aw_record_trim <s> — into REPLY, like python str.strip().
+# _aw_record_trim <s> — into REPLY, without what startrecord.SPACE holds at both ends.
 _aw_record_trim() {
   REPLY=${1#"${1%%[![:space:]]*}"}
   REPLY=${REPLY%"${REPLY##*[![:space:]]}"}
@@ -182,18 +182,26 @@ _aw_record_look() {
   [ "$REPLY" -ef "$AW_RECORD_SCRIPTS/.." ] || _aw_record_no "other engine"
 }
 
+# _aw_record_alone — what bash finds by itself, into AW_RECORD_WHY; 1 without a
+# MEMFOR_START. Byte for byte, or the language of the person decides which signs are a
+# space or a control sign: on a Mac U+0085 is one of them, and it may stand in a name.
+# Set as a line of its own: in front of a function bash 3.2 does not take it.
+_aw_record_alone() {
+  local path old=${LC_ALL-} was_set=${LC_ALL+1}
+  LC_ALL=C
+  _aw_record_trim "${MEMFOR_START:-}"
+  _aw_record_path "$REPLY"; path=$REPLY
+  if [ -n "$path" ]; then _aw_record_look "$path" || :; fi
+  if [ -n "$was_set" ]; then LC_ALL=$old; else unset LC_ALL; fi
+  [ -n "$path" ]
+}
+
 aw_record() {
-  local path said='' old=${LC_ALL-} was_set=${LC_ALL+1}
+  local said=''
   AW_RECORD_WHY='' AW_RECORD_SAYS='' AW_RECORD_ID='' AW_RECORD_TEAM_ID='' AW_RECORD_TEAM=''
   AW_RECORD_MEMORY='' AW_RECORD_REPO='' AW_RECORD_ME='' AW_RECORD_ENGINE=''
   AW_RECORD_SWITCHES='' AW_RECORD_HARNESS=''
-  _aw_record_trim "${MEMFOR_START:-}"
-  if [ -z "$REPLY" ]; then return 1; fi
-  _aw_record_path "$REPLY"; path=$REPLY
-  # Byte for byte: in another language a sign of a name could count as a control sign.
-  LC_ALL=C
-  _aw_record_look "$path" || :
-  if [ -n "$was_set" ]; then LC_ALL=$old; else unset LC_ALL; fi
+  _aw_record_alone || return 1
 
   if ! declare -F aw_find_python >/dev/null; then . "$AW_RECORD_SCRIPTS/hooks/python.sh"; fi
   if aw_find_python; then

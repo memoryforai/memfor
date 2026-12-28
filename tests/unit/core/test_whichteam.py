@@ -72,6 +72,12 @@ class CasesTest(WorldTestCase):
             self.assertEqual((got.harness, got.program), (want, self.programs[want]))
         self.assertIsNone(self.ask("agentware recall x").harness, "nothing is opened")
 
+    def test_only_plain_spaces_around_a_variable_do_not_count(self):
+        self.build("memories", "work")
+        self.assertEqual(self.short(self.ask("memfor", {"MEMFOR_TEAM": " ops\t"})),
+                         "work/ops variable")
+        self.refusal("memfor", "there is no team", env={"MEMFOR_TEAM": "ops\u00a0"})
+
     def test_no_default_harness(self):
         self.build("memories", default={})
         said = self.refusal("memfor", "you have 2 harnesses. Say which one:")

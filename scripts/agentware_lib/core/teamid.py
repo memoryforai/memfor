@@ -34,7 +34,7 @@ def first_line(data):
     """The id in the bytes of a `.team-id`, or None if there is none."""
     if not data:
         return None
-    return data.decode("utf-8", "replace").strip().split("\n")[0].strip() or None
+    return data.strip().split(b"\n")[0].strip().decode("utf-8", "replace") or None
 
 
 def read(folder):

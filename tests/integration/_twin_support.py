@@ -42,8 +42,7 @@ while IFS= read -r -d '' said_before; do
   aw_record || code=$?
   printf '%s\\0' "$code" "$AW_RECORD_WHY" "$AW_RECORD_MEMORY" "$AW_RECORD_TEAM_ID" "$AW_RECORD_SAYS"
   if [ -n "${MEMFOR_START:-}" ]; then
-    _aw_record_trim "$MEMFOR_START"; _aw_record_path "$REPLY"
-    LC_ALL=C _aw_record_look "$REPLY" || :
+    _aw_record_alone || :
   fi
   printf '%s\\0' "$AW_RECORD_WHY"
 done

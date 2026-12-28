@@ -58,7 +58,7 @@ Refused = startrecord.Refused
 
 
 def _env(name):
-    return (os.environ.get(name) or "").strip()
+    return (os.environ.get(name) or "").strip(startrecord.SPACE)
 
 
 # --- one question ------------------------------------------------------------------

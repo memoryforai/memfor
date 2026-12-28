@@ -298,7 +298,7 @@ class _Question:
     # --- 4
     def chats_fit(self):
         for program, variable in CHATS:
-            number = os.environ.get(variable, "").strip()
+            number = os.environ.get(variable, "").strip(startrecord.SPACE)
             if not number:
                 continue
             known = startrecord.chat(number)
@@ -331,7 +331,7 @@ class _Question:
     def variables_fit(self):
         given = startrecord.handover(self.record)
         for name in _FOLDERS + _WORDS:
-            value = os.environ.get(name, "").strip()
+            value = os.environ.get(name, "").strip(startrecord.SPACE)
             if not value:
                 continue
             wanted = given.get(name, "")
@@ -340,7 +340,7 @@ class _Question:
             if not same:
                 raise Refused("variable inside", name=name, value=value)
         for kind, name in CHOICES:
-            value = os.environ.get(name, "").strip()
+            value = os.environ.get(name, "").strip(startrecord.SPACE)
             if value and not self.is_mine(kind, value):
                 raise Refused("variable inside", name=name, value=value)
 
