@@ -1,0 +1,11 @@
+usage: agentware register-install [-h] [--format {text,json}]
+                                  [--method {npm,install.sh,install.ps1,clone}]
+                                  [--show]
+
+options:
+  -h, --help            show this help message and exit
+  --format {text,json}  output format (default: text)
+  --method {npm,install.sh,install.ps1,clone}
+                        how memfor was installed (default: what was saved
+                        before, else clone)
+  --show                print the record and save nothing

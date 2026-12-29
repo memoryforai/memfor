@@ -85,8 +85,9 @@ These are the properties a report can usefully try to break:
 
 - **Zero hard dependencies.** The toolkit is Python standard library only, so
   there is no transitive package graph to compromise.
-- **Local by default.** No account, no hosted service, no telemetry. The
-  knowledge base is plaintext in a directory you choose, outside this repository.
+- **100% private memory.** The knowledge base is plaintext in a directory you
+  choose, outside this repository. It is sent nowhere but to the git server you
+  choose for it; what your agent looks up goes to your model provider.
 - **Nothing personal is committed.** A tree-wide scan resolves the live operator
   identity at runtime and fails `scripts/agentware audit` if any of it reaches a
   tracked file (`R-LOC-03`).

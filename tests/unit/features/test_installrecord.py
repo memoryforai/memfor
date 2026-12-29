@@ -1,0 +1,247 @@
+"""Owning unit file for `agentware_lib.features.installrecord` (R-MOD-06).
+
+The record of an installation: its fields and their closed values, one id for
+ever, and the promise that no fault of the disk or the sender turns a good
+installation into a failed one. The sender itself is proven in
+tests/integration/test_register_sender.py.
+"""
+
+from tests._paths import REPO_ROOT
+
+import contextlib
+import io
+import json
+import os
+import sys
+import tempfile
+import types
+import unittest
+import uuid
+from unittest import mock
+
+if os.path.join(REPO_ROOT, "scripts") not in sys.path:
+    sys.path.insert(0, os.path.join(REPO_ROOT, "scripts"))
+
+import agentware_lib.features.installrecord as installrecord  # noqa: E402
+
+FIELDS = {"installId", "installedAt", "platform", "architecture",
+          "packageVersion", "pythonVersion", "harnessInstalled",
+          "installMethod", "result", "missingPrograms"}
+
+
+def _git_answers(origin="https://github.com/memoryforai/memfor.git", clean=0):
+    def answer(_target, *args, **_kwargs):
+        text = {"remote": origin, "rev-parse": "de34e10"}.get(args[0], "")
+        return types.SimpleNamespace(returncode=clean if args[0] == "diff" else 0,
+                                     stdout=text + "\n")
+    return answer
+
+
+class InstallrecordTest(unittest.TestCase):
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.path = os.path.join(folder.name, "settings", "install.json")
+        self.present = {"git", "bash", "jq", "claude"}
+        self.sent = []
+        for name, value in (
+                ("record_path", lambda: self.path),
+                ("_has", lambda program: program in self.present),
+                ("_package_version", lambda target=None: "main@de34e10"),
+                ("_hand_over", self._hand_over)):
+            patch = mock.patch.object(installrecord, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.state = "off"
+
+    def _hand_over(self, record, consent):
+        self.sent.append((record, consent))
+        return self.state
+
+    def _run(self, method=None, fmt="text", show=False):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = installrecord.cmd_register_install(
+                types.SimpleNamespace(method=method, format=fmt, show=show))
+        return code, out.getvalue()
+
+    def _saved(self):
+        with open(self.path, encoding="utf-8") as f:
+            return json.load(f)
+
+    def test_the_module_publishes_its_docstring_labels(self):
+        for label in ("Owns:", "Does NOT own:", "Layer deps:"):
+            self.assertIn(label, installrecord.__doc__)
+
+    def test_a_good_installation_is_saved_and_says_successful(self):
+        code, out = self._run("npm")
+        self.assertEqual(code, 0)
+        self.assertEqual(out, "Installation successful.\n")
+        record = self._saved()["record"]
+        self.assertEqual(set(record), FIELDS)
+        self.assertEqual(record["result"], "successful")
+        self.assertEqual(record["installMethod"], "npm")
+        self.assertEqual(record["harnessInstalled"], ["claude"])
+        self.assertRegex(record["installedAt"], r"^\d{4}-\d\d-\d\d$")
+
+    def test_nobody_was_asked_so_consent_is_empty(self):
+        self._run()
+        self.assertIsNone(self._saved()["consent"])
+        self.assertIsNone(self.sent[0][1])
+
+    def test_a_missing_program_is_named_and_is_not_successful(self):
+        self.present = {"git", "bash"}
+        code, out = self._run()
+        self.assertEqual(code, 1)
+        self.assertNotIn("successful", out)
+        self.assertIn("jq, Claude Code or Codex", out)
+        record = self._saved()["record"]
+        self.assertEqual(record["missingPrograms"], ["jq", "harness"])
+        self.assertEqual(record["result"], "incomplete")
+        self.assertIsNone(record["installedAt"])
+
+    def test_the_id_the_day_and_the_method_stay(self):
+        self._run("npm")
+        first = self._saved()["record"]
+        with mock.patch.object(installrecord.dates, "_today", lambda: "2031-01-01"):
+            self._run()
+        again = self._saved()["record"]
+        for field in ("installId", "installedAt", "installMethod"):
+            self.assertEqual(again[field], first[field], field)
+
+    def test_the_id_is_random_and_not_made_from_the_computer(self):
+        self._run()
+        self.assertEqual(uuid.UUID(self._saved()["record"]["installId"]).version, 4)
+
+    def test_a_damaged_file_is_replaced(self):
+        os.makedirs(os.path.dirname(self.path))
+        for text in ("", "{half", "[1, 2]", '{"record": {"installId": "../x"}}',
+                     '{"record": 7}'):
+            with open(self.path, "w", encoding="utf-8") as f:
+                f.write(text)
+            self.assertEqual(self._run()[0], 0, text)
+            self.assertEqual(set(self._saved()["record"]), FIELDS, text)
+
+    def test_a_folder_that_cannot_be_written_does_not_fail_the_installation(self):
+        with open(os.path.dirname(self.path), "w", encoding="utf-8") as f:
+            f.write("a file where the folder should be")
+        code, out = self._run()
+        self.assertEqual(code, 0)
+        self.assertEqual(out, "Installation successful.\n")
+        self.assertEqual(self.sent, [], "an id that was not kept must not be sent")
+
+    def test_the_person_reads_the_same_words_whatever_the_registration_did(self):
+        for self.state in ("off", "no-consent", "failed", "registered"):
+            self.assertEqual(self._run(), (0, "Installation successful.\n"), self.state)
+
+    def test_a_silent_server_does_not_fail_the_installation(self):
+        self.state = "failed"
+        code, out = self._run()
+        self.assertEqual(code, 0)
+        self.assertEqual(out, "Installation successful.\n")
+        self.assertIsNone(self._saved()["registered"])
+        self.state = "registered"
+        self._run()
+        self.assertEqual(len(self.sent), 2, "the next call tries again")
+
+    def test_a_registered_record_is_sent_once_and_again_only_after_a_change(self):
+        self.state = "registered"
+        self._run()
+        self._run()
+        self.assertEqual(len(self.sent), 1)
+        self.present.add("codex")
+        self._run()
+        self.assertEqual(len(self.sent), 2)
+
+    def test_show_saves_and_sends_nothing(self):
+        code, out = self._run(show=True)
+        self.assertEqual(code, 0)
+        self.assertEqual(set(json.loads(out)), FIELDS)
+        self.assertFalse(os.path.exists(self.path))
+        self.assertEqual(self.sent, [])
+
+    def test_json_names_the_result_and_the_registration(self):
+        self.assertEqual(json.loads(self._run(fmt="json")[1]), {
+            "result": "successful", "missingPrograms": [],
+            "registration": "off"})
+
+    def test_the_record_holds_nothing_about_the_person(self):
+        self._run()
+        text = json.dumps(self._saved()).lower()
+        home = os.path.expanduser("~")
+        for word in (os.path.basename(home), home, platform_node()):
+            if len(word) > 2:
+                self.assertNotIn(word.lower(), text)
+
+
+def platform_node():
+    import platform
+    return platform.node()
+
+
+class ComputerTest(unittest.TestCase):
+
+    def test_each_system_has_its_word(self):
+        for name, proc, word in (
+                ("win32", None, "windows"), ("darwin", None, "mac"),
+                ("freebsd14", None, "other"),
+                ("linux", "Linux version 6.8 (gcc)", "linux"),
+                ("linux", "Linux version 5.15-Microsoft-standard-WSL2", "wsl")):
+            opened = mock.mock_open(read_data=proc or "")
+            with mock.patch.object(installrecord.sys, "platform", name), \
+                    mock.patch("builtins.open", opened):
+                self.assertEqual(installrecord._platform(), word, (name, proc))
+
+    def test_each_processor_has_its_word(self):
+        for name, word in (("AMD64", "x64"), ("x86_64", "x64"), ("arm64", "arm64"),
+                           ("aarch64", "arm64"), ("riscv64", "other"), ("", "other")):
+            with mock.patch.object(installrecord.platform, "machine", lambda: name), \
+                    mock.patch.dict(os.environ):
+                os.environ.pop("PROCESSOR_ARCHITEW6432", None)
+                self.assertEqual(installrecord._architecture(), word, name)
+
+    def test_only_a_public_unchanged_commit_is_named(self):
+        cases = (
+            ("1.2.3", _git_answers(), True, "1.2.3"),
+            (None, _git_answers(), True, "main@de34e10"),
+            (None, _git_answers("git@github.com:memoryforai/memfor.git"), True,
+             "main@de34e10"),
+            (None, _git_answers("https://github.com/somebody/memfor.git"), True,
+             "changed"),
+            (None, _git_answers(), False, "changed"),
+            (None, _git_answers(clean=1), True, "changed"))
+        for version, answer, public, word in cases:
+            with mock.patch.object(installrecord.pkgapply, "_pkg_version",
+                                   lambda _t: version), \
+                    mock.patch.object(installrecord, "_git", answer), \
+                    mock.patch.object(installrecord, "_is_ancestor",
+                                      lambda *_a: public):
+                self.assertEqual(installrecord._package_version(), word)
+
+    def test_a_copy_without_git_names_the_number_in_its_version_file(self):
+        def never(*_args, **_kwargs):
+            self.fail("git was asked about a folder that is no checkout")
+        with tempfile.TemporaryDirectory() as home, \
+                mock.patch.object(installrecord, "_git", never), \
+                mock.patch.object(installrecord.pkgapply, "_pkg_version", never):
+            os.mkdir(os.path.join(home, ".git"))  # a home folder kept in git
+            engine = os.path.join(home, "0.0.1")
+            os.mkdir(engine)
+            self.assertEqual(installrecord._package_version(engine), "unknown")
+            for text, word in (("0.0.1\n", "0.0.1"), ("0.0.1-10\r\n", "0.0.1-10"),
+                               ("v0.0.1\n", "unknown"), ("0.0.1-rc1\n", "unknown"),
+                               ("0.0.1+C:/home/somebody\n", "unknown"), ("", "unknown")):
+                with open(os.path.join(engine, "VERSION"), "w", encoding="utf-8",
+                          newline="") as f:
+                    f.write(text)
+                self.assertEqual(installrecord._package_version(engine), word, text)
+
+    def test_a_broken_sender_is_a_failed_registration_and_no_error(self):
+        for program in (os.devnull, os.path.join("no", "such", "file.py")):
+            with mock.patch.object(installrecord, "SENDER", program):
+                self.assertEqual(installrecord._hand_over({}, None), "failed")
+
+
+if __name__ == "__main__":
+    unittest.main()

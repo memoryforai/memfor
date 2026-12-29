@@ -95,9 +95,9 @@ $_skill_line"
 #   *             — unknown role: fall back to the global CLI/MODEL.
 resolve_role_axes() {
   case "$1" in
-    pre)   R_CLI="$PRE_CLI";  R_MODEL="$PRE_MODEL";  R_LOCAL="$PRE_LOCAL" ;;
-    main)  R_CLI="$MAIN_CLI"; R_MODEL="$MAIN_MODEL"; R_LOCAL="$MAIN_LOCAL" ;;
-    post)  R_CLI="$POST_CLI"; R_MODEL="$POST_MODEL"; R_LOCAL="$POST_LOCAL" ;;
+    pre)   _role_axes "${CLI_PRE_MODEL:-}" "${PRE_MODEL:-}" "$PRE_CLI" "${PRE_LOCAL:-}" || return 1 ;;
+    main)  _role_axes "${ACTIVE_MAIN_MODEL:-${CLI_MAIN_MODEL:-}}" "${MAIN_MODEL:-}" "$MAIN_CLI" "${MAIN_LOCAL:-}" || return 1 ;;
+    post)  _role_axes "${CLI_POST_MODEL:-}" "${POST_MODEL:-}" "$POST_CLI" "${POST_LOCAL:-}" || return 1 ;;
     cloud) R_CLI="claude";    R_MODEL="";            R_LOCAL="" ;;
     *)     R_CLI="$CLI";      R_MODEL="$MODEL";       R_LOCAL="" ;;
   esac

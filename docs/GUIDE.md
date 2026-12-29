@@ -10,8 +10,8 @@ that you own completely, and how everything is tracked deterministically.
 - **A persistent memory layer that is 100% yours.** Your knowledge, learnings,
   project context, agent-created skills, work plans, and a full log of every
   session all live as plain **Markdown + JSON files in a directory you choose**,
-  on your own disk. No service, no account, no fee, nothing phoned home. You can
-  read it, edit it, grep it, back it up, or put it in your own private git repo.
+  on your own disk. 100% private memory, and no fee. You can read it, edit it,
+  grep it, back it up, or put it in your own private git repo.
   If you delete the agentware package tomorrow, your knowledge base still stands
   on its own.
 - **An orchestrator that never changes as you work.** The cloned package is
@@ -89,6 +89,13 @@ After that you never run onboarding again.
 
 > Your knowledge dir is pinned in `~/.agentware/config.env` (in your HOME, not the
 > package). Override per-shell anytime with `export AGENTWARE_KNOWLEDGE_DIR=...`.
+
+> **The end of an installation.** `scripts/agentware register-install` checks that
+> git, bash, jq and Claude Code or Codex are there and says "Installation
+> successful." It keeps a small record in `~/.agentware/install.json`: a random id,
+> the day, system, processor, version, Python version, which of the two agents is
+> installed, and how memfor was installed. No name, path or address. Look at it
+> with `scripts/agentware register-install --show`. It stays on your computer.
 
 ---
 
@@ -692,6 +699,14 @@ and run *execute* on a **local model** (`gpt-oss-20b` via LM Studio + Codex).
   (default 3) stalled main iterations; opt-in `AGENTWARE_MAIN_FALLBACK=claude`
   retries a stalled iteration on cloud; pre+post stay cloud; revert with
   `config --set-main-cli claude`.
+- **Per-run model flags, per-task tags, and escalation:** pass `--pre-model`,
+  `--main-model`, or `--post-model` for a single run, tag open tasks directly
+  after their number (`- ⬜ **1** [model: haiku] ...`), and add
+  `--fallback-model M --escalate-after N` (default `2`, capped by
+  `AGENTWARE_NOPROGRESS_LIMIT`) to escalate an incomplete open task to `M` after
+  `N` iterations (resolving CLI + provider together, while passing unrecognised
+  runtime model IDs through unchanged and letting `--main-model` override plan
+  tags). See [docs/loop.md](loop.md#per-phase-routing--the-hybrid-local-executor-profile).
 - **One-time LM Studio PRE-FLIGHT**, **benchmark KB-isolation** (sandbox KB at
   `$HOME/.agentware-bench-sandbox`, never `init`/onboarding, env passed per-command
   only), the **cost/billing-safety invariant** (subscription-only, no API key, no

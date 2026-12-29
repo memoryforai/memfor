@@ -77,8 +77,10 @@ source "$LOOP_LIB_DIR/gates-plan.sh"   # run_plan_gates
 source "$LOOP_LIB_DIR/hooks.sh"        # run_pre_hooks, run_post_hooks, kb_* resolvers
 source "$LOOP_LIB_DIR/report.sh"       # emit_review_report
 source "$LOOP_LIB_DIR/review.sh"       # run_selfheal_review
+source "$LOOP_LIB_DIR/modelspec.sh"    # model names given for this run, validate_model_routing
 source "$LOOP_LIB_DIR/spawn.sh"        # run_agent, show_spawn_argv, codex injection
 source "$LOOP_LIB_DIR/kbsync.sh"       # run_kb_sync, kb_sync_push, emit_fleet_line
+validate_model_routing
 source "$LOOP_LIB_DIR/dryrun.sh"       # --dry-run report (exits 0 when set)
 source "$LOOP_LIB_DIR/phase.sh"        # run_phase (pre/post)
 source "$LOOP_LIB_DIR/mainloop.sh"     # run_main_loop

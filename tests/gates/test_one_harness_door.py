@@ -36,6 +36,7 @@ OTHER = {
     LIB + "features/dreamsteps/stephealthgate.py": {"_dream_hg_check_cron"},
     LIB + "features/fanout.py": {"_run_gate"},
     LIB + "features/graphdag/graphlane.py": {"_graph_spawn"},
+    LIB + "features/installrecord.py": {"_hand_over"},      # Python with our sender
     LIB + "features/pkgapply.py": {"_pkg_run_bounded", "_pkg_git_process_live",
                                    "_pkg_migrate_after_apply"},
     LIB + "knowledge/privacy.py": {"_package_files"},

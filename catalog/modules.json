@@ -630,6 +630,11 @@
     {
       "layer": "lib",
       "line_cap": 600,
+      "path": "scripts/agentware_lib/features/installrecord.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
       "path": "scripts/agentware_lib/features/mcp.py"
     },
     {
@@ -1600,6 +1605,11 @@
     {
       "layer": "scripts",
       "line_cap": 250,
+      "path": "scripts/agentware_register.py"
+    },
+    {
+      "layer": "scripts",
+      "line_cap": 250,
       "path": "scripts/aw-knowledge-dir"
     },
     {
@@ -1716,6 +1726,11 @@
       "layer": "loop",
       "line_cap": 250,
       "path": "scripts/loop/metrics.sh"
+    },
+    {
+      "layer": "loop",
+      "line_cap": 250,
+      "path": "scripts/loop/modelspec.sh"
     },
     {
       "layer": "loop",
@@ -2760,6 +2775,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/integration/_loop_model_support.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/integration/_twin_support.py"
     },
     {
@@ -2870,6 +2890,16 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/integration/test_loop_model_routing.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/integration/test_loop_modelspec.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/integration/test_loop_org_lint.py"
     },
     {
@@ -2956,6 +2986,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/integration/test_record_twin.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/integration/test_register_sender.py"
     },
     {
       "layer": "tests",
@@ -3501,6 +3536,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/features/test_indexcmd_answers.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/features/test_installrecord.py"
     },
     {
       "layer": "tests",
@@ -5892,6 +5932,7 @@
         "agentware_lib.features.dreamjournal",
         "agentware_lib.features.dreamsteps.stepdetectreport",
         "agentware_lib.features.graphdag.graphrun",
+        "agentware_lib.features.installrecord",
         "agentware_lib.features.mcp",
         "agentware_lib.features.migratecmd",
         "agentware_lib.features.pkgapply",
@@ -6145,6 +6186,7 @@
         "agentware_lib.features.fanoutmq.mqintegrate",
         "agentware_lib.features.fanoutmq.mqteardown",
         "agentware_lib.features.graphdag.graphlane",
+        "agentware_lib.features.installrecord",
         "agentware_lib.features.pkgapply",
         "agentware_lib.features.pkgreconcile",
         "agentware_lib.features.pkgupdater",
@@ -6547,6 +6589,7 @@
         "agentware_lib.features.fanoutmq.mqteardown",
         "agentware_lib.features.graphdag.graphedit",
         "agentware_lib.features.graphdag.graphexec",
+        "agentware_lib.features.installrecord",
         "agentware_lib.features.pkgapply",
         "agentware_lib.features.pkgreconcile",
         "agentware_lib.features.pkgupdater",
@@ -7215,6 +7258,7 @@
         "agentware_lib.features.dreamsteps.stepbenchredact",
         "agentware_lib.features.graphdag.graphledger",
         "agentware_lib.features.indexcmd",
+        "agentware_lib.features.installrecord",
         "agentware_lib.features.proposals.proposalpromote",
         "agentware_lib.features.proposals.proposeauthor",
         "agentware_lib.features.setuprepo",
@@ -8847,6 +8891,47 @@
     },
     {
       "anchor_symbols": [
+        "_architecture",
+        "_hand_over",
+        "_has",
+        "_known_id",
+        "_load",
+        "_number_in_file",
+        "_package_version",
+        "_platform",
+        "_register",
+        "_save",
+        "build_record",
+        "cmd_register_install",
+        "record_path",
+        "register_register_install"
+      ],
+      "depended_on_by": [],
+      "dependency_direction": "features -> core, knowledge, ops, retrieval",
+      "depends_on": [
+        "agentware_lib.core.dates",
+        "agentware_lib.core.gitio",
+        "agentware_lib.core.paths",
+        "agentware_lib.core.wholefile",
+        "agentware_lib.features.pkgapply"
+      ],
+      "layer": "features",
+      "name": "agentware_lib.features.installrecord",
+      "not_owns": "sending (the separate program scripts/agentware_register.py, which holds the address and the list of fields that may leave), the settings file config.env (agentware_lib.core.config), the version of the package (agentware_lib.features.pkgapply).",
+      "owns": "the last step of an installation: which programs must be there, the record of this installation (its fields and their closed values), the file that keeps it in the person's settings folder, and the verb `register-install` that says \"Installation successful\" or what is missing.",
+      "path": "scripts/agentware_lib/features/installrecord.py",
+      "test_file": "tests/unit/features/test_installrecord.py",
+      "test_file_present": true,
+      "verbs": [
+        {
+          "attr": "register_register_install",
+          "order": 250,
+          "verb": "register-install"
+        }
+      ]
+    },
+    {
+      "anchor_symbols": [
         "MCP_PROTOCOL_VERSION",
         "MCP_QUERY_SELECTORS",
         "MCP_RECALL_STRATEGIES",
@@ -8974,6 +9059,7 @@
       ],
       "depended_on_by": [
         "agentware_lib.features.dreamsteps.dreamcapture",
+        "agentware_lib.features.installrecord",
         "agentware_lib.features.pkgreconcile",
         "agentware_lib.features.pkgupdater",
         "agentware_lib.features.updatecmd",

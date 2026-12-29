@@ -327,6 +327,7 @@ NOW (see `planned_layout` in the manifest for the full target map).
 | `agentware_lib.core.typedline` | core | a line that a person types, for the shell it goes into: `suggest`, `quote`, `place`, `program` (`core.say` hands them on) | `tests/unit/core/test_typedline.py` |
 | `agentware_lib.core.personterminal` | core | `is_person_terminal`: is this typed by a person in a terminal, and not by a chat; `asked`, a question to that person | `tests/unit/core/test_personterminal.py` |
 | `agentware_lib.features.aftercommand` | features | the one place where a command that has written a note saves and sends it (`after`, called by `cli.main`), `before`, and `NOT_BY_ITSELF`, the commands that never do, with the reasons | `tests/unit/features/test_aftercommand.py` |
+| `agentware_lib.features.installrecord` | features | the installation record, and the last step that saves and registers it | `tests/unit/features/test_installrecord.py` |
 
 ## Naming disambiguation ("gate"/"lint" fan out — the manifest resolves each to ONE module)
 

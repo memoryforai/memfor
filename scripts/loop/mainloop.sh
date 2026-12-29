@@ -56,13 +56,20 @@ run_main_loop() {
   # Track task burndown across iterations for the per-iteration emission (Task 6).
   prev_remaining=$(open_markers)
   noprogress_streak=0
+  active_task_id="$(current_task_id)"
+  task_iterations=0
+  task_escalated=false
+  ACTIVE_MAIN_MODEL=""
+  if [[ -z "${CLI_MAIN_MODEL:-}" ]]; then
+    ACTIVE_MAIN_MODEL="$(task_model_or_default)"
+  fi
 
   # Stage propagation (Task 7): main-loop spawns are attributed to loop-main.
   export AGENTWARE_STAGE="loop-main"
   export AGENTWARE_ORIGIN="loop-exec"  # Provenance origin (Task 7a): tag origin=loop
 
   local i main_role np_sig_before it_t0 it_wall iter_output
-  local cur_remaining done_delta iter_promise unpromoted
+  local cur_remaining done_delta iter_promise unpromoted cur_task_id _eff_model
   for i in $(seq 1 "$MAX_ITERATIONS"); do
     echo "$i" > "$STATE_DIR/.iteration"
     LOOP_ITERATIONS_USED="$i"   # tracked for the terminal outcome event (Task 7)
@@ -73,6 +80,23 @@ run_main_loop() {
     # a weak/local main executor — Task 3).
     main_role=main
     [[ "$CURRENT_PROMPT" == "$PROMOTE_PROMPT" ]] && main_role=cloud
+    if [[ "$main_role" == main ]]; then
+      cur_task_id="$(current_task_id)"
+      if [[ "$cur_task_id" != "$active_task_id" ]]; then
+        active_task_id="$cur_task_id"
+        task_iterations=0
+        task_escalated=false
+        noprogress_streak=0
+        ACTIVE_MAIN_MODEL=""
+        if [[ -z "${CLI_MAIN_MODEL:-}" ]]; then
+          ACTIVE_MAIN_MODEL="$(task_model_or_default)"
+        fi
+      elif [[ "$task_escalated" != true && -z "${CLI_MAIN_MODEL:-}" ]]; then
+        ACTIVE_MAIN_MODEL="$(task_model_or_default)"
+      fi
+      _eff_model="${ACTIVE_MAIN_MODEL:-$MAIN_MODEL}"
+      [[ -n "${_eff_model:-}" ]] && log "Task ${active_task_id:-?} model: $_eff_model"
+    fi
     # Snapshot the progress signals BEFORE spawning so the no-progress circuit
     # breaker (Task 4) can tell whether this iteration actually moved anything.
     np_sig_before="$(progress_signature)"
@@ -88,11 +112,13 @@ run_main_loop() {
     # SAFETY: blocker-halt — exit cleanly BEFORE re-spawning (scripts/loop/safety.sh).
     check_blocker_halt "$iter_output"
 
-    # SAFETY: no-progress circuit breaker + opt-in cloud fallback. Only the normal
-    # task-execution path is policed; the PROMOTE self-heal (main_role == cloud) has
-    # its own bounded MAX_PROMOTE_RETRIES ladder and is exempt.
+    # SAFETY: per-task iteration escalation + no-progress circuit breaker. Only normal
+    # task execution is policed; PROMOTE self-heal (main_role == cloud) is exempt.
     if [[ "$main_role" == main ]]; then
-      check_no_progress "$i" "$np_sig_before"
+      check_task_escalation
+      if [[ "${_escalated_now:-false}" != true ]]; then
+        check_no_progress "$i" "$np_sig_before"
+      fi
     fi
 
     # Per-task transition events (Task 7): diff plan.md marker states vs the prior
