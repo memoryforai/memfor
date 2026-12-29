@@ -22,6 +22,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 
@@ -37,6 +38,7 @@ _WITH_VALUE = ("-c", "--config", "--enable", "--disable", "--remote", "--env",
                "--ask-for-approval", "--output-schema", "-o", "--output-last-message",
                "--color")
 WINDOWS = os.name == "nt"
+MAC = sys.platform == "darwin"
 _IMAGES = ("-i", "--image")         # takes all words up to the next option
 _FULL_ACCESS = ("--dangerously-bypass-approvals-and-sandbox", "--yolo")
 #: Subcommands that open a chat which they do not name before.
@@ -50,6 +52,10 @@ _TEMPORARY = {":tmpdir": tempfile.gettempdir}
 if os.name != "nt":
     _TEMPORARY[":slash_tmp"] = lambda: "/tmp"
 _GLOB = re.compile(r"[*?\[\]]")     # these signs make a path in a profile a pattern
+#: On a Mac Codex writes each folder that is open for writing into a program for Seatbelt.
+#: Behind this sign its path is read as code there, and no command runs at all. A path that
+#: is open only for reading is handed over beside the program (0.180.0).
+_CODE = '"'
 
 
 def argv(record, project, role, words, settings, persona, environ):
@@ -171,6 +177,8 @@ def _permission(record, project, role, words, own, closed):
     if chosen or weak:
         return (["--add-dir", project] if project else []), words, [], lock
     writes, says = role == "work" and _has_git(project), []
+    if writes and _is_code(project):
+        raise startrecord.Refused("sign in a path", sign=_CODE, path=project)
     if role == "work" and project and not writes and not _said_before(record):
         says = [saystart.told("no git")]
     return _set("default_permissions", "memfor") + _set("permissions.memfor", _profile(
@@ -241,6 +249,10 @@ def _profile(record, project, writes, closed):
                 filesystem=dict({":workspace_roots": whole}, **files))
 
 
+def _is_code(path):
+    return MAC and _CODE in path
+
+
 def _readable(folders):
     return {path: "read" for path in folders if not _GLOB.search(path)}
 
@@ -253,8 +265,9 @@ def _open(closed, project, kept):
     """
     files, roots = {":minimal": "read"}, []
     if project:
-        files.update((name, "write") for name, folder in _TEMPORARY.items() if not any(
-            closedplaces.below(c, os.path.realpath(folder())) for c in closed))
+        files.update((name, "write") for name, folder in _TEMPORARY.items() if not (
+            _is_code(folder()) or any(
+                closedplaces.below(c, os.path.realpath(folder())) for c in closed)))
     for path in closedplaces.all_but(closed):
         if _GLOB.search(path):
             roots.append(path)
@@ -270,7 +283,7 @@ def _is_of_project(path, project, kept):
     """May the chat write here? Only into folders: Codex starts nothing if a file is open
     for writing by its name. Never through a link: behind it may lie the engine."""
     return closedplaces.below(path, project) and os.path.isdir(path) and not (
-        os.path.islink(path) or os.path.basename(path) == ".git"
+        os.path.islink(path) or os.path.basename(path) == ".git" or _is_code(path)
         or any(closedplaces.below(path, folder) for folder in kept))
 
 

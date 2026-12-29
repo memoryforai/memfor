@@ -138,6 +138,9 @@ _REFUSED = {
               (("Install it:", _WORDS, "install"),), ""),
     "project elsewhere": ("{path} belongs to {another}. A chat of {team} cannot work "
                           "there.", (), ""),
+    "sign in a path": (
+        "on a Mac Codex cannot work in a folder with the sign {sign} in its path: {path}\n"
+        "Give the folder another name.", (), ""),
     "no record": ("the record of this start cannot be written: {reason}.", (), ""),
     "not opened": ("{harness} could not be opened: {reason}.", (), ""),
     # --- the repository, the folder, the files

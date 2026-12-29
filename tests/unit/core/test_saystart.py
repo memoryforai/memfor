@@ -39,7 +39,7 @@ PARTS = {
     "lock": "personal, Claude Code", "asked": 'team "ops"', "name": "MEMFOR_TEAM",
     "value": "ops", "harnesses": ["claude", "codex"], "chat": "0a1b", "field": "PROJECT",
     "program": "claude", "engine": "/home/ana/aw", "who": "ana", "computer": "macbook",
-    "since": "09:12", "why": "moving", "option": "--team", "memory": "/home/ana/my notes",
+    "sign": '"', "since": "09:12", "why": "moving", "option": "--team", "memory": "/home/ana/my notes",
 }
 #: Rows whose line is its part.
 PARTS.update((part, [("memfor", "--", "it's %PATH%")]) for part in (
@@ -129,6 +129,9 @@ class RefusedTest(unittest.TestCase):
                   "If it moved:  memfor setup repo personal NEW-FOLDER"]),
                 ("file unreadable, several", {"path": "/r", "reason": "x"},
                  ["/r cannot be read: x. Other repositories go on working."]),
+                ("sign in a path", {"sign": '"', "path": '/quo"te'},
+                 ['on a Mac Codex cannot work in a folder with the sign " in its path: '
+                  '/quo"te', "Give the folder another name."]),
                 ("flat", {"path": "/n"},
                  ["your memory at /n is of the old kind. It goes on working as today.",
                   "memfor cannot open it yet. Moving it comes with a later version."])):
@@ -253,7 +256,7 @@ class RefusedTest(unittest.TestCase):
                      "no harness yet", "memory gone", "old memory gone", "old name wrong",
                      "file unreadable", "settings unreadable", "newer settings",
                      "nothing set up", "nothing set up, no terminal", "not entered",
-                     "flat", "moved", "elsewhere"):
+                     "flat", "moved", "elsewhere", "sign in a path"):
             text = saystart.refused(name, "start", **dict(PARTS, by=None, near=None,
                                                           each=[], path="/m"))
             self.assertNotRegex(text.replace(REPO_ROOT, ""), r"\bteams?\b", name)

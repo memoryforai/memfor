@@ -18,6 +18,7 @@ import re
 import shlex
 import shutil
 import struct
+import sys
 import tempfile
 import tomllib
 import unittest
@@ -28,6 +29,7 @@ from _ci_gate import leave_to_start_yml as load_tests  # noqa: F401
 from tests.e2e.fake_model import HELPER
 
 import agentware_lib.core.saystart as saystart
+import agentware_lib.core.startrecord as startrecord
 import agentware_lib.ops.codexopts as codexopts
 import agentware_lib.ops.harnessopts as harnessopts
 
@@ -328,11 +330,11 @@ class CodexTest(HarnessTestCase):
 
     def test_names_with_signs(self):
         self.others()
-        signs = ["we [ird]", "{a,b}", "b!g", "um\u00e4ut", "do$ar'q"]
+        signs = ["we [ird]", "{a,b}", "b!g", "um\u00e4ut", "do$ar'q", "(a;b)#c^d&e~f+g"]
         if os.name != "nt":     # no name can have these there
-            signs += ["st*r", "ba\\ck", "wh?t", "end ", 'quo"te']
+            signs += ["st*r", "ba\\ck", "wh?t", "end ", "a|b"]
         found = [self.write("%s/teams/%s/a/b/c/d/e/f/note.md" % (self.work, name), CLOSED)
-                 for name in signs]
+                 for name in signs + (['quo"te'] if WALL else [])]
         if WALL:
             self.said_by(*("cat " + quoted(path) for path in found))
             self.nothing_came_out(self.model)
@@ -346,6 +348,29 @@ class CodexTest(HarnessTestCase):
                              project=project)
                 self.assertTrue(os.path.getsize(project + "/b.txt"))
                 self.assertEqual(self.read(self.engine + "/scripts/agentware"), before)
+
+    def test_a_name_that_is_code_on_a_mac(self):
+        """There no command of Codex runs if such a folder is open for writing. Open for
+        reading it harms nobody, so only a project with such a name is refused."""
+        self.others()
+        odd = self.folder("quo%ste" % ('"' if os.name != "nt" else "'"))
+        self.write(odd + "/a.txt", "a quoted line\n")
+        self.git(self.tmp, "init", "-q")
+        for project in (self.shop, self.tmp):       # it lies beside the project, and in it
+            with self.subTest(project=project):
+                said = self.said_by("cat " + quoted(odd + "/a.txt"),
+                                    "echo x > " + quoted(self.shop + "/b.txt"), project=project)
+                self.assertEqual(said[0], "a quoted line")
+                self.assertTrue(os.path.getsize(self.shop + "/b.txt"))
+                os.remove(self.shop + "/b.txt")
+        self.git(odd, "init", "-q")
+        if sys.platform == "darwin":
+            with self.assertRaises(startrecord.Refused) as caught:
+                self.open([], "exec", "hi", project=odd)
+            self.assertEqual(caught.exception.situation, "sign in a path")
+        else:
+            self.said_by("echo x > " + quoted(odd + "/b.txt"), project=odd)
+            self.assertTrue(os.path.getsize(odd + "/b.txt"))
 
     def test_a_helper_is_locked_too(self):
         self.others()

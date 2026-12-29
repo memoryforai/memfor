@@ -293,6 +293,33 @@ class PermissionTest(CodexTestCase):
         self.assertNotIn(odd, profile["workspace_roots"])
         self.assertIsNone(self.access(odd + "/notes"))
 
+    def test_a_name_that_is_code_on_a_mac(self):
+        sign = '"' if os.name != "nt" else "'"      # no name can have the real one there
+        change = mock.patch.multiple(codexopts, MAC=True, _CODE=sign)
+        change.start()
+        self.addCleanup(change.stop)
+        odd = self.folder("quo%ste" % sign, "app")
+        self.assertEqual(self.profile(project=odd)["extends"], ":read-only")    # no git
+        self.folder("quo%ste" % sign, "app", ".git")
+        for more in (False, True):
+            if more:
+                self.more_memories()
+            self.assertEqual(self.refused(project=odd), "sign in a path")
+            self.options("--yolo", project=odd)
+            self.options(project=odd, role="plan")
+        # Beside the project it is open for reading, and in the project no more than that.
+        self.profile()
+        self.assertEqual(self.access(odd), "read")
+        self.folder(".git")
+        self.options(project=self.tmp)
+        self.assertEqual((self.access(odd), self.access(self.shop)), ("read", "write"))
+        with mock.patch.dict(codexopts._TEMPORARY, {":tmpdir": lambda: odd}):
+            self.assertNotIn(":tmpdir", self.profile()["filesystem"])
+        with mock.patch.object(codexopts, "MAC", False):
+            self.assertEqual(self.profile(project=odd)["filesystem"][odd], "write")
+            self.options(project=self.tmp)
+            self.assertEqual(self.access(odd), "write")
+
     def test_every_sign_arrives(self):
         for text in ('a "b" \\ c', "\u00fc\u2028", "a\tb\nc\x7f\x01", "=,{}[]'#"):
             self.assertEqual(tomllib.loads("x = " + codexopts._toml({text: [text]}))["x"],
