@@ -123,6 +123,7 @@ START_MODULES = (
     ("tests.unit.ops.test_gitobjects", SYSTEMS, ""),
     ("tests.unit.ops.test_harnessopts", SYSTEMS, ""),
     ("tests.unit.ops.test_keyscan", SYSTEMS, ""),
+    ("tests.unit.ops.test_memorymake", SYSTEMS, ""),
     ("tests.unit.ops.test_namedplaces", SYSTEMS, ""),
     ("tests.unit.ops.test_savebranch", SYSTEMS, ""),
     ("tests.unit.ops.test_savecopy", SYSTEMS, ""),

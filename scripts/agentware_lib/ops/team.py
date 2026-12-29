@@ -9,7 +9,8 @@ _ensure_kb_gitignore landed in core.kblayout): the canonical-structure scaffolde
 _scaffold_team_dir, its `team list|create|register` handler cmd_team, and the `team`
 parser registrar register_team.
 
-Does NOT own: the org-invariant lint (lint_org / cmd_org_lint, still RESIDENT in
+Does NOT own: what makes a new team ready for its first chat, `.initialized`, its id and
+its templates (ops.memorymake, which `team create` calls); the org-invariant lint (lint_org / cmd_org_lint, still RESIDENT in
 scripts/agentware -- a later seam); the fleet telemetry/reporter + org/template lint +
 the fleet org-root resolver _fleet_org_root (ops.fleet); and fleet provenance emit
 (emit_onboarding_metric -> ops.metrics).
@@ -262,7 +263,9 @@ def _team_join(args, sub, org_root, handle, as_json):
         return 1
     with _registry_lock(org_root):   # the folder too: a refusal leaves none behind
         if sub == "create" and not exists:
-            _scaffold_team_dir(org_root, team)
+            # Function-local: memorymake makes the folder with the parts of this module.
+            import agentware_lib.ops.memorymake as memorymake
+            memorymake.team_folder(org_root, team, handle)
         ok, note = _registry_add_member(org_root, handle, team)
     if not ok:
         sys.stderr.write("agentware team %s: %s\n" % (sub, note))

@@ -130,6 +130,13 @@ START_ROWS = (
      LOCAL, 22, "tests.unit.features.test_skillowner",
      "take every entry for the own one: the sync of one team removes the approved "
      "skills of the other"),
+    ("kb:a-new-memory-is-ready-or-not-there", "kb_integrity",
+     "One function makes a memory (`ops.memorymake`): repository, member list, folder, "
+     "id, templates and today's form, in one commit; whoever calls again goes on where a "
+     "kill has cut, and nobody else's folder is touched",
+     LOCAL, 22, "tests.unit.ops.test_memorymake",
+     "leave out `.initialized`: the first chat of a new memory hears FIRST_RUN and is "
+     "sent into the onboarding"),
 )
 
 START_PROBES = {
@@ -240,5 +247,11 @@ START_PROBES = {
         "path": "scripts/agentware_lib/features/skillowner.py",
         "find": "            mine = entry[FIELD] == lock.team",
         "replace": "            mine = True"
+    },
+    "kb:a-new-memory-is-ready-or-not-there": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/memorymake.py",
+        "find": "    initialized(folder, me)\n    with",
+        "replace": "    with"
     }
 }

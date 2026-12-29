@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 614,
+    "rows": 615,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 130,
@@ -42,7 +42,7 @@
       "dream_maintenance": 7,
       "env_config": 82,
       "evaluation_quality": 4,
-      "kb_integrity": 52,
+      "kb_integrity": 53,
       "loop_orchestration": 7,
       "modularity": 21,
       "org_team": 7,
@@ -51,13 +51,13 @@
       "test_corpus": 256
     },
     "by_status": {
-      "required": 605,
+      "required": 606,
       "excluded": 5,
       "superseded": 4
     },
     "by_verification": {
       "generated": 482,
-      "curated": 127,
+      "curated": 128,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -3573,6 +3573,27 @@
           "path": "scripts/agentware_lib/knowledge/index/indexwrite.py",
           "find": "        entry[\"team\"] = team\n",
           "replace": "        pass\n"
+        }
+      }
+    },
+    {
+      "id": "kb:a-new-memory-is-ready-or-not-there",
+      "dimension": "kb_integrity",
+      "capability": "One function makes a memory (`ops.memorymake`): repository, member list, folder, id, templates and today's form, in one commit; whoever calls again goes on where a kill has cut, and nobody else's folder is touched",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_memorymake",
+        "mutation": "leave out `.initialized`: the first chat of a new memory hears FIRST_RUN and is sent into the onboarding",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/memorymake.py",
+          "find": "    initialized(folder, me)\n    with",
+          "replace": "    with"
         }
       }
     },
