@@ -7,6 +7,8 @@ positional arguments:
     init                scaffold the external knowledge dir + seed index +
                         write config
     config              show the resolved knowledge dir
+    register-install    last step of an installation: check it, save its
+                        record on this computer and register it
     profile             resolve the path to a per-user profile overlay
     attach              validate (and optionally --migrate) a candidate repo
                         for adoption as the shared KB (team-mode onboarding)
