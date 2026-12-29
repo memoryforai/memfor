@@ -105,7 +105,7 @@ _247 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.gitio` | `tests/unit/core/test_gitio.py` | 28 |
 | `agentware_lib.core.kblayout` | `tests/unit/core/test_kblayout.py` | 19 |
 | `agentware_lib.core.livingprocs` | `tests/unit/core/test_livingprocs.py` | 2 |
-| `agentware_lib.core.mayuse` | `tests/unit/core/test_mayuse.py` | 7 |
+| `agentware_lib.core.mayuse` | `tests/unit/core/test_mayuse.py` | 8 |
 | `agentware_lib.core.notenames` | `tests/unit/core/test_notenames.py` | 6 |
 | `agentware_lib.core.orgidentity` | `tests/unit/core/test_orgidentity.py` | 2 |
 | `agentware_lib.core.orgkeys` | `tests/unit/core/test_orgkeys.py` | 19 |
@@ -117,8 +117,8 @@ _247 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.projectcontext` | `tests/unit/core/test_projectcontext.py` | 7 |
 | `agentware_lib.core.routing` | `tests/unit/core/test_routing.py` | 25 |
 | `agentware_lib.core.say` | `tests/unit/core/test_say.py` | 12 |
-| `agentware_lib.core.saystart` | `tests/unit/core/test_saystart.py` | 10 |
-| `agentware_lib.core.startrecord` | `tests/unit/core/test_startrecord.py` | 11 |
+| `agentware_lib.core.saystart` | `tests/unit/core/test_saystart.py` | 11 |
+| `agentware_lib.core.startrecord` | `tests/unit/core/test_startrecord.py` | 12 |
 | `agentware_lib.core.teamid` | `tests/unit/core/test_teamid.py` | 7 |
 | `agentware_lib.core.wholefile` | `tests/unit/core/test_wholefile.py` | 26 |
 

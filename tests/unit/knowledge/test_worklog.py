@@ -46,6 +46,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = TESTS_DIR
 REPO = os.path.dirname(HERE)
@@ -381,6 +382,15 @@ class WorklogScanMarkersTest(WorklogKdirTestCase):
         data = {"entries": entries or []}
         path = self.write("work/260701-f/worklog.md", body)
         return worklog.scan_worklog_markers(path, self.kdir, data)
+
+    def test_the_command_asks_whose_file_it_is(self):
+        """It prints what the file says, and may run outside of the sandbox of a harness."""
+        path = self.write("other/worklog.md", "> LEARNED: x\n")
+        asked = mock.Mock(side_effect=PermissionError)
+        with mock.patch.object(worklog.mayuse, "may_use", asked):
+            with self.assertRaises(PermissionError):
+                worklog.cmd_worklog_scan(mock.Mock(path=path))
+        asked.assert_called_once_with(None, False, source=path)
 
     def test_wlstems_an_absent_file_scans_empty(self):
         res = worklog.scan_worklog_markers(

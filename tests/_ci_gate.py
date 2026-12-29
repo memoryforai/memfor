@@ -93,6 +93,7 @@ START_MODULES = (
     ("tests.integration.test_start_harness", SYSTEMS, ""),
     ("tests.integration.test_start_real", SYSTEMS, ""),
     ("tests.integration.test_start_status", SYSTEMS, ""),
+    ("tests.integration.test_start_ways", SYSTEMS, ""),
     ("tests.integration.test_wall_trial", ("windows",),
      "Only Windows has permissions that can lock a session out of a folder "
      "without an administrator."),
@@ -144,6 +145,7 @@ NEEDS_REAL_PROGRAMS = (
     "tests.integration.test_harness_present",
     "tests.integration.test_start_gate",
     "tests.integration.test_start_status",
+    "tests.integration.test_start_ways",
     "tests.integration.test_start_harness",
     "tests.integration.test_start_real",
     "tests.integration.test_wall_trial",

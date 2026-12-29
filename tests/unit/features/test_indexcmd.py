@@ -50,6 +50,31 @@ except ImportError:  # pragma: no cover - direct-run fallback
         IC, IndexCmdCase, _Args, _captured, _Tty, _write, config)
 
 
+class AddTests(unittest.TestCase):
+    def setUp(self):
+        self.kdir = tempfile.mkdtemp(prefix="agentware-test-indexadd-")
+        self.addCleanup(shutil.rmtree, self.kdir, True)
+        _write(os.path.join(self.kdir, "learnings", "a.md"), "text\n")
+        self.assertEqual(run_cli(["index", "rebuild"], self.kdir)[0], 0)
+
+    def test_a_file_outside_of_the_memory_is_not_changed(self):
+        """`index add` puts the row into the file, and may run outside of the sandbox of a
+        harness: a program or a note of somebody else must not be reached."""
+        outside = self.kdir + "-outside.md"
+        _write(outside, "text\n")
+        self.addCleanup(os.remove, outside)
+        os.symlink(outside, os.path.join(self.kdir, "learnings", "link.md"))
+        for path in (outside, "../" + os.path.basename(outside), "learnings/link.md", "."):
+            with self.subTest(path):
+                code, _, err = run_cli([
+                    "index", "add", "--id", "x", "--title", "t", "--category", "learnings",
+                    "--tags", "a", "--summary", "s", "--path", path], self.kdir)
+                self.assertEqual(code, 1)
+                self.assertIn("lies outside of the knowledge dir", err)
+        with open(outside, encoding="utf-8") as f:
+            self.assertEqual(f.read(), "text\n")
+
+
 # --- the dry-run renderer ----------------------------------------------------
 
 class SyncDryReportTests(IndexCmdCase):

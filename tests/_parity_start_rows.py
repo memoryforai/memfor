@@ -96,6 +96,13 @@ START_ROWS = (
      LOCAL, 22, "tests.unit.ops.test_namedplaces",
      "look only at the full path: a relative path and a link lead into the other "
      "memory"),
+    ("kb:index-add-stays-in-its-memory", "kb_integrity",
+     "`index add` changes only files of its own memory; `worklog scan` prints none of "
+     "another one, and no plan name leads out: a harness lets these words run outside of "
+     "its sandbox",
+     LOCAL, 22, "tests.unit.features.test_indexcmd",
+     "take any path: a chat behind the wall writes a row into a note of another team, or "
+     "into a program that runs outside of the wall"),
     ("kb:the-status-says-wall-or-guard", "kb_integrity",
      "`memfor status` (`ops.statuscmd`): the team, the memory, what is not in git or not "
      "sent and why, and what closes the other memories to this chat; it says \"wall\" "
@@ -203,6 +210,12 @@ START_PROBES = {
         "path": "scripts/agentware_lib/ops/namedplaces.py",
         "find": "        if any(_below(real, place) for place in lock.closed):",
         "replace": "        if False:"
+    },
+    "kb:index-add-stays-in-its-memory": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/knowledge/index/indexwrite.py",
+        "find": "    if not real.startswith(os.path.join(root, \"\")):",
+        "replace": "    if False:"
     },
     "kb:the-status-says-wall-or-guard": {
         "kind": "replace",

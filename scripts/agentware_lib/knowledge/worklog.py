@@ -20,7 +20,7 @@ agentware_lib.knowledge.curation._slugify); the proposal-staging slug enumerator
 WRITE path learn/decide (see agentware_lib.knowledge.curation /
 agentware_lib.features.curationcmd); knowledge-dir resolution (see
 agentware_lib.core.config.require_knowledge_dir).
-Layer deps: knowledge -> core (agentware_lib.core.config) + knowledge siblings
+Layer deps: knowledge -> core (agentware_lib.core.config, core.mayuse) + knowledge siblings
 (agentware_lib.knowledge.index / curation / proposals) + stdlib (json/os/re/sys).
 Never imports ops/retrieval/features or the entrypoint (no upward/forward edges);
 none of index/curation/proposals imports this module, so there is no cycle.
@@ -33,6 +33,7 @@ import re
 import sys
 
 import agentware_lib.core.config as config
+import agentware_lib.core.mayuse as mayuse
 import agentware_lib.knowledge.curation as curation
 import agentware_lib.knowledge.index as index
 from agentware_lib.knowledge.proposals import existing_proposal_slugs
@@ -354,6 +355,8 @@ def scan_assessment_ids(path, data):
 
 
 def cmd_worklog_scan(args):
+    # It prints what the file says, and it may run outside of the sandbox of a harness.
+    mayuse.may_use(None, False, source=args.path)
     if not os.path.isfile(args.path):
         sys.stderr.write("agentware: worklog not found: %s\n" % args.path)
         return 1

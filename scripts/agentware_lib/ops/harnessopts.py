@@ -41,10 +41,13 @@ PERSONAS = {"work": "agentware-execution", "plan": "agentware-planner"}
 
 #: What an agent types to save or to look up. They run outside the sandbox of a harness:
 #: the rule file of Codex and `excludedCommands` of Claude Code are made from this list.
+#: Whoever adds a word looks first at which paths it takes: it reads and writes there for
+#: a chat that may not (`prefer mine` reads the chats of all teams).
 #: Bare names only. `scripts/agentware` would let a project run its own program of that
 #: name without a question.
 SAVING_WORDS = tuple("agentware " + words for words in (
-    "learn", "decide", "relate", "prefer", "index add", "index remove", "worklog",
+    "learn", "decide", "relate", "prefer capture", "prefer list", "prefer digest",
+    "prefer forget", "index add", "index remove", "worklog scan",
     "plan new", "plan add-task", "plan set-status", "plan set-state", "recall",
     "query")) + ("memfor status",)
 

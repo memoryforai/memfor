@@ -24,7 +24,7 @@ _planlint alias). The plan-tainted derive_* reporting family (derive_plan_author
 + _plan_marker_status_counts stay RESIDENT until they move into agentware_lib.ops.derive.
 
 Layer deps: ops.planauthor.planedit -> core (config resolvers, dates._today, filelock,
-routing.resolve_user_handle, wholefile) + a same-layer ops edge to ops.planlint -- all DOWNWARD or
+routing.resolve_user_handle, saystart, startrecord, wholefile) + a same-layer ops edge to ops.planlint -- all DOWNWARD or
 same-layer. Cross-module FUNCTIONS are reached by ATTRIBUTE through module aliases
 (config / dates / routing / _planlint) so the bytecode global-resolve gate never cascades
 into them; the one planlint CONSTANT read bare (_PLAN_TASK_LINE_RE) is imported BY NAME (a
@@ -56,6 +56,8 @@ import agentware_lib.core.config as config
 import agentware_lib.core.dates as dates
 import agentware_lib.core.filelock as filelock
 import agentware_lib.core.routing as routing
+import agentware_lib.core.saystart as saystart
+import agentware_lib.core.startrecord as startrecord
 import agentware_lib.core.wholefile as wholefile
 import agentware_lib.knowledge.index as index
 import agentware_lib.ops.planlint as _planlint
@@ -93,6 +95,13 @@ def _plan_promise(feature):
 
 
 def _plan_path(kdir, feature):
+    """The plan of `feature`. Refused if the name leads out of the folder of the plans:
+    these words may run outside of the sandbox of a harness."""
+    name = os.path.normpath(feature)
+    if os.path.isabs(name) or os.path.splitdrive(name)[0] or name.split(os.sep)[0] == os.pardir:
+        refused = startrecord.Refused("plan outside", word=feature)
+        refused.doing = saystart.SAVE
+        raise refused
     return os.path.join(kdir, "work", feature, "plan.md")
 
 

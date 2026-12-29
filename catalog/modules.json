@@ -2795,6 +2795,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/integration/test_start_ways.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/integration/test_strangler_routing.py"
     },
     {
@@ -5769,6 +5774,7 @@
         "agentware_lib.core.config.whichteam",
         "agentware_lib.core.startrecord",
         "agentware_lib.features.skillowner",
+        "agentware_lib.knowledge.worklog",
         "agentware_lib.ops.gate",
         "agentware_lib.ops.harnessopts",
         "agentware_lib.ops.startcmd",
@@ -6290,6 +6296,7 @@
         "agentware_lib.ops.codexopts",
         "agentware_lib.ops.gate",
         "agentware_lib.ops.harnessopts",
+        "agentware_lib.ops.planauthor.planedit",
         "agentware_lib.ops.startcmd",
         "agentware_lib.ops.statuscmd"
       ],
@@ -6355,6 +6362,7 @@
         "agentware_lib.ops.gate",
         "agentware_lib.ops.harnessopts",
         "agentware_lib.ops.namedplaces",
+        "agentware_lib.ops.planauthor.planedit",
         "agentware_lib.ops.startcmd",
         "agentware_lib.ops.statuscmd"
       ],
@@ -9373,6 +9381,7 @@
       ],
       "dependency_direction": "knowledge -> core",
       "depends_on": [
+        "agentware_lib.core.mayuse",
         "agentware_lib.knowledge.proposals"
       ],
       "layer": "knowledge",
@@ -10976,6 +10985,8 @@
         "agentware_lib.core.dates",
         "agentware_lib.core.filelock",
         "agentware_lib.core.routing",
+        "agentware_lib.core.saystart",
+        "agentware_lib.core.startrecord",
         "agentware_lib.core.wholefile",
         "agentware_lib.ops.planauthor.plannew",
         "agentware_lib.ops.planauthor.planstate",

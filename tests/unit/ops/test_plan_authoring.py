@@ -32,6 +32,7 @@ Runner:  python3 -m unittest tests.unit.ops.test_plan_authoring -v
 import os
 import re
 import shutil
+import sys
 import tempfile
 import unittest
 
@@ -39,6 +40,13 @@ try:
     from tests._fixtures import run_cli as _raw_run_cli, build_synthetic_kb
 except ImportError:  # when run via `discover -s tests`, tests/ is on sys.path
     from _fixtures import run_cli as _raw_run_cli, build_synthetic_kb
+
+from tests._paths import REPO_ROOT  # noqa: E402
+
+if os.path.join(REPO_ROOT, "scripts") not in sys.path:
+    sys.path.insert(0, os.path.join(REPO_ROOT, "scripts"))
+
+import agentware_lib.ops.planauthor.planedit as planedit  # noqa: E402
 
 
 # Canonical any-status well-formed task marker (mirrors _PLAN_TASK_LINE_RE in
@@ -104,6 +112,20 @@ class PlanAuthoringTestCase(unittest.TestCase):
             with open(path, "w", encoding="utf-8") as f:
                 f.write(text)
         return result
+
+    def test_a_name_that_leads_out_of_the_memory(self):
+        """These words may run outside of the sandbox of a harness."""
+        outside = os.path.join(os.path.dirname(self.kdir), "aw-evil-%d" % os.getpid())
+        for name in ("../../" + os.path.basename(outside), outside, "x/../../y", ".."):
+            for words in (["new", name, "--title", "t"], ["add-task", name, "more"],
+                          ["set-status", name, "1", "done"], ["set-state", name, "ready"]):
+                with self.subTest(words):
+                    code, _, err = self.run_plan(["plan"] + words)
+                    self.assertEqual(code, 125)
+                    self.assertIn("leads out of the folder of the plans", err)
+        self.assertFalse(os.path.exists(outside))
+        self.assertEqual(planedit._plan_path("k", "a/../b"),
+                         os.path.join("k", "work", "a/../b", "plan.md"))
 
     # --- (a) plan new: skeleton + promise + mandatory seed pair -------------
     def test_new_writes_skeleton_with_sections_and_promise(self):

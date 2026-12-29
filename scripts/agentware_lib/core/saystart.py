@@ -129,6 +129,8 @@ _REFUSED = {
                          ""),
     "not yet": ("{word} comes with a later version.", (), ""),
     "no role": ('there is no role "{word}".', (("You can say:", _TYPED, "each"),), ""),
+    "plan outside": ('"{word}" is no name of a plan: it leads out of the folder of the '
+                     "plans.", (), ""),
     "no folder": ("there is no folder {path}.",
                   (("With a first message:", _WORDS, "message"),), ""),
     # --- what a start needs
