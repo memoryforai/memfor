@@ -31,6 +31,7 @@ The bodies are a PURE MOVE from the monolith — byte-identical, comments and al
 import json
 import os
 import re
+import unicodedata
 
 import agentware_lib.core.config as config
 from agentware_lib.core.config import require_knowledge_dir, resolve_knowledge_dir
@@ -56,7 +57,9 @@ from agentware_lib.ops.preferqueue import (
     _prefer_archive_tail_records,
     _prefer_queue_records,
 )
-from agentware_lib.ops.planauthor.plankernelpath import _KERNEL_PATH_TOKENS, _pref_hits_kernel
+from agentware_lib.ops.planauthor.plankernelpath import (
+    _KERNEL_CONFUSABLE_TT, _KERNEL_PATH_TOKENS, _pref_hits_kernel,
+    _strip_kernel_invisibles)
 import agentware_lib.features.migratecmd as _kbmigrate
 import argparse
 import contextlib
@@ -300,6 +303,32 @@ def _capture_resolve_text(args, kdir):
     return (rec.get("text") or "").strip(), None
 
 
+# The engine's code outside `scripts/agentware`, which `_pref_hits_kernel` does not know:
+# it compares whole path segments, and most of the code lives in `scripts/agentware_lib`.
+# Asked only when a rule is SAVED. `_KERNEL_PATH_TOKENS` is also read at session start and
+# for the write sets of plans; there these names would take away rules that people saved
+# for their own `scripts/loop/`, and let two plans over the engine run at the same time.
+# A bare `common.sh` or `review.sh` stays allowed, other projects have those too.
+_ENGINE_CODE_RE = re.compile(
+    r"(?<![\w-])agentware_(?:(?:lib|dashboard)(?!\w)|embedder_(?:fastembed|ollama))"
+    r"|aw-knowledge-dir|codex_items\.py"
+    r"|(?<![\w-])scripts/agentware(?:[_*?{\[]|(?![\w.-]))"
+    r"|(?<![\w-])scripts/(?:\{(?:[^\s/}]*,)?|[\"'`])?loop(?![\w-]|\.\w)")
+
+
+def _names_engine_code(text):
+    """True iff `text` names a path of this package, also in a link, with braces, a line
+    anchor, `/./`, look-alike signs, or as a Python module. Not every spelling: a path
+    with Markdown signs or a wildcard inside a name is not recognised."""
+    if _pref_hits_kernel(text):
+        return True
+    if not isinstance(text, str):  # a damaged entry of the queue
+        return False
+    plain = unicodedata.normalize("NFKC", _strip_kernel_invisibles(text))
+    plain = plain.translate(_KERNEL_CONFUSABLE_TT).replace("\\", "/").casefold()
+    return bool(_ENGINE_CODE_RE.search(re.sub(r"/(?:\.?/)+", "/", plain)))
+
+
 def _capture_refusals(text):
     """The three gates every capture passes. Returns an exit code, or None to
     proceed.
@@ -311,10 +340,10 @@ def _capture_refusals(text):
     a preference is exit 0 with zero writes, because failing on it would make
     every casual sentence an error.
     """
-    if _pref_hits_kernel(text):
+    if _names_engine_code(text):
         sys.stderr.write(
             "agentware: refusing to capture — this names a kernel/package path "
-            "(%s). Package changes go through the human-authored self-extension "
+            "(%s, or other code in scripts/). Package changes go through the human-authored self-extension "
             "plan path, never a captured preference.\n"
             % ", ".join(_KERNEL_PATH_TOKENS))
         return 1
@@ -507,6 +536,8 @@ _EXPORTS = [
     "_workorder_queue_hits",
     "_prefer_workorder_candidate",
     "_capture_resolve_text",
+    "_ENGINE_CODE_RE",
+    "_names_engine_code",
     "_capture_refusals",
     "_capture_scope",
     "_capture_entry_id",

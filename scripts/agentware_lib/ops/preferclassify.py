@@ -35,10 +35,10 @@ from agentware_lib.core.dates import _now_iso
 from agentware_lib.core.projectcontext import _canonical_project_key
 from agentware_lib.knowledge.curation import _slugify
 from agentware_lib.ops.planauthor.planedit import _atomic_write
-from agentware_lib.ops.planauthor.plankernelpath import _pref_hits_kernel
 from agentware_lib.ops.planauthor.plannew import cmd_plan_new
 from agentware_lib.ops.preferadmit import _pref_is_capturable
-from agentware_lib.ops.prefercapture import _prefer_capture, _prefer_workorder_candidate
+from agentware_lib.ops.prefercapture import (
+    _names_engine_code, _prefer_capture, _prefer_workorder_candidate)
 from agentware_lib.ops.prefergate import _pref_loosens_gate
 from agentware_lib.ops.preferqueue import (
     PREFER_QUEUE_ARCHIVE_REL,
@@ -61,7 +61,7 @@ from agentware_lib.core.capture import _dream_capture
 # prefer-queue. Deterministic governance-tier classification (NO LLM, NO network,
 # NO clock in the decision) routes each queued candidate:
 #   * tier 3 — a kernel-path OR gate-loosening candidate (reusing the Task-2
-#     `_pref_hits_kernel` combined scan, incl. BARE basenames, + `_pref_loosens_
+#     `_names_engine_code` question, incl. BARE basenames, + `_pref_loosens_
 #     gate`) is REJECTED, prose-report only, NEVER emitted;
 #   * tier 2 — a genuine behavioral preference EMITS a suggested workorder via the
 #     EXISTING `plan new --auto` emitter (never a parallel emitter), the candidate
@@ -80,11 +80,11 @@ PREFER_CLASSIFY_REPORT_REL = "logs/steering/prefer-classify-latest.md"
 def _prefer_classify_tier(text):
     """Deterministic governance tier for a queue candidate: 3 (reject), 2
     (suggested workorder), or 1 (journal-only). tier-3 mirrors the Task-2 verb
-    refusals — the combined `_pref_hits_kernel` (path-shaped AND bare-basename)
-    scan plus `_pref_loosens_gate` — so a bare kernel/gate candidate can NEVER be
+    refusals — `_names_engine_code` (what `prefer capture` asks, path-shaped AND
+    bare-basename) plus `_pref_loosens_gate` — so a bare kernel/gate candidate can NEVER be
     emitted tier-2; tier-2 requires passing the same capture noise bar the verb
     uses; everything else is inert (tier 1)."""
-    if _pref_hits_kernel(text) or _pref_loosens_gate(text):
+    if _names_engine_code(text) or _pref_loosens_gate(text):
         return 3
     if _pref_is_capturable(text):
         return 2

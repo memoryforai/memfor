@@ -194,7 +194,7 @@ _211 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.ops.orglint` | `tests/unit/ops/test_orglint.py` | 0 |
 | `agentware_lib.ops.orgmigrate` | `tests/unit/ops/test_orgmigrate.py` | 1 |
 | `agentware_lib.ops.planauthor.planedit` | `tests/unit/ops/test_planedit.py` | 16 |
-| `agentware_lib.ops.planauthor.plankernelpath` | `tests/unit/ops/test_plankernelpath.py` | 8 |
+| `agentware_lib.ops.planauthor.plankernelpath` | `tests/unit/ops/test_plankernelpath.py` | 7 |
 | `agentware_lib.ops.planauthor.plannew` | `tests/unit/ops/test_plannew.py` | 6 |
 | `agentware_lib.ops.planauthor.plansanitize` | `tests/unit/ops/test_plansanitize.py` | 2 |
 | `agentware_lib.ops.planauthor.planstate` | `tests/unit/ops/test_planstate.py` | 10 |

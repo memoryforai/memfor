@@ -151,7 +151,7 @@ fi
 if ! run_selfheal_review; then
   LOOP_OUTCOME="adversarial_review_blocked"
   echo "Error: [review] the self-healing adversarial-review gate BLOCKED this run."
-  echo "A confirmed high/medium finding survived every remediation round (AGENTWARE_REVIEW_MAX_ROUNDS)."
+  echo "Either a confirmed high/medium finding was not fixed, or the review could not run or not see the change. The [review] lines above say which."
   echo "The run is NOT complete: the done-stamp and the KB commit are SKIPPED (R-EXEC-06 escalation)."
   echo "Review the report(s) under $STATE_DIR/ and the worklog call-out, then fix and re-run."
   notify "adversarial-review gate BLOCKED — escalated"

@@ -241,8 +241,8 @@ def _review_render_report(rounds, cfg=None, feature=None, outcome=None):
     rounds = rounds or []
     lines = _review_report_header_lines(rounds, cfg, feature, outcome)
     if not rounds:
-        lines.append("_No audit rounds ran (no self-extension diff, or the gate "
-                     "was skipped)._")
+        lines.append("_No audit rounds ran (no self-extension diff, the gate was "
+                     "skipped, or it stopped before the first round)._")
         return "\n".join(lines).rstrip("\n") + "\n"
     for r in rounds:
         audit = r.get("audit") or {}

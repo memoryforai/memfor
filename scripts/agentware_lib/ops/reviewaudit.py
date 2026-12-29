@@ -296,10 +296,24 @@ def _review_resolve_diff(diff_range, cwd=None):
     non-gating caller (cmd_remediate) may coerce None to '' and degrade."""
     if not diff_range:
         return ""
-    cp = _git(cwd or REPO_ROOT, "diff", diff_range)
-    if cp.returncode != 0:
-        return None
-    return cp.stdout or ""
+    where = cwd or REPO_ROOT
+
+    def commit(name):
+        cp = _git(where, "rev-parse", "--verify", "--quiet", name + "^{commit}")
+        return cp.stdout.strip() if cp.returncode == 0 else ""
+
+    # An older base does not show a line that an uncommitted edit brings back: there it
+    # always was. So the edits since the newest commit are shown as well.
+    base, text = commit(diff_range), ""
+    for start in [diff_range] + (["HEAD"] if base and base != commit("HEAD") else []):
+        # Without the first two options a diff program from the person's git settings
+        # could change the text, or leave nothing of it. Without the third a moved file
+        # shows none of its lines.
+        cp = _git(where, "diff", "--no-ext-diff", "--no-textconv", "--no-renames", start)
+        if cp.returncode != 0:
+            return None
+        text += cp.stdout or ""
+    return text
 
 
 def _review_print_text(result):

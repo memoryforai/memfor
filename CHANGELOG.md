@@ -186,6 +186,20 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
   found". The time limit for a reviewer now also holds on Windows when the reviewer never
   reads a text sent that way; before, the review step waited for as long as it lived.
   macOS and Linux are unchanged.
+- **Three safety checks no longer say "fine" without looking.**
+  - *Review step of the loop.* `AGENTWARE_REVIEW_DIFF_FILES_OVERRIDE` can only add names
+    now, so it can no longer hide a changed package file from the review. A run stops, and
+    names the file, when `AGENTWARE_REVIEW_DIFF_RANGE` does not show the reviewers the
+    present content of an uncommitted package change. It also stops when the review
+    crashes, and a change to `CLAUDE.md` is reviewed like every other package file.
+  - *Release check.* `gate release` shows `[NOT CHECKED]` in place of `[PASS]` for a check
+    that compared nothing or only the present commit with itself, and lists those names
+    under the headline and as `not_checked`
+    in the JSON output. The exit code and `passed` are as before.
+  - *Saved rules.* `prefer capture` now also refuses a rule that names
+    `scripts/agentware_lib/`, `scripts/loop/`, `scripts/agentware_dashboard/` or another
+    file of the engine in `scripts/` that was missing from its list. Rules that are
+    already saved stay as they are.
 
 ### Changed
 

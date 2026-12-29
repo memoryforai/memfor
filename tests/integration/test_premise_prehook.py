@@ -34,8 +34,10 @@ import tempfile
 import unittest
 
 try:
+    from tests._clean_checkout import clean_checkout_env
     from tests._fixtures import REPO_ROOT, build_synthetic_kb, run_cli
 except ImportError:  # discover -s tests puts tests/ on sys.path
+    from _clean_checkout import clean_checkout_env
     from _fixtures import REPO_ROOT, build_synthetic_kb, run_cli
 
 AGENTWARE_SH = os.path.join(REPO_ROOT, "agentware.sh")
@@ -116,6 +118,7 @@ class PremisePreHookLoopTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="agentware-premise-prehook-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.clean_checkout = clean_checkout_env(self.tmp)
         self.tmp_home = os.path.join(self.tmp, "home")
         os.makedirs(os.path.join(self.tmp_home, ".agentware"))
         self.bin_dir = os.path.join(self.tmp, "bin")
@@ -155,7 +158,8 @@ class PremisePreHookLoopTest(unittest.TestCase):
             "AGENTWARE_KB_PUSH": "0",
             "AGENTWARE_NO_STREAM": "1",
             "AGENTWARE_DISABLE_RELEASE_GATE": "1",
-            "AGENTWARE_REVIEW_DIFF_FILES_OVERRIDE": "work/x/plan.md docs/readme.md",
+            # git answers for a clean stand-in checkout -> the review gate skips cleanly.
+            **self.clean_checkout,
             "AGENTWARE_DISABLE_TARGET_GATE": "1",
             "FAKE_PLAN": self.plan,
             "FAKE_WORKLOG": self.worklog,
