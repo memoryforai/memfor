@@ -1,8 +1,9 @@
 """A program that is killed in the middle, for the tests of what goes on where it was cut.
 
 `cuts(work, before)` calls `work` again and again, each time cut one step later, and yields
-after each cut; `before` puts all back to the beginning, and nobody cuts that. A step is one change of the disk or one call of git. The cut comes once before
-the step and once behind it: a kill can lie on both sides.
+after each cut; `before` puts all back to the beginning, and nobody cuts that. A step is
+one change of the disk or one call of git. The cut comes once before the step and once
+behind it: a kill can lie on both sides.
 """
 
 from tests.unit.ops._gitenv_support import gitenv

@@ -159,18 +159,22 @@ def _is_empty(folder):
         os.path.join(folder, ".git", "HEAD")))
 
 
-def repository(folder, name, me):
-    """Make a repository with the one team `name`, whose one member is `me`, or finish
-    it -> the folder of the team. It stays marked until entered().
-
-    NotMade without any change if somebody else's files lie there.
-    """
+def may_make(folder):
+    """NotMade if no memory can be made there: no git, or somebody else's files."""
     if gitenv.find_git() is None:
         raise NotMade("no git")
     if inside_git(folder):
         raise NotMade("inside git", path=folder)
     if not (being_made(folder) or _is_empty(folder)):
         raise NotMade("not empty", path=folder)
+
+
+def repository(folder, name, me):
+    """Make a repository with the one team `name`, whose one member is `me`, or finish
+    it -> the folder of the team. It stays marked until entered(). NotMade without any
+    change where may_make() says no.
+    """
+    may_make(folder)
     os.makedirs(os.path.dirname(os.path.join(folder, _MARK)), exist_ok=True)
     wholefile.write_whole(os.path.join(folder, _MARK), "%s\n" % me)
     _git_folder(folder)
@@ -227,6 +231,7 @@ _EXPORTS = [
     "inside_git",
     "being_made",
     "entered",
+    "may_make",
     "repository",
 ]
 

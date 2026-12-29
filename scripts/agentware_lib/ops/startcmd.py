@@ -72,6 +72,7 @@ _GONE = frozenset((
 HELP = """usage: memfor [FOLDER] [--team TEAM] [--harness claude|codex] [--repo REPO]
               [--role work|plan] [-- WORDS]
        memfor status [--json]
+       {setup}
 
 Opens a chat that remembers, in this folder or in FOLDER.
 
@@ -82,9 +83,10 @@ Opens a chat that remembers, in this folder or in FOLDER.
   --role       work (without a word) or plan
   WORDS        go to the harness as they are, for example a first message
   status       says where your notes go, and what is not in git or not sent yet
+  setup        sets memfor up on this computer; it can be typed again at any time
 
 MEMFOR_TEAM, MEMFOR_REPO and MEMFOR_HARNESS mean the same as the options.
-"""
+""".replace("{setup}", " ".join(("memfor", "setup", "[--help]")))
 
 
 def main(argv=None, commands=None):

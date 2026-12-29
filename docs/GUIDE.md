@@ -25,6 +25,35 @@ that you own completely, and how everything is tracked deterministically.
 
 ---
 
+## From the clone to the second chat
+
+For a computer on which nothing is set up yet. You need git, Python 3 and Claude Code or
+Codex, signed in.
+
+1. Clone this repository to a folder that stays, for example `~/tools/memfor`.
+2. Type `~/tools/memfor/scripts/memfor setup`. It asks one question: where your memory goes
+   (`~/memfor/personal`), what you are called in it, and which program opens. Answer `y`.
+   You already have a memory on a server? Answer `n`; it prints the two lines for that.
+3. Go to the folder of a project and type `~/tools/memfor/scripts/memfor`. A chat opens.
+   Work in it. When something is worth keeping, say so: "remember that …". Close the chat.
+4. Type the same line again, in this project or another one. The new chat knows what the
+   first one has kept.
+5. Your memory lies only on this computer so far. A second copy, on a private git server or
+   on a folder of another drive:
+   `memfor setup repo personal --address ADDRESS-OR-FOLDER`
+
+`memfor status` says at any time where your notes go and what is not in git yet. `memfor
+setup` can be typed again whenever you like: it does only what is missing, and it never
+deletes a memory.
+
+| You want | Type |
+|---|---|
+| enter a memory that you have cloned | `memfor setup repo NAME FOLDER --me HANDLE` |
+| name the new folder of a memory | `memfor setup repo NAME NEW-FOLDER` |
+| another team or program for new chats | `memfor setup default --team TEAM --harness codex` |
+
+---
+
 ## One-time setup
 
 1. Clone the package and `cd` into it.

@@ -170,10 +170,10 @@ POLICIES = (
         "`*` crosses `/` (the same property the fixture-corpus rule above is "
         "narrowed against). The `/_` in the pattern is what keeps it off "
         "`test_*.py`, so widening this class cannot quietly swallow a test."),
-    Policy(
-        "test-loopback-client", tuple("tests/%s.py" % n for n in (
+    Policy("test-loopback-client", tuple("tests/%s.py" % n for n in (
             "e2e/fake_model", "unit/ops/test_gitlogin", "integration/test_harness_present",
-            "integration/test_dashboard", "integration/test_dashboard_api")), True, False,
+            "integration/test_dashboard", "integration/test_dashboard_api",
+            "unit/features/test_setupcopy")), True, False,
         "tests that talk only to a loopback port they just bound."),
     Policy(
         "test-optional-backend", ("tests/unit/retrieval/test_embedder_fastembed.py",), False,

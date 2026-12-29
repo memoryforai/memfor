@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 615,
+    "rows": 618,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 130,
@@ -42,7 +42,7 @@
       "dream_maintenance": 7,
       "env_config": 82,
       "evaluation_quality": 4,
-      "kb_integrity": 53,
+      "kb_integrity": 56,
       "loop_orchestration": 7,
       "modularity": 21,
       "org_team": 7,
@@ -51,13 +51,13 @@
       "test_corpus": 256
     },
     "by_status": {
-      "required": 606,
+      "required": 609,
       "excluded": 5,
       "superseded": 4
     },
     "by_verification": {
       "generated": 482,
-      "curated": 128,
+      "curated": 131,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -3346,6 +3346,27 @@
       }
     },
     {
+      "id": "cli:memfor-setup",
+      "dimension": "kb_integrity",
+      "capability": "`memfor setup` (`features.placesetup`): on an empty computer one question and then there is a memory, on another one only what is missing; it looks and asks before it writes, and a no has changed nothing",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.features.test_placesetup",
+        "mutation": "let it run in a chat: an agent could then name another default memory, or send the notes to a public address",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/features/placesetup.py",
+          "find": "        _by_a_person(line)\n",
+          "replace": ""
+        }
+      }
+    },
+    {
       "id": "cli:the-words-arrive-as-they-were-typed",
       "dimension": "kb_integrity",
       "capability": "No shortened option on any level, `--team` and `--repo` before each command, and `--args-file`, whose words arrive byte for byte (`core.cmdline`); a note is not saved into the default team if there are several",
@@ -3556,6 +3577,27 @@
       }
     },
     {
+      "id": "kb:a-memory-is-entered-with-one-id-everywhere",
+      "dimension": "kb_integrity",
+      "capability": "An existing memory is entered (`features.setuprepo`): the id of a team is calculated, so that every computer writes the same one, nobody is added to the member list, and a branch that is not clear is asked about, never guessed",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.features.test_setuprepo",
+        "mutation": "calculate the id in a clone without its beginning: this computer then calls the team by another id than all the others",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/features/setuprepo.py",
+          "find": "teamid.calculate(first, team, shallow)",
+          "replace": "teamid.calculate(first, team)"
+        }
+      }
+    },
+    {
       "id": "kb:a-new-entry-knows-its-team",
       "dimension": "kb_integrity",
       "capability": "An entry that `learn` or `index add` makes in a team memory has its `origin` and `team`, as after `index rebuild`, so the recall of that team finds it at once",
@@ -3699,6 +3741,27 @@
           "path": "scripts/agentware_lib/ops/saver.py",
           "find": "            todo += [part[:middle], part[middle:]]",
           "replace": "            no += [(name, bad) for name in part]"
+        }
+      }
+    },
+    {
+      "id": "kb:a-second-copy-goes-to-an-empty-place",
+      "dimension": "kb_integrity",
+      "capability": "`--address` (`features.setupcopy`) sends one branch, the noted one, to a place where nothing else lies, and to one that everybody can read only with `--public`",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.features.test_setupcopy",
+        "mutation": "do not ask the server without a login: the notes of a person then stand open to everybody",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/features/setupcopy.py",
+          "find": "    if not public:\n        _nobody_else",
+          "replace": "    if False:\n        _nobody_else"
         }
       }
     },
