@@ -12161,6 +12161,7 @@
         "_tell",
         "_tell_all",
         "_tidy",
+        "_tip",
         "_waiting_deletions",
         "is_engine",
         "keys_waiting",

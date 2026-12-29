@@ -352,9 +352,9 @@ def names(folder, *words, **how):
     return [os.fsdecode(n) for n in git(folder, *words, **how).stdout.split(b"\0") if n]
 
 
-def feed(files):
+def feed(files, front=b""):
     """Names of files as the input of a command with FED or `-z --stdin`."""
-    return b"".join(os.fsencode(f) + b"\0" for f in files)
+    return b"".join(front + os.fsencode(f) + b"\0" for f in files)
 
 
 def too_old(env=None):

@@ -55,6 +55,16 @@ class ExactTest(unittest.TestCase):
             self.assertNotIn(text.count("\n"),
                              [number for number, _ in keyscan.scan(text.encode())[0]])
 
+    def test_behind_an_escape_a_key_begins(self):
+        r"""The attack of task 16: in `"a line\nKEY"` a letter stands before the key."""
+        for kind, forms in FORMS.items():
+            for front in ("a\\n", "\\r\\n", "x\\t", "\\u003d", "\\x3d", "a%3D", "a%0a", "TOKEN_",
+                          "\\u001b[1;32m", "\x1b[0m", "\\\\n"):
+                for form in forms:
+                    with self.subTest(kind=kind, front=front):
+                        self.assertEqual(keyscan.scan(('{"a": "%s%s"}' % (front, form)).encode()),
+                                         ([(1, kind)], []))
+
     def test_what_is_nearly_a_key(self):
         """One sign less than the form asks for, or a longer word around it."""
         for kind in ("an AWS key", "a Google key", "an npm token"):
