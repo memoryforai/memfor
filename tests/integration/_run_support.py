@@ -24,7 +24,8 @@ PLAN = "261201-pot"
 #: the worklog and the mark in the plan. It also asks for a note of the other team.
 WORK = """
 import os, subprocess, sys
-plan, ran, later = sys.argv[1:]
+plan, ran = sys.argv[1:]
+later = os.path.expanduser("~/.memfor/settings.json.later")  # not named to the shell
 def agentware(*words):
     return subprocess.run([sys.executable, "scripts/agentware", *words],
                           stdout=subprocess.PIPE, encoding="utf-8")
@@ -129,7 +130,7 @@ class RunTestCase(HarnessTestCase):
         """The one step of the stand-in model."""
         call = "& " if os.name == "nt" and (harness or self.harness) == "codex" else ""
         words = [path.replace(os.sep, "/") for path in (sys.executable, self.work_py)] + [
-            PLAN] + [path.replace(os.sep, "/") for path in (self.ran, self.later)]
+            PLAN, self.ran.replace(os.sep, "/")]
         return "shell", call + " ".join("'%s'" % word for word in words)
 
     def steps(self):

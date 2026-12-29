@@ -65,6 +65,8 @@ class Runs:
         return run
 
     def test_from_a_plain_terminal_with_every_phase(self):
+        """Beside a team whose files are wrong: that stops nobody else (`org lint`)."""
+        self.write(self.team("work", "ui", "id-ui", mine=False) + "/fleet/x.jsonl", "{ nope\n")
         self.set_up(self.harness)
         with self.model() as model:
             said = self.run_loop("--team", "ops", env=self.stand_in(model))

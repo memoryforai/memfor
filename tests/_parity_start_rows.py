@@ -231,6 +231,17 @@ START_ROWS = (
      LOCAL, 22, "tests.unit.ops.test_runstart",
      "do not look for the chat that the hook notes: the run goes on and nothing that it "
      "finds is saved"),
+    ("cli:a-run-without-its-plan-has-failed", "kb_integrity",
+     "A plan.md that is gone ends a run with an error (`scripts/loop/markers.sh`), and the "
+     "gates at its end ask in the memory with which it began",
+     LOCAL, 22, "tests.integration.test_loop_guards",
+     "answer 0 open tasks for a plan that is not there: the run says that it is complete"),
+    ("cli:org-lint-stops-nobody-for-a-neighbour", "kb_integrity",
+     "What `org lint` finds in the files of another team is a warning for mine, and a "
+     "session looks at its own team only",
+     LOCAL, 22, "tests.unit.ops.test_orglint",
+     "count the mistakes of every team: the runs of all teams stand still until one of "
+     "them has mended its file"),
     ("cli:a-text-on-windows-comes-from-a-file", "kb_integrity",
      "scripts/agentware.cmd and scripts/memfor.cmd start our programs from PowerShell and "
      "`cmd`; learn, decide, relate and prefer are refused there without `--args-file`",
@@ -443,6 +454,18 @@ START_PROBES = {
         "path": "scripts/agentware_lib/ops/runstart.py",
         "find": "    if opened and not _has_a_chat(",
         "replace": "    if False and not _has_a_chat("
+    },
+    "cli:a-run-without-its-plan-has-failed": {
+        "kind": "replace",
+        "path": "scripts/loop/markers.sh",
+        "find": "  [[ -f \"$DOCS_DIR/plan.md\" ]] || return 1",
+        "replace": "  [[ -f \"$DOCS_DIR/plan.md\" ]] || true"
+    },
+    "cli:org-lint-stops-nobody-for-a-neighbour": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/orglint.py",
+        "find": "    if mine in team_names:",
+        "replace": "    if False:"
     },
     "cli:a-text-on-windows-comes-from-a-file": {
         "kind": "replace",

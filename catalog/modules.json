@@ -12283,6 +12283,8 @@
         "_lint_shared_root",
         "_lint_team_entries",
         "_lint_team_templates",
+        "_neighbours",
+        "_teams_to_look_at",
         "cmd_org_lint",
         "lint_org",
         "register_org"
