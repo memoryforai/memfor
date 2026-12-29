@@ -5,7 +5,8 @@ is set up already; the one question; `setup default`.
 Does NOT own: how a memory is made (agentware_lib.ops.memorymake); how one is entered
 (agentware_lib.features.setuprepo) and sent to a second place
 (agentware_lib.features.setupcopy); a harness (agentware_lib.features.setupharness); the
-sentences (agentware_lib.core.saysetup).
+sentences (agentware_lib.core.saysetup); what was there before (agentware_lib.features.
+setupfound).
 Layer deps: features -> core, ops.
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
@@ -21,6 +22,7 @@ import sys
 
 import agentware_lib.core.cmdline as cmdline
 import agentware_lib.core.config.mysettings as mysettings
+import agentware_lib.core.config.oldplace as oldplace
 import agentware_lib.core.config.whichteam as whichteam
 import agentware_lib.core.mayuse as mayuse
 import agentware_lib.core.paths as paths
@@ -28,11 +30,13 @@ import agentware_lib.core.say as say
 import agentware_lib.core.saysetup as saysetup
 import agentware_lib.core.saystart as saystart
 import agentware_lib.core.startrecord as startrecord
+import agentware_lib.features.setupfound as setupfound
 import agentware_lib.features.setupharness as setupharness
 import agentware_lib.features.setuprepo as setuprepo
 import agentware_lib.ops.asking as asking
 import agentware_lib.ops.gitenv as gitenv
 import agentware_lib.ops.memorymake as memorymake
+import agentware_lib.ops.savebranch as savebranch
 from agentware_lib.core.saysetup import Stop
 from agentware_lib.core.startrecord import Refused
 
@@ -43,7 +47,8 @@ _LOCK_SECONDS = 10
 #: Word -> (the options with a value, those without one, how many words may follow).
 _WORDS = {None: (("--me", "--harness"), ("--yes",), 0),
           "repo": (("--me", "--address"), ("--public",), 2),
-          "default": (("--team", "--harness"), (), 0)}
+          "default": (("--team", "--harness"), (), 0),
+          "wall": ((), (), 2)}
 
 _VALUED = {option for with_, _, _ in _WORDS.values() for option in with_}
 
@@ -60,7 +65,8 @@ def main(argv=None):
         if words is None:
             sys.stdout.write(saysetup.HELP)
             return 0
-        _by_a_person(line)
+        if words.command != "wall" or os.name == "nt":  # elsewhere there is nothing to do
+            _by_a_person(line)
         return _DO[words.command](words, said)
     except Stop as stop:
         said.append(str(stop))
@@ -162,9 +168,17 @@ def _agreed(words, question, me, no="no"):
 
 # --- setup ----------------------------------------------------------------------------
 def _setup(words, said):
-    data = mysettings.load()
-    if data and data.get("repositories"):
-        return _again(words, data, said)
+    data, found = mysettings.load() or {}, setupfound.look()
+    if data.get("repositories") or found.roots:
+        return _again(words, data, found, said)
+    flat = data.get("flat") or next(iter(found.flat), None)
+    if flat and not os.path.isdir(flat):
+        raise Refused("old memory gone", path=flat)
+    if flat:  # it works as today, and memfor cannot open it (D 7.5)
+        said.append(str(_refused(Refused("flat", path=flat), words.line)))
+        return 0
+    if found.gone:
+        raise Refused("old memory gone", path=found.gone[0])
     return _first(words, said)
 
 
@@ -234,38 +248,145 @@ def _program(words):
     return found[0]
 
 
-def _again(words, data, said):
-    """memfor is set up here: only what is missing."""
+def _again(words, data, found, said):
+    """memfor is set up here, or was in use before: only what is missing."""
     typed = _harness_word(words.options.get("--harness"))
+    before = _Before(data, found)
+    entries, code = _entries(words, data, found, said)
+    harness = typed or (None if data.get("harnesses") else _program(words))
+    todo = before.rows() + [line for entry in entries for line in entry.missing(data)]
+    if harness and harness not in data.get("harnesses", {}):
+        todo.append(saysetup.row("harness", harness=saystart.HARNESSES[harness]))
+    # Until a program is set up, the day of the change is not over: also after a kill.
+    first = not data.get("harnesses") and any(found)
+    if todo:
+        _agreed(words, saysetup.told("do it, from before?" if first else "do it?",
+                                     list="\n".join(todo)),
+                entries[0].me if entries else "HANDLE")
+    with _alone():
+        before.keep(said)
+        for entry in entries:
+            entry.do(ask=_may_ask(words))
+            said.append(_entered(entry))
+            said += entry.said
+        if entries:
+            before.default()
+        if harness:
+            said += setupharness.set_up(harness)
+    _what_goes_on(entries, before, said, bool(todo))
+    if entries:
+        _lines_to_put(entries, said, first)
+    return code
+
+
+def _entries(words, data, found, said):
+    """Every repository of mine, looked at -> (those that can be entered, exit code). One
+    that cannot is named and stops only itself."""
+    rows = [(name, mysettings.Repository(data, name).folder)
+            for name in sorted(data.get("repositories", {}))]
+    known = len(rows)
+    for root in found.roots:
+        if not any(mysettings.same_folder(root, folder) for _name, folder in rows):
+            rows.append((_free_name(root, [n for n, _f in rows]), root))
     entries, code = [], 0
-    for name in sorted(data["repositories"]):
-        folder = mysettings.Repository(data, name).folder
+    for at, (name, folder) in enumerate(rows):
         try:
             if not os.path.isdir(folder):
                 raise mysettings.Unusable("repository gone", repository=name, path=folder)
             entries.append(setuprepo.look(name, folder, words.options.get("--me"), data))
         except Stop as stop:
+            if at >= known and stop.situation == "entered elsewhere":
+                continue  # config.env still names the folder that this one had before
             said.append(str(stop))
             code = Stop.code
         except mysettings.Unusable as exc:
             said.append(str(_refused(Refused(mysettings.situation(exc, data), **exc.parts),
                                      words.line)))
             code = Stop.code
-    harness = typed or (None if data.get("harnesses") else _program(words))
-    todo = [line for entry in entries for line in entry.missing(data)]
-    if harness and harness not in data.get("harnesses", {}):
-        todo.append(saysetup.row("harness", harness=saystart.HARNESSES[harness]))
-    if todo:
-        _agreed(words, saysetup.told("do it?", list="\n".join(todo)),
-                entries[0].me if entries else "HANDLE")
-    with _alone():
-        for entry in entries:
-            entry.do(ask=_may_ask(words))
-            said.append(_entered(entry))
-            said += entry.said
-        if harness:
-            said += setupharness.set_up(harness)
-    return code
+    return entries, code
+
+
+def _free_name(root, taken):
+    """What a repository from before is called here (D 7.1, rule 3)."""
+    clone = gitenv.Clone(root)
+    address = savebranch.home(clone).get("place") if clone.known else None
+    name = mysettings.proposed_name(root, address)
+    if not mysettings.may_name(name):
+        name = "memory"
+    return next(n for n in [name] + ["%s-%d" % (name, i) for i in range(2, len(taken) + 3)]
+                if n not in taken)
+
+
+class _Before:
+    """What is there from before memfor: the old memory and the folder of settings."""
+
+    def __init__(self, data, found):
+        self.found = found
+        flat = [f for f in found.flat if not mysettings.moved_to(data, f)]
+        self.flat = data.get("flat") or next(iter(flat), None)
+        self.more = [f for f in flat if not mysettings.same_folder(f, self.flat)]
+        self.new_flat = self.flat if self.flat != data.get("flat") else None
+        self.new_switches = (found.switches if found.switches != data.get("switches")
+                             else None)
+
+    def rows(self):
+        new = (("flat", self.new_flat), ("switches", self.new_switches))
+        return [saysetup.row(name, **{name: value}) for name, value in new if value]
+
+    def keep(self, said):
+        """Before anything is entered, so that no other memory becomes the default."""
+        def edit(data):
+            data.update((k, v) for k, v in (("flat", self.new_flat),
+                                            ("switches", self.new_switches)) if v)
+        if self.new_flat or self.new_switches:
+            mysettings.change(edit, create=True)
+        if self.new_flat:
+            said.append(saysetup.told("flat stays", flat=self.flat))
+        said += [saysetup.told("flat, more", path=f, flat=self.flat) for f in self.more]
+        said += [saysetup.told("gone", path=f) for f in self.found.gone]
+
+    def default(self):
+        """Without an old memory, commands go on in the team to which config.env leads."""
+        place = oldplace.find()
+
+        def edit(data):
+            team = place and mysettings.team_at(data, place.folder)
+            if team and not data.get("flat") and "team_id" not in data.get("default", {}):
+                mysettings.choose_default(data, team.id)
+        mysettings.change(edit)
+
+
+def _what_goes_on(entries, before, said, changed):
+    """What a person has to know on the day of the change (D 10, 8.6)."""
+    data = mysettings.load() or {}
+    folders = [entry.team_folder(team) for entry in entries for team in sorted(entry.teams)]
+    for folder in folders + ([before.flat] if before.flat else []):
+        plan = setupfound.running(folder)
+        if plan:
+            said.append(saysetup.told("plan runs", plan=plan, path=folder))
+    if changed and any(mysettings.others(data, team.id) for team in mysettings.teams(data)):
+        said.append(saysetup.told("messages stop"))
+        if os.name == "nt":
+            said.append(saystart.told("guard, Windows", chat="chats"))
+    engine = setupfound.old_engine()
+    if engine:
+        said.append(saysetup.told("old engine", path=engine))
+
+
+def _lines_to_put(entries, said, first):
+    """The lines for the shell. memfor never writes them into a file of the person."""
+    files, lines = setupfound.aliases(always=first)
+    if lines:
+        text = "\n".join(lines)
+        said.append(saysetup.told("aliases", files=[saysetup.short(f) for f in files],
+                                  list=text) if files
+                    else saysetup.told("aliases, nowhere", list=text))
+    if first:
+        data = mysettings.load()
+        mine = mysettings.teams(data)
+        several = len(mine) > 1 or data.get("flat")
+        said.append(saysetup.told("launcher, several" if several else "launcher",
+                                  one=mysettings.short_name(data, mine[0])))
 
 
 def _entered(entry):
@@ -290,12 +411,18 @@ def _repo(words, said):
         raise Refused("no repository", word=name, add=True,
                       repositories=sorted(data.get("repositories", {})))
     entry = setuprepo.look(name, folder, words.options.get("--me"), data)
+    before = _Before(data, setupfound.look())
+    changed = bool(entry.missing(data) or before.rows())
     with _alone():
+        kept = []
+        before.keep(kept)
         try:
             entry.do(ask=asking.can_ask(), address=words.options.get("--address"),
                      public="--public" in words.options)
         finally:
             said += entry.said
+        before.default()
+    said += kept
     said.insert(0, _entered(entry))
     if old and not mysettings.same_folder(old, entry.folder):
         said.insert(1, saysetup.told("moved from", old=old))
@@ -304,6 +431,7 @@ def _repo(words, said):
     if len(mine) > 1 and "team_id" not in data.get("default", {}) and not data.get("flat"):
         said.append(saysetup.told("say a default", n=len(mine),
                                   one=mysettings.short_name(data, mine[0])))
+    _what_goes_on([entry], before, said, changed)
     if not data.get("harnesses"):
         said.append(saysetup.told("no harness yet"))
     return 0
@@ -323,21 +451,40 @@ def _default(words, said):
     if harness and harness not in data.get("harnesses", {}):
         raise Refused("harness not set up", harness=saystart.HARNESSES[harness],
                       word=harness)
+    if id_ and data.get("flat"):
+        said.append(saysetup.told("flat, default", flat=data["flat"], team=team))
     with _alone():
         data = mysettings.change(
             lambda d: mysettings.choose_default(d, id_, harness))
+    said += _taken_now(data)
+    return 0
+
+
+def _taken_now(data):
+    """What a new chat takes from now on, and that the open ones stay as they are."""
     now = data["default"]
     mine = [t for t in mysettings.teams(data) if t.id == now.get("team_id")]
-    said.append(saysetup.told("default is", what=saystart.locked_to(
-        mysettings.short_name(data, mine[0]) if mine else None, now.get("harness"))))
+    said = [saysetup.told("default is", what=saystart.locked_to(
+        mysettings.short_name(data, mine[0]) if mine else None, now.get("harness")))]
     n = sum(1 for record in startrecord.records()
             if startrecord.alive(record) in (startrecord.MINE, startrecord.ELSEWHERE))
     if n:
         said.append(saysetup.told("sessions stay", n=n))
+    return said
+
+
+# --- setup wall -----------------------------------------------------------------------
+def _wall(words, said):
+    """The wall of Windows (D 6.9) is not in this version, so there is nothing to switch."""
+    if not words.names:
+        raise Refused("no name", option="setup wall")
+    if words.names[0] not in ("on", "off"):
+        raise Stop("no such word", word=words.names[0], words=["on", "off"])
+    said.append(saysetup.told("no wall yet" if os.name == "nt" else "only Windows"))
     return 0
 
 
-_DO = {None: _setup, "repo": _repo, "default": _default}
+_DO = {None: _setup, "repo": _repo, "default": _default, "wall": _wall}
 
 _EXPORTS = [
     "PERSONAL",

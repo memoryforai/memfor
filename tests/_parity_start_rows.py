@@ -157,6 +157,14 @@ START_ROWS = (
      LOCAL, 22, "tests.unit.features.test_setupcopy",
      "do not ask the server without a login: the notes of a person then stand open to "
      "everybody"),
+    ("kb:setup-leaves-what-was-there", "kb_integrity",
+     "`memfor setup` on a computer where memfor is in use (`features.setupfound`, "
+     "`features.placesetup`) shows what it found, takes one yes, and changes no shell file, "
+     "no hook and no byte of config.env; an old memory without teams stays the one that "
+     "commands use; without settings.json everything is as before",
+     LOCAL, 22, "tests.integration.test_setup_before",
+     "enter the team before the old memory is noted: the team becomes the default, and "
+     "every command of before writes into another memory"),
 )
 
 START_PROBES = {
@@ -291,5 +299,11 @@ START_PROBES = {
         "path": "scripts/agentware_lib/features/setupcopy.py",
         "find": "    if not public:\n        _nobody_else",
         "replace": "    if False:\n        _nobody_else"
+    },
+    "kb:setup-leaves-what-was-there": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/features/placesetup.py",
+        "find": "        before.keep(said)\n",
+        "replace": ""
     }
 }

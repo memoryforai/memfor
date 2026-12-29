@@ -39,7 +39,7 @@ class EnterTest(SetupTestCase):
         self.assertEqual(self.changed(before), [])
 
     def test_one_team_is_the_default_and_the_word_team_is_not_said(self):
-        said = self.done("repo", "work", self.memory())
+        said = self.done("repo", "work", self.memory(others=()))
         self.assertNotIn("team", said)
         self.assertEqual(whichteam.decide(whichteam.READ).team, "ops")
 

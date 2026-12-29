@@ -156,6 +156,8 @@ class WordsTest(SetupTestCase):
             for words in ([], ["--yes"], ["default", "--harness", "claude"]):
                 with self.subTest(words=words):
                     self.assertIn("only a person sets memfor up", self.refused(*words))
+            if os.name != "nt":     # nothing to switch, so nobody has to be a person
+                self.assertIn("Only Windows has this", self.done("wall", "off"))
 
     def test_two_at_once(self):
         os.makedirs(mysettings.home())

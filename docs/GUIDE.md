@@ -52,6 +52,20 @@ deletes a memory.
 | name the new folder of a memory | `memfor setup repo NAME NEW-FOLDER` |
 | another team or program for new chats | `memfor setup default --team TEAM --harness codex` |
 
+### You have used memfor before
+
+Type `memfor setup` here too. It lists what it has found in `~/.agentware/config.env` and in
+the variables of your terminal, says what it would do, and asks once. It changes no file of
+your shell, no hook and nothing in `config.env`; what runs now goes on. It prints the lines
+that take the place of `WORK_AW` and `PLAN_AW`, and you put them there yourself.
+
+A memory without teams stays the one that commands use if you name no team. Is it the only
+one, `memfor setup` changes nothing at all.
+
+The way back: close the chats that `memfor` has opened, put your old lines back into the file
+of your shell, and rename `~/.memfor/settings.json`. Everything is as before. The files
+`.team-id` in your memory stay; older versions pay no attention to them.
+
 ---
 
 ## One-time setup

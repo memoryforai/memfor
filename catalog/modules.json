@@ -675,6 +675,11 @@
     {
       "layer": "lib",
       "line_cap": 600,
+      "path": "scripts/agentware_lib/features/setupfound.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
       "path": "scripts/agentware_lib/features/setupharness.py"
     },
     {
@@ -2805,6 +2810,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/integration/test_setup_before.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/integration/test_skill_hook.py"
     },
     {
@@ -3401,6 +3411,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/features/test_setupcopy.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/features/test_setupfound.py"
     },
     {
       "layer": "tests",
@@ -5298,6 +5313,7 @@
         "agentware_lib.core.config.whichteam",
         "agentware_lib.core.mayuse",
         "agentware_lib.features.placesetup",
+        "agentware_lib.features.setupfound",
         "agentware_lib.features.setupharness",
         "agentware_lib.features.setuprepo",
         "agentware_lib.features.skillowner",
@@ -5333,13 +5349,16 @@
         "_full",
         "_lines_of",
         "_said",
+        "every",
         "find",
         "holds_notes",
         "repository_around",
         "team_names"
       ],
       "depended_on_by": [
-        "agentware_lib.core.config.whichteam"
+        "agentware_lib.core.config.whichteam",
+        "agentware_lib.features.placesetup",
+        "agentware_lib.features.setupfound"
       ],
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [
@@ -5351,7 +5370,7 @@
       "layer": "core",
       "name": "agentware_lib.core.config.oldplace",
       "not_owns": "the lookup that the commands of today use (agentware_lib.core.config. configresolve; a test holds the two together); what follows from the answer (…config.whichteam).",
-      "owns": "find(), the folder that today's variables and config.env name, with the one name that says it; and what tells a mistyped folder from a memory: holds_notes(), repository_around(), team_names().",
+      "owns": "find(), the folder that today's variables and config.env name, with the one name that says it; every(), all of them, for `memfor setup`; and what tells a mistyped folder from a memory: holds_notes(), repository_around(), team_names().",
       "path": "scripts/agentware_lib/core/config/oldplace.py",
       "test_file": "tests/unit/core/test_oldplace.py",
       "test_file_present": true,
@@ -6030,6 +6049,7 @@
         "agentware_lib.features.placesetup",
         "agentware_lib.features.reviewagent",
         "agentware_lib.features.setupcmd",
+        "agentware_lib.features.setupfound",
         "agentware_lib.features.skillpropose",
         "agentware_lib.features.skills",
         "agentware_lib.features.skillsync",
@@ -6340,6 +6360,7 @@
         "agentware_lib.core.startrecord",
         "agentware_lib.features.placesetup",
         "agentware_lib.features.setupcopy",
+        "agentware_lib.features.setupfound",
         "agentware_lib.features.setuprepo",
         "agentware_lib.ops.asideword",
         "agentware_lib.ops.gitenv",
@@ -7031,6 +7052,7 @@
         "agentware_lib.features.pkgapply",
         "agentware_lib.features.pkgupdater",
         "agentware_lib.features.planbackfill",
+        "agentware_lib.features.setupfound",
         "agentware_lib.features.updatecmd"
       ],
       "dependency_direction": "features -> core, knowledge, ops, retrieval",
@@ -7099,6 +7121,7 @@
       "depended_on_by": [
         "agentware_lib.features.dream",
         "agentware_lib.features.dreamsteps.stephealthgate",
+        "agentware_lib.features.setupfound",
         "agentware_lib.ops.tickcmd"
       ],
       "dependency_direction": "features -> core, knowledge, ops, retrieval",
@@ -8365,6 +8388,7 @@
     {
       "anchor_symbols": [
         "PERSONAL",
+        "_Before",
         "_again",
         "_agreed",
         "_alone",
@@ -8372,8 +8396,11 @@
         "_by_a_person",
         "_default",
         "_entered",
+        "_entries",
         "_first",
+        "_free_name",
         "_harness_word",
+        "_lines_to_put",
         "_may_ask",
         "_my_name",
         "_place",
@@ -8382,6 +8409,9 @@
         "_refused",
         "_repo",
         "_setup",
+        "_taken_now",
+        "_wall",
+        "_what_goes_on",
         "main"
       ],
       "depended_on_by": [],
@@ -8389,6 +8419,7 @@
       "depends_on": [
         "agentware_lib.core.cmdline",
         "agentware_lib.core.config.mysettings",
+        "agentware_lib.core.config.oldplace",
         "agentware_lib.core.config.whichteam",
         "agentware_lib.core.mayuse",
         "agentware_lib.core.paths",
@@ -8396,15 +8427,17 @@
         "agentware_lib.core.saysetup",
         "agentware_lib.core.saystart",
         "agentware_lib.core.startrecord",
+        "agentware_lib.features.setupfound",
         "agentware_lib.features.setupharness",
         "agentware_lib.features.setuprepo",
         "agentware_lib.ops.asking",
         "agentware_lib.ops.gitenv",
-        "agentware_lib.ops.memorymake"
+        "agentware_lib.ops.memorymake",
+        "agentware_lib.ops.savebranch"
       ],
       "layer": "features",
       "name": "agentware_lib.features.placesetup",
-      "not_owns": "how a memory is made (agentware_lib.ops.memorymake); how one is entered (agentware_lib.features.setuprepo) and sent to a second place (agentware_lib.features.setupcopy); a harness (agentware_lib.features.setupharness); the sentences (agentware_lib.core.saysetup).",
+      "not_owns": "how a memory is made (agentware_lib.ops.memorymake); how one is entered (agentware_lib.features.setuprepo) and sent to a second place (agentware_lib.features.setupcopy); a harness (agentware_lib.features.setupharness); the sentences (agentware_lib.core.saysetup); what was there before (agentware_lib.features. setupfound).",
       "owns": "main(), its words; what `setup` does on an empty computer and on one where memfor is set up already; the one question; `setup default`.",
       "path": "scripts/agentware_lib/features/placesetup.py",
       "test_file": "tests/unit/features/test_placesetup.py",
@@ -8693,6 +8726,41 @@
     },
     {
       "anchor_symbols": [
+        "Found",
+        "_add",
+        "_old_lines",
+        "_switches",
+        "_whole",
+        "alias",
+        "aliases",
+        "look",
+        "old_engine",
+        "running"
+      ],
+      "depended_on_by": [
+        "agentware_lib.features.placesetup"
+      ],
+      "dependency_direction": "features -> core, knowledge, ops, retrieval",
+      "depends_on": [
+        "agentware_lib.core.config.mysettings",
+        "agentware_lib.core.config.oldplace",
+        "agentware_lib.core.paths",
+        "agentware_lib.core.say",
+        "agentware_lib.features.dreamgate",
+        "agentware_lib.features.dreamsched",
+        "agentware_lib.features.skilllock"
+      ],
+      "layer": "features",
+      "name": "agentware_lib.features.setupfound",
+      "not_owns": "where the commands of today are led (agentware_lib.core.config.oldplace); how a memory is entered (agentware_lib.features.setuprepo); the sentences (agentware_lib.core.saysetup).",
+      "owns": "look(), every memory that the names of before lead to, and the folder of settings that AGENTWARE_CONFIG_HOME names; aliases(), the lines that open chats the old way and what stands in their place; what a person has to know on that day: running plans, an older engine in the nightly job.",
+      "path": "scripts/agentware_lib/features/setupfound.py",
+      "test_file": "tests/unit/features/test_setupfound.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
         "set_up",
         "there"
       ],
@@ -8806,6 +8874,7 @@
         "save_skill_lock"
       ],
       "depended_on_by": [
+        "agentware_lib.features.setupfound",
         "agentware_lib.features.skillowner",
         "agentware_lib.features.skillsync",
         "agentware_lib.ops.closedplaces",
@@ -12539,6 +12608,7 @@
         "written"
       ],
       "depended_on_by": [
+        "agentware_lib.features.placesetup",
         "agentware_lib.features.setupcopy",
         "agentware_lib.features.setuprepo",
         "agentware_lib.ops.branchword",

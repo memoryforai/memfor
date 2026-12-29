@@ -19,7 +19,8 @@ PARTS = dict(
     new="git@host:a", main="main", n=2, typed="memfor setup", holder="process 7",
     word="x", words=["repo"], reason="no", names=["ana"], repository="work", teams=["ops"],
     files=["a.md"], what=["commit.gpgSign = true"], address="https://ana:secret@host/a",
-    more="src", needs="Git needs X.", one="ops", program="/bin/x")
+    more="src", needs="Git needs X.", one="ops", flat="/old",
+    plan="p", team="ops", switches="/cfg")
 
 
 class SentencesTest(unittest.TestCase):

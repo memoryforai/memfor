@@ -23,6 +23,7 @@ _USAGE = (
     "setup [--yes] [--me HANDLE] [--harness claude|codex]",
     "setup repo NAME [FOLDER] [--me HANDLE] [--address ADDRESS] [--public]",
     "setup default [--team TEAM] [--harness claude|codex]",
+    "setup wall on|off [FOLDER]",
 )
 HELP = "usage: " + "\n       ".join("memfor " + row for row in _USAGE) + """
 
@@ -32,6 +33,7 @@ missing, and never deletes a memory.
   setup          makes your memory, or enters the one that is there; asks once
   setup repo     enters a memory that lies in FOLDER, or the new folder of a known one
   setup default  which team and which program a new chat takes if you say nothing
+  setup wall     only on Windows, and not in this version
 
   --yes          asks nothing
   --me           your name in the memory
@@ -56,11 +58,15 @@ _LINES = {
                "--public"),
     "all_hooks": ("git", "-C", "{path}", "config", "memfor.hooks", "true"),
     "default_team": ("memfor", "setup", "default", "--team", "{one}"),
-    "harness": ("memfor", "setup", "harness", "{one}"),
+    "launch": ("memfor", "--role", "work"),
+    "launch_team": ("memfor", "--team", "{one}", "--role", "work"),
+    "update_engine": ("git", "-C", "{path}", "pull"),
 }
 
 _NOTHING = "\nNothing was changed."
 _NOT_SENT = "\nNothing was sent."
+_LATER = ("\nIf it starts processes that save later, they have to drop MEMFOR_*, "
+          "CLAUDE_CODE_SESSION_ID and CODEX_THREAD_ID and keep the old variables.")
 
 #: situation: the sentence. In it a word in braces is a part or a line of _LINES.
 _TOLD = {
@@ -70,6 +76,9 @@ _TOLD = {
     "which program?": "both programs are on this computer. Which one do you want to use?\n"
                       "  1  Claude Code\n  2  Codex",
     "do it?": "{list}\nOK?",
+    "do it, from before?": "memfor is in use on this computer. This is what is there, and what "
+                           "is still to be done:\n{list}\n"
+                           "No file of your shell and no config.env is changed. OK?",
     "which branch?": "on which branch is the memory in {path} kept?\n{list}",
     "which place?": "branch {branch} of the memory in {path} was kept on {old}, branch {goal} "
                     "there. git sends it to {new}, branch {main} there now. Which one is "
@@ -140,6 +149,29 @@ _TOLD = {
                      "here until it can.",
     "default is": "a new chat takes {what}, if you say nothing else.",
     "sessions stay": "{n} open [session stays|sessions stay] as [it is|they are].",
+    # --- from before
+    "flat stays": "Commands without --team go on in your old memory, {flat}.",
+    "flat, more": "{path} is an old memory too. memfor can note only one of them here, and "
+                  "that is {flat}.",
+    "flat, default": "from now on this terminal and ./agentware.sh use {team} if nothing is "
+                     "typed, and no longer your old memory in {flat}.",
+    "gone": "there is no memory at {path} any more, but config.env or a variable still names "
+            "it. It was left out.",
+    "messages stop": "there is more than one memory here now, so chats that memfor opens take "
+                     "no messages from other chats, not even from those of the same team.",
+    "plan runs": "the plan {plan} is running in {path}. It goes on to its end as it began.",
+    "old engine": "the nightly job starts an older memfor, in {path}. It knows neither the "
+                  "lock nor the new settings. This updates it:  {update_engine}",
+    "aliases": "chats still open the old way from {files}. Put this in the place of the old "
+               "lines there:\n{list}",
+    "aliases, nowhere": "to open chats with memfor, put this into the file of your shell, in "
+                        "the place of the old lines:\n{list}",
+    "launcher": "you have a launcher of your own? Let it call:  {launch}" + _LATER,
+    "launcher, several": "you have a launcher of your own? Let it call:  {launch_team}"
+                         + _LATER,
+    "only Windows": "Only Windows has this.",
+    "no wall yet": "other memories are closed to chats by a guard only, not by Windows: not in "
+                   "this version. There is nothing to switch.",
     # --- the second copy
     "no such folder": "there is no folder {path}. Make it first, or connect the drive."
                       + _NOT_SENT,
@@ -176,6 +208,9 @@ _ROWS = {
     "symlinks": "set core.symlinks to false in the git settings of {path}, so that a link "
                 "somebody pushes stays a text",
     "harness": "set up {harness}",
+    "flat": "keep the old memory in {flat} as it is. Commands without --team go on there, and "
+            "no other memory becomes the default",
+    "switches": "take the settings and approved skills in {switches} along into every chat",
 }
 #: Parts that are lines of ours, and stay as they are.
 _OURS = ("typed", "list")
