@@ -94,8 +94,8 @@ def push(clone, note, new, up, limit=None):
     """Send exactly the commit `new`, only while the server still stands at `up`
     -> (one of the words above, the whole reason).
 
-    git's own word for that condition begins with --force and also lets through what
-    does not contain `up`. So that is asked first, and it is the only such word here.
+    git's own word for that condition also lets through what does not contain `up`. So
+    that is asked first, and there is no other word here that can press a push through.
     """
     if up and not gitobjects.contains(clone.top, new, up):
         raise gitenv.GitError("the merge does not contain the server's state")

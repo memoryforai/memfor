@@ -10,8 +10,8 @@ Layer deps: ops -> ops (gitenv, gitobjects, savebranch, savelist, saverundo,
 shelfcopy).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
-`git rebase --abort` and its like put the folder back to an older state, and with it
-goes what was written in between. So no text has only one place that git can empty.
+A rebase or a merge that is given up puts the folder back to an older state, and with
+it goes what was written in between. So no text has only one place that git can empty.
 """
 
 import os

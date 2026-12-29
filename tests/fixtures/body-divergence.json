@@ -379,19 +379,17 @@
    "adjudication": "decomposed",
    "winner_chars": 4854,
    "host": "scripts/agentware_lib/features/dreamsteps/stephealthgate.py",
-   "floor_chars": 699,
+   "floor_chars": 662,
    "absorbs": [
     "scripts/agentware_lib/features/dreamsteps/stephealthgate.py::_dream_hg_check_config",
     "scripts/agentware_lib/features/dreamsteps/stephealthgate.py::_dream_hg_check_cron",
     "scripts/agentware_lib/features/dreamsteps/stephealthgate.py::_dream_hg_check_gitignore",
     "scripts/agentware_lib/features/dreamsteps/stephealthgate.py::_dream_hg_check_identity",
     "scripts/agentware_lib/features/dreamsteps/stephealthgate.py::_dream_hg_check_kb_structure",
-    "scripts/agentware_lib/features/dreamsteps/stephealthgate.py::_dream_hg_check_kdir_drift",
-    "scripts/agentware_lib/features/dreamsteps/stephealthgate.py::_dream_hg_check_rebase",
     "scripts/agentware_lib/features/dreamsteps/stephealthgate.py::_dream_hg_check_sentinel",
     "scripts/agentware_lib/features/dreamsteps/stephealthgate.py::_dream_hg_check_templates"
    ],
-   "rationale": "Task 21 split the dream step module into one file per step; the nine health checks became named helpers in the same file. Logic relocated, not removed."
+   "rationale": "Task 21 split the dream step module into one file per step; the health checks became named helpers in the same file. Two of the nine are gone on purpose: the one that told a person to abort an open rebase (the steps that wait for it name it now, tests/unit/features/test_dreamgit.py) and the one that wrote a memory folder into the settings (tests/unit/features/test_stephealthgate.py)."
   },
   {
    "name": "_dream_install_schedule",
@@ -559,8 +557,10 @@
    "donor_sites": [
     "scripts/agentware_lib/features/dreamsteps.py"
    ],
-   "adjudication": "longer-body",
-   "winner_chars": 824
+   "adjudication": "superseded",
+   "winner_chars": 824,
+   "floor_chars": 732,
+   "rationale": "The guard for an open rebase asks the saver (`_dream_open_work`), which also knows a merge, a cherry-pick and a clash; the rebuild is the same. tests/unit/features/test_stepindexrebuild.py holds both."
   },
   {
    "name": "_dream_step_kb_git",
@@ -573,8 +573,10 @@
    "donor_sites": [
     "scripts/agentware_lib/features/dreamsteps.py"
    ],
-   "adjudication": "longer-body",
-   "winner_chars": 1653
+   "adjudication": "superseded",
+   "winner_chars": 1653,
+   "floor_chars": 1251,
+   "rationale": "The commit moved to `_dream_commit` in the same file and the sending to `_dream_send`, and `pushed` is what the sender says and no longer its exit code, which is 0 also when nothing went out. The two gates and the skips stay here; tests/unit/features/test_stepkbgit.py holds them."
   },
   {
    "name": "_dream_step_kb_pull",
@@ -587,19 +589,10 @@
    "donor_sites": [
     "scripts/agentware_lib/features/dreamsteps.py"
    ],
-   "adjudication": "decomposed",
+   "adjudication": "superseded",
    "winner_chars": 3833,
-   "host": "scripts/agentware_lib/features/dreamsteps/stepkbpull.py",
-   "floor_chars": 1078,
-   "absorbs": [
-    "scripts/agentware_lib/features/dreamsteps/stepkbpull.py::_dream_pull_resolve_derived",
-    "scripts/agentware_lib/features/dreamsteps/stepkbpull.py::_dream_pull_skip_reason",
-    "scripts/agentware_lib/features/dreamsteps/stepkbpull.py::_dream_pull_ok",
-    "scripts/agentware_lib/features/dreamsteps/stepkbpull.py::_dream_pull_offline_reason",
-    "scripts/agentware_lib/features/dreamsteps/stepkbpull.py::_dream_pull_head_sha",
-    "scripts/agentware_lib/features/dreamsteps/stepkbpull.py::_dream_pull_fetched"
-   ],
-   "rationale": "Each precondition that can SKIP the pull became its own named reason function, so the step reads as the sequence of reasons it can decline. The derived-file reconcile is the one that mutates and is named separately for that reason. The step asks the server first, without the memory's lock; `_dream_pull_fetched` then moves the branch under it."
+   "floor_chars": 1068,
+   "rationale": "The night had a merge and a rebase of its own, with an autostash that threw away open text in a clash. `ops.typedword.received` receives for it now, with the same five minutes. The two clean skips and the result of the step stay here; tests/unit/features/test_stepkbpull.py holds them."
   },
   {
    "name": "_embed_corpus_vectors",
@@ -3231,8 +3224,11 @@
    "donor_sites": [
     "scripts/agentware_lib/ops/staging.py"
    ],
-   "adjudication": "longer-body",
-   "winner_chars": 448
+   "adjudication": "superseded",
+   "winner_chars": 448,
+   "floor_chars": 1480,
+   "rationale": "It read the entry ids of the open folder after a rebase, for the nothing-lost gate. Nothing is merged in the folder any more: the gate reads the ids of the merged commit before it is sent. tests/unit/ops/test_savesend.py holds that a merge which would lose an entry is not sent.",
+   "successor": "scripts/agentware_lib/ops/staging.py::git_entry_ids_at_ref"
   },
   {
    "name": "kb_git_merge_continue",

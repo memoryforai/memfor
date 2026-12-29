@@ -2365,6 +2365,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/gates/test_one_git_writer.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/gates/test_orgidentity_gate.py"
     },
     {
@@ -2885,6 +2890,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/features/_dreamnight_support.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/features/_graphexec_support.py"
     },
     {
@@ -3006,6 +3016,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/features/test_dream_stale_propose.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/features/test_dreamgit.py"
     },
     {
       "layer": "tests",
@@ -3256,6 +3271,26 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/features/test_skillsync.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/features/test_stephealthgate.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/features/test_stepindexrebuild.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/features/test_stepkbgit.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/features/test_stepkbpull.py"
     },
     {
       "layer": "tests",
@@ -5261,8 +5296,6 @@
     {
       "anchor_symbols": [
         "DREAM_PULL_TIMEOUT",
-        "GIT_ARGV_BATCH_BYTES",
-        "GIT_ARGV_BATCH_COUNT",
         "_git",
         "_git_capture",
         "_git_head",
@@ -5276,7 +5309,6 @@
         "git_has_upstream",
         "git_is_clean",
         "git_is_work_tree",
-        "git_pathspec_batches",
         "git_status_lines"
       ],
       "depended_on_by": [
@@ -5821,6 +5853,7 @@
       "depended_on_by": [
         "agentware_lib.cli",
         "agentware_lib.features.aftercommand",
+        "agentware_lib.features.dreamsteps.dreamgit",
         "agentware_lib.ops.asideword",
         "agentware_lib.ops.gitenv",
         "agentware_lib.ops.kbgit",
@@ -6511,8 +6544,7 @@
         "agentware_lib.features.dreamsteps.stepbenchredact",
         "agentware_lib.features.dreamsteps.stepdetectreport",
         "agentware_lib.features.dreamsteps.stepevalrecord",
-        "agentware_lib.features.dreamsteps.stepindexrebuild",
-        "agentware_lib.features.dreamsteps.stepkbgit"
+        "agentware_lib.features.dreamsteps.stepindexrebuild"
       ],
       "dependency_direction": "features -> core, knowledge, ops, retrieval",
       "depends_on": [
@@ -6524,7 +6556,7 @@
       ],
       "layer": "features",
       "name": "agentware_lib.features.dreamsteps.dreamcapture",
-      "not_owns": "the hard-timeout git runner + the post-pull conflict check -> dreamsteps.dreamgit; any STEP handler -> dreamsteps.step<step> (one file per step); the ordered registry + the --steps subset parser -> dreamsteps.registry; the cycle DRIVER cmd_dream -> features.dream. See catalog/modules.json.",
+      "not_owns": "what a step asks git and the saver before it works -> dreamsteps.dreamgit; any STEP handler -> dreamsteps.step<step> (one file per step); the ordered registry + the --steps subset parser -> dreamsteps.registry; the cycle DRIVER cmd_dream -> features.dream. See catalog/modules.json.",
       "owns": "the cycle's monotonic perf clock (_dream_perf) the driver times every step with, the stdout/stderr capture harness every step that re-enters another cmd_* verb runs through (_dream_capture), the file fingerprint the cache-delta steps compare before/after (_dream_file_fp), and the detect-report artifact path (DREAM_REPORT_REL) step e overwrites each cycle.",
       "path": "scripts/agentware_lib/features/dreamsteps/dreamcapture.py",
       "test_file": "tests/unit/features/test_dreamcapture.py",
@@ -6533,24 +6565,29 @@
     },
     {
       "anchor_symbols": [
-        "DREAM_PULL_TIMEOUT",
-        "_dream_pull_post_check",
-        "_git_timed"
+        "_dream_open_work",
+        "_dream_said",
+        "_dream_short_head"
       ],
       "depended_on_by": [
+        "agentware_lib.features.dreamsteps.stepindexrebuild",
+        "agentware_lib.features.dreamsteps.stepkbgit",
         "agentware_lib.features.dreamsteps.stepkbpull"
       ],
       "dependency_direction": "features -> core, knowledge, ops, retrieval",
       "depends_on": [
-        "agentware_lib.core.gitio"
+        "agentware_lib.core.gitio",
+        "agentware_lib.core.say",
+        "agentware_lib.ops.gitenv",
+        "agentware_lib.ops.saverundo"
       ],
       "layer": "features",
       "name": "agentware_lib.features.dreamsteps.dreamgit",
-      "not_owns": "the perf clock / capture harness / fingerprint / report path -> dreamsteps.dreamcapture; the KB-pull STEP that drives these -> dreamsteps.stepkbpull; the registry -> dreamsteps.registry. See catalog/modules.json.",
-      "owns": "the per-pull hard timeout budget (DREAM_PULL_TIMEOUT), the process-group killing git runner an unattended cron can never hang on (_git_timed), and the autostash-pop conflict detector a successful pull is followed by (_dream_pull_post_check). Every target is the KNOWLEDGE BASE work tree; the package repository is NEVER a target (see the RETIRED note in dreamsteps.stepkbpull) -- all package updates are delegated to the dedicated verified signed-tag updater, so no function here reaches paths.REPO_ROOT.",
+      "not_owns": "any write to git. The night saves, receives and sends through the saver like everybody else (agentware_lib.ops.staging, agentware_lib.ops.typedword), and tests/gates/test_one_git_writer.py holds that. The package repository is never asked for anything here (see the RETIRED note in dreamsteps.stepkbpull); the steps themselves -> dreamsteps.step<step>. See catalog/modules.json.",
+      "owns": "_dream_open_work, the sentence about a rebase, a merge or a clash that a person has open in the memory; _dream_short_head, the commit a memory stands at; _dream_said, the sentences of the saver as one-line entries of a step's result.",
       "path": "scripts/agentware_lib/features/dreamsteps/dreamgit.py",
       "test_file": "tests/unit/features/test_dreamgit.py",
-      "test_file_present": false,
+      "test_file_present": true,
       "verbs": []
     },
     {
@@ -6576,7 +6613,7 @@
       ],
       "layer": "features",
       "name": "agentware_lib.features.dreamsteps.registry",
-      "not_owns": "any step HANDLER -> dreamsteps.step<step> (one file per step); the measure/capture primitives -> dreamsteps.dreamcapture; the git runner -> dreamsteps.dreamgit; the cycle DRIVER that iterates this registry (cmd_dream) -> features.dream. Step \"0\", the PACKAGE-repository pull, is RETIRED and is deliberately absent: package updates are delegated to the dedicated verified updater, and dream never mutates the repository root. See catalog/modules.json.",
+      "not_owns": "any step HANDLER -> dreamsteps.step<step> (one file per step); the measure/capture primitives -> dreamsteps.dreamcapture; what they ask git first -> dreamsteps.dreamgit; the cycle DRIVER that iterates this registry (cmd_dream) -> features.dream. Step \"0\", the PACKAGE-repository pull, is RETIRED and is deliberately absent: package updates are delegated to the dedicated verified updater, and dream never mutates the repository root. See catalog/modules.json.",
       "owns": "DREAM_STEP_FUNCS, the ORDER-BEARING tuple that binds each step id to its label and its handler, and _dream_parse_steps, the `--steps a,c,f` parser that validates a requested subset against it. This module is the ONE place the cycle's shape is declared: adding, removing or reordering a step is a single edit here plus the step's own file, and nothing else in the package knows the order.",
       "path": "scripts/agentware_lib/features/dreamsteps/registry.py",
       "test_file": "tests/unit/features/test_registry.py",
@@ -6701,8 +6738,6 @@
         "_dream_hg_check_gitignore",
         "_dream_hg_check_identity",
         "_dream_hg_check_kb_structure",
-        "_dream_hg_check_kdir_drift",
-        "_dream_hg_check_rebase",
         "_dream_hg_check_sentinel",
         "_dream_hg_check_templates",
         "_dream_step_health_gate"
@@ -6715,17 +6750,15 @@
         "agentware_lib.core.kblayout",
         "agentware_lib.core.paths",
         "agentware_lib.core.routing",
-        "agentware_lib.features.dreamsched",
-        "agentware_lib.ops.kbgit",
-        "agentware_lib.ops.staging"
+        "agentware_lib.features.dreamsched"
       ],
       "layer": "features",
       "name": "agentware_lib.features.dreamsteps.stephealthgate",
       "not_owns": "the KB-pull step whose pulls this converges after -> dreamsteps.stepkbpull; the scheduler installer + cron-line renderer it calls -> features.dreamsched; the other steps -> dreamsteps.step<step>; the ordered registry that binds this handler to id \"2\" -> dreamsteps.registry. See catalog/modules.json.",
-      "owns": "dream step \"2\" (_dream_step_health_gate), the battery that drives it (_dream_health_gate_checks), and the nine named checks it decomposes into, one per concern and in the cycle's fixed order: the onboarding sentinel (_dream_hg_check_sentinel), config completeness with safe-default forward-migration (_dream_hg_check_config), KB mode / handle / profile / schedule consistency (_dream_hg_check_identity), knowledge-dir drift (_dream_hg_check_kdir_drift), a stale or missing cron line (_dream_hg_check_cron), MAIN.md + index.json structure (_dream_hg_check_kb_structure), new shipped templates (_dream_hg_check_templates), the KB .gitignore (_dream_hg_check_gitignore) and a surfaced rebase-in-progress (_dream_hg_check_rebase).",
+      "owns": "dream step \"2\" (_dream_step_health_gate), the battery that drives it (_dream_health_gate_checks), and the seven named checks it decomposes into, one per concern and in the cycle's fixed order: the onboarding sentinel (_dream_hg_check_sentinel), config completeness with safe-default forward-migration (_dream_hg_check_config), KB mode / handle / profile / schedule consistency (_dream_hg_check_identity), a stale or missing cron line (_dream_hg_check_cron), MAIN.md + index.json structure (_dream_hg_check_kb_structure), new shipped templates (_dream_hg_check_templates) and the KB .gitignore (_dream_hg_check_gitignore). Which memory is meant is a person's choice: no check writes a memory folder into the settings. What a person has open in git is named by the steps that wait for it.",
       "path": "scripts/agentware_lib/features/dreamsteps/stephealthgate.py",
       "test_file": "tests/unit/features/test_stephealthgate.py",
-      "test_file_present": false,
+      "test_file_present": true,
       "verbs": []
     },
     {
@@ -6738,21 +6771,22 @@
       "dependency_direction": "features -> core, knowledge, ops, retrieval",
       "depends_on": [
         "agentware_lib.features.dreamsteps.dreamcapture",
-        "agentware_lib.ops.kbgit",
-        "agentware_lib.ops.staging",
+        "agentware_lib.features.dreamsteps.dreamgit",
         "agentware_lib.retrieval.bm25"
       ],
       "layer": "features",
       "name": "agentware_lib.features.dreamsteps.stepindexrebuild",
-      "not_owns": "rebuild_kb itself -> knowledge.index; the fingerprint primitive -> dreamsteps.dreamcapture; the pull that may have left the rebase in progress -> dreamsteps.stepkbpull; the other steps -> dreamsteps.step<step>; the ordered registry that binds this handler to id \"a\" -> dreamsteps.registry. See catalog/modules.json.",
-      "owns": "dream step \"a\" (_dream_step_index_rebuild) -- the single call to index.rebuild_kb, the SOLE cache writer, plus the before/after fingerprint delta that reports whether index.json and the BM25 cache actually changed, and the rebase-in-progress guard that refuses to rebuild from an inconsistent tree.",
+      "not_owns": "rebuild_kb itself -> knowledge.index; the fingerprint primitive -> dreamsteps.dreamcapture; what counts as open work, and its sentence -> dreamsteps.dreamgit; the other steps -> dreamsteps.step<step>; the ordered registry that binds this handler to id \"a\" -> dreamsteps.registry. See catalog/modules.json.",
+      "owns": "dream step \"a\" (_dream_step_index_rebuild) -- the single call to index.rebuild_kb, the SOLE cache writer, plus the before/after fingerprint delta that reports whether index.json and the BM25 cache actually changed, and the guard that refuses to rebuild while a person has a rebase or a merge open here.",
       "path": "scripts/agentware_lib/features/dreamsteps/stepindexrebuild.py",
       "test_file": "tests/unit/features/test_stepindexrebuild.py",
-      "test_file_present": false,
+      "test_file_present": true,
       "verbs": []
     },
     {
       "anchor_symbols": [
+        "_dream_commit",
+        "_dream_send",
         "_dream_step_kb_git"
       ],
       "depended_on_by": [
@@ -6761,28 +6795,22 @@
       "dependency_direction": "features -> core, knowledge, ops, retrieval",
       "depends_on": [
         "agentware_lib.core.gitio",
-        "agentware_lib.features.dreamsteps.dreamcapture",
+        "agentware_lib.features.dreamsteps.dreamgit",
         "agentware_lib.ops.kbgit",
-        "agentware_lib.ops.kbsync",
-        "agentware_lib.ops.staging"
+        "agentware_lib.ops.staging",
+        "agentware_lib.ops.typedword"
       ],
       "layer": "features",
       "name": "agentware_lib.features.dreamsteps.stepkbgit",
-      "not_owns": "the commit + push verbs it re-enters (cmd_kb_git_commit -> ops.staging, cmd_kb_git_push -> ops.kbsync); the work-tree / upstream / rebase probes -> ops.kbgit + ops.staging; the capture harness -> dreamsteps.dreamcapture; the other steps -> dreamsteps.step<step>; the ordered registry that binds this handler to id \"f\" -> dreamsteps.registry. See catalog/modules.json.",
-      "owns": "dream step \"f\" (_dream_step_kb_git) -- the cycle's LAST step and its only durable-backup action: commit the knowledge base through the shared kb-git commit verb and, when the KB has an upstream, optionally push it. Owns the two independent gates that make the step a clean no-op rather than a failure on an ordinary host: autocommit (AGENTWARE_KB_AUTOCOMMIT) governs the commit, and AGENTWARE_KB_PUSH governs ONLY the push, so a machine that commits locally but never pushes is a first-class configuration. Owns the before/after HEAD compare that decides whether anything was actually committed.",
+      "not_owns": "the words it re-enters (cmd_kb_git_commit -> ops.staging, pushed -> ops.typedword); the work-tree / server probes -> ops.kbgit; what counts as open work, and its sentence -> dreamsteps.dreamgit; the other steps -> dreamsteps.step<step>; the ordered registry that binds this handler to id \"f\" -> dreamsteps.registry. See catalog/modules.json.",
+      "owns": "dream step \"f\" (_dream_step_kb_git) -- the cycle's LAST step and its only durable-backup action: commit the knowledge base through the shared kb-git commit verb and, when the KB has a server, optionally send it. Owns the two independent gates that make the step a clean no-op rather than a failure on an ordinary host: autocommit (AGENTWARE_KB_AUTOCOMMIT) governs the commit, and AGENTWARE_KB_PUSH governs ONLY the push, so a machine that commits locally but never pushes is a first-class configuration. Owns the before/after HEAD compare that decides whether anything was actually committed.",
       "path": "scripts/agentware_lib/features/dreamsteps/stepkbgit.py",
       "test_file": "tests/unit/features/test_stepkbgit.py",
-      "test_file_present": false,
+      "test_file_present": true,
       "verbs": []
     },
     {
       "anchor_symbols": [
-        "_dream_pull_fetched",
-        "_dream_pull_head_sha",
-        "_dream_pull_offline_reason",
-        "_dream_pull_ok",
-        "_dream_pull_resolve_derived",
-        "_dream_pull_skip_reason",
         "_dream_step_kb_pull"
       ],
       "depended_on_by": [
@@ -6793,15 +6821,15 @@
         "agentware_lib.core.gitio",
         "agentware_lib.features.dreamsteps.dreamgit",
         "agentware_lib.ops.kbgit",
-        "agentware_lib.ops.staging"
+        "agentware_lib.ops.typedword"
       ],
       "layer": "features",
       "name": "agentware_lib.features.dreamsteps.stepkbpull",
-      "not_owns": "the timeout runner + post-pull conflict check -> dreamsteps.dreamgit; the perf/capture/fingerprint primitives -> dreamsteps.dreamcapture; the other steps -> dreamsteps.step<step>; the ordered registry that binds this handler to id \"1\" -> dreamsteps.registry. See catalog/modules.json.",
-      "owns": "dream step \"1\" (_dream_step_kb_pull) and the named helpers it decomposes into -- the short-HEAD reader (_dream_pull_head_sha), the three graceful skip guards (_dream_pull_skip_reason), the shared success payload (_dream_pull_ok), the offline / stale-lock classifier (_dream_pull_offline_reason) and the derived-file rebase resolver (_dream_pull_resolve_derived). The step's target is ALWAYS the knowledge base; the package repository is NEVER pulled or reset (see the RETIRED note below).",
+      "not_owns": "the receiving itself. That is the word `kb-git pull` (agentware_lib.ops.typedword.received): it merges beside the folder, sends nothing, writes over no unsaved text and lays the text that loses a clash on the shelf. The package repository is NEVER pulled or reset (see the RETIRED note below). The other steps -> dreamsteps.step<step>; the ordered registry that binds this handler to id \"1\" -> dreamsteps.registry. See catalog/modules.json.",
+      "owns": "dream step \"1\" (_dream_step_kb_pull): when there is nothing to receive from, how long the step may take, and what its result says.",
       "path": "scripts/agentware_lib/features/dreamsteps/stepkbpull.py",
       "test_file": "tests/unit/features/test_stepkbpull.py",
-      "test_file_present": false,
+      "test_file_present": true,
       "verbs": []
     },
     {
@@ -9619,6 +9647,7 @@
       ],
       "depended_on_by": [
         "agentware_lib.features.aftercommand",
+        "agentware_lib.features.dreamsteps.dreamgit",
         "agentware_lib.ops.asideword",
         "agentware_lib.ops.branchword",
         "agentware_lib.ops.fetchedlook",
@@ -9757,7 +9786,6 @@
     },
     {
       "anchor_symbols": [
-        "_first_line",
         "_refusal",
         "_sanitize_commit_tag",
         "_say_what_waits",
@@ -9768,12 +9796,9 @@
         "git_is_clean",
         "git_is_work_tree",
         "git_status",
-        "git_toplevel",
-        "git_tracked_paths"
+        "git_toplevel"
       ],
       "depended_on_by": [
-        "agentware_lib.features.dreamsteps.stephealthgate",
-        "agentware_lib.features.dreamsteps.stepindexrebuild",
         "agentware_lib.features.dreamsteps.stepkbgit",
         "agentware_lib.features.dreamsteps.stepkbpull",
         "agentware_lib.features.fanout",
@@ -9876,7 +9901,6 @@
         "register_kb_git"
       ],
       "depended_on_by": [
-        "agentware_lib.features.dreamsteps.stepkbgit",
         "agentware_lib.features.fanoutmq.mqintegrate",
         "agentware_lib.ops.savesend"
       ],
@@ -11932,6 +11956,7 @@
         "wait_for_git"
       ],
       "depended_on_by": [
+        "agentware_lib.features.dreamsteps.dreamgit",
         "agentware_lib.ops.asideword",
         "agentware_lib.ops.saveagain",
         "agentware_lib.ops.savecopy",
@@ -12656,17 +12681,13 @@
         "git_rebase_in_progress",
         "git_unmerged_paths",
         "kb_changed_knowledge_topics",
-        "kb_entry_ids",
         "kb_git_stage_allowlist",
         "kb_git_stage_scoped",
         "kb_rel_prefix"
       ],
       "depended_on_by": [
         "agentware_lib.features.aftercommand",
-        "agentware_lib.features.dreamsteps.stephealthgate",
-        "agentware_lib.features.dreamsteps.stepindexrebuild",
         "agentware_lib.features.dreamsteps.stepkbgit",
-        "agentware_lib.features.dreamsteps.stepkbpull",
         "agentware_lib.features.fanoutmq.mqintegrate",
         "agentware_lib.features.graphdag.graphlane",
         "agentware_lib.ops.asideword",
@@ -12696,7 +12717,7 @@
       "layer": "ops",
       "name": "agentware_lib.ops.staging",
       "not_owns": "what goes into a commit and what stays out (agentware_lib.ops.saver); the team-scoped allowlist and the caps (agentware_lib.ops.kbstage, re-exported here). Nor what is sent and when (ops.savesend), nor the nothing-lost gate kb_nothing_lost_gate, cmd_kb_git_push / cmd_kb_git_merge_continue and the `kb-git` registrar register_kb_git (ops.kbsync, which reads the ids here). Also does NOT own the git state queries (ops.kbgit) or the git runners (core.gitio, and ops.gitenv for a commit).",
-      "owns": "`kb-git commit` (cmd_kb_git_commit): which memory is meant (_memory_of), the subject and its rules (COMMIT_MSG_RE / COMMIT_SUBJECT_MAX / COMMIT_TOPICS_LIMIT / kb_changed_knowledge_topics / _format_topics_label / _truncate_subject), what is printed; the pull of `kb-git` by name (git_fetch / cmd_kb_git_pull, from ops.kbpull); what an open merge or rebase of a person has left (git_unmerged_paths / git_rebase_in_progress); and the entry-id readers the nothing-lost gate compares (git_entry_ids_at_ref / kb_entry_ids).",
+      "owns": "`kb-git commit` (cmd_kb_git_commit): which memory is meant (_memory_of), the subject and its rules (COMMIT_MSG_RE / COMMIT_SUBJECT_MAX / COMMIT_TOPICS_LIMIT / kb_changed_knowledge_topics / _format_topics_label / _truncate_subject), what is printed; the pull of `kb-git` by name (git_fetch / cmd_kb_git_pull, from ops.kbpull); what an open merge or rebase of a person has left (git_unmerged_paths / git_rebase_in_progress); and the entry ids that the nothing-lost gate compares (git_entry_ids_at_ref / entry_ids_of).",
       "path": "scripts/agentware_lib/ops/staging.py",
       "test_file": "tests/unit/ops/test_staging.py",
       "test_file_present": true,
@@ -12875,20 +12896,28 @@
     },
     {
       "anchor_symbols": [
+        "Word",
         "_deleted",
         "_first",
         "_print",
         "_reason",
+        "_sentences",
         "_told",
+        "_word",
+        "_write",
         "bring_back",
         "finish_move",
         "folder_again",
         "push",
+        "pushed",
         "receive",
+        "received",
         "what_waits"
       ],
       "depended_on_by": [
         "agentware_lib.features.aftercommand",
+        "agentware_lib.features.dreamsteps.stepkbgit",
+        "agentware_lib.features.dreamsteps.stepkbpull",
         "agentware_lib.ops.kbgit",
         "agentware_lib.ops.kbpull",
         "agentware_lib.ops.kbsync"
@@ -12914,7 +12943,7 @@
       "layer": "ops",
       "name": "agentware_lib.ops.typedword",
       "not_owns": "sending and receiving (agentware_lib.ops.savesend); the save (agentware_lib.ops.saver); the sentences (agentware_lib.core.say); the parser and the target of a word (agentware_lib.ops.kbsync, agentware_lib.ops.kbpull).",
-      "owns": "receive() and push(), the two words behind their commands; what both bring back first, the files of a folder that has lost its id and the notes whose deletion waits (bring_back), and the caller's own folder (folder_again); finish_move(), which puts a cut move right before a command reads a note; and what_waits(), the news that wait in this folder, for `kb-git status`.",
+      "owns": "receive() and push(), the two words behind their commands, and received() and pushed(), the same for a caller that has no person in front of it; what both bring back first, the files of a folder that has lost its id and the notes whose deletion waits (bring_back), and the caller's own folder (folder_again); finish_move(), which puts a cut move right before a command reads a note; and what_waits(), the news that wait in this folder, for `kb-git status`.",
       "path": "scripts/agentware_lib/ops/typedword.py",
       "test_file": "tests/unit/ops/test_typedword.py",
       "test_file_present": true,

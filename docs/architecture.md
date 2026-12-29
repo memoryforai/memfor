@@ -111,7 +111,7 @@ _241 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.pkgtrust` | `tests/unit/core/test_pkgtrust.py` | 6 |
 | `agentware_lib.core.projectcontext` | `tests/unit/core/test_projectcontext.py` | 7 |
 | `agentware_lib.core.routing` | `tests/unit/core/test_routing.py` | 26 |
-| `agentware_lib.core.say` | `tests/unit/core/test_say.py` | 11 |
+| `agentware_lib.core.say` | `tests/unit/core/test_say.py` | 12 |
 | `agentware_lib.core.teamid` | `tests/unit/core/test_teamid.py` | 3 |
 | `agentware_lib.core.wholefile` | `tests/unit/core/test_wholefile.py` | 33 |
 
@@ -187,14 +187,14 @@ _241 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.ops.fleet.fleetshard` | `tests/unit/ops/test_fleetshard.py` | 2 |
 | `agentware_lib.ops.fleet.fleettemplates` | `tests/unit/ops/test_fleettemplates.py` | 0 |
 | `agentware_lib.ops.freshness` | `tests/unit/ops/test_freshness.py` | 5 |
-| `agentware_lib.ops.gitenv` | `tests/unit/ops/test_gitenv.py` | 24 |
+| `agentware_lib.ops.gitenv` | `tests/unit/ops/test_gitenv.py` | 25 |
 | `agentware_lib.ops.gitguards` | `tests/unit/ops/test_gitguards.py` | 1 |
 | `agentware_lib.ops.gitlogin` | `tests/unit/ops/test_gitlogin.py` | 0 |
 | `agentware_lib.ops.gitobjects` | `tests/unit/ops/test_gitobjects.py` | 18 |
-| `agentware_lib.ops.kbgit` | `tests/unit/ops/test_kbgit.py` | 12 |
+| `agentware_lib.ops.kbgit` | `tests/unit/ops/test_kbgit.py` | 10 |
 | `agentware_lib.ops.kbpull` | `tests/unit/ops/test_kbpull.py` | 2 |
 | `agentware_lib.ops.kbstage` | `tests/unit/ops/test_kbstage.py` | 2 |
-| `agentware_lib.ops.kbsync` | `tests/unit/ops/test_kbsync.py` | 3 |
+| `agentware_lib.ops.kbsync` | `tests/unit/ops/test_kbsync.py` | 2 |
 | `agentware_lib.ops.keyscan` | `tests/unit/ops/test_keyscan.py` | 1 |
 | `agentware_lib.ops.loopanalytics` | `tests/unit/ops/test_loopanalytics.py` | 3 |
 | `agentware_lib.ops.loophealth` | `tests/unit/ops/test_loophealth.py` | 1 |
@@ -245,7 +245,7 @@ _241 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.ops.savemerge` | `tests/unit/ops/test_savemerge.py` | 3 |
 | `agentware_lib.ops.savemove` | `tests/unit/ops/test_savemove.py` | 3 |
 | `agentware_lib.ops.saver` | `tests/unit/ops/test_saver.py` | 8 |
-| `agentware_lib.ops.saverundo` | `tests/unit/ops/test_saverundo.py` | 9 |
+| `agentware_lib.ops.saverundo` | `tests/unit/ops/test_saverundo.py` | 10 |
 | `agentware_lib.ops.savesend` | `tests/unit/ops/test_savesend.py` | 2 |
 | `agentware_lib.ops.saveserver` | `tests/unit/ops/test_saveserver.py` | 3 |
 | `agentware_lib.ops.scaffoldcheck` | `tests/unit/ops/test_scaffoldcheck.py` | 1 |
@@ -264,12 +264,12 @@ _241 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.ops.shelf` | `tests/unit/ops/test_shelf.py` | 6 |
 | `agentware_lib.ops.shelfcopy` | `tests/unit/ops/test_shelfcopy.py` | 4 |
 | `agentware_lib.ops.skillcluster` | `tests/unit/ops/test_skillcluster.py` | 2 |
-| `agentware_lib.ops.staging` | `tests/unit/ops/test_staging.py` | 13 |
+| `agentware_lib.ops.staging` | `tests/unit/ops/test_staging.py` | 10 |
 | `agentware_lib.ops.steering` | `tests/unit/ops/test_steering.py` | 2 |
 | `agentware_lib.ops.team` | `tests/unit/ops/test_team.py` | 2 |
 | `agentware_lib.ops.templaterefresh` | `tests/unit/ops/test_templaterefresh.py` | 1 |
 | `agentware_lib.ops.tickcmd` | `tests/unit/ops/test_tickcmd.py` | 0 |
-| `agentware_lib.ops.typedword` | `tests/unit/ops/test_typedword.py` | 4 |
+| `agentware_lib.ops.typedword` | `tests/unit/ops/test_typedword.py` | 6 |
 
 #### `features/` — 71 modules
 
@@ -293,8 +293,8 @@ _241 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.features.dreamgate` | `tests/unit/features/test_dreamgate.py` | 5 |
 | `agentware_lib.features.dreamjournal` | `tests/unit/features/test_dreamjournal.py` | 2 |
 | `agentware_lib.features.dreamsched` | `tests/unit/features/test_dreamsched.py` | 3 |
-| `agentware_lib.features.dreamsteps.dreamcapture` | `tests/unit/features/test_dreamcapture.py` | 7 |
-| `agentware_lib.features.dreamsteps.dreamgit` | `tests/unit/features/test_dreamgit.py` | 1 |
+| `agentware_lib.features.dreamsteps.dreamcapture` | `tests/unit/features/test_dreamcapture.py` | 6 |
+| `agentware_lib.features.dreamsteps.dreamgit` | `tests/unit/features/test_dreamgit.py` | 3 |
 | `agentware_lib.features.dreamsteps.registry` | `tests/unit/features/test_registry.py` | 0 |
 | `agentware_lib.features.dreamsteps.stepaudit` | `tests/unit/features/test_stepaudit.py` | 1 |
 | `agentware_lib.features.dreamsteps.stepbenchredact` | `tests/unit/features/test_stepbenchredact.py` | 2 |

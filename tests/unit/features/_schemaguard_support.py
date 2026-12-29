@@ -156,13 +156,6 @@ _EXPECTED_INDEX_WRITER_DEFS = {
     # The lists of the folders whose notes came with a receive (`ops.savelists`).
     "renew": "cmd_kb_git_pull",
     "_mq_integrate_kb": "cmd_fanout_merge_queue",
-    # `_dream_step_kb_pull` was here until the monolith was deleted. It is NOT a
-    # capability that went away: the lib's copy delegates its whole derived
-    # reconcile to `_dream_pull_resolve_derived` (classified below, SAME owning
-    # command), so the write moved one frame down and the scan follows it there.
-    # The monolith's copy performed the rebuild INLINE, so while that file stood
-    # its name was discovered too and the row was load-bearing. Retiring it is
-    # enforced, not assumed -- see _RETIRED_INTO below.
     "_dream_step_index_rebuild": "cmd_dream",
     # --- task 54 (the `skill` port) ------------------------------------------
     # cmd_skill_add / cmd_skill_remove / cmd_skill_propose no longer appear here
@@ -189,7 +182,6 @@ _EXPECTED_INDEX_WRITER_DEFS = {
     # the scan now sees. Owning command unchanged — the only thing this map governs.
     "_propose_write": "cmd_skill_propose",
     "_scaffold_team_dir": "cmd_team",              # team create|register
-    "_dream_pull_resolve_derived": "cmd_dream",    # kb-pull step's derived reconcile
     # --- task 63 (migration 002, the additive team-mode scaffold) ------------
     # The shared-root twin of `_scaffold_team_dir`, classified as a PRIMITIVE
     # (None) rather than mapped to a dispatch command, because it has none: it is
@@ -205,8 +197,6 @@ _EXPECTED_INDEX_WRITER_DEFS = {
 _RETIRED_INTO = {
     # the lock acquisition stayed at the entry point, the body moved down
     "rebuild_kb": "_rebuild_kb_locked",
-    # the kb-pull step delegates its whole derived reconcile
-    "_dream_step_kb_pull": "_dream_pull_resolve_derived",
 }
 def _expected_index_writer_defs():
     """The expectation for the tree AS IT CURRENTLY STANDS.
@@ -225,7 +215,6 @@ def _expected_index_writer_defs():
     expected = dict(_EXPECTED_INDEX_WRITER_DEFS)
     if os.path.isfile(_fixtures.LEGACY_PATH):
         expected["rebuild_kb"] = None
-        expected["_dream_step_kb_pull"] = "cmd_dream"
     return expected
 _INDEX_WRITER_EXEMPT_COMMANDS = {
     "cmd_init", "cmd_attach", "cmd_fanout_merge_queue",

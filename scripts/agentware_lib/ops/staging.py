@@ -5,8 +5,8 @@ subject and its rules (COMMIT_MSG_RE / COMMIT_SUBJECT_MAX / COMMIT_TOPICS_LIMIT 
 kb_changed_knowledge_topics / _format_topics_label / _truncate_subject), what is
 printed; the pull of `kb-git` by name (git_fetch / cmd_kb_git_pull, from ops.kbpull);
 what an open merge or rebase of a person has left (git_unmerged_paths /
-git_rebase_in_progress); and the entry-id readers the nothing-lost gate compares
-(git_entry_ids_at_ref / kb_entry_ids).
+git_rebase_in_progress); and the entry ids that the nothing-lost gate compares
+(git_entry_ids_at_ref / entry_ids_of).
 
 Does NOT own: what goes into a commit and what stays out (agentware_lib.ops.saver);
 the team-scoped allowlist and the caps (agentware_lib.ops.kbstage, re-exported here).
@@ -351,21 +351,6 @@ def entry_ids_of(texts):
     return ids
 
 
-def kb_entry_ids(target):
-    """Set of entry frontmatter IDs in the WORKING TREE at `target`.
-
-    The same enumeration the index derives from (`scan_entry_files` +
-    `read_entry_frontmatter`); used by the nothing-lost gate to compute the
-    MERGED entry-ID set after a resolution.
-    """
-    ids = set()
-    for rel in index.scan_entry_files(target):
-        fm = frontmatter.read_entry_frontmatter(os.path.join(target, rel))
-        if fm.get("id"):
-            ids.add(fm["id"])
-    return ids
-
-
 _EXPORTS = [
     "KB_BLOB_MAX_BYTES", "_KB_BENCH_LEDGER_REL", "_KB_STAGE_REJECT_EXTS",
     "_is_committed_sink", "kb_rel_prefix", "_strip_rel_prefix",
@@ -374,7 +359,7 @@ _EXPORTS = [
     "COMMIT_SUBJECT_MAX", "COMMIT_TOPICS_LIMIT", "kb_changed_knowledge_topics",
     "_format_topics_label", "_truncate_subject", "cmd_kb_git_commit",
     "git_fetch", "cmd_kb_git_pull", "_is_derived_rel", "git_unmerged_paths",
-    "git_rebase_in_progress", "git_entry_ids_at_ref", "entry_ids_of", "kb_entry_ids",
+    "git_rebase_in_progress", "git_entry_ids_at_ref", "entry_ids_of",
     "_kb_commit_subject",
 ]
 

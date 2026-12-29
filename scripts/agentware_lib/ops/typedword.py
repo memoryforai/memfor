@@ -1,6 +1,7 @@
 """agentware_lib.ops.typedword — what `kb-git pull` and `kb-git push` do beside sending (layer: ops).
 
-Owns: receive() and push(), the two words behind their commands; what both bring back
+Owns: receive() and push(), the two words behind their commands, and received() and
+pushed(), the same for a caller that has no person in front of it; what both bring back
 first, the files of a folder that has lost its id and the notes whose deletion waits
 (bring_back), and the caller's own folder (folder_again); finish_move(), which puts a
 cut move right before a command reads a note; and what_waits(), the news that wait in
@@ -18,6 +19,7 @@ was laid aside or could not be sent: a loop that has done its work would then be
 called failed. What did not go out is said, with the reason.
 """
 
+import collections
 import json
 import os
 import sys
@@ -41,6 +43,11 @@ import agentware_lib.ops.staging as staging
 WAIT = 45       # seconds for a save that is at work
 #: Then the reason is all there is to say; a pull has no note that waits.
 _ONLY_WAITING = ("waiting", "too slow")
+
+#: What became of a word. line: the last line for the person. went: the news could come,
+#: or all that is in git here is on the server. why: the reason if not, in one sentence.
+#: said: all sentences for the error output. fault: memfor itself has failed.
+Word = collections.namedtuple("Word", "line went why said fault")
 
 
 # --- before anything is sent or received -------------------------------------
@@ -141,9 +148,18 @@ def finish_move(target):
 
 
 # --- what is said ------------------------------------------------------------
+def _sentences(notes):
+    """Each one once."""
+    return list(dict.fromkeys(say.saved(s, **p) for s, p in notes))
+
+
 def _print(notes):
-    """Sentences for a person: they go to the error output, each one once."""
-    for line in dict.fromkeys(say.saved(s, **p) for s, p in notes):
+    """Sentences for a person: they go to the error output."""
+    _write(_sentences(notes))
+
+
+def _write(lines):
+    for line in lines:
         sys.stderr.write(line + "\n")
 
 
@@ -154,48 +170,67 @@ def _reason(sent):
     return "see the line above"
 
 
+def _word(line, went, sent, said):
+    """The answer of a word -> Word."""
+    held = sent.why or sent.news
+    if not held:
+        return Word(line, went, "", said, False)
+    why = _reason(sent) if held[0] in _ONLY_WAITING else say.saved(held[0], **held[1])
+    return Word(line, went, "" if went else why, said, saveanswer.is_fault(*held))
+
+
 def _told(folder, team, first, sent, done, only_waiting):
-    """Print all that is said of this word. `only_waiting`: also a reason that waiting
-    can help stands there as a sentence; for a pull it stands in the last line alone.
+    """All that is said of this word -> the sentences. `only_waiting`: also a reason that
+    waiting can help stands there; for a pull it stands in the last line alone.
     """
     notes = first + sent.notes
     if sent.why and (only_waiting or sent.why[0] not in _ONLY_WAITING):
         notes = notes + [sent.why]
     notes = [n for n in notes + [sent.news] * bool(sent.news)
              if not saveanswer.is_fault(*n)]
-    _print(saveanswer.without_member_row(folder, notes))
-    for line in saveanswer.faults(saveanswer.log_of(folder, team), done):
-        sys.stderr.write(line + "\n")
+    said = _sentences(saveanswer.without_member_row(folder, notes))
+    said += saveanswer.faults(saveanswer.log_of(folder, team), done)
     last = saver.lies(folder, team)
-    if last:
-        _print([last])
+    return said + _sentences([last] if last else [])
 
 
 # --- the two words -----------------------------------------------------------
-def receive(target):
-    """`kb-git pull`: bring the news, send nothing -> (the last line for the person,
-    whether the server was asked and the folder could follow).
+def received(target, limit=None):
+    """Bring the news, send nothing -> Word. It prints nothing.
+
+    limit: seconds; without one it takes as long as it takes.
     """
     folder, team, _area = staging._memory_of(target)
     first = _first(gitenv.Clone(folder), team)
-    sent = savesend.pull(folder, team, me=saveanswer.me())
-    _told(folder, team, first, sent, "the news of the others may be missing", False)
+    sent = savesend.pull(folder, team, me=saveanswer.me(), limit=limit)
+    said = _told(folder, team, first, sent, "the news of the others may be missing", False)
     if sent.why:
-        return ("skipped — %s (offline or diverged; not blocking work)."
-                % _reason(sent)), False
+        return _word("skipped — %s (offline or diverged; not blocking work)."
+                     % _reason(sent), False, sent, said)
     if sent.news:
-        return "the news wait, see the line above (not blocking work).", False
+        return _word("the news wait, see the line above (not blocking work).", False,
+                     sent, said)
     line = "%d file%s came" % (sent.came, "" if sent.came == 1 else "s")
     if sent.rebuilt:
         line += " (index rebuilt from pulled frontmatter)"
-    return line if sent.came else "up to date", True
+    return _word(line if sent.came else "up to date", True, sent, said)
 
 
-def push(target, as_one=False):
-    """`kb-git push`: send all that is in git here -> the last line for the person.
+def receive(target):
+    """`kb-git pull` -> (the last line for the person, whether the server was asked and
+    the folder could follow).
+    """
+    word = received(target)
+    _write(word.said)
+    return word.line, word.went
+
+
+def pushed(target, as_one=False, limit=None):
+    """Send all that is in git here -> Word. It prints nothing.
 
     as_one: first the open text of the team goes into git, then all that is unsent goes
-    out as one commit with the last texts.
+    out as one commit with the last texts. limit: seconds; without one it takes as long
+    as it takes.
     """
     folder, team, area = staging._memory_of(target)
     clone = gitenv.Clone(folder)
@@ -205,15 +240,25 @@ def push(target, as_one=False):
         saved = saver.save(folder, team, area=area)
         first += saved.notes + savelists.renew(
             clone, savelists.touched(clone, saved.came))
-    sent = savesend.send(folder, team, me=saveanswer.me(), limit=None, as_one=as_one)
+    sent = savesend.send(folder, team, me=saveanswer.me(), limit=limit, as_one=as_one)
     done = ("all that is in git here is sent" if sent.state == "sent"
             else "what is in git here is not sent yet")
-    _told(folder, team, first, sent, done, True)
+    said = _told(folder, team, first, sent, done, True)
+    went = sent.state == "sent"
     if sent.state == "alone":
-        return "no server, nothing to send (local-only)."
-    if sent.why:
-        return "skipped — %s (not sent; not blocking work)" % _reason(sent)
-    return "pushed" if sent.pushes else "up to date, the server has all of it"
+        line = "no server, nothing to send (local-only)."
+    elif sent.why:
+        line = "skipped — %s (not sent; not blocking work)" % _reason(sent)
+    else:
+        line = "pushed" if sent.pushes else "up to date, the server has all of it"
+    return _word(line, went, sent, said)
+
+
+def push(target, as_one=False):
+    """`kb-git push` -> the last line for the person."""
+    word = pushed(target, as_one)
+    _write(word.said)
+    return word.line
 
 
 # --- for `kb-git status` ------------------------------------------------------
@@ -238,7 +283,10 @@ _EXPORTS = [
     "bring_back",
     "folder_again",
     "finish_move",
+    "Word",
+    "received",
     "receive",
+    "pushed",
     "push",
     "what_waits",
 ]

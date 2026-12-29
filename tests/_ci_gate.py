@@ -86,6 +86,7 @@ SYSTEMS = ("macos", "linux", "windows")
 #: No module here may skip a test: `tests/gates/test_ci_gate_stages.py`.
 START_MODULES = (
     ("tests.gates.test_clean_wrapper", SYSTEMS, ""),
+    ("tests.gates.test_one_git_writer", SYSTEMS, ""),
     ("tests.integration.test_harness_present", SYSTEMS, ""),
     ("tests.integration.test_no_lock_no_write", SYSTEMS, ""),
     ("tests.integration.test_printed_lines", SYSTEMS, ""),
@@ -100,6 +101,11 @@ START_MODULES = (
     ("tests.unit.core.test_teamid", SYSTEMS, ""),
     ("tests.unit.core.test_wholefile", SYSTEMS, ""),
     ("tests.unit.features.test_aftercommand", SYSTEMS, ""),
+    ("tests.unit.features.test_dreamgit", SYSTEMS, ""),
+    ("tests.unit.features.test_stephealthgate", SYSTEMS, ""),
+    ("tests.unit.features.test_stepindexrebuild", SYSTEMS, ""),
+    ("tests.unit.features.test_stepkbgit", SYSTEMS, ""),
+    ("tests.unit.features.test_stepkbpull", SYSTEMS, ""),
     ("tests.unit.ops.test_asideword", SYSTEMS, ""),
     ("tests.unit.ops.test_branchword", SYSTEMS, ""),
     ("tests.unit.ops.test_fetchedlook", SYSTEMS, ""),

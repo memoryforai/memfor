@@ -675,12 +675,18 @@ order, each step idempotent and individually skippable:
 
 | Step | What it does | Mutation |
 |---|---|---|
+| **1** kb pull | bring the news of the others, as `kb-git pull` does; sends nothing. A text that loses a clash lies aside and is named in the journal | the memory's folder, through the saver |
+| **2** health-gate | check settings, profile, schedule and structure; fill in a missing setting, a stale schedule, a new template | settings with a default, never which memory is meant |
 | **a** index rebuild | regenerate index.json + rosters + FEATURES + BM25 cache | derived caches (sole writer) |
 | **b** bench redact | scrub `gold_path` PII from the benchmark ledger | ledger `gold_path` only |
 | **c** audit `--with-tests` | full health check (incl. unittest + gate) | none (read-only) |
 | **d** eval `--record` | append ONE reliability row, then redact it | one append-only ledger row |
 | **e** detect & report | `audit --stale` + worklog scan → writes an actionable `logs/dream-report-latest.md` | **none** — REPORTS only |
 | **f** kb-git commit | nightly backup (+ optional push), gated on autocommit; push separately gated on `AGENTWARE_KB_PUSH` | one KB commit |
+
+Steps **1**, **a** and **f** wait while you have a rebase or a merge open in the memory:
+they are skipped, and the journal says why. The night never ends your open work. If the
+server cannot be reached, step 1 is skipped and step f says that nothing was sent.
 
 ```bash
 scripts/agentware dream --dry-run            # show the ordered plan; mutate nothing
@@ -730,17 +736,17 @@ needs no re-derivation.
   `<knowledge-dir>/logs/dream-scheduler.log` (gitignored), whose dir is created on
   install (launchd will not create it itself). A scheduled run that fails is now
   fully recoverable from disk.
-- **Best-effort max-runtime guard (fully offline).** `AGENTWARE_DREAM_MAX_RUNTIME`
+- **Best-effort max-runtime guard.** `AGENTWARE_DREAM_MAX_RUNTIME`
   (default 30m, `off` to disable) caps the cycle's wall-clock so a hung/runaway
   step cannot stack nightly. The guard is a **between-steps** check — it never
   interrupts a step already running (interrupting a sanctioned writer mid-`index
   rebuild`/git-commit risks a torn KB). On trip it stops the remaining steps,
   records a **PARTIAL** cycle + the trip reason to the journal + metric, and exits
   non-zero.
-- **Fully offline — no external monitoring.** Dream makes **no network calls**
-  under any configuration. There is **no** outbound-ping / dead-man's-switch
+- **No external monitoring.** The only server that dream asks is the one of your
+  memory (steps 1 and f), and only if it has one. There is **no** outbound-ping / dead-man's-switch
   integration (e.g. healthchecks.io) anywhere in the code — this was considered
-  and **deliberately dropped** to preserve the offline, no-new-dependency boundary
+  and **deliberately dropped** to preserve the no-new-dependency boundary
   (`R-DEP-01`). The **local** `dream_health` heartbeat (age + outcome) is the
   in-box signal; an operator who wants off-box alerting points **their own**
   monitor at the local artifacts (`logs/metrics.jsonl`, `logs/dream-failures/`).
@@ -785,7 +791,7 @@ shaped this design:
   artifacts above add the structured failure logs + stop discarding scheduler
   output; the max-runtime guard is the timeout; `dream_health` (age + outcome) is
   the **local** heartbeat. The off-box external monitor is intentionally left to the
-  operator to keep dream offline. _(CronBeacon — Cron Job Best Practices,
+  operator. _(CronBeacon — Cron Job Best Practices,
   cronbeacon.dev/guides/cron-job-best-practices.)_
 
 > **Phase 2 (deferred, NOT in Phase 1):** all LLM-driven curation lives behind a

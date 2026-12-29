@@ -236,6 +236,18 @@ SAVING_ROWS = (
      LOCAL, 22, "tests.unit.core.test_personterminal",
      "ask only for the terminal: the shell of a chat has one too, and an agent then "
      "hides the notes of a team on another branch"),
+    ("kb:one-place-writes-git", "kb_integrity",
+     "No git commit, merge or push in Python or shell outside the saver, except in "
+     "five files with a reason; nothing rebases, and no message can destroy a text",
+     LOCAL, 22, "tests.gates.test_one_git_writer",
+     "let a script of the loop send by itself: what the server has meanwhile gets lost "
+     "or the run stops half-way"),
+    ("kb:the-night-goes-through-the-saver", "kb_integrity",
+     "The dream steps receive, save and send like everybody else, wait while a person "
+     "has work open, and call nothing sent that the server does not have",
+     LOCAL, 22, "tests.unit.features.test_stepkbgit",
+     "say `pushed` after every try: a memory whose server is away for weeks looks "
+     "like one that is backed up each night"),
 )
 
 SAVING_PROBES = {
@@ -446,5 +458,17 @@ SAVING_PROBES = {
         "path": "scripts/agentware_lib/core/personterminal.py",
         "find": "            and not any(os.environ.get(mark) for mark in CHAT_MARKS))",
         "replace": "            )"
+    },
+    "kb:one-place-writes-git": {
+        "kind": "replace",
+        "path": "scripts/loop/hooks.sh",
+        "find": "    scripts/agentware kb-git pull || true",
+        "replace": "    git pull || true"
+    },
+    "kb:the-night-goes-through-the-saver": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/features/dreamsteps/stepkbgit.py",
+        "find": "    result[\"pushed\"] = word.went",
+        "replace": "    result[\"pushed\"] = True"
     },
 }

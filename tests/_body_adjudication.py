@@ -46,15 +46,14 @@ from _body_adjudication_siblings import SIBLING_ROWS  # noqa: E402
 # --------------------------------------------------------------------------
 
 # Task 21 split the dream STEP module into a package with one file per step.
-# The health-gate step's nine checks each became a named `_dream_hg_check_*`
-# helper, so the parent shrank 4854 -> 699 while gaining nine receivers. Naming
-# them individually is what makes this a split rather than a deletion: drop any
+# The health-gate step's checks each became a named `_dream_hg_check_*`
+# helper, so the parent shrank 4854 -> 699 while gaining nine receivers. Two went
+# with the saver (see the row). Naming them individually is what makes this a split rather than a deletion: drop any
 # one check and the gate reddens on a missing absorber.
 _DREAM_HG = "scripts/agentware_lib/features/dreamsteps/stephealthgate.py"
 _DREAM_HG_CHECKS = (
     "_dream_hg_check_config", "_dream_hg_check_cron", "_dream_hg_check_gitignore",
     "_dream_hg_check_identity", "_dream_hg_check_kb_structure",
-    "_dream_hg_check_kdir_drift", "_dream_hg_check_rebase",
     "_dream_hg_check_sentinel", "_dream_hg_check_templates",
 )
 
@@ -251,11 +250,15 @@ ADJUDICATIONS = {
     "_dream_health_gate_checks": {
         "adjudication": "decomposed",
         "host": _DREAM_HG,
-        "floor_chars": 699,
+        "floor_chars": 662,
         "absorbs": [_DREAM_HG + "::" + n for n in _DREAM_HG_CHECKS],
         "rationale": "Task 21 split the dream step module into one file per "
-                     "step; the nine health checks became named helpers in the "
-                     "same file. Logic relocated, not removed.",
+                     "step; the health checks became named helpers in the same "
+                     "file. Two of the nine are gone on purpose: the one that told "
+                     "a person to abort an open rebase (the steps that wait for it "
+                     "name it now, tests/unit/features/test_dreamgit.py) and the one "
+                     "that wrote a memory folder into the settings "
+                     "(tests/unit/features/test_stephealthgate.py).",
     },
     "build_index_from_frontmatter": {
         "adjudication": "decomposed",

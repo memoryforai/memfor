@@ -1,4 +1,5 @@
-"""ADJUDICATIONS — the words of `kb-git` that send and receive in the new way.
+"""ADJUDICATIONS — the words of `kb-git` and the steps of the night that save, send and
+receive in the new way.
 
 The shared reason: memfor no longer rebases. It merges beside the folder and pushes
 exactly that commit (`ops.savesend`), so no word stops half-way, none is continued, and
@@ -65,5 +66,40 @@ SAVING_ROWS = {
                      "longer after each round, up to a limit. "
                      "tests/unit/ops/test_savesend.py holds the end, "
                      "tests/integration/test_adopted_capabilities.py the wait.",
+    },
+    "kb_entry_ids": {
+        "adjudication": "superseded",
+        "successor": "scripts/agentware_lib/ops/staging.py::git_entry_ids_at_ref",
+        "floor_chars": 1480,
+        "rationale": "It read the entry ids of the open folder after a rebase, for the "
+                     "nothing-lost gate. Nothing is merged in the folder any more: the gate "
+                     "reads the ids of the merged commit before it is sent. tests/unit/ops/test_savesend.py holds that a merge "
+                     "which would lose an entry is not sent.",
+    },
+    "_dream_step_kb_pull": {
+        "adjudication": "superseded",
+        "floor_chars": 1068,
+        "rationale": "The night had a merge and a rebase of its own, with an autostash "
+                     "that threw away open text in a clash. `ops.typedword.received` "
+                     "receives for it now, with the same five minutes. The two clean "
+                     "skips and the result of the step stay here; "
+                     "tests/unit/features/test_stepkbpull.py holds them.",
+    },
+    "_dream_step_kb_git": {
+        "adjudication": "superseded",
+        "floor_chars": 1251,
+        "rationale": "The commit moved to `_dream_commit` in the same file and the "
+                     "sending to `_dream_send`, and `pushed` "
+                     "is what the sender says and no longer its exit code, which is 0 "
+                     "also when nothing went out. The two gates and the skips stay here; "
+                     "tests/unit/features/test_stepkbgit.py holds them.",
+    },
+    "_dream_step_index_rebuild": {
+        "adjudication": "superseded",
+        "floor_chars": 732,
+        "rationale": "The guard for an open rebase asks the saver (`_dream_open_work`), "
+                     "which also knows a merge, a cherry-pick and a clash; the rebuild "
+                     "is the same. tests/unit/features/test_stepindexrebuild.py holds "
+                     "both.",
     },
 }

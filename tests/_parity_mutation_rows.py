@@ -189,7 +189,7 @@ MUTATION_PROBES = {
     "dream:never-mutates-the-package-tree": {
         "kind": "append",
         "path": "scripts/agentware_lib/features/dreamsteps/dreamgit.py",
-        "text": "\n\ndef _dream_revert_worktree(target, sha):\n    \"\"\"Restored hard-reset in the dream corpus (the invariant this row gates).\"\"\"\n    return _git_timed(target, \"reset\", \"--hard\", sha)\n"
+        "text": "\n\ndef _dream_revert_worktree(target, sha):\n    \"\"\"Restored hard-reset in the dream corpus (the invariant this row gates).\"\"\"\n    return _git(target, \"reset\", \"--hard\", sha)\n"
     },
     # ------------------------------------------------------ evaluation_quality
     "eval:ab-gate-layout-aware-extraction": {

@@ -371,5 +371,50 @@ class OddClonesTest(TwoClonesTestCase):
         self.assertIsNone(self.ben.read("teams/ui/work/p/news.md"))
 
 
+class NightTest(LedTestCase):
+    """The real `dream`, while two people write in one memory."""
+
+    LINES = "teams/ops/list.md"
+
+    def further(self):
+        self.ana.write(self.LINES, LIST)
+        self.assertEqual(self.ana.save(), ("", "pushed"))
+        self.ben.git("pull", "-q", "--ff-only")
+
+    def night(self):
+        """-> {name of the step: its result}."""
+        _code, out, said = self.ana.command(
+            "dream", "--force", "--steps", "1,a,f", "--format", "json",
+            AGENTWARE_KNOWLEDGE_DIR=os.path.join(self.ana.clone, "teams", "ops"))
+        self.assertIn("{", out, said)
+        return {step["step"]: step for step in json.loads(out)["steps"]}
+
+    def aside(self):
+        """What lies on ana's shelf under the name of the note."""
+        found = []
+        for folder, _dirs, files in os.walk(os.path.join(self.ana.home, ".memfor")):
+            for name in files:
+                if name == "list.md":
+                    with open(os.path.join(folder, name), "rb") as f:
+                        found.append(f.read())
+        return found
+
+    def test_the_same_line_twice_leaves_one_text_on_the_shelf(self):
+        mine = LIST.replace(b"5\n", b"mine\n")
+        his = LIST.replace(b"5\n", b"his\n")
+        self.ana.write(self.LINES, mine)
+        self.ana.git("commit", "-q", "-am", "mine")
+        self.ben.write(self.LINES, his)
+        self.ben.git("commit", "-q", "-am", "his")
+        self.ben.git("push", "-q")
+        steps = self.night()
+        self.assertEqual([s["status"] for s in steps.values()], ["ok"] * 3, steps)
+        self.assertIn("Their line stands", " ".join(steps["1"]["said"]))
+        self.night()
+        self.assertEqual((self.ana.read(self.LINES), self.aside()), (his, [mine]))
+        self.assertFalse(os.path.exists(os.path.join(self.ana.clone, ".git",
+                                                     "rebase-merge")))
+
+
 if __name__ == "__main__":
     unittest.main()

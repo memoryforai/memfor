@@ -191,8 +191,8 @@ def opened(clone):
             commit = gitenv.asked(clone.top, "rev-parse", "-q", "--verify", name)
             if commit:
                 return _open_work(work, commit)
-    # `stash pop`, `pull --autostash` and `merge --squash` leave both texts in a
-    # file and none of the signs above.
+    # `stash pop`, a pull that stashes by itself and `merge --squash` leave both
+    # texts in a file and none of the signs above.
     clash = gitenv.names(clone.top, "ls-files", "-u", "-z")
     if clash:
         return Opened(gitenv.NotYet("a clash", clash=clash[0].split("\t", 1)[1]),

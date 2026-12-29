@@ -67,6 +67,14 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
   It no longer starts an agent to merge two texts.
 - **A run that stops before its first ticked task leaves its line in `fleet/` too.** An
   error in counting lost it, so exactly these runs were missing in the reports.
+- **The night saves, receives and sends like everybody else.** `dream` used to rebase the
+  open folder and to call a backup sent that had not left the computer. Now it goes
+  through the same save as every command, waits while you have a rebase or a merge open,
+  and says in its journal what was laid aside or not sent. It no longer advises
+  to give up an open rebase, which threw away what was written meanwhile, and it no
+  longer writes a memory folder into your settings.
+- **One place writes git in a memory.** A test reads the whole engine and fails if a
+  script or a module commits, merges or pushes by itself.
 
 ### Added
 

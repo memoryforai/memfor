@@ -223,10 +223,9 @@ class SchemaGuardTest(unittest.TestCase):
     def test_schemaguard_a_retired_writer_row_MOVED_it_did_not_vanish(self):
         """Every `_RETIRED_INTO` row is a delegation, proven from the source.
 
-        Deleting the monolith removed two names from the discovered set --
-        `rebuild_kb` and `_dream_step_kb_pull` -- because the monolith's copies
-        performed the index write INLINE while the lib's copies hand it to a
-        callee. Updating the expectation to match a smaller discovered set is
+        Deleting the monolith removed `rebuild_kb` from the discovered set, because
+        the monolith's copy performed the index write INLINE while the lib's copy
+        hands it to a callee. Updating the expectation to match a smaller discovered set is
         the move that quietly turns this completeness gate into a record of
         whatever the scan last happened to find, so the shrink is justified
         HERE, mechanically, instead of in a comment.
@@ -277,10 +276,8 @@ class SchemaGuardTest(unittest.TestCase):
         self.assertTrue(_RETIRED_INTO)
         self.assertEqual(_EXPECTED_INDEX_WRITER_DEFS["_rebuild_kb_locked"], None,
                          "rebuild_kb was a primitive; its successor must be too")
-        self.assertEqual(_EXPECTED_INDEX_WRITER_DEFS["_dream_pull_resolve_derived"],
-                         "cmd_dream",
-                         "_dream_step_kb_pull was owned by cmd_dream; so is its "
-                         "successor")
+        # The night receives through the saver: the lists are made anew by `renew`.
+        self.assertEqual(_EXPECTED_INDEX_WRITER_DEFS["renew"], "cmd_kb_git_pull")
 
     # --- newer-.schema refusal for EVERY writer (older CLI on newer KB) ------
     def test_schemaguard_all_writers_refuse_on_newer_kb(self):

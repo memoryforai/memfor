@@ -12,9 +12,9 @@ Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; re
 
 Two rules. Nothing is covered that lies nowhere else: a newer text takes the place
 of an older one only if it still holds every line that was new in it. And no copy
-goes while something is open, because after `--continue` a person can still type
-`--abort`; nor before the server has the text, because `git pull --rebase` drops a
-merge commit with all that stands only in it.
+goes while something is open, because after `--continue` a person can still give it
+all up; nor before the server has the text, because a pull that rebases drops a merge
+commit with all that stands only in it.
 """
 
 import hashlib

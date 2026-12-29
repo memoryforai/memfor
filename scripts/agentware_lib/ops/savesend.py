@@ -520,9 +520,9 @@ def send(folder, team=None, saved=None, me=None, runs=(), limit=WAIT, may_push=T
     return out
 
 
-def pull(folder, team=None, me=None, runs=()):
+def pull(folder, team=None, me=None, runs=(), limit=None):
     """`kb-git pull`: receive all that is new, send nothing -> Sent."""
-    return send(folder, team, me=me, runs=runs, limit=None, may_push=False)
+    return send(folder, team, me=me, runs=runs, limit=limit, may_push=False)
 
 
 _EXPORTS = [

@@ -6,7 +6,7 @@ validates a requested subset against it. This module is the ONE place the cycle'
 shape is declared: adding, removing or reordering a step is a single edit here
 plus the step's own file, and nothing else in the package knows the order.
 Does NOT own: any step HANDLER -> dreamsteps.step<step> (one file per step); the
-measure/capture primitives -> dreamsteps.dreamcapture; the git runner ->
+measure/capture primitives -> dreamsteps.dreamcapture; what they ask git first ->
 dreamsteps.dreamgit; the cycle DRIVER that iterates this registry (cmd_dream) ->
 features.dream. Step "0", the PACKAGE-repository pull, is RETIRED and is
 deliberately absent: package updates are delegated to the dedicated verified

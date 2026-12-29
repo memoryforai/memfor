@@ -303,6 +303,63 @@ class PushTest(WordTestCase):
                 self.assertEqual("all that is in git here is sent" in said, there, said)
 
 
+class WithoutAPersonTest(WordTestCase):
+    """received() and pushed(), for a caller that prints nothing: the night."""
+
+    def quiet(self, word, **how):
+        out, said = self.types(word, self.ops, **how)
+        self.assertEqual(said, "")
+        return out
+
+    def test_it_went(self):
+        self.he({UI_LIST: lines("his")})
+        word = self.quiet(typedword.received)
+        self.assertEqual(word, ("1 file came", True, "", [], False))
+        self.unsent()
+        self.assertEqual(self.quiet(typedword.pushed), ("pushed", True, "", [], False))
+
+    def test_the_reason_stands_in_the_answer(self):
+        self.unsent()
+        os.rename(self.hub, self.hub + ".off")
+        for ask in (typedword.received, typedword.pushed):
+            word = self.quiet(ask)
+            self.assertFalse(word.went or word.fault, word)
+            self.assertIn("the server could not be read", word.why)
+        self.assertIn("not sent yet", " ".join(word.said))
+        os.rename(self.hub + ".off", self.hub)
+        self.git("switch", "-q", "-c", "topic")
+        word = self.quiet(typedword.pushed)
+        self.assertIn("branch topic is open", word.why)  # not "see the line above"
+
+    def test_sent_although_the_news_wait(self):
+        """Then there is no reason why it did not go: it did."""
+        self.put("README.md", "one\n")
+        self.git("add", "README.md")
+        self.git("commit", "-q", "-m", "x")
+        self.git("push", "-q")
+        self.he({"README.md": "his\n"})
+        self.put("README.md", "open\n")
+        name = self.unsent()
+        word = self.quiet(typedword.pushed)
+        self.assertEqual((word.went, word.why, self.there(name)), (True, "", b"n\n"))
+        self.assertIn("README.md has unsaved text here", " ".join(word.said))
+        word = self.quiet(typedword.received)
+        self.assertFalse(word.went)
+        self.assertIn("README.md has unsaved text here", word.why)
+
+    def test_a_fault_is_marked(self):
+        with mock.patch.object(savesend._Send, "_turn", side_effect=ZeroDivisionError("x")):
+            word = self.quiet(typedword.received)
+        self.assertEqual((word.went, word.fault), (False, True))
+
+    def test_the_time_is_handed_on(self):
+        with mock.patch.object(savesend, "pull", wraps=savesend.pull) as pull, \
+                mock.patch.object(savesend, "send", wraps=savesend.send) as send:
+            self.quiet(typedword.received, limit=7)
+            self.quiet(typedword.pushed, limit=7)
+        self.assertEqual([m.call_args.kwargs["limit"] for m in (pull, send)], [7, 7])
+
+
 class WhatWaitsTest(WordTestCase):
 
     def test_nothing(self):
