@@ -67,6 +67,9 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
   It no longer starts an agent to merge two texts.
 - **A run that stops before its first ticked task leaves its line in `fleet/` too.** An
   error in counting lost it, so exactly these runs were missing in the reports.
+- **Every run writes a file of its own in `fleet/`**, `<name>.<run id>.jsonl`. Two runs
+  of one person on two computers used to add to one file, so one of the two lines was
+  laid aside as a conflict. `fleet issues` and `fleet impact` read old and new files.
 - **The night saves, receives and sends like everybody else.** `dream` used to rebase the
   open folder and to call a backup sent that had not left the computer. Now it goes
   through the same save as every command, waits while you have a rebase or a merge open,

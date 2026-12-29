@@ -9,6 +9,7 @@ Hermetic: homes, clones and the server lie in a temporary folder.
 from tests._org_writers import HERMETIC_ENV
 from tests._paths import REPO_ROOT
 
+import json
 import os
 import shutil
 import subprocess
@@ -39,6 +40,7 @@ personterminal.is_person_terminal = lambda: True
 import agentware_lib.cli as cli
 sys.exit(cli.main(sys.argv[2:]))
 """
+RUN_FILE = r"^teams/ops/fleet/ana\.[0-9]{6}-[0-9a-f]{12}\.jsonl$"
 LIST = b"".join(b"%d\n" % n for n in range(1, 10))
 
 
@@ -184,6 +186,20 @@ class TwoClonesTestCase(unittest.TestCase):
         done = subprocess.run(["git", "cat-file", "blob", "main:" + name], cwd=self.hub,
                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         return None if done.returncode else done.stdout
+
+    def runs(self, computer=None):
+        """The files of ana's runs that are in git on the server, or at this computer
+        -> {path: its lines}. Each run has a file of its own.
+        """
+        def git(*words):
+            return subprocess.run(["git", *words], cwd=computer.clone if computer else
+                                  self.hub, stdout=subprocess.PIPE, check=True).stdout
+
+        names = git("ls-tree", "-r", "--name-only", "main", "teams/ops/fleet").split()
+        for name in names:
+            self.assertRegex(name.decode(), RUN_FILE)
+        return {name.decode(): [json.loads(row) for row in git(
+            "cat-file", "blob", b"main:" + name).splitlines()] for name in names}
 
     def lead(self, computer, team="ops"):
         computer.agentware("config", "--set-org-root", computer.clone)

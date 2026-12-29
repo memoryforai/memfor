@@ -3670,6 +3670,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/ops/test_fleetshard.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/ops/test_fleettemplates.py"
     },
     {
@@ -9709,6 +9714,8 @@
         "LOOP_OUTCOME_ENUM",
         "_fleet_dir_for",
         "_fleet_org_root",
+        "_handle_of",
+        "_run_id",
         "cmd_fleet_emit",
         "fleet_read_all",
         "fleet_shard_path",
@@ -9730,10 +9737,10 @@
       "layer": "ops",
       "name": "agentware_lib.ops.fleet.fleetshard",
       "not_owns": "the shared-write governance guard + the org-lint injection/conflict constants and read-denylist (agentware_lib.ops.fleet.fleetguard); the fleet REPORTER `fleet issues|impact` (agentware_lib.ops.fleet.fleetreport); the per-team template contract T1..T5 (agentware_lib.ops.fleet.fleettemplates); the org-invariant lint that CONSUMES these constants (agentware_lib.ops.orglint); the teams/registry.json family (agentware_lib.ops.team); the low-level git runners (agentware_lib.core.gitio -- _git and _git_noninteractive_env are imported here BY NAME so cmd_fleet_emit's staging call resolves and resolve_steering_sha's `\"_git_noninteractive_env\" in globals()` probe stays TRUE).",
-      "owns": "the steering-version join key (resolve_steering_sha -- git HEAD, else a deterministic content hash of AGENTS.md + steering/**/*.md, never raises), the committed per-USER sink paths (_fleet_dir_for/fleet_shard_path), the tolerant fleet-wide reader (fleet_read_all), the terminal-event SCHEMA constants the sink writes and org lint O12 validates (FLEET_TERMINAL_REQUIRED/LOOP_OUTCOME_ENUM), the org-root resolver every aggregation and the shared-write guard share (_fleet_org_root), and the EMIT path cmd_fleet_emit + its `fleet-emit` registrar (append+stage ONE terminal event, best-effort, never blocks the loop).",
+      "owns": "the steering-version join key (resolve_steering_sha -- git HEAD, else a deterministic content hash of AGENTS.md + steering/**/*.md, never raises), the committed sink paths, one file per RUN (_fleet_dir_for/fleet_shard_path) and the id a run is known by (_run_id), the tolerant fleet-wide reader (fleet_read_all), the terminal-event SCHEMA constants the sink writes and org lint O12 validates (FLEET_TERMINAL_REQUIRED/LOOP_OUTCOME_ENUM), the org-root resolver every aggregation and the shared-write guard share (_fleet_org_root), and the EMIT path cmd_fleet_emit + its `fleet-emit` registrar (append+stage ONE terminal event, best-effort, never blocks the loop).",
       "path": "scripts/agentware_lib/ops/fleet/fleetshard.py",
       "test_file": "tests/unit/ops/test_fleetshard.py",
-      "test_file_present": false,
+      "test_file_present": true,
       "verbs": [
         {
           "attr": "register_fleet_emit",

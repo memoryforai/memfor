@@ -297,7 +297,7 @@ the agentware package):
   reason stands above it, and the next save tries again. The same holds for a file that
   could not go into git (`not all of its notes are in git yet`).
 - **A run that stops early** (out of iterations, a failed gate) saves one line about
-  itself in `fleet/` with `kb-git commit --only fleet`, and nothing else of its work.
+  itself in a file of its own in `fleet/` with `kb-git commit --only fleet`, and nothing else of its work.
 
 Full details — the `feat/chore(tag)` convention, what lies aside, and the nothing-lost
 gate — are in `docs/GUIDE.md` ("Syncing the knowledge base over git").

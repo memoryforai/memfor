@@ -34,13 +34,13 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 618,
+    "rows": 619,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 132,
       "docs_templates": 14,
       "dream_maintenance": 7,
-      "env_config": 82,
+      "env_config": 83,
       "evaluation_quality": 4,
       "kb_integrity": 54,
       "loop_orchestration": 7,
@@ -51,12 +51,12 @@
       "test_corpus": 256
     },
     "by_status": {
-      "required": 607,
+      "required": 608,
       "excluded": 5,
       "superseded": 6
     },
     "by_verification": {
-      "generated": 484,
+      "generated": 485,
       "curated": 129,
       "absence_probe": 5
     },
@@ -3235,6 +3235,16 @@
       "id": "env:HOSTNAME",
       "dimension": "env_config",
       "capability": "HOSTNAME (external)",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "generated"
+    },
+    {
+      "id": "env:MEMFOR_START",
+      "dimension": "env_config",
+      "capability": "MEMFOR_START (external)",
       "sides": [
         "local"
       ],

@@ -34,15 +34,15 @@
 # What the last line of the run has to add; empty when nothing is left to do.
 KB_SYNC_LEFT=""
 
-# emit_fleet_line — write+STAGE the ONE committed per-USER terminal event (R-ORG-06).
+# emit_fleet_line — write+STAGE the ONE committed terminal event of this run (R-ORG-06).
 #
 # The local twin is emit_terminal_metric (outcome.sh), which appends the same
 # terminal facts to $METRICS_LOG. That log is gitignored and machine-local, so it
 # answers "how did MY runs go" and can never answer the question fleet
 # observability exists for — "how is the fleet going" — which needs the event to
 # survive into the shared history other clones can read. Hence a SECOND sink that
-# is committed, sharded per USER (never per team) so two engineers' lines cannot
-# textually collide in a merge, and stamped with steering_sha as the causal join key.
+# is committed, one file per RUN, so the lines of two runs never meet in a merge, also
+# those of one person on two computers, and stamped with steering_sha as the causal join key.
 #
 # Best-effort by construction: an unserved verb, a flat KB or any failure returns 0.
 # Telemetry may never be the reason a run fails. `fleet-emit` itself no-ops on a

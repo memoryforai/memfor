@@ -197,20 +197,21 @@ class LoopTest(LedTestCase):
                 self.setUp()
                 check(path)
 
-    def ends(self, script, outcome="completed", what="run_kb_sync", **env):
+    def ends(self, script, outcome="completed", what="run_kb_sync", who=None, **env):
         """-> (exit code, all that stands in the log)."""
-        words = [REPO_ROOT, script, os.path.join(self.ana.clone, *PLAN.split("/")[:-1])]
+        who = who or self.ana
+        words = [REPO_ROOT, script, os.path.join(who.clone, *PLAN.split("/")[:-1])]
         done = subprocess.run(
             [BASH, "-c", RUN, "loop", *(w.replace(os.sep, "/") for w in words), outcome,
              what], cwd=REPO_ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-            env=dict(self.ana.env, AGENTWARE_USER_HANDLE="ana", **env),
+            env=dict(who.env, AGENTWARE_USER_HANDLE="ana", **env),
             stderr=subprocess.STDOUT, timeout=300)
         said = done.stdout.decode("utf-8", "replace").replace("\r\n", "\n")
         self.assertNotIn("AN AGENT", said)
         return done.returncode, said
 
-    def events(self, text):
-        return [json.loads(row) for row in (text or b"").splitlines()]
+    def outcomes(self, runs):
+        return sorted([event["outcome"] for event in run] for run in runs.values())
 
     def test_the_same_line_twice_needs_no_agent(self):
         """The merge prompt has gone: the server's line stands, the whole text of the
@@ -234,8 +235,7 @@ class LoopTest(LedTestCase):
             self.assertNotIn("not sent", said)
             self.assertIn("LEFT: \nFLEET: true\n", said)
             self.assertEqual(self.ana.read("teams/ops/learnings/his.md"), b"his\n")
-            self.assertEqual([e["outcome"] for e in self.events(
-                self.there("teams/ops/fleet/ana.jsonl"))], ["completed"])
+            self.assertEqual(self.outcomes(self.runs()), [["completed"]])
             self.assertEqual(self.ana.git("status", "--porcelain"), "")
             self.assertEqual(self.there(PLAN + "assessment.md"), b"good\n")
             self.assertEqual(self.there(note), LIST.replace(b"5\n", b"his\n"))
@@ -299,14 +299,36 @@ class LoopTest(LedTestCase):
             code, said = self.ends(script, "hit_max_iterations", "commit_fleet_sink_only")
             self.assertEqual(code, 0, said)
             self.assertIn("FLEET: true\n", said)
+            name, = self.runs(self.ana)
             self.assertEqual(
                 self.ana.git("show", "--name-only", "--format=%s", "HEAD").split("\n\n"),
-                ["chore(fleet): terminal hit_max_iterations for pot",
-                 "teams/ops/fleet/ana.jsonl"])
+                ["chore(fleet): terminal hit_max_iterations for pot", name])
             self.assertEqual(self.ana.git("status", "--porcelain"),
                              "M " + PLAN + "plan.md")
             self.assertEqual(self.ana.git("rev-parse", "origin/main"), head)
-            self.assertIsNone(self.there("teams/ops/fleet/ana.jsonl"))
+            self.assertEqual(self.runs(), {})
+
+        self.both(check)
+
+    def test_two_runs_of_one_person_on_two_computers(self):
+        """Two files, so nothing meets in a merge, and the report counts both."""
+        def check(script):
+            for who, outcome in ((self.ana, "hit_max_iterations"),
+                                 (self.ben, "post_hook_failure")):
+                code, said = self.ends(script, outcome, "commit_fleet_sink_only", who)
+                self.assertEqual(code, 0, said)
+                self.assertEqual(self.outcomes(self.runs(who)), [[outcome]])
+            for who in (self.ana, self.ben):
+                self.assertEqual(who.save(), ("", "pushed"))
+            self.ana.agentware("kb-git", "pull")
+            both = self.runs()
+            self.assertEqual(self.outcomes(both),
+                             [["hit_max_iterations"], ["post_hook_failure"]])
+            for who in (self.ana, self.ben):
+                self.assertEqual(self.runs(who), both)
+                code, out, err = who.command("fleet", "issues", "--format", "json")
+                self.assertEqual(code, 0, err)
+                self.assertEqual(json.loads(out)["n_events"], 2)
 
         self.both(check)
 
@@ -316,7 +338,7 @@ class LoopTest(LedTestCase):
         code, said = self.ends(TODAY, "hit_max_iterations", "commit_fleet_sink_only")
         self.assertEqual(code, 0, said)
         self.assertNotIn("syntax error", said)
-        event, = self.events(self.ana.read("teams/ops/fleet/ana.jsonl"))
+        (event,), = self.runs(self.ana).values()
         self.assertEqual((event["outcome"], event["tasks_total"], event["tasks_done"],
                           event["promise_status"]),
                          ("hit_max_iterations", 2, 0, "pending"))
