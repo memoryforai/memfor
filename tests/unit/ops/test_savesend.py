@@ -50,6 +50,21 @@ class SendTest(SendTestCase):
         self.assertSent(self.saves("ops"))
         self.assertEqual(self.sent.pushes, 0)
 
+    def test_nothing_stands_between_the_push_and_git_s_own_name_for_the_branch(self):
+        """In that moment a `git reset --soft origin/main` takes back what came along."""
+        self.he({UI_LIST: lines("his")})
+        self.put(OPS_LIST, lines("mine"))
+        calls, real = [], gitenv.git
+
+        def git(folder, *words, **how):
+            calls.append(words)
+            return real(folder, *words, **how)
+
+        with mock.patch.object(gitenv, "git", git):
+            self.assertSent(self.saves("ops", OPS_LIST), OPS_LIST, UI_LIST)
+        (at,) = [i for i, words in enumerate(calls) if pushing(words)]
+        self.assertIn("update-ref", calls[at + 1])
+
     def test_both_texts_of_one_file(self):
         self.he({OPS_LIST: lines("one", "his")})
         self.put(OPS_LIST, lines("mine", "three"))

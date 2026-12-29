@@ -18,17 +18,21 @@ from agentware_lib.ops.sessionparse.minerextract import _transcript_redact_secre
 
 #: Forms that nothing else has. `sk-` alone stands in links (`sk-hynix-says-...`) and
 #: in names of branches: so 20 letters or digits in a row, or a capital and a digit.
-_EXACT = tuple((kind, re.compile(form, re.ASCII)) for kind, form in (
+#: `~` is where a key may begin: not inside a word, but also behind what only looks like
+#: the end of one: `\n` and `\u003d` in a JSON line, `%3D` in a link, a colour.
+_BEGINS = (r"(?:(?<![A-Za-z0-9])|(?<=\\[abefnrtv0])|(?<=\\x[0-9A-Fa-f]{2})"
+           r"|(?<=\\u[0-9A-Fa-f]{4})|(?<=%[0-9A-Fa-f]{2})|(?<=[\[;0-9]m))")
+_EXACT = tuple((kind, re.compile(form.replace("~", _BEGINS), re.ASCII)) for kind, form in (
     ("a private key", r"-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----"),
-    ("an AWS key", r"\bA[KS]IA[0-9A-Z]{16}\b"),
-    ("a GitHub token", r"\bgh[pousr]_[A-Za-z0-9]{36,}|\bgithub_pat_[A-Za-z0-9_]{50,}"),
+    ("an AWS key", r"~A[KS]IA[0-9A-Z]{16}\b"),
+    ("a GitHub token", r"~gh[pousr]_[A-Za-z0-9]{36,}|~github_pat_[A-Za-z0-9_]{50,}"),
     ("an OpenAI or Anthropic key",
-     r"\bsk-(?=[A-Za-z0-9_-]{32})(?:[A-Za-z0-9_-]*[A-Za-z0-9]{20}"
+     r"~sk-(?=[A-Za-z0-9_-]{32})(?:[A-Za-z0-9_-]*[A-Za-z0-9]{20}"
      r"|(?=[a-z0-9_-]*[A-Z])(?=[A-Za-z_-]*[0-9])[A-Za-z0-9_-]{32})"),
-    ("a Slack token", r"\bxox[abprs]-[A-Za-z0-9-]{20,}"),
-    ("a Google key", r"\bAIza[0-9A-Za-z_-]{35}(?![0-9A-Za-z_-])"),
-    ("a Stripe key", r"\b[sr]k_live_[0-9A-Za-z]{20,}"),
-    ("an npm token", r"\bnpm_[A-Za-z0-9]{36}\b"),
+    ("a Slack token", r"~xox[abprs]-[A-Za-z0-9-]{20,}"),
+    ("a Google key", r"~AIza[0-9A-Za-z_-]{35}(?![0-9A-Za-z_-])"),
+    ("a Stripe key", r"~[sr]k_live_[0-9A-Za-z]{20,}"),
+    ("an npm token", r"~npm_[A-Za-z0-9]{36}\b"),
 ))
 #: In a private key block each line of the key itself counts, not only the first one:
 #: whoever puts a new key between two old lines has a new one in the note all the same.

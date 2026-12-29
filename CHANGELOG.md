@@ -177,6 +177,11 @@ older versions pay no attention to them.
   they stand.
 - **A new private key between two old lines stays out of git.** Only the first line of
   such a block counted, and that one can be old. Each line of the key counts now.
+- **A key behind an escaped line break stays out of git.** In a JSON line, as in
+  `"a token:\nghp_..."`, a letter stands right before the key, and so it was not seen.
+- **A hook of the memory that asks git with a pattern sees the notes.** For
+  `git diff --cached -- '*.md'` there was nothing during a save, so a hook that keeps
+  private words out let everything pass.
 - **`kb-git commit --message` refuses a message with a key in it.**
 - **Two more forms of a key are known**: a Google key that ends in `-`, and a temporary
   key of AWS (`ASIA…`).

@@ -176,6 +176,27 @@ class NameAndHookTest(SaverTestCase):
         self.put(bad, "good\n")
         self.assertSaved(self.save("ops", bad), bad)
 
+    def test_a_hook_that_asks_with_a_pattern(self):
+        """The attack of task 16: git handed memfor's --literal-pathspecs on to it."""
+        self.hook(self.clone.common + "/hooks", "pre-commit",
+                  "git diff --cached -- '*.md' | grep -q '^+BAD' && echo 'no BAD here' >&2 && "
+                  "exit 1\nexit 0\n")
+        bad = self.note("ops", "bad.md", "BAD\n")
+        odd = self.note("ops", "n[1].md")
+        self.refused(self.save("ops", bad), "teams/ops/bad.md", "no BAD here")
+        self.assertEqual(self.files() & {bad, odd}, {odd})
+
+    def test_a_name_with_a_pattern_in_it_is_a_name(self):
+        """`n[1].md` is not n1.md, which the hook refuses."""
+        odd, other = self.note("ops", "n[1].md"), self.note("ops", "n1.md", "BAD\n")
+        self.hook(self.clone.common + "/hooks", "pre-commit",
+                  "git diff --cached --name-only >> '%s'\ngit diff --cached | grep -q "
+                  "'^+BAD' && exit 1\nexit 0\n" % self.slashes(os.path.join(self.tmp, "asked")))
+        self.save("ops", odd)
+        self.assertEqual(self.files() & {other, odd}, {odd})
+        with open(os.path.join(self.tmp, "asked")) as f:  # the halves: once it stood alone
+            self.assertIn(odd, f.read().split("\n"))
+
     def test_a_hook_that_refuses_everything_is_not_asked_for_ever(self):
         calls = os.path.join(self.tmp, "calls")
         self.hook(self.clone.common + "/hooks", "pre-commit",
@@ -206,6 +227,40 @@ class NameAndHookTest(SaverTestCase):
         for name in out:
             self.assertTrue(os.path.exists(self.path(name)), name)
         self.assertSaved(self.save("ui"), "teams/ui/open.md", "teams/ui/list.md")
+
+    def test_what_a_hook_has_added_is_not_what_another_branch_has(self):
+        """He opens another branch after the first look. What differs there was taken for
+        what a hook has added, and the memory's branch was made anew without it."""
+        self.git("branch", "old")
+        self.save("ops", self.note("ops", "a.md"))
+        self.git("switch", "-q", "-c", "topic")
+        self.put("README.md", "not reviewed\n")
+        self.by_hand("topic")
+        self.git("switch", "-q", "main")
+        main = self.git("rev-parse", "main")
+        for branch in ("topic", "old"):
+            for calls in range(1, 60):
+                seen = []
+                with self.subTest(branch=branch, calls=calls), \
+                        At(lambda: self.git("switch", "-q", branch),
+                           before=lambda _: seen.append(1) or len(seen) == calls) as at:
+                    self.save("ops")
+                    self.assertEqual(self.git("rev-parse", "main"), main)
+                if not at.done:
+                    break
+                self.git("switch", "-q", "main")
+            self.assertGreater(calls, 10)
+            self.assertFalse(at.done, "the save has more calls than were tried")
+
+    def test_what_a_person_takes_back_in_this_moment_stays_so(self):
+        for name in ("a.md", "b.md"):
+            self.save("ops", self.note("ops", name))
+        first = self.git("rev-parse", "HEAD^")
+        with At(lambda: self.git("reset", "-q", "--soft", first),
+                after=lambda words: "commit" in words):
+            self.save("ops", self.note("ops", "c.md"))
+        self.assertEqual(self.git("rev-parse", "HEAD"), first)
+        self.assertSaved(self.save("ops"), "teams/ops/b.md", "teams/ops/c.md")
 
     def test_a_new_name_that_the_hook_refuses_keeps_the_old_one(self):
         """S25: else the note would vanish for all the others."""

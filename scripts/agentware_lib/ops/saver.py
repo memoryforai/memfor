@@ -142,12 +142,16 @@ def _stage(clone, files):
 
 
 def _committer(clone, title):
-    """The function that makes one commit with these files, for sift()."""
-    front = (*clone.who(), *clone.for_my_text(), LITERAL)
+    """The function that makes one commit with these files, for sift().
+
+    Without LITERAL: git would hand it on to the hooks, and a hook that asks for
+    `'*.md'` would see no note at all.
+    """
+    front = (*clone.who(), *clone.for_my_text())
 
     def go(files):
         done = saverundo.run(clone, *front, "commit", "-q", "-m", title, "-m",
-                             gitobjects.MARK, *FED, inp=feed(files))
+                             gitobjects.MARK, *FED, inp=feed(files, b":(literal)"))
         if done.returncode == 1 and _NOTHING.search(done.stdout):
             return None
         # git ends with 1 if a hook says no. All else is no matter of the text.
@@ -302,11 +306,17 @@ def _waiting_deletions(clone, job, go, no, known):
     return held, set() if held else _emptied(clone, job, go, known)
 
 
+def _tip(clone, job):
+    """The last commit of the memory's branch; in a larger repository, of the open one."""
+    return (gitenv.asked(clone.top, "rev-parse", "-q", "--verify", job.on)
+            if job.on else clone.head())
+
+
 def _commit(clone, job):
     """All that this team has changed goes into git. The save lock is held."""
     _ready(clone, job)
     known = _tidy(clone, job)
-    was = clone.head()
+    was = _tip(clone, job)  # HEAD can be another branch by now
     go, no, title, look = _staged(clone, job, known)
     held, empty = _waiting_deletions(clone, job, go, no, known)
     go = [f for f in go if f not in held and f not in empty]
@@ -320,8 +330,7 @@ def _commit(clone, job):
                 - set(clone.spelled([f for f, _ in no], have)))
     refused = _committed(clone, title, go, held, no)
     unstage(clone, [f for f, _ in refused] + list(held) + sorted(empty))
-    job.commit = (gitenv.asked(clone.top, "rev-parse", "-q", "--verify", job.on)
-                  if job.on else clone.head())
+    job.commit = _tip(clone, job)
     done = [f for f in go if f not in dict(refused) and f not in held]
     if job.on and (clone.branch() != job.on or done and job.commit == was):
         refusal, without = savecopy.landed(clone, job.team, job.on, was, done)
@@ -342,8 +351,8 @@ def _look_back(clone, job, was, title, look, done):
     written since the look and has a key now, or if there are others, the commit is made
     anew without them: nobody has seen it yet -> [(file, why)].
     """
-    if job.commit == was:
-        return []
+    if job.commit == was or not gitobjects.contains(clone.top, job.commit, was):
+        return []  # the other one: a person has just taken something back
     more = savelist.added(clone, was, job.commit, done)
     if look.again(done, was, job.commit) is None and not more:
         return []
