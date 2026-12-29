@@ -36,6 +36,7 @@ import sys
 import agentware_lib.core.config as config
 from agentware_lib.core.config import require_knowledge_dir, resolve_knowledge_dir
 from agentware_lib.core.dates import _now_iso
+import agentware_lib.core.kblayout as kblayout
 from agentware_lib.core.frontmatter import (
     _entry_list_field,
     _operator_handle,
@@ -54,10 +55,10 @@ from agentware_lib.ops.preferdispose import cmd_prefer_approve, cmd_prefer_rejec
 from agentware_lib.ops.preferqueue import (
     PREFER_QUEUE_ARCHIVE_REL,
     PREFER_QUEUE_PRODUCER,
-    PREFER_QUEUE_REL,
     _prefer_archive_tail_records,
     _prefer_cand_fp,
     _prefer_queue_records,
+    _prefer_queues,
     _prefer_scan_queue,
     _prefer_seed_cursor_cli,
 )
@@ -360,10 +361,9 @@ def _prefer_review_records(kdir):
     Bounded: the archive read is a tail window; the live queue is rotation-capped
     at _PREFER_QUEUE_CAP. Read-only — never locks, never writes."""
     recs = []
-    recs.extend(_prefer_archive_tail_records(
-        os.path.join(kdir, PREFER_QUEUE_ARCHIVE_REL)))
-    qpath = os.path.join(kdir, PREFER_QUEUE_REL)
-    if os.path.isfile(qpath):
+    for apath in kblayout.log_files(kdir, PREFER_QUEUE_ARCHIVE_REL):
+        recs.extend(_prefer_archive_tail_records(apath))
+    for qpath in _prefer_queues(kdir):
         try:
             # Torn, partial and non-object lines are tolerated by the shared
             # reader; an unreadable queue reviews as EMPTY here, because a

@@ -131,6 +131,7 @@ from .configresolve import (
     resolve_skill_promote,
     resolve_skill_promote_cap,
     resolve_skill_propose_threshold,
+    session_place,
 )
 from .configwrite import (
     _CONFIG_HEADER,
@@ -212,6 +213,7 @@ _EXPORTS = [
     "org_project_identity_error",
     "resolve_org_team_dir",
     "resolve_knowledge_dir",
+    "session_place",
     "_read_config_key",
     "_parse_autocommit",
     "_parse_autocommit_strict",

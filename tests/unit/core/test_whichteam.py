@@ -8,6 +8,7 @@ that it suggests is typed again and has to work.
 """
 
 from tests.unit.core import _whichteam_cases as cases
+from tests.unit.core._session_support import Session
 from tests.unit.core._settings_support import SCRIPTS, config, mysettings
 from tests.unit.core._whichteam_support import WorldTestCase, startrecord, whichteam
 
@@ -62,6 +63,7 @@ class CasesTest(WorldTestCase):
         """What memfor suggests works: here, or in a new terminal if it says so."""
         if "new terminal and type" in said:
             env, inside = {}, None
+            self.new_terminal()
         for line in self.suggested(said):
             self.ask(line, env, inside)
 
@@ -269,6 +271,7 @@ class SessionTest(WorldTestCase):
         again = self.ask("memfor", inside=inside)
         self.assertEqual(whichteam.for_record(again, KIND="chat", ROLE="work"),
                          dict(given, WHY="chat"), "a start inside is the same one")
+        self.new_terminal()
         self.build("memories", flat=self.folder("notes"), default={})
         for line in ("agentware recall x", "agentware --team personal recall x"):
             with self.assertRaises(ValueError, msg="no harness is opened, or no team"):
@@ -291,7 +294,8 @@ class ManyStartsTest(WorldTestCase):
     def test_sixty_starts_while_the_default_changes(self):
         """R2: ten at a time; typed, by variable, inside a session. None is wrong."""
         self.build("memories", "work", "client")
-        inside = self.session(cases.ALIVE)
+        chat, one_at_a_time = Session(self), threading.Lock()
+        inside = self.session(cases.ALIVE, pid=chat.pid)
         done = threading.Event()
         changes = []
 
@@ -309,10 +313,14 @@ class ManyStartsTest(WorldTestCase):
             harness = ("claude", "codex")[number // 4 % 2]
             typed, env = {}, dict(os.environ)
             word = "%s/%s" % (repository, team)
+            want = [os.path.join(self.tmp, repository, "teams", team), harness]
             if number % 4 == 3:
-                env.update(inside)
-                harness = "claude"
-            elif number % 8 < 4:
+                with one_at_a_time:
+                    said = chat.run("import sys\nsys.argv = ['', %r, '{\"typed\": {}}']\n%s"
+                                    % (SCRIPTS, STARTER), inside)
+                want[1] = "claude"
+                return None if said == json.dumps(want) else (number, want, said)
+            if number % 8 < 4:
                 typed = {"team": word, "harness": harness}
             else:
                 env.update(MEMFOR_TEAM=word, MEMFOR_HARNESS=harness)
@@ -320,7 +328,6 @@ class ManyStartsTest(WorldTestCase):
                 [sys.executable, "-c", STARTER, SCRIPTS,
                  json.dumps({"typed": typed})],
                 env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120)
-            want = [os.path.join(self.tmp, repository, "teams", team), harness]
             return None if out.returncode == 0 and json.loads(out.stdout) == want else (
                 number, want, out.stdout, out.stderr)
         flipper = threading.Thread(target=flip)

@@ -8,7 +8,7 @@
  },
  "counts": {
   "legacy": 227,
-  "lib": 790,
+  "lib": 806,
   "legacy_only": 248,
   "shared": 227,
   "divergent": 17
@@ -35,6 +35,10 @@
    2
   ],
   "ORG_CONFLICT_MARKER_RE": [
+   0,
+   2
+  ],
+  "PLACES": [
    0,
    2
   ],
@@ -68,7 +72,7 @@
   ],
   "_EXPORTS": [
    0,
-   238
+   241
   ],
   "_GONE": [
    0,

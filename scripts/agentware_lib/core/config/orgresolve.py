@@ -36,7 +36,11 @@ import agentware_lib.core.orgkeys as orgkeys
 
 
 def resolve_org_root():
-    """Absolute AGENTWARE_ORG_ROOT (env→config), or None if unset. Additive."""
+    """The repository of this session's memory (config.sessionplace), else the absolute
+    AGENTWARE_ORG_ROOT (env→config), or None if unset. Additive."""
+    place = config.session_place()
+    if place is not None:
+        return place.root
     v = config._resolve_key_env_then_config(orgkeys.ORG_ROOT_KEY)
     if v:
         return os.path.abspath(os.path.expanduser(v))
@@ -44,7 +48,11 @@ def resolve_org_root():
 
 
 def resolve_team():
-    """AGENTWARE_TEAM name (env→config), or None if unset. Additive."""
+    """The team of this session's memory, else the AGENTWARE_TEAM name (env→config), or
+    None if unset. Additive."""
+    place = config.session_place()
+    if place is not None:
+        return place.team
     v = config._resolve_key_env_then_config(orgkeys.ORG_TEAM_KEY)
     return v or None
 

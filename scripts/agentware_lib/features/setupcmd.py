@@ -170,7 +170,7 @@ def _init_report(kdir, as_json, seeded, created_dirs, installed_templates,
     print("  index:  %s%s" % (index.index_path(kdir),
                               " (seeded)" if seeded else " (kept)"))
     print("  config: %s" % config.HOME_CONFIG)
-    print("  work:   %s/work/<feature>/   logs: %s/logs/" % (kdir, kdir))
+    print("  work:   %s/work/<feature>/   logs: %s/" % (kdir, kblayout.logs_dir(kdir)))
     print("  .gitignore: %s (logs/ + .loop/ excluded — transcripts & loop "
           "state never committed)" % gitignore_action)
     if installed_templates:

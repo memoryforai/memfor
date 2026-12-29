@@ -37,6 +37,7 @@ import time
 import agentware_lib.core.config as config
 from agentware_lib.core.config import _read_config_key, resolve_knowledge_dir
 from agentware_lib.core.dates import _now_iso
+import agentware_lib.core.kblayout as kblayout
 from agentware_lib.ops.planauthor.planedit import _atomic_write
 from agentware_lib.ops.sessionparse.minerfolds import _transcript_list_session_ids
 
@@ -133,6 +134,13 @@ def _transcript_session_settled(sdir):
     return os.path.isfile(os.path.join(sdir, "main.jsonl"))
 
 
+def _transcript_logs(kdir):
+    """[(what its marks begin with, folder)] of each place with logs of this memory. The
+    marks of the first place keep their name of before."""
+    return [("private-" if count else "", folder)
+            for count, folder in enumerate(kblayout.logs_dirs(kdir))]
+
+
 def _transcript_default_state():
     return {"offsets": {"prompts": 0, "metrics": 0},
             "processed_sessions": [], "backfill_pending": [], "tally": {},
@@ -163,7 +171,8 @@ def _transcript_load_state(kdir):
     material thereafter — Q3 — and an explicit `prefer mine --backfill` drains the
     history). Returns (state, fresh_bool); never raises. The session sets are
     pruned to on-disk sids so state stays bounded by the live corpus."""
-    path = os.path.join(kdir, MINER_STATE_REL)
+    path = kblayout.newest_log(kdir, MINER_STATE_REL)
+    places = _transcript_logs(kdir)
     on_disk = set(_transcript_list_session_ids(kdir))
     try:
         with open(path, encoding="utf-8") as f:
@@ -173,8 +182,8 @@ def _transcript_load_state(kdir):
         offs = st.get("offsets")
         if not isinstance(offs, dict):
             offs = {}
-        st["offsets"] = {"prompts": int(offs.get("prompts") or 0),
-                         "metrics": int(offs.get("metrics") or 0)}
+        st["offsets"] = {mark + key: int(offs.get(mark + key) or 0)
+                         for mark, _ in places for key in ("prompts", "metrics")}
         st["processed_sessions"] = sorted(
             set(st.get("processed_sessions") or []) & on_disk)
         st["backfill_pending"] = sorted(
@@ -187,10 +196,11 @@ def _transcript_load_state(kdir):
         return st, False
     except (OSError, ValueError, TypeError):
         st = _transcript_default_state()
-        st["offsets"]["prompts"] = _transcript_file_size(
-            os.path.join(kdir, "logs", "prompts.log"))
-        st["offsets"]["metrics"] = _transcript_file_size(
-            os.path.join(kdir, "logs", "metrics.jsonl"))
+        for mark, folder in places:
+            st["offsets"][mark + "prompts"] = _transcript_file_size(
+                os.path.join(folder, "prompts.log"))
+            st["offsets"][mark + "metrics"] = _transcript_file_size(
+                os.path.join(folder, "metrics.jsonl"))
         st["processed_sessions"] = sorted(on_disk)
         st["backfill_pending"] = sorted(on_disk)
         return st, True
@@ -201,7 +211,7 @@ def _transcript_write_state(kdir, state):
     IS the LRU order the prune relies on (state is gitignored + machine-local, so
     byte-determinism is not required here — only mined candidates/reports are
     byte-stable, INV-1)."""
-    _atomic_write(os.path.join(kdir, MINER_STATE_REL),
+    _atomic_write(kblayout.log_file(kdir, MINER_STATE_REL),
                   json.dumps(state, ensure_ascii=False))
 
 
@@ -301,6 +311,7 @@ _EXPORTS = [
     "_transcript_is_ok_status",
     "_transcript_file_size",
     "_transcript_session_settled",
+    "_transcript_logs",
     "_transcript_default_state",
     "_transcript_norm_emitted",
     "_transcript_load_state",

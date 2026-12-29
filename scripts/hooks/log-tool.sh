@@ -38,7 +38,9 @@
 # No-op cleanly if it is absent, exactly as before.
 command -v jq >/dev/null 2>&1 || exit 0
 
+aw_look_up
 LOG_DIR="$(aw_log_dir)"
+if [[ -z "$LOG_DIR" ]]; then exit 0; fi   # refused: nothing is logged
 
 input="$(cat)"
 sid="$(aw_json_field "$input" .session_id unknown)"

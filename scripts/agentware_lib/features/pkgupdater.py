@@ -45,6 +45,7 @@ from agentware_lib.core.config import (
     resolve_knowledge_dir,
 )
 from agentware_lib.core.dates import _now_iso
+import agentware_lib.core.kblayout as kblayout
 from agentware_lib.core.gitio import (
     _git,
     _git_head,
@@ -239,9 +240,7 @@ def _pkg_emit_heartbeat(kdir):
                "pkg_version": _pkg_version(),
                "schema": _kbmigrate._kb_schema_read(kdir),
                "updater": resolve_updater()}
-        logs = os.path.join(kdir, "logs")
-        os.makedirs(logs, exist_ok=True)
-        with open(os.path.join(logs, "metrics.jsonl"), "a", encoding="utf-8", newline="\n") as f:
+        with open(kblayout.log_file(kdir, "logs/metrics.jsonl"), "a", encoding="utf-8", newline="\n") as f:
             f.write(json.dumps(rec, ensure_ascii=False, sort_keys=True) + "\n")
     except (OSError, _PkgStateError):
         # _pkg_version() falls back to _pkg_state_read().get("last_applied_version"),

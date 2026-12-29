@@ -44,10 +44,8 @@ from agentware_lib.ops.planauthor.planstate import (
 from agentware_lib.core.capture import _dream_capture
 from agentware_lib.ops.prefercapture import _prefer_capture
 from agentware_lib.ops.preferqueue import (
-    PREFER_QUEUE_ARCHIVE_REL,
-    PREFER_QUEUE_REL,
-    _prefer_cand_fp,
     _prefer_queue_lock,
+    _prefer_queue_of,
     _prefer_queue_records,
 )
 
@@ -69,8 +67,8 @@ def cmd_prefer_approve(args):
     if not target:
         sys.stderr.write("agentware: prefer approve requires a workorder id\n")
         return 1
-    qpath = os.path.join(kdir, PREFER_QUEUE_REL)
-    if not os.path.isfile(qpath):
+    qpath = _prefer_queue_of(kdir, target)
+    if not qpath:
         sys.stderr.write("agentware: no prefer-queue to approve from\n")
         return 1
     with _prefer_queue_lock(qpath) as lf:
@@ -211,8 +209,8 @@ def cmd_prefer_reject(args):
     if refusal is not None:
         sys.stderr.write(refusal)
         return 1
-    qpath = os.path.join(kdir, PREFER_QUEUE_REL)
-    if not os.path.isfile(qpath):
+    qpath = _prefer_queue_of(kdir, wo)
+    if not qpath:
         sys.stderr.write("agentware: no prefer-queue to reject from\n")
         return 1
     reason = (getattr(args, "reason", None) or "").strip() \

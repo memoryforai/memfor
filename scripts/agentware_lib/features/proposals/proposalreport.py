@@ -32,6 +32,7 @@ import os
 import sys
 
 import agentware_lib.core.config as config
+import agentware_lib.core.kblayout as kblayout
 import agentware_lib.knowledge.proposals as _kp
 
 
@@ -79,9 +80,8 @@ def write_ripe_proposals_report(kdir):
     logs/ dir is swallowed (a nudge report must never crash a run).
     """
     ripe = _proposal_rows(kdir, ripe_only=True)
-    path = os.path.join(kdir, RIPE_PROPOSALS_REPORT_REL)
     try:
-        os.makedirs(os.path.dirname(path), exist_ok=True)
+        path = kblayout.log_file(kdir, RIPE_PROPOSALS_REPORT_REL)
         lines = ["# Skill proposals ripe for promotion", ""]
         threshold = config.resolve_skill_propose_threshold()
         if not ripe:

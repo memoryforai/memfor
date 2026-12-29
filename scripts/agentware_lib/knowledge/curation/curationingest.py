@@ -36,6 +36,7 @@ import shutil
 import sys
 
 import agentware_lib.core.config as config
+import agentware_lib.core.config.sessionplace as sessionplace
 import agentware_lib.core.dates as dates
 import agentware_lib.core.frontmatter as frontmatter
 import agentware_lib.core.wholefile as wholefile
@@ -48,6 +49,7 @@ import agentware_lib.knowledge.index as index
 # line of output — holding the global index lock across file I/O and rendering
 # that touch no index at all.
 from agentware_lib.core.config import require_knowledge_dir
+import agentware_lib.core.kblayout as kblayout
 from agentware_lib.knowledge.index import (
     _index_lock, load_index, parse_tags, save_index)
 import agentware_lib.knowledge.curation.curationrender as curationrender
@@ -133,6 +135,7 @@ def _ingest_docs_adapter(path, extra_tags=None):
                 found.append(os.path.join(root, fn))
     for abs_path in sorted(found):
         rel = os.path.relpath(abs_path, path).replace(os.sep, "/")
+        sessionplace.may_read(abs_path)  # a memory can lie further down, or behind a link
         try:
             with open(abs_path, "r", encoding="utf-8") as f:
                 text = f.read()
@@ -346,9 +349,7 @@ def _ingest_emit_metric(kdir, source, counts, ts=None):
     try:
         rec = {"event": "ingestion", "source": source, "ts": ts or dates.utc_now_iso()}
         rec.update(counts)
-        logs = os.path.join(kdir, "logs")
-        os.makedirs(logs, exist_ok=True)
-        with open(os.path.join(logs, "metrics.jsonl"), "a",
+        with open(kblayout.log_file(kdir, "logs/metrics.jsonl"), "a",
                   encoding="utf-8", newline="\n") as f:
             f.write(json.dumps(rec, ensure_ascii=False, sort_keys=True) + "\n")
     except OSError:

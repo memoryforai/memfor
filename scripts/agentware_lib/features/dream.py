@@ -47,6 +47,7 @@ import time
 
 import agentware_lib.core.config as config
 import agentware_lib.core.dates as dates
+import agentware_lib.core.kblayout as kblayout
 import agentware_lib.core.routing as routing
 import agentware_lib.knowledge.index as index
 
@@ -68,7 +69,11 @@ def _dream_last_cycle(kdir):
     """Most recent `dream` event RECORD from logs/metrics.jsonl, or None.
     Read-only; tolerant of a missing/garbled log. The full record (not just the
     timestamp) lets the heartbeat derive last-run AGE + OUTCOME in one pass."""
-    path = os.path.join(kdir, "logs", "metrics.jsonl")
+    found = [_last_cycle_in(path) for path in kblayout.log_files(kdir, "logs/metrics.jsonl")]
+    return max((rec for rec in found if rec), key=lambda rec: rec["ts"], default=None)
+
+
+def _last_cycle_in(path):
     last = None
     try:
         with open(path, "r", encoding="utf-8") as f:

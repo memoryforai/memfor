@@ -128,7 +128,7 @@ run_agent() {
     CI=true npm_config_yes=true HOMEBREW_NO_AUTO_UPDATE=1 \
       codex exec --json "${autonomy[@]}" "${oss_flag[@]}" "${model_flag[@]}" "$composed" < /dev/null \
       | "${AW_PYTHON:-python3}" scripts/hooks/codex-stream.py \
-          --log-dir "${KDIR:+$KDIR/logs}" --feature "$FEATURE_NAME" --prompt "$prompt"
+          --log-dir "$LOGS_DIR" --feature "$FEATURE_NAME" --prompt "$prompt"
   else
     CI=true npm_config_yes=true HOMEBREW_NO_AUTO_UPDATE=1 \
       "$R_CLI" -p --agent "$AGENT" "$CLAUDE_SKIP_PERMS" "${model_flag[@]}" "$prompt" < /dev/null
@@ -151,8 +151,8 @@ show_spawn_argv() {
     [[ -n "${AGENTWARE_CODEX_SANDBOX:-}" ]] && autonomy=(--sandbox workspace-write -a never)
     local oss_flag=(); [[ -n "$R_LOCAL" ]] && oss_flag=(--oss --local-provider "$R_LOCAL")
     local composed; composed="$(build_codex_prompt "$prompt")"
-    printf 'codex exec --json %s %s %s <PROMPT>\n%s\n</PROMPT>\n | python3 scripts/hooks/codex-stream.py --log-dir %s/logs --feature %s --prompt <PHASE_PROMPT>\n' \
-      "${autonomy[*]}" "${oss_flag[*]}" "${model_flag[*]}" "$composed" "${KDIR:-<kdir>}" "$FEATURE_NAME"
+    printf 'codex exec --json %s %s %s <PROMPT>\n%s\n</PROMPT>\n | python3 scripts/hooks/codex-stream.py --log-dir %s --feature %s --prompt <PHASE_PROMPT>\n' \
+      "${autonomy[*]}" "${oss_flag[*]}" "${model_flag[*]}" "$composed" "${LOGS_DIR:-<logs>}" "$FEATURE_NAME"
   else
     printf '%s -p --agent %s %s %s <PROMPT>\n%s\n</PROMPT>\n' \
       "$R_CLI" "$AGENT" "$CLAUDE_SKIP_PERMS" "${model_flag[*]}" "$prompt"

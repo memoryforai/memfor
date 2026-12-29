@@ -955,6 +955,12 @@ benchmark gate, so a package change cannot ship a beyond-tolerance regression
 
 ## The audit log (never lose a prompt or a session)
 
+A session that was opened with `memfor` logs outside of the memory, into the private
+files of its team: `~/.memfor/private/<team id>/logs/`, which only you can open. Every
+other session logs into `<knowledge-dir>/logs/`, as before. The reports (`metrics`, the
+dashboard, …) read both. Below, `logs/` means the one or the other, and
+`scripts/aw-knowledge-dir logs` prints it in its second line.
+
 Five hooks record everything to your dir, timestamped. Two are **boundary**
 captures (they fire at lifecycle edges and write the lossless record), one is a
 **streaming** capture (it fires after every tool call and writes the live view):

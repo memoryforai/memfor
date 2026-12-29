@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 614,
+    "rows": 621,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 130,
@@ -42,7 +42,7 @@
       "dream_maintenance": 7,
       "env_config": 82,
       "evaluation_quality": 4,
-      "kb_integrity": 52,
+      "kb_integrity": 59,
       "loop_orchestration": 7,
       "modularity": 21,
       "org_team": 7,
@@ -51,13 +51,13 @@
       "test_corpus": 256
     },
     "by_status": {
-      "required": 605,
+      "required": 612,
       "excluded": 5,
       "superseded": 4
     },
     "by_verification": {
       "generated": 482,
-      "curated": 127,
+      "curated": 134,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -166,8 +166,10 @@
         22,
         23,
         24,
+        25,
         27,
         28,
+        38,
         53,
         57,
         91
@@ -3451,6 +3453,27 @@
       }
     },
     {
+      "id": "kb:a-job-has-a-record-of-its-own",
+      "dimension": "kb_integrity",
+      "capability": "A child that needs another memory or engine on purpose gets a start record (`core.jobrecord`), and only for a memory that this very process has made",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 23,
+      "evidence": {
+        "test": "tests.unit.core.test_jobrecord",
+        "mutation": "take any folder for a job: a lane then works in the memory of another team",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/jobrecord.py",
+          "find": "    if root in _made:",
+          "replace": "    if True:"
+        }
+      }
+    },
+    {
       "id": "kb:a-key-is-known-by-its-form",
       "dimension": "kb_integrity",
       "capability": "`ops.keyscan` names the lines of a text that hold a key, by forms that nothing else has, and apart from them those that may hold a password; the answer never holds what was found",
@@ -3759,9 +3782,9 @@
         "mutation": "take the id of a team as it is written: a colleague's `.team-id` with `../..` leads out of the shelf",
         "probe": {
           "kind": "replace",
-          "path": "scripts/agentware_lib/ops/shelf.py",
-          "find": "    if not _PLAIN_ID.fullmatch(number) or notenames.bad_name(number):",
-          "replace": "    if False:"
+          "path": "scripts/agentware_lib/core/teamid.py",
+          "find": "    if _PLAIN.fullmatch(number) and not notenames.bad_name(number):",
+          "replace": "    if True:"
         }
       }
     },
@@ -3850,6 +3873,27 @@
       }
     },
     {
+      "id": "kb:commands-hooks-and-bash-find-one-memory",
+      "dimension": "kb_integrity",
+      "capability": "Every command of the parser, every hook and `scripts/aw-knowledge-dir` say the same folder or the same refusal, with exit code 125 and no file written",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 24,
+      "evidence": {
+        "test": "tests.integration.test_session_lookup",
+        "mutation": "let bash go on after a refusal: the hooks then log where the chat may not read",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/aw-knowledge-dir",
+          "find": "    125) exit 125 ;;",
+          "replace": "    125) ;;"
+        }
+      }
+    },
+    {
       "id": "kb:corpus-fingerprint-freshness-authority",
       "dimension": "kb_integrity",
       "capability": "The donor's content corpus_fingerprint as the cache-freshness authority (the monotonic counter goes stale-blind after a pull), with the coupled drop-on-write guard",
@@ -3892,6 +3936,27 @@
       }
     },
     {
+      "id": "kb:every-lookup-asks-the-session-first",
+      "dimension": "kb_integrity",
+      "capability": "The lookups of before (memory, repository, team, name) ask one place first (`core.config.sessionplace`): in a session its record, else section 4 of the design; who takes the variable of the start away is still inside, and a refusal that some part swallows still ends the command",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 23,
+      "evidence": {
+        "test": "tests.unit.core.test_sessionplace",
+        "mutation": "go on without the record: `AGENTWARE_TEAM=ui agentware recall` in a chat of ops then reads the notes of ui",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/config/whichteam.py",
+          "find": "    mayuse.not_lost(q.command)\n",
+          "replace": ""
+        }
+      }
+    },
+    {
       "id": "kb:every-note-is-written-whole",
       "dimension": "kb_integrity",
       "capability": "One writer for every note, list and plan (`core.wholefile`): side file with a short name of its own, flush to the drive, move. A name of 250 bytes has room, a killed writer leaves the old file, and one pattern knows all side files, so that no save takes one along",
@@ -3930,6 +3995,27 @@
           "path": "scripts/agentware_lib/ops/closedplaces.py",
           "find": "        if not any(below(k, place) for k in self.keep):",
           "replace": "        if True:"
+        }
+      }
+    },
+    {
+      "id": "kb:every-report-reads-the-old-logs-and-the-new",
+      "dimension": "kb_integrity",
+      "capability": "Usage, retrieval, loop and night reports, the dashboard, the miner and the queue of preferences read the private logs and those of before below the memory",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 25,
+      "evidence": {
+        "test": "tests.integration.test_private_logs",
+        "mutation": "read only the first place: after the switch every number stands still",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/kblayout.py",
+          "find": "        found.append(private)\n",
+          "replace": "        pass\n"
         }
       }
     },
@@ -4058,6 +4144,48 @@
           "path": "scripts/agentware_lib/knowledge/index/indexlock.py",
           "find": "        raise filelock.NoLock(\"no locks\", folder, reason=\"this Python has none\")",
           "replace": "        return None"
+        }
+      }
+    },
+    {
+      "id": "kb:no-row-and-no-link-leads-into-another-memory",
+      "dimension": "kb_integrity",
+      "capability": "A file that the index names, or that a walk through a folder finds, is refused if it lies in another memory (`sessionplace.may_open`, `may_read`)",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 38,
+      "evidence": {
+        "test": "tests.integration.test_lock_reading",
+        "mutation": "open what the index names: a row with `..` prints the note of another team",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/config/sessionplace.py",
+          "find": "        if not real.startswith(memory + os.sep):\n",
+          "replace": "        if False:\n"
+        }
+      }
+    },
+    {
+      "id": "kb:no-word-names-a-place-in-another-memory",
+      "dimension": "kb_integrity",
+      "capability": "In a session every option and free word that names a file or a folder is looked at before the command runs (`core.placewords`): another memory is refused, an ordinary folder goes through",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 38,
+      "evidence": {
+        "test": "tests.unit.core.test_placewords",
+        "mutation": "look at no word: `ingest --path` copies the notes of another team into this one",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/placewords.py",
+          "find": "                sessionplace.may_read(place)\n",
+          "replace": "                pass\n"
         }
       }
     },
@@ -4290,6 +4418,27 @@
           "path": "scripts/agentware_lib/ops/gate.py",
           "find": "    known = startrecord.chat(number)\n    if not known and case.strict:",
           "replace": "    known = startrecord.chat(number)\n    if False:"
+        }
+      }
+    },
+    {
+      "id": "kb:the-logs-of-a-session-are-private",
+      "dimension": "kb_integrity",
+      "capability": "Prompts, chat texts, the tool log and the metrics of a session go to the private files of its team (`core.kblayout.logs_dir`, `scripts/aw-knowledge-dir logs`), never into the memory, which others can read",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 25,
+      "evidence": {
+        "test": "tests.unit.core.test_kblayout",
+        "mutation": "ask only for the memory: a pushed link publishes what was typed in the chat",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/kblayout.py",
+          "find": "    if place is not None and place.team_id \\\n",
+          "replace": "    if False and place.team_id \\\n"
         }
       }
     },

@@ -6,7 +6,7 @@ sentence about it (lies), and taking an entry away (clear).
 Does NOT own: when a copy is made and when it is no longer needed
 (agentware_lib.ops.shelfcopy); the word `kb-git aside` (agentware_lib.ops.asideword);
 the sentences (agentware_lib.core.say).
-Layer deps: ops -> core (notenames, teamid, wholefile) and ops (gitenv, gitobjects).
+Layer deps: ops -> core (teamid, wholefile) and ops (gitenv, gitobjects).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 The shelf lies outside every git folder, below the id of the team, so no push and
@@ -24,7 +24,6 @@ import re
 import shutil
 import time
 
-import agentware_lib.core.notenames as notenames
 import agentware_lib.core.teamid as teamid
 import agentware_lib.core.wholefile as wholefile
 import agentware_lib.ops.gitenv as gitenv
@@ -37,7 +36,6 @@ _SLIP_PARTS = {"clone": str, "of": str, "what": str, "files": dict, "lost": list
 #: What is on its way out; a kill can leave it behind.
 _GONE = "gone-"
 _NUMBER = re.compile(r"[0-9]+")
-_PLAIN_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}")
 #: A text whose path does not fit here, and the file beside it with that path.
 _SHORT = re.compile(r"text-[0-9a-f]{8}")
 _PATH = re.compile(r"text-[0-9a-f]{8}\.path")
@@ -81,10 +79,7 @@ def place(clone, path, rev=None):
     What belongs to no team (`shared/`, the member list, a flat memory) lies below
     the id that a team of the name `shared` would have.
     """
-    number = _id_of(clone, clone.team_of(path), rev)
-    # A colleague can write anything into a `.team-id`, `../..` too.
-    if not _PLAIN_ID.fullmatch(number) or notenames.bad_name(number):
-        number = hashlib.sha256(number.encode("utf-8")).hexdigest()[:teamid.LENGTH]
+    number = teamid.folder_name(_id_of(clone, clone.team_of(path), rev))
     return os.path.join(private(), number, "aside")
 
 

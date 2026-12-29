@@ -42,7 +42,7 @@ integration test can monkeypatch it — after the split the live patch target is
 (dates._today -> agentware_lib.core.dates); the eval CLI handlers
 (agentware_lib.retrieval.evalcmd), which reach run_ab_gate / _print_ab through the
 _regressiongate module alias by attribute.
-Layer deps: retrieval -> core (agentware_lib.core.{paths,dates,gitio}). Imports
+Layer deps: retrieval -> core (agentware_lib.core.{paths,dates,gitio,jobrecord}). Imports
 nothing in ops/features/knowledge; nothing in core/ or knowledge/ imports from here.
 
 INV-2: read-only w.r.t. the work tree / index — the HEAD extraction only reads git
@@ -59,6 +59,7 @@ import sys
 
 from agentware_lib.core import dates
 from agentware_lib.core import gitio
+from agentware_lib.core import jobrecord
 from agentware_lib.core.paths import REPO_ROOT
 
 
@@ -256,16 +257,16 @@ def _ab_head_recall(head_path, kdir, strategy, top_k, as_of, gold_path):
     so it scores the IDENTICAL live corpus regardless of the temp file's location.
     Returns the float recall_at_k, or None if the HEAD run produced none.
     """
-    env = dict(os.environ)
-    env["AGENTWARE_KNOWLEDGE_DIR"] = kdir
+    engine = os.path.dirname(os.path.dirname(os.path.abspath(head_path)))
     argv = [sys.executable, head_path, "eval",
             "--strategy", strategy, "--top-k", str(top_k),
             "--as-of", as_of, "--gold", gold_path, "--format", "json"]
     try:
-        proc = subprocess.run(
-            argv, cwd=REPO_ROOT,
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-            universal_newlines=True, encoding="utf-8", errors="replace", env=env)
+        with jobrecord.job(os.environ, kdir, engine) as env:
+            proc = subprocess.run(
+                argv, cwd=REPO_ROOT,
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                universal_newlines=True, encoding="utf-8", errors="replace", env=env)
     except OSError:
         return None
     if proc.returncode != 0:

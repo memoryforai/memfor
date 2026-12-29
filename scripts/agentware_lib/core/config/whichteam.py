@@ -138,6 +138,7 @@ def _decide(q):
         if mayuse.bound(q.record, q.typed._asdict(), q.command):
             return _in_session(q)
         return _outside(q)
+    mayuse.not_lost(q.command)
     if any(_env(mark) for mark in _MARKS) or _env("AGENTWARE_ORIGIN").startswith("loop"):
         old = _in_old_start(q)
         if old:

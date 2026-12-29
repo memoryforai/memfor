@@ -55,6 +55,46 @@ START_ROWS = (
      LOCAL, 22, "tests.unit.core.test_whichteam",
      "let a session go on with another team that is typed in it: its note goes "
      "to a memory that this chat may not write"),
+    ("kb:every-lookup-asks-the-session-first", "kb_integrity",
+     "The lookups of before (memory, repository, team, name) ask one place first "
+     "(`core.config.sessionplace`): in a session its record, else section 4 of the design; "
+     "who takes the variable of the start away is still inside, and a refusal that some "
+     "part swallows still ends the command",
+     LOCAL, 23, "tests.unit.core.test_sessionplace",
+     "go on without the record: `AGENTWARE_TEAM=ui agentware recall` in a chat of ops "
+     "then reads the notes of ui"),
+    ("kb:a-job-has-a-record-of-its-own", "kb_integrity",
+     "A child that needs another memory or engine on purpose gets a start record "
+     "(`core.jobrecord`), and only for a memory that this very process has made",
+     LOCAL, 23, "tests.unit.core.test_jobrecord",
+     "take any folder for a job: a lane then works in the memory of another team"),
+    ("kb:commands-hooks-and-bash-find-one-memory", "kb_integrity",
+     "Every command of the parser, every hook and `scripts/aw-knowledge-dir` say the same "
+     "folder or the same refusal, with exit code 125 and no file written",
+     LOCAL, 24, "tests.integration.test_session_lookup",
+     "let bash go on after a refusal: the hooks then log where the chat may not read"),
+    ("kb:the-logs-of-a-session-are-private", "kb_integrity",
+     "Prompts, chat texts, the tool log and the metrics of a session go to the private "
+     "files of its team (`core.kblayout.logs_dir`, `scripts/aw-knowledge-dir logs`), "
+     "never into the memory, which others can read",
+     LOCAL, 25, "tests.unit.core.test_kblayout",
+     "ask only for the memory: a pushed link publishes what was typed in the chat"),
+    ("kb:every-report-reads-the-old-logs-and-the-new", "kb_integrity",
+     "Usage, retrieval, loop and night reports, the dashboard, the miner and the queue "
+     "of preferences read the private logs and those of before below the memory",
+     LOCAL, 25, "tests.integration.test_private_logs",
+     "read only the first place: after the switch every number stands still"),
+    ("kb:no-word-names-a-place-in-another-memory", "kb_integrity",
+     "In a session every option and free word that names a file or a folder is looked at "
+     "before the command runs (`core.placewords`): another memory is refused, an "
+     "ordinary folder goes through",
+     LOCAL, 38, "tests.unit.core.test_placewords",
+     "look at no word: `ingest --path` copies the notes of another team into this one"),
+    ("kb:no-row-and-no-link-leads-into-another-memory", "kb_integrity",
+     "A file that the index names, or that a walk through a folder finds, is refused if it "
+     "lies in another memory (`sessionplace.may_open`, `may_read`)",
+     LOCAL, 38, "tests.integration.test_lock_reading",
+     "open what the index names: a row with `..` prints the note of another team"),
     ("kb:a-refusal-names-the-way-out", "kb_integrity",
      "One table for every reason why a command, a session or a start does not go on "
      "(`core.saystart`): the typed line again, only the wrong word changed, and what did "
@@ -216,6 +256,48 @@ START_PROBES = {
         "path": "scripts/agentware_lib/knowledge/index/indexwrite.py",
         "find": "    if not real.startswith(os.path.join(root, \"\")):",
         "replace": "    if False:"
+    },
+    "kb:every-lookup-asks-the-session-first": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/core/config/whichteam.py",
+        "find": "    mayuse.not_lost(q.command)\n",
+        "replace": ""
+    },
+    "kb:a-job-has-a-record-of-its-own": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/core/jobrecord.py",
+        "find": "    if root in _made:",
+        "replace": "    if True:"
+    },
+    "kb:commands-hooks-and-bash-find-one-memory": {
+        "kind": "replace",
+        "path": "scripts/aw-knowledge-dir",
+        "find": "    125) exit 125 ;;",
+        "replace": "    125) ;;"
+    },
+    "kb:the-logs-of-a-session-are-private": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/core/kblayout.py",
+        "find": "    if place is not None and place.team_id \\\n",
+        "replace": "    if False and place.team_id \\\n"
+    },
+    "kb:every-report-reads-the-old-logs-and-the-new": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/core/kblayout.py",
+        "find": "        found.append(private)\n",
+        "replace": "        pass\n"
+    },
+    "kb:no-word-names-a-place-in-another-memory": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/core/placewords.py",
+        "find": "                sessionplace.may_read(place)\n",
+        "replace": "                pass\n"
+    },
+    "kb:no-row-and-no-link-leads-into-another-memory": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/core/config/sessionplace.py",
+        "find": "        if not real.startswith(memory + os.sep):\n",
+        "replace": "        if False:\n"
     },
     "kb:the-status-says-wall-or-guard": {
         "kind": "replace",

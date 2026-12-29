@@ -14,7 +14,9 @@
 . "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 RENDER="$AW_HOOK_DIR/render-transcript.py"
 
+aw_look_up
 LOG_DIR="$(aw_log_dir)"
+if [[ -z "$LOG_DIR" ]]; then exit 0; fi   # refused: nothing is logged
 
 input="$(cat)"
 tpath="$(aw_json_field "$input" .transcript_path)"

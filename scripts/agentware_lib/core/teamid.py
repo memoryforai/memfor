@@ -1,10 +1,11 @@
 """agentware_lib.core.teamid — the id of a team: read it, or calculate it (layer: core).
 
-Owns: the file `.team-id` in the folder of a team (FILE, read()) and the id that a
-team gets that was made before there were ids (calculate()).
+Owns: the file `.team-id` in the folder of a team (FILE, read()), the id that a
+team gets that was made before there were ids (calculate()), and folder_name(), what
+the folder with its private files is called.
 Does NOT own: git; the caller asks it for the first commits and says whether the
 clone is complete. Not the member list, and not the random id of a new team.
-Layer deps: core -> stdlib only (imports nothing from agentware_lib).
+Layer deps: core -> core only (notenames).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 A team is known by its id, never by its name: two people can give one name to two
@@ -14,10 +15,14 @@ and its name, so two computers write the same line without asking each other.
 
 import hashlib
 import os
+import re
+
+import agentware_lib.core.notenames as notenames
 
 #: In the folder of the team, one line, committed like every note.
 FILE = ".team-id"
 LENGTH = 20
+_PLAIN = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}")
 #: What completes a clone that was made with `git clone --depth`.
 COMPLETE = ("git", "fetch", "--unshallow")
 
@@ -64,6 +69,16 @@ def calculate(first_commits, name, shallow=False):
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:LENGTH]
 
 
+def folder_name(number):
+    """The name of the folder below `~/.memfor/private/` for the team with this id.
+
+    A colleague can write anything into a `.team-id`, `../..` too.
+    """
+    if _PLAIN.fullmatch(number) and not notenames.bad_name(number):
+        return number
+    return hashlib.sha256(number.encode("utf-8", "surrogatepass")).hexdigest()[:LENGTH]
+
+
 _EXPORTS = [
     "FILE",
     "COMPLETE",
@@ -71,6 +86,7 @@ _EXPORTS = [
     "first_line",
     "read",
     "calculate",
+    "folder_name",
 ]
 
 __all__ = list(_EXPORTS)

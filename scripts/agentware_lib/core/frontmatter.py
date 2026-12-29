@@ -27,6 +27,7 @@ import re
 import agentware_lib.core.orgkeys as orgkeys
 import agentware_lib.core.dates as dates
 import agentware_lib.core.config as config
+import agentware_lib.core.config.sessionplace as sessionplace
 import agentware_lib.core.wholefile as wholefile
 
 
@@ -376,10 +377,10 @@ def _parse_legacy_header(text):
 def read_entry_frontmatter(path):
     """Parse an entry file's frontmatter into a dict (possibly partial).
 
-    If the file carries a real frontmatter block, return its parsed fields.
-    Otherwise tolerate a legacy blockquote-only file and return what it can.
-    Returns {} on any read error.
+    If the file carries a real frontmatter block, return its parsed fields, else what a
+    legacy blockquote-only file says. Returns {} on any read error.
     """
+    sessionplace.may_open(path)
     try:
         with open(path, "r", encoding="utf-8") as f:
             text = f.read()

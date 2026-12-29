@@ -8,8 +8,8 @@ called(), our program as the line has named it.
 Does NOT own: the commands and their own options (each module declares its own); which
 team is meant (agentware_lib.core.config.whichteam); whether a place may be used
 (agentware_lib.core.mayuse); the sentences (agentware_lib.core.saystart).
-Layer deps: core -> core only (config.mysettings, config.whichteam, saystart,
-startrecord).
+Layer deps: core -> core only (config.mysettings, config.sessionplace,
+config.whichteam, jobrecord, saystart, startrecord).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 Why a file with words: on Windows PowerShell hands a line to a `.cmd` file as one raw
@@ -26,7 +26,9 @@ import sys
 import tempfile
 
 import agentware_lib.core.config.mysettings as mysettings
+import agentware_lib.core.config.sessionplace as sessionplace
 import agentware_lib.core.config.whichteam as whichteam
+import agentware_lib.core.jobrecord as jobrecord
 import agentware_lib.core.saystart as saystart
 import agentware_lib.core.startrecord as startrecord
 
@@ -47,6 +49,8 @@ _ONLY_LOOKS = {
     "prefer": ("prefer_command", (None, "digest", "list", "scan-queue", "seed-cursor")),
     "kb-git": ("kb_git_command", ("pull",)),
 }
+#: These set up a memory or bring it, `kb-git pull` too.
+_MAKES = ("init", "config", "team", "setup")
 
 
 class Parser(argparse.ArgumentParser):
@@ -90,10 +94,18 @@ def takes_a_note(args, writers):
     write into a memory. In a plain terminal it then wants to hear which team, if there
     are several: a note in the wrong memory is seen too late.
     """
-    if args.func not in writers or args.command in _NO_NOTE:
-        return False
+    return args.func in writers and args.command not in _NO_NOTE and not _only_looks(args)
+
+
+def _only_looks(args):
     word, looks = _ONLY_LOOKS.get(args.command, (None, ()))
-    return word is None or getattr(args, word) not in looks
+    return word is not None and getattr(args, word) in looks
+
+
+def _makes_a_memory(args):
+    """May this command go on where no memory is yet?"""
+    return args.command in _MAKES or (args.command, getattr(args, "kb_git_command", None)) \
+        == ("kb-git", "pull")
 
 
 class Line:
@@ -103,13 +115,16 @@ class Line:
 
     def __init__(self, argv=None):
         self.typed = list(sys.argv[1:] if argv is None else argv)
+        self.command = sessionplace.Command(self._as_typed(self.typed))
         self._file = None     # (path, what the system says about it)
         self._before = None   # the variables of the caller, once settle() changes them
 
     def __enter__(self):
+        self.command.__enter__()
         return self
 
     def __exit__(self, *_):
+        self.command.__exit__()
         if self._before is not None:
             os.environ.clear()
             os.environ.update(self._before)
@@ -154,7 +169,10 @@ class Line:
 
     def done(self, code):
         """The command has ended with `code`. After a success its file goes; after a
-        failure it stays, so that nothing has to be written twice."""
+        failure it stays, so that nothing has to be written twice. A refusal that some
+        part has taken for "no memory" ends the command here."""
+        if self.command.refused:
+            raise self.command.refused
         if self._file and not code:
             path, about = self._file
             try:
@@ -173,14 +191,24 @@ class Line:
         typed = _typed_words(args)
         inside = bool(os.environ.get(startrecord.VARIABLE))
         note = takes_a_note(args, writers)
+        self._tell(args, writers)
         if args.command == "team" and typed.repo and not typed.team and not inside:
             self._take_repository(typed.repo)
         elif any(typed) or (note and _knows_teams()):
             choice = whichteam.decide(whichteam.SAVE if note else whichteam.READ, typed,
                                       self._as_typed(self.typed), args.command == "team")
             self._take(choice)
-        if inside and args.command == "recall" and args.team:
+        if inside and args.command in ("recall", "fleet") and args.team:
             self._only_this_team(args)
+
+    def _tell(self, args, writers):
+        """What this command is, for everybody who asks for the memory while it runs."""
+        self.command.makes = _makes_a_memory(args)
+        # Whoever has locked a team stops a pull too: it changes the notes in the folder.
+        self.command.writes = args.func in writers and (
+            args.command == "kb-git" or not _only_looks(args))
+        if self.command.makes:
+            self.command.place()  # not every one of these asks, and a session makes none
 
     def _as_typed(self, words):
         """With the program in front, as it was called."""
@@ -203,6 +231,9 @@ class Line:
         ended start, and a variable that lost against the typed word."""
         if self._before is None:
             self._before = dict(os.environ)
+        if os.environ.get(startrecord.VARIABLE):
+            for name in jobrecord.OF_A_CHAT:  # the chat of that start is over as well
+                os.environ.pop(name, None)
         for name in (startrecord.VARIABLE, "MEMFOR_TEAM", "MEMFOR_REPO"):
             os.environ.pop(name, None)
         os.environ.update((name, value) for name, value in names.items() if value)
@@ -219,7 +250,7 @@ class Line:
         self._set(AGENTWARE_ORG_ROOT=folder)
 
     def _only_this_team(self, args):
-        """`recall --team`: inside a session only its own team, by whatever name. The
+        """`recall --team`, `fleet … --team`: inside a session only its own team, by whatever name. The
         entries carry the name of the folder."""
         choice = whichteam.decide(whichteam.READ, whichteam.Typed(args.team),
                                   self._as_typed(["--team", args.team]

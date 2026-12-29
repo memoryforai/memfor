@@ -16,8 +16,10 @@
 . "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 RENDER="$AW_HOOK_DIR/render-transcript.py"
 
+aw_look_up
 KDIR="$(aw_knowledge_dir)"
 LOG_DIR="$(aw_log_dir)"
+if [[ -z "$LOG_DIR" ]]; then exit 0; fi   # refused: nothing is logged
 
 input="$(cat)"
 sid="$(aw_json_field "$input" .session_id unknown)"

@@ -58,6 +58,7 @@ import agentware_lib.core.config as config
 import agentware_lib.core.filelock as filelock
 from agentware_lib.core.config import require_knowledge_dir, resolve_knowledge_dir
 from agentware_lib.core.dates import _now_iso
+import agentware_lib.core.kblayout as kblayout
 from agentware_lib.core.projectcontext import _canonical_project_key, _resolve_context
 from agentware_lib.ops.planauthor.planedit import _atomic_write
 from agentware_lib.ops.preferadmit import _pref_operator_text
@@ -178,6 +179,27 @@ def _prefer_queue_records(qpath, objects_only=True):
     return out
 
 
+def _prefer_queues(kdir):
+    """The queues of this memory that are there, wherever its logs lie."""
+    return [path for path in kblayout.log_files(kdir, PREFER_QUEUE_REL)
+            if os.path.isfile(path)]
+
+
+def _prefer_queue_of(kdir, workorder):
+    """The queue in which this candidate waits for an answer; it gets it there. Another
+    one if none has it, "" without any."""
+    queues = _prefer_queues(kdir)
+    for path in queues:
+        try:
+            records = _prefer_queue_records(path)
+        except OSError:
+            continue
+        if any(rec.get("status") == "proposed" and rec.get("workorder") == workorder
+               for rec in records):
+            return path
+    return queues[-1] if queues else ""
+
+
 def _queue_load_cursors(cpath):
     """The per-session watermark dict, or `{}` for anything unreadable.
 
@@ -285,15 +307,15 @@ def _queue_seen_fingerprints(kdir, qpath):
     queue that resurfaces disposed items is one the operator stops reading.
     """
     seen = set()
-    if os.path.isfile(qpath):
+    for path in {qpath, *_prefer_queues(kdir)}:
         try:
-            records = _prefer_queue_records(qpath)
+            records = _prefer_queue_records(path)
         except OSError:
-            records = []
-        seen = set(_prefer_cand_fp(rec.get("sid"), rec.get("turn_id"),
-                                   rec.get("text")) for rec in records)
-    seen |= _prefer_archive_fingerprints(
-        os.path.join(kdir, PREFER_QUEUE_ARCHIVE_REL))
+            continue
+        seen |= set(_prefer_cand_fp(rec.get("sid"), rec.get("turn_id"),
+                                    rec.get("text")) for rec in records)
+    for path in kblayout.log_files(kdir, PREFER_QUEUE_ARCHIVE_REL):
+        seen |= _prefer_archive_fingerprints(path)
     return seen
 
 
@@ -394,13 +416,13 @@ def _prefer_queue_scan(kdir, sid, cwd, prompts_path=None):
     fail because of steering capture)."""
     if not kdir or not sid:
         return 0
-    logp = prompts_path or os.path.join(kdir, "logs", "prompts.log")
+    # The turns of this session, the mark and the queue lie in one place, its own.
+    logp = prompts_path or os.path.join(kblayout.logs_dir(kdir), "prompts.log")
     if not os.path.isfile(logp):
         return 0
-    qpath = os.path.join(kdir, PREFER_QUEUE_REL)
-    cpath = os.path.join(kdir, PREFER_QUEUE_CURSOR_REL)
     try:
-        os.makedirs(os.path.dirname(qpath), exist_ok=True)
+        qpath = kblayout.log_file(kdir, PREFER_QUEUE_REL)
+        cpath = kblayout.log_file(kdir, PREFER_QUEUE_CURSOR_REL)
     except OSError:
         return 0
 
@@ -467,11 +489,10 @@ def _prefer_seed_cursor(kdir, sid, prompts_path=None):
     seeded; never raises (session start must never fail on capture)."""
     if not kdir or not sid:
         return False
-    logp = prompts_path or os.path.join(kdir, "logs", "prompts.log")
-    qpath = os.path.join(kdir, PREFER_QUEUE_REL)
-    cpath = os.path.join(kdir, PREFER_QUEUE_CURSOR_REL)
+    logp = prompts_path or os.path.join(kblayout.logs_dir(kdir), "prompts.log")
     try:
-        os.makedirs(os.path.dirname(qpath), exist_ok=True)
+        qpath = kblayout.log_file(kdir, PREFER_QUEUE_REL)
+        cpath = kblayout.log_file(kdir, PREFER_QUEUE_CURSOR_REL)
     except OSError:
         return False
     with _prefer_queue_lock(qpath) as lf:
@@ -513,6 +534,8 @@ _EXPORTS = [
     "_PREFER_CURSOR_CAP",
     "_prefer_queue_lock",
     "_prefer_queue_records",
+    "_prefer_queues",
+    "_prefer_queue_of",
     "_queue_load_cursors",
     "_queue_admitted_text",
     "_queue_record",

@@ -18,6 +18,9 @@ R-LOC-03: all fixtures are synthetic/hand-authored; no operator data is touched.
 """
 
 from tests._paths import REPO_ROOT, TESTS_DIR
+from tests.integration import test_session_lookup as lookup
+from tests.unit.core import _whichteam_cases as cases
+from tests.unit.core._whichteam_support import startrecord
 
 import json
 import os
@@ -28,6 +31,7 @@ import threading
 import unittest
 import urllib.error
 import urllib.request
+from unittest import mock
 
 SCRIPTS_DIR = os.path.join(REPO_ROOT, "scripts")
 if SCRIPTS_DIR not in sys.path:
@@ -545,6 +549,42 @@ class NoKdirGracefulTest(unittest.TestCase):
             resp = urllib.request.urlopen(req, timeout=10)
             self.assertEqual(resp.status, 200, path)
             json.loads(resp.read().decode("utf-8"))  # parses
+
+
+class SessionLockTest(lookup.LookupTestCase):
+    """Started in a session, or in a plain terminal, and asked for a memory."""
+
+    def get(self, kdir, path="/api/kb/learnings"):
+        server = httpserver.make_server(kdir=kdir)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with urllib.request.urlopen("http://127.0.0.1:%d%s" % (
+                    server.server_address[1], path), timeout=30) as said:
+                return said.status, json.loads(said.read())
+        except urllib.error.HTTPError as no:
+            with no:
+                return no.code, json.loads(no.read())
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join()
+
+    def test_each_request_asks(self):
+        ops, ui = (self.ready(self.memory("work", team)) for team in ("ops", "ui"))
+        inside = self.session(cases.ALIVE)
+        with mock.patch.dict(os.environ, inside):
+            self.assertEqual(self.get(ops)[0], 200)
+            for path in ("/api/kb/learnings", "/api/loop", "/api/features"):
+                code, said = self.get(ui, path)
+                self.assertEqual(code, 403, said)
+                self.assertIn("belongs to another team", said["error"])
+            startrecord.forget(startrecord.read(inside["MEMFOR_START"]))
+            code, said = self.get(ops)
+            self.assertEqual(code, 403, said)
+            self.assertIn("lost its start record", said["error"])
+        self.new_terminal()
+        self.assertEqual(self.get(ui)[0], 200, "a plain terminal opens any memory")
 
 
 if __name__ == "__main__":

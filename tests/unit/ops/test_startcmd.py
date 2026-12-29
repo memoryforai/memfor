@@ -59,6 +59,7 @@ class LineTestCase(WorldTestCase):
     def run_line(self, *words, options=None, env=None):
         """(exit code, what was printed). What would be opened is in `self.opened`.
         `options`: instead of the real ones of the harness."""
+        self.harness_ends()
         self.opened = None
 
         def open_(line, variables):
@@ -76,6 +77,13 @@ class LineTestCase(WorldTestCase):
             text = text.replace(say.program(name), name)
         return code, text
 
+    def harness_ends(self):
+        """What the last start has opened is over. Else this program would belong to it,
+        and a program of a living session opens no second one."""
+        if getattr(self, "opened", None):
+            startrecord.forget(self.record())
+        self.opened = None
+
     def opens(self, *words, **how):
         code, said = self.run_line(*words, **how)
         self.assertEqual(code, 0, said)
@@ -84,6 +92,7 @@ class LineTestCase(WorldTestCase):
 
     def refused(self, *words, want=(), **how):
         """The refusal: 125, on every computer the same end, and no file has changed."""
+        self.harness_ends()
         before = self.everything()
         code, said = self.run_line(*words, **how)
         self.assertEqual((code, self.opened), (125, None), said)
@@ -268,6 +277,14 @@ class StartTest(LineTestCase):
                 "MEMORY": os.path.join(self.tmp, "work", "teams", "ops")}
         self.assertEqual({name: record[name] for name in want}, want)
         self.assertEqual(self.opened[0][0], self.programs["codex"])
+
+    def test_a_chat_that_has_lost_its_session_opens_no_other(self):
+        """`MEMFOR_START= memfor --team ui`, typed by an agent in a chat of ops, would
+        read the notes of ui: inside a session with its record that is refused, too."""
+        self.build("memories", "work", "client")
+        self.opens("--team", "ops")
+        self.opened = None  # and what it has opened goes on
+        self.assertIn("lost its start record", self.refused("--team", "ui"))
 
     def test_why_this_team(self):
         self.build("memories")

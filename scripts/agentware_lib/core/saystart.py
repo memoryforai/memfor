@@ -235,6 +235,9 @@ _REFUSED = {
     "program outside": (
         "{word} starts a program that does not belong to this session. If you need it, "
         "type the line in a terminal of your own.", (), ""),
+    "settings inside": (
+        "`{word}` changes the settings of this computer, and a session cannot do that.\n"
+        "Type the line in a terminal of your own.", (), ""),
     "network path": (
         "{path} is a network path to this same computer. Take the ordinary path.", (), ""),
     # --- words for the harness that a start does not pass on

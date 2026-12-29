@@ -36,6 +36,7 @@ import agentware_lib.knowledge.index as index
 from agentware_lib.core.config import require_knowledge_dir, resolve_knowledge_dir
 from agentware_lib.core.dates import _iso_to_epoch, _now_iso
 from agentware_lib.core.capture import _dream_capture
+import agentware_lib.core.kblayout as kblayout
 from agentware_lib.ops.planauthor.planedit import _atomic_write
 from agentware_lib.ops.checkupconfig import (
     CHECKUP_ACK_REL,
@@ -256,19 +257,18 @@ def _checkup_status_line(kdir):
     if not body:
         return 0
     cur = _checkup_content_hash(body)
-    ackp = os.path.join(kdir, CHECKUP_ACK_REL)
     try:
-        with open(ackp, "r", encoding="utf-8") as f:
+        with open(kblayout.newest_log(kdir, CHECKUP_ACK_REL), "r", encoding="utf-8") as f:
             prev = f.read().strip()
     except OSError:
         prev = ""
     if cur == prev:
         return 0                     # already acknowledged — byte-identical no-op
     print("agentware checkup: a fresh self-exam report is ready — see "
-          "logs/checkup/checkup-latest.md (run `scripts/agentware checkup`).")
+          "%s (run `scripts/agentware checkup`)."
+          % kblayout.newest_log(kdir, CHECKUP_REPORT_REL)[len(kdir) + 1:])
     try:
-        os.makedirs(os.path.dirname(ackp), exist_ok=True)
-        with open(ackp, "w", encoding="utf-8", newline="\n") as f:
+        with open(kblayout.log_file(kdir, CHECKUP_ACK_REL), "w", encoding="utf-8", newline="\n") as f:
             f.write(cur + "\n")
     except OSError:
         pass
@@ -320,7 +320,7 @@ def cmd_checkup(args):
         agg["narrative"] = _checkup_llm_narrative(agg, cfg)
     with index._index_lock(kdir):
         _checkup_save(kdir, agg)
-    summary = {"ok": True, "report": CHECKUP_REPORT_REL,
+    summary = {"ok": True, "report": kblayout.shown_log(kdir, CHECKUP_REPORT_REL),
                "proposed": [p["feature"] for p in agg["proposed"]],
                "rejected": len(agg["rejected"]),
                "deferred": len(agg["deferred"]),
@@ -335,7 +335,7 @@ def cmd_checkup(args):
         sys.stdout.write("\n")
     else:
         print("checkup: wrote %s (proposed %d, rejected %d, deferred %d)"
-              % (CHECKUP_REPORT_REL, len(agg["proposed"]), len(agg["rejected"]),
+              % (summary["report"], len(agg["proposed"]), len(agg["rejected"]),
                  len(agg["deferred"])))
         for f in summary["frozen_metrics"]:
             print("checkup: FROZEN metric %s (130-for-13-nights)" % f)

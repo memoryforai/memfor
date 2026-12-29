@@ -26,12 +26,12 @@ Fan-in: 1 at landing (ops.checkup); regen: python3 tests/_manifest_gen.py --writ
 The bodies are a PURE MOVE from the monolith -- byte-identical, comments and all.
 """
 
-import glob
 import json
 import os
 import re
 
 from agentware_lib.knowledge.index import load_index
+from agentware_lib.ops.sessionparse.sessionread import session_dirs
 
 
 # Retrieval-utilization derivation (260710-learning-repair-p1 task 9). Read-only
@@ -125,9 +125,7 @@ def derive_retrieval(kdir, session=None):
         if isinstance(e, dict) and e.get("category") == "learnings" and e.get("id")}
     surfaced = set()
     out_sessions = []
-    root = os.path.join(kdir, "logs", "sessions")
-    for sdir in sorted(glob.glob(os.path.join(root, "*"))):
-        sid = os.path.basename(sdir)
+    for sid, sdir in session_dirs(kdir):
         if session and sid != session:
             continue
         live = os.path.join(sdir, "live.jsonl")
