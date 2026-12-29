@@ -542,4 +542,21 @@ CURATED_ROWS = MERGE_ROWS + [
          LOCAL, 73, "tests.unit.ops.test_usageplans",
          "take the status a plan has today: a plan cancelled later would change a day "
          "that is over"),
+    _row("mod:unit:usagefailures", "modularity",
+         "What the agent did and what failed owns its module "
+         "(`agentware_lib.ops.metrics.usagefailures`): each action counts once, a no of "
+         "the person or of a rule is no failure, what the agent sent before it knew of a "
+         "failure is not what it did next, and no text is kept",
+         LOCAL, 73, "tests.unit.ops.test_usagefailures",
+         "count a refusal as a failure: a person who says no would look like an agent "
+         "that makes mistakes"),
+    _row("mod:unit:usagenotes", "modularity",
+         "Which notes and skills were used owns its module "
+         "(`agentware_lib.ops.metrics.usagenotes`): a note counts as opened only by a "
+         "piece of a command that reads and does not write, as found only if the agent "
+         "knew the answer of the search, and no name of a note or of an own skill comes "
+         "out",
+         LOCAL, 73, "tests.unit.ops.test_usagenotes",
+         "take a command that writes a note for one that reads it: a memory that is "
+         "only filled would look like one that is used"),
 ]

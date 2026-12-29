@@ -43,4 +43,16 @@ USAGE_PROBES = {
         "find": "for at, _old, new in changes if at < moment",
         "replace": "for at, _old, new in changes",
     },
+    "mod:unit:usagefailures": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/metrics/usagefailures.py",
+        "find": "failed = wrong and not refused",
+        "replace": "failed = wrong",
+    },
+    "mod:unit:usagenotes": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/metrics/usagenotes.py",
+        "find": "bool(_READS.search(piece.bare)) and not _WRITES.search(piece.bare)",
+        "replace": "bool(_READS.search(piece.bare))",
+    },
 }

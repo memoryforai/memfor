@@ -82,7 +82,7 @@ modules import it, i.e. what a change here ripples into).
 
 <!-- BEGIN GENERATED: module-map (python3 tests/_doc_sync.py --write) -->
 
-_218 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in the [router table](../scripts/agentware_lib/README.md) beside it._
+_220 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in the [router table](../scripts/agentware_lib/README.md) beside it._
 
 #### `core/` — 21 modules
 
@@ -102,7 +102,7 @@ _218 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.kblayout` | `tests/unit/core/test_kblayout.py` | 16 |
 | `agentware_lib.core.orgidentity` | `tests/unit/core/test_orgidentity.py` | 2 |
 | `agentware_lib.core.orgkeys` | `tests/unit/core/test_orgkeys.py` | 12 |
-| `agentware_lib.core.paths` | `tests/unit/core/test_paths.py` | 41 |
+| `agentware_lib.core.paths` | `tests/unit/core/test_paths.py` | 42 |
 | `agentware_lib.core.pkgchannel` | `tests/unit/core/test_pkgchannel.py` | 6 |
 | `agentware_lib.core.pkghome` | `tests/unit/core/test_pkghome.py` | 10 |
 | `agentware_lib.core.pkgstate` | `tests/unit/core/test_pkgstate.py` | 6 |
@@ -159,7 +159,7 @@ _218 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.retrieval.vectorcache` | `tests/unit/retrieval/test_vectorcache.py` | 6 |
 | `agentware_lib.retrieval.workcorpus` | `tests/unit/retrieval/test_workcorpus.py` | 1 |
 
-#### `ops/` — 84 modules
+#### `ops/` — 86 modules
 
 | Module | Owning test | Fan-in |
 |--------|-------------|--------|
@@ -190,10 +190,12 @@ _218 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.ops.metrics.metricsaggregate` | `tests/unit/ops/test_metricsaggregate.py` | 0 |
 | `agentware_lib.ops.metrics.metricsemit` | `tests/unit/ops/test_metricsemit.py` | 4 |
 | `agentware_lib.ops.metrics.metricspricing` | `tests/unit/ops/test_metricspricing.py` | 2 |
-| `agentware_lib.ops.metrics.usagechats` | `tests/unit/ops/test_usagechats.py` | 2 |
+| `agentware_lib.ops.metrics.usagechats` | `tests/unit/ops/test_usagechats.py` | 4 |
 | `agentware_lib.ops.metrics.usagecount` | `tests/unit/ops/test_usagecount.py` | 3 |
 | `agentware_lib.ops.metrics.usageday` | `tests/unit/ops/test_usageday.py` | 1 |
+| `agentware_lib.ops.metrics.usagefailures` | `tests/unit/ops/test_usagefailures.py` | 1 |
 | `agentware_lib.ops.metrics.usageloops` | `tests/unit/ops/test_usageloops.py` | 2 |
+| `agentware_lib.ops.metrics.usagenotes` | `tests/unit/ops/test_usagenotes.py` | 1 |
 | `agentware_lib.ops.metrics.usageplans` | `tests/unit/ops/test_usageplans.py` | 1 |
 | `agentware_lib.ops.metrics.usageswitch` | `tests/unit/ops/test_usageswitch.py` | 6 |
 | `agentware_lib.ops.metricscmd` | `tests/unit/ops/test_metricscmd.py` | 0 |
@@ -232,7 +234,7 @@ _218 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.ops.scaffoldcmd` | `tests/unit/ops/test_scaffoldcmd.py` | 0 |
 | `agentware_lib.ops.scaffoldunit` | `tests/unit/ops/test_scaffoldunit.py` | 3 |
 | `agentware_lib.ops.scaffoldwire` | `tests/unit/ops/test_scaffoldwire.py` | 1 |
-| `agentware_lib.ops.sessionparse.minererrors` | `tests/unit/ops/test_minererrors.py` | 2 |
+| `agentware_lib.ops.sessionparse.minererrors` | `tests/unit/ops/test_minererrors.py` | 3 |
 | `agentware_lib.ops.sessionparse.minerextract` | `tests/unit/ops/test_minerextract.py` | 3 |
 | `agentware_lib.ops.sessionparse.minerfolds` | `tests/unit/ops/test_minerfolds.py` | 8 |
 | `agentware_lib.ops.sessionparse.minerread` | `tests/unit/ops/test_minerread.py` | 1 |

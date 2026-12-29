@@ -1,0 +1,297 @@
+"""agentware_lib.ops.metrics.usagefailures — what the agent did, and what failed (layer: ops).
+
+Owns: Collector, which is given each line of the one walk through the chats and keeps of
+each action only what is needed; which tool belongs to which group; how an answer of
+Claude Code says that an action failed, that a person or a rule refused it, or that the
+chat was stopped from outside; when a failure is the same again; what the agent did next;
+searches(), which knows the answer of a search in the memory and whether it found nothing;
+failures(), which adds all of it up for one day.
+Does NOT own: the walk through the logs and which chat is a review (the sibling
+usagechats); which line of an answer names the error, and what in it changes each time
+(ops.sessionparse.minererrors); which notes and skills an action used (the sibling
+usagenotes, whose looker() the Collector is given); the crashes of memfor itself (the
+siblings usagecount and usageday); the proposing of lessons, which reads another log and is not touched.
+Layer deps: ops.sessionparse.minererrors and the sibling usagechats, same layer; nothing
+upward.
+Fan-in: 1 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
+
+It only reads, and nothing it keeps is ever written to a file. No text of a command, an
+answer or an error stays: two of them are compared by their fingerprints. failures() gives
+numbers and words from the fixed lists of this module.
+
+The sentences of Claude Code can change with a version. Then `other` rises, nothing breaks,
+and KINDS, REFUSED and STOPS are the only places to repair.
+"""
+
+import collections
+import hashlib
+import json
+import re
+
+import agentware_lib.ops.metrics.usagechats as usagechats
+import agentware_lib.ops.sessionparse.minererrors as minererrors
+
+#: What an unknown tool, sentence or word is counted as.
+OTHER = usagechats.OTHER
+
+#: The names of Claude Code's tools. The name of an MCP server can say where somebody works.
+_TOOLS = {
+    "Bash": "command", "PowerShell": "command", "Read": "read",
+    "Write": "edit", "Edit": "edit", "MultiEdit": "edit", "NotebookEdit": "edit",
+    "Grep": "search", "Glob": "search", "WebSearch": "web", "WebFetch": "web"}
+_MCP = "mcp__"
+
+#: (kind, how the answer begins, an example). The first row that fits counts.
+KINDS = (
+    ("not-found", r"Exit code 127\b", "Exit code 127\nbash: jqq: command not found"),
+    ("timeout", r"(?:Exit code \d+\s+)?Command timed out after ",
+     "Command timed out after 2m 0s"),
+    ("exit-code", r"Exit code \d+", "Exit code 2\nmake: *** No rule to make target"),
+    ("missing-file", r"(?:File|Path|Directory) does not exist",
+     "File does not exist. Note: your current working directory is /x."),
+    ("edit-conflict", r"String to replace not found",
+     "<tool_use_error>String to replace not found in file.\nString: x</tool_use_error>"),
+    ("edit-conflict", r"File has not been read yet",
+     "<tool_use_error>File has not been read yet. Read it first.</tool_use_error>"),
+    ("edit-conflict", r"File has been (?:unexpectedly )?modified since",
+     "File has been modified since read, either by the user or by a linter."),
+    ("edit-conflict", r"Found \d+ matches of the string",
+     "Found 2 matches of the string to replace, but replace_all is false."),
+    ("bad-input", r"InputValidationError|Input validation error",
+     "<tool_use_error>InputValidationError: Read failed</tool_use_error>"),
+)
+_KINDS = [(kind, re.compile(begins)) for kind, begins, _example in KINDS]
+
+#: How the answer begins if a person or a rule said no. That is no failure.
+REFUSED = ("The user doesn't want to ", "Permission to use ", "Permission for this ",
+           "This command passes ", "Dangerous rm operation ", "Dangerous rmdir operation ")
+_WRAPPED = re.compile(r"(?:\s*<tool_use_error>\s*(?:Error: )?)?")
+
+#: The word in the field `error` of what stands in place of an answer -> what it was.
+STOPS = {
+    "rate_limit": "limit", "billing_error": "limit",
+    "authentication_failed": "login", "oauth_org_not_allowed": "login",
+    "cloud_credential_error": "login", "account_on_hold": "login",
+    "overloaded": "network", "server_error": "network"}
+
+#: Of a longer line the search for the error takes seconds, and it keeps less than this.
+_LINE = 500
+
+#: What `recall` prints: where an answer begins, as text and in its JSON form, and how many
+#: notes it shows. A search in the folder of the plans finds no notes: its text begins in
+#: another way, and its JSON form has no such number here.
+_ANSWER = re.compile(r'^(?:recall: |  "strategy": )', re.M)
+_FOUND = re.compile(r'recall: query=[^\n]* -> (\d+) entr(?:y|ies)\b'
+                    r'|  "strategy": (?:(?!^  "scope": "work").)*?^  "count": (\d+)', re.M | re.S)
+#: What it prints last, with the number of the notes that were left out because they were
+#: too long, and what the text says of them.
+_END = re.compile(r'^  (?:point-in-time values may be stale|"overflow_count": 0\b)', re.M)
+_OVER = re.compile(r'^  note: \d+ ranked entr', re.M)
+
+#: `tool` is the group and `call` the fingerprint of the action. `sent` and `answered` are
+#: lines of its log, `came` the time of the answer; both are None if there is none.
+#: `refused` is True or False. `kind` and `error`, a fingerprint too, are None if it did not
+#: fail. `searched` is what searches() says of the answer, and `used` what the looker says.
+Action = collections.namedtuple(
+    "Action", "tool call message sent answered came refused kind error searched used")
+#: `part` and `begun` are those of usagechats. `logs` has the actions of each log in the
+#: order in which they were sent, and `stops` is [(time, what it was)].
+Chat = collections.namedtuple("Chat", "part begun logs stops")
+
+
+# --- one action --------------------------------------------------------------
+def _tool(name):
+    return "mcp" if name.startswith(_MCP) else _TOOLS.get(name, OTHER)
+
+
+def _mark(*parts):
+    """A fingerprint, so that nothing of the text has to be kept."""
+    return hashlib.sha256(json.dumps(parts, sort_keys=True).encode()).digest()
+
+
+def _begin(text):
+    """The answer without what Claude Code puts around some of its sentences."""
+    return text[_WRAPPED.match(text).end():]
+
+
+def _kind(text):
+    return next((kind for kind, begins in _KINDS if begins.match(_begin(text))), OTHER)
+
+
+def _error(name, given, text):
+    """The same for two failures if tool and error are the same, and the file too: an
+    answer like "File does not exist" does not name it."""
+    short = "\n".join(line[:_LINE] for line in text.splitlines())
+    named = minererrors._transcript_err_signature({"response": short})
+    return _mark(name, given.get("file_path") or given.get("notebook_path"),
+                 minererrors._transcript_mask_volatile(named))
+
+
+def searches(text):
+    """For each search in the memory whose answer stands in `text`: did it surely find
+    nothing? Not if a note was too long to be shown, or if the end of the answer is cut."""
+    begins = [begin.start() for begin in _ANSWER.finditer(text)]
+    empty = []
+    for begin, end in zip(begins, begins[1:] + [len(text)]):
+        found = _FOUND.match(text, begin, end)
+        if found:
+            empty.append(int(found[1] or found[2]) == 0
+                         and _END.search(text, begin, end) is not None
+                         and _OVER.search(text, begin, end) is None)
+    return empty
+
+
+# --- the walk ----------------------------------------------------------------
+class Collector:
+    """Is given each line by usagechats.chats(), and has the `chats` afterwards.
+
+    Each reading begins with empty(): the same chats can be read again from an earlier
+    day on, and only the last reading counts. The `looker` is asked once for each action
+    that has an answer, look(tool, input, answer, searches, went well), while its texts are there.
+    """
+
+    def __init__(self, looker=None):
+        self._look = looker
+        self.empty()
+
+    def empty(self):
+        self.chats = []
+
+    def log(self, own):
+        """A log begins: the `own` one of a chat, which is its first, or a helper's."""
+        if own:
+            self._logs, self._stops, self._ids = [], [], set()
+        self._own, self._stopped, self._line, self._waiting = own, False, 0, {}
+        self._logs.append([])
+
+    def line(self, line, moment):
+        """A line of the log that began last. Other types repeat what stands in these."""
+        self._line += 1
+        message, kind = line.get("message"), line.get("type")
+        if not isinstance(message, dict):
+            return
+        if kind == "assistant" and self._own:
+            self._note_stop(line, moment)
+        content = message.get("content")
+        for block in content if isinstance(content, list) else []:
+            if not isinstance(block, dict):
+                continue
+            if kind == "assistant" and block.get("type") == "tool_use":
+                self._note_call(block, message)
+            elif kind == "user" and block.get("type") == "tool_result":
+                self._note_answer(block, moment)
+
+    def over(self, part, begun):
+        """All logs of the chat were read."""
+        self.chats.append(Chat(part, begun, self._logs, self._stops))
+
+    def _note_stop(self, line, moment):
+        """Several without another answer between them are one stop."""
+        stopped = line.get("isApiErrorMessage") is True
+        if stopped and not self._stopped:
+            word = line.get("error")
+            self._stops.append(
+                (moment, STOPS.get(word, OTHER) if isinstance(word, str) else OTHER))
+        self._stopped = stopped
+
+    def _note_call(self, block, message):
+        key, name, given = block.get("id"), block.get("name"), block.get("input")
+        if not isinstance(key, str) or not isinstance(name, str) or key in self._ids:
+            return
+        self._ids.add(key)
+        given = given if isinstance(given, dict) else {}
+        # The agent words the description of the same command anew each time.
+        call = _mark(name, {k: v for k, v in given.items() if k != "description"})
+        actions = self._logs[-1]
+        self._waiting[key] = (len(actions), name, given)
+        actions.append(Action(_tool(name), call, message.get("id") or self._line,
+                              self._line, None, None, False, None, None, [], None))
+
+    def _note_answer(self, block, moment):
+        key = block.get("tool_use_id")
+        if not isinstance(key, str) or key not in self._waiting:
+            return
+        number, name, given = self._waiting.pop(key)
+        text, actions = usagechats.text_of(block), self._logs[-1]
+        wrong = block.get("is_error") is True
+        refused = wrong and _begin(text).startswith(REFUSED)
+        failed = wrong and not refused
+        found = searches(text)
+        actions[number] = actions[number]._replace(
+            answered=self._line, came=moment, refused=refused,
+            kind=_kind(text) if failed else None,
+            error=_error(name, given, text) if failed else None,
+            searched=found,
+            used=self._look and self._look(name, given, text, found, not wrong))
+
+
+# --- one day -----------------------------------------------------------------
+def _on(moment, day):
+    return moment.date().isoformat() == day
+
+
+def _after(failed, actions):
+    """What the agent did when it knew of the failure: the actions of its next message.
+
+    A message can stand in the log around the answer of its own first action, so the
+    others of the failed one's message do not count, wherever they stand.
+    """
+    later = next((action for action in actions if action.sent > failed.answered
+                  and action.message != failed.message), None)
+    if later is None:
+        return "none"
+    together = [action for action in actions if action.message == later.message]
+    if any(action.searched for action in together):
+        return "note"
+    if any(action.tool == "web" for action in together):
+        return "web"
+    return "same" if any(action.call == failed.call for action in together) else "other"
+
+
+def _repeated(failed, day):
+    """How many of the failures of a chat, [(time, error)], came again on `day`."""
+    seen, count = set(), 0
+    for came, error in sorted(failed):
+        count += error in seen and _on(came, day)
+        seen.add(error)
+    return count
+
+
+def failures(chats, since, day):
+    """The numbers of `day` from the `chats` of a Collector. What is from before `since`,
+    the switching on, does not count."""
+    total = refused = repeated = 0
+    kinds, after = collections.defaultdict(collections.Counter), collections.Counter()
+    for chat in chats:
+        failed = []
+        for actions in chat.logs:
+            for action in actions:
+                if action.came is None or action.came < since:
+                    continue
+                if action.kind is not None:
+                    failed.append((action.came, action.error))
+                if not _on(action.came, day):
+                    continue
+                total += 1
+                refused += action.refused
+                if action.kind is not None:
+                    kinds[action.tool][action.kind] += 1
+                    after[_after(action, actions)] += 1
+        repeated += _repeated(failed, day)
+    stops = collections.Counter(word for chat in chats for came, word in chat.stops
+                                if came >= since and _on(came, day))
+    return {"total": total, "refused": refused, "repeated": repeated,
+            "actions": {tool: dict(count) for tool, count in sorted(kinds.items())},
+            "after": dict(after), "stoppedBy": dict(stops)}
+
+
+_EXPORTS = [
+    "Collector",
+    "KINDS",
+    "OTHER",
+    "REFUSED",
+    "STOPS",
+    "failures",
+    "searches",
+]
+__all__ = list(_EXPORTS)

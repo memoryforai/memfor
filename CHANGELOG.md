@@ -68,6 +68,14 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
   start of a loop, and only when the counting is on. No name of a plan, task, file or chat
   is in it. The whole plan:
   [`docs/plans/261229-loop-numbers.md`](docs/plans/261229-loop-numbers.md).
+- **The summary also knows failures, the use of the memory and skills, still switched off.**
+  For one day: which actions of the agent failed, by group of tool and kind; whether the
+  same failure came again and what the agent did next; whether a limit stopped it; in how
+  many chats a note that was found was opened too, how many older notes were opened and how
+  many searches found nothing; and which of memfor's skills were used. It reads the copies
+  of the chats that memfor makes today anyway and writes nothing. No command, error text,
+  path, or name of a note, server or own skill is in it. The whole plan:
+  [`docs/plans/261229-failures-and-memory-use.md`](docs/plans/261229-failures-and-memory-use.md).
 - **Team setup is documented.** The README and `docs/GUIDE.md` now cover org mode:
   per-team folders, joining, the curated shared space, and its current limits.
 - **A layered, stdlib-only package.** All domain code moved out of a single

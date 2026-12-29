@@ -3,14 +3,16 @@
 Owns: chats(), which reads the logs of the chats of a memory and says of each one: a step
 of a loop (with its part and the name of the plan), an agent of the review or an ordinary
 chat; its times, its model, its tokens and the size of its start text; under which names
-models are counted; log_files() and log_lines(), the walk through the files of one chat.
+models are counted; log_files() and log_lines(), the walk through the files of one chat;
+text_of(), the text of a message or an answer; handing each line on to a collector, so
+that the large logs are read once.
 Does NOT own: how the prompts of the loop begin and how one message is remembered
 (ops.sessionparse); the words of the review (ops.reviewprompts); the names of the models
 (the sibling metricspricing); to which run a chat belongs, and the numbers of a day (the
-siblings usageloops and usageday).
+siblings usageloops and usageday); what a collector keeps (the sibling usagefailures).
 Layer deps: ops.sessionparse, ops.reviewprompts and the sibling metricspricing, same
 layer; nothing upward.
-Fan-in: 2 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
+Fan-in: 4 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 It only reads. A Chat holds the name of a plan, so it is never part of a summary itself.
 """
@@ -75,8 +77,8 @@ def _review_opening():
 _REVIEW_OPENING = _review_opening()
 
 
-def _text(message):
-    """The text of a message, whether it is one string or stands in blocks."""
+def text_of(message):
+    """The text of a message or an answer, whether it is one string or stands in blocks."""
     content = message.get("content") if isinstance(message, dict) else None
     if isinstance(content, list):
         content = "\n".join(block["text"] for block in content if isinstance(block, dict)
@@ -128,45 +130,56 @@ def _add_up(used):
     return tokens
 
 
-def _read(path, until, messages, times):
+def _read(path, until, messages, times, collector):
     """Put the answers and the times of one log to those of the chat, and return the
-    text of its first message."""
+    text of its first message. The `collector` gets the lines from before `until`."""
     first = None
     for line, moment in log_lines(path):
         if moment is not None:
             times.append(moment)
+            if collector is not None and moment < until:
+                collector.line(line, moment)
         message = line.get("message")
         if first is None and line.get("type") == "user":
-            first = _text(message)
+            first = text_of(message)
         if (line.get("type") == "assistant" and isinstance(message, dict)
                 and (moment is None or moment < until)):
             sessionusage._remember_message(messages, message)
     return first or ""
 
 
-def _chat(folder, until):
-    """The Chat in `folder`, or None if no message in it has tokens before `until`."""
-    messages, times = {}, []
-    main_log, *helpers = log_files(folder)
-    first = _read(main_log, until, messages, times)
-    main = _used(messages.values())
-    for path in helpers:
-        _read(path, until, messages, times)
+def _chat(folder, until, collector):
+    """The Chat in `folder`, or None if no message in it has tokens before `until`.
+
+    The collector gets a chat without tokens too: one that fails at the login has none.
+    """
+    messages, times, kind, main = {}, [], None, []
+    for number, path in enumerate(log_files(folder)):
+        if collector is not None:
+            collector.log(own=number == 0)
+        text = _read(path, until, messages, times, collector)
+        if number == 0:
+            kind, main = _kind(text), _used(messages.values())
+    if collector is not None and times:
+        collector.over(kind[0], min(times))
     tokens = _add_up(_used(messages.values()))
     if not tokens or not times:
         return None
     models = collections.Counter(model for model, _count in main).most_common(1)
-    return Chat(*_kind(first), sorted(times), models[0][0] if models else None,
+    return Chat(*kind, sorted(times), models[0][0] if models else None,
                 tokens, main[0][1]["new"] + main[0][1]["cached"] if main else None)
 
 
 # --- all of them -------------------------------------------------------------
-def chats(kdir, since, until):
+def chats(kdir, since, until, collector=None):
     """The chats of the memory `kdir` that have tokens, by their beginning.
 
     Logs last written before `since` are not read. What a chat used from `until` on is
     left out, but its `times` are all there: they show whether it was over by then.
+    A `collector` (the sibling usagefailures) is emptied first and then given each line.
     """
+    if collector is not None:
+        collector.empty()
     root, found = sessionparse.logs_sessions_dir(kdir), []
     try:
         names = sorted(os.listdir(root))
@@ -177,7 +190,7 @@ def chats(kdir, since, until):
         try:
             written = os.path.getmtime(os.path.join(folder, "main.jsonl"))
             if written >= since.timestamp():
-                found.append(_chat(folder, until))
+                found.append(_chat(folder, until, collector))
         except OSError:  # it died before its log was copied, or was deleted just now
             continue
     return sorted((chat for chat in found if chat), key=lambda chat: chat.times[0])
@@ -190,5 +203,6 @@ _EXPORTS = [
     "chats",
     "log_files",
     "log_lines",
+    "text_of",
 ]
 __all__ = list(_EXPORTS)

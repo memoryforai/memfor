@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 582,
+    "rows": 584,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 131,
@@ -44,20 +44,20 @@
       "evaluation_quality": 4,
       "kb_integrity": 13,
       "loop_orchestration": 7,
-      "modularity": 27,
+      "modularity": 29,
       "org_team": 7,
       "retrieval_policy": 7,
       "security_trust": 7,
       "test_corpus": 256
     },
     "by_status": {
-      "required": 573,
+      "required": 575,
       "excluded": 5,
       "superseded": 4
     },
     "by_verification": {
       "generated": 482,
-      "curated": 95,
+      "curated": 97,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -4267,6 +4267,27 @@
       }
     },
     {
+      "id": "mod:unit:usagefailures",
+      "dimension": "modularity",
+      "capability": "What the agent did and what failed owns its module (`agentware_lib.ops.metrics.usagefailures`): each action counts once, a no of the person or of a rule is no failure, what the agent sent before it knew of a failure is not what it did next, and no text is kept",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 73,
+      "evidence": {
+        "test": "tests.unit.ops.test_usagefailures",
+        "mutation": "count a refusal as a failure: a person who says no would look like an agent that makes mistakes",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/metrics/usagefailures.py",
+          "find": "failed = wrong and not refused",
+          "replace": "failed = wrong"
+        }
+      }
+    },
+    {
       "id": "mod:unit:usageloops",
       "dimension": "modularity",
       "capability": "How the loops of a memory went owns its module (`agentware_lib.ops.metrics.usageloops`): each loop that was counted is one run with one end, a loop refused before it begins never closes another run, and nothing that happened after the day is looked at",
@@ -4284,6 +4305,27 @@
           "path": "scripts/agentware_lib/ops/metrics/usageloops.py",
           "find": "end.plan == plan and end.outcome not in REFUSED",
           "replace": "end.plan == plan"
+        }
+      }
+    },
+    {
+      "id": "mod:unit:usagenotes",
+      "dimension": "modularity",
+      "capability": "Which notes and skills were used owns its module (`agentware_lib.ops.metrics.usagenotes`): a note counts as opened only by a piece of a command that reads and does not write, as found only if the agent knew the answer of the search, and no name of a note or of an own skill comes out",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 73,
+      "evidence": {
+        "test": "tests.unit.ops.test_usagenotes",
+        "mutation": "take a command that writes a note for one that reads it: a memory that is only filled would look like one that is used",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/metrics/usagenotes.py",
+          "find": "bool(_READS.search(piece.bare)) and not _WRITES.search(piece.bare)",
+          "replace": "bool(_READS.search(piece.bare))"
         }
       }
     },
