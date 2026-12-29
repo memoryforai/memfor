@@ -246,7 +246,7 @@ class CmdKbGitBranchTest(SendTestCase):
         code, _out, err = self.branch("topic")
         self.assertEqual(code, 125)
         self.assertIn("only a person says this. Type it in a terminal of your own:", err)
-        self.assertTrue(err.endswith("agentware kb-git branch topic\n"), err)
+        self.assertRegex(err, r"  \S.*agentware'? kb-git branch topic\n$")
         self.assertEqual(self.noted(), before)
 
     def test_a_name_from_a_person_counts(self):

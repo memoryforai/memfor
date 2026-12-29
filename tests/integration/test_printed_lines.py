@@ -17,7 +17,8 @@ from tests.integration._two_clones_support import BASH, LedTestCase
 
 import agentware_lib.core.say as say
 
-LINE = re.compile(r"  ((?:git|\S*agentware'?) \S.*?)(?=  |\n|$)")
+#: The program stands in quotes on Windows, and wherever its folder has a space.
+LINE = re.compile(r"  ((?:git|'[^'\n]*agentware'|\S*agentware) \S.*?)(?=  |\n|$)")
 FOLDER = re.compile(r"in a terminal, in the folder (.+?):(?=  |\n)")
 OPS = "teams/ops/"
 #: Settings of a person that change what `git pull`, `git merge` and `git push` do.

@@ -200,7 +200,7 @@ class AsideTest(WritersTestCase):
         self.assertNotIn("sent", err)
         self.assertRegex(err.strip().split("\n")[-1],
                          r"^memfor: 1 text lies aside, the newest from teams/ops/learnings"
-                         r"/tea\.md:  .*agentware kb-git aside$")
+                         r"/tea\.md:  .*agentware'? kb-git aside$")
         self.assertIn(b"his words", self.there(note))
         self.assertNotIn(b"my words", self.there(note))
         self.assertEqual(self.ana.read(note), self.there(note))
@@ -441,7 +441,7 @@ class PersonTest(WritersTestCase):
         code, out, err = self.ana.command("kb-git", "branch", "topic")
         self.assertEqual((code, out), (125, ""))
         self.assertIn("only a person says this. Type it in a terminal of your own:", err)
-        self.assertTrue(err.endswith("agentware kb-git branch topic\n"), err)
+        self.assertRegex(err, r"  \S.*agentware'? kb-git branch topic\n$")
         if pty:
             for mark in ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID"):
                 code, said = self.ana.in_a_terminal("kb-git", "branch", "topic",
