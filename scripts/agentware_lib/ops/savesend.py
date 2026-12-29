@@ -20,7 +20,6 @@ the news of the others wait.
 import contextlib
 import glob
 import os
-import re
 import shutil
 import time
 
@@ -223,15 +222,9 @@ class _Send:
             self.sent.out |= set(files)
         return done
 
-    def _pushurl(self):
-        """The setting that sends to another address than the one that is fetched."""
-        said = gitenv.asked(self.clone.top, "config", "--get-regexp",
-                            r"^remote\.%s\.(push)?url$" % re.escape(self.note["remote"]))
-        return said if said and ".pushurl " in said else ""
-
     def _may_go(self, base, ours, up, new):
         """The last questions before a push."""
-        other = self._pushurl()
+        other = savebranch.pushes(self.clone, self.note["remote"])
         if other and other == (self.note.get("elsewhere") or [""])[0]:
             raise NotYet("pushes elsewhere", folder=savebranch.where(self.clone))
         found = savekeys.in_commits(self.clone, ours, up)
@@ -295,7 +288,8 @@ class _Send:
         and moves with the folder: whoever types `git reset --soft origin/main` then
         takes back only what is his.
         """
-        clone, other = self.clone, self._pushurl()
+        clone = self.clone
+        other = savebranch.pushes(clone, self.note["remote"])
         rows = [(SERVER, new)] if track and not other else []
         rows += [(track, was)] if was else []
         with contextlib.suppress(OSError, gitenv.GitError):  # it is sent all the same

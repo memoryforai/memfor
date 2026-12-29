@@ -152,8 +152,10 @@ def look(clone, files):
 
 # --- in commits --------------------------------------------------------------
 def _found(clone, rows, maybe=False):
-    """The hits in new lines of `rows`: [(file, the entry before, the entry now)]
+    """The hits in new lines of `rows`: [(file, the entries before, the entry now)]
     -> [(file, (line, kind), text)]. `maybe`: also what may only be a password.
+
+    A merge has several entries before. New is a line that none of them has.
     """
     rows = [row for row in rows if row[2]]
     texts = gitobjects.blobs(clone.top, [now[1] for _, _, now in rows])
@@ -162,10 +164,12 @@ def _found(clone, rows, maybe=False):
         exact, perhaps = keyscan.scan(text) if text else ([], [])
         if exact or maybe and perhaps:
             hits.append((path, old, text, sorted(exact + (perhaps if maybe else []))))
-    before = gitobjects.blobs(clone.top, [old[1] for _, old, _, _ in hits if old])
+    before = gitobjects.blobs(clone.top, [entry[1] for _, old, _, _ in hits
+                                          for entry in old if entry])
     out = []
     for path, old, text, found in hits:
-        first = _first(found, keyscan.new_lines(text, before.pop(0) if old else None))
+        first = _first(found, set.intersection(*(
+            keyscan.new_lines(text, before.pop(0) if entry else None) for entry in old)))
         if first:
             out.append((path, first, text))
     return out
@@ -182,7 +186,7 @@ def _named_in(hits):
 def in_change(clone, before, after):
     """A key in what is new in `after` -> dict(file, line, what), or None."""
     return _named_in(_found(clone, [
-        (path, old, now) for path, (old, now)
+        (path, [old], now) for path, (old, now)
         in gitobjects.changed(clone.top, before, after).items()]))
 
 
@@ -190,20 +194,22 @@ def in_commits(clone, ours, up):
     """A key in one of the commits of `ours` that the server does not have, also if a
     later one took it out again -> dict(file, line, what), or None.
 
-    A merge that was made by hand brings no text of its own.
+    Of a merge git names only what differs from both sides: the text that somebody has
+    typed to end a conflict.
     """
-    commits = gitenv.git(clone.top, "rev-list", "--no-merges", ours,
+    commits = gitenv.git(clone.top, "rev-list", ours,
                          *(["^" + up] if up else [])).stdout
     if not commits:
         return None
-    said = iter(gitenv.names(clone.top, "diff-tree", "--stdin", "-r", "--root", "-z",
+    said = iter(gitenv.names(clone.top, "diff-tree", "--stdin", "-r", "--root", "-z", "-c",
                              "--no-renames", "--raw", "--no-abbrev", inp=commits))
     rows = []
     for word in said:
         if word.startswith(":"):  # else it is the id of the next commit
-            _, _, old, now, _ = word.split(" ")
-            rows.append((next(said), *(("", number) if number.strip("0") else None
-                                       for number in (old, now))))
+            sides = len(word) - len(word.lstrip(":"))  # `:` one, `::` two before it
+            *before, now = [("", number) if number.strip("0") else None for number
+                            in word.split(" ")[sides + 1:2 * sides + 2]]
+            rows.append((next(said), before, now))
     return _named_in(_found(clone, rows))
 
 
@@ -214,7 +220,7 @@ def arrived(clone, base, up):
     if not base:
         return []
     changed = gitobjects.changed(clone.top, base, up).items()
-    hits = _found(clone, [(path, old, now) for path, (old, now) in changed], maybe=True)
+    hits = _found(clone, [(path, [old], now) for path, (old, now) in changed], maybe=True)
     return _once(clone, [(path, found[0], _id(text)) for path, found, text in hits])
 
 

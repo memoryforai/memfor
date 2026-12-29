@@ -173,7 +173,7 @@ def one(folder, seed, rounds):
 
 
 def program(folder):
-    many, rounds, first = [int(x) for x in sys.argv[1:4]] + [12, 7, 1][len(sys.argv) - 1:]
+    many, rounds, first = [int(x) for x in sys.argv[1:4]] + [12, 10, 1][len(sys.argv) - 1:]
     with ProcessPoolExecutor(max(1, min(4, (os.cpu_count() or 2) // 3))) as pool:
         rows = [f.result() for f in [
             pool.submit(one, os.path.join(folder, "series%d" % s), s, rounds)

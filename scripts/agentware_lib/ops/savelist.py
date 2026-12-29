@@ -2,12 +2,13 @@
 
 Owns: listed(), the files of one team that may go into git and those that are left
 out, each with its reason; which deletions wait: only_renamed(), named_badly(),
-emptied(), lost_id(); hidden(), what git ignores and holds the text of a missing note.
+emptied(), lost_id(); hidden(), what git ignores and holds the text of a missing note;
+added(), what a hook has put into memfor's commit beside the list.
 Does NOT own: types, sizes and sinks (agentware_lib.ops.kbstage, asked here); names
 (agentware_lib.core.notenames); the commit (agentware_lib.ops.saver). It only looks,
 and writes nothing but the list of the deletions that wait.
-Layer deps: ops -> core (linkedpath, notenames, teamid, wholefile) and ops (gitenv, gitobjects,
-kbstage).
+Layer deps: ops -> core (linkedpath, notenames, teamid, wholefile) and ops (gitenv,
+gitobjects, kbstage).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 One file never stops the others: what cannot go is left out and named. And a note
@@ -244,6 +245,26 @@ def hidden(clone, area, gone):
     return sorted(set(found.values()))
 
 
+# --- what a hook has added ---------------------------------------------------
+def added(clone, was, commit, files):
+    """What stands in memfor's commits after `was` beside `files`: a hook of the memory
+    that ends with `git add -A` takes along all that lies there. What a person has
+    committed in this very moment is not meant.
+    """
+    more = sorted(set(gitobjects.changed(clone.top, was, commit)) - set(files))
+    out = {f for f, spelled in zip(more, clone.spelled(more, files))
+           if spelled not in files}
+    said = gitenv.line(clone.top, "log", "--format=%x01%H %P%x02%B", commit,
+                       *(["^" + was] if was else [])) if out else ""
+    for row in said.split("\1")[1:]:
+        ids, body = row.split("\2", 1)
+        if gitobjects.MARK not in body.split("\n"):
+            number, *before = ids.split()
+            out -= set(gitobjects.changed(clone.top, before[0] if before else None,
+                                          number))
+    return out
+
+
 # --- a folder that was emptied ------------------------------------------------
 def lost_id(clone, team):
     """git has the id of this team, and its folder has not: it was emptied, and
@@ -252,8 +273,12 @@ def lost_id(clone, team):
     if not team or clone.flat:
         return False
     path = clone.folder(team) + teamid.FILE
-    return (not os.path.lexists(clone.on_disk(path)) and clone.head() is not None
-            and gitobjects.texts(clone.top, "HEAD", [path])[path] is not None)
+    if (os.path.lexists(clone.on_disk(path)) or clone.head() is None
+            or gitobjects.texts(clone.top, "HEAD", [path])[path] is None):
+        return False
+    # "S": git itself has left it out of the folder, by `git sparse-checkout`.
+    return gitenv.names(clone.top, LITERAL, "ls-files", "-t", "-z", "--",
+                        path) != ["S " + path]
 
 
 def _waiting_list(clone):
@@ -306,6 +331,7 @@ _EXPORTS = [
     "only_renamed",
     "named_badly",
     "hidden",
+    "added",
     "lost_id",
     "emptied",
 ]

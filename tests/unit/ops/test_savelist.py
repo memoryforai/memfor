@@ -12,6 +12,7 @@ from tests._paths import link_folder
 from tests.unit.ops._gitenv_support import gitenv
 from tests.unit.ops._saver_support import BAD_NAME, LIST, SaverTestCase
 
+import agentware_lib.ops.gitobjects as gitobjects  # noqa: E402
 import agentware_lib.ops.savelist as savelist  # noqa: E402
 
 OPS = "teams/ops/"
@@ -46,6 +47,28 @@ class ListedTest(SaverTestCase):
         for name in (".tmp-0a1b2c3d", "index.json", ".index.lock", "work/p/.loop/state"):
             self.note("ops", name)
         self.assertEqual(self.listed(), ([], []))
+
+    def test_what_a_hook_has_added(self):
+        """Not what a person commits in the same moment, and git's spelling counts."""
+        was = self.git("rev-parse", "HEAD")
+        mine, more = self.note("ops", "n.md"), self.note("ui", "his.md")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "x", "-m", gitobjects.MARK)
+        self.assertEqual(savelist.added(self.clone, was, "HEAD", [mine]), {more})
+        self.assertEqual(savelist.added(self.clone, was, "HEAD", [mine, more]), set())
+        self.put("by-hand.md")
+        self.by_hand()
+        now = self.git("rev-parse", "HEAD")
+        self.assertEqual(savelist.added(self.clone, was, now, [mine]), {more})
+        self.assertIn(mine, savelist.added(self.clone, None, now, [more]))
+
+    def test_an_id_that_git_has_left_out_is_not_lost(self):
+        """`git sparse-checkout` deletes nothing."""
+        self.git("update-index", "--skip-worktree", OPS + ".team-id")
+        os.unlink(self.path(OPS + ".team-id"))
+        self.assertFalse(savelist.lost_id(self.clone, "ops"))
+        self.git("update-index", "--no-skip-worktree", OPS + ".team-id")
+        self.assertTrue(savelist.lost_id(self.clone, "ops"))
 
     def test_a_folder_that_leads_to_another_memory(self):
         """git goes into a junction of Windows and lists each note there as a new one of

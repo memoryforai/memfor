@@ -93,7 +93,8 @@ _LINES = {
     "stay": ("git", "config", "branch.{branch}.remote", "{remote}"),
     "stay_goal": ("git", "config", "branch.{branch}.merge", "refs/heads/{goal}"),
     "set_address": ("git", "remote", "set-url", "{remote}", "{old}"),
-    "pushurl": ("git", "config", "--get-regexp", "pushurl"),
+    # A pushurl or a pushInsteadOf, and in which file of settings it stands.
+    "pushurl": ("git", "config", "--show-origin", "--get-regexp", r"\.push."),
     "add_remote": ("git", "remote", "add", "{remote}", "{old}"),
     "track": ("git", "branch", "--track", "{branch}", "{upstream}"),
     "insteadof": ("git", "config", "--get-regexp", "insteadof"),

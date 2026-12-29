@@ -338,13 +338,18 @@ def _commit(clone, job):
 
 
 def _look_back(clone, job, was, title, look, done):
-    """`git commit` reads the files once more. If one was written since the look and
-    has a key now, the commit is made anew without it: nobody has seen it yet
-    -> [(file, why)].
+    """`git commit` reads the files once more, and a hook can add others. If one was
+    written since the look and has a key now, or if there are others, the commit is made
+    anew without them: nobody has seen it yet -> [(file, why)].
     """
-    rows = look.again(done, was, job.commit) if job.commit != was else None
-    if rows is None:
+    if job.commit == was:
         return []
+    more = savelist.added(clone, was, job.commit, done)
+    if look.again(done, was, job.commit) is None and not more:
+        return []
+    rows = {f: now for f, (_, now)
+            in gitobjects.changed(clone.top, was, job.commit).items()
+            if f not in more and f not in look.keys}
     new = was if was and not rows else gitobjects.make(
         clone, was, rows, [was] if was else [], title)
     gitenv.git(clone.top, "update-ref", "-m", "memfor save", job.on or "HEAD", new,
