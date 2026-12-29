@@ -184,7 +184,8 @@ def _from_stat(line, boot):
 # of `$(...)`) is a new process for Windows, and the one before it ends. So the chain of
 # parents breaks between a hook and the script that it calls, and a hook would not find
 # its own chat. The processes of Git Bash have a list of their own, with parents that
-# stay the same; its `ps` tells it.
+# stay the same; its `ps` tells it. For `exec` of a Windows program (our Python) it names
+# that one, and the bash before it goes on waiting, in no list: Windows alone knows it.
 _BASH_ROW = re.compile(r"\s*[A-Z]?\s+(\d+)\s+(\d+)\s+\d+\s+(\d+)\s")
 _BASH_LIBRARIES = ("msys-2.0.dll", "cygwin1.dll")
 
@@ -210,15 +211,10 @@ def _parents_again(table, text):
     windows = {number: pid for number, _parent, pid in rows}
     out = {}
     for _number, parent, pid in rows:
-        at, above = table.get(pid), table.get(windows.get(parent))
-        if at and above and not _is_child(table, at):
-            out[pid] = at._replace(parent=above.pid)
+        known, above = lineage(table, pid), table.get(windows.get(parent))
+        if known and above and above not in known:
+            out[known[-1].pid] = known[-1]._replace(parent=above.pid)
     return out
-
-
-def _is_child(table, process):
-    above = table.get(process.parent)
-    return above is not None and _older(above, process)
 
 
 def _image(pid):

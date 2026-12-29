@@ -95,6 +95,12 @@ class TestLookup(_Case):
         self.assertRuns(["", ".", "here", self.stubs(python=REAL)])
         self.assertFalse(os.path.exists(mark))
 
+    def test_the_program_knows_that_it_was_typed_in_git_bash(self):
+        proc = self.run_bash([HOOKS + "/python.sh", "-c",
+                              "import sys; print(sys._xoptions.get('memfor'))"],
+                             [self.stubs(python=REAL)])
+        self.assertEqual(proc.stdout.strip(), "bash", proc.stderr)
+
     def test_none_works_says_how_to_fix_it(self):
         proc = self.run_bash([HOOKS + "/python.sh", "-c", SHOW],
                              [self.stubs(python3=PLACEHOLDER)])
@@ -145,7 +151,7 @@ class TestCallers(_Case):
         for name in (CLI, CLI.replace("/agentware", "\\agentware")):
             with self.subTest(name=name):
                 proc = self.run_bash(["-c", text, name, "a b"], path)
-                self.assertEqual(proc.stdout.strip(), "ran %s a b" % name, proc.stderr)
+                self.assertEqual(proc.stdout.strip(), "ran -X memfor=bash %s a b" % name, proc.stderr)
 
     def test_the_documented_shortcuts_name_the_project(self):
         """The PLAN_AW / WORK_AW lines onboarding writes, run as a user would."""

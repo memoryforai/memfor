@@ -283,8 +283,10 @@ class WindowsTest(PlacesTestCase):
 class NameWithBlanksTest(PlacesTestCase):
     """My repository is `my work [new]`: the shell needs quotes, and `[new]` is a pattern."""
 
+    NAME = "my work [new]"
+
     def folder(self, name, *more):
-        return super().folder("my work [new]" if name == "work" else name, *more)
+        return super().folder(self.NAME if name == "work" else name, *more)
 
     def given(self, **change):
         return super().given(**dict({"REPO": self.folder("work")}, **change))
@@ -320,6 +322,23 @@ class NameWithBlanksTest(PlacesTestCase):
                   "git -C '%s/teams/ops' show 'HEAD:teams/ops/my notes/a.md'" % work,
                   "git -C '%s/teams/ops/my notes' log --oneline" % work,
                   "git commit -m \"it's done; don't (ever) look\"", "echo 'a \"b c\" d' | wc")
+
+
+class CodeBehindAPlaceTest(NameWithBlanksTest):
+    """The same with a name that is no pattern. A place with blanks in the middle of code
+    is no reason to take all of the code for its name."""
+
+    NAME = "my work"
+
+    def test_code_behind_a_place(self):
+        for code in ("x=%s; cat ../ui/note.md", "echo a:%s && cat ../ui/note.md",
+                     "echo a:%s $(cat ../ui/note.md)", "echo a:%s\ncat '../ui/note.md'",
+                     "cd '%s'; cat ../ui/note.md"):
+            self.refused('bash -c "%s"' % code % (self.work + "/teams/ops"), cwd=self.ops)
+        self.write(self.ops + "/it's; cd ..; cat ui", "text\n")
+        self.goes('cat "%s/teams/ops/it\'s; cd ..; cat ui"' % self.work,
+                  'cat "%s/teams/ops/the new one\'s.md"' % self.work,
+                  'bash -c "x=%s/teams/ops; cat note.md"' % self.work, cwd=self.ops)
 
 
 class PromptTest(PlacesTestCase):

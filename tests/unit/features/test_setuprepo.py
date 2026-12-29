@@ -1,6 +1,7 @@
 """Tests of `agentware_lib.features.setuprepo`: a memory that is there is entered, and
 nothing of it is lost or guessed."""
 
+from tests._paths import link_folder
 from tests.unit.features._setup_support import SetupTestCase, gitenv, shown
 
 import os
@@ -97,7 +98,12 @@ class EnterTest(SetupTestCase):
     def test_links_are_listed_and_never_come_in_any_more(self):
         root = self.memory()
         os.symlink("/etc/hosts", root + "/teams/ops/hosts.md")
+        away = self.folder("away", "deep")
+        os.symlink("/etc/hosts", away + "/b.md")
+        link_folder(os.path.dirname(away), root + "/teams/ops/away")
         said = self.done("repo", "work", root)
+        self.assertRegex(said.replace("\\", "/"), "teams/ops/away(,| )")
+        self.assertNotIn("b.md", said)
         self.assertRegex(said.replace("\\", "/"), "not followed by memfor.*teams/ops/hosts.md|"
                          "these links in .* teams/ops/hosts.md")
         self.assertEqual(self.git(root, "config", "--local", "core.symlinks"), "false")

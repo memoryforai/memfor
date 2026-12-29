@@ -154,19 +154,37 @@ S    1210    1207    1207         40  ?         197609 20:25:02 /usr/bin/bash
      1300    1299    1207         60  ?         197609 20:25:03 /usr/bin/bash
 """
 
-    def setUp(self):
+    def make(self):
         P = livingprocs.Process
         self.table = {row[0]: P(*row) for row in (
             (10, 0, 1), (20, 10, 2), (40, 30, 4), (50, 40, 5), (60, 30, 6),
             (os.getpid(), 50, 7))}
+
+    def setUp(self):
+        stale = mock.patch.object(livingprocs, "PARENTS_CAN_BE_STALE", True)
+        stale.start()
+        self.addCleanup(stale.stop)
+        self.make()
 
     def test_a_lost_parent_comes_back(self):
         P = livingprocs.Process
         self.assertEqual(livingprocs._parents_again(self.table, self.PS), {40: P(40, 20, 4)})
         self.table[30] = P(30, 1, 9)    # a later program has got the number
         self.assertEqual(livingprocs._parents_again(self.table, self.PS), {40: P(40, 20, 4)})
-        self.table[30] = P(30, 1, 3)    # it still lives
+        self.table[30] = P(30, 1, 3)    # it still lives, and has lost its own
+        self.assertEqual(livingprocs._parents_again(self.table, self.PS), {30: P(30, 20, 3)})
+        self.table[30] = P(30, 20, 3)   # a parent that Windows knows too
         self.assertEqual(livingprocs._parents_again(self.table, self.PS), {})
+
+    def test_a_script_that_becomes_a_windows_program(self):
+        """`$(scripts/agentware …)`: bash 41 has done `exec python`, waits for it and is in
+        no list. The list names Python (50) under the number of the script."""
+        P = livingprocs.Process
+        self.table[40], self.table[41] = P(40, 1, 9), P(41, 40, 4)
+        self.table[50] = P(50, 41, 5)
+        said = self.PS.replace("         40  ?", "         50  ?").replace(
+            "     1211    1210    1207         50  ?", "     1400       1    1400         77  ?")
+        self.assertEqual(livingprocs._parents_again(self.table, said), {41: P(41, 20, 4)})
 
     def test_only_git_bash_is_asked(self):
         with tempfile.TemporaryDirectory() as folder, \

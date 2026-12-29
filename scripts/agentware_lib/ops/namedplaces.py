@@ -60,6 +60,8 @@ _PIECE = re.compile(
     r"(?P<word>(?:'[^']*'|\"(?:\\.|[^\"\\])*\"|\\.|[^\s'\"\\;|&<>(){},`])+)"
     r"|(?P<next>[;|&\n]+)", re.S)
 _HOLDS_MORE = re.compile(r"[\s()<>{},`;|&\"']")
+#: A name can hold these too. Then the look at it as a line finds nothing.
+_GOES_ON = re.compile(r"[;|&\n`\"']|\$\(")
 _QUOTED = re.compile(r"'([^']*)'|\"([^\"]*)\"" if WINDOWS else
                      r"'([^']*)'|\"((?:\\.|[^\"\\])*)\"|\\(.)", re.S)
 #: `@a.md` and `@"my notes.md"` in a prompt, with the lines that are meant behind it.
@@ -375,14 +377,16 @@ class _Look:
 
     def taken_apart(self, typed, bases):
         """The words of one command. One that is a text or code gives all that is in it, and
-        is looked at as a line of its own too."""
+        is looked at as a line of its own too. So is a place behind which code can stand:
+        `cd 'C:/my work/a'; cat ../b` is one word behind `bash -c`."""
         words = []
         for word in typed:
-            if self.is_one(word, bases):
-                words.append(word.replace("\\", "/") if WINDOWS else word)
+            one = self.is_one(word, bases)
+            words += [word.replace("\\", "/") if WINDOWS else word] if one else [
+                w for w in _SPLIT.split(_bare(word)) if w]
+            if one and any(os.path.lexists(os.path.join(base, word)) for base in bases):
                 continue
-            words += [w for w in _SPLIT.split(_bare(word)) if w]
-            if self.seen <= _MOST_WORDS and _HOLDS_MORE.search(word):
+            if self.seen <= _MOST_WORDS and (_GOES_ON if one else _HOLDS_MORE).search(word):
                 self.line(word, bases[0])
         return words
 

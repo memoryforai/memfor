@@ -258,6 +258,13 @@ class WhichProgramTest(BeginTestCase):
             with self.subTest(env):
                 self.assertEqual(self.bash(line, AGENTWARE_MAIN_FALLBACK="claude", **env), want)
 
+    def test_a_refusal_knows_git_bash(self):
+        """Else the line that it suggests is one for PowerShell (core/typedline.py)."""
+        for windows, said in (("true", "-I -X utf8 -X memfor=bash -c"), ("false", "-I -X utf8 -c")):
+            self.assertIn(said, self.bash(
+                'source "$LOOP_LIB_DIR/record.sh"; AW_PYTHON=echo; '
+                'aw_is_windows() { %s; }; run_start begin' % windows))
+
     def bash(self, line, **env):
         done = subprocess.run(
             [BASH, "-c", "set -e; " + line], cwd=REPO_ROOT, stdin=subprocess.DEVNULL,

@@ -234,6 +234,9 @@ def _stamp_work_tree(work_dir, team, author, do_fm):
     order is therefore a READING choice, not a correctness one, and the property
     that IS asserted is the commutation.
 
+    What a link leads to outside of `work_dir` is not stamped: it can be a note of
+    another team. On Windows `os.walk` even goes into a folder behind a junction.
+
     An absent `work_dir` is not an error, and the `isdir` test is a FAST PATH
     rather than a guard: `os.walk` on a missing path — or on a plain file —
     yields nothing and raises nothing, so removing the test changes no answer.
@@ -242,6 +245,7 @@ def _stamp_work_tree(work_dir, team, author, do_fm):
     branch cannot be observed instead of pretending to guard it.
     """
     scanned, stamped, fm_added = 0, 0, 0
+    top = os.path.join(os.path.realpath(work_dir), "")
     if not os.path.isdir(work_dir):
         return scanned, stamped, fm_added
     for root, _dirs, files in os.walk(work_dir):
@@ -249,6 +253,8 @@ def _stamp_work_tree(work_dir, team, author, do_fm):
             if not fn.endswith(".md"):
                 continue
             fpath = os.path.join(root, fn)
+            if not os.path.realpath(fpath).startswith(top):
+                continue
             if fn == "index.md" and _is_derived_roster(fpath):
                 continue
             scanned += 1

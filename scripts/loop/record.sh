@@ -22,8 +22,13 @@ RUN_RECORD="" RUN_CLOUD="" RUN_HARNESS=""
 #: -I: no variable and no file of a project may change what runs here.
 RUN_PYTHON='import sys; sys.path.insert(0, sys.argv.pop(1)); import agentware_lib.ops.runstart as run; sys.exit(run.main(sys.argv[1:]))'
 
-# run_start WORD … — ask runstart.py.
-run_start() { "$AW_PYTHON" -I -X utf8 -c "$RUN_PYTHON" "$LOOP_LIB_DIR/.." "$@"; }
+# run_start WORD … — ask runstart.py. On Windows it says that this is Git Bash, as
+# hooks/python.sh does: a line that a refusal suggests then fits here.
+run_start() {
+  local shell=(-X utf8)
+  if aw_is_windows; then shell+=(-X memfor=bash); fi
+  "$AW_PYTHON" -I "${shell[@]}" -c "$RUN_PYTHON" "$LOOP_LIB_DIR/.." "$@"
+}
 
 # begin_run <team> <repo> <harness> — decide, and take over what is decided. A refusal
 # ends the loop before it has made anything.

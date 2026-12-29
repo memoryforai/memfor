@@ -210,6 +210,23 @@ class TypedTest(unittest.TestCase):
             with self.engine(folder, cmd=False):
                 self.assertEqual(self.bash(typedline.suggest(["agentware"] + self.WORDS)), self.WORDS)
 
+    def test_in_git_bash(self):
+        """The line of PowerShell begins with `&` if the folder of memfor has a blank in
+        its name. A chat has no person in Git Bash beside it."""
+        typed = ["agentware"] + self.WORDS
+        bash = mock.patch.dict(typedline.sys._xoptions, memfor="bash")
+        with self.engine("an engine's $HOME", cmd=True), typed_into(True), bash, \
+                mock.patch.dict(os.environ):
+            for mark in ("MEMFOR_START", *typedline.personterminal.CHAT_MARKS):
+                os.environ.pop(mark, None)
+            self.assertEqual(self.bash(typedline.suggest(typed)), self.WORDS)
+            for mark in ("MEMFOR_START", *typedline.personterminal.CHAT_MARKS):
+                with mock.patch.dict(os.environ, {mark: "x"}):
+                    self.assertTrue(typedline.suggest(typed).startswith("& '"), mark)
+            with mock.patch.object(typedline.paths, "REPO_ROOT", "D:/a"):
+                self.assertEqual(typedline.suggest(["memfor", "setup"]),
+                                 "D:/a/scripts/memfor.cmd setup", "both shells read this one")
+
     def test_in_powershell(self):
         """There is one on Windows only; elsewhere the line stays the one for bash."""
         for folder in ("plain", "an engine's $HOME"):

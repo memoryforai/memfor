@@ -77,7 +77,11 @@ aw_python_advice() {
 }
 
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
-  if aw_find_python; then exec "$AW_PYTHON" "$@"; fi
+  if aw_find_python; then
+    # So a line that memfor prints is one that can be typed here (core/typedline.py).
+    if aw_is_windows; then set -- -X memfor=bash "$@"; fi
+    exec "$AW_PYTHON" "$@"
+  fi
   aw_python_advice >&2
   exit 127
 fi
