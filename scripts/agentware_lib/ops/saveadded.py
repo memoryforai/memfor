@@ -1,0 +1,179 @@
+"""agentware_lib.ops.saveadded — what a hook has put into memfor's own commits (layer: ops).
+
+Owns: Commits, the commits of one save from the first one until they were looked at:
+the note about them while they are made, how git's log names them, and look_back(),
+which makes them anew without what does not belong there; and settle(), which does the
+same for a save that was killed in between.
+Does NOT own: which of the files may stay (agentware_lib.ops.savelist); what a key is
+(agentware_lib.ops.savekeys); the commit itself (agentware_lib.ops.saver).
+Layer deps: ops -> core (wholefile) and ops (gitenv, gitobjects, savehidden, savekeys,
+savelist, saverundo).
+Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
+
+A hook that ends with `git add -A` takes along all that lies there: the open text of
+another team, a recording that is too large. `git commit` also reads the files once more,
+so a key can come in after the look. Nobody has seen these commits yet, so they can be
+made anew: each with its own words, its author and what a person has committed above it.
+"""
+
+import json
+import os
+
+import agentware_lib.core.wholefile as wholefile
+import agentware_lib.ops.gitenv as gitenv
+import agentware_lib.ops.gitobjects as gitobjects
+import agentware_lib.ops.savehidden as savehidden
+import agentware_lib.ops.savekeys as savekeys
+import agentware_lib.ops.savelist as savelist
+import agentware_lib.ops.saverundo as saverundo
+
+_NOTE = "/memfor/saving"  # below the git folder of this one worktree
+_TRIES = 3
+
+
+class Commits:
+    """The commits of one save.
+
+    was     the commit before the first one, None in an empty repository
+    branch  the branch that is open, by its full name
+    area    the folder that is saved, `files` what the save has listed in it
+    word    stands in git's log beside each of these commits, and beside no other
+    """
+
+    def __init__(self, clone, was, branch, area, files, word=None):
+        self.clone, self.was, self.branch, self.area = clone, was, branch, area
+        self.files, self.word = files, word or os.urandom(8).hex()
+        self.made = 0
+
+    def begin(self):
+        """Before the first commit: from now on a kill leaves this note."""
+        wholefile.write_whole(self.clone.own + _NOTE, json.dumps(dict(
+            was=self.was, branch=self.branch, area=self.area, files=self.files,
+            word=self.word)))
+
+    def end(self):
+        os.unlink(self.clone.own + _NOTE)
+
+    def environment(self):
+        """For the `git commit`: the word goes into git's log of the branch."""
+        return dict(gitenv.environment(),
+                    GIT_REFLOG_ACTION="commit (memfor %s)" % self.word)
+
+    # --- the look back
+    def look_back(self, look, stays=()):
+        """What does not belong into these commits leaves them -> (the files that hold a
+        key now, True if the branch has other commits for it).
+
+        `look`: the savekeys.Look of this save. `stays`: files that are to stay out,
+        whatever a hook says.
+        """
+        for _ in range(_TRIES):
+            now = gitenv.asked(self.clone.top, "rev-parse", "-q", "--verify", self.branch)
+            if now == self.was or not gitobjects.contains(self.clone.top, now, self.was):
+                return [], False  # the other one: a person has just taken something back
+            if self.made == 1 and not self._suspicious(look, now):
+                return [], False
+            commits = self._chain(now)
+            leaving = savehidden.leaving(self.clone, self.was)
+            out, late, others = self._judge(look, commits, leaving.union(stays))
+            new = self._anew(commits, out) if out else now
+            if new != now and gitenv.git(
+                    self.clone.top, "update-ref", "-m", "memfor save", self.branch, new,
+                    now, ok=False).returncode:
+                continue  # a person has committed at this moment
+            if (others or late) and self.clone.branch() == self.branch:
+                # git writes what a hook adds into the commit only, not into the index.
+                saverundo.unstage(self.clone, sorted(others.union(late) - leaving))
+            return late, new != now
+        raise gitenv.NotYet("not in git", reason=saverundo.BUSY)
+
+    def _suspicious(self, look, now):
+        """One commit, as nearly always: is anything in it that was not looked at?"""
+        rows = gitobjects.changed(self.clone.top, self.was, now)
+        return self._others(rows) or look.unseen(rows)
+
+    def _others(self, rows):
+        """The files that are not of the list. git's spelling counts. A file that has
+        gone because one of the list lies in a folder of its name belongs to that one.
+        """
+        folders = {f[:at] for f in self.files for at, sign in enumerate(f) if sign == "/"}
+        more = sorted(f for f in set(rows).difference(self.files)
+                      if rows[f][1] or f not in folders)
+        return {f for f, spelled in zip(more, self.clone.spelled(more, self.files))
+                if spelled not in self.files}
+
+    def _chain(self, now):
+        """[(commit, its parents, is it one of these)], the oldest first."""
+        top = self.clone.top
+        ours = set((gitenv.asked(top, "log", "-g", "--format=%H",
+                                 "--grep-reflog=^commit (memfor %s)" % self.word, "HEAD",
+                                 "--") or "").split())
+        rows = gitenv.line(top, "rev-list", "--reverse", "--topo-order", "--parents", now,
+                           *(["^" + self.was] if self.was else [])).split("\n")
+        return [(ids[0], ids[1:], ids[0] in ours) for ids in map(str.split, rows)]
+
+    def _judge(self, look, commits, stays):
+        """-> ({(file, its entry)} that has to go, the files with a key among those of the
+        list, all files that a hook has added).
+        """
+        top, out, others, late = self.clone.top, set(), set(), set()
+        gone = set()  # also what a later one of these commits has written into them
+        for commit, parents, ours in commits:
+            if not ours:
+                continue
+            rows = gitobjects.changed(top, parents[0] if parents else None, commit)
+            more = self._others(rows)
+            keys = look.again([(f, *rows[f]) for f in rows])
+            stay = savelist.may_stay(self.clone, self.area, {
+                f: rows[f] for f in more - stays - keys})
+            stay -= set(savehidden.held(self.clone, sorted(stay), [
+                f for f in stay if rows[f][0]]))
+            gone |= keys | more - stay
+            out |= {(f, rows[f][1]) for f in gone.intersection(rows)}
+            late |= keys - more
+            others |= more
+        return out, sorted(late), others
+
+    def _anew(self, commits, out):
+        """These commits without `out` -> the last one."""
+        top, new, back = self.clone.top, {}, {}
+        for commit, parents, ours in commits:
+            first = parents[0] if parents else None
+            for path, (old, now) in gitobjects.changed(top, first, commit).items():
+                if ours and (path, now) in out:
+                    back.setdefault(path, old)
+                else:  # from here on it has another text, whoever has written it
+                    back.pop(path, None)
+            if not back and all(p not in new for p in parents):
+                continue
+            made = gitobjects.once_more(self.clone, commit, back,
+                                        [new.get(p, p) for p in parents])
+            parent = new.get(first, first)
+            empty = ours and parent and not gitobjects.changed(top, parent, made)
+            new[commit] = parent if empty else made
+        last = commits[-1][0]
+        return new.get(last, last)
+
+
+def settle(clone):
+    """A save was killed between its commit and the look at it: the look is made up. The
+    save lock is held, and the memory's branch is open.
+    """
+    try:
+        data = json.loads(savelist.read(clone.own + _NOTE) or b"null")
+        made = Commits(clone, data["was"], data["branch"], data["area"], data["files"],
+                       data["word"])
+    except (ValueError, TypeError, KeyError):  # none, or the disk has lost its text
+        return
+    saverundo.wait_for_git(clone)
+    if made.branch == clone.branch():
+        made.look_back(savekeys.Look(clone))
+    made.end()
+
+
+_EXPORTS = [
+    "Commits",
+    "settle",
+]
+
+__all__ = list(_EXPORTS)

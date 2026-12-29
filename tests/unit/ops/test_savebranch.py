@@ -41,6 +41,51 @@ class PushesTest(SaverTestCase):
         self.assertIn("b.git", self.pushes())
 
 
+class AstrayTest(SaverTestCase):
+    """The attack of task 16: git was told to push elsewhere, and memfor sent to main."""
+
+    def astray(self, *settings):
+        for number, (key, value) in enumerate(settings):
+            self.git("config", "--add", key, value)
+        out = savebranch.astray(self.clone, savebranch.now(
+            self.clone, MAIN, ["origin", MAIN]))
+        for key, _value in settings:
+            gitenv.git(self.repo, "config", "--unset-all", key, ok=False)
+        self.git("config", "remote.origin.url", self.slashes(self.hub))
+        return out
+
+    def test_what_changes_nothing(self):
+        hub, spec = self.slashes(self.hub), "refs/heads/%s:refs/heads/%s"
+        self.git("remote", "add", "same", hub + "/")
+        for settings in ((), [("remote.origin.url", hub + "/")],
+                         [("branch.main.pushRemote", "origin")],
+                         [("branch.main.pushRemote", "same")],
+                         [("remote.pushDefault", "not-here")],
+                         [("remote.pushDefault", "other"),
+                          ("branch.main.pushRemote", "origin")],
+                         [("remote.origin.push", "main")], [("remote.origin.push", ":")],
+                         [("remote.origin.push", "HEAD")],
+                         [("remote.origin.push", spec % ("x", "y")),
+                          ("remote.origin.push", "+" + spec % ("*", "*"))]):
+            with self.subTest(settings=settings):
+                self.assertFalse(self.astray(*settings))
+
+    def test_what_leads_elsewhere(self):
+        other = self.slashes(self.tmp) + "/other.git"
+        self.git("remote", "add", "fork", other)
+        for settings in ([("remote.origin.url", other)],
+                         [("remote.origin.pushurl", self.slashes(self.hub)),
+                          ("remote.origin.pushurl", other)],
+                         [("branch.main.pushRemote", "no_push")],
+                         [("remote.pushDefault", "fork")],
+                         [("remote.origin.push", "main:review/ana")],
+                         [("remote.origin.push", "HEAD:refs/for/main")],
+                         [("remote.origin.push", "refs/heads/*:refs/heads/ana/*")],
+                         [("remote.origin.push", "draft")]):
+            with self.subTest(settings=settings):
+                self.assertTrue(self.astray(*settings))
+
+
 class ObviousTest(SaverTestCase):
 
     def obvious(self):

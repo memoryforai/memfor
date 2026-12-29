@@ -401,8 +401,51 @@ class TakenOutByHandTest(SaverTestCase):
         self.put(".gitignore", "kept.md\n")
         os.unlink(self.clone.own + "/index")
         self.assertSaved(self.save("ops", self.note("ops", "n.md")), kept)
-        self.git("rm", "-q", "--cached", "teams/ops/n.md")
-        self.assertSaved(self.save("ops"), "teams/ops/n.md")
+
+    def test_a_save_between_the_two_steps_of_taking_a_note_out(self):
+        """`git rm --cached`, a save, the line in .gitignore: what is written into the
+        note afterwards stays here."""
+        private = self.note("ops", "private.md", "p\n")
+        self.by_hand()
+        for team in ("ops", "ui"):
+            with self.subTest(team=team):
+                self.git("add", "-f", private)
+                plain_git(self.repo, "commit", "-q", "--allow-empty", "-m", "back")
+                self.git("rm", "-q", "--cached", private)
+                answer = self.save(team, self.note(team, "n.md", team + "\n"))
+                self.assertEqual(answer.state, "here")
+                self.assertIn("teams/%s/n.md" % team, self.files())
+                self.assertNotIn(private, self.git("ls-files"))
+                self.assertEqual("private.md: it is half out of git" in self.told(answer),
+                                 team == "ops", "only its own team is told")
+        self.put(".gitignore", "private.md\n")
+        self.put(private, "p\npassword\n")
+        self.save("ops", self.note("ops", "m.md"))
+        self.assertNotIn(private, self.files())
+        self.assertNotIn("password", self.git("log", "-p", "--all"))
+
+    def test_it_is_typed_right_before_the_commit(self):
+        private, more = self.note("ops", "private.md", "p\n"), self.note("ops", "n.md")
+        self.by_hand()
+        for name in (private, more):
+            self.put(name, "password\n")
+        with At(before=lambda words: "diff" in words,
+                do=lambda: self.git("rm", "-q", "--cached", private)) as at:
+            answer = self.save("ops")
+        self.assertTrue(at.done)
+        self.assertIn("half out of git", self.told(answer))
+        self.assertEqual(self.text(more), b"password\n")
+        self.assertEqual(self.text(private), b"p\n")
+
+    def test_a_note_that_is_half_out_and_is_to_stay_after_all(self):
+        note = self.note("ops", "n.md")
+        self.by_hand()
+        self.git("rm", "-q", "--cached", note)
+        self.put(note, "more\n")
+        self.refused(self.save("ops", note), "half out of git")
+        self.git("add", note)
+        self.assertSaved(self.save("ops"), note)
+        self.assertEqual(self.git("show", "HEAD:" + note).strip(), "more")
 
 
 class DeletionThatWaitsTest(SaverTestCase):
@@ -497,6 +540,30 @@ class WhatTheCommandWroteTest(SaverTestCase):
         note = "teams/ops/n.md"
         answer = saver.save(self.repo, "ops", wrote={note: b"mine\n"})
         self.refused(answer, "it has gone from the folder")
+
+    def test_written_into_a_note_that_leaves_git_with_this_save(self):
+        """In one answer: out of git, and not saved. The commit has no text of it."""
+        note = self.note("ops", "private.md", "p\n")
+        self.by_hand()
+        self.put(".gitignore", "private.md\n")
+        self.git("rm", "-q", "--cached", note)
+        self.put(note, "more\n")
+        answer = self.save("ops", note)
+        self.refused(answer, "git ignores it")
+        self.assertIn("out of git, for everybody", self.told(answer))
+
+    def test_another_text_stands_there_since(self):
+        note = self.note("ops", "n.md", "old\n")
+        self.by_hand()
+        answer = saver.save(self.repo, "ops", wrote={note: b"mine\n"})
+        self.refused(answer, "somebody has written another text there since")
+
+    def test_git_is_told_not_to_look(self):
+        note = self.note("ops", "n.md", "old\n")
+        self.by_hand()
+        self.git("update-index", "--skip-worktree", note)
+        self.put(note, "mine\n")
+        self.refused(self.save("ops", note), "git update-index")
 
     def test_written_where_git_ignores_it(self):
         self.put(".gitignore", "drafts/\n")

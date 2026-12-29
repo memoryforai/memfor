@@ -103,6 +103,33 @@ class KeyStaysOutTest(KeyTestCase):
         self.assertEqual(self.count(), 2)
         self.assertEqual(self.git("status", "--porcelain"), "?? " + note)
 
+    def test_the_time_of_a_file_says_nothing(self):
+        """The attack of task 16: written again within one tick of the clock, with the
+        same length, the file looked as if nobody had touched it."""
+        note = self.note("ops", "n.md", "x" * len(KEY))
+        was = os.stat(self.path(note))
+
+        def write():
+            with open(self.path(note), "r+") as f:
+                f.write(KEY)
+            os.utime(self.path(note), ns=(was.st_atime_ns, was.st_mtime_ns))
+        with At(write, before=lambda w: "add" in w):
+            answer = self.save("ops")
+        self.assertIn("n.md. Not in git: line 1 looks like a key", self.told(answer))
+        self.assertNotIn(note, self.files())
+
+    def test_a_file_that_is_called_like_a_key(self):
+        note, good = self.note("ops", KEY + ".md"), self.note("ops", "good.md")
+        answer = self.save("ops")
+        self.assertIn("left out: teams/ops/[...].md: its name looks like a key (an AWS key)",
+                      self.told(answer))
+        self.assertNoPart(self.told(answer), KEY)
+        self.assertFalse(answer.failed)
+        self.assertEqual({note, good} & self.files(), {good})
+        self.by_hand("somebody has not looked")
+        self.note("ops", KEY + ".md", "more\n")
+        self.assertSaved(self.save("ops"), note)
+
     def test_written_at_the_last_moment_without_a_key(self):
         note = self.note("ops", "n.md", "fine\n")
         with At(lambda: self.note("ops", "n.md", "better\n"),
@@ -173,7 +200,8 @@ class CommitsTest(KeyTestCase):
     def test_a_key_typed_into_a_merge(self):
         up = self.merge("his\n", "mine\n", "both\n" + KEY)
         found = self.found(up)
-        self.assertEqual((found["file"], found["line"]), (self.LIST, 2))
+        self.assertEqual(found, ("a key waits", dict(
+            file=self.LIST, line=2, what="an AWS key")))
         self.put(self.LIST, "both\n")
         self.by_hand()
         self.assertEqual(self.found(up), found, "a later commit does not take it back")
@@ -188,7 +216,30 @@ class CommitsTest(KeyTestCase):
         self.assertIsNone(self.found(up))
         name = self.note("ops", "new.md", "a\nb\n" + KEY)
         self.by_hand()
-        self.assertEqual((self.found(up)["file"], self.found(up)["line"]), (name, 3))
+        self.assertEqual(self.found(up)[1], dict(file=name, line=3, what="an AWS key"))
+
+    def test_a_key_in_the_message(self):
+        """The attack of task 16: a message goes to everybody too."""
+        up = self.git("rev-parse", "HEAD")
+        self.note("ops", "new.md")
+        self.by_hand("a new one\n\nit is __%s__" % KEY)
+        commit = self.git("rev-parse", "--short", "HEAD")
+        self.note("ops", "more.md")
+        self.by_hand()
+        self.assertEqual(self.found(up), ("a key waits, a message", dict(
+            commit=commit, line=3, what="an AWS key")))
+        self.assertIsNone(self.found(self.git("rev-parse", "HEAD^")))
+
+    def test_a_key_as_the_name_of_a_file(self):
+        up = self.git("rev-parse", "HEAD")
+        self.note("ops", KEY + ".md")
+        self.by_hand()
+        self.assertEqual(self.found(up), ("a key waits, a name", dict(
+            file="teams/ops/[...].md", what="an AWS key")))
+        up = self.git("rev-parse", "HEAD")
+        self.note("ops", KEY + ".md", "more\n")
+        self.by_hand()
+        self.assertIsNone(self.found(up), "an old name stops nobody")
 
 
 class PasswordTest(KeyTestCase):
@@ -229,8 +280,8 @@ class CostTest(KeyTestCase):
         look = savekeys.look(self.clone, [self.note("ops", "n.md"), "teams/ops/gone.md"])
         asked = []
         with At(lambda: None, before=asked.append):
-            self.assertIsNone(look.again(["teams/ops/n.md", "teams/ops/gone.md"],
-                                         "HEAD", "HEAD"))
+            self.assertEqual(look.again([
+                ("teams/ops/gone.md", ("100644", "1" * 40), None)]), set())
         self.assertEqual(asked, [])
         self.assertEqual(keyscan.scan(b""), ([], []))
 

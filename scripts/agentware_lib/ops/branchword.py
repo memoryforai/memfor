@@ -31,7 +31,7 @@ REFUSED = 125
 _BRING, _PURPOSE, _BEGINNINGS = "", ", on purpose", ", two beginnings"
 
 #: git's own log of a branch: everything but these counts as received.
-_OWN = re.compile(r"commit( \((initial|amend)\))?:|Branch: renamed ")
+_OWN = re.compile(r"commit( \((initial|amend|memfor \w+)\))?:|Branch: renamed ")
 _MERGE = re.compile(r"merge (\S+): ")
 
 

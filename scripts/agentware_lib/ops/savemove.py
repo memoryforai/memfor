@@ -9,7 +9,7 @@ Does NOT own: the commit that it goes to (agentware_lib.ops.savemerge); which fi
 a cut move gets which text (agentware_lib.ops.saverundo); the lists of a team, which are
 built anew afterwards; the sentences (agentware_lib.core.say).
 Layer deps: ops -> core (filelock, kblayout, notenames, wholefile), knowledge (index.indexlock, the lock
-of every writer) and ops (fetchedlook, gitenv, gitobjects, savelist, savemerge,
+of every writer) and ops (fetchedlook, gitenv, gitobjects, savehidden, savelist, savemerge,
 saverundo, shelf).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
@@ -31,6 +31,7 @@ import agentware_lib.knowledge.index.indexlock as indexlock
 import agentware_lib.ops.fetchedlook as fetchedlook
 import agentware_lib.ops.gitenv as gitenv
 import agentware_lib.ops.gitobjects as gitobjects
+import agentware_lib.ops.savehidden as savehidden
 import agentware_lib.ops.savelist as savelist
 import agentware_lib.ops.savemerge as savemerge
 import agentware_lib.ops.saverundo as saverundo
@@ -162,6 +163,7 @@ def _moved(clone, now, to, came, say, waits):
     in_the_way = [path for path, (old, _) in came.items() if not old and here(path)]
     if in_the_way and not now:  # there git would write over an ignored file
         return waits(in_the_way[0], IN_THE_WAY)
+    savehidden.note(clone)  # the news can end that git ignores a file here
     wholefile.write_whole(clone.moving, json.dumps(
         {"from": now, "to": to, "here": in_the_way}))
     done = _git_moves(clone, to)
@@ -282,6 +284,7 @@ class _Following:
         for path in ignored:
             # The lists are made anew in each folder, and the lock is ours just now.
             if clone.inner(path) not in _MADE_HERE and not path.endswith("/"):
+                savehidden.gone_to(clone, self._there(path))
                 self._rename(path)
         self._lay_aside(say)
         back = [path for path in known if path in self.gone]
@@ -296,13 +299,17 @@ class _Following:
 
     def _rename(self, path):
         """True if the file has gone to its new place, or if both are one file, for
-        only the case of the team's name is another.
+        only the case of the team's name is another. One file that cannot go does not
+        hold up the saves of all teams.
         """
         old, new = (self.clone.on_disk(p) for p in (path, self._there(path)))
         if os.path.lexists(new):
             return os.path.samestat(os.lstat(old), os.lstat(new))
-        os.makedirs(os.path.dirname(new), exist_ok=True)
-        filelock.retry_busy(os.rename, old, new)
+        try:
+            os.makedirs(os.path.dirname(new), exist_ok=True)
+            filelock.retry_busy(os.rename, old, new)
+        except OSError:  # a file stands where its folder would be, or it may not go
+            return False
         self.gone.append(path)
         return True
 
@@ -345,7 +352,7 @@ class _Following:
         """The old file goes, and each folder that is empty then, up to the team's."""
         old, end = (self.clone.on_disk(p).rstrip("/") for p in (path, self.folder))
         if unlink:
-            with contextlib.suppress(FileNotFoundError):
+            with contextlib.suppress(OSError):  # it may not go: its text lies aside
                 os.unlink(old)
         saverundo.prune(os.path.dirname(old), end)
 

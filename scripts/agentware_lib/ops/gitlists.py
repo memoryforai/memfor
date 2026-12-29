@@ -1,0 +1,55 @@
+"""agentware_lib.ops.gitlists — the person's own lists for git, which memfor's git would miss (layer: ops).
+
+Owns: front(), the words in front of a git call that name the two lists that a person
+keeps for all clones, of the files that git ignores and of the attributes of files.
+Does NOT own: what git gets to see of the shell (agentware_lib.ops.gitenv, which calls
+this for each git); which files a save takes along (agentware_lib.ops.savelist).
+Layer deps: ops -> none.
+Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
+
+Without $XDG_CONFIG_HOME git finds both lists by itself. With it they lie in a folder of
+which memfor's git knows nothing, and what the person's git ignores would go to
+everybody. Only the two lists are taken from there, no other setting: those of the
+server and of the login stay as they are in every other call.
+"""
+
+import os
+
+_LISTS = (("core.excludesfile", "ignore"), ("core.attributesfile", "attributes"))
+
+
+#: What was found out in this process: {(folder, the person's folder, home): the words}.
+_KNOWN = {}
+
+
+def front(folder, env, ask):
+    """("-c", "core.excludesFile=...", ...) for this folder, or () without such a list.
+
+    `env`: what git gets to see. `ask(words, env)`: git's answer as bytes. It is asked
+    once in each folder, for a setting of the clone goes before one of the person.
+    """
+    own = os.environ.get("XDG_CONFIG_HOME") or ""
+    if not os.path.isabs(own) or not os.path.isdir(os.path.join(own, "git")):
+        return ()
+    key = folder, own, env.get("HOME")
+    if key not in _KNOWN:
+        said = dict(row.split("\n", 1) for row in os.fsdecode(ask(
+            ("config", "-z", "--type=path", "--get-regexp",
+             r"^core\.(excludesfile|attributesfile)$"),
+            dict(env, XDG_CONFIG_HOME=own))).split("\0") if "\n" in row)
+        _KNOWN[key] = tuple(word for setting, name in _LISTS for word in _named(
+            setting, said.get(setting), os.path.join(own, "git", name)))
+    return _KNOWN[key]
+
+
+def _named(setting, said, usual):
+    """The two words for one list: where a setting has it, else the usual place."""
+    path = said or (usual if os.path.isfile(usual) else None)
+    return ("-c", "%s=%s" % (setting, path)) if path else ()
+
+
+_EXPORTS = [
+    "front",
+]
+
+__all__ = list(_EXPORTS)

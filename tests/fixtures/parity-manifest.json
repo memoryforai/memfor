@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 619,
+    "rows": 622,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 132,
@@ -42,7 +42,7 @@
       "dream_maintenance": 7,
       "env_config": 83,
       "evaluation_quality": 4,
-      "kb_integrity": 54,
+      "kb_integrity": 57,
       "loop_orchestration": 7,
       "modularity": 21,
       "org_team": 7,
@@ -51,13 +51,13 @@
       "test_corpus": 256
     },
     "by_status": {
-      "required": 608,
+      "required": 611,
       "excluded": 5,
       "superseded": 6
     },
     "by_verification": {
       "generated": 485,
-      "curated": 129,
+      "curated": 132,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -3439,6 +3439,27 @@
       }
     },
     {
+      "id": "kb:a-hook-adds-nothing-that-nobody-has-seen",
+      "dimension": "kb_integrity",
+      "capability": "What a hook has added to the commits of a save (`ops.saveadded`) leaves them again if it may not stay, also after a kill in between; words, author and the commits of a person stay",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_saveadded",
+        "mutation": "believe that a commit holds what was listed: a hook with `git add -A` publishes the open text of another team",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/saveadded.py",
+          "find": "            if self.made == 1 and not self._suspicious(look, now):",
+          "replace": "            if True:"
+        }
+      }
+    },
+    {
       "id": "kb:a-key-is-known-by-its-form",
       "dimension": "kb_integrity",
       "capability": "`ops.keyscan` names the lines of a text that hold a key, by forms that nothing else has, and apart from them those that may hold a password; the answer never holds what was found",
@@ -3687,6 +3708,27 @@
           "path": "scripts/agentware_lib/ops/savelists.py",
           "find": "        if kind in kblayout.KNOWLEDGE_SUBDIRS:",
           "replace": "        if False:"
+        }
+      }
+    },
+    {
+      "id": "kb:a-private-file-stays-private-when-the-news-come",
+      "dimension": "kb_integrity",
+      "capability": "What git has ignored here until now (`ops.savehidden`) is left out and named, also when a colleague takes the line out of `.gitignore` or renames the team, until a person releases it",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_savehidden",
+        "mutation": "ask git only what it ignores now: the news of a colleague publish a private file of this computer",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/savehidden.py",
+          "find": "    if not ignored and not waiting:",
+          "replace": "    if True:"
         }
       }
     },
@@ -4463,6 +4505,27 @@
           "path": "scripts/agentware_lib/ops/savecopy.py",
           "find": "        if not why or path in know and why != \"behind a link\":",
           "replace": "        if not why:"
+        }
+      }
+    },
+    {
+      "id": "kb:what-the-person-ignores-everywhere-stays-here",
+      "dimension": "kb_integrity",
+      "capability": "The person's own lists for git (`ops.gitlists`), of ignored files and of attributes, count for memfor too when `XDG_CONFIG_HOME` leads to them; no other setting is taken from there",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_gitlists",
+        "mutation": "forget them: a file that the person's git ignores in every folder goes to all colleagues",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/gitlists.py",
+          "find": "    if not os.path.isabs(own) or not os.path.isdir(os.path.join(own, \"git\")):",
+          "replace": "    if True:"
         }
       }
     },

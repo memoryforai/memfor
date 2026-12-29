@@ -27,8 +27,9 @@ import agentware_lib.ops.shelf as shelf
 
 TITLE = "memfor save"
 _FILE = ("100644", "100755")
-#: Of these both ends are kept, if both sides have only added lines.
-_LOGS = (".jsonl", "/worklog.md")
+#: Of these both ends are kept, if both sides have only added lines. Of the two lists of git
+#: too: a line that gave way would send what it has kept private.
+_LOGS = (".jsonl", "/worklog.md", ".gitignore", ".gitattributes")
 #: Another run has the plan: the sentence, where it is not the usual one.
 _HELD = {fetchedlook.CHANGED: "plan changed"}
 

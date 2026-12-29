@@ -140,7 +140,8 @@ def pushes(clone, remote):
     """"" if git pushes to the address that it fetches from, else both addresses.
 
     A `pushurl` leads to another one, and so does a `url.….pushInsteadOf`, which mostly
-    stands in the settings of the person. Only git itself knows which one counts.
+    stands in the settings of the person. Only git itself knows which one counts. For
+    what a push says beside that, see astray().
     """
     if not gitenv.asked(clone.top, "config", "--get-regexp",
                         r"^(remote\.%s\.pushurl|url\..*\.pushinsteadof)$"
@@ -149,6 +150,51 @@ def pushes(clone, remote):
     from_, to = (say.without_login(gitenv.line(
         clone.top, "remote", "get-url", *way, "--all", remote)) for way in ((), ("--push",)))
     return "" if from_ == to else "%s -> %s" % (from_, to)
+
+
+def astray(clone, noted_):
+    """Is git told to push the noted branch to several places, or under another name or
+    by another remote than memfor has noted? Then a typed `git push` would not do what a
+    save does, and a person says which one is meant.
+    """
+    branch, remote = short(noted_["branch"]), noted_["remote"]
+    said = gitenv.asked(
+        clone.top, "config", "-z", "--get-regexp",
+        r"^(branch\.%s\.pushremote|remote\.pushdefault|remote\.%s\.(push|url|pushurl))$"
+        % (re.escape(branch), re.escape(remote))) or ""
+    rows = {}
+    for row in said.split("\0"):
+        key, _, value = row.partition("\n")
+        rows.setdefault(key, []).append(value)
+    way = "remote.%s." % remote
+    if any(len(set(map(spot, rows.get(way + key, ())))) > 1 for key in ("url", "pushurl")):
+        return True
+    usual = rows.get("remote.pushdefault", [remote])[-1]
+    if usual != remote and gitenv.asked(
+            clone.top, "config", "remote.%s.url" % usual) is None:
+        usual = remote  # a setting for all clones, and this one has no such remote
+    to = rows.get("branch.%s.pushremote" % branch, [usual])[-1]
+    if to != remote and spot(lead(clone, to)) != spot(noted_["place"]):
+        return True
+    specs = rows.get(way + "push")
+    return bool(specs) and noted_["goal"] not in filter(None, (
+        _pushed_as(spec, noted_["branch"]) for spec in specs))
+
+
+def _pushed_as(spec, branch):
+    """The name that this branch gets on the server by a `remote.….push`, or None."""
+    from_, _, to = spec.lstrip("+").partition(":")
+    if from_ in ("HEAD", "@", "", short(branch)):  # ":" alone is every branch as it is called
+        from_ = branch
+    to = to or from_
+    if "*" in from_:
+        front, back = from_.split("*", 1)
+        if not (branch.startswith(front) and branch.endswith(back)):
+            return None
+        to = to.replace("*", branch[len(front):len(branch) - len(back)], 1)
+    elif from_ != branch:
+        return None
+    return to if to.startswith("refs/") else HEADS + to
 
 
 def spot(address):
@@ -424,6 +470,7 @@ _EXPORTS = [
     "follows",
     "lead",
     "pushes",
+    "astray",
     "spot",
     "leads_on",
     "now",

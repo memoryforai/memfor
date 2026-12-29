@@ -10,7 +10,7 @@ Does NOT own: sending and receiving (agentware_lib.ops.savesend); the save
 (agentware_lib.ops.saver); the sentences (agentware_lib.core.say); the parser and the
 target of a word (agentware_lib.ops.kbsync, agentware_lib.ops.kbpull).
 Layer deps: ops -> core (orgkeys, say, wholefile) and ops (fetchedlook, gitenv,
-gitobjects, saveanswer, savebranch, savelist, savelists, savemove, saver, saverundo,
+gitobjects, saveadded, saveanswer, savebranch, savelist, savelists, savemove, saver, saverundo,
 savesend, staging).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
@@ -31,6 +31,7 @@ import agentware_lib.core.wholefile as wholefile
 import agentware_lib.ops.fetchedlook as fetchedlook
 import agentware_lib.ops.gitenv as gitenv
 import agentware_lib.ops.gitobjects as gitobjects
+import agentware_lib.ops.saveadded as saveadded
 import agentware_lib.ops.saveanswer as saveanswer
 import agentware_lib.ops.savebranch as savebranch
 import agentware_lib.ops.savelist as savelist
@@ -105,6 +106,7 @@ def _first(clone, team):
             if not savebranch.larger(clone):
                 if savebranch.noted(clone)["branch"] != clone.branch():
                     raise gitenv.NotYet("not in git")  # the sender names the branch
+                saveadded.settle(clone)
                 saver._tidy(clone, job)
             back = back + bring_back(clone, job.say)
     except (gitenv.Busy, gitenv.NotYet, gitenv.GitError, OSError):

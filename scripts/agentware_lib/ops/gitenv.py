@@ -9,8 +9,8 @@ done now (GitError, NotYet, Busy).
 Does NOT own: saving, merging, sending or repairing; whether a login works in this
 environment (agentware_lib.ops.gitlogin); the lock of the index; the git calls on the
 engine's own folder and on code (agentware_lib.core.gitio).
-Layer deps: ops -> core only (say, for addresses without a password; filelock;
-notenames, for two names that are one file).
+Layer deps: ops -> core (say, for addresses without a password; filelock; notenames,
+for two names that are one file) and ops.gitlists.
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 Why an environment of its own: a project that sets XDG_CONFIG_HOME, GIT_DIR or a
@@ -32,6 +32,7 @@ import time
 import agentware_lib.core.filelock as filelock
 import agentware_lib.core.notenames as notenames
 import agentware_lib.core.say as say
+import agentware_lib.ops.gitlists as gitlists
 
 try:
     import fcntl as _locks
@@ -132,12 +133,13 @@ def find_git(env=None):
     return None
 
 
-def git(folder, *words, inp=None, ok=True, limit=None, index=None, env=None):
+def git(folder, *words, inp=None, ok=True, limit=None, index=None, env=None, lists=True):
     """Run git in `folder`: a CompletedProcess with bytes.
 
     `inp`: its input. `ok`: a failure raises GitError with git's reason. `limit`:
     after so many seconds git and all that it started are ended, code 124.
-    `index`: an index file of its own. `env`: see environment().
+    `index`: an index file of its own. `env`: see environment(). `lists` False: without
+    the person's own lists of the files that git ignores, see gitlists.
 
     The answers go into files, not pipes: a program that a hook leaves behind, or
     a kept ssh connection, may hold a pipe open for hours.
@@ -148,7 +150,9 @@ def git(folder, *words, inp=None, ok=True, limit=None, index=None, env=None):
         raise GitError("git was not found on the PATH")
     if index:
         env["GIT_INDEX_FILE"] = index
-    command = [program, *ALWAYS, *(("-C", folder) if folder else ()), *words]
+    mine = gitlists.front(folder, env, lambda words, env: git(
+        folder, *words, ok=False, env=env, lists=False).stdout) if folder and lists else ()
+    command = [program, *ALWAYS, *mine, *(("-C", folder) if folder else ()), *words]
     with tempfile.TemporaryFile() as given, tempfile.TemporaryFile() as out, \
             tempfile.TemporaryFile() as err:
         given.write(inp or b"")

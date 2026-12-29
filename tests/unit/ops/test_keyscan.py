@@ -48,6 +48,15 @@ class ExactTest(unittest.TestCase):
                 self.assertEqual(keyscan.scan(text.encode()),
                                  ([(n, "a private key") for n in want], []), text)
 
+    def test_each_line_of_a_private_key_in_a_program_or_a_table(self):
+        """The attack of task 16: only the bare lines of the key counted."""
+        block, body = FORMS["a private key"][0], ("Ab3+" * 16, "x9/Z" * 12 + "Qw==")
+        for line in ('    "%s\\n"', '  "%s",', "| %s |", "%s \\", "key += '%s'", "%s\\n\\", "`%s`"):
+            text = "\n".join([block, *(line % part for part in body), "", "a" * 40])
+            with self.subTest(line=line):
+                self.assertEqual([number for number, _ in keyscan.scan(text.encode())[0]],
+                                 [1, 2, 3])
+
     def test_a_block_ends_where_other_words_begin(self):
         block, sign = FORMS["a private key"][0], "0123456789" * 4
         for between in ("never put one into a note", "%s\nand then" % ("Ab3+" * 16)):
@@ -58,12 +67,28 @@ class ExactTest(unittest.TestCase):
     def test_behind_an_escape_a_key_begins(self):
         r"""The attack of task 16: in `"a line\nKEY"` a letter stands before the key."""
         for kind, forms in FORMS.items():
-            for front in ("a\\n", "\\r\\n", "x\\t", "\\u003d", "\\x3d", "a%3D", "a%0a", "TOKEN_",
+            for front in ("a\\n", "\\r\\n", "x\\t", "\\u003d", "\\x3d", "a%3D", "a%0a", "TOKEN_", "TOKEN=3D",
                           "\\u001b[1;32m", "\x1b[0m", "\\\\n"):
                 for form in forms:
                     with self.subTest(kind=kind, front=front):
                         self.assertEqual(keyscan.scan(('{"a": "%s%s"}' % (front, form)).encode()),
                                          ([(1, kind)], []))
+
+    def test_bold_and_italics(self):
+        """The attack of task 16: an underscore is a part of a word for `\\b`."""
+        for kind, forms in FORMS.items():
+            for form in forms:
+                for text in ("__%s__", "_%s_", "%s_old", "**%s**"):
+                    with self.subTest(kind=kind, text=text):
+                        self.assertEqual(keyscan.scan((text % form).encode())[0], [(1, kind)])
+
+    def test_a_name_and_how_it_is_told(self):
+        for kind, forms in FORMS.items():
+            if kind != "a private key":  # no file is called so
+                name = "teams/ops/%s.md" % forms[0]
+                self.assertEqual(keyscan.in_name(name), kind)
+                self.assertEqual(keyscan.without(name), "teams/ops/[...].md")
+        self.assertIsNone(keyscan.in_name("teams/ops/a-key-scan.md"))
 
     def test_what_is_nearly_a_key(self):
         """One sign less than the form asks for, or a longer word around it."""
@@ -83,7 +108,8 @@ class MaybeTest(unittest.TestCase):
     def test_what_only_may_be_a_password(self):
         for line in ("password = x", "Token: abc", "API_KEY=1",
                      "see https://ana:geheim@example.org/a",
-                     "Authorization: Bearer abc"):
+                     "Authorization: Bearer abc", "DB_PASSWORD=x", '{"password": "x"}',
+                     "aws_secret_access_key = x", "db.pwd: x", "'token': 'x'"):
             with self.subTest(line=line):
                 self.assertEqual(keyscan.scan(b"one\n" + line.encode()),
                                  ([], [(2, keyscan.PASSWORD)]))
@@ -94,8 +120,9 @@ class MaybeTest(unittest.TestCase):
                          ([(1, "a GitHub token")], [(2, keyscan.PASSWORD)]))
 
     def test_the_word_alone_is_none(self):
-        self.assertEqual(keyscan.scan(b"The password for the door is with ana.\n"),
-                         ([], []))
+        for line in ("The password for the door is with ana.", "max_tokens: 5",
+                     "next_token: 7", "passwordless: yes", "the word `password`"):
+            self.assertEqual(keyscan.scan(line.encode()), ([], []), line)
 
     def test_an_endless_word_is_looked_at_in_pieces(self):
         """A picture in a note: the redaction needs minutes for a word of this length."""

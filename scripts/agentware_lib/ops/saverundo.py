@@ -142,6 +142,12 @@ def is_busy(done):
     return bool(done.returncode) and BUSY.encode() in done.stderr
 
 
+def unstage(clone, files):
+    """Exactly these: what a person takes out of git at this moment stays out."""
+    if files:
+        run(clone, LITERAL, "reset", "-q", *gitenv.FED, inp=gitenv.feed(files))
+
+
 # --- what a person has open ---------------------------------------------------
 def _read(path):
     try:
@@ -363,6 +369,7 @@ _EXPORTS = [
     "living",
     "run",
     "is_busy",
+    "unstage",
     "opened",
     "stop",
     "stopped",

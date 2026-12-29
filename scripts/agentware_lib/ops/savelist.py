@@ -3,7 +3,8 @@
 Owns: listed(), the files of one team that may go into git and those that are left
 out, each with its reason; which deletions wait: only_renamed(), named_badly(),
 emptied(), lost_id(); hidden(), what git ignores and holds the text of a missing note;
-added(), what a hook has put into memfor's commit beside the list.
+may_stay(), which of the files that a hook has added may stay in the commit; and
+filters(), the filters of this clone, which have to work for each file.
 Does NOT own: types, sizes and sinks (agentware_lib.ops.kbstage, asked here); names
 (agentware_lib.core.notenames); the commit (agentware_lib.ops.saver). It only looks,
 and writes nothing but the list of the deletions that wait.
@@ -29,6 +30,8 @@ import agentware_lib.ops.kbstage as kbstage
 
 LITERAL = "--literal-pathspecs"  # a name with a star is a name, no pattern
 IGNORED = "git ignores it"
+HALF_OUT = ("it is half out of git, by  git rm --cached . If it is to stay on this computer "
+            "only, name it in .gitignore too. If not, type  git add  and its name")
 #: Above this a left-out file is read only if its size is that of a missing note.
 _READ_AT_MOST = 1 << 22
 
@@ -109,16 +112,50 @@ def twins(clone, known):
     return out
 
 
+# --- the filters -------------------------------------------------------------
+def filters(clone):
+    """The names of the filters that are set up in this clone, for instance `lfs`."""
+    said = gitenv.asked(clone.top, "config", "-z", "--get-regexp",
+                        r"^filter\..*\.(clean|process)$") or ""
+    rows = [row.split("\n", 1) for row in said.split("\0") if "\n" in row]
+    return sorted({key.split(".", 1)[1].rsplit(".", 1)[0] for key, value in rows if value})
+
+
+def must_work(names):
+    """In front of an `add` and a `commit`: a filter that fails stops its file.
+
+    By default git then takes the text as it lies there and only warns, and what a
+    filter encrypts would go out in plain text.
+    """
+    return tuple(word for name in names
+                 for word in ("-c", "filter.%s.required=true" % name))
+
+
+def _unfiltered(clone, files, names):
+    """{file: why}, those that .gitattributes gives a filter that is not set up here."""
+    said = gitenv.names(clone.top, "check-attr", "-z", "--stdin", "filter",
+                        inp=gitenv.feed(files)) if files else []
+    return {path: "its filter `%s` is not set up on this computer" % name
+            for path, name in zip(said[0::3], said[2::3])
+            if name not in ("unspecified", "unset", "set", *names)}
+
+
 # --- all of them -------------------------------------------------------------
+def is_file(clone, path):
+    """Does a file lie here, or a link? A folder that has taken its name is none."""
+    here = clone.on_disk(path)
+    return os.path.islink(here) or os.path.isfile(here)
+
+
 def _pending(clone, area, beside=()):
-    """What git status names below `area` and of `beside`, but not what is staged as
-    deleted and still lies there: somebody takes it out of git at this moment.
+    """What git status names below `area` and of `beside` -> (files, those that are half
+    out of git: staged as deleted, and they still lie there).
     """
     rows = gitenv.names(clone.top, LITERAL, "status", "--porcelain", "-z",
                         "--no-renames", "--untracked-files=all", "--", area or ".",
                         *beside)
-    return [row[3:] for row in rows
-            if row[:2] != "D " or not os.path.lexists(clone.on_disk(row[3:]))]
+    half = {row[3:] for row in rows if row[:2] == "D " and is_file(clone, row[3:])}
+    return [row[3:] for row in rows if row[3:] not in half], half
 
 
 def _may_go(clone, path):
@@ -137,31 +174,63 @@ def _as_a_link(clone, path):
     return path, why
 
 
-def listed(clone, area, known, beside=()):
+def listed(clone, area, known, beside=(), names=None):
     """(files for the commit, [(file that is left out, why)]).
 
     `area`: the folder that is saved, that of a team or a part of it. `known`: all
     that git has of the memory. `beside`: files that belong to no team and go along,
-    because the command that saves has written them: the member list.
+    because the command that saves has written them: the member list. `names`: those of
+    filters(), if they are known.
     """
-    found = _pending(clone, area, beside)
-    files = [f for f, spelled in zip(found, clone.spelled(found, known))
-             if f == spelled and (f in beside or _may_go(clone, f))]
+    found, half = _pending(clone, area, beside)
+    files = [f for f in _as_git_spells(clone, found, known)
+             if f in beside or _may_go(clone, f)]
     double = twins(clone, known) if files else {}
-    have, go, no = set(known), [], []
+    have, go, no = set(known), [], [
+        (f, HALF_OUT) for f in _as_git_spells(clone, sorted(half), known)
+        if _may_go(clone, f)]
     for path in files:
-        path, why = _as_a_link(clone, path) if path not in have else (
-            path, left_out(clone, path))
-        if path in double:
-            why = ("git has a second name for it, %s, that differs only in upper and "
-                   "lower case" % double[path])
-        elif not why and path not in have and os.path.lexists(clone.on_disk(path)):
-            why = notenames.bad_name(clone.inner(path) or path)
+        path, why = _judged(clone, path, have, double)
         if why:
             no.append((path, why))
         else:
             go.append(path)
-    return go, list(dict.fromkeys(no))
+    plain = _unfiltered(clone, [f for f in go if os.path.lexists(clone.on_disk(f))],
+                        filters(clone) if names is None else names)
+    no += plain.items()
+    return [f for f in go if f not in plain], list(dict.fromkeys(no))
+
+
+def _as_git_spells(clone, files, known):
+    """Without those that git knows under another spelling: they are listed there."""
+    return [f for f, spelled in zip(files, clone.spelled(files, known)) if f == spelled]
+
+
+def _judged(clone, path, have, double):
+    """-> (the file that is named, why it is left out or None)."""
+    if path in double:
+        return path, ("git has a second name for it, %s, that differs only in upper and "
+                      "lower case" % double[path])
+    if path in have:
+        return path, left_out(clone, path)
+    path, why = _as_a_link(clone, path)
+    if not why and os.path.lexists(clone.on_disk(path)):
+        why = notenames.bad_name(clone.inner(path) or path)
+    return path, why
+
+
+def not_taken(clone, path, text):
+    """Why a text that was written has not gone into git, though nothing has refused it."""
+    if gitenv.asked(clone.top, "check-ignore", "--no-index", "--", path):
+        return IGNORED
+    here = read(clone.on_disk(path))
+    if here is None:
+        return "it has gone from the folder"
+    if gitobjects.same(here) != gitobjects.same(text):
+        return "somebody has written another text there since"
+    flag = "".join(gitenv.names(clone.top, "ls-files", "-v", "-z", "--", path))[:1]
+    return ("git is told not to look at this file, see  git update-index"
+            if flag == "S" or flag.islower() else "git has not taken it along")
 
 
 def missing(clone, files):
@@ -246,23 +315,22 @@ def hidden(clone, area, gone):
 
 
 # --- what a hook has added ---------------------------------------------------
-def added(clone, was, commit, files):
-    """What stands in memfor's commits after `was` beside `files`: a hook of the memory
-    that ends with `git add -A` takes along all that lies there. What a person has
-    committed in this very moment is not meant.
+def may_stay(clone, area, rows):
+    """Which of the files that a hook has put into memfor's commit may stay there: those
+    that a save of `area` could take along itself, for instance a list of the notes that
+    the hook keeps. Not an open text of another team, nor what is left out.
+
+    `rows`: {file: (its entry before, its entry now)}.
     """
-    more = sorted(set(gitobjects.changed(clone.top, was, commit)) - set(files))
-    out = {f for f, spelled in zip(more, clone.spelled(more, files))
-           if spelled not in files}
-    said = gitenv.line(clone.top, "log", "--format=%x01%H %P%x02%B", commit,
-                       *(["^" + was] if was else [])) if out else ""
-    for row in said.split("\1")[1:]:
-        ids, body = row.split("\2", 1)
-        if gitobjects.MARK not in body.split("\n"):
-            number, *before = ids.split()
-            out -= set(gitobjects.changed(clone.top, before[0] if before else None,
-                                          number))
-    return out
+    out = [path for path, (_, now) in rows.items()
+           if now and path.startswith(area) and _may_go(clone, path)
+           and not left_out(clone, path)
+           and (rows[path][0] or not notenames.bad_name(clone.inner(path) or path))]
+    new = [path for path in out if not rows[path][0]]
+    ignored = gitenv.git(clone.top, "check-ignore", "--no-index", "-z", "--stdin",
+                         inp=gitenv.feed(new), ok=False).stdout if new else b""
+    out = set(out) - {os.fsdecode(f) for f in ignored.split(b"\0")}
+    return out - set(_unfiltered(clone, sorted(out), filters(clone)))
 
 
 # --- a folder that was emptied ------------------------------------------------
@@ -323,15 +391,20 @@ def emptied(clone, team, area, go, known, wrote, whole):
 _EXPORTS = [
     "LITERAL",
     "IGNORED",
+    "HALF_OUT",
     "read",
     "left_out",
     "twins",
+    "filters",
+    "must_work",
     "listed",
+    "is_file",
+    "not_taken",
     "missing",
     "only_renamed",
     "named_badly",
     "hidden",
-    "added",
+    "may_stay",
     "lost_id",
     "emptied",
 ]

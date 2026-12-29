@@ -69,7 +69,7 @@ def without(clone, note, base, ours, files, limit):
                          ours).returncode:
             return False
         if clone.branch() == note["branch"]:
-            saver.unstage(clone, sorted(files))
+            saverundo.unstage(clone, sorted(files))
     return True
 
 
@@ -110,7 +110,7 @@ def as_one(clone, note, ours, limit):
             raise NotYet("as-one stops", file=path)
     found = savekeys.in_change(clone, base, ours)
     if found:
-        raise NotYet("a key waits", **found)
+        raise NotYet(found[0], **found[1])
     return without(clone, note, base, ours, (), limit)
 
 

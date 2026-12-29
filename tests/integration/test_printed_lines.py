@@ -280,6 +280,24 @@ class PrintedLinesTest(LedTestCase):
         self.ana.git("config", "--file", place[5:].strip('"'), "--unset", setting.split()[0])
         self.goes_on("new")
 
+    def way_pushes_to_several_places(self):
+        path = self.elsewhere("pushes")
+        self.ana.git("remote", "set-url", "--add", "--push", "origin", self.hub)
+        text = self.says("to several places")
+        for shown in self.type_all(text):
+            self.assertIn(path, shown)
+        self.assertFalse(self.on("new"))
+        self.ana.git("config", "--unset-all", "remote.origin.pushurl")
+        self.goes_on("new")
+
+    def way_pushes_by_another_remote(self):
+        self.ana.git("remote", "add", "fork", self.fork())
+        self.ana.git("config", "branch.main.pushRemote", "fork")
+        text = self.says("another one than it comes from")
+        self.assertIn("branch.main.pushremote fork", self.type_all(text)[1])
+        self.ana.git("config", "--unset", "branch.main.pushRemote")
+        self.goes_on("new")
+
     def way_pushes_elsewhere_for_all(self):
         self.way_pushes_elsewhere("pushes, for all")
 

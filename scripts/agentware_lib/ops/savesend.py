@@ -7,7 +7,7 @@ may be merged (agentware_lib.ops.savelook); the merge (agentware_lib.ops.savemer
 and the move (agentware_lib.ops.savemove); commits made again
 (agentware_lib.ops.saveagain); the lists afterwards (agentware_lib.ops.savelists);
 the commit of the notes (agentware_lib.ops.saver).
-Layer deps: ops -> ops (branchword, fetchedlook, gitenv, gitobjects, saveagain,
+Layer deps: ops -> ops (branchword, fetchedlook, gitenv, gitobjects, saveadded, saveagain,
 savebranch, savekeys, savelists, savelook, savemerge, savemove, saver, saverundo,
 saveserver, shelf, shelfcopy, and inside one function kbsync, staging).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
@@ -27,6 +27,7 @@ import agentware_lib.ops.branchword as branchword
 import agentware_lib.ops.fetchedlook as fetchedlook
 import agentware_lib.ops.gitenv as gitenv
 import agentware_lib.ops.gitobjects as gitobjects
+import agentware_lib.ops.saveadded as saveadded
 import agentware_lib.ops.saveagain as saveagain
 import agentware_lib.ops.savebranch as savebranch
 import agentware_lib.ops.savekeys as savekeys
@@ -174,6 +175,8 @@ class _Send:
             self._brought(savemove.settle(clone, self._say))
         if not bad and opened != kept:
             bad = NotYet("not sent, other branch", open=short(opened), branch=short(kept))
+        if not bad:
+            saveadded.settle(clone)
         bad = bad or branchword.another(clone, self.note)
         if bad:
             raise bad
@@ -228,9 +231,11 @@ class _Send:
         other = savebranch.pushes(self.clone, self.note["remote"])
         if other and other == (self.note.get("elsewhere") or [""])[0]:
             raise NotYet("pushes elsewhere", folder=savebranch.where(self.clone))
+        if savebranch.astray(self.clone, self.note):
+            raise NotYet("pushes astray", folder=savebranch.where(self.clone))
         found = savekeys.in_commits(self.clone, ours, up)
         if found:
-            raise NotYet("a key waits", **found)
+            raise NotYet(found[0], **found[1])
         if up:
             self._nothing_lost(base, ours, up, new)
 
@@ -395,6 +400,7 @@ class _Send:
         if not saved or not saved.wrote or sent.state != "sent":
             return
         self._laid_by_another()
+        self._still_there()
         if saved.commit and gitobjects.contains(clone.top, sent.there, saved.commit):
             return
         told = {f for _, parts in sent.notes for f in _listed(parts.get("file"))}
@@ -419,6 +425,22 @@ class _Send:
             self.clone.top, "merge-base", saved.commit, self.sent.there)
         old = gitobjects.texts(self.clone.top, base, [path])[path] if base else b""
         return savemerge.join(self.clone, text, old, there)[0] == there
+
+    def _still_there(self):
+        """A note that the command has deleted, and the server has it all the same: for
+        somebody has changed it. That deletion is not sent.
+        """
+        gone = {path: self.view.follow(path) if self.view else path
+                for path, text in self.saved.wrote.items()
+                if text is None and path not in self.saved.out}
+        there = gitobjects.texts(self.clone.top, self.sent.there, filter(None, gone.values()))
+        told = {f for situation, parts in self.sent.notes if situation.startswith("stays")
+                for f in _listed(parts.get("file"))}
+        for path, at in gone.items():
+            if there.get(at) is not None:
+                self.sent.out.add(path)
+                if at not in told:
+                    self._say("stays", file=path)
 
     def _laid_by_another(self):
         """Another save has laid a file of this command on the shelf meanwhile."""

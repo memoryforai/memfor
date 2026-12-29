@@ -66,7 +66,7 @@ class LinesTest(MergeTestCase):
         self.assertIn(gitobjects.MARK, self.git("log", "-1", "--format=%B", self.done))
 
     def test_logs_keep_both_ends(self):
-        for name in (WORKLOG, EVENTS):
+        for name in (WORKLOG, EVENTS, "teams/ops/.gitignore", ".gitattributes"):
             with self.subTest(name):
                 merge = self.one(name, b"old\n", b"old\nhis\n", b"old\nmine\n")
                 self.assertEqual(sorted(self.has(name).split()),

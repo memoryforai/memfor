@@ -48,19 +48,36 @@ class ListedTest(SaverTestCase):
             self.note("ops", name)
         self.assertEqual(self.listed(), ([], []))
 
-    def test_what_a_hook_has_added(self):
-        """Not what a person commits in the same moment, and git's spelling counts."""
-        was = self.git("rev-parse", "HEAD")
-        mine, more = self.note("ops", "n.md"), self.note("ui", "his.md")
-        self.git("add", "-A")
-        self.git("commit", "-q", "-m", "x", "-m", gitobjects.MARK)
-        self.assertEqual(savelist.added(self.clone, was, "HEAD", [mine]), {more})
-        self.assertEqual(savelist.added(self.clone, was, "HEAD", [mine, more]), set())
-        self.put("by-hand.md")
-        self.by_hand()
-        now = self.git("rev-parse", "HEAD")
-        self.assertEqual(savelist.added(self.clone, was, now, [mine]), {more})
-        self.assertIn(mine, savelist.added(self.clone, None, now, [more]))
+    def test_which_files_of_a_hook_may_stay(self):
+        """Those that a save of this team would take along itself."""
+        def row(name, text="x\n", old=None):
+            return self.put(name, text), (old, ("100644", "1" * 40))
+        self.put(OPS + ".gitignore", "secret.md\n")
+        rows = dict([row(OPS + "TOC.md"), row(OPS + "talk.har"), row(OPS + "secret.md"),
+                     row(OPS + "index.json"), row(OPS + "big.md", "x" * 300000),
+                     row("teams/ui/a.md"), row("README.md"), row(OPS + BAD_NAME)])
+        rows[OPS + "gone.md"] = ("100644", "1" * 40), None
+        self.assertEqual(savelist.may_stay(self.clone, OPS, rows), {OPS + "TOC.md"})
+
+    def test_a_filter_has_to_be_there_and_to_work(self):
+        """The attack of task 16: git takes the plain text if a filter fails."""
+        name = self.note("ops", "vault/a.md")
+        self.put(".gitattributes", "teams/ops/vault/** filter=vault\n")
+        why = "its filter `vault` is not set up on this computer"
+        self.assertEqual(self.listed(), ([], [(name, why)]))
+        self.git("config", "filter.vault.clean", "")
+        self.assertEqual(self.listed(), ([], [(name, why)]))
+        self.git("config", "filter.vault.clean", "tr a-z A-Z")
+        self.assertEqual(savelist.filters(self.clone), ["vault"])
+        self.assertEqual(self.listed(), ([name], []))
+        self.save("ops")
+        self.assertEqual(self.text(name), b"N\n")
+        self.git("config", "filter.vault.clean", "exit 1")
+        self.put(name, "more\n")
+        other = self.note("ops", "n.md")
+        answer = self.save("ops", other)
+        self.assertIn("left out: " + name, self.told(answer))
+        self.assertEqual((self.text(name), self.text(other)), (b"N\n", b"n\n"))
 
     def test_an_id_that_git_has_left_out_is_not_lost(self):
         """`git sparse-checkout` deletes nothing."""
@@ -81,7 +98,7 @@ class ListedTest(SaverTestCase):
         want = ([], [(OPS + "linked", "a link")])
         self.assertEqual(self.listed(), want)
         there = [OPS + "linked/his.md", OPS + "linked/more.md"]
-        with mock.patch.object(savelist, "_pending", lambda *_: there):
+        with mock.patch.object(savelist, "_pending", lambda *_: (there, set())):
             self.assertEqual(self.listed(), want)
         for path in there:
             self.assertEqual(savelist.left_out(self.clone, path), "behind a link")
@@ -89,9 +106,11 @@ class ListedTest(SaverTestCase):
     def test_what_is_taken_out_at_this_moment(self):
         """`git rm --cached` was typed, the line in .gitignore not yet."""
         self.git("rm", "-q", "--cached", OPS + "list.md")
-        go, _no = self.listed()
-        self.assertEqual(go, [OPS + "list.md"], "it is a new file for git now")
+        half = [], [(OPS + "list.md", savelist.HALF_OUT)]
+        self.assertEqual(self.listed(), half, "nobody puts it back")
         self.put(".gitignore", "list.md\n")
+        self.assertEqual(self.listed(), half, "the save takes it out before it lists")
+        self.git("add", "-f", OPS + "list.md")
         self.assertEqual(self.listed(), ([], []))
 
     def test_an_old_file_with_a_bad_name_goes_on(self):

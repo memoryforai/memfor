@@ -82,7 +82,7 @@ modules import it, i.e. what a change here ripples into).
 
 <!-- BEGIN GENERATED: module-map (python3 tests/_doc_sync.py --write) -->
 
-_247 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in the [router table](../scripts/agentware_lib/README.md) beside it._
+_250 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in the [router table](../scripts/agentware_lib/README.md) beside it._
 
 #### `core/` — 30 modules
 
@@ -101,7 +101,7 @@ _247 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.gitio` | `tests/unit/core/test_gitio.py` | 27 |
 | `agentware_lib.core.kblayout` | `tests/unit/core/test_kblayout.py` | 23 |
 | `agentware_lib.core.linkedpath` | `tests/unit/core/test_linkedpath.py` | 6 |
-| `agentware_lib.core.notenames` | `tests/unit/core/test_notenames.py` | 10 |
+| `agentware_lib.core.notenames` | `tests/unit/core/test_notenames.py` | 11 |
 | `agentware_lib.core.orgidentity` | `tests/unit/core/test_orgidentity.py` | 2 |
 | `agentware_lib.core.orgkeys` | `tests/unit/core/test_orgkeys.py` | 20 |
 | `agentware_lib.core.paths` | `tests/unit/core/test_paths.py` | 42 |
@@ -117,7 +117,7 @@ _247 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.sayteam` | `tests/unit/core/test_sayteam.py` | 4 |
 | `agentware_lib.core.teamid` | `tests/unit/core/test_teamid.py` | 4 |
 | `agentware_lib.core.teamname` | `tests/unit/core/test_teamname.py` | 2 |
-| `agentware_lib.core.wholefile` | `tests/unit/core/test_wholefile.py` | 36 |
+| `agentware_lib.core.wholefile` | `tests/unit/core/test_wholefile.py` | 38 |
 
 #### `knowledge/` — 17 modules
 
@@ -168,7 +168,7 @@ _247 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.retrieval.vectorcache` | `tests/unit/retrieval/test_vectorcache.py` | 6 |
 | `agentware_lib.retrieval.workcorpus` | `tests/unit/retrieval/test_workcorpus.py` | 1 |
 
-#### `ops/` — 104 modules
+#### `ops/` — 107 modules
 
 | Module | Owning test | Fan-in |
 |--------|-------------|--------|
@@ -191,10 +191,11 @@ _247 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.ops.fleet.fleetshard` | `tests/unit/ops/test_fleetshard.py` | 2 |
 | `agentware_lib.ops.fleet.fleettemplates` | `tests/unit/ops/test_fleettemplates.py` | 0 |
 | `agentware_lib.ops.freshness` | `tests/unit/ops/test_freshness.py` | 5 |
-| `agentware_lib.ops.gitenv` | `tests/unit/ops/test_gitenv.py` | 27 |
+| `agentware_lib.ops.gitenv` | `tests/unit/ops/test_gitenv.py` | 29 |
 | `agentware_lib.ops.gitguards` | `tests/unit/ops/test_gitguards.py` | 1 |
+| `agentware_lib.ops.gitlists` | `tests/unit/ops/test_gitlists.py` | 1 |
 | `agentware_lib.ops.gitlogin` | `tests/unit/ops/test_gitlogin.py` | 0 |
-| `agentware_lib.ops.gitobjects` | `tests/unit/ops/test_gitobjects.py` | 19 |
+| `agentware_lib.ops.gitobjects` | `tests/unit/ops/test_gitobjects.py` | 21 |
 | `agentware_lib.ops.kbgit` | `tests/unit/ops/test_kbgit.py` | 10 |
 | `agentware_lib.ops.kbpull` | `tests/unit/ops/test_kbpull.py` | 3 |
 | `agentware_lib.ops.kbstage` | `tests/unit/ops/test_kbstage.py` | 2 |
@@ -238,18 +239,20 @@ _247 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.ops.reviewremediate` | `tests/unit/ops/test_reviewremediate.py` | 0 |
 | `agentware_lib.ops.reviewreport` | `tests/unit/ops/test_reviewreport.py` | 0 |
 | `agentware_lib.ops.reviewschema` | `tests/unit/ops/test_reviewschema.py` | 5 |
+| `agentware_lib.ops.saveadded` | `tests/unit/ops/test_saveadded.py` | 3 |
 | `agentware_lib.ops.saveagain` | `tests/unit/ops/test_saveagain.py` | 1 |
 | `agentware_lib.ops.saveanswer` | `tests/unit/ops/test_saveanswer.py` | 4 |
 | `agentware_lib.ops.savebranch` | `tests/unit/ops/test_savebranch.py` | 10 |
 | `agentware_lib.ops.savecopy` | `tests/unit/ops/test_savecopy.py` | 1 |
-| `agentware_lib.ops.savekeys` | `tests/unit/ops/test_savekeys.py` | 3 |
-| `agentware_lib.ops.savelist` | `tests/unit/ops/test_savelist.py` | 7 |
+| `agentware_lib.ops.savehidden` | `tests/unit/ops/test_savehidden.py` | 3 |
+| `agentware_lib.ops.savekeys` | `tests/unit/ops/test_savekeys.py` | 4 |
+| `agentware_lib.ops.savelist` | `tests/unit/ops/test_savelist.py` | 9 |
 | `agentware_lib.ops.savelists` | `tests/unit/ops/test_savelists.py` | 4 |
 | `agentware_lib.ops.savelook` | `tests/unit/ops/test_savelook.py` | 2 |
-| `agentware_lib.ops.savemerge` | `tests/unit/ops/test_savemerge.py` | 3 |
+| `agentware_lib.ops.savemerge` | `tests/unit/ops/test_savemerge.py` | 4 |
 | `agentware_lib.ops.savemove` | `tests/unit/ops/test_savemove.py` | 3 |
 | `agentware_lib.ops.saver` | `tests/unit/ops/test_saver.py` | 10 |
-| `agentware_lib.ops.saverundo` | `tests/unit/ops/test_saverundo.py` | 10 |
+| `agentware_lib.ops.saverundo` | `tests/unit/ops/test_saverundo.py` | 11 |
 | `agentware_lib.ops.savesend` | `tests/unit/ops/test_savesend.py` | 3 |
 | `agentware_lib.ops.saveserver` | `tests/unit/ops/test_saveserver.py` | 3 |
 | `agentware_lib.ops.savewritten` | `tests/unit/ops/test_savewritten.py` | 2 |

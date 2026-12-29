@@ -140,6 +140,12 @@ class AnswerTest(unittest.TestCase):
         self.assertEqual(saveserver._answer(done, None),
                          (saveserver.HOOK, "it gives no reason"))
 
+    def test_one_refusal_of_several_addresses_is_enough(self):
+        rows = [b"=\ta:refs/heads/main\t[up to date]", b"!\ta:refs/heads/main\t[rejected] (x)"]
+        for said in (rows, rows[::-1]):
+            done = subprocess.CompletedProcess((), 1, b"To x\n" + b"\nTo y\n".join(said), b"")
+            self.assertEqual(saveserver._answer(done, None)[0], saveserver.FASTER)
+
     def test_the_time_is_over(self):
         done = subprocess.CompletedProcess((), 124, b"", b"")
         self.assertEqual(saveserver._answer(done, 0.4),

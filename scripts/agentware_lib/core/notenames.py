@@ -20,10 +20,13 @@ import unicodedata
 import agentware_lib.core.kblayout as kblayout
 
 #: Working files of other programs. They can hold text that nobody has saved yet:
-#: vim's swap file, Word's `~$` and `~WR` files, LibreOffice, emacs, the old copy
-#: of many editors, and what the Mac lays beside a file.
+#: vim's and Kate's swap file, Word's `~$` and `~WR` files, LibreOffice, emacs, the
+#: side files of GNOME's, JetBrains' and the Mac's editors, a deleted file that somebody
+#: still has open, the old copy of many editors, and what the Mac lays beside a file.
 _WORKING = re.compile(
-    r"^\..+\.sw[a-z]$|^~\$|^\.~lock\..*#$|^#.*#$|^\.#|~$|^~WR.+\.tmp$|^\._|^Icon\r$")
+    r"^\..+\.(sw[a-z]|kate-swp)$|^~\$|^\.~lock\..*#$|^#.*#$|^\.#|~$|^~WR.+\.tmp$"
+    r"|^\.(goutputstream-|fuse_hidden|nfs[0-9a-f]{8})|___jb_(tmp|old|bak)___$"
+    r"|\.sb-[0-9a-f]{8}-\w{6}$|^\._|^Icon\r$")
 
 #: A folder of this name is local wherever it lies. `logs` is not among them: it
 #: counts only directly below the memory, `learnings/logs/keep.md` is a note.

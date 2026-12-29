@@ -373,6 +373,18 @@ class BranchTest(SendTestCase):
         self.git("config", "remote.origin.pushurl", self.slashes(self.hub) + "/")
         self.assertSent(self.saves("ops"), ONE)  # the same place, written otherwise
 
+    def test_a_second_address_gets_nothing_unasked(self):
+        """The attack of task 16: git pushes to both, and one of them may say no."""
+        self.save("ops")
+        fork = os.path.join(self.tmp, "fork.git")
+        gitenv.git(self.tmp, "clone", "-q", "--bare", self.slashes(self.hub), fork)
+        self.git("remote", "set-url", "--add", "origin", self.slashes(fork))
+        self.assertWaits(self.saves("ops", self.put(ONE)), "pushes astray",
+                         "git remote -v", "--show-origin --get-regexp push")
+        self.assertEqual(self.sent.pushes, 0)
+        self.git("remote", "set-url", "--delete", "origin", "fork.git$")
+        self.assertSent(self.saves("ops"), ONE)
+
     def test_a_setting_that_pushes_to_another_place(self):
         """It mostly stands in the settings of the person, for another repository."""
         self.save("ops")
@@ -539,6 +551,24 @@ class CheckTest(SendTestCase):
         self.assertSent(self.send())
         saved.commit, saved.wrote[TWO] = None, b"never committed\n"
         self.assertWaits(self.send(saved=saved), "waiting", TWO + " is not on the server")
+
+    def test_a_deletion_that_does_not_go(self):
+        """The colleague has changed the note meanwhile: his text stays, and nobody is
+        told that the deletion was sent."""
+        self.saves("ops", self.put(ONE))
+        self.he({ONE: "his\n"})
+        os.unlink(self.path(ONE))
+        saved = saver.save(self.repo, "ops", wrote={ONE: None})
+        sent = self.send(saved=saved)
+        self.assertEqual((sent.state, sent.out), ("sent", {ONE}))
+        self.assertEqual([s for s, _ in sent.notes], ["stays"])
+        self.assertEqual(self.there(ONE), b"his\n")
+
+    def test_a_deletion_that_another_save_has_not_brought_through(self):
+        saved = saver.save(self.repo, "ops", wrote={OPS_LIST: None})
+        saved.out.clear()
+        sent = self.send(saved=saved)
+        self.assertEqual((sent.out, [s for s, _ in sent.notes]), ({OPS_LIST}, ["stays"]))
 
     def test_a_text_that_holds_mine_and_his(self):
         """The commit of the save was made again, so only the texts can tell."""

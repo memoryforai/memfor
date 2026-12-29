@@ -8,7 +8,7 @@
  },
  "counts": {
   "legacy": 227,
-  "lib": 739,
+  "lib": 746,
   "legacy_only": 248,
   "shared": 227,
   "divergent": 17
@@ -46,13 +46,17 @@
    0,
    2
   ],
+  "WHY": [
+   0,
+   2
+  ],
   "_COMMIT": [
    0,
    2
   ],
   "_EXPORTS": [
    0,
-   238
+   241
   ],
   "_HELD": [
    0,
@@ -63,6 +67,10 @@
    2
   ],
   "_LONGEST": [
+   0,
+   2
+  ],
+  "_NOTE": [
    0,
    2
   ],

@@ -95,6 +95,8 @@ _LINES = {
     "set_address": ("git", "remote", "set-url", "{remote}", "{old}"),
     # A pushurl or a pushInsteadOf, and in which file of settings it stands.
     "pushurl": ("git", "config", "--show-origin", "--get-regexp", r"\.push."),
+    "addresses": ("git", "remote", "-v"),
+    "pushes": ("git", "config", "--show-origin", "--get-regexp", "push"),
     "add_remote": ("git", "remote", "add", "{remote}", "{old}"),
     "track": ("git", "branch", "--track", "{branch}", "{upstream}"),
     "insteadof": ("git", "config", "--get-regexp", "insteadof"),
@@ -199,6 +201,11 @@ _SAVED = {
         "saved", "Not sent: git in this folder pushes to another place than it fetches "
         "from, and what goes there does not arrive here. Nothing more goes there. This "
         "shows the setting, take it out, " + _WHERE + ":\n  {pushurl}"),
+    "pushes astray": (
+        "saved", "Not sent: git in this folder is told to push this branch to several "
+        "places, or to another one than it comes from. Nothing goes out until a person "
+        "says which one is meant. These two show the settings, take out what is wrong, "
+        + _WHERE + ":\n  {addresses}\n  {pushes}"),
     "other work there": (
         "saved", "Not sent: the server's state also holds {path}, which is no memory. "
         "Until somebody takes it out, nothing is mixed or sent."),
@@ -240,6 +247,16 @@ _SAVED = {
     "a key waits": (
         None, "not sent: a commit that waits holds what looks like a key: {file}, line "
         "{line} ({what}). Take it out of the note, then:  {as_one}"),
+    "a key as a name": (
+        None, "left out: {file}: its name looks like a key ({what}). Give it another "
+        "name, then the next save takes it along. If it is a real one, change it too."),
+    "a key waits, a name": (
+        None, "not sent: a commit that waits holds a file whose name looks like a key "
+        "({what}): {file}. Give it another name, then:  {as_one}"),
+    "a key waits, a message": (
+        None, "not sent: the message of commit {commit} holds what looks like a key, "
+        "line {line} ({what}). This sends all that waits as one commit with another "
+        "message:  {as_one}"),
     "maybe a password": (
         None, "maybe a password: {file}, line {line}. If it is one, change it and take "
         "it out."),

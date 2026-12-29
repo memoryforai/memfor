@@ -77,6 +77,24 @@ class MakeTest(SaverTestCase):
                          .split("\n"), ["a title", gitobjects.MARK, "", head])
         self.assertEqual([n for n in os.listdir(self.clone.memfor) if "tmp" in n], [])
 
+    def test_a_commit_once_more(self):
+        """Its words, author and times stay, a signature does not fit any more."""
+        self.put("a.md")
+        self.put("b.md")
+        self.git("-c", "user.name=Ana B", "add", "a.md", "b.md")
+        self.git("-c", "user.name=Ana B", "commit", "-q", "-m", "one\n\nTicket: 1")
+        old, up = self.git("rev-parse", "HEAD"), self.git("rev-parse", "HEAD^")
+        text = gitenv.git(self.repo, "cat-file", "commit", old).stdout
+        signed = gitenv.line(
+            self.repo, "hash-object", "-t", "commit", "-w", "--stdin",
+            inp=text.replace(b"\n\n", b"\ngpgsig -----BEGIN\n x\n \n -----END\n\n", 1))
+        self.assertEqual(gitobjects.once_more(self.clone, signed, {}, [up]), old)
+        new = gitobjects.once_more(self.clone, signed, {"b.md": None}, [old, up])
+        self.assertEqual(self.git("log", "-1", "--format=%P", new), "%s %s" % (old, up))
+        self.assertEqual(set(gitobjects.changed(self.repo, up, new)), {"a.md"})
+        form = "--format=%an %ae %ad %cn %cd %B"
+        self.assertEqual(self.git("log", "-1", form, new), self.git("log", "-1", form, old))
+
     def test_the_first_commit_of_all(self):
         at = gitenv.line(self.repo, "hash-object", "-w", "--stdin", inp=b"x")
         new = gitobjects.make(self.clone, None, {"a.md": ("100644", at)}, [], "t")

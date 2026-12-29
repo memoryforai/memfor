@@ -109,10 +109,13 @@ def push(clone, note, new, up, limit=None):
 
 
 def _answer(done, limit):
-    """git's answer has one row for each branch, `!` in front if it was refused."""
+    """git's answer has one row for each branch, `!` in front if it was refused. With
+    several addresses there is one for each, and one refusal is enough.
+    """
     rows = [row for row in done.stdout.decode("utf-8", "replace").splitlines()
             if row[1:2] == "\t"]
     said = [row.strip() for row in done.stderr.decode("utf-8", "replace").splitlines()]
+    rows.sort(key=lambda row: not row.startswith("!"))
     if rows and not rows[0].startswith("!"):
         return SENT, ""
     if rows:

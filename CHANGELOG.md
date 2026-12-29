@@ -108,6 +108,40 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
 - **What was laid aside is named also if the team has another id now.** If two people
   create a team of one name, the first one on the server stands and the notes of the
   other one go to the shelf. `kb-git aside` did not find them there.
+- **A private file stays private when the news of the others come.** If a colleague takes
+  a line out of `.gitignore`, or gives the team another name, a file that git ignored on
+  your computer was suddenly a new note, and the next save sent it. memfor leaves it out
+  now and names it, until you type `git add` for it or take the line out yourself. If two
+  people each add a line to `.gitignore` or `.gitattributes`, both lines stay.
+- **Your own list of ignored files counts with `XDG_CONFIG_HOME` too.** memfor's git did
+  not know the lists in that folder, so a file that you ignore everywhere went out. Only
+  the two lists are read there, of ignored files and of attributes, no other setting.
+- **A file whose git filter does not work here is left out and named.** If a memory
+  encrypts its files with a filter and this computer lacks it, git takes the plain text
+  without a word.
+- **What a hook adds to a save never goes out unseen**, also if the save is killed right
+  after the commit. Only what does not belong there leaves the commit. The list that a
+  hook keeps in the folder of your team stays in it, the message and the author are kept,
+  and so is a commit that you have made meanwhile.
+- **Nothing is sent if git's settings lead a push somewhere else**: a second address, a
+  `pushRemote`, a `pushDefault` or a `push` line for another branch. memfor names the
+  settings and waits, where it used to send to an address that nobody had looked at.
+- **More keys are recognised**: beside an underscore, a letter or a line of code, in
+  quotes and in a table, encoded in a link, in the name of a file, and in the message of
+  a commit that waits.
+- **A key that is written in the same moment as the look stays out of git.** memfor
+  compares the texts now, not the times of the files.
+- **A note that you are taking out of git is not put back.** After `git rm --cached` and
+  before the line in `.gitignore`, a save of an agent added the note again, and what you
+  wrote into it later went to everybody. memfor leaves it alone now and says what is
+  missing: the line in `.gitignore`, or `git add` if it is to stay in git after all.
+- **"Saved and sent" is not said of a note that has just left git.** And if a text was not
+  saved because somebody has written over it, the answer says so. It used to say that the
+  file has gone.
+- **A file that cannot follow the new name of its team holds nobody up.** Its text is laid
+  aside and named. Before, each later save of every team failed with "File exists".
+- **Kate's swap file, and the side files of GNOME's and JetBrains' editors**, never go
+  into git. They hold text that nobody has saved yet.
 - **A sparse checkout without the team's `.team-id` can save.** Git had left the file out
   itself, and memfor took the folder for an emptied one.
 - **The night saves, receives and sends like everybody else.** `dream` used to rebase the

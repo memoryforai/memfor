@@ -481,6 +481,42 @@ class MovedTeamTest(MoveTestCase):
         self.assertIn("teams/ui/open.md: somebody changed the same line", self.told_aside)
         self.assertFalse(os.path.exists(self.path("teams/ui/open.md")))
 
+    def test_a_file_that_cannot_follow_holds_nobody_up(self):
+        """A file stands where its folder would go: its text lies aside, the move ends."""
+        self.write(self.clone.common + "/info/exclude", "local.md\n")
+        self.renamed({"teams/ux/drafts": b"a file now\n"})
+        self.put("teams/ui/drafts/new.md", b"mine\n")
+        self.put("teams/ui/drafts/local.md", b"ignored\n")
+        self.assertIsNone(self.move())
+        self.assertFalse(os.path.exists(self.clone.moving))
+        self.assertEqual(self.kept("teams/ui/drafts/new.md"), [b"mine\n"])
+        self.assertIn("teams/ui/drafts/new.md", self.told_aside)
+        self.assertEqual(self.read("teams/ui/drafts/local.md"), b"ignored\n")
+        self.assertIsNone(self.move())
+
+    def test_a_file_that_may_not_be_moved_holds_nobody_up(self):
+        self.renamed()
+        self.put("teams/ui/open.md", b"mine\n")
+        rename = os.rename
+
+        def no(old, new):
+            if old.endswith("open.md"):
+                raise PermissionError(13, "Permission denied")
+            rename(old, new)
+        with mock.patch.object(savemove.filelock, "BUSY_WAITS", ()), \
+                mock.patch.object(os, "rename", no):
+            self.assertIsNone(self.move())
+        self.assertFalse(os.path.exists(self.clone.moving))
+        self.assertEqual(self.kept("teams/ui/open.md"), [b"mine\n"])
+
+    def test_news_for_a_note_that_is_half_out_of_git(self):
+        """`git rm --cached` was typed: nothing is written over the text here."""
+        self.news({UI_LIST: tag(l1=" his")})
+        self.git("rm", "-q", "--cached", UI_LIST)
+        self.put(UI_LIST, b"private\n")
+        self.assertIsNotNone(self.move())
+        self.assertEqual(self.read(UI_LIST), b"private\n")
+
     def test_somebody_writes_there_meanwhile(self):
         """What is unsaved in the new folder is never joined away."""
         before = self.git("rev-parse", "main")

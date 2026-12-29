@@ -63,6 +63,23 @@ class PlaceTest(ShelfTestCase):
         self.assertEqual(self.ids(LIST, rev="HEAD^", gone="HEAD^:teams/ui"), ["id-ops"],
                          "nobody has its name")
 
+    def test_the_entries_of_a_team_that_was_made_anew(self):
+        """The attack of task 16: nobody asked for the old id, so no save named them."""
+        folder = shelf.lay(self.clone, LIST, b"mine\n")
+        self.assertEqual(self.sentence(), (1, LIST))
+        self.note("ops", ".team-id", "id-new\n")
+        self.assertEqual(self.sentence(), (1, LIST))
+        self.assertIsNone(self.sentence("ui"))
+        shelf.lay(self.clone, LIST, b"more\n")
+        self.assertEqual(len(shelf.lying(self.clone, "ops")), 2)
+        self.note("platform", ".team-id", "id-ops\n")  # it has only another name
+        self.assertEqual(len(shelf.lying(self.clone, "ops")), 1)
+        self.assertEqual(shelf.lying(self.clone, "platform"), [folder])
+        os.unlink(self.path("teams/platform/.team-id"))
+        with open(self.clone.memfor + "/team-ids", "w") as f:
+            f.write("[3]")
+        self.assertEqual(len(shelf.lying(self.clone, "ops")), 1, "a broken list is empty")
+
     def test_a_team_without_an_id_has_a_place_of_its_own(self):
         one, two = self.ids("teams/old/a.md", "teams/older/a.md")
         self.assertRegex(one, r"^[0-9a-f]{20}$")

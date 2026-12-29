@@ -1,7 +1,7 @@
 """agentware_lib.ops.keyscan — does a text hold a key or a password? (layer: ops).
 
-Owns: scan(), which names the lines that hold one, in two strengths, and new_lines(),
-which of its lines a note has gained.
+Owns: scan(), which names the lines that hold one, in two strengths; new_lines(), which
+of its lines a note has gained; and in_name() and without(), the same for a file's name.
 Does NOT own: which files are asked about and what follows (agentware_lib.ops.savekeys);
 the patterns of what only may be a password: those of the redaction of chats
 (agentware_lib.ops.sessionparse.minerextract), used here as they are.
@@ -18,30 +18,41 @@ from agentware_lib.ops.sessionparse.minerextract import _transcript_redact_secre
 
 #: Forms that nothing else has. `sk-` alone stands in links (`sk-hynix-says-...`) and
 #: in names of branches: so 20 letters or digits in a row, or a capital and a digit.
-#: `~` is where a key may begin: not inside a word, but also behind what only looks like
-#: the end of one: `\n` and `\u003d` in a JSON line, `%3D` in a link, a colour.
+#: `~` is where such a key may begin: not inside a word, but also behind what only looks
+#: like the end of one: `\n` and `\u003d` in a JSON line, `%3D` in a link, `=3D` in the
+#: source of a mail, a colour. GitHub's and Slack's may begin anywhere: no word holds them.
+#: `!` is the end of a key of one length. An underscore ends it too: `__KEY__` is bold.
 _BEGINS = (r"(?:(?<![A-Za-z0-9])|(?<=\\[abefnrtv0])|(?<=\\x[0-9A-Fa-f]{2})"
-           r"|(?<=\\u[0-9A-Fa-f]{4})|(?<=%[0-9A-Fa-f]{2})|(?<=[\[;0-9]m))")
-_EXACT = tuple((kind, re.compile(form.replace("~", _BEGINS), re.ASCII)) for kind, form in (
+           r"|(?<=\\u[0-9A-Fa-f]{4})|(?<=[%=][0-9A-Fa-f]{2})|(?<=[\[;0-9]m))")
+_ENDS = r"(?![0-9A-Za-z])"
+_EXACT = tuple((kind, re.compile(form.replace("!", _ENDS).replace("~", _BEGINS), re.ASCII))
+               for kind, form in (
     ("a private key", r"-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----"),
-    ("an AWS key", r"~A[KS]IA[0-9A-Z]{16}\b"),
-    ("a GitHub token", r"~gh[pousr]_[A-Za-z0-9]{36,}|~github_pat_[A-Za-z0-9_]{50,}"),
+    ("an AWS key", r"~A[KS]IA[0-9A-Z]{16}!"),
+    ("a GitHub token", r"gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{50,}"),
     ("an OpenAI or Anthropic key",
      r"~sk-(?=[A-Za-z0-9_-]{32})(?:[A-Za-z0-9_-]*[A-Za-z0-9]{20}"
      r"|(?=[a-z0-9_-]*[A-Z])(?=[A-Za-z_-]*[0-9])[A-Za-z0-9_-]{32})"),
-    ("a Slack token", r"~xox[abprs]-[A-Za-z0-9-]{20,}"),
-    ("a Google key", r"~AIza[0-9A-Za-z_-]{35}(?![0-9A-Za-z_-])"),
+    ("a Slack token", r"(?:xox[abeoprs]|xapp)-[A-Za-z0-9-]{20,}"),
+    ("a Google key", r"~AIza[0-9A-Za-z_-]{35}!"),
     ("a Stripe key", r"~[sr]k_live_[0-9A-Za-z]{20,}"),
-    ("an npm token", r"~npm_[A-Za-z0-9]{36}\b"),
+    ("an npm token", r"~npm_[A-Za-z0-9]{36}!"),
 ))
 #: In a private key block each line of the key itself counts, not only the first one:
-#: whoever puts a new key between two old lines has a new one in the note all the same.
-_BLOCK, _BODY = _EXACT[0], re.compile(r"(?:^|\s)[A-Za-z0-9+/]{40,}={0,2}\s*$", re.ASCII)
+#: whoever puts a new key between two old lines has a new one in the note all the same. It
+#: may stand in quotes, in a table or in front of a backslash, as in the text of a program.
+_BLOCK, _BODY = _EXACT[0], re.compile(
+    r"(?<![A-Za-z0-9+/])[A-Za-z0-9+/]{40,}={0,2}(?![A-Za-z0-9+/=])", re.ASCII)
 _BEFORE_BODY = re.compile(r"\W*(?:[A-Za-z-]+: .*)?")
 #: `task-key-scan-proposal`, `sk-hynix-says-...`: the redaction of chats hides them, for
 #: there one word too many costs nothing. Here a person would be asked about each.
 _ORDINARY = re.compile(r"(?<=[A-Za-z0-9])sk-|\bsk(?:-[a-z]{1,19}|-[0-9]{1,8})+(?![\w-])")
 PASSWORD = "a password"
+#: `DB_PASSWORD=`, `"password": `, `aws_secret_access_key = `: the redaction only knows the
+#: word when it stands alone in front of the sign.
+_SETTING = re.compile(
+    r"(?:[_.-](password|passwd|pwd|secret|api_?key|access_key)|"
+    r"\b(password|passwd|pwd|secret|token|api_?key))[\"']?(?=\s*[:=])", re.ASCII | re.I)
 #: A word of so many signs is a picture or data. The redaction begins anew at each of
 #: its letters, so at one of 250,000 it would work for minutes.
 _ENDLESS = re.compile(r"\S{600,}")
@@ -57,6 +68,18 @@ def _exact(line):
     return next((kind for kind, form in _EXACT if form.search(line)), None)
 
 
+def in_name(path):
+    """The kind of key that this file's name is, or None."""
+    return _exact(path)
+
+
+def without(path):
+    """A name that can be told to a person, without the key in it."""
+    for _, form in _EXACT:
+        path = form.sub("[...]", path)
+    return path
+
+
 def _in_pieces(text):
     """The text with each endless word cut by spaces. Each piece begins a little before
     the end of the last one, so no password is lost in a cut. The lines stay the same.
@@ -66,8 +89,13 @@ def _in_pieces(text):
         for at in range(0, len(word.group()), _PIECE)), text)
 
 
+def _alone(text):
+    """The text with the word for a password alone in front of its sign."""
+    return _SETTING.sub(lambda found: " " + (found.group(1) or found.group(2)), text)
+
+
 def _maybe(line):
-    line = _in_pieces(_ORDINARY.sub("", line))
+    line = _in_pieces(_alone(_ORDINARY.sub("", line)))
     return PASSWORD if _transcript_redact_secrets(line) != line else None
 
 
@@ -91,7 +119,7 @@ def scan(data):
     """
     text = plain(data)
     sure = any(form.search(text) for _, form in _EXACT)
-    pieces = _in_pieces(text)
+    pieces = _in_pieces(_alone(text))
     if not sure and _transcript_redact_secrets(pieces) == pieces:
         return [], []  # as with nearly every note
     exact, maybe, lines = [], [], text.split("\n")
@@ -116,6 +144,8 @@ def new_lines(data, before):
 _EXPORTS = [
     "PASSWORD",
     "plain",
+    "in_name",
+    "without",
     "scan",
     "new_lines",
 ]

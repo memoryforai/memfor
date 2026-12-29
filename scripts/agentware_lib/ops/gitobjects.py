@@ -150,6 +150,31 @@ def make(clone, rev, new, parents, title):
     folder, hook or setting of the person has a part in it. So a name that this
     system cannot hold does no harm here.
     """
+    return gitenv.line(
+        clone.top, *clone.who(), "commit-tree", _tree(clone, rev, new),
+        *[word for parent in parents for word in ("-p", parent)],
+        "-m", title, "-m", MARK)
+
+
+def once_more(clone, commit, new, parents):
+    """This commit with the changes `new` to its files and on other parents -> its id.
+    Its message, its author and its times stay; a signature does not fit any more.
+    """
+    said = gitenv.git(clone.top, "cat-file", "commit", commit).stdout
+    head, _, message = said.partition(b"\n\n")
+    rows, signed = [], False
+    for row in head.split(b"\n"):
+        signed = row.startswith(b" ") and signed or row.startswith(b"gpgsig")
+        if not signed and not row.startswith((b"tree ", b"parent ")):
+            rows.append(row)
+    front = ["tree " + _tree(clone, commit, new), *("parent " + p for p in parents)]
+    return gitenv.line(
+        clone.top, "hash-object", "-t", "commit", "-w", "--stdin",
+        inp=b"\n".join([*(row.encode() for row in front), *rows]) + b"\n\n" + message)
+
+
+def _tree(clone, rev, new):
+    """The files of `rev` with the changes `new` -> the id of the tree."""
     any_name = ("-c", "core.protectNTFS=false", "-c", "core.protectHFS=false")
     os.makedirs(clone.memfor, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=clone.memfor, prefix="tmp-") as folder:
@@ -164,11 +189,7 @@ def make(clone, rev, new, parents, title):
                        index=index, inp=b"".join(
                            os.fsencode("%s %s\t%s\0" % (*(at or gone), path))
                            for path, at in rows))
-        tree = gitenv.line(clone.top, "write-tree", index=index)
-    return gitenv.line(
-        clone.top, *clone.who(), "commit-tree", tree,
-        *[word for parent in parents for word in ("-p", parent)],
-        "-m", title, "-m", MARK)
+        return gitenv.line(clone.top, "write-tree", index=index)
 
 
 _EXPORTS = [
@@ -184,6 +205,7 @@ _EXPORTS = [
     "entries",
     "changed",
     "make",
+    "once_more",
 ]
 
 __all__ = list(_EXPORTS)

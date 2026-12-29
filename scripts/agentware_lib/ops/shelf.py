@@ -182,6 +182,33 @@ def _numbers(aside):
     return [n for n in _names(aside) if _NUMBER.fullmatch(n)]
 
 
+def _earlier(clone, team, now):
+    """The asides of this team under an id that it had before, `now` is the one that it
+    has. Somebody has made the team anew, and nobody asks for the old id again.
+
+    This clone writes down each id that it meets here. A team that has only got another
+    name still has its id, and sees its entries itself.
+    """
+    note = clone.memfor + "/team-ids"
+    try:
+        known = json.loads(_read(note) or b"{}")
+        ids = [n for n in known.get(team) or () if isinstance(n, str)]
+    except (ValueError, AttributeError, TypeError):
+        known, ids = {}, []
+    number = os.path.basename(os.path.dirname(now))
+    if number not in ids:
+        ids.append(number)
+        wholefile.write_whole(note, json.dumps(dict(known, **{team: ids})))
+    old = [os.path.join(private(), n, "aside") for n in ids if n != number]
+    old = [aside for aside in old if _numbers(aside)]
+    if not old:
+        return []
+    teams = clone.on_disk(clone.pre + "teams")
+    others = {place(clone, clone.folder(name) + "x") for name in _names(teams)
+              if os.path.isdir(os.path.join(teams, name))}
+    return [aside for aside in old if aside not in others]
+
+
 def lying(clone, team):
     """The folders of all entries that this team sees, the oldest first: its own,
     and those of what lies in no team. No git is asked if this shelf is empty.
@@ -190,6 +217,8 @@ def lying(clone, team):
         return []
     files = [clone.folder(team) + "x"] if team else []
     asides = dict.fromkeys(place(clone, f) for f in files + [clone.pre + "shared/x"])
+    if team and not clone.flat:
+        asides.update(dict.fromkeys(_earlier(clone, team, next(iter(asides)))))
     found = [os.path.join(aside, n) for aside in asides for n in _numbers(aside)]
     return sorted(found, key=lambda folder: int(os.path.basename(folder)))
 

@@ -23,7 +23,8 @@ FORMS = {
         "sk" + "-" + _of(48), "sk" + "-proj-" + _of(48),
         "sk" + "-ant-api03-" + "-".join([_of(12)] * 4),
         "sk" + "-" + "abcdefgh" * 4],
-    "a Slack token": ["xo" + "x" + kind + "-" + _of(24) for kind in "abprs"],
+    "a Slack token": ["xo" + "x" + kind + "-" + _of(24) for kind in "abeoprs"]
+    + ["xa" + "pp-1-" + _of(11) + "-" + _of(24)],
     "a Google key": ["AI" + "za" + _of(35), "AI" + "za" + _of(34) + "-"],
     "a Stripe key": ["sk" + "_live_" + _of(24), "rk" + "_live_" + _of(24)],
     "an npm token": ["np" + "m_" + _of(36)],

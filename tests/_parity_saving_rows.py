@@ -134,6 +134,27 @@ SAVING_ROWS = (
      LOCAL, 22, "tests.unit.ops.test_savekeys",
      "trust the first look: a key that an editor writes at the moment of the commit "
      "goes into git"),
+    ("kb:what-the-person-ignores-everywhere-stays-here", "kb_integrity",
+     "The person's own lists for git (`ops.gitlists`), of ignored files and of "
+     "attributes, count for memfor too when `XDG_CONFIG_HOME` leads to them; no other "
+     "setting is taken from there",
+     LOCAL, 22, "tests.unit.ops.test_gitlists",
+     "forget them: a file that the person's git ignores in every folder goes to all "
+     "colleagues"),
+    ("kb:a-private-file-stays-private-when-the-news-come", "kb_integrity",
+     "What git has ignored here until now (`ops.savehidden`) is left out and named, "
+     "also when a colleague takes the line out of `.gitignore` or renames the team, "
+     "until a person releases it",
+     LOCAL, 22, "tests.unit.ops.test_savehidden",
+     "ask git only what it ignores now: the news of a colleague publish a private file "
+     "of this computer"),
+    ("kb:a-hook-adds-nothing-that-nobody-has-seen", "kb_integrity",
+     "What a hook has added to the commits of a save (`ops.saveadded`) leaves them again "
+     "if it may not stay, also after a kill in between; words, author and the commits of "
+     "a person stay",
+     LOCAL, 22, "tests.unit.ops.test_saveadded",
+     "believe that a commit holds what was listed: a hook with `git add -A` publishes "
+     "the open text of another team"),
     ("kb:a-text-that-git-does-not-have-lies-on-the-shelf", "kb_integrity",
      "A text of a person that git does not have lies below the home, by the id of its "
      "team (`ops.shelf`): never over another one, never in a git folder, and a path "
@@ -387,6 +408,24 @@ SAVING_PROBES = {
         "path": "scripts/agentware_lib/ops/savekeys.py",
         "find": "        if not late:\n",
         "replace": "        if True:\n"
+    },
+    "kb:what-the-person-ignores-everywhere-stays-here": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/gitlists.py",
+        "find": "    if not os.path.isabs(own) or not os.path.isdir(os.path.join(own, \"git\")):",
+        "replace": "    if True:"
+    },
+    "kb:a-private-file-stays-private-when-the-news-come": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/savehidden.py",
+        "find": "    if not ignored and not waiting:",
+        "replace": "    if True:"
+    },
+    "kb:a-hook-adds-nothing-that-nobody-has-seen": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/saveadded.py",
+        "find": "            if self.made == 1 and not self._suspicious(look, now):",
+        "replace": "            if True:"
     },
     "kb:a-text-that-git-does-not-have-lies-on-the-shelf": {
         "kind": "replace",

@@ -5,12 +5,14 @@ leave git first (_tidy); the refusal of a hook, looked for by halves (sift);
 waiting(), what is written and cannot go into git now, asked without a lock; and
 lies(), the sentence about the shelf that ends every answer.
 Does NOT own: which files go and which deletions wait (agentware_lib.ops.savelist);
-the look for keys (agentware_lib.ops.savekeys);
+the look for keys (agentware_lib.ops.savekeys); what a hook adds to a commit
+(agentware_lib.ops.saveadded); what git ignores here (agentware_lib.ops.savehidden);
 the copy of what git may throw away (agentware_lib.ops.savecopy); on which branch
 the memory is kept (agentware_lib.ops.savebranch); sending and receiving; the
 sentences (agentware_lib.core.say); the lock of the index, which the writer holds.
 Layer deps: ops -> core (kblayout, notenames, paths) and ops (gitenv, gitobjects,
-savebranch, savecopy, savekeys, savelist, savemove, saverundo, shelf, shelfcopy).
+saveadded, savebranch, savecopy, savehidden, savekeys, savelist, savemove, saverundo,
+shelf, shelfcopy).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 A save never raises for something that git, a hook or the disk says no to: the note
@@ -28,8 +30,10 @@ import agentware_lib.core.notenames as notenames
 import agentware_lib.core.paths as paths
 import agentware_lib.ops.gitenv as gitenv
 import agentware_lib.ops.gitobjects as gitobjects
+import agentware_lib.ops.saveadded as saveadded
 import agentware_lib.ops.savebranch as savebranch
 import agentware_lib.ops.savecopy as savecopy
+import agentware_lib.ops.savehidden as savehidden
 import agentware_lib.ops.savekeys as savekeys
 import agentware_lib.ops.savelist as savelist
 import agentware_lib.ops.savemove as savemove
@@ -92,12 +96,14 @@ class _Job:
         self.area = (clone.folder(team) if self.whole
                      else clone.pre + (area.strip("/") + "/" if area else ""))
         self.on = None        # the memory's branch, None in a larger repository
+        self.opened = None    # the branch that is open
         self.notes = []
         self.wrote, self.before = {}, {}  # {file: its text}, by the command; in git
         self.commit, self.new, self.failed = None, False, False
         self.out = set()      # files that are not in git with their text
         self.stays = {}       # {file: why it cannot go into git}
         self.came = []        # see Answer
+        self.free = set()     # new files that a person has added with git
 
     def say(self, situation, **parts):
         self.notes.append((situation, parts))
@@ -131,8 +137,8 @@ def sift(files, go):
     return no
 
 
-def _stage(clone, files):
-    done = saverundo.run(clone, LITERAL, "add", "-f", *FED, inp=feed(files))
+def _stage(clone, files, front):
+    done = saverundo.run(clone, LITERAL, *front, "add", "-f", *FED, inp=feed(files))
     if b"did not match any" in done.stderr:
         raise _GoneAgain()
     # Below 0 git was killed: no file is to blame, and none for another git.
@@ -141,19 +147,23 @@ def _stage(clone, files):
     return gitenv.why(done) if done.returncode else None
 
 
-def _committer(clone, title):
-    """The function that makes one commit with these files, for sift().
+def _committer(clone, job, made, front):
+    """The function that makes one commit with these files, for sift(). Its title names
+    only what goes: a hook may have refused a file for its name.
 
     Without LITERAL: git would hand it on to the hooks, and a hook that asks for
     `'*.md'` would see no note at all.
     """
-    front = (*clone.who(), *clone.for_my_text())
+    front = (*clone.who(), *clone.for_my_text(), *front,
+             "-c", "core.logAllRefUpdates=always")
 
     def go(files):
-        done = saverundo.run(clone, *front, "commit", "-q", "-m", title, "-m",
-                             gitobjects.MARK, *FED, inp=feed(files, b":(literal)"))
+        done = saverundo.run(clone, *front, "commit", "-q", "-m", job.title(sorted(files)),
+                             "-m", gitobjects.MARK, *FED, inp=feed(files, b":(literal)"),
+                             env=made.environment())
         if done.returncode == 1 and _NOTHING.search(done.stdout):
             return None
+        made.made += not done.returncode
         # git ends with 1 if a hook says no. All else is no matter of the text.
         if done.returncode not in (0, 1) or saverundo.is_busy(done):
             raise NotYet("not in git", reason=gitenv.why(done))
@@ -162,40 +172,7 @@ def _committer(clone, title):
     return go
 
 
-def unstage(clone, files):
-    """Exactly these: what a person takes out of git at this moment stays out."""
-    if files:
-        gitenv.git(clone.top, LITERAL, "reset", "-q", *FED, inp=feed(files), ok=False)
-
-
 # --- before anything is added ------------------------------------------------
-def _taken_out(clone, gone):
-    """The files that a person has taken out of git by hand, among `gone`.
-
-    `git rm --cached` and a line in .gitignore: the last commit has them, the index
-    does not, they lie here and git ignores them. Without an index file nobody has
-    taken out anything.
-    """
-    def here(path):  # not behind a link: there git gives no answer at all
-        full = clone.on_disk(path)
-        folder = os.path.join(os.path.realpath(clone.top), os.path.dirname(path))
-        return (os.path.isfile(full) and os.path.realpath(os.path.dirname(full))
-                == os.path.normpath(folder))
-
-    out = [f for f in gone if here(f)]
-    if not out or not os.path.exists(clone.own + "/index"):
-        return []
-    have = gitenv.names(clone.top, "ls-files", "-z", "--", *clone.mem)
-    out = [f for f, spelled in zip(out, clone.spelled(out, have))
-           if f == spelled and not notenames.local(clone.inner(f))]
-    if not out:
-        return []
-    done = gitenv.git(clone.top, "check-ignore", "-z", "--stdin", inp=feed(out), ok=False)
-    if done.returncode not in (0, 1):  # no answer is no "no"
-        raise gitenv.GitError(gitenv.why(done))
-    return [os.fsdecode(f) for f in done.stdout.split(b"\0") if f]
-
-
 def _tidy(clone, job):
     """What must leave git leaves it, and nothing that lies staged in the memory is
     taken along -> all that git has of the memory.
@@ -208,7 +185,9 @@ def _tidy(clone, job):
                         "--no-renames", head or gitobjects.nothing(clone.top), "--",
                         *clone.mem)
     staged = rows[1::2]
-    by_hand = _taken_out(clone, [f for kind, f in zip(rows[0::2], staged) if kind == "D"])
+    job.free = {f for kind, f in zip(rows[0::2], staged) if kind == "A"}
+    by_hand, half = savehidden.taken_out(
+        clone, [f for kind, f in zip(rows[0::2], staged) if kind == "D"])
     tracked = gitenv.names(clone.top, "ls-tree", "-r", "-z", "--full-tree",
                            "--name-only", head) if head else []
     local = [f for f in tracked if notenames.local(clone.inner(f))]
@@ -220,7 +199,7 @@ def _tidy(clone, job):
         job.new = True
     if by_hand:
         job.say("out of git", file=by_hand)
-    unstage(clone, staged + old)
+    saverundo.unstage(clone, [f for f in staged if f not in half] + old)
     mine = clone.folder(job.team) if job.team or clone.flat else job.area
     if any(f.startswith(mine) for f in local):  # else each git status shows them
         kblayout._ensure_kb_gitignore(clone.on_disk(mine))
@@ -248,7 +227,7 @@ def _ready(clone, job):
         refusal, without = savecopy.meanwhile(clone, job.team, job.area, work)
         job.no_copy(without)
         raise refusal
-    opened = clone.branch()
+    opened = job.opened = clone.branch()
     if opened is None:
         raise savebranch.elsewhere(clone, None, None)
     job.came = savemove.settle(clone, job.say)
@@ -256,34 +235,36 @@ def _ready(clone, job):
         job.on = savebranch.noted(clone)["branch"]
         if opened != job.on:
             raise savebranch.elsewhere(clone, opened, job.on)
+    saveadded.settle(clone)
     if savelist.lost_id(clone, job.team):
         raise NotYet("lost folder", path="teams/" + job.team,
                      folder=savebranch.where(clone))
 
 
-def _staged(clone, job, known):
-    """List the files, look for keys in them and add them
-    -> (go, no, the title of the commit, the Look).
-    """
+def _staged(clone, job, known, names):
+    """List the files, look for keys in them and add them -> (go, no, the Look)."""
     for _ in range(LOOKS):
-        go, no = savelist.listed(clone, job.area, known, job.beside)
-        look = savekeys.look(clone, go)
-        no += [(f, savekeys.WHY) for f in look.keys]
-        go = [f for f in go if f not in look.keys]
-        title = job.title(sorted(go)) if go else ""
+        go, no = savelist.listed(clone, job.area, known, job.beside, names)
+        shut = savehidden.held(clone, go, known, job.free.union(job.wrote))
+        look = savekeys.look(clone, [f for f in go if f not in shut])
+        no += [(f, savehidden.WHY) for f in shut] + [(f, savekeys.WHY) for f in look.keys]
+        go = [f for f in go if f not in look.keys and f not in shut]
+        if go:
+            job.title(sorted(go))  # it may say that this save must not be made
         try:
-            return go, no + sift(go, lambda part: _stage(clone, part)), title, look
+            no += sift(go, lambda part: _stage(clone, part, savelist.must_work(names)))
+            savehidden.note(clone, job.area, shut)
+            return go, no, look
         except _GoneAgain:
             pass  # look again
     raise NotYet("not in git", reason="files come and go in %s" % (job.area or "."))
 
 
-def _committed(clone, title, go, held, no):
-    """The commits -> [(file, reason)] of what the hook refuses.
+def _committed(clone, commit, go, held, no):
+    """The commits -> [(file, reason)] of what the hook refuses. `commit`: see _committer.
 
     `held` grows by the deletions that wait because the hook refuses the new name.
     """
-    commit = _committer(clone, title)
     gone = savelist.missing(clone, go)
     if not gone:
         return sift(go, commit)
@@ -312,61 +293,66 @@ def _tip(clone, job):
             if job.on else clone.head())
 
 
-def _commit(clone, job):
-    """All that this team has changed goes into git. The save lock is held."""
-    _ready(clone, job)
-    known = _tidy(clone, job)
-    was = _tip(clone, job)  # HEAD can be another branch by now
-    go, no, title, look = _staged(clone, job, known)
-    held, empty = _waiting_deletions(clone, job, go, no, known)
-    go = [f for f in go if f not in held and f not in empty]
-    no += [(f, savelist.IGNORED) for f in savelist.hidden(
-        clone, job.area, savelist.missing(clone, go))]
-    there = set(gitenv.names(
-        clone.top, "diff", "--cached", "-z", "--name-only", "--no-renames",
-        was or gitobjects.nothing(clone.top), "--", *clone.mem))
-    have = there | set(known)
-    go = sorted(set(clone.spelled(go, have)) & there
+def _in_the_index(clone, go, no, known, was):
+    """-> (those of `go` that differ from the last commit, all that git has or gets).
+    `no` grows by what a person has begun to take out of git at this moment.
+    """
+    rows = gitenv.names(clone.top, "diff", "--cached", "-z", "--name-status",
+                        "--no-renames", was or gitobjects.nothing(clone.top), "--",
+                        *clone.mem)
+    there = dict(zip(rows[1::2], rows[0::2]))
+    have = set(known).union(there)
+    go = sorted(set(clone.spelled(go, have)).intersection(there)
                 - set(clone.spelled([f for f, _ in no], have)))
-    refused = _committed(clone, title, go, held, no)
-    unstage(clone, [f for f, _ in refused] + list(held) + sorted(empty))
-    job.commit = _tip(clone, job)
-    done = [f for f in go if f not in dict(refused) and f not in held]
+    half = [f for f in go if there[f] == "D" and savelist.is_file(clone, f)]
+    if half:
+        half = {f for some in savehidden.taken_out(clone, half) for f in some}
+        no += [(f, savelist.HALF_OUT) for f in sorted(half)]
+    return [f for f in go if f not in half], have
+
+
+def _landed(clone, job, was, done):
+    """The commit is on the memory's branch, or the save ends here with a copy."""
     if job.on and (clone.branch() != job.on or done and job.commit == was):
         refusal, without = savecopy.landed(clone, job.team, job.on, was, done)
         job.no_copy(without)
         if refusal:
             raise refusal
-    no += _look_back(clone, job, was, title, look, done)
+
+
+def _commit(clone, job):
+    """All that this team has changed goes into git. The save lock is held."""
+    _ready(clone, job)
+    known = _tidy(clone, job)
+    was = _tip(clone, job)  # HEAD can be another branch by now
+    names = savelist.filters(clone)
+    go, no, look = _staged(clone, job, known, names)
+    held, empty = _waiting_deletions(clone, job, go, no, known)
+    go = [f for f in go if f not in held and f not in empty]
+    no += [(f, savelist.IGNORED) for f in savelist.hidden(
+        clone, job.area, savelist.missing(clone, go))]
+    go, have = _in_the_index(clone, go, no, known, was)
+    made, refused = saveadded.Commits(clone, was, job.opened, job.area, go), []
+    if go:
+        made.begin()
+        refused = _committed(clone, _committer(
+            clone, job, made, savelist.must_work(names)), go, held, no)
+    saverundo.unstage(clone, [f for f, _ in refused] + list(held) + sorted(empty))
+    job.commit = _tip(clone, job)
+    done = [f for f in go if f not in dict(refused) and f not in held]
+    _landed(clone, job, was, done)
+    if go:
+        stays = {f for f, _ in no + refused} | set(held) | empty
+        late, anew = made.look_back(look, stays)
+        job.commit = _tip(clone, job) if anew else job.commit
+        no += [(f, savekeys.WHY) for f in late]
+        made.end()
     job.new = job.new or job.commit != was
     _tell_all(job, look, done, no, refused, held)
     job.failed = bool(refused)
     job.out = set(clone.spelled([f for f, _ in no + refused], have)) | set(held) | empty
     job.stays = dict(no + refused)
     _check_written(clone, job, have)
-
-
-def _look_back(clone, job, was, title, look, done):
-    """`git commit` reads the files once more, and a hook can add others. If one was
-    written since the look and has a key now, or if there are others, the commit is made
-    anew without them: nobody has seen it yet -> [(file, why)].
-    """
-    if job.commit == was or not gitobjects.contains(clone.top, job.commit, was):
-        return []  # the other one: a person has just taken something back
-    more = savelist.added(clone, was, job.commit, done)
-    if look.again(done, was, job.commit) is None and not more:
-        return []
-    rows = {f: now for f, (_, now)
-            in gitobjects.changed(clone.top, was, job.commit).items()
-            if f not in more and f not in look.keys}
-    new = was if was and not rows else gitobjects.make(
-        clone, was, rows, [was] if was else [], title)
-    gitenv.git(clone.top, "update-ref", "-m", "memfor save", job.on or "HEAD", new,
-               job.commit)
-    job.commit = new
-    late = [f for f in done if f in look.keys]
-    unstage(clone, late)
-    return [(f, savekeys.WHY) for f in late]
 
 
 def _tell_all(job, look, done, no, refused, held):
@@ -400,12 +386,10 @@ def _check_written(clone, job, have):
     wrote, before = _as_git(clone, job.wrote, have), _as_git(clone, job.before, have)
     now = gitobjects.texts(clone.top, job.commit, wrote)
     for path, text in wrote.items():
-        if (path not in job.out and now[path] == before[path]
+        if (path not in job.out and now[path] in (before[path], None)
                 and gitobjects.same(now[path]) != gitobjects.same(text)):
             job.out.add(path)
-            ignored = gitenv.asked(clone.top, "check-ignore", "--no-index", "--", path)
-            job.say("left out", file=path,
-                    why=savelist.IGNORED if ignored else "it has gone from the folder")
+            job.say("left out", file=path, why=savelist.not_taken(clone, path, text))
     job.wrote = wrote
 
 
@@ -529,6 +513,12 @@ def lies(folder, team):
     return _lies(clone, team) if clone.known else None
 
 
+def _would_go(clone, job, known):
+    files = savelist.listed(clone, job.area, known)[0]
+    shut = savehidden.held(clone, files, known)
+    return [f for f in files if f not in shut]
+
+
 def waiting(folder, team, area=None):
     """What is written and cannot go into git now: (NotYet, [files]), or None.
 
@@ -544,7 +534,7 @@ def waiting(folder, team, area=None):
             return None
         job = _Job(clone, team, area, None)
         known = gitenv.names(clone.top, "ls-files", "-z", "--", *clone.mem)
-        files = savelist.listed(clone, job.area, known)[0]
+        files = _would_go(clone, job, known)
         return (bad, files) if files else None
     except (gitenv.GitError, OSError) as exc:
         return NotYet("not in git", reason=reason_of(exc)), []
@@ -559,7 +549,7 @@ def keys_waiting(folder, team, area=None):
         return []
     try:
         known = gitenv.names(clone.top, "ls-files", "-z", "--", *clone.mem)
-        files = savelist.listed(clone, _Job(clone, team, area, None).area, known)[0]
+        files = _would_go(clone, _Job(clone, team, area, None), known)
         return savekeys.look(clone, files).key_notes()
     except (gitenv.GitError, OSError):  # waiting() has told the reason
         return []
@@ -586,7 +576,6 @@ _EXPORTS = [
     "Answer",
     "sift",
     "is_engine",
-    "unstage",
     "reason_of",
     "save",
     "lies",
