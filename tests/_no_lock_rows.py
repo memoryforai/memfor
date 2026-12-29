@@ -249,6 +249,8 @@ ROWS = (
     _row("skill candidates", FREE, (), None, "drafts below logs/, which git leaves out"),
     _row("skill proposals", FREE, (), None, _READS),
     _row("update", FREE, ["--check"], None, "the program's own folder"),
+    _row("register-install", FREE, ["--show"], None,
+         "the record of this installation, outside the memory"),
     _row("query", FREE, ["--tag", "a"], None, _READS),
     _row("worklog scan", FREE, ["--path", "@work/%s/worklog.md" % NODE_A], None, _READS),
     _row("recall", FREE, ["alpha"], None, _READS),

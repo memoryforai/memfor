@@ -315,9 +315,15 @@ class LoopTest(PrivateLogsTestCase):
         self.write(os.path.join(self.ops, "work", "f", "plan.md"), "# f\n")
         script = ('cd "$1"; LOOP_LIB_DIR=$1/scripts/loop; usage() { :; }; set -- f; '
                   '. scripts/loop/args.sh; . scripts/loop/metrics.sh; echo "$METRICS_LOG"')
-        for env, want in ((self.session(cases.ALIVE), self.new), ({OLD[0]: self.ops}, self.old)):
-            if want == self.old:
+        old = {OLD[0]: self.ops}
+        # From a chat, and with the old variable in a new terminal: a run of its own. Only
+        # a computer without settings has none.
+        for env, want in ((self.session(cases.ALIVE), self.new), (old, self.new),
+                          (old, self.old)):
+            if env is old:
                 self.new_terminal()
+            if want == self.old:
+                os.unlink(os.path.join(startrecord.home(), "settings.json"))
             code, out, said = self.run_it(
                 [BASH, "-c", script, "loop", kblayout.paths.REPO_ROOT.replace("\\", "/")], env)
             self.assertEqual((code, out.strip()), (
