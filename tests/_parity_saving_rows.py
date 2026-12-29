@@ -379,8 +379,8 @@ SAVING_PROBES = {
     "kb:a-key-is-known-by-its-form": {
         "kind": "replace",
         "path": "scripts/agentware_lib/ops/keyscan.py",
-        "find": "     r\"\\bsk-(?=[A-Za-z0-9_-]{32})(?:[A-Za-z0-9_-]*[A-Za-z0-9]{20}\"",
-        "replace": "     r\"\\bsk-(?=[A-Za-z0-9_-]{32})(?:[A-Za-z0-9_-]*\""
+        "find": "     r\"~sk-(?=[A-Za-z0-9_-]{32})(?:[A-Za-z0-9_-]*[A-Za-z0-9]{20}\"",
+        "replace": "     r\"~sk-(?=[A-Za-z0-9_-]{32})(?:[A-Za-z0-9_-]*\""
     },
     "kb:a-key-stays-out-of-git": {
         "kind": "replace",
