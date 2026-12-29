@@ -32,6 +32,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 from tests.gates._ci_workflow_support import (  # noqa: F401
     ENTRYPOINT_REL, GATE_COMMAND_PATTERNS, REPO_ROOT, WORKFLOW, WORKFLOW_REL,
@@ -471,6 +472,78 @@ class StageRunnerTest(unittest.TestCase):
         result = cg.run_stage(stage, echo=False)
         self.assertEqual(result["returncode"], 3)
         self.assertFalse(result["ok"])
+
+    def run_planned(self, planned, **more):
+        """`run` over invented stages -> (their ids in the results, ok, what is said)."""
+        saved, cg.stages_for = cg.stages_for, lambda *a: planned
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                results, ok = cg.run(**more)
+        finally:
+            cg.stages_for = saved
+        return results, ok, out.getvalue()
+
+    @staticmethod
+    def invented(sid, code, beside=True):
+        return cg._stage(sid, sid, ("python3", "-c", code), (cg.FULL,), "x" * 70,
+                         beside=beside)
+
+    def test_ciwf_the_long_stages_run_side_by_side_and_after_the_others(self):
+        """Each of two waits for the other one: one after the other neither ends."""
+        tmp = tempfile.mkdtemp(prefix="agentware-lanes-")
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        meet = ("import os, sys, time\nmine, his = %r\n"
+                "assert os.path.exists('alone')\nopen(mine, 'w').close()\n"
+                "end = time.time() + 60\n"
+                "while not os.path.exists(his):\n"
+                "    assert time.time() < end, 'I was alone'\n    time.sleep(0.05)\n")
+        planned = [
+            self.invented("a", "import os; os.chdir(%r)\n" % tmp + meet % (("a", "b"),)),
+            self.invented("b", "import os; os.chdir(%r)\n" % tmp + meet % (("b", "a"),)),
+            self.invented("alone", "open(%r, 'w').close()" % os.path.join(
+                tmp, "alone"), beside=False)]
+        with mock.patch.object(os, "cpu_count", return_value=2):
+            results, ok, said = self.run_planned(planned)
+        self.assertTrue(ok, said)
+        self.assertEqual([r["id"] for r in results], ["a", "b", "alone"])
+        self.assertTrue(said.startswith("PASS alone "), said)
+
+    def test_ciwf_a_stage_beside_others_has_a_home_and_a_folder_of_its_own(self):
+        code = ("import json, os, tempfile\nprint(json.dumps([os.environ['HOME'], "
+                "tempfile.gettempdir(), os.environ['AGENTWARE_NESTED_UNITTEST'], "
+                "os.environ['PYTHONDONTWRITEBYTECODE']]))")
+        homes = [json.loads(cg.run_stage(self.invented(sid, code), echo=False)[
+            "output"]) for sid in "ab"]
+        self.assertEqual([h[2:] for h in homes], [["1", "1"]] * 2)
+        for place in (0, 1):
+            seen = {homes[0][place], homes[1][place], os.environ.get("HOME"),
+                    tempfile.gettempdir()}
+            self.assertEqual(len(seen), 4, seen)
+        # Beside the folder of this process, not in it, or a path gets too long.
+        with tempfile.TemporaryDirectory(prefix="lanes-") as outer:
+            outer = os.path.realpath(outer)
+            home = os.path.join(outer, "aw-clean-x", "home")
+            _argv, env = cg.own_home(["x"], cg.child_env({"AGENTWARE_TESTS_CLEAN": home}))
+            self.assertEqual(env["TMPDIR"], outer)
+
+    def test_ciwf_a_red_stage_beside_others_is_red_and_fail_fast_stops(self):
+        red = self.invented("red", "print('why'); raise SystemExit(3)")
+        after = self.invented("after", "pass")
+        results, ok, said = self.run_planned([red, after])
+        self.assertEqual((ok, [r["ok"] for r in results]), (False, [False, True]))
+        self.assertIn("FAIL red ", said)
+        self.assertIn("     | why\n", said)
+        with mock.patch.object(os, "cpu_count", return_value=1):
+            results, ok, _said = self.run_planned([red, after], fail_fast=True)
+        self.assertEqual((ok, [r["id"] for r in results]), (False, ["red"]))
+
+    def test_ciwf_exactly_the_long_stages_run_beside_others(self):
+        """A stage that opens the real programs measures, so nothing runs beside it."""
+        self.assertEqual({s["id"] for s in cg.STAGES if s["beside"]}, {
+            "parity-sweep", *("suite-" + t for t in cg.SUITE_TIERS),
+            *("start-" + m.rsplit(".", 1)[1][5:] for m, _s, _r in cg.START_MODULES
+              if m not in cg.NEEDS_REAL_PROGRAMS)})
 
     def test_ciwf_every_python_entrypoint_stage_uses_python3(self):
         """Direct script execution fails on platforms without shebang support."""

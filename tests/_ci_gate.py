@@ -62,6 +62,7 @@ import os
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 REPO_ROOT = os.path.dirname(HERE)
@@ -134,6 +135,10 @@ NEEDS_REAL_PROGRAMS = (
     "tests.integration.test_wall_trial",
 )
 
+#: So many long stages run side by side at most. GitHub's computers have three or
+#: four cores, and one after the other they went over the time limit of the job.
+LANES = 4
+
 #: The tiers of the test corpus, in the order CI runs them: cheapest and most
 #: localising first, so a broken build fails in two minutes rather than ten.
 SUITE_TIERS = ("unit", "gates", "integration", "e2e")
@@ -155,15 +160,17 @@ def leave_to_start_yml(loader, tests, pattern):
     return tests if pattern is None else loader.suiteClass()
 
 
-def _stage(sid, title, argv, profiles, why, systems=SYSTEMS, show=False):
+def _stage(sid, title, argv, profiles, why, systems=SYSTEMS, show=False,
+           beside=False):
     """One CI stage. `argv` is the command an operator would type, verbatim.
 
     `show`: print the output while it comes, also when it is green, because it is
     a measurement and a job that is cut off at its time limit must not lose it.
+    `beside`: a long one. It runs beside others, in a home of its own.
     """
     return {"id": sid, "title": title, "argv": list(argv),
             "profiles": tuple(profiles), "why": why,
-            "systems": tuple(systems), "show": show}
+            "systems": tuple(systems), "show": show, "beside": beside}
 
 
 def _start_stages():
@@ -174,7 +181,8 @@ def _start_stages():
                ("python3", "tests/_suite_gate.py", "--module", module), (START,),
                "%s must hold on %s; a red, a skipped or a missing test ends the "
                "job. %s" % (module, ", ".join(systems), reason),
-               systems, module in NEEDS_REAL_PROGRAMS)
+               systems, module in NEEDS_REAL_PROGRAMS,
+               module not in NEEDS_REAL_PROGRAMS)
         for module, systems, reason in START_MODULES
     ]
 
@@ -196,12 +204,13 @@ def _suite_stages():
                "the %s tier of the corpus, gated against the declared "
                "known-failure ledger; four tier-scoped runs rather than one "
                "whole-tree discover, which collects tests/fixtures/ and "
-               "intermittently hangs" % tier)
+               "intermittently hangs" % tier, beside=True)
         for tier in SUITE_TIERS
     ]
 
 
-#: THE STAGE TABLE. Order is execution order. Every row is a command; nothing is
+#: THE STAGE TABLE. Order is execution order: first the stages that run alone, then
+#: those that run beside others begin in this order. Every row is a command; nothing is
 #: a Python call, so the CI log and a local terminal print the same thing.
 STAGES = tuple(
     [
@@ -254,7 +263,8 @@ STAGES = tuple(
                "applied in a throwaway clone and its named test must go RED. "
                "Costs ~5 minutes and is worth it -- the first run of this stage "
                "found eight rows whose named test could not observe the "
-               "capability at all and one capability nothing guarded."),
+               "capability at all and one capability nothing guarded.",
+               beside=True),
         _stage("portability", "portability gate (under the debt ratchet)",
                ("python3", "tests/_portability_gate.py", "--debt"), (FULL,),
                "The shipped tree is vendor- and operator-neutral across all "
@@ -383,15 +393,40 @@ def child_env(env=None):
     return out
 
 
+def _bash():
+    if os.name != "nt":
+        return "bash"
+    sys.path.insert(0, os.path.join(REPO_ROOT, "scripts"))
+    from agentware_lib.core.gitio import git_bash
+    return git_bash()                     # a bare `bash` may be the WSL launcher
+
+
+def own_home(argv, env):
+    """(argv, env) of the same command in a home and a temporary folder of its own.
+
+    Two stages that run side by side would else write into one home. The new folder
+    lies beside the one of this process, not in it: a socket and a path on Windows
+    must stay short. `clean.sh` hands nothing on, so what `child_env` sets goes along.
+    """
+    work = os.path.dirname(env.get("AGENTWARE_TESTS_CLEAN") or "")
+    if os.path.basename(work).startswith("aw-clean-"):
+        env = dict(env, TMPDIR=os.path.dirname(work))
+    keep = ["%s=%s" % (k, env[k]) for k in
+            ("AGENTWARE_NESTED_UNITTEST", "PYTHONDONTWRITEBYTECODE")]
+    return [_bash(), os.path.join(HERE, "clean.sh"), "env"] + keep + argv, env
+
+
 def run_stage(stage, root=None, env=None, echo=True):
     """Run one stage as a subprocess. Returns a result dict; never raises."""
     root = root or REPO_ROOT
-    argv = list(stage["argv"])
+    argv, env = list(stage["argv"]), child_env(env)
     if argv and argv[0] == "python3":
         argv[0] = sys.executable          # honour the interpreter we run under
+    if stage["beside"]:
+        argv, env = own_home(argv, env)
     started, live = time.monotonic(), echo and stage["show"]
     sys.stdout.flush()
-    proc = subprocess.run(argv, cwd=root, env=child_env(env),
+    proc = subprocess.run(argv, cwd=root, env=env, stdin=subprocess.DEVNULL,
                           stdout=None if live else subprocess.PIPE,
                           stderr=subprocess.STDOUT,
                           text=True, encoding="utf-8", errors="replace")
@@ -402,11 +437,11 @@ def run_stage(stage, root=None, env=None, echo=True):
               "seconds": round(time.monotonic() - started, 1),
               "output": output}
     if echo:
-        sys.stdout.write("%s %-34s %6.1fs  %s\n"
+        # One write, or the lines of two stages that end together get mixed.
+        sys.stdout.write("%s %-34s %6.1fs  %s\n%s"
                          % ("PASS" if result["ok"] else "FAIL", stage["id"],
-                            result["seconds"], result["command"]))
-        if not result["ok"]:
-            sys.stdout.write(_tail(output))
+                            result["seconds"], result["command"],
+                            "" if result["ok"] else _tail(output)))
         sys.stdout.flush()
     return result
 
@@ -418,21 +453,30 @@ def _tail(output, lines=25):
 
 
 def run(profile=FULL, only=(), fail_fast=False, echo=True):
-    """Run a profile. Returns (results, ok)."""
-    results = []
-    for stage in stages_for(profile, only):
-        result = run_stage(stage, echo=echo)
-        results.append(result)
-        if fail_fast and not result["ok"]:
-            break
+    """Run a profile. Returns (results in the order of the table, ok).
+
+    The stages that run alone come first, one by one; then the long ones, side by
+    side. A line is printed when its stage has ended.
+    """
+    planned, done = stages_for(profile, only), {}
+
+    def one(stage):
+        if not (fail_fast and any(not r["ok"] for r in list(done.values()))):
+            done[stage["id"]] = run_stage(stage, echo=echo)
+
+    for stage in planned:
+        if not stage["beside"]:
+            one(stage)
+    with ThreadPoolExecutor(max(1, min(LANES, os.cpu_count() or 1))) as pool:
+        list(pool.map(one, [s for s in planned if s["beside"]]))
+    results = [done[s["id"]] for s in planned if s["id"] in done]
     return results, all(r["ok"] for r in results)
 
 
-def _summary(results, profile):
+def _summary(results, profile, seconds):
     failed = [r for r in results if not r["ok"]]
-    total = sum(r["seconds"] for r in results)
     head = ("ci gate (%s): %d stage(s), %d failed, %.1fs\n"
-            % (profile, len(results), len(failed), total))
+            % (profile, len(results), len(failed), seconds))
     if not failed:
         return head
     return head + "".join("  FAILED %s: %s\n" % (r["id"], r["command"])
@@ -459,14 +503,10 @@ def through_wrapper(argv):
     So the full gate gives the same result in a chat, in a terminal and in CI,
     and no stage can reach the settings of the person who started it.
     """
-    bash = "bash"
-    if os.name == "nt":     # a bare `bash` may be the WSL launcher
-        sys.path.insert(0, os.path.join(REPO_ROOT, "scripts"))
-        from agentware_lib.core.gitio import git_bash
-        bash = git_bash()
-        if not bash:
-            sys.stderr.write("ci gate: Git Bash is missing, nothing was run\n")
-            return 2
+    bash = _bash()
+    if not bash:
+        sys.stderr.write("ci gate: Git Bash is missing, nothing was run\n")
+        return 2
     return subprocess.call([bash, os.path.join(HERE, "clean.sh"), sys.executable,
                             os.path.abspath(__file__)] + list(argv))
 
@@ -512,6 +552,7 @@ def main(argv=None):
             sys.stdout.write("".join(
                 "left to start.yml, needs the real programs: %s\n" % m
                 for m in NEEDS_REAL_PROGRAMS))
+    started = time.monotonic()
     results, ok = run(args.profile, tuple(args.stage), args.fail_fast,
                       echo=not args.json)
     if args.json:
@@ -519,7 +560,7 @@ def main(argv=None):
             {"profile": args.profile, "ok": ok, "stages": results},
             indent=2) + "\n")
     else:
-        sys.stdout.write(_summary(results, args.profile))
+        sys.stdout.write(_summary(results, args.profile, time.monotonic() - started))
     return 0 if ok else 1
 
 

@@ -43,7 +43,8 @@ repo through `tests/_paths.py` (`REPO_ROOT`, `TESTS_DIR`) rather than counting
 **Put `tests/clean.sh` before every test and every engine command you try out.**
 It starts the command with an empty environment and a throw-away home, so nothing
 it does can reach your settings or your notes. Tests have overwritten both before,
-because they inherit variables. `tests/_ci_gate.py` does it by itself.
+because they inherit variables. `tests/_ci_gate.py` does it by itself. Its long
+stages run side by side, up to four at once, each in a home of its own.
 
 ```sh
 tests/clean.sh python3 -m unittest tests.unit.ops.test_audit
