@@ -5,7 +5,7 @@ memories by the operating system; which chat may go on in a session; what Codex'
 settings say about it.
 Does NOT own: which places are closed (ops.closedplaces); the variables of the program
 itself (ops.harnessopts); the rule file with the saving words (ops.codexrules).
-Layer deps: ops -> core (paths, saystart, startrecord) and ops.closedplaces.
+Layer deps: ops -> core (linkedpath, paths, saystart, startrecord) and ops.closedplaces.
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 Everything is a `-c` option behind the person's own words, so ours counts last. No file of
@@ -26,6 +26,7 @@ import sys
 import tempfile
 import threading
 
+import agentware_lib.core.linkedpath as linkedpath
 import agentware_lib.core.paths as paths
 import agentware_lib.core.saystart as saystart
 import agentware_lib.core.startrecord as startrecord
@@ -292,7 +293,7 @@ def _is_of_project(path, project, kept):
     """May the chat write here? Only into folders: Codex starts nothing if a file is open
     for writing by its name. Never through a link: behind it may lie the engine."""
     return closedplaces.below(path, project) and os.path.isdir(path) and not (
-        os.path.islink(path) or os.path.basename(path) == ".git" or _is_code(path)
+        linkedpath.is_link(path) or os.path.basename(path) == ".git" or _is_code(path)
         or any(closedplaces.below(path, folder) for folder in kept))
 
 

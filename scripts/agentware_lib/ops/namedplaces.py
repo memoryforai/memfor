@@ -6,8 +6,8 @@ check_prompt(), the same for a chat text that a prompt takes in; Lock, what it c
 with.
 Does NOT own: which places are closed (ops.closedplaces); when it is asked and how a
 harness hears the answer (ops.gate); the sentences (core.saystart).
-Layer deps: ops -> core (config.mysettings, orgkeys, paths, startrecord) and
-ops.closedplaces.
+Layer deps: ops -> core (config.mysettings, linkedpath, orgkeys, paths,
+startrecord) and ops.closedplaces.
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 A GUARD, NO WALL. It reads the text of a command; it does not run it. It finds a place in
@@ -29,6 +29,7 @@ import re
 import sys
 
 import agentware_lib.core.config.mysettings as mysettings
+import agentware_lib.core.linkedpath as linkedpath
 import agentware_lib.core.orgkeys as orgkeys
 import agentware_lib.core.paths as paths
 import agentware_lib.core.startrecord as startrecord
@@ -438,7 +439,7 @@ class _Look:
         if re.search(r"[/\\]|^\.\.?$", part):
             return there
         # A bare name: most are no path at all, so only a cheap look.
-        return [p for p in there if p in self.lock.closed or os.path.islink(p)
+        return [p for p in there if p in self.lock.closed or linkedpath.is_link(p)
                 or (p == there[0] and os.path.isdir(p))]
 
     def git(self, words, here):

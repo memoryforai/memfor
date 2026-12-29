@@ -47,6 +47,7 @@ START_MODULES = (
     ("tests.unit.core.test_cmdline", SYSTEMS, ""),
     ("tests.unit.core.test_jobrecord", SYSTEMS, ""),
     ("tests.unit.core.test_kblayout", SYSTEMS, ""),
+    ("tests.unit.core.test_linkedpath", SYSTEMS, ""),
     ("tests.unit.core.test_livingprocs", SYSTEMS, ""),
     ("tests.unit.core.test_mayuse", SYSTEMS, ""),
     ("tests.unit.core.test_mayuse_start", SYSTEMS, ""),
