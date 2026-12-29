@@ -28,7 +28,8 @@ paying the full timeout. A per-call breaker would never trip.
 Does NOT own: sanitising what comes back -> features.reviewoutput; the `review` VERB and its report/remediation flow, which stay
 resident until their own port; what any caller does with the narrative;
 the checkup self-exam that consumes this (ops.checkup).
-Layer deps: features -> core (config, dates) plus stdlib. All DOWNWARD.
+Layer deps: features -> core (config, dates), ops.runstart (the line of a harness in a
+session) plus stdlib. All DOWNWARD.
 Fan-in: 1 at landing (ops.checkup); grows to the `review` verb at its port
 (see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
@@ -48,6 +49,7 @@ import time
 import agentware_lib.core.config as config
 from agentware_lib.core.dates import _now_iso
 from agentware_lib.core.paths import REPO_ROOT
+import agentware_lib.ops.runstart as runstart
 from agentware_lib.features.reviewoutput import (
     REVIEW_STDERR_TAIL_BYTES,
     _review_extract_json,
@@ -449,6 +451,9 @@ def _review_build_invocation(cfg, persona, prompt):
     effort = cfg.get("effort")
     if effort:
         env["AGENTWARE_REVIEW_EFFORT"] = str(effort)
+    opened = runstart.helper(persona, None if stdin_data is not None else prompt, model, env)
+    if opened:      # in a session: its harness, its memory, its lock
+        cmd, env = opened
     return cmd, stdin_data, env
 
 

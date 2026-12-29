@@ -58,6 +58,9 @@ _apply_model_spec() {
       fi ;;
   esac
   [[ -n "$R_MODEL" ]] || { echo "Error: empty model name in spec '$spec'." >&2; return 1; }
+  if [[ -n "${RUN_HARNESS:-}" && "$R_CLI" != "$RUN_HARNESS" ]]; then
+    echo "Error: --harness $RUN_HARNESS holds for the whole run, and '$spec' needs '$R_CLI'." >&2; return 1
+  fi
   if [[ "$R_CLI" == codex && -z "$R_LOCAL" ]] && { _is_claude_model_name "$R_MODEL" || _is_local_oss_model_name "$R_MODEL"; }; then
     echo "Error: Codex cloud cannot serve model '$R_MODEL' (spec '$spec')." >&2; return 1
   elif [[ "$R_CLI" == codex && -n "$R_LOCAL" ]] && { _is_claude_model_name "$R_MODEL" || _is_openai_cloud_model_name "$R_MODEL"; }; then

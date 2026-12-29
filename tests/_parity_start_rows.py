@@ -218,6 +218,19 @@ START_ROWS = (
      LOCAL, 22, "tests.unit.ops.test_codexrules",
      "leave out `host_executable`: a program called agentware in a project then runs "
      "outside of the sandbox without a question"),
+    ("cli:a-run-belongs-to-one-memory", "kb_integrity",
+     "`./agentware.sh` (`scripts/loop/record.sh`, `ops.runstart`) decides whose memory it is "
+     "before it makes anything, writes a record of its own (KIND=run) and opens each step "
+     "with the options of a start; a step in the other program has a record of its own",
+     LOCAL, 22, "tests.unit.ops.test_runstart",
+     "use the one record for both programs: a step in Codex then works all its time and "
+     "every save is refused"),
+    ("cli:a-run-ends-without-our-hook", "kb_integrity",
+     "A run whose Claude Code opened without the hook of memfor ends after that step and "
+     "says so (`ops.runstart` check), and so does one whose step was refused",
+     LOCAL, 22, "tests.unit.ops.test_runstart",
+     "do not look for the chat that the hook notes: the run goes on and nothing that it "
+     "finds is saved"),
     ("cli:a-text-on-windows-comes-from-a-file", "kb_integrity",
      "scripts/agentware.cmd and scripts/memfor.cmd start our programs from PowerShell and "
      "`cmd`; learn, decide, relate and prefer are refused there without `--args-file`",
@@ -418,6 +431,18 @@ START_PROBES = {
         "path": "scripts/agentware_lib/ops/codexrules.py",
         "find": "        + [\"host_executable(name=%s, paths=[%s])\"",
         "replace": "        + [\"# %s %s\""
+    },
+    "cli:a-run-belongs-to-one-memory": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/runstart.py",
+        "find": "    if harness == record[\"HARNESS\"] and record[\"KIND\"] != \"chat\":",
+        "replace": "    if True:"
+    },
+    "cli:a-run-ends-without-our-hook": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/runstart.py",
+        "find": "    if opened and not _has_a_chat(",
+        "replace": "    if False and not _has_a_chat("
     },
     "cli:a-text-on-windows-comes-from-a-file": {
         "kind": "replace",

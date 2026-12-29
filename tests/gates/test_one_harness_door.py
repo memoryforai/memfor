@@ -19,13 +19,14 @@ DOOR = LIB + "ops/startcmd.py open_child"
 
 #: What can open a harness, and why that is not the door.
 HARNESS = {
-    LIB + "ops/startcmd.py _open": "macOS and Linux; on Windows it calls the door",
+    LIB + "ops/startcmd.py open_harness": "macOS and Linux; on Windows it calls the door",
     LIB + "features/setupharness.py _version": "asks for the version, opens no chat",
     LIB + "ops/codexopts.py _read_with_codex": "asks Codex for its settings, opens no chat",
     LIB + "ops/codexrules.py _allows": "asks Codex about a rule, opens no chat",
     LIB + "features/setupharness.py _try_chat": "one question of `memfor setup`, with a "
                                                 "record; it is stopped after some seconds",
-    LIB + "features/reviewagent.py _review_spawn_once": "the review of a run (task 41)",
+    LIB + "features/reviewagent.py _review_spawn_once": "the review of a run; the line is "
+                                                      "from ops/runstart.py helper",
     LIB + "retrieval/bench/benchswe.py _run_swe_task": "a measurement in an empty copy",
 }
 #: What never is a harness: git, the scheduler, Python with a script of ours, a shell.
@@ -123,9 +124,9 @@ class OneDoorTest(unittest.TestCase):
         self.assertEqual([name for _, name in starts(ast.parse(text))], ["a", "b"])
 
     def test_a_start_goes_through_the_door(self):
-        """On Windows `_open` ends in it, before the line for the other two systems."""
+        """On Windows `open_harness` ends in it, before the line for the other two systems."""
         tree = ast.parse(read(DOOR.split()[0]))
-        body = next(n for n in tree.body if getattr(n, "name", "") == "_open").body
+        body = next(n for n in tree.body if getattr(n, "name", "") == "open_harness").body
         doors = [n for n, step in enumerate(body) if isinstance(step, ast.If)
                  and ast.unparse(step.test) == "WAITS" and isinstance(step.body[-1], ast.Return)
                  and ast.unparse(step.body[-1].value.func) == "open_child"]

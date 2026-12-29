@@ -59,6 +59,9 @@ _MARKS = dict([("CLAUDECODE", "claude")] + [(name, harness) for harness, name
 Refused = startrecord.Refused
 
 
+_TEAM_NAMES = ("MEMFOR_TEAM", "MEMFOR_REPO")
+
+
 def _env(name):
     return (os.environ.get(name) or "").strip(startrecord.SPACE)
 
@@ -192,18 +195,19 @@ def _in_old_start(q):
     today's lookup finds. None if there is none and a team was named."""
     place = oldplace.find()
     marks = [harness for mark, harness in _MARKS.items() if _env(mark)]
-    needs_team = q.command == START or any(q.typed) or any(
-        _env(n) for n in ("MEMFOR_TEAM", "MEMFOR_REPO"))
+    needs_team = q.command == START or any(q.typed) or any(map(_env, _TEAM_NAMES))
     if place is None:
         return None if needs_team else Choice("old start", "chat")
     if q.data is None and needs_team:
         return _without_settings(q)
     if marks or place.is_set:
         _refuse_moved(q, place)
-    q.harness = marks[0] if marks else None
+    q.harness = next(iter(marks), None)
     team = _refuse_another_than(q, place, marks)
+    if team and q.command in (START, RUN):
+        return _opened(q, _Found(team, "chat", None))
     if q.command == START:
-        return _opened(q, _Found(team, "chat", None)) if team else _as_today(q, place)
+        return _as_today(q, place)
     _refuse_wrong(q, place)
     return Choice("old start", "chat", place.by, memory=place.folder)
 
@@ -386,7 +390,7 @@ def _as_today(q, place):
 def _without_settings(q):
     """Nobody has typed `memfor setup` here: every command as today."""
     place = oldplace.find()
-    if any(q.typed) or _env("MEMFOR_TEAM") or _env("MEMFOR_REPO"):
+    if any(q.typed) or any(map(_env, _TEAM_NAMES)):
         q.refuse("nothing set up")
     if q.command == START:
         if place and oldplace.holds_notes(place.folder) \
@@ -452,11 +456,13 @@ def _harness(q):
 
 def _which_harness(q, set_up):
     """(name, the variable that said it)."""
-    by = None
-    word = q.typed.harness or q.harness
-    if not word and _env("MEMFOR_HARNESS"):
-        word, by = _env("MEMFOR_HARNESS"), "MEMFOR_HARNESS"
-    word = word or q.data.get("default", {}).get("harness")
+    word, by = q.typed.harness or q.harness, None
+    if not word:
+        names = ["MEMFOR_HARNESS"]
+        if q.command == RUN and q.record is None:
+            names.append("AGENTWARE_CLI")   # `AGENTWARE_CLI=codex ./agentware.sh …` goes on
+        by = next(filter(_env, names), None)
+        word = _env(by) if by else q.data.get("default", {}).get("harness")
     if not word and not set_up:
         q.refuse("no harness yet", harnesses=list(saystart.HARNESSES))
     if not word and len(set_up) > 1:

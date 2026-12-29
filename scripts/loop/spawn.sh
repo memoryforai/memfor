@@ -92,13 +92,14 @@ $_skill_line"
 #                   knowledge spawns are never judged/handled by a weak local main
 #                   executor (design: pre+post stay cloud; promote/merge route to
 #                   cloud too). No model override (the agent's own frontmatter).
+#                   A run with a record, or with --harness, stays with its harness.
 #   *             — unknown role: fall back to the global CLI/MODEL.
 resolve_role_axes() {
   case "$1" in
     pre)   _role_axes "${CLI_PRE_MODEL:-}" "${PRE_MODEL:-}" "$PRE_CLI" "${PRE_LOCAL:-}" || return 1 ;;
     main)  _role_axes "${ACTIVE_MAIN_MODEL:-${CLI_MAIN_MODEL:-}}" "${MAIN_MODEL:-}" "$MAIN_CLI" "${MAIN_LOCAL:-}" || return 1 ;;
     post)  _role_axes "${CLI_POST_MODEL:-}" "${POST_MODEL:-}" "$POST_CLI" "${POST_LOCAL:-}" || return 1 ;;
-    cloud) R_CLI="claude";    R_MODEL="";            R_LOCAL="" ;;
+    cloud) R_CLI="${RUN_HARNESS:-${RUN_CLOUD:-claude}}"; R_MODEL="";            R_LOCAL="" ;;
     *)     R_CLI="$CLI";      R_MODEL="$MODEL";       R_LOCAL="" ;;
   esac
 }
@@ -107,6 +108,8 @@ run_agent() {
   local role="$1" prompt="$2"
   local R_CLI R_MODEL R_LOCAL; resolve_role_axes "$role"
   local model_flag=(); [[ -n "$R_MODEL" ]] && model_flag=(--model "$R_MODEL")
+  # With a record the same words go through its door, which adds the options of a start.
+  local door=(); [[ -z "${RUN_RECORD:-}" ]] || run_door open
   if [[ "$R_CLI" == codex ]]; then
     # codex has no --agent/SessionStart hook: synthesize persona + context inline.
     local composed; composed="$(build_codex_prompt "$prompt")"
@@ -126,12 +129,12 @@ run_agent() {
     # working; sink writes are NOT gated by --no-stream (that only disables the
     # tail -F follower VIEW). stdin is /dev/null so codex never blocks on input.
     CI=true npm_config_yes=true HOMEBREW_NO_AUTO_UPDATE=1 \
-      codex exec --json "${autonomy[@]}" "${oss_flag[@]}" "${model_flag[@]}" "$composed" < /dev/null \
+      "${door[@]}" codex exec --json "${autonomy[@]}" "${oss_flag[@]}" "${model_flag[@]}" "$composed" < /dev/null \
       | "${AW_PYTHON:-python3}" scripts/hooks/codex-stream.py \
           --log-dir "$LOGS_DIR" --feature "$FEATURE_NAME" --prompt "$prompt"
   else
     CI=true npm_config_yes=true HOMEBREW_NO_AUTO_UPDATE=1 \
-      "$R_CLI" -p --agent "$AGENT" "$CLAUDE_SKIP_PERMS" "${model_flag[@]}" "$prompt" < /dev/null
+      "${door[@]}" "$R_CLI" -p --agent "$AGENT" "$CLAUDE_SKIP_PERMS" "${model_flag[@]}" "$prompt" < /dev/null
   fi
 }
 
@@ -146,13 +149,22 @@ show_spawn_argv() {
   local R_CLI R_MODEL R_LOCAL; resolve_role_axes "$role"
   local model_flag=(); [[ -n "$R_MODEL" ]] && model_flag=(--model "$R_MODEL")
   echo "----- SPAWN ARGV: $label ($R_CLI) -----"
+  local door=(); [[ -z "${RUN_RECORD:-}" ]] || run_door show
   if [[ "$R_CLI" == codex ]]; then
     local autonomy=(--dangerously-bypass-approvals-and-sandbox)
     [[ -n "${AGENTWARE_CODEX_SANDBOX:-}" ]] && autonomy=(--sandbox workspace-write -a never)
     local oss_flag=(); [[ -n "$R_LOCAL" ]] && oss_flag=(--oss --local-provider "$R_LOCAL")
     local composed; composed="$(build_codex_prompt "$prompt")"
+    if [[ -n "${door[*]}" ]]; then
+      "${door[@]}" codex exec --json "${autonomy[@]}" "${oss_flag[@]}" "${model_flag[@]}" "<PROMPT>" || exit $?
+      printf '%s\n</PROMPT>\n\n' "$composed"
+      return 0
+    fi
     printf 'codex exec --json %s %s %s <PROMPT>\n%s\n</PROMPT>\n | python3 scripts/hooks/codex-stream.py --log-dir %s --feature %s --prompt <PHASE_PROMPT>\n' \
       "${autonomy[*]}" "${oss_flag[*]}" "${model_flag[*]}" "$composed" "${LOGS_DIR:-<logs>}" "$FEATURE_NAME"
+  elif [[ -n "${door[*]}" ]]; then
+    "${door[@]}" "$R_CLI" -p --agent "$AGENT" "$CLAUDE_SKIP_PERMS" "${model_flag[@]}" "<PROMPT>" || exit $?
+    printf '%s\n</PROMPT>\n' "$prompt"
   else
     printf '%s -p --agent %s %s %s <PROMPT>\n%s\n</PROMPT>\n' \
       "$R_CLI" "$AGENT" "$CLAUDE_SKIP_PERMS" "${model_flag[*]}" "$prompt"

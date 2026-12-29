@@ -15,7 +15,8 @@
 #
 # Sets: FEATURE, KDIR, LOGS_DIR, DOCS_DIR, STATE_DIR, MAX_ITERATIONS, MAX_PROMOTE_RETRIES,
 #       AGENT, SKIP_PRE, SKIP_POST, DRY_RUN, VALIDATE, NO_STREAM,
-#       EXTRA_{PRE,MAIN,POST}_PROMPT; AW_PYTHON (from hooks/python.sh, for spawn.sh).
+#       EXTRA_{PRE,MAIN,POST}_PROMPT; AW_PYTHON (from hooks/python.sh, for spawn.sh);
+#       RUN_RECORD, RUN_CLOUD, RUN_HARNESS (record.sh).
 
 if [[ "$1" == "--help" ]] || [[ "$1" == "-h" ]]; then
   usage
@@ -47,6 +48,72 @@ if ! aw_find_python; then
   echo "Error: $(aw_python_advice)"
   exit 1
 fi
+
+# The options are read first: --team, --repo and --harness say whose memory it is.
+MAX_ITERATIONS=100
+# Bounded self-heal: how many times the main phase may re-engage the agent to
+# promote unpromoted '> LEARNED:' markers before failing loud (zero-knowledge-loss).
+MAX_PROMOTE_RETRIES=3
+AGENT="agentware-execution"
+SKIP_PRE=false
+SKIP_POST=false
+DRY_RUN=false
+VALIDATE=false
+NO_STREAM=false
+EXTRA_PRE_PROMPT=""
+EXTRA_MAIN_PROMPT=""
+EXTRA_POST_PROMPT=""
+CLI_PRE_MODEL=""
+CLI_MAIN_MODEL=""
+CLI_POST_MODEL=""
+FALLBACK_MODEL=""
+ESCALATE_AFTER=2
+OPT_TEAM=""
+OPT_REPO=""
+OPT_HARNESS=""
+
+_require_flag_val() {
+  local flag="$1" val="${2:-}"
+  if [[ -z "$val" || "$val" == -* ]]; then
+    echo "Error: $flag requires a value${val:+ (got '$val')}" >&2
+    exit 1
+  fi
+}
+
+while [[ $# -gt 0 ]]; do
+  case $1 in
+    --max-iterations) MAX_ITERATIONS="$2"; shift 2 ;;
+    --agent) AGENT="$2"; shift 2 ;;
+    --team)           _require_flag_val "$1" "${2:-}"; OPT_TEAM="$2"; shift 2 ;;
+    --repo)           _require_flag_val "$1" "${2:-}"; OPT_REPO="$2"; shift 2 ;;
+    --harness)        _require_flag_val "$1" "${2:-}"; OPT_HARNESS="$2"; shift 2 ;;
+    --skip-pre) SKIP_PRE=true; shift ;;
+    --skip-post) SKIP_POST=true; shift ;;
+    --pre-model)      _require_flag_val "$1" "${2:-}"; CLI_PRE_MODEL="$2"; shift 2 ;;
+    --main-model)     _require_flag_val "$1" "${2:-}"; CLI_MAIN_MODEL="$2"; shift 2 ;;
+    --post-model)     _require_flag_val "$1" "${2:-}"; CLI_POST_MODEL="$2"; shift 2 ;;
+    --fallback-model) _require_flag_val "$1" "${2:-}"; FALLBACK_MODEL="$2"; shift 2 ;;
+    --escalate-after) _require_flag_val "$1" "${2:-}"; ESCALATE_AFTER="$2"; shift 2 ;;
+    --dry-run) DRY_RUN=true; shift ;;
+    --validate) VALIDATE=true; shift ;;
+    --no-stream) NO_STREAM=true; shift ;;
+    --pre-prompt) EXTRA_PRE_PROMPT="$2"; shift 2 ;;
+    --main-prompt) EXTRA_MAIN_PROMPT="$2"; shift 2 ;;
+    --post-prompt) EXTRA_POST_PROMPT="$2"; shift 2 ;;
+    *) echo "Unknown option: $1"; exit 1 ;;
+  esac
+done
+
+if ! [[ "$ESCALATE_AFTER" =~ ^[1-9][0-9]*$ ]]; then
+  echo "Error: --escalate-after must be a positive integer (got '$ESCALATE_AFTER')" >&2
+  exit 1
+fi
+
+# The record of this run, before anything asks for a memory (record.sh). 125 if the run
+# may not begin: then nothing is made and nothing is started.
+# shellcheck source=record.sh
+source "$LOOP_LIB_DIR/record.sh"
+begin_run "$OPT_TEAM" "$OPT_REPO" "$OPT_HARNESS"
 
 # Resolve the EXTERNAL knowledge dir up front — feature work artifacts
 # (plan/worklog/state) live there, NOT in the orchestrator package, so the
@@ -80,60 +147,7 @@ else
   fi
   exit 1
 fi
-
-MAX_ITERATIONS=100
-# Bounded self-heal: how many times the main phase may re-engage the agent to
-# promote unpromoted '> LEARNED:' markers before failing loud (zero-knowledge-loss).
-MAX_PROMOTE_RETRIES=3
 STATE_DIR="$DOCS_DIR/.loop"
-AGENT="agentware-execution"
-SKIP_PRE=false
-SKIP_POST=false
-DRY_RUN=false
-VALIDATE=false
-NO_STREAM=false
-EXTRA_PRE_PROMPT=""
-EXTRA_MAIN_PROMPT=""
-EXTRA_POST_PROMPT=""
-CLI_PRE_MODEL=""
-CLI_MAIN_MODEL=""
-CLI_POST_MODEL=""
-FALLBACK_MODEL=""
-ESCALATE_AFTER=2
-
-_require_flag_val() {
-  local flag="$1" val="${2:-}"
-  if [[ -z "$val" || "$val" == -* ]]; then
-    echo "Error: $flag requires a value${val:+ (got '$val')}" >&2
-    exit 1
-  fi
-}
-
-while [[ $# -gt 0 ]]; do
-  case $1 in
-    --max-iterations) MAX_ITERATIONS="$2"; shift 2 ;;
-    --agent) AGENT="$2"; shift 2 ;;
-    --skip-pre) SKIP_PRE=true; shift ;;
-    --skip-post) SKIP_POST=true; shift ;;
-    --pre-model)      _require_flag_val "$1" "${2:-}"; CLI_PRE_MODEL="$2"; shift 2 ;;
-    --main-model)     _require_flag_val "$1" "${2:-}"; CLI_MAIN_MODEL="$2"; shift 2 ;;
-    --post-model)     _require_flag_val "$1" "${2:-}"; CLI_POST_MODEL="$2"; shift 2 ;;
-    --fallback-model) _require_flag_val "$1" "${2:-}"; FALLBACK_MODEL="$2"; shift 2 ;;
-    --escalate-after) _require_flag_val "$1" "${2:-}"; ESCALATE_AFTER="$2"; shift 2 ;;
-    --dry-run) DRY_RUN=true; shift ;;
-    --validate) VALIDATE=true; shift ;;
-    --no-stream) NO_STREAM=true; shift ;;
-    --pre-prompt) EXTRA_PRE_PROMPT="$2"; shift 2 ;;
-    --main-prompt) EXTRA_MAIN_PROMPT="$2"; shift 2 ;;
-    --post-prompt) EXTRA_POST_PROMPT="$2"; shift 2 ;;
-    *) echo "Unknown option: $1"; exit 1 ;;
-  esac
-done
-
-if ! [[ "$ESCALATE_AFTER" =~ ^[1-9][0-9]*$ ]]; then
-  echo "Error: --escalate-after must be a positive integer (got '$ESCALATE_AFTER')" >&2
-  exit 1
-fi
 
 # Env opt-out for the live terminal auto-stream (equivalent to --no-stream).
 [[ -n "${AGENTWARE_NO_STREAM:-}" ]] && NO_STREAM=true

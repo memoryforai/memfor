@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 645,
+    "rows": 647,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 131,
@@ -42,7 +42,7 @@
       "dream_maintenance": 7,
       "env_config": 82,
       "evaluation_quality": 4,
-      "kb_integrity": 82,
+      "kb_integrity": 84,
       "loop_orchestration": 7,
       "modularity": 21,
       "org_team": 7,
@@ -51,13 +51,13 @@
       "test_corpus": 256
     },
     "by_status": {
-      "required": 636,
+      "required": 638,
       "excluded": 5,
       "superseded": 4
     },
     "by_verification": {
       "generated": 482,
-      "curated": 158,
+      "curated": 160,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -3344,6 +3344,48 @@
           "kind": "write",
           "path": "scripts/_unclaimed_coverage_probe.py",
           "text": "import os\n\n\ndef probe():\n    return os.getcwd()\n"
+        }
+      }
+    },
+    {
+      "id": "cli:a-run-belongs-to-one-memory",
+      "dimension": "kb_integrity",
+      "capability": "`./agentware.sh` (`scripts/loop/record.sh`, `ops.runstart`) decides whose memory it is before it makes anything, writes a record of its own (KIND=run) and opens each step with the options of a start; a step in the other program has a record of its own",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_runstart",
+        "mutation": "use the one record for both programs: a step in Codex then works all its time and every save is refused",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/runstart.py",
+          "find": "    if harness == record[\"HARNESS\"] and record[\"KIND\"] != \"chat\":",
+          "replace": "    if True:"
+        }
+      }
+    },
+    {
+      "id": "cli:a-run-ends-without-our-hook",
+      "dimension": "kb_integrity",
+      "capability": "A run whose Claude Code opened without the hook of memfor ends after that step and says so (`ops.runstart` check), and so does one whose step was refused",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_runstart",
+        "mutation": "do not look for the chat that the hook notes: the run goes on and nothing that it finds is saved",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/runstart.py",
+          "find": "    if opened and not _has_a_chat(",
+          "replace": "    if False and not _has_a_chat("
         }
       }
     },

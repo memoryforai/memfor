@@ -70,7 +70,7 @@ class LineTestCase(WorldTestCase):
 
         said = io.StringIO()
         with contextlib.redirect_stderr(said), contextlib.redirect_stdout(said), \
-                mock.patch.object(startcmd, "_open", open_), \
+                mock.patch.object(startcmd, "open_harness", open_), \
                 mock.patch.object(harnessopts, "options", options or harnessopts.options), \
                 mock.patch.dict(os.environ, env or {}):
             code = startcmd.main(list(words), {"status": STATUS})
@@ -485,7 +485,7 @@ class ChildTest(LineTestCase):
         self.assertEqual(startcmd.WAITS, os.name == "nt")
         with mock.patch.object(startcmd, "WAITS", True), \
                 mock.patch.object(startcmd, "open_child", return_value=5) as child:
-            self.assertEqual(startcmd._open(["x"], {"A": "1"}), 5)
+            self.assertEqual(startcmd.open_harness(["x"], {"A": "1"}), 5)
         child.assert_called_once_with(["x"], REPO_ROOT, {"A": "1"})
 
 

@@ -51,6 +51,7 @@ PARTS.update((part, [("memfor", "--", "it's %PATH%")]) for part in (
 #: Refusals that say themselves what did not happen, not at their end.
 SAYS_IT_ITSELF = {"no hook": "Nothing was started. Open it with memfor, not with claude.",
                   "no hook, run": "No task was started.",
+                  "no hook, run ends": "The run ends after this step. No note of it was saved.",
                   "memory locked": "Nothing was started. A person can end it",
                   "skill taken": "was not taken over", "skill unclear": "was not taken over"}
 #: What was typed, with a name, a text of several lines and a word of the harness.
@@ -227,7 +228,7 @@ class RefusedTest(unittest.TestCase):
                     continue
                 self.assertEqual(text.split("\n")[-1].strip(), "Nothing was %s." % end, name)
         for name, text in every_sentence(command="ask").items():
-            self.assertIn("No task was started." if name == "no hook, run"
+            self.assertIn(SAYS_IT_ITSELF[name] if name.startswith("no hook, run")
                           else "was not taken over" if name.startswith("skill ")
                           else "The model was not asked.", text, name)
 

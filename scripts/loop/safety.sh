@@ -88,7 +88,7 @@ check_no_progress() {
     # (b) Opt-in cloud fallback — re-run this SAME iteration once on cloud Claude
     # when the main executor is non-claude, giving a transient local stall a chance
     # to recover before the strike is counted.
-    if [[ "${AGENTWARE_MAIN_FALLBACK:-}" == claude && "$MAIN_CLI" != claude ]]; then
+    if [[ "${AGENTWARE_MAIN_FALLBACK:-}" == claude && "$MAIN_CLI" != claude && "${RUN_HARNESS:-${RUN_CLOUD:-claude}}" == claude ]]; then
       log "⚠ Stalled main iteration $i (no progress) — AGENTWARE_MAIN_FALLBACK=claude: re-running on cloud Claude."
       run_agent cloud "$CURRENT_PROMPT" || true
       after="$(progress_signature)"

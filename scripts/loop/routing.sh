@@ -41,6 +41,14 @@ POST_CLI="$(scripts/agentware config --post-cli-only 2>/dev/null || echo "$CLI")
 POST_MODEL="$(scripts/agentware config --post-model-only 2>/dev/null || echo "$MODEL")"
 POST_LOCAL="$(scripts/agentware config --post-local-only 2>/dev/null || echo "")"
 
+# A typed --harness holds for every phase. A model or a local provider that was set for
+# the other program goes with it.
+if [[ -n "${RUN_HARNESS:-}" ]]; then
+  [[ "$PRE_CLI" == "$RUN_HARNESS" ]] || { PRE_CLI="$RUN_HARNESS"; PRE_MODEL=""; PRE_LOCAL=""; }
+  [[ "$MAIN_CLI" == "$RUN_HARNESS" ]] || { MAIN_CLI="$RUN_HARNESS"; MAIN_MODEL=""; MAIN_LOCAL=""; }
+  [[ "$POST_CLI" == "$RUN_HARNESS" ]] || { POST_CLI="$RUN_HARNESS"; POST_MODEL=""; POST_LOCAL=""; }
+fi
+
 # Optional per-run CLI flag overrides (--pre-model / --main-model / --post-model).
 [[ -n "${CLI_PRE_MODEL:-}" ]] && PRE_MODEL="$CLI_PRE_MODEL"
 [[ -n "${CLI_MAIN_MODEL:-}" ]] && MAIN_MODEL="$CLI_MAIN_MODEL"
