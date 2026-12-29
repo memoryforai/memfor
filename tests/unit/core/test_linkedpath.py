@@ -41,7 +41,7 @@ class IsLinkTest(unittest.TestCase):
 class WalkTest(unittest.TestCase):
 
     def test_it_goes_into_no_junction(self):
-        """Python goes into one up to 3.11; here an ordinary folder stands for it."""
+        """Python itself goes into one; here an ordinary folder stands for it."""
         with tempfile.TemporaryDirectory() as folder:
             for name in ("a/b", "his/deep"):
                 os.makedirs(os.path.join(folder, name))
@@ -53,6 +53,24 @@ class WalkTest(unittest.TestCase):
                 found = [(sorted(folders), files)
                          for _, folders, files in linkedpath.walk(folder)]
             self.assertEqual(found, [(["a"], ["one.md"]), (["b"], []), ([], ["two.md"])])
+
+    def test_it_says_what_it_leaves_out(self):
+        """Each link to a folder, before anything beside it is handed out; who hears it
+        can end the walk. A link to a file is among the files, as with os.walk."""
+        with tempfile.TemporaryDirectory() as folder, tempfile.TemporaryDirectory() as his:
+            os.makedirs(os.path.join(folder, "a"))
+            places = [link_folder(his, os.path.join(folder, *name))
+                      for name in (("a", "deep"), ("his",))]
+            said = []
+            for here, folders, _files in linkedpath.walk(folder, said.append):
+                said.append((os.path.basename(here), folders[:]))
+            self.assertEqual(said, [places[1], (os.path.basename(folder), ["a"]),
+                                    places[0], ("a", [])])
+
+            def refuse(_path):
+                raise PermissionError
+            with self.assertRaises(PermissionError):
+                next(linkedpath.walk(folder, refuse))
 
 
 if __name__ == "__main__":

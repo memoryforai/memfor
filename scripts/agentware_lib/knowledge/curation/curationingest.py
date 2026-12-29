@@ -128,7 +128,7 @@ def _ingest_docs_adapter(path, extra_tags=None):
     if not os.path.isdir(path):
         raise ValueError("docs source path is not a directory: %s" % path)
     candidates, rejected, found = [], [], []
-    for root, dirs, files in linkedpath.walk(path):
+    for root, dirs, files in linkedpath.walk(path, sessionplace.may_read):
         dirs.sort()
         for fn in sorted(files):
             if fn.endswith(".md"):

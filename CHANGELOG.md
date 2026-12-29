@@ -158,6 +158,8 @@ older versions pay no attention to them.
   of another memory, or private files, could be saved, sent and indexed as notes of
   your team. A junction is named as "a link" now, like a link on macOS and Linux, and
   nothing goes into it. A skill with a junction in it is refused, like one with a link.
+  In a chat that is locked to one team, a command that meets a link or a junction into
+  another team or memory is refused and says so. It never gives a shorter list instead.
 - **`work stamp` changes nothing outside your `work/` folder.** It used to write its
   header into the file or folder that a link in there leads to.
 - **A save that is killed on Windows leaves no git behind.** In one short moment the git

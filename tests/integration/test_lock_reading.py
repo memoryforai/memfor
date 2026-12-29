@@ -19,7 +19,9 @@ import sys
 import threading
 import unittest
 
-from tests._paths import REPO_ROOT
+from tests._paths import REPO_ROOT, link_folder
+
+import agentware_lib.features.migratecmd as migratecmd
 
 DASHBOARD = os.path.join(REPO_ROOT, "scripts", "agentware_dashboard")
 CLOSED = "a word that only ui knows"
@@ -70,9 +72,11 @@ class OnTheWayTest(ReadingTestCase):
         self.refused("ingest", "--source", "docs", "--path", docs)
 
     def test_a_link_among_the_files_of_a_folder(self):
-        docs = self.folder("shop", "docs")
-        self.link(os.path.join(docs, "theirs"))
-        self.refused("ingest", "--source", "docs", "--path", docs)
+        for name, link in self.links():
+            with self.subTest(name):
+                docs = self.folder("shop", name)
+                link(os.path.join(docs, "theirs"))
+                self.refused("ingest", "--source", "docs", "--path", docs)
 
     def test_a_row_of_the_index_that_leads_out(self):
         """The index lies in the own memory, where the session may write."""
@@ -83,8 +87,55 @@ class OnTheWayTest(ReadingTestCase):
         self.refused("recall", "only ui knows")
 
     def test_a_link_among_the_own_notes(self):
-        self.link(os.path.join(self.ops, "learnings", "theirs"))
-        self.refused("index", "rebuild")
+        for name, link in self.links():
+            with self.subTest(name):
+                place = os.path.join(self.ops, "learnings", name)
+                link(place)
+                self.refused("index", "rebuild")
+                os.rename(place, os.path.join(self.shop, "was-" + name))
+
+    def test_what_lies_behind_a_folder_that_leads_away(self):
+        """No word of it anywhere: in no answer, list or commit. A session is refused; in
+        a plain terminal, and by a save, the folder is left out."""
+        self.write(self.ops + "/.schema", "%d\n" % migratecmd.KB_SCHEMA_VERSION)
+        os.remove(self.note)        # nobody has saved it yet
+        self.git("init", "-q", "-b", "main")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "before")
+        self.write(self.note, "---\nid: learn-secret\ntitle: %s\ncategory: learnings\n"
+                   "tags: [a]\nsummary: %s\ncreated: 2026-01-01\nteam: ops\n---\n\n# %s\n"
+                   % ((CLOSED,) * 3))
+        docs = self.folder("shop", "docs")
+        for folder in (docs, os.path.join(self.ops, "learnings")):
+            link_folder(os.path.dirname(self.note), os.path.join(folder, "theirs"))
+        ingest = ["ingest", "--source", "docs", "--path", docs, "--commit"]
+        for words in (["index", "rebuild"], ["index", "sync", "--fix"], ingest):
+            self.refused(*words)
+        learn = ["learn", "--topic", "mine", "--summary", "s", "--tags", "a", "--content"]
+        code, said = self.ours(*learn, "my own words")
+        self.assertEqual(code, 0, said)
+        self.nowhere(said)
+        self.new_terminal()
+        for words in (["index", "rebuild"], ["index", "sync", "--fix"], ingest,
+                      ["kb-git", "commit"], ["recall", "only ui knows"]):
+            code, said = self.ours("--team", "ops", *words, env={})
+            self.assertEqual(code, 0, (words, said))
+            self.nowhere(said)
+        self.assertIn("my own words", self.git("log", "--all", "-p"), "it does commit")
+
+    def nowhere(self, said):
+        """The note of ui is in no answer, no file outside of its folder and no commit."""
+        self.assertNotIn(CLOSED, said)
+        for path, data in self.everything().items():
+            if not os.path.realpath(path).startswith(os.path.realpath(self.ui)):
+                self.assertNotIn(CLOSED.encode(), data or b"", path)
+        self.assertNotIn(CLOSED, self.git("log", "--all", "-p"))
+
+    def git(self, *words):
+        return subprocess.run(
+            ["git", "-C", os.path.join(self.tmp, "work"), "-c", "user.name=ana",
+             "-c", "user.email=ana@example.invalid"] + list(words), check=True,
+            stdout=subprocess.PIPE).stdout.decode("utf-8", "replace")
 
     def test_a_link_among_the_own_plans(self):
         self.link(os.path.join(self.ops, "work", "theirs"))
@@ -99,6 +150,11 @@ class OnTheWayTest(ReadingTestCase):
             self.assertEqual((done.returncode, done.stdout), (125, b""), done.stderr)
         code, said = self.ours("whereami")
         self.assertEqual(code, 0, said)
+
+    def links(self):
+        """What a pull or a person can bring on this system: (name, how it is made)."""
+        folder = [("a-folder", lambda place: link_folder(os.path.dirname(self.note), place))]
+        return folder if NT else folder + [("a-file", self.link)]
 
     def link(self, folder):
         """A note of ui is found in `folder`. Without rights Windows makes no link to a

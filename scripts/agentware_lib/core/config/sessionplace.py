@@ -182,8 +182,9 @@ def may_read(path):
 
 
 def may_open(path):
-    """For a note that the index names or a walk has found: a row with `..`, or a link,
-    may lead out of the memory. Asked for every note, so one that lies in the memory of
+    """For a note that the index names or a walk has found, and for a folder that a walk
+    leaves out because it is a link: a row with `..`, or a link, may lead out of the
+    memory, and then the answer is a refusal, never a shorter list. Asked for every note, so one that lies in the memory of
     this session costs almost nothing, and nothing at all without a session."""
     if not _said(startrecord.VARIABLE):
         return

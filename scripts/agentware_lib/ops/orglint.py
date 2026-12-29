@@ -164,7 +164,7 @@ def _lint_shared_root(org_root, err):
     shared_dir = os.path.join(org_root, orgkeys.ORG_SHARED_DIR)
     denylist = _fleet._org_read_denylist(org_root)
     if os.path.isdir(shared_dir):
-        for root, _dirs, files in linkedpath.walk(shared_dir):
+        for root, _dirs, files in linkedpath.walk(shared_dir, sessionplace.may_open):
             for fn in sorted(files):
                 if not fn.endswith(".md"):
                     continue

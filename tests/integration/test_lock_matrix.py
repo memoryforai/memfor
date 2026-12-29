@@ -35,6 +35,8 @@ import agentware_lib.cli as cli
 import agentware_lib.core.config as config
 import agentware_lib.core.placewords as placewords
 import agentware_lib.features.migratecmd as migratecmd
+import agentware_lib.ops.audit as audit
+import agentware_lib.retrieval.ledger as ledger
 import agentware_dashboard.httpserver as httpserver
 import agentware_dashboard.routes as routes
 
@@ -114,6 +116,14 @@ class MatrixTestCase(WorldTestCase):
                         and os.unlink(config.HOME_CONFIG))
         self.addCleanup(os.chdir, os.getcwd())
         os.chdir(self.shop)
+        # `dream` runs all our tests when nothing before that step has refused it. That is
+        # many minutes, without an end in sight: here it is red at once, by type().
+        self.whole_tests = mock.Mock(side_effect=AssertionError("it starts all our tests"))
+        for module, name in ((audit, "_audit_tests_check"),
+                             (ledger, "_record_test_passrate_detail")):
+            stand_in = mock.patch.object(module, name, self.whole_tests)
+            stand_in.start()
+            self.addCleanup(stand_in.stop)
 
     def fill(self, memory, word, team):
         """One of each kind of file that some command reads."""
@@ -153,9 +163,10 @@ class MatrixTestCase(WorldTestCase):
                 ("logs/prompts.log", "[2026-01-01 00:00:00] session s cwd x\n%s\n" % word)):
             self.write(os.path.join(memory, name), text)
 
-    def lead_out(self):
+    def lead_out(self, files=os.name != "nt"):
         """What a pull can bring into my memory: links into the others, a node of a graph
-        with such a link, and rows of the index that go over `..` to them."""
+        with such a link, and rows of the index that go over `..` to them. `files`: links
+        to files too, which Windows lets few people make."""
         graph = self.mine + "/work/graphs/g/graph.json"
         self.write(graph, self.read(graph).decode().replace('"feature": "own"',
                                                             '"feature": "linked0"'))
@@ -168,7 +179,7 @@ class MatrixTestCase(WorldTestCase):
                 link(os.path.join(target, *name.split("/")), os.path.join(
                     self.mine, *kind.split("/"),
                     ("skill-%d" if kind == "skills" else "linked%d") % number))
-            if os.name != "nt":
+            if files:
                 for name in ("learnings/own.md", "profiles/ana.md"):
                     folder, file = os.path.split(os.path.join(self.mine, *name.split("/")))
                     os.symlink(os.path.join(target, *name.split("/")),
@@ -199,6 +210,7 @@ class MatrixTestCase(WorldTestCase):
                 code = engine.main([str(w) for w in words])
             except SystemExit as left:
                 code = left.code
+        self.whole_tests.assert_not_called()
         return code, out.getvalue() + err.getvalue()
 
     # --- looking
@@ -350,6 +362,19 @@ class LeadingOutTest(MatrixTestCase):
                                                  "org lint", "index rebuild")}, {125})
             self.assertEqual({codes[c] for c in ("query", "config", "whereami")}, {0})
 
+    def test_links_to_folders_alone(self):
+        """All that Windows has. A walk leaves them out, and must not go on as if nothing
+        were there: `dream` would make a list without them and then run all our tests."""
+        index = self.read(self.mine + "/index.json").decode()
+        self.lead_out(files=False)
+        self.write(self.mine + "/index.json", index)    # no row leads out
+        self.write(self.mine + "/.schema", "%d\n" % migratecmd.KB_SCHEMA_VERSION)
+        inside = self.session(cases.ALIVE)
+        codes = {line: code for line, code, _ in self.each(
+            ["index rebuild", "index sync", "audit", "dream"], inside)}
+        self.assertEqual(codes, {"index rebuild": 125, "index sync": 125, "audit": 125,
+                                 "dream": 1})
+
     def test_teams_without_notes(self):
         """`org lint` looks at the one team of a session, and nothing stops it before it
         comes to what else it reads there."""
@@ -378,20 +403,19 @@ class LeadingOutTest(MatrixTestCase):
         fleet = os.path.join(self.mine, "fleet")
         inside = self.session(cases.ALIVE)
         self.assertNotEqual(self.type(["org", "lint"], inside)[0], 125)
-        for place, there in ((shared, "bad"), (fleet, "fleet")):
+        ways = [(shared, "bad"), (fleet, "fleet")]
+        for place, there in ways if os.name == "nt" else [(shared + ".md", "bad/x.md")] + ways:
             with self.subTest(place=os.path.basename(place)):
                 if place == fleet:
                     shutil.rmtree(fleet)
-                if os.name == "nt" or place == fleet:
-                    link(os.path.join(target, there), place)
-                else:       # a walk goes into a junction, and into no other link
-                    os.symlink(os.path.join(target, there, "x.md"), place + ".md")
+                make = os.symlink if place.endswith(".md") else link
+                make(os.path.join(target, *there.split("/")), place)
                 before = self.others()
                 code, said = self.type(["org", "lint"], inside)
                 self.assertEqual(code, 125, said)
                 self.sees_nothing(said, before)
                 if place != fleet:
-                    os.remove(place if os.name == "nt" else place + ".md")
+                    os.remove(place)
 
 
 class ServersTest(MatrixTestCase):
