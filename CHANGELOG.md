@@ -13,6 +13,11 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
 
 ## [Unreleased]
 
+### Changed
+
+- **README, SECURITY and the guide say "100% private memory"** in place of "no
+  account, no telemetry". Nothing is sent anywhere as of this change.
+
 ### Fixed
 
 - **CI can be green with more than one contributor.** The history gates audited

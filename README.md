@@ -30,7 +30,7 @@ There are two kinds of tools today, and a gap between them:
 
 **Memory For AI is the seat between them:** a real execution loop **and** memory that's deterministic, non-hallucinated, benchmark-gated, and managed entirely by code — so every loop deterministically reuses verified knowledge, and the system **self-heals, self-improves, and self-extends** as it runs.
 
-**And it's open-source and fully yours.** memfor is Apache-2.0; your knowledge base is plaintext markdown + JSON in a directory **you choose** — git-native, with a full audit trail of every prompt and transcript. Nothing personal is committed to this repo, nothing phones home, and there's no account or hosted service in the loop: the framework runs on **your own** agent runtime — **Claude Code or OpenAI Codex**, chosen at onboarding (overridable via `AGENTWARE_CLI`).
+**And it's open-source and fully yours.** memfor is Apache-2.0; your knowledge base is plaintext markdown + JSON in a directory **you choose** — git-native, with a full audit trail of every prompt and transcript. Your memory is **100% private**: it stays in that directory and in the git server you choose for it, and nothing personal is committed to this repo. The framework runs on **your own** agent runtime — **Claude Code or OpenAI Codex**, chosen at onboarding (overridable via `AGENTWARE_CLI`).
 
 ---
 
@@ -64,7 +64,7 @@ In addition, since this is a framework, it is compatible with EVERY single LLM m
 | Deterministic retrieval | ✅ | ❌ | ❌ | ⚠️ | ✅ | ⚠️ |
 | No LLM in the write path | ✅ | ❌ | ❌ | ❌ | ✅ default | ❌ |
 | Zero hard deps / runs with nothing installed | ✅ | ❌ | ❌ | ❌ | ✅ | ❌ |
-| **Local-first — your data in plain files, no account/SaaS** | ✅ | ⚠️ hosted offered | ⚠️ server/cloud | ⚠️ cloud | ✅ local | ⚠️ hosted offered |
+| **100% private memory — plain files on your own disk** | ✅ | ⚠️ hosted offered | ⚠️ server/cloud | ⚠️ cloud | ✅ local | ⚠️ hosted offered |
 | Comparable public Recall@5 | ✅ 91.4% | ❌ none | ❌ none | ⚠️ QA-acc | ✅ 95.2% | ⚠️ HotPotQA |
 | Benchmark-gated reliability ledger | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Governed learning → rule loop | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |

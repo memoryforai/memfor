@@ -10,8 +10,8 @@ that you own completely, and how everything is tracked deterministically.
 - **A persistent memory layer that is 100% yours.** Your knowledge, learnings,
   project context, agent-created skills, work plans, and a full log of every
   session all live as plain **Markdown + JSON files in a directory you choose**,
-  on your own disk. No service, no account, no fee, nothing phoned home. You can
-  read it, edit it, grep it, back it up, or put it in your own private git repo.
+  on your own disk. 100% private memory, and no fee. You can read it, edit it,
+  grep it, back it up, or put it in your own private git repo.
   If you delete the agentware package tomorrow, your knowledge base still stands
   on its own.
 - **An orchestrator that never changes as you work.** The cloned package is
