@@ -166,9 +166,12 @@ class OrgTeamModeE2E(unittest.TestCase):
         reg = json.loads(out)
         self.assertEqual(sorted(t["name"] for t in reg["teams"]),
                          sorted([TEAM_A, TEAM_B]))
-        self.assertIn({"user": TEAMMATE_A, "team": TEAM_A}, reg["members"])
-        self.assertIn({"user": TEAMMATE_B, "team": TEAM_A}, reg["members"])
-        self.assertIn({"user": TEAMMATE_B, "team": TEAM_B}, reg["members"])
+        for user, team in ((TEAMMATE_A, TEAM_A), (TEAMMATE_B, TEAM_A),
+                           (TEAMMATE_B, TEAM_B)):
+            with open(os.path.join(self.team_dir(team), ".team-id"),
+                      encoding="utf-8") as f:
+                self.assertIn({"user": user, "team": team,
+                               "team_id": f.read().strip()}, reg["members"])
 
         # The scaffold is real: the canonical subdirs + a seeded index exist.
         for team in (TEAM_A, TEAM_B):

@@ -62,7 +62,7 @@ class EnterTest(SetupTestCase):
         self.by_hand(root)
         said = self.refused("repo", "work", root, "--me", "anna")
         self.assertIn("a.miller, ana, bo", said)
-        self.assertIn("agentware team register TEAM --handle anna", said.replace(".cmd", "").replace("'", ""))
+        self.assertRegex(said, r"agentware(\.cmd)?\S* --repo .+ team register TEAM --handle anna")
         rows = self.read(root + "/teams/registry.json")
         self.done("repo", "work", root, "--me", "a.miller")
         self.assertEqual(self.data()["repositories"]["work"]["me"], "a.miller")

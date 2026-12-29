@@ -91,7 +91,12 @@ def _graph_md_path(kdir, name):
 
 def _graph_load_manifest(kdir, name):
     """Load a graph manifest. Returns (manifest, error). A missing file is an
-    error (the caller decides whether that is fatal). Read-only."""
+    error (the caller decides whether that is fatal). Read-only.
+
+    A name that `graph new` would not take leads to no graph: these words may run outside
+    of the sandbox of a harness, and `../../x` would be a file anywhere."""
+    if not FANOUT_FEATURE_RE.match(name or ""):
+        return None, "invalid graph name %r (must match %s)" % (name, FANOUT_FEATURE_RE.pattern)
     path = _graph_manifest_path(kdir, name)
     try:
         with open(path, "r", encoding="utf-8") as f:

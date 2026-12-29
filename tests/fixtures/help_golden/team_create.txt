@@ -1,9 +1,13 @@
-usage: agentware team create [-h] [--format {text,json}] --name NAME
+usage: agentware team create [-h] [--format {text,json}] [--name NAME]
                              [--handle HANDLE] [--no-set-default]
+                             [NAME]
+
+positional arguments:
+  NAME                  the name of the new team
 
 options:
   -h, --help            show this help message and exit
   --format {text,json}  output format (default: text)
-  --name NAME           team folder name
+  --name NAME           the same as NAME
   --handle HANDLE       caller handle (default: resolved)
   --no-set-default      do NOT persist AGENTWARE_TEAM/ORG_ROOT to config

@@ -2,13 +2,12 @@
 
 Owns: repository(), a new repository with one team in it, and team_folder(), the folder
 of a new team in a repository that is there; both finish what a killed call began.
-new_id() and initialized(), the two small files that a team needs beside its notes.
+initialized(), a small file that a team needs beside its notes.
 inside_git(), may a memory be made here; being_made() and entered(), the mark of a
 repository whose making has not come to its end.
 Does NOT own: the folders of a team and the member list (agentware_lib.ops.team); the
 steps up to today's form (agentware_lib.features.migratecmd); which folder a person gets, and the settings
-(agentware_lib.features.placesetup); ids of teams that are older than ids
-(agentware_lib.core.teamid).
+(agentware_lib.features.placesetup); the ids (agentware_lib.core.teamid).
 Layer deps: ops -> core (config, dates, jobrecord, kblayout, orgkeys, teamid, wholefile) and ops (gitenv,
 savebranch, team, templaterefresh); inside one function features.migratecmd.
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
@@ -21,7 +20,6 @@ with it, or in an empty folder, does memfor write into a folder that is there al
 import contextlib
 import json
 import os
-import secrets
 
 import agentware_lib.core.config as config
 import agentware_lib.core.config.sessionplace as sessionplace
@@ -51,11 +49,6 @@ class NotMade(Exception):
 
 
 # --- the folder of a team ------------------------------------------------------------
-def new_id():
-    """The id of a new team: as long as one that was calculated (D 7.2)."""
-    return secrets.token_hex(teamid.LENGTH // 2)
-
-
 def initialized(folder, me):
     """Say that this memory needs no onboarding any more -> True if it is said only now.
     Without it the first chat hears FIRST_RUN and is sent into the onboarding.
@@ -68,15 +61,16 @@ def initialized(folder, me):
     return True
 
 
-def team_folder(root, name, me):
+def team_folder(root, name, me, id_=None):
     """Make the folder of a new team in this repository, ready for its first chat, or
-    finish it -> its path. The member list is not touched.
+    finish it -> its path. The member list is not touched. `id_`: the id for a folder that
+    has none; without it a new one.
     """
     jobrecord.made(os.path.join(root, orgkeys.ORG_TEAMS_DIR, name))  # a session may fill it
     folder = team._scaffold_team_dir(root, name)
     _templates(folder)
     if teamid.read(folder) is None:
-        wholefile.write_whole(os.path.join(folder, teamid.FILE), new_id() + "\n")
+        wholefile.write_whole(os.path.join(folder, teamid.FILE), (id_ or teamid.new()) + "\n")
     initialized(folder, me)
     with _pointing_at(root, name), sessionplace.meaning(
             sessionplace.Place(folder, root, name, me)):

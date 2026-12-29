@@ -54,7 +54,8 @@ ONE_OF = {"KIND": ("chat", "run", "job"), "ROLE": ("work", "plan"),
 #: Only for a run: its plan, and one local folder for each target.
 _OF_A_RUN = re.compile(r"PLAN|FOLDER_\d+")
 
-#: From the calling shell, for git alone (`ops.gitenv` hands the same names on).
+#: From the calling shell, for git alone (`ops.gitenv` hands on these and five more). The
+#: two of Linux lead to the password store of the desktop, where a login may lie.
 GIT_PASS = ("SSH_AUTH_SOCK", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY",
             "http_proxy", "https_proxy", "all_proxy", "no_proxy")
 GIT_PASS_LINUX = ("DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR")

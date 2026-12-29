@@ -5,10 +5,10 @@ memory, with what is said and the exit code; before(), which puts a cut move rig
 before such a command reads a note; and NOT_BY_ITSELF, the commands that never do this,
 with the reason of each.
 Does NOT own: which commands write (agentware_lib.features.migratecmd); the list of
-the written files (agentware_lib.core.wholefile); the save, the send and the sentences
-(agentware_lib.ops.saver, agentware_lib.ops.savesend, agentware_lib.ops.saveanswer).
-Layer deps: features -> core (config, kblayout, notenames, orgkeys, say, startrecord,
-wholefile), ops (gitenv, saveanswer, savelists, saver, savesend, staging, typedword) and features
+the written files (agentware_lib.core.wholefile); the save and the send themselves
+(agentware_lib.ops.savewritten).
+Layer deps: features -> core (config, notenames, orgkeys, say, startrecord, wholefile),
+ops (gitenv, saveanswer, saver, savesend, savewritten, staging, typedword) and features
 (migratecmd).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
@@ -17,13 +17,11 @@ calls this module, so no command can forget it. The lock of the lists is not hel
 a send may take as long as the server does, and the next writer waits ten seconds.
 """
 
-import argparse
 import os
 import sys
 
 import agentware_lib.core.config as config
 import agentware_lib.core.config.sessionplace as sessionplace
-import agentware_lib.core.kblayout as kblayout
 import agentware_lib.core.notenames as notenames
 import agentware_lib.core.orgkeys as orgkeys
 import agentware_lib.core.say as say
@@ -32,9 +30,9 @@ import agentware_lib.core.wholefile as wholefile
 import agentware_lib.features.migratecmd as migratecmd
 import agentware_lib.ops.gitenv as gitenv
 import agentware_lib.ops.saveanswer as saveanswer
-import agentware_lib.ops.savelists as savelists
 import agentware_lib.ops.saver as saver
-import agentware_lib.ops.savesend as savesend
+import agentware_lib.ops.savesend as savesend  # noqa: F401 — its tests reach it here
+import agentware_lib.ops.savewritten as savewritten
 import agentware_lib.ops.staging as staging
 import agentware_lib.ops.typedword as typedword
 
@@ -50,8 +48,12 @@ NOT_BY_ITSELF = {
         "it runs at night over the whole memory and has a commit and a push of its own",
     ("agentware_lib.ops.checkupcmd", "cmd_checkup"):
         "it only looks, and what it writes is a report that the next save takes along",
+    ("agentware_lib.ops.team", "cmd_team"):
+        "it saves and sends itself, with the member list, and looks whether the team is "
+        "its own on the server",
 }
-ASIDE = 1  # the exit code: saved, but this text lies on the shelf
+ASIDE = savewritten.ASIDE
+_note_first = savewritten.note_first
 
 
 def _saves(func):
@@ -70,18 +72,6 @@ def before(func):
 
 
 # --- the files ---------------------------------------------------------------
-def _in_git(clone, folder):
-    """{the name git has for it: its text} of all that the command wrote for git."""
-    top = os.path.realpath(clone.top if clone.known else folder)
-    out = {}
-    for path, text in wholefile.written().items():
-        above, name = os.path.split(path)
-        full = os.path.join(os.path.realpath(above), name)
-        if full.startswith(top.rstrip(os.sep) + os.sep):
-            out[os.path.relpath(full, top).replace(os.sep, "/")] = text
-    return out
-
-
 def _inner(clone, path):
     """The path inside its team, `shared/` or a flat memory; None: beside them."""
     if clone.known:
@@ -107,60 +97,7 @@ def _by_team(clone, files):
     return teams, shared
 
 
-def _note_first(files):
-    """It is what the person has just written; the lists of the memory come after it."""
-    return sorted(files, key=lambda path: (
-        os.path.basename(path).startswith("."),
-        path.split("/")[-2:][0] not in kblayout.KNOWLEDGE_SUBDIRS, path))
-
-
 # --- the save ----------------------------------------------------------------
-def _title(clone):
-    def title(files):
-        return staging._kb_commit_subject(
-            argparse.Namespace(), [clone.inner(f) or f for f in files]
-            if clone.known else files) or "chore(kb): save"
-    return title
-
-
-class _Save:
-    """One save and one send. What is known of them stays here if either fails."""
-
-    def __init__(self, folder, team, wrote):
-        self.folder, self.team, self.wrote = folder, team, wrote
-        self.answer, self.sent = None, None
-
-    def go(self):
-        clone = gitenv.Clone(self.folder)
-        self.answer = saver.save(self.folder, self.team, wrote=self.wrote,
-                                 title=_title(clone))
-        self.answer.notes += savelists.renew(
-            clone, savelists.touched(clone, self.answer.came))
-        # A save that has made no commit says why. Then there is nothing to send.
-        if config.resolve_kb_push() != "0" and not (
-                self.answer.failed and self.answer.commit is None):
-            self.sent = savesend.send(self.folder, self.team, self.answer,
-                                      saveanswer.me())
-
-    def files(self):
-        return _note_first(self.answer and self.answer.wrote or self.wrote)
-
-    def run(self, code):
-        """-> (the lines for the person, the exit code)."""
-        try:
-            self.go()
-            lines = saveanswer.lines(self.folder, self.team, self.answer, self.sent,
-                                     self.files())
-            laid = saveanswer.aside(self.answer, self.sent, self.files())
-            return lines, ASIDE if laid and not code else code
-        except Exception as exc:  # the note is written, and the command has done its work
-            saver.reason_of(exc)
-            return saveanswer.faults(
-                saveanswer.log_of(self.folder, self.team), saveanswer.true_of(
-                    self.folder, self.answer, self.sent, self.files()),
-                self.files()), code
-
-
 def _closed(folder, teams):
     """The teams that this session may not write into. No command writes there; if one
     did, its files stay as they are, and no save of this session takes them along."""
@@ -177,13 +114,13 @@ def _all(kdir, code):
     """Save what the command has written, team by team, the caller's last."""
     folder, mine, _area = staging._memory_of(kdir)
     clone = gitenv.Clone(folder)
-    teams, shared = _by_team(clone, _in_git(clone, folder))
+    teams, shared = _by_team(clone, savewritten.files_for_git(clone, folder))
     lines = [say.saved("shared", file=_note_first(shared), shared=os.path.join(
         folder, orgkeys.ORG_SHARED_DIR))] if shared else []
     for team in _closed(folder, teams):
         teams.pop(team)
     for team in sorted(teams, key=lambda name: (name == mine, name or "")):
-        more, code = _Save(folder, team, teams[team]).run(code)
+        more, code = savewritten.Save(folder, team, teams[team]).run(code)
         lines += more
     return lines, code
 

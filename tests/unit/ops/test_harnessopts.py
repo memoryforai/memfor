@@ -5,6 +5,7 @@ What the real programs make of them: tests/integration/test_start_harness.py.
 
 from tests.unit.ops._start_support import StartTestCase
 
+import argparse
 import json
 import os
 import shlex
@@ -12,8 +13,10 @@ import stat
 import unittest
 from unittest import mock
 
+import agentware_lib.cli as cli
 import agentware_lib.core.saystart as saystart
 import agentware_lib.core.startrecord as startrecord
+import agentware_lib.features.aftercommand as aftercommand
 import agentware_lib.ops.closedplaces as closedplaces
 import agentware_lib.ops.harnessopts as harnessopts
 
@@ -172,7 +175,48 @@ class PathTest(unittest.TestCase):
             self.assertEqual(harnessopts.claude_path(path), want)
 
 
+#: These save too, and an agent does not get them without the sandbox and the question.
+STAY_INSIDE = {
+    "skill add": "it reads a folder that is typed, and an agent would follow the skill",
+    "skill remove": "it deletes, in the folder of the harness too",
+    "ingest": "it reads the files that are typed",
+    "review-report": "it reads the folders that are typed",
+    "prefer approve": "a person does that", "prefer reject": "a person does that",
+    "prefer scan-queue": "a hook runs it, with a file that is typed",
+    "prefer seed-cursor": "a hook runs it, with a file that is typed",
+    "prefer mine": "it reads the chats of all teams",
+    "prefer": "alone it does nothing",
+    "graph run": "it starts programs", "graph resume": "it starts programs",
+    "graph checkpoint": "it is the yes of a person",
+    "graph cancel": "it ends programs",
+    "index rebuild": "it can start a program, and each save makes the lists anew",
+    "index migrate-frontmatter": "once in the life of a memory",
+    "plan state-backfill": "once in the life of a memory",
+    "features": "its file stays on this computer",
+    "bench scorecard": "it measures the engine",
+}
+
+
 class SavingWordsTest(unittest.TestCase):
+
+    def test_each_command_that_saves_is_in_one_of_the_two_lists(self):
+        """A new one that is forgotten would save inside of the sandbox, where git does not
+        come to its folder nor to the server."""
+        saves = set()
+
+        def look(parser, words):
+            func = parser._defaults.get("func")
+            if func and aftercommand._saves(func):
+                saves.add(" ".join(words))
+            for action in parser._actions:
+                if isinstance(action, argparse._SubParsersAction):
+                    for word, below in action.choices.items():
+                        look(below, words + [word])
+        with mock.patch.dict(os.environ, AGENTWARE_KB_AUTOCOMMIT="1"):
+            look(cli.build_parser(), [])
+        outside = {w.partition(" ")[2] for w in harnessopts.SAVING_WORDS}
+        self.assertEqual(saves - outside, set(STAY_INSIDE))
+        self.assertFalse(outside & set(STAY_INSIDE))
 
     def test_only_words_that_save_or_look_up(self):
         """Never a program by its path, and none of these: they reach other people or

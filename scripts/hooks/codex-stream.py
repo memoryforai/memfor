@@ -72,11 +72,22 @@ def _where_to_log(arg_log_dir):
     return log_dir, _append if log_dir else (lambda path, data: None)
 
 
+def _no_memory():
+    """The settings lead to a folder or a team that is not there: nothing is written."""
+    try:
+        sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        import agentware_lib.core.placecheck as placecheck
+        return placecheck.look() is not None
+    except Exception:
+        return False
+
+
 def _resolve_log_dir(arg_log_dir):
     if arg_log_dir:
         return arg_log_dir
     # Mirror the hooks' resolution: aw-knowledge-dir, else a repo-local fallback
-    # (pre-onboarding). "" if this session may use no memory: then nothing is kept.
+    # (pre-onboarding). "" if this session may use no memory, or the
+    # settings lead to none: then nothing is kept.
     logs = ""
     try:
         import subprocess
@@ -96,7 +107,7 @@ def _resolve_log_dir(arg_log_dir):
     except Exception:
         pass
     if logs:
-        return os.path.normpath(logs)
+        return "" if _no_memory() else os.path.normpath(logs)
     here = os.path.dirname(os.path.abspath(__file__))
     repo = os.path.dirname(os.path.dirname(here))
     return os.path.join(repo, ".agentware-logs")

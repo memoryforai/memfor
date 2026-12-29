@@ -68,8 +68,8 @@ NO_PLACE = {
     "skill search": "<query>",
     "skill sync": "--approve --reject --uninstall",
     "skill validate": "--name",
-    "team create": "--name",
-    "team register": "--name",
+    "team create": "--name <team_name>",
+    "team register": "--name <team_name>",
     "trust pin": "--comment --principal --valid-after --valid-before",
     "trust rotate": "--comment --principal --valid-after --valid-before",
 }

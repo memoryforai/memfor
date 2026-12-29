@@ -435,6 +435,8 @@ class OutcomeUnionPreHookTest(unittest.TestCase):
         for sub in ("_home", "_config"):
             os.makedirs(os.path.join(self.org, sub))
         os.makedirs(self.kdir)
+        with open(os.path.join(self.kdir, "MAIN.md"), "w", encoding="utf-8") as fh:
+            fh.write("# core\n")  # an empty folder is no team
         self.emitted = sorted(emitted_outcomes())
         self._emit_a_run_per_outcome()
 

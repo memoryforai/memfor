@@ -8,8 +8,8 @@ called(), our program as the line has named it.
 Does NOT own: the commands and their own options (each module declares its own); which
 team is meant (agentware_lib.core.config.whichteam); whether a place may be used
 (agentware_lib.core.mayuse); the sentences (agentware_lib.core.saystart).
-Layer deps: core -> core only (config.mysettings, config.sessionplace,
-config.whichteam, jobrecord, saystart, startrecord).
+Layer deps: core -> core only (config, config.mysettings, config.sessionplace,
+config.whichteam, jobrecord, orgkeys, saystart, startrecord).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 Why a file with words: on Windows PowerShell hands a line to a `.cmd` file as one raw
@@ -26,10 +26,12 @@ import stat
 import sys
 import tempfile
 
+import agentware_lib.core.config as config
 import agentware_lib.core.config.mysettings as mysettings
 import agentware_lib.core.config.sessionplace as sessionplace
 import agentware_lib.core.config.whichteam as whichteam
 import agentware_lib.core.jobrecord as jobrecord
+import agentware_lib.core.orgkeys as orgkeys
 import agentware_lib.core.saystart as saystart
 import agentware_lib.core.startrecord as startrecord
 
@@ -214,7 +216,7 @@ class Line:
         inside = bool(os.environ.get(startrecord.VARIABLE))
         note = takes_a_note(args, writers)
         self._tell(args, writers)
-        if args.command == "team" and typed.repo and not typed.team and not inside:
+        if args.command == "team" and not inside and _wants_a_repository(args, typed):
             self._take_repository(typed.repo)
         elif any(typed) or (note and _knows_teams()):
             choice = whichteam.decide(whichteam.SAVE if note else whichteam.READ, typed,
@@ -261,15 +263,24 @@ class Line:
         os.environ.update((name, value) for name, value in names.items() if value)
 
     def _take_repository(self, name):
-        """`agentware --repo work team create ops`: a team that is not there yet."""
+        """`agentware --repo work team create ops`: a team that is not there yet. A
+        memory that nobody has entered here yet has no name, so its folder counts too."""
         try:
             data = mysettings.load() or {}
-            folder = mysettings.Repository(
-                data, mysettings.the_repository(data, name)).folder
+            if name and name not in data.get("repositories", {}) and os.path.isfile(
+                    os.path.join(name, *orgkeys.ORG_REGISTRY_REL.split("/"))):
+                folder, me = mysettings.real_folder(name), None
+            else:
+                there = mysettings.Repository(data, mysettings.the_repository(data, name))
+                there.registry()
+                folder, me = there.folder, there.me
         except mysettings.Unusable as exc:
-            raise _refused(mysettings.situation(exc, None),
-                           **dict(exc.parts, line=self._as_typed(self.typed))) from None
-        self._set(AGENTWARE_ORG_ROOT=folder)
+            known = exc.parts.get("repositories", ())
+            raise _refused(mysettings.situation(exc, None), **dict(
+                exc.parts, line=self._as_typed(self.typed), n=len(known),
+                each=[{"--repo": one} for one in known])) from None
+        self._set(AGENTWARE_ORG_ROOT=folder, AGENTWARE_USER_HANDLE=me)
+        os.environ.pop(config.CONFIG_KEY, None)
 
     def _only_this_team(self, args):
         """`recall --team`, `fleet … --team`: inside a session only its own team, by whatever name. The
@@ -313,6 +324,16 @@ def _knows_teams():
     return os.path.lexists(mysettings.path()) or any(
         os.environ.get(name, "").strip(startrecord.SPACE)
         for name in ("MEMFOR_TEAM", "MEMFOR_REPO"))
+
+
+def _wants_a_repository(args, typed):
+    """`--repo work team create ops`; or without `--repo`, and `memfor setup` has entered
+    repositories, and no variable names another place."""
+    if typed.team or typed.repo or args.team_cmd == "list":
+        return bool(typed.repo and not typed.team)
+    return not any(os.environ.get(name, "").strip(startrecord.SPACE) for name in (
+        config.CONFIG_KEY, orgkeys.ORG_ROOT_KEY, "MEMFOR_REPO", "MEMFOR_TEAM")) and bool(
+            (mysettings.load() or {}).get("repositories"))
 
 
 def _without_team(words):

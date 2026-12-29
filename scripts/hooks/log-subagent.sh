@@ -16,9 +16,9 @@ RENDER="$AW_HOOK_DIR/render-transcript.py"
 
 aw_look_up
 LOG_DIR="$(aw_log_dir)"
-if [[ -z "$LOG_DIR" ]]; then exit 0; fi   # refused: nothing is logged
 
 input="$(cat)"
+if [[ -z "$LOG_DIR" ]]; then exit 0; fi   # no memory for this session: nothing is logged
 tpath="$(aw_json_field "$input" .transcript_path)"
 ts="$(aw_ts)"
 [[ -z "$tpath" || ! -f "$tpath" ]] && exit 0

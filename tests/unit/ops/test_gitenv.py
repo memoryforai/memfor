@@ -17,6 +17,7 @@ import time
 import unittest
 from unittest import mock
 
+import agentware_lib.core.startrecord as startrecord  # noqa: E402
 import agentware_lib.ops.gitenv as gitenv  # noqa: E402
 
 WINDOWS = os.name == "nt"
@@ -68,7 +69,7 @@ class EnvironmentTest(GitTestCase):
         self.assertEqual(env["HOME"], self.home)
         self.assertEqual([n for n in desktop if n in env], list(desktop) if LINUX else [])
         self.assertEqual([n for n in project if n in env], ["LC_ALL"])
-        listed = set(gitenv.PASSED + gitenv.PASSED_LINUX + gitenv.PASSED_WINDOWS)
+        listed = set(gitenv.PASSED + startrecord.GIT_PASS_LINUX + gitenv.PASSED_WINDOWS)
         self.assertLessEqual(set(env), listed | set(gitenv.FIXED))
 
     def test_git_itself_sees_nothing_of_a_project(self):

@@ -132,7 +132,7 @@ class SavedTest(unittest.TestCase):
         several = {"news, other team", "news, no team", "shared"}
         for name, said in every_sentence(path="notes", shared="s").items():
             if name not in several:
-                said = re.sub(r"agentware'? team register|\.team-id", "", said)
+                said = re.sub(r"agentware'?( --repo '[^']+')? team register|\.team-id", "", said)
                 self.assertNotRegex(said, r"\bteams?\b", name)
 
 

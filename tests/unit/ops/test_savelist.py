@@ -33,6 +33,15 @@ class ListedTest(SaverTestCase):
                          ([OPS + ".team-id", OPS + "list.md", OPS + "new/deep.md"], []))
         self.assertEqual(savelist.missing(self.clone, go), [OPS + ".team-id"])
 
+    def test_a_file_beside_the_teams_goes_along_only_if_it_is_named(self):
+        for name in ("teams/registry.json", "teams/other.json"):
+            self.put(name, "{}\n")
+        known = gitenv.names(self.repo, "ls-files", "-z", "--", *self.clone.mem)
+        self.assertEqual(self.listed(), ([], []))
+        self.assertEqual(
+            savelist.listed(self.clone, OPS, known, ("teams/registry.json",)),
+            (["teams/registry.json"], []))
+
     def test_side_files_and_local_files_are_not_even_named(self):
         for name in (".tmp-0a1b2c3d", "index.json", ".index.lock", "work/p/.loop/state"):
             self.note("ops", name)

@@ -15,6 +15,7 @@ import contextlib
 import io
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -391,12 +392,40 @@ class SettleTest(WorldTestCase):
                 for want in wants:
                     self.assertIn(want, said.getvalue())
 
+    def test_only_a_command_that_needs_the_memory_is_refused(self):
+        """Every command is asked where the old settings lead. That question has no answer
+        here, and a command that wants no memory must not end with it."""
+        self.build("memories", "work", default={})
+        for line, want in (("whereami", 0), ("recall q", 125)):
+            with contextlib.redirect_stderr(io.StringIO()) as said, \
+                    contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(cli.main(line.split()), want, said.getvalue())
+
     def test_a_new_team_goes_into_the_typed_repository(self):
+        self.build("client")
         self.build("memories", "work")
+        work_folder = os.path.join(self.tmp, "work")
+        work = {"AGENTWARE_ORG_ROOT": work_folder, "AGENTWARE_USER_HANDLE": "a.miller"}
         self.assertEqual(self.settle("--repo work team create --name new"),
-                         {"AGENTWARE_ORG_ROOT": os.path.join(self.tmp, "work")})
+                         work)
         self.assertIn('no repository "wrk"', self.said("--repo wrk team create --name new"))
-        self.assertEqual(self.settle("team create --name new"), {})
+        said = self.said("team create new")
+        self.assertIn("you have 2 repositories. Say which one:", said)
+        self.assertIn(X_AGENTWARE + " --repo work team create new", said)
+        self.assertEqual(self.settle("team list"), {}, "it only reads, from the default one")
+        # What a script says itself is not asked again.
+        for name in ("AGENTWARE_ORG_ROOT", "AGENTWARE_KNOWLEDGE_DIR"):
+            self.assertEqual(self.settle("team create new", {name: work_folder}), {})
+        self.assertEqual(self.settle("--repo work team create new", {
+            "AGENTWARE_KNOWLEDGE_DIR": "/elsewhere"}), dict(work, AGENTWARE_KNOWLEDGE_DIR=None))
+        # A folder that nobody has entered yet, as `memfor setup repo` prints it.
+        client = os.path.join(self.tmp, "client")
+        self.assertEqual(self.settle("--repo %s team register new" % client),
+                         {"AGENTWARE_ORG_ROOT": client})
+        self.build("work")
+        self.assertEqual(self.settle("team create new"), work, "the only one")
+        shutil.rmtree(work_folder)
+        self.assertIn('is not at', self.said("team create new"))
 
 
 if __name__ == "__main__":

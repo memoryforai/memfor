@@ -27,9 +27,11 @@ import os
 import sys
 
 from . import verbs
-from .core import cmdline, filelock, placewords, projectcontext, say, startrecord, wholefile
+from .core import (cmdline, config, filelock, placecheck, placewords, projectcontext, say, sayteam,
+                   startrecord, wholefile)
 from .core.config import sessionplace
 from .features import aftercommand, migratecmd
+from .ops import kbsync, typedword
 
 
 def assemble_parser():
@@ -81,6 +83,24 @@ def build_parser():
     return assemble_parser()
 
 
+def _leads_nowhere(args, command):
+    """The old settings name a folder or a team that is not there, and this command needs
+    one -> the refusal in a sentence, or None. What a session may use, and what `memfor
+    setup` has entered, is looked at where the command asks for its memory.
+    """
+    if command.makes:  # it makes one, names another one, or brings the team
+        return None
+    try:
+        if args.func is kbsync.cmd_kb_git_push and not args.path:
+            typedword.folder_again(config.resolve_knowledge_dir())  # git may have it
+        wrong = placecheck.look()
+    except startrecord.Refused:
+        sessionplace.answered()
+        return None
+    return wrong and sayteam.wrong_place(wrong,
+                                         args.func in migratecmd._kb_writer_funcs())
+
+
 def main(argv=None):
     """Parse ``argv`` and dispatch to the selected verb's handler.
 
@@ -96,6 +116,9 @@ def main(argv=None):
     every lib-routed verb takes — rather than in each handler, exactly as the
     monolith's own dispatch does it, so a writer cannot be ported past the guard
     by forgetting to call it.
+
+    Before all of that: a setting that leads to no memory ends every command that needs
+    one, with exit code 125 and before a file is made. A wrong name makes nothing.
 
     A writer that gets no lock on the memory ends here too, whichever verb it is:
     one sentence, exit code 125, and nothing was written. The same for a team, a file
@@ -113,6 +136,10 @@ def main(argv=None):
             line.settle(args, migratecmd._kb_writer_funcs())
             placewords.ask(parser, args)
             wholefile.begin()
+            refusal = _leads_nowhere(args, line.command)
+            if refusal:
+                sys.stderr.write(refusal + "\n")
+                return 125
             rc = migratecmd._kb_predispatch_gate(args)
             if rc is not None:
                 return rc

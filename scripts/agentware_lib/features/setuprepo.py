@@ -296,7 +296,7 @@ def _id(clone, folder, team):
     if id_ is not None:
         return id_
     if not clone.known or clone.head() is None:
-        return memorymake.new_id()  # nobody else has this memory yet
+        return teamid.new()  # nobody else has this memory yet
     first = gitenv.line(clone.top, "rev-list", "--max-parents=0", "HEAD").split("\n")
     shallow = gitenv.line(clone.top, "rev-parse", "--is-shallow-repository") == "true"
     try:

@@ -231,7 +231,8 @@ class TeamFolderTest(MakeTestCase):
             [sys.executable, os.path.join(REPO_ROOT, "scripts", "agentware"), "team",
              "create", "--name", "ops", "--handle", "ana", "--no-set-default"],
             env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        self.assertEqual((done.returncode, done.stderr), (0, b""))
+        self.assertEqual((done.returncode, done.stderr.split(b".")[0]),
+                         (0, b"memfor: saved: teams/ops/MAIN"))
         memorymake.repository(self.place, "ops", "ana")
         made = self.files(os.path.join(self.repo, "teams", "ops"))
         self.assertEqual(made, self.files(os.path.join(self.place, "teams", "ops")))

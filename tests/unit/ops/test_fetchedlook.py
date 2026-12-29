@@ -115,6 +115,33 @@ class TeamsTest(LookTestCase):
         self.commit_all({"teams/new/.team-id": "id-a\n"})
         self.assertEqual(self.look().moved, {"new": None})
 
+    def copies(self, mine, theirs, base):
+        """moved() for teams that are written as {name: id}."""
+        return fetchedlook.moved(*([fetchedlook.Team(n, i, None) for n, i in side.items()]
+                                   for side in (mine, theirs, base)))
+
+    def test_a_copy_of_a_folder_has_the_same_id(self):
+        both, one = {"copy": "x", "ops": "x"}, {"ops": "x"}
+        for text_, mine, theirs, base, want in (
+                ("a copy that was never sent is new", both, one, one, {}),
+                ("both are on both sides", both, both, both, {}),
+                ("I gave it an id of its own", {"copy": "n", "ops": "x"}, both, both, {}),
+                ("a colleague did", both, {"copy": "n", "ops": "x"}, both, {}),
+                ("both of us did, and his stands", {"copy": "m", "ops": "x"},
+                 {"copy": "n", "ops": "x"}, both, {"copy": None}),
+                ("he gave it to the first one", both, {"copy": "x", "ops": "n"}, both, {}),
+                ("he took the copy away", both, one, both, {"copy": None}),
+                ("he renamed the team, and my copy is new", both, {"core": "x"}, one,
+                 {"ops": "core"}),
+                ("no copy: the name went to another team", one, {"ops": "n"}, one,
+                 {"ops": None}),
+                ("no copy: I made another team of this name", {"ops": "n"}, one, one,
+                 {"ops": None}),
+                ("no copy: two have swapped their names", {"a": "x", "b": "y"},
+                 {"a": "y", "b": "x"}, {"a": "x", "b": "y"}, {"a": "b", "b": "a"})):
+            with self.subTest(text_):
+                self.assertEqual(self.copies(mine, theirs, base), want)
+
     def test_without_a_common_state(self):
         self.on_their_side()
         self.commit_all({"teams/new/.team-id": "id-new\n"})

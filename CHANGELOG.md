@@ -73,6 +73,11 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
   and says in its journal what was laid aside or not sent. It no longer advises
   to give up an open rebase, which threw away what was written meanwhile, and it no
   longer writes a memory folder into your settings.
+- **A wrong team name makes nothing.** One misspelled `AGENTWARE_TEAM` used to become a
+  folder with a log, then a memory with a note, and at last a team on the server. If the
+  settings lead to a folder or a team that is not there, no hook writes, and every
+  command except `init`, `config`, `team` and `kb-git pull` ends with exit code 125 and
+  the line that puts it right.
 - **One place writes git in a memory.** A test reads the whole engine and fails if a
   script or a module commits, merges or pushes by itself.
 
@@ -83,6 +88,12 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
   and sends its file when it is done, and says in one line what became of it. Exit
   code 1 means: saved, but your text was laid aside. `AGENTWARE_KB_AUTOCOMMIT=0` and
   `AGENTWARE_KB_PUSH=0` switch the two halves off, as before.
+- **`team create NAME` and `team register NAME`** save and send the team and the member
+  list by themselves, also as the first commit of a new repository (`--name` still
+  works). Each team has an id in `.team-id`, so a new name or two teams of one name never
+  mix their notes; `team register NAME --new-id` gives a copied folder its own. The name
+  of a new team is a plain word of at most 40 characters. The default team of a computer
+  is written only if it has none.
 - **`kb-git push --as-one`** sends all that waits as one commit with the last texts, for
   a word that was saved and must not go out.
 - **`kb-git branch [NAME]`** says on which branch the memory is kept and where it goes.

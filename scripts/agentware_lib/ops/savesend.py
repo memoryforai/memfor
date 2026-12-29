@@ -192,7 +192,7 @@ class _Send:
             if standing == fetchedlook.GONE:
                 raise NotYet("no longer a member", team=self.team)
             if standing == fetchedlook.NO_ROW and self.turns == 1:
-                self._say("no member row")
+                self._say("no member row", memory=savebranch.where(self.clone))
 
     def _locked(self, base, ours, up):
         """Files of a team that somebody has locked stay in the folder

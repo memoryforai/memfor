@@ -54,7 +54,8 @@ _LINES = {
     "enter_clone": ("memfor", "setup", "repo", "NAME", "FOLDER", "--me", "{me}"),
     "enter": ("memfor", "setup", "repo", "NAME", "{path}"),
     "enter_known": ("memfor", "setup", "repo", "{repository}", "{path}"),
-    "register": ("agentware", "team", "register", "{one}", "--handle", "{me}"),
+    "register": ("agentware", "--repo", "{path}", "team", "register", "{one}", "--handle",
+                 "{me}"),
     "say_me": ("memfor", "setup", "repo", "{repository}", "{path}", "--me", "HANDLE"),
     "complete": ("git", "-C", "{path}", "fetch", "--unshallow"),
     "public": ("memfor", "setup", "repo", "{repository}", "--address", "{address}",
@@ -127,7 +128,8 @@ _TOLD = {
     "not in the list": (
         "{me} is not in the member list of the memory in {path}. The names there: {names}.\n"
         "One of them is you? Then type:  {say_me}\n"
-        "You are new there? Then type:  {register}" + _NOTHING),
+        "You are new there? Then type this, and after it the same line again:  "
+        "{register}" + _NOTHING),
     "shallow": "the clone in {path} has no full history, so memfor cannot give your notes "
                "their number. This completes it:  {complete}" + _NOTHING,
     "another memory": 'the repository "{repository}" is another memory, in {old}. Give this '

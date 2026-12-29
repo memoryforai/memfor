@@ -371,6 +371,164 @@ class OddClonesTest(TwoClonesTestCase):
         self.assertIsNone(self.ben.read("teams/ui/work/p/news.md"))
 
 
+class TeamsTest(TwoClonesTestCase):
+    """`team create` and `team register`, from an empty home and an empty server."""
+
+    def setUp(self):
+        super().setUp()
+        self.ana, self.ben = (Computer(self, name, self.hub) for name in ("ana", "ben"))
+
+    def team(self, who, *words, code=0):
+        """-> what is said. The one variable is all that this computer knows."""
+        got, out, err = who.command("team", *words, "--handle", who.name,
+                                    AGENTWARE_ORG_ROOT=who.clone)
+        self.assertEqual(got, code, out + err)
+        return out + err
+
+    def id_of(self, team, who=None):
+        name = "teams/%s/.team-id" % team
+        return (who.read(name) if who else self.there(name) or b"").decode().strip()
+
+    def rows(self, who=None):
+        """The member list of the server, or of a computer -> [(person, team, id)]."""
+        name = "teams/registry.json"
+        text = who.read(name) if who else self.there(name)
+        return sorted((r["user"], r["team"], r["team_id"])
+                      for r in json.loads(text)["members"])
+
+    def pull(self, who):
+        self.assertEqual(who.command("kb-git", "pull", AGENTWARE_ORG_ROOT=who.clone,
+                                     AGENTWARE_TEAM="ops")[0], 0)
+
+    def alike(self):
+        """Both have what the server has, and nothing is open."""
+        for who in (self.ana, self.ben):
+            self.pull(who)
+            self.assertEqual(who.git("status", "--porcelain"), "", who.name)
+            self.assertEqual(self.rows(who), self.rows(), who.name)
+
+    def test_first_save_in_new_repository(self):
+        """S2: the team is the first commit, and the second person finds it."""
+        self.assertIn("memfor: saved and sent: teams/ops/MAIN.md", self.team(
+            self.ana, "create", "ops"))
+        self.assertEqual(self.ana.learn("first"), (
+            0, "memfor: saved and sent: teams/ops/learnings/first.md.\n"))
+        self.assertRegex(self.id_of("ops"), "^[0-9a-f]{20}$")
+        # ben's clone is from before the first commit. The one word brings the team.
+        self.assertIn("ben -> ops (registered)", self.team(self.ben, "register", "ops"))
+        self.assertIsNotNone(self.ben.read("teams/ops/learnings/first.md"))
+        self.assertEqual(self.ben.learn("second"), (
+            0, "memfor: saved and sent: teams/ops/learnings/second.md.\n"))
+        self.assertEqual(self.rows(), [(n, "ops", self.id_of("ops")) for n in ("ana", "ben")])
+        self.alike()
+
+    def test_no_git_name_on_this_computer(self):
+        """S3: a home without a git name, or with half of one."""
+        for number, text in enumerate(("", "[user]\n\tname = Ana\n",
+                                       "[user]\n\temail = a@example.invalid\n")):
+            with open(os.path.join(self.ana.home, ".gitconfig"), "w", encoding="utf-8") as f:
+                f.write(text)
+            self.assertIn("saved and sent", self.team(self.ana, "create", "t%d" % number))
+            who = subprocess.run(["git", "log", "-1", "--format=%an %ae", "main"],
+                                 cwd=self.hub, stdout=subprocess.PIPE, check=True).stdout
+            for word in ("Ana", "a@example.invalid"):
+                self.assertEqual(word in text, word.encode() in who, who)
+
+    def test_ids_decide_not_names(self):
+        """S17: ops is called core now, and somebody else has a new team ops."""
+        self.team(self.ana, "create", "ops")
+        self.team(self.ben, "register", "ops")
+        self.assertEqual(self.ben.learn("mine")[0], 0)
+        old = self.id_of("ops")
+        self.ana.agentware("kb-git", "pull")
+        self.ana.git("mv", "teams/ops", "teams/core")
+        text = self.ana.read("teams/registry.json").replace(b'"ops"', b'"core"').replace(
+            b"teams/ops", b"teams/core")
+        self.ana.write("teams/registry.json", text)
+        self.ana.git("add", "teams/registry.json")
+        self.ana.git("commit", "-q", "-m", "ops is core")
+        self.ana.git("push", "-q")
+        self.ana.write("teams/ops/x", b"")  # what git leaves in the old folder goes
+        shutil.rmtree(os.path.join(self.ana.clone, "teams", "ops"))
+        self.assertIn("ana -> ops (registered)", self.team(self.ana, "create", "ops"))
+        self.assertNotEqual(self.id_of("ops"), old)
+        self.assertEqual(self.id_of("core"), old)
+        # ben's note was written for the old team. It arrives there.
+        self.ben.write("teams/ops/work/p/a.md", b"for the old team\n")
+        self.ben.save()
+        self.assertEqual(self.there("teams/core/work/p/a.md"), b"for the old team\n")
+        self.assertIsNone(self.there("teams/ops/work/p/a.md"))
+        self.assertEqual(self.rows(), [
+            ("ana", "core", old), ("ana", "ops", self.id_of("ops")), ("ben", "core", old)])
+
+    def test_registry_joined_by_row(self):
+        """S18: both write the member list before one knows of the other."""
+        self.team(self.ana, "create", "ops")
+        self.team(self.ben, "register", "ops")
+        away = self.hub + "-away"
+        os.rename(self.hub, away)
+        for who, name in ((self.ana, "ui"), (self.ben, "infra")):
+            self.assertIn("Not sent yet", self.team(who, "create", name))
+        os.rename(away, self.hub)
+        for who in (self.ana, self.ben):
+            self.assertEqual(who.command("kb-git", "push")[0], 0)
+        self.assertEqual([row[:2] for row in self.rows()], [
+            ("ana", "ops"), ("ana", "ui"), ("ben", "infra"), ("ben", "ops")])
+        for name in ("ops", "ui", "infra"):
+            self.assertIn(self.id_of(name), [row[2] for row in self.rows()])
+        self.alike()
+
+    def test_two_people_make_one_name_at_the_same_moment(self):
+        self.team(self.ana, "create", "ops")
+        self.pull(self.ben)
+        running = [subprocess.Popen(
+            [*AGENTWARE, "team", "create", "ui", "--handle", who.name], cwd=who.clone,
+            env=dict(who.env, AGENTWARE_ORG_ROOT=who.clone), stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            for who in (self.ana, self.ben)]
+        said = [child.communicate(timeout=120)[0].decode() for child in running]
+        codes = [child.returncode for child in running]
+        self.assertEqual(sorted(codes), [0, 125], said)
+        first, late = ((self.ana, self.ben) if codes[0] == 0 else (self.ben, self.ana))
+        self.assertIn("there is already a team ui, made by %s. Choose another name, or ask "
+                      "to join it." % first.name, said[codes.index(125)])
+        self.assertEqual([row for row in self.rows() if row[1] == "ui"],
+                         [(first.name, "ui", self.id_of("ui"))])
+        self.assertFalse([f for _, _, files in os.walk(os.path.join(late.home, ".memfor"))
+                          for f in files if f in ("MAIN.md", "registry.json")])
+        self.alike()
+        self.assertEqual(self.id_of("ui", late), self.id_of("ui", first))
+        # He asks to join it.
+        self.assertIn("registered", self.team(late, "register", "ui"))
+
+    def test_a_copy_of_a_folder_gets_its_own_id(self):
+        self.team(self.ana, "create", "ops")
+        self.assertEqual(self.ana.learn("first")[0], 0)
+        self.team(self.ben, "register", "ops")
+        old, teams = self.id_of("ops"), os.path.join(self.ana.clone, "teams")
+        shutil.copytree(os.path.join(teams, "ops"), os.path.join(teams, "copy"))
+        # The copy is on the server, with the id of the other one, and ben has both.
+        self.ana.write("teams/copy/work/p/a.md", b"a\n")
+        self.lead(self.ana, "copy")
+        self.ana.save()
+        self.ben.agentware("kb-git", "pull")
+        self.assertEqual(self.id_of("copy", self.ben), old)
+        self.team(self.ana, "register", "copy", "--new-id")
+        self.assertEqual(self.id_of("ops"), old)
+        self.assertNotIn(self.id_of("copy"), (old, ""))
+        self.ben.write("teams/copy/work/p/b.md", b"b\n")
+        self.ben.write("teams/ops/work/p/c.md", b"c\n")
+        self.lead(self.ben, "copy")
+        self.ben.save()
+        self.lead(self.ben, "ops")
+        self.ben.save()
+        for name in ("copy/work/p/a.md", "copy/work/p/b.md", "ops/work/p/c.md",
+                     "ops/learnings/first.md", "copy/learnings/first.md"):
+            self.assertIsNotNone(self.there("teams/" + name), name)
+        self.assertEqual(self.id_of("copy", self.ben), self.id_of("copy"))
+        self.alike()
+
+
 class NightTest(LedTestCase):
     """The real `dream`, while two people write in one memory."""
 

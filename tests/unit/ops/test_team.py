@@ -30,6 +30,8 @@ What is asserted here is the module's PROMISE, not its shape:
     empty shape rather than raising — the read-only contract (INV-2) — and the
     scaffolder is never reached through it.
 
+Which names are refused, the ids, and the save and the send: `test_team_made.py`.
+
 Hermetic: every org root is a fresh mkdtemp; no live KB, no config writes (the
 config setter is captured, never called for real), no git.
 """
@@ -147,6 +149,18 @@ class TeamOrgRootTest(_TeamCase):
                     lambda k: seen.append(k) or None)
         self.assertIsNone(team._team_org_root())
         self.assertEqual(seen, [""])
+
+    def test_a_variable_comes_before_a_setting_that_leads_nowhere(self):
+        """`--repo work` is handed on as this variable. An old line in config.env, whose
+        team is gone, must not lead the new team into the other memory."""
+        wrong = team.placecheck.Wrong("/old/teams/x", "x", "/old", None,
+                                      config.CONFIG_KEY, False)
+        self._patch(team.placecheck, "look", lambda: wrong)
+        with mock.patch.dict(os.environ, AGENTWARE_ORG_ROOT=self.org):
+            os.environ.pop("AGENTWARE_KNOWLEDGE_DIR", None)
+            self.assertEqual(team._team_org_root(), self.org)
+            os.environ["AGENTWARE_KNOWLEDGE_DIR"] = "/old/teams/x"
+            self.assertEqual(team._team_org_root(), "/old")
 
     def test_no_org_root_refuses_before_anything_is_read(self):
         self._patch(config, "resolve_org_root", lambda: None)
@@ -301,7 +315,8 @@ class TeamJoinTest(_TeamCase):
 
     def test_create_scaffolds_a_team_that_does_not_exist(self):
         rc, out, err = self.run_cmd(team_cmd="create", name="platform")
-        self.assertEqual((rc, err), (0, ""))
+        self.assertEqual((rc, err), (
+            0, "memfor: saved: teams/platform/MAIN.md and 9 more.\n"))
         self.assertIn("team create: alice -> platform", out)
         self.assertTrue(os.path.isfile(
             os.path.join(self.org, "teams", "platform", "MAIN.md")))

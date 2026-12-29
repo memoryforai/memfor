@@ -248,6 +248,32 @@ SAVING_ROWS = (
      LOCAL, 22, "tests.unit.features.test_stepkbgit",
      "say `pushed` after every try: a memory whose server is away for weeks looks "
      "like one that is backed up each night"),
+    ("kb:a-wrong-name-makes-nothing", "kb_integrity",
+     "If the settings lead to no folder, or to a team without a row and without a file "
+     "for git (`core.placecheck`), no command and no hook writes there",
+     LOCAL, 22, "tests.unit.core.test_placecheck",
+     "count a log as a note: the hook of a misspelled name makes a team, and the next "
+     "push sends it"),
+    ("kb:a-refused-name-is-followed-by-the-line-that-helps", "kb_integrity",
+     "The refusal (`core.sayteam`) names the nearest team, and its line changes the "
+     "very setting that is wrong",
+     LOCAL, 22, "tests.unit.core.test_sayteam",
+     "always name the option of `config`: the variable of the terminal goes on winning"),
+    ("kb:a-new-team-has-a-name-for-every-system", "kb_integrity",
+     "The name of a new team (`core.teamname`) is a plain word, no name that Windows "
+     "keeps for itself and no word of memfor; a name that is there stays valid",
+     LOCAL, 22, "tests.unit.core.test_teamname",
+     "forget the words of memfor: a team called `setup` can never be started"),
+    ("kb:the-member-list-goes-along", "kb_integrity",
+     "One save and one send behind a command (`ops.savewritten`), also for a file that "
+     "belongs to no team, as the member list",
+     LOCAL, 22, "tests.unit.ops.test_savewritten",
+     "leave out the file beside the teams: the colleague's list never names the team"),
+    ("kb:two-teams-of-one-name-never-share-a-folder", "kb_integrity",
+     "`team create` (`ops.teamsave`) looks at the server after the send: whoever was "
+     "first has the name, and the other one is told who it is",
+     LOCAL, 22, "tests.unit.ops.test_teamsave",
+     "do not look: two people believe that they have made the same team"),
 )
 
 SAVING_PROBES = {
@@ -383,8 +409,8 @@ SAVING_PROBES = {
     "kb:a-team-is-found-by-its-id-in-the-news": {
         "kind": "replace",
         "path": "scripts/agentware_lib/ops/fetchedlook.py",
-        "find": "        if (team.name, team.id) not in same and not new:",
-        "replace": "        if (team.name, team.id) not in same:"
+        "find": "        if not (new and now is None and base is not None):",
+        "replace": "        if True:"
     },
     "kb:a-merge-never-loses-a-text": {
         "kind": "replace",
@@ -470,5 +496,35 @@ SAVING_PROBES = {
         "path": "scripts/agentware_lib/features/dreamsteps/stepkbgit.py",
         "find": "    result[\"pushed\"] = word.went",
         "replace": "    result[\"pushed\"] = True"
+    },
+    "kb:a-wrong-name-makes-nothing": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/core/placecheck.py",
+        "find": "                    and not notenames.local(front + name)):",
+        "replace": "                    ):"
+    },
+    "kb:a-refused-name-is-followed-by-the-line-that-helps": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/core/sayteam.py",
+        "find": "    if wrong.by_env:",
+        "replace": "    if False:"
+    },
+    "kb:a-new-team-has-a-name-for-every-system": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/core/teamname.py",
+        "find": "    if name in RESERVED:",
+        "replace": "    if False:"
+    },
+    "kb:the-member-list-goes-along": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/savewritten.py",
+        "find": "title=self.title or _title(clone), beside=self.beside)",
+        "replace": "title=self.title or _title(clone))"
+    },
+    "kb:two-teams-of-one-name-never-share-a-folder": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/teamsave.py",
+        "find": "        if ids_there.get(team, made) != made:",
+        "replace": "        if False:"
     },
 }

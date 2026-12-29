@@ -337,6 +337,17 @@ class TestManifestValidate(unittest.TestCase):
         self.assertEqual(CLI._graph_build(man), (nodes, forward, reverse))
 
 class TestManifestWriters(SyntheticKBTestCase):
+
+    def test_a_name_leads_to_no_file_outside(self):
+        """These words may run outside of the sandbox of a harness."""
+        outside = os.path.join(self.kdir, "elsewhere")
+        os.makedirs(outside)
+        with open(os.path.join(outside, "graph.json"), "w", encoding="utf-8") as f:
+            f.write('{"nodes": [], "edges": []}')
+        for name in ("../../elsewhere", outside):
+            manifest, error = CLI._graph_load_manifest(self.kdir, name)
+            self.assertIsNone(manifest)
+            self.assertIn("invalid graph name", error)
     """The single-writer CLI writers, exercised by calling the cmd_* functions
     directly with the KB env pinned (the `graph` argparse group is wired in
     Task 8; here we test the writer semantics, not the CLI dispatch)."""

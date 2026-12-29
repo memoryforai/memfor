@@ -30,6 +30,7 @@ import time
 import agentware_lib.core.filelock as filelock
 import agentware_lib.core.notenames as notenames
 import agentware_lib.core.say as say
+import agentware_lib.core.startrecord as startrecord
 import agentware_lib.ops.programrun as programrun
 
 try:
@@ -38,11 +39,9 @@ except ImportError:  # Windows
     _locks = filelock.windows_flock()
 
 #: Handed on from the calling shell, by name. Everything else stays behind.
-PASSED = ("HOME", "USER", "LANG", "TMPDIR", "PATH", "SSH_AUTH_SOCK",
-          "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY",
-          "http_proxy", "https_proxy", "all_proxy", "no_proxy")
-#: These two lead to the password store of the desktop, where a login may lie.
-PASSED_LINUX = ("DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR")
+#: What a session keeps of it for the save at its end stands in its record, so that list
+#: is there.
+PASSED = ("HOME", "USER", "LANG", "TMPDIR", "PATH") + startrecord.GIT_PASS
 PASSED_WINDOWS = ("USERPROFILE", "APPDATA", "LOCALAPPDATA", "SystemRoot")
 #: Always the same: git's words can be read, and it never asks for a password.
 FIXED = {"LC_ALL": "C", "GIT_TERMINAL_PROMPT": "0"}
@@ -90,7 +89,7 @@ def environment(source=None):
     """What git gets to see, from `source` (default: the calling shell)."""
     source = os.environ if source is None else source
     windows = os.name == "nt"
-    names = PASSED + (PASSED_LINUX if sys.platform.startswith("linux") else ())
+    names = PASSED + (startrecord.GIT_PASS_LINUX if sys.platform.startswith("linux") else ())
     if windows:  # names do not differ in case there: each one once
         source = {k.upper(): v for k, v in source.items()}
         names = tuple(n for n in names if n.isupper()) + PASSED_WINDOWS

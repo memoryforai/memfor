@@ -100,19 +100,38 @@ def moved(mine, theirs, base=None):
 
     `base`: the teams of the state that both sides had. A team that is not in it was
     made here and never sent: it is new, not gone. None: that question is not asked.
+    A copy of a team's folder has the id of the team until somebody gives it another
+    one. Until then its name says which of the two it is.
     """
-    same = {(t.name, t.id) for t in theirs}
-    names, by_id = {t.name for t in theirs}, {}
-    for team in theirs:
-        by_id.setdefault(team.id, team.name)
-    had = None if base is None else {t.id for t in base}
+    here, there, had = _ids(mine), _ids(theirs), _ids(base or ())
     out = {}
-    for team in mine:
-        new = (had is not None and team.id not in had and team.id not in by_id
-               and team.name not in names)
-        if (team.name, team.id) not in same and not new:
-            out[team.name] = by_id.get(team.id)
+    for name, id_ in here.items():
+        now = there.get(name)
+        if now == id_ or _was_a_copy(had, name, id_, now):
+            continue
+        copy = list(here.values()).count(id_) > 1
+        its_name = _name_of(id_, there, here if copy else ())
+        new = name not in had if copy else id_ not in had.values() and not its_name
+        if not (new and now is None and base is not None):
+            out[name] = its_name
     return out
+
+
+def _ids(found):
+    return {t.name: t.id for t in found}
+
+
+def _name_of(id_, there, known):
+    """The name that this id has there, but none of the `known` ones; else None."""
+    return next((n for n in there if there[n] == id_ and n not in known), None)
+
+
+def _was_a_copy(had, name, mine, now):
+    """Two folders had one id, and this one got another id since, here or there."""
+    old, before = had.get(name), list(had.values())
+    if now is None or before.count(old) < 2 or old not in (mine, now):
+        return False
+    return (now if mine == old else mine) not in before
 
 
 # --- the look -----------------------------------------------------------------

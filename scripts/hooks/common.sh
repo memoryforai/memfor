@@ -57,6 +57,8 @@ AW_HAVE_JQ=""
 if command -v jq >/dev/null 2>&1; then AW_HAVE_JQ=1; fi
 # shellcheck source=python.sh
 . "$AW_HOOK_DIR/python.sh"   # aw_find_python: sets AW_PYTHON, rc 1 when none works
+# shellcheck source=place.sh
+. "$AW_HOOK_DIR/place.sh"    # aw_place_line: is the knowledge dir there at all?
 # Without jq every field read needs python, and each runs in a subshell that
 # would forget the answer, so look it up here. With jq, only if a hook asks.
 if [ -z "$AW_HAVE_JQ" ]; then aw_find_python || true; fi
@@ -204,11 +206,15 @@ aw_go_on_with() {
 
 # aw_log_dir — where the logs of the external knowledge base go when one is configured
 # (in a session the private files of its team, else its logs/), else a repo-local
-# fallback that exists ONLY pre-onboarding. Empty after a refusal.
+# fallback that exists ONLY pre-onboarding. EMPTY after a refusal, and if the settings
+# lead to no memory (place.sh): then the hook writes nothing at all.
 aw_log_dir() {
   aw_look_up
-  if [ -n "$AW_KDIR" ]; then printf '%s' "$AW_LOGS"
-  elif ! aw_refused; then printf '%s' "$AW_REPO_ROOT/.agentware-logs"; fi
+  if [ -z "$AW_KDIR" ]; then
+    aw_refused || printf '%s' "$AW_REPO_ROOT/.agentware-logs"
+  elif [ -z "$(aw_place_line "$AW_KDIR")" ]; then
+    printf '%s' "$AW_LOGS"
+  fi
 }
 
 # --- Timestamp ---------------------------------------------------------------

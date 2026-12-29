@@ -1,10 +1,10 @@
-"""agentware_lib.core.teamid — the id of a team: read it, or calculate it (layer: core).
+"""agentware_lib.core.teamid — the id of a team: read, make or calculate it (layer: core).
 
-Owns: the file `.team-id` in the folder of a team (FILE, read()), the id that a
-team gets that was made before there were ids (calculate()), and folder_name(), what
-the folder with its private files is called.
+Owns: the file `.team-id` in the folder of a team (FILE, read()), the random id of a
+new team (new()), the id of one that was made before there were ids (calculate()), and
+folder_name(), what the folder with its private files is called.
 Does NOT own: git; the caller asks it for the first commits and says whether the
-clone is complete. Not the member list, and not the random id of a new team.
+clone is complete. Not the member list, and not when a team gets an id.
 Layer deps: core -> core only (notenames).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
@@ -16,6 +16,7 @@ and its name, so two computers write the same line without asking each other.
 import hashlib
 import os
 import re
+import secrets
 
 import agentware_lib.core.notenames as notenames
 
@@ -55,6 +56,11 @@ def read(folder):
         return None
 
 
+def new():
+    """The id of a team that is made now: every computer would make another one."""
+    return secrets.token_hex(LENGTH // 2)
+
+
 def calculate(first_commits, name, shallow=False):
     """The id of a team that was made before there were ids.
 
@@ -85,6 +91,7 @@ _EXPORTS = [
     "Shallow",
     "first_line",
     "read",
+    "new",
     "calculate",
     "folder_name",
 ]

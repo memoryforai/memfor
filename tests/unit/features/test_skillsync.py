@@ -186,7 +186,8 @@ class ModePrecedenceTest(_SyncCase):
                    {"uninstall": "alpha"}, {}):
             rc, _out, err = self.run_sync(**kw)
             self.assertEqual(rc, 1, kw)
-            self.assertIn("does not exist", err, kw)
+            self.assertIn("your memory is not at " + os.path.join(self.root, "gone"),
+                          err, kw)
 
     def test_reset_answers_before_approve(self):
         self.kb_skill("alpha")

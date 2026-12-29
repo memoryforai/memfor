@@ -323,6 +323,9 @@ class EntryOfATeamTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, root, True)
         team = os.path.join(root, "teams", "ops")
         os.makedirs(team)
+        with open(os.path.join(root, "teams", "registry.json"), "w") as f:
+            json.dump({"schema": "org-registry-v1",
+                       "members": [{"user": "ana", "team": "ops"}]}, f)
 
         def run(*argv):
             code, out, err = run_cli(list(argv), team)

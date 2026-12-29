@@ -42,15 +42,17 @@ PERSONAS = {"work": "agentware-execution", "plan": "agentware-planner"}
 
 #: What an agent types to save or to look up. They run outside the sandbox of a harness:
 #: the rule file of Codex and `excludedCommands` of Claude Code are made from this list.
-#: Whoever adds a word looks first at which paths it takes: it reads and writes there for
+#: The other commands that save stand in tests/unit/ops/test_harnessopts.py, each with why it
+#: does not. Whoever adds a word looks first at which paths it takes: it reads and writes there for
 #: a chat that may not (`prefer mine` reads the chats of all teams).
 #: Bare names only. `scripts/agentware` would let a project run its own program of that
 #: name without a question.
 SAVING_WORDS = tuple("agentware " + words for words in (
     "learn", "decide", "relate", "prefer capture", "prefer list", "prefer digest",
     "prefer forget", "index add", "index remove", "worklog scan",
-    "plan new", "plan add-task", "plan set-status", "plan set-state", "recall",
-    "query")) + ("memfor status",)
+    "plan new", "plan add-task", "plan set-status", "plan set-state", "plan claim",
+    "index sync", "work stamp", "graph new", "graph add-node", "graph rm-node",
+    "graph add-edge", "graph rm-edge", "recall", "query")) + ("memfor status",)
 
 _ONE_FILE = "memfor hands over a settings file, and only the last one counts"
 _NO_HOOKS = "the hooks of memfor would not run, and nothing would be recorded"

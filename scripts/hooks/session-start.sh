@@ -21,10 +21,11 @@ if ! aw_find_python; then
   _warn="
 AGENTWARE_WARNING: $(aw_python_advice) Until then its commands fail and conversation logs are incomplete. Tell the operator this first, and do not start onboarding without it."
 fi
-if [[ -n "$KDIR" && ! -d "$KDIR" ]]; then
-  _warn="$_warn
-AGENTWARE_WARNING: the configured knowledge dir '$KDIR' does not exist. If the operator has used agentware before, it may have moved or be on a drive that is not connected: ask them before running onboarding."
-elif [[ -n "$KDIR" ]] && ! { mkdir -p "$(aw_log_dir)" && [[ -w "$(aw_log_dir)" ]]; } 2>/dev/null; then
+# The settings lead to no memory: this one line stands in place of FIRST_RUN, and
+# nothing is written there.
+_no_memory=""
+if [[ -n "$KDIR" ]]; then _no_memory="$(aw_place_line "$KDIR")"; fi
+if [[ -z "$_no_memory" && -n "$KDIR" ]] && ! { mkdir -p "$(aw_log_dir)" && [[ -w "$(aw_log_dir)" ]]; } 2>/dev/null; then
   _warn="$_warn
 AGENTWARE_WARNING: '$(aw_log_dir)' is not writable, so this session is not being logged. Tell the operator."
 fi
@@ -70,6 +71,8 @@ if aw_refused; then
   # No onboarding: there is a memory, only not for this chat.
   CTX="AGENTWARE_STATUS: refused — $("$AW_REPO_ROOT/scripts/aw-knowledge-dir" 2>&1 >/dev/null)
 Tell the operator this first. Do not start onboarding and do not look for another memory."
+elif [[ -n "$_no_memory" ]]; then
+  CTX="$_no_memory"
 elif [[ -z "$KDIR" ]] || [[ ! -f "$KDIR/.initialized" ]]; then
   CTX="AGENTWARE_STATUS: FIRST_RUN — this workspace is not yet initialized. Before any other work, run the onboarding skill in .claude/skills/onboarding/SKILL.md: it asks where to store your EXTERNAL knowledge base, runs 'scripts/agentware init', and writes the .initialized sentinel."
 else

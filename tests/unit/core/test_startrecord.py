@@ -110,10 +110,11 @@ class WriteTest(RecordTestCase):
         if sys.platform.startswith("linux"):
             want["GIT_PASS_XDG_RUNTIME_DIR"] = "/run/user/7"
         self.assertEqual(passed, want)
-        # The one door to git hands on the same names, and the ones that a session has too.
-        self.assertEqual(set(gitenv.PASSED) - set(startrecord.GIT_PASS),
-                         {"HOME", "USER", "LANG", "TMPDIR", "PATH"})
-        self.assertEqual(gitenv.PASSED_LINUX, startrecord.GIT_PASS_LINUX)
+        for name in ("GIT_DIR", "XDG_CONFIG_HOME"):
+            self.assertNotIn(name, gitenv.environment(shell))
+        self.assertEqual({k: v for k, v in gitenv.environment(shell).items() if k in (
+            "HTTPS_PROXY", "no_proxy", "XDG_RUNTIME_DIR")},
+            {k[len("GIT_PASS_"):]: v for k, v in want.items() if k != "GIT_PATH"})
 
     def test_ten_records_at_once_are_all_whole(self):
         def one(n):

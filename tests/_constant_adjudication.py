@@ -234,9 +234,10 @@ LEGACY_ONLY = {
                    "'session-start.sh', 'log-stop.sh', 'log-prompt.sh', "
                    "'log-tool.sh', 'log-subagent.sh', 'retrieval-state.sh', "
                    "'codex-stream.py', 'render-transcript.py', 'commit-msg', "
-                   "'python.sh')",
-        "reason": "scripts/hooks/python.sh is new, and every hook runs it, so its "
-                  "bare name is refused too. The monolith's names are unchanged.",
+                   "'python.sh', 'place.sh')",
+        "reason": "scripts/hooks/python.sh and place.sh are new, and every hook runs "
+                  "them, so their bare names are refused too. The monolith's names are "
+                  "unchanged.",
         "follow_up": "task 69",
     },
 }

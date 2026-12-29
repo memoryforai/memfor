@@ -310,6 +310,7 @@ env = dict(os.environ)
 env["AGENTWARE_CONFIG_HOME"] = os.path.join(scratch, "config-home")
 env["AGENTWARE_KNOWLEDGE_DIR"] = os.path.join(scratch, "kb")
 env.pop("AGENTWARE_INVOKED_FROM", None)
+os.makedirs(env["AGENTWARE_KNOWLEDGE_DIR"], exist_ok=True)
 
 def run(where, fmt="json"):
     proc = subprocess.run(entry_argv + ["whereami", "--dir", where,

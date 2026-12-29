@@ -58,6 +58,13 @@ if [[ $aw_kdir_code -eq 125 ]]; then
   scripts/agentware config --knowledge-dir-only
   exit 125
 fi
+# The settings lead to no memory: each command would refuse, so the run does not begin.
+if [[ -n "$KDIR" && -z "${MEMFOR_START:-}" ]]; then
+  _place="$(scripts/agentware whereami 2>&1 >/dev/null)" || [[ $? -ne 125 ]] || {
+    echo "$_place"
+    exit 125
+  }
+fi
 # Where the hooks log too: the second line. Empty without a knowledge dir.
 LOGS_DIR=""
 [[ -z "$KDIR" ]] || LOGS_DIR="$(scripts/aw-knowledge-dir logs 2>/dev/null | sed -n 2p || true)"

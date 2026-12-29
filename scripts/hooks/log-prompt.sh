@@ -9,10 +9,10 @@
 
 aw_look_up
 LOG_DIR="$(aw_log_dir)"
-if [[ -z "$LOG_DIR" ]]; then exit 0; fi   # refused: nothing is logged
-mkdir -p "$LOG_DIR"
 
 input="$(cat)"
+if [[ -z "$LOG_DIR" ]]; then exit 0; fi   # no memory for this session: nothing is logged
+mkdir -p "$LOG_DIR"
 # Read through the shared ladder. The old jq-ONLY read left every field empty on
 # a machine without jq, so this hook — whose entire job is that nothing is ever
 # lost — appended an empty prompt under an empty session id, silently.
