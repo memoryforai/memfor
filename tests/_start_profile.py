@@ -180,13 +180,22 @@ def leave_to_start_yml(loader, tests, pattern):
 
 #: THE PARTS OF THE PROFILE `start`. Together they would go over the limit of the job on
 #: Windows, where one git takes a tenth of a second: there each has a job of its own.
-#: What opens the real programs runs alone, one after the other (28 minutes on Windows).
+#: What opens the real programs runs alone, one after the other. On Windows all of it takes
+#: longer than all the others together, so the job of these begins with a few of it.
 START_PARTS = ("programs", "modules")
+_BEFORE_THE_MODULES = (
+    "tests.e2e.test_read_wall",
+    "tests.integration.test_setup_harness",
+    "tests.integration.test_start_real",
+    "tests.integration.test_start_status",
+    "tests.integration.test_start_ways",
+    "tests.integration.test_start_windows",
+)
 
 
 def part_of(module):
     """The part of the profile `start` in which this module stands."""
-    return START_PARTS[module not in NEEDS_REAL_PROGRAMS]
+    return START_PARTS[module not in NEEDS_REAL_PROGRAMS or module in _BEFORE_THE_MODULES]
 
 
 def runs_beside(module, system):

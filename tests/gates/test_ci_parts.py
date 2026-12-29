@@ -64,8 +64,12 @@ class PartsTest(unittest.TestCase):
                for part in cg.START_PARTS}
         self.assertEqual(sorted(sum(ran.values(), [])),
                          sorted(s["id"] for s in cg.stages_for(cg.START)))
-        self.assertIn("start-read_wall", ran["programs"])
+        self.assertIn("start-run_record", ran["programs"])
         self.assertIn("start-setup", ran["modules"])
+        # A few that open the real programs begin the other job, still one after the other.
+        self.assertIn("start-read_wall", ran["modules"])
+        self.assertFalse(any(cg.runs_beside(module, "windows")
+                             for module in cg.NEEDS_REAL_PROGRAMS))
 
     def test_ciwf_an_incomplete_table_or_a_mixed_call_runs_nothing(self):
         for argv in (("--part", "none"), ("--part", "unit", "--stage", "parity"),
