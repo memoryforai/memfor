@@ -207,6 +207,35 @@ SAVING_ROWS = (
      "entries have changed are made anew, and what fails is named and ends nothing",
      LOCAL, 22, "tests.unit.ops.test_savelists",
      "make no list anew: the note of a colleague lies here and no search finds it"),
+    ("kb:a-note-is-saved-and-sent-by-itself", "kb_integrity",
+     "One place (`features.aftercommand`, called by `cli.main`) saves and sends what a "
+     "command has written, once, whatever command it was; the commands that never do "
+     "this stand in one constant with their reasons",
+     LOCAL, 22, "tests.unit.features.test_aftercommand",
+     "do it for no command: each note stays on one computer until somebody thinks of "
+     "`kb-git push`"),
+    ("kb:every-writer-names-its-files", "kb_integrity",
+     "Each way to change a file of a memory (`core.wholefile`) puts it on the list of "
+     "what this process has written, with its text",
+     LOCAL, 22, "tests.unit.core.test_wholefile",
+     "forget the removed files: a note that somebody forgets stays for all others"),
+    ("kb:sent-is-not-said-of-a-text-that-lies-aside", "kb_integrity",
+     "What a person reads after a save (`ops.saveanswer`): written, saved and sent are "
+     "each said only when they are true, also when memfor itself has failed",
+     LOCAL, 22, "tests.unit.ops.test_saveanswer",
+     "call a file sent although the server's line stands and mine lies aside: nobody "
+     "looks for the text that is missing"),
+    ("kb:a-lost-folder-comes-back-with-one-word", "kb_integrity",
+     "A typed `kb-git pull` or `push` (`ops.typedword`) brings back what is missing in "
+     "a team folder that has lost its id, and never writes over a file",
+     LOCAL, 22, "tests.unit.ops.test_typedword",
+     "bring nothing back: the answer of every save names a word that does not help"),
+    ("kb:only-a-person-names-the-branch", "kb_integrity",
+     "A person in a terminal (`core.personterminal`): input and error output are one, "
+     "no chat has started the command, and nothing switches the question off",
+     LOCAL, 22, "tests.unit.core.test_personterminal",
+     "ask only for the terminal: the shell of a chat has one too, and an agent then "
+     "hides the notes of a team on another branch"),
 )
 
 SAVING_PROBES = {
@@ -387,5 +416,35 @@ SAVING_PROBES = {
         "path": "scripts/agentware_lib/ops/savelists.py",
         "find": "        if kind in kblayout.KNOWLEDGE_SUBDIRS:",
         "replace": "        if False:"
+    },
+    "kb:a-note-is-saved-and-sent-by-itself": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/features/aftercommand.py",
+        "find": "    return (func in migratecmd._kb_writer_funcs()",
+        "replace": "    return (False"
+    },
+    "kb:every-writer-names-its-files": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/core/wholefile.py",
+        "find": "    os.remove(path)\n    _note(path, None)\n",
+        "replace": "    os.remove(path)\n"
+    },
+    "kb:sent-is-not-said-of-a-text-that-lies-aside": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/saveanswer.py",
+        "find": "        gone = [f for f in here if f not in sent.out and f not in laid]",
+        "replace": "        gone = [f for f in here if f not in sent.out]"
+    },
+    "kb:a-lost-folder-comes-back-with-one-word": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/typedword.py",
+        "find": "            if savelist.lost_id(clone, t.name)]",
+        "replace": "            if False]"
+    },
+    "kb:only-a-person-names-the-branch": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/core/personterminal.py",
+        "find": "            and not any(os.environ.get(mark) for mark in CHAT_MARKS))",
+        "replace": "            )"
     },
 }

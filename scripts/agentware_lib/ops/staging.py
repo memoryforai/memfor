@@ -3,8 +3,7 @@
 Owns: `kb-git commit` (cmd_kb_git_commit): which memory is meant (_memory_of), the
 subject and its rules (COMMIT_MSG_RE / COMMIT_SUBJECT_MAX / COMMIT_TOPICS_LIMIT /
 kb_changed_knowledge_topics / _format_topics_label / _truncate_subject), what is
-printed; the fast-forward pull/fetch primitives (git_pull_ff / git_fetch) + pull CLI
-(cmd_kb_git_pull); the conflict-introspection helpers (git_unmerged_paths /
+printed; the pull of `kb-git` by name (git_fetch / cmd_kb_git_pull, from ops.kbpull); the conflict-introspection helpers (git_unmerged_paths /
 git_rebase_in_progress / file_has_conflict_markers); the push primitive + rejection
 classifier (git_push / _push_was_rejected / RC_REPUSH_RACE); the entry-id readers the
 nothing-lost gate compares (git_entry_ids_at_ref / kb_entry_ids); and the bounded-retry
@@ -14,7 +13,7 @@ _kb_push_backoff_delay).
 Does NOT own: what goes into a commit and what stays out (agentware_lib.ops.saver);
 the team-scoped allowlist and the caps (agentware_lib.ops.kbstage, re-exported here).
 Nor the nothing-lost gate kb_nothing_lost_gate and the push/merge orchestration
-kb_git_push_once / kb_git_push_synced / kb_git_merge_continue + cmd_kb_git_push /
+kb_git_push_once / kb_git_push_synced + cmd_kb_git_push /
 cmd_kb_git_merge_continue + the `kb-git` registrar register_kb_git -- these CONSUME the
 primitives above and moved to a NEW pure-sink module ops.kbsync (wave-6 seam 20; the wave-5
 deferral is complete now that rebuild_kb / build_index_from_frontmatter live in
@@ -22,15 +21,14 @@ knowledge.index). Also does NOT own the git state queries (ops.kbgit) or the git
 (core.gitio, and ops.gitenv for a commit).
 
 Layer deps: ops.staging -> core (config/frontmatter/orgkeys/paths/gitio/say) + knowledge
-(index) + same-layer ops edges to gitenv, kbgit, kbstage and saver.
+(index) + same-layer ops edges to gitenv, kbgit, kbstage, saveanswer, savelists and saver.
 
 Determinism: read-only git introspection + deterministic string ops over the staged diff
 (INV-1: the retry backoff jitter is derived from attempt+pid, NO RNG). No new dependency
 (shells `git` only); every helper takes an explicit target dir and degrades gracefully.
 
 _EXPORTS is imported BY NAME onto the scripts/agentware facade so the resident deferred
-kb_nothing_lost_gate / kb_git_push_once / kb_git_push_synced / kb_git_merge_continue +
-their cmd_* handlers + the resident loop-sync / org-lint callers + the kb-git registrar
+kb_nothing_lost_gate / kb_git_push_once / kb_git_push_synced + the cmd_* handlers + the resident loop-sync / org-lint callers + the kb-git registrar
 resolve these as bare names, and load_cli tests reach them as CLI.<name>.
 Fan-in: 8 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 """
@@ -62,6 +60,8 @@ from agentware_lib.ops.kbstage import (   # noqa: F401  (re-export)
 import agentware_lib.knowledge.index as index
 import agentware_lib.ops.gitenv as gitenv
 import agentware_lib.ops.gitobjects as gitobjects
+import agentware_lib.ops.saveanswer as saveanswer
+import agentware_lib.ops.savelists as savelists
 import agentware_lib.ops.saver as saver
 from agentware_lib.core.gitio import (
     _git, _git_head, _git_noninteractive_env)
@@ -84,7 +84,7 @@ from agentware_lib.core.paths import REPO_ROOT
 # pre-split caller and monkeypatch target (`staging.cmd_kb_git_pull`) resolves
 # unchanged.
 from agentware_lib.ops.kbpull import (   # noqa: F401  (re-export)
-    cmd_kb_git_pull, git_fetch, git_pull_ff, _kb_entry_files_changed,
+    cmd_kb_git_pull, git_fetch, _kb_entry_files_changed,
     _rebuild_kb_after_pull, _skill_reconcile_after_pull)
 from agentware_lib.ops.kbgit import (
     _sanitize_commit_tag, git_changed_paths, git_has_upstream, git_is_clean,
@@ -202,6 +202,18 @@ def _memory_of(target):
     return here, None, None
 
 
+def _tell(folder, team, answer, lists):
+    """What a person reads of this save besides its commit: on the error output."""
+    said = [say.saved(situation, **parts) for situation, parts in answer.notes + lists
+            if not saveanswer.is_fault(situation, parts)]
+    said += saveanswer.faults(saveanswer.log_of(folder, team), (
+        "the notes are written" if answer.failed else "the notes are saved"))
+    if answer.aside:
+        said.append(say.saved(answer.aside[0], **answer.aside[1]))
+    for line in said:
+        sys.stderr.write(line + "\n")
+
+
 def cmd_kb_git_commit(args):
     """Save ONLY the knowledge-base repo, as one conventional commit; no network.
 
@@ -253,8 +265,9 @@ def cmd_kb_git_commit(args):
 
     with index._index_lock(target):
         answer = saver.save(folder, team, area=area, title=title)
-    for situation, parts in answer.notes + [answer.aside] * bool(answer.aside):
-        sys.stderr.write(say.saved(situation, **parts) + "\n")
+        clone = gitenv.Clone(folder)
+        lists = savelists.renew(clone, savelists.touched(clone, answer.came))
+    _tell(folder, team, answer, lists)
     if answer.new:
         print("kb-git commit: %s — %s" % tuple(gitenv.line(
             target, "log", "-1", "--abbrev=9", "--format=%h%x00%s",
@@ -430,7 +443,6 @@ _EXPORTS = [
     "COMMIT_MSG_RE",
     "COMMIT_SUBJECT_MAX", "COMMIT_TOPICS_LIMIT", "kb_changed_knowledge_topics",
     "_format_topics_label", "_truncate_subject", "cmd_kb_git_commit",
-    "git_pull_ff",
     "git_fetch", "cmd_kb_git_pull", "_is_derived_rel", "git_unmerged_paths",
     "git_rebase_in_progress", "file_has_conflict_markers", "git_push", "_push_was_rejected",
     "RC_REPUSH_RACE", "git_entry_ids_at_ref", "entry_ids_of", "kb_entry_ids", "KB_PUSH_MAX_RETRIES",

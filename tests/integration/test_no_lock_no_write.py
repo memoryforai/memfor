@@ -12,7 +12,8 @@ Hermetic: a memory, a home and a copy of the program in a temporary folder. The 
 because a few commands write into the program's own folder.
 """
 
-from tests._no_lock_rows import FREE, GIT, LOCAL, NOT_RUN, ROWS, STARTS, common
+from tests._no_lock_rows import (
+    FREE, GIT, LOCAL, NOT_RUN, ROWS, STARTS, WAITS, common)
 from tests._org_writers import HERMETIC_ENV
 from tests._paths import REPO_ROOT
 
@@ -210,6 +211,11 @@ class NoLockNoWriteTest(unittest.TestCase):
         return memory
 
     def refused(self, row, done):
+        if row.kind == WAITS:
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+            self.assertIn("news of the others wait", done.stderr)
+            self.assertIn("somebody is writing", done.stderr)
+            return
         self.assertEqual(done.returncode, 125, done.stdout + done.stderr)
         self.assertIn("memfor: another save is at work in ", done.stderr)
         self.assertIn("\n      Nothing was saved. Type the same line again.\n",
@@ -219,7 +225,7 @@ class NoLockNoWriteTest(unittest.TestCase):
         typed = dict(commands())
         self.assertEqual(set(typed), {row.command for row in ROWS} | set(NOT_RUN))
         for row in ROWS:
-            self.assertIn(row.kind, (GIT, LOCAL, STARTS, FREE))
+            self.assertIn(row.kind, (GIT, LOCAL, WAITS, STARTS, FREE))
             self.assertEqual(bool(row.why), row.kind == FREE, row.command)
 
     def test_every_writer_of_the_table_has_a_row_that_is_refused(self):
@@ -248,7 +254,7 @@ class NoLockNoWriteTest(unittest.TestCase):
 
     def test_the_same_line_with_a_free_lock_does_write(self):
         for number, row in enumerate(ROWS):
-            if row.kind not in (GIT, LOCAL):
+            if row.kind not in (GIT, LOCAL, WAITS):
                 continue
             with self.subTest(command=" ".join(row.argv)):
                 memory = self.own_memory(row, "free-%d" % number)
@@ -258,7 +264,7 @@ class NoLockNoWriteTest(unittest.TestCase):
                 self.assertNotEqual(done.returncode, 125, said)
                 self.assertNotIn("Traceback", said)
                 changed = memory.changed_since(before)
-                self.assertEqual(bool(changed), row.kind == GIT, (changed, said))
+                self.assertEqual(bool(changed), row.kind != LOCAL, (changed, said))
 
     def test_a_refused_command_does_not_raise_the_number_of_the_memory(self):
         """An older memory is brought up to date by the first command that writes."""
@@ -276,7 +282,7 @@ class NoLockNoWriteTest(unittest.TestCase):
                 before = memory.kept()
                 with Held(memory):
                     done = memory.run(row.argv)
-                self.assertEqual(done.returncode, 125, done.stdout + done.stderr)
+                self.refused(row, done)
                 self.assertEqual(memory.changed_since(before), [])
                 with open(memory.path(".schema"), encoding="utf-8") as fh:
                     self.assertEqual(fh.read(), "0\n")

@@ -53,8 +53,27 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
 - **A note added after an `index rebuild` is found at once** by the recall of its
   team; its entry lacked the team until the next rebuild.
 
+- **A pull or a push never stops half-way.** `kb-git push` merges beside the folder and
+  sends exactly that commit; it no longer rebases. If two people have changed the same
+  line, the server's line stands and your whole text lies aside, with its place named.
+  `kb-git merge-continue` still answers and has nothing to do; `--on-prose-conflict` and
+  `--max-retries` are accepted and have no effect.
+- **`kb-git pull` brings the news beside your own unsent notes**, and sends nothing.
+  It used to skip as soon as both sides had something new. `pull` and `push` also bring
+  back what is missing in a team folder that has lost its `.team-id`.
+
 ### Added
 
+- **Every note is saved and sent by itself.** `learn`, `decide`, `relate`, `prefer`,
+  `index add`, `plan new` and every other command that writes into the memory commits
+  and sends its file when it is done, and says in one line what became of it. Exit
+  code 1 means: saved, but your text was laid aside. `AGENTWARE_KB_AUTOCOMMIT=0` and
+  `AGENTWARE_KB_PUSH=0` switch the two halves off, as before.
+- **`kb-git push --as-one`** sends all that waits as one commit with the last texts, for
+  a word that was saved and must not go out.
+- **`kb-git branch [NAME]`** says on which branch the memory is kept and where it goes.
+  Another branch is noted only for a person in a terminal, and so is the yes to
+  `kb-git aside --done all`; a chat gets exit code 125 and the line to type.
 - **A key stays out of git.** Before a commit memfor looks at the new lines of the
   notes. A file with a private key or a token of AWS, GitHub, OpenAI, Anthropic,
   Slack, Google, Stripe or npm is not committed, all others are; the answer names

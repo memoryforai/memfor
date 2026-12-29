@@ -45,7 +45,7 @@ the report is all that is left of the distinction.
 Layer deps: ops -> ops (`reviewschema`, `reviewconfig`,
 `planauthor.plannew.cmd_plan_new` for the low-finding workorder,
 `planauthor.planedit._atomic_write` for the report write), ops -> core (`config`,
-`paths`), ops -> knowledge (`curation.curationrender._slugify`), and ops ->
+`paths`, `wholefile`), ops -> knowledge (`curation.curationrender._slugify`), and ops ->
 features (`reviewoutput._review_one_line`,
 `dreamsteps.dreamcapture._dream_capture` -- the capture harness the workorder
 emitter runs `cmd_plan_new` through, the same one `staleproposal` uses). Findings text reaching a workorder is UNTRUSTED and rides
@@ -61,6 +61,7 @@ import re
 import sys
 
 import agentware_lib.core.config as config
+import agentware_lib.core.wholefile as wholefile
 import agentware_lib.knowledge.index as index
 from agentware_lib.core.config import require_knowledge_dir
 from agentware_lib.core.paths import REPO_ROOT
@@ -324,8 +325,7 @@ def _review_append_worklog_callout(worklog_path, findings, stream=None):
         return 0
     blocks = [_review_callout_marker(f) for f in findings]
     try:
-        with open(worklog_path, "a", encoding="utf-8", newline="\n") as fh:
-            fh.write("\n" + "\n".join(blocks))
+        wholefile.append(worklog_path, "\n" + "\n".join(blocks))
     except OSError as exc:
         stream.write("⚠️  WARN [adversarial-review]: could not write "
                      "worklog call-out to %s: %s\n" % (worklog_path, exc))

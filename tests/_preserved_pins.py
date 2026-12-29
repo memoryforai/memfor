@@ -8,9 +8,10 @@ and the verification that read it. The host carries a shrink-only
 to worsen that row to record what it landed.
 
 The boundary is checkable: nothing here imports, computes or verifies. It is a
-table and the tuple derived from it.
+table and the tuple derived from it, and the table of the frozen tests that went
+with their feature.
 
-`_preserved_freeze` re-exports both names, so `COLLISION_DESTINATIONS` and
+`_preserved_freeze` re-exports the names, so `COLLISION_DESTINATIONS` and
 `RELAYERING_COLLISIONS` stay importable from where every consumer already
 imports them.
 """
@@ -446,3 +447,27 @@ COLLISION_DESTINATIONS = {
 #: this set is pinned and free, and so the next one has to come back here.
 RELAYERING_COLLISIONS = tuple(sorted(
     rel for rel in COLLISION_DESTINATIONS if rel.startswith("tests/unit/")))
+
+_REBASE = ("memfor no longer rebases: it merges beside the folder, so no merge stops "
+           "half-way and nothing is left to continue. ")
+_WRITERS = "tests.integration.test_writers_save."
+#: Frozen tests that went together with the feature they were about:
+#: {frozen id: (why, the test that holds what a person can still rely on)}. The
+#: freeze accepts a missing name only while its new test exists.
+RETIRED_WITH_THEIR_FEATURE = {
+    "tests.test_kb_git.KbGitProseMergeTest."
+    "test_pause_then_merge_continue_retains_both_sides": (
+        _REBASE + "The server's line stands, and my whole text is kept beside it.",
+        _WRITERS + "AsideTest.test_same_line_twice_goes_to_shelf"),
+    "tests.test_kb_git.KbGitProseMergeTest."
+    "test_merge_continue_refuses_unresolved_markers": (
+        _REBASE + "No mark of a clash ever stands in a note.",
+        _WRITERS + "AsideTest.test_same_line_twice_goes_to_shelf"),
+    "tests.test_kb_git.KbGitProseMergeTest."
+    "test_merge_continue_no_rebase_in_progress_fails": (
+        _REBASE + "The word still answers, and an older loop goes on after it.",
+        _WRITERS + "WordsTest.test_kb_git_words_answer"),
+    "tests.test_kb_git.KbGitPushTest.test_non_derived_conflict_fails_loud": (
+        _REBASE + "A clash is said with the place of my text, and the rest is sent.",
+        _WRITERS + "AsideTest.test_same_line_twice_goes_to_shelf"),
+}

@@ -20,7 +20,6 @@ guessed: where two things could be meant, a person is asked once.
 
 import os
 import re
-import sys
 import time
 import traceback
 
@@ -45,6 +44,8 @@ LOOKS = 5           # so often a list is made again because a file has gone
 _REFUSALS = 15      # so many and no success: it is no matter of one file
 _NOTHING = re.compile(rb"^(nothing to commit|nothing added|no changes added)", re.M)
 FAULT = "memfor itself has failed"
+#: [(kind of error, its trace)] of this process, for whoever writes it into the log.
+FAULTS = []
 
 
 class Refused(Exception):
@@ -70,6 +71,7 @@ class Answer:
     wrote   {git's name of a file: the text that the command wrote, None: deleted}
     out     the files that are not in git with their text, `stays` {file: why}
     began   when the save began, in the numbers of the shelf
+    came    the files of the others that a cut move has brought after all
     """
 
     def __init__(self, state, notes=(), commit=None, new=False, failed=False):
@@ -77,6 +79,7 @@ class Answer:
         self.commit, self.new, self.failed = commit, new, failed
         self.aside = None
         self.wrote, self.out, self.stays, self.began = {}, set(), {}, 0
+        self.came = []
 
 
 class _Job:
@@ -94,6 +97,7 @@ class _Job:
         self.commit, self.new, self.failed = None, False, False
         self.out = set()      # files that are not in git with their text
         self.stays = {}       # {file: why it cannot go into git}
+        self.came = []        # see Answer
 
     def say(self, situation, **parts):
         self.notes.append((situation, parts))
@@ -243,7 +247,7 @@ def _ready(clone, job):
     opened = clone.branch()
     if opened is None:
         raise savebranch.elsewhere(clone, None, None)
-    savemove.settle(clone, job.say)
+    job.came = savemove.settle(clone, job.say)
     if not savebranch.larger(clone):
         job.on = savebranch.noted(clone)["branch"]
         if opened != job.on:
@@ -403,13 +407,14 @@ def _as_git(clone, texts, have):
 
 def reason_of(exc):
     """The reason in one line. An error that nobody expected is named as memfor's
-    own, and its trace goes to the error output.
+    own, and its trace is kept in FAULTS.
     """
     if isinstance(exc, OSError):
         return exc.strerror or str(exc)
     if isinstance(exc, (gitenv.GitError, NotYet, gitenv.Busy)):
         return str(exc)
-    traceback.print_exc(file=sys.stderr)
+    FAULTS.append((type(exc).__name__, "".join(
+        traceback.format_exception(type(exc), exc, exc.__traceback__))))
     return "%s (%s)" % (FAULT, type(exc).__name__)
 
 
@@ -447,7 +452,7 @@ def save(folder, team, wrote=None, area=None, title=None, limit=WAIT):
     began, job = time.time_ns(), _Job(clone, team, area, title or _plain_title(team))
     answer = _saved(clone, job, wrote, limit)
     answer.wrote, answer.out, answer.stays = job.wrote, job.out, job.stays
-    answer.began, answer.aside = began, _lies(clone, team)
+    answer.began, answer.aside, answer.came = began, _lies(clone, team), job.came
     return answer
 
 

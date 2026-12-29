@@ -32,7 +32,6 @@ Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; re
 import json
 import os
 import re
-import shutil
 import sys
 
 import agentware_lib.core.config as config
@@ -299,7 +298,7 @@ def _ingest_register(kdir, data, candidate):
         created)
     if add_err is not None:
         try:
-            os.remove(abs_path)
+            wholefile.remove(abs_path)
         except OSError:
             pass
         return None, add_err
@@ -317,7 +316,7 @@ def _ingest_write_staging(kdir, source, candidates):
     abs_dir = os.path.join(kdir, rel_dir)
     previews = os.path.join(abs_dir, "previews")
     if os.path.isdir(previews):
-        shutil.rmtree(previews, ignore_errors=True)
+        wholefile.remove_tree(previews, ignore_errors=True)
     os.makedirs(previews, exist_ok=True)
     wholefile.write_whole(
         os.path.join(abs_dir, "candidates.jsonl"),

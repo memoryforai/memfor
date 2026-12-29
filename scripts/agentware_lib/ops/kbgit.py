@@ -39,6 +39,7 @@ import sys
 
 import agentware_lib.core.config as config
 import agentware_lib.core.say as say
+import agentware_lib.ops.gitenv as gitenv
 from agentware_lib.core.gitio import _git, git_status_lines
 from agentware_lib.core.kblayout import KB_INDEX_LOCK_REL
 
@@ -59,6 +60,12 @@ def git_has_upstream(target):
         return False
     cp = _git(target, "rev-parse", "--abbrev-ref",
               "--symbolic-full-name", "@{upstream}")
+    return cp.returncode == 0 and bool(cp.stdout.strip())
+
+
+def git_has_server(target):
+    """True iff this clone names a server at all, whichever branch follows it."""
+    cp = _git(target, "remote")
     return cp.returncode == 0 and bool(cp.stdout.strip())
 
 
@@ -109,14 +116,24 @@ def cmd_kb_git_status(args):
 
 
 def _say_what_waits(target):
-    """To the error output: what is written and cannot go into git now, and why."""
+    """To the error output: on which branch the memory is kept, what is written and
+    cannot go into git now, and what holds up the news of the others, each with why.
+    """
     # Function-local: the saver stands on kbstage, and that on this module.
+    import agentware_lib.ops.branchword as branchword
     import agentware_lib.ops.saver as saver
     import agentware_lib.ops.staging as staging
+    import agentware_lib.ops.typedword as typedword
     folder, team, area = staging._memory_of(target)
-    said = _refusal(saver.waiting(folder, team, area))
-    said += [say.saved(s, **parts) for s, parts in
-             saver.keys_waiting(folder, team, area)]
+    if not git_is_work_tree(target) or saver.is_engine(gitenv.Clone(folder)):
+        return
+    waits = _refusal(saver.waiting(folder, team, area))
+    # If it is not known on which branch the memory is, both have the same answer.
+    said = [line for line in (say.saved(s, **parts) for s, parts in
+                              branchword.branch(folder)[1]) if line not in waits]
+    said += waits + [say.saved(s, **parts) for s, parts in
+                     saver.keys_waiting(folder, team, area)
+                     + typedword.what_waits(target)]
     aside = saver.lies(folder, team)
     if aside:
         said.append(say.saved(aside[0], **aside[1]))
@@ -207,6 +224,7 @@ def _first_line(text, fallback):
 
 _EXPORTS = [
     "git_is_work_tree",
+    "git_has_server",
     "git_has_upstream",
     "git_is_clean",
     "git_status",

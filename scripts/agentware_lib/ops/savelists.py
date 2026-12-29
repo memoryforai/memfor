@@ -1,11 +1,11 @@
 """agentware_lib.ops.savelists — after news have come: the lists of this computer (layer: ops).
 
-Owns: changed(), the folders whose entries a move has changed; and renew(), which
+Owns: touched(), the folders whose entries are among some files; and renew(), which
 makes the index and the lists of those folders anew, and the skill list, so that a
 colleague's note is found at once.
 Does NOT own: how a list is made (agentware_lib.knowledge.index.indexrebuild); the
 move (agentware_lib.ops.savemove); the sentences (agentware_lib.core.say).
-Layer deps: ops -> core (kblayout), knowledge (index.indexrebuild) and ops (gitobjects, saver, and
+Layer deps: ops -> core (kblayout), knowledge (index.indexrebuild) and ops (saver, and
 inside one function kbpull).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
@@ -17,18 +17,17 @@ import os
 
 import agentware_lib.core.kblayout as kblayout
 import agentware_lib.knowledge.index.indexrebuild as indexrebuild
-import agentware_lib.ops.gitobjects as gitobjects
 import agentware_lib.ops.saver as saver
 
 _SKILLS = "skills"
 
 
-def changed(clone, before, after):
+def touched(clone, files):
     """{folder of a team, of `shared/` or of a flat memory: whether a skill is among
-    the entries that differ between these two commits}.
+    those of `files` that are entries}.
     """
     out = {}
-    for path in gitobjects.changed(clone.top, before, after):
+    for path in files:
         inner = clone.inner(path)
         kind = inner.split("/")[0] if inner else None
         if kind in kblayout.KNOWLEDGE_SUBDIRS:
@@ -62,7 +61,7 @@ def renew(clone, folders):
 
 
 _EXPORTS = [
-    "changed",
+    "touched",
     "renew",
 ]
 

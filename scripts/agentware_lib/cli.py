@@ -27,8 +27,8 @@ import os
 import sys
 
 from . import verbs
-from .core import filelock, projectcontext, say
-from .features import migratecmd
+from .core import filelock, projectcontext, say, wholefile
+from .features import aftercommand, migratecmd
 
 
 def assemble_parser():
@@ -98,14 +98,20 @@ def main(argv=None):
 
     A writer that gets no lock on the memory ends here too, whichever verb it is:
     one sentence, exit code 125, and nothing was written.
+
+    A writer that has written a note is followed by one save and one send
+    (``features.aftercommand``), here for the same reason: a command that writes
+    cannot be added without them.
     """
     parser = build_parser()
     args = parser.parse_args(argv)
+    wholefile.begin()
     try:
         rc = migratecmd._kb_predispatch_gate(args)
         if rc is not None:
             return rc
-        return args.func(args)
+        aftercommand.before(args.func)
+        return aftercommand.after(args.func, args.func(args))
     except filelock.NoLock as refused:
         sys.stderr.write(say.no_lock(refused.situation, folder=refused.folder,
                                      seconds=refused.seconds,

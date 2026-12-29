@@ -62,6 +62,46 @@
       "post": "filename stem under decisions/ (free text is normalized to a hyphenated slug)",
       "verdict": "enriched",
       "reason": "The verb genuinely changed, and the pre text had become WRONG rather than merely terse: aw-pre-merge's `decide` took --topic verbatim, so 'hyphenated slug' was an unenforced request the operator had to satisfy by hand or repair with `index remove` + re-add afterwards. Plan task 91 put both curation verbs on `learn`'s one slug grammar, so the help now states what the code guarantees. Restoring the pre text would under-describe a normalization the verb performs."
+    },
+    {
+      "node": "kb-git",
+      "action": "<sub>merge-continue",
+      "pre": "continue a paused prose-merge rebase after the entry files were reconciled, rebuild derived files, then push",
+      "post": "nothing is ever left to continue; it still answers for older scripts",
+      "verdict": "adjudicated",
+      "reason": "The verb changed: memfor merges beside the folder instead of rebasing (`ops.savesend`), and the pre text would now be wrong. No merge stops half-way any more. The word stays, with exit code 0, because a loop script of an older engine calls it."
+    },
+    {
+      "node": "kb-git",
+      "action": "<sub>pull",
+      "pre": "fast-forward the KB repo from upstream at a safe point (no-op when dirty / offline / no upstream)",
+      "post": "bring the news of the others into this folder; nothing is sent, and no unsaved text is written over",
+      "verdict": "adjudicated",
+      "reason": "The verb changed: memfor merges beside the folder instead of rebasing (`ops.savesend`), and the pre text would now be wrong. News come also beside unsent notes and unsaved text of one's own; still a skip without a server or a network."
+    },
+    {
+      "node": "kb-git",
+      "action": "<sub>push",
+      "pre": "push KB commits to upstream, auto-resolving derived-file conflicts via index rebuild (no-op when offline / no upstream)",
+      "post": "send all that is in git here and bring the news of the others (offline or no server: said, never an error)",
+      "verdict": "adjudicated",
+      "reason": "The verb changed: memfor merges beside the folder instead of rebasing (`ops.savesend`), and the pre text would now be wrong. The index and the lists are not in git, so there is nothing derived to resolve; still no error without a server or a network."
+    },
+    {
+      "node": "kb-git_push",
+      "action": "--max-retries",
+      "pre": "bounded pull→resolve→push retries on a re-push race before failing loud (default: 3)",
+      "post": "accepted, without effect",
+      "verdict": "adjudicated",
+      "reason": "The verb changed: memfor merges beside the folder instead of rebasing (`ops.savesend`), and the pre text would now be wrong. The option is still taken, so no older call breaks; a faster colleague is met by beginning again until the time is over."
+    },
+    {
+      "node": "kb-git_push",
+      "action": "--on-prose-conflict",
+      "pre": "same-entry (non-derived) conflict disposition: 'abort' fails loud (default); 'pause' leaves the rebase in progress + lists the conflicted entry files (rc 3) for the MERGE_PROMPT",
+      "post": "accepted, without effect: of two texts for one line the server's stands, and yours is kept (see `kb-git aside`)",
+      "verdict": "adjudicated",
+      "reason": "The verb changed: memfor merges beside the folder instead of rebasing (`ops.savesend`), and the pre text would now be wrong. The option is still taken, so no older call breaks; the text that lost a conflict lies on the shelf and is named."
     }
   ],
   "session": [

@@ -6,8 +6,8 @@ Split out because the wave's owning unit file for `ops.kbsync` outgrew the
 600-line corpus cap; the seam is the one the MODULE itself has — the PUSH
 pipeline (`test_kbsync`: the nothing-lost gate, the four pipeline steps, the
 order that joins them, and the bounded retry) and the two CLI HANDLERS
-(`test_kbsync_handlers`: the shared precondition chain, the prose-merge
-continuation, and the stream split each handler owns).
+(`test_kbsync_handlers`: the shared precondition chain and what each handler
+answers).
 
 `SeamRestoringTest` lives here rather than in either part on purpose: it names
 every module-level seam this suite injects into, and a second copy is exactly
@@ -32,6 +32,7 @@ import agentware_lib.knowledge.index as index  # noqa: E402
 import agentware_lib.ops.kbgit as kbgit  # noqa: E402
 import agentware_lib.ops.kbsync as kbsync  # noqa: E402
 import agentware_lib.ops.staging as staging  # noqa: E402
+import agentware_lib.ops.typedword as typedword  # noqa: E402
 
 
 class _CP(object):
@@ -85,7 +86,8 @@ class SeamRestoringTest(unittest.TestCase):
             (kbsync, "kb_nothing_lost_gate", kbsync.kb_nothing_lost_gate),
             (kbsync, "kb_git_push_once", kbsync.kb_git_push_once),
             (kbsync, "kb_git_push_synced", kbsync.kb_git_push_synced),
-            (kbsync, "kb_git_merge_continue", kbsync.kb_git_merge_continue),
+            (typedword, "push", typedword.push),
+            (typedword, "folder_again", typedword.folder_again),
             (kbsync, "_push_attempt", kbsync._push_attempt),
             (kbsync, "_push_after_clean_rebase",
              kbsync._push_after_clean_rebase),
@@ -115,7 +117,7 @@ class SeamRestoringTest(unittest.TestCase):
              index.build_index_from_frontmatter),
             (index, "validate_index", index.validate_index),
             (kbgit, "git_is_work_tree", kbgit.git_is_work_tree),
-            (kbgit, "git_has_upstream", kbgit.git_has_upstream),
+            (kbgit, "git_has_server", kbgit.git_has_server),
             (kbgit, "git_toplevel", kbgit.git_toplevel),
         ]
         for mod, name, val in self._saved:

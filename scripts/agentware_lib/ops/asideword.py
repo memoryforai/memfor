@@ -4,10 +4,10 @@ Owns: aside(), which lists what lies aside for a team or clears one entry or all
 the look at every clone of this computer before an answer; the question before a
 text goes that lies nowhere else; and the handler cmd_kb_git_aside.
 Does NOT own: the shelf (agentware_lib.ops.shelf) and its copies
-(agentware_lib.ops.shelfcopy); what counts as a person's terminal, the caller hands
-over `ask`; the parser of `kb-git` (agentware_lib.ops.kbsync); the sentences
+(agentware_lib.ops.shelfcopy); what counts as a person's terminal
+(agentware_lib.core.personterminal); the parser of `kb-git` (agentware_lib.ops.kbsync); the sentences
 (agentware_lib.core.say).
-Layer deps: ops -> core (config, say) and ops (gitenv, saverundo, shelf, shelfcopy,
+Layer deps: ops -> core (config, personterminal, say) and ops (gitenv, saverundo, shelf, shelfcopy,
 staging, for the memory that is meant).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
@@ -19,6 +19,7 @@ import os
 import sys
 
 import agentware_lib.core.config as config
+import agentware_lib.core.personterminal as personterminal
 import agentware_lib.core.say as say
 import agentware_lib.ops.gitenv as gitenv
 import agentware_lib.ops.saverundo as saverundo
@@ -150,8 +151,8 @@ def aside(folder, team, which=None, ask=None, limit=WAIT):
 def cmd_kb_git_aside(args):
     """List what lies on the shelf of the caller's team, or clear it.
 
-    All of it are sentences to a person, so they go to the error output. Nobody can
-    say yes here yet: what lies nowhere else goes only by its number.
+    All of it are sentences to a person, so they go to the error output. Only a person
+    in a terminal is asked. Without one, what lies nowhere else goes only by its number.
     """
     override = getattr(args, "path", None)
     target = (os.path.abspath(os.path.expanduser(override)) if override
@@ -159,7 +160,9 @@ def cmd_kb_git_aside(args):
     if not target:
         return 1
     folder, team, _area = staging._memory_of(target)
-    code, notes = aside(folder, team, getattr(args, "done", None))
+    code, notes = aside(folder, team, getattr(args, "done", None),
+                        personterminal.asked if personterminal.is_person_terminal()
+                        else None)
     for situation, parts in notes:
         sys.stderr.write(say.saved(situation, **parts) + "\n")
     return code

@@ -64,11 +64,14 @@ class Sent:
     out     the files that the server does not get; they stay in the folder
     there   the commit of the server that holds what is sent, None without one
     pushes  how often something was pushed
+    came    how many files of the others have come into the folder
+    rebuilt True if entries were among them: the lists of their folders are new
     """
 
     def __init__(self, state="here"):
         self.state, self.why, self.news, self.notes = state, None, None, []
         self.out, self.there, self.pushes = set(), None, 0
+        self.came, self.rebuilt = 0, False
 
 
 class _Send:
@@ -84,7 +87,7 @@ class _Send:
         self.last = "there was no time left"
         self.view, self.merge = None, None
         self.unsure = None    # a commit and its base: pushed, but without an answer
-        self.moved = {}       # see savelists.changed: what the move has brought
+        self.moved = {}       # see savelists.touched: what the move has brought
 
     # --- the rounds
     def go(self):
@@ -168,7 +171,7 @@ class _Send:
         opened = clone.branch()
         bad = saverundo.stopped(clone, opened)
         if not bad:
-            savemove.settle(clone, self._say)
+            self._brought(savemove.settle(clone, self._say))
         if not bad and opened != kept:
             bad = NotYet("not sent, other branch", open=short(opened), branch=short(kept))
         bad = bad or branchword.another(clone, self.note)
@@ -378,8 +381,14 @@ class _Send:
                     saverundo.run(clone, "update-ref", "-m", saveagain.TITLE,
                                   savebranch.tracking(self.note), there)
                 if before != to:
-                    self.moved = savelists.changed(clone, before, to)
+                    self._brought(gitobjects.changed(clone.top, before, to))
         return None
+
+    def _brought(self, files):
+        """These files of the others are in the folder now, their lists are old."""
+        self.sent.came += len(files)
+        for folder, skills in savelists.touched(self.clone, files).items():
+            self.moved[folder] = self.moved.get(folder, False) or skills
 
     # --- afterwards
     def check(self):
@@ -507,6 +516,7 @@ def send(folder, team=None, saved=None, me=None, runs=(), limit=WAIT, may_push=T
     finally:
         at_work.forget()
     out.notes += savelists.renew(clone, at_work.moved)
+    out.rebuilt = bool(at_work.moved)
     return out
 
 

@@ -1,32 +1,22 @@
 """agentware_lib.ops.kbsync -- KB-git push/merge orchestration + the nothing-lost gate (layer: ops).
 
-Owns: the deterministic, agent-free KB-git PUSH/MERGE workflow (feature 260625-kb-git-sync,
-Phases 4-5) -- the mechanical nothing-lost gate kb_nothing_lost_gate (C-2: rebuild+validate
-the index from frontmatter, then assert the merged entry-ID set is a SUPERSET of every
-resolvable parent), the single-attempt push with derived-file conflict auto-resolution
-kb_git_push_once, its bounded pull->resolve->push retry wrapper kb_git_push_synced (C-2
-backoff+jitter), the prose-conflict merge continuation kb_git_merge_continue, their CLI
-handlers cmd_kb_git_push / cmd_kb_git_merge_continue, and the `kb-git` parser registrar
-register_kb_git (which wires ALL five kb-git sub-verbs: status -> kbgit, commit/pull ->
-staging, push/merge-continue -> here).
+Owns: the handlers of `kb-git push`, `merge-continue` and `branch`, the guards of a word
+that sends (_resolve_sync_target), and the `kb-git` parser registrar register_kb_git
+(which wires ALL kb-git sub-verbs: status -> kbgit, commit/pull -> staging, aside ->
+asideword); the mechanical nothing-lost gate kb_nothing_lost_gate, which the sender calls
+before each push; and, until the old tests of it have gone, the push by rebase
+(kb_git_push_once, kb_git_push_synced), which no command calls any more.
 
-Does NOT own: the scoped-staging engine + commit/pull workflow + push/entry-id/backoff
-PRIMITIVES it consumes (git_push / _push_was_rejected / RC_REPUSH_RACE / git_unmerged_paths /
-git_rebase_in_progress / file_has_conflict_markers / _is_derived_rel / git_entry_ids_at_ref /
-KB_PUSH_MAX_RETRIES / _kb_push_backoff_delay / cmd_kb_git_commit / cmd_kb_git_pull ->
-ops.staging); the read-only git work-tree STATE helpers (git_is_work_tree / git_toplevel /
-git_has_upstream / cmd_kb_git_status -> ops.kbgit); the low-level git runners (_git /
-_git_noninteractive_env / _git_upstream_name -> core.gitio); and the index rebuild/validate
-the gate calls (rebuild_kb / build_index_from_frontmatter / validate_index -> knowledge.index).
+Does NOT own: what push does (agentware_lib.ops.typedword, agentware_lib.ops.savesend);
+on which branch a memory is kept (agentware_lib.ops.branchword); who is a person
+(agentware_lib.core.personterminal); the sentences (agentware_lib.core.say); the push and
+entry-id primitives (agentware_lib.ops.staging); the read-only git state
+(agentware_lib.ops.kbgit); the index rebuild the gate calls (knowledge.index).
 
-Layer deps: ops.kbsync -> core (config/gitio/paths) DOWNWARD + knowledge.index DOWNWARD +
-the SAME-LAYER siblings ops.staging (as staging) and ops.kbgit (as kbgit) -- all acyclic:
-neither staging nor kbgit imports kbsync (kbsync is a pure sink, fan-in 0). Nothing above ops
-imports it.
+Layer deps: ops.kbsync -> core (config/gitio/paths/personterminal/say) + knowledge.index +
+the same-layer siblings asideword, branchword, kbgit, staging and typedword.
 
-Determinism: no agent, no LLM, no RNG (INV-1). The push retry backoff jitter is derived from
-attempt+pid in ops.staging; every conflict RESOLUTION is verified by the nothing-lost gate
-BEFORE the network push, so a lossy/invalid merge is rejected, never pushed.
+Determinism: no agent, no LLM, no RNG (INV-1).
 
 _EXPORTS is imported BY NAME onto the scripts/agentware facade so the resident fanout
 merge-queue gate (kb_nothing_lost_gate) + the dream repoint step (cmd_kb_git_push) resolve
@@ -41,10 +31,14 @@ import sys
 import time
 
 import agentware_lib.core.config as config
+import agentware_lib.core.personterminal as personterminal
+import agentware_lib.core.say as say
 import agentware_lib.knowledge.index as index
 import agentware_lib.ops.asideword as asideword
+import agentware_lib.ops.branchword as branchword
 import agentware_lib.ops.kbgit as kbgit
 import agentware_lib.ops.staging as staging
+import agentware_lib.ops.typedword as typedword
 from agentware_lib.core.gitio import _git, _git_noninteractive_env, _git_upstream_name
 from agentware_lib.core.paths import REPO_ROOT
 
@@ -354,7 +348,7 @@ def _resolve_sync_target(args, verb, skip_tail, require_upstream=False):
             % (verb, top))
         return None, 1
 
-    if require_upstream and not kbgit.git_has_upstream(target):
+    if require_upstream and not kbgit.git_has_server(target):
         print("%s: no upstream tracking branch — skipping push "
               "(local-only)." % verb)
         return None, 0
@@ -362,137 +356,58 @@ def _resolve_sync_target(args, verb, skip_tail, require_upstream=False):
 
 
 def cmd_kb_git_push(args):
-    """Push KB commits to upstream, auto-resolving derived-file conflicts.
+    """Send all that is in git here, and bring the news of the others.
 
-    Git-sync push (feature 260625-kb-git-sync, Task 4.1). Preconditions: the
-    target is a git work tree (C-4) with a configured upstream, and is NOT the
-    agentware package repo (C-3) — all four resolved by `_resolve_sync_target`.
-    A push rejected by a moved upstream is resolved by rebasing and regenerating
-    the DERIVED files (`index.json`, rosters, `FEATURES.md`) from the entry union
-    via `index rebuild` — never by an agent (C-1). Offline / no-upstream /
-    non-repo are graceful rc-0 skips (never block).
+    What it does is `typedword.push`. Preconditions: the target is a git work tree
+    (C-4) with a server, and is NOT the agentware package repo (C-3), all of them
+    resolved by `_resolve_sync_target`. Not sent, offline and laid aside are no error
+    (rc 0): the reason is said, and the next save tries again. `--as-one` sends all
+    that is unsent as one commit with the last texts. `--on-prose-conflict` and
+    `--max-retries` are still accepted and have no effect.
     """
+    if not getattr(args, "path", None):
+        typedword.folder_again(config.resolve_knowledge_dir())
     target, rc = _resolve_sync_target(args, "kb-git push", "skipping push",
                                       require_upstream=True)
     if target is None:
         return rc
-
     index.wait_for_turn(target)
-    mode = getattr(args, "on_prose_conflict", "abort")
-    retries = getattr(args, "max_retries", 3) or 3
-    rc, note = kb_git_push_synced(target, on_prose_conflict=mode,
-                                  max_retries=retries)
+    print("kb-git push: %s" % typedword.push(target, getattr(args, "as_one", False)))
+    return 0
 
-    if rc == 3 and note.startswith("PROSE_CONFLICT"):
-        # Paused on a same-entry prose conflict (Phase 5). Emit the conflicted
-        # entry paths on stdout (one per line) so the loop can feed them to the
-        # MERGE_PROMPT; the human note goes to stderr. The rebase is LEFT IN
-        # PROGRESS — the loop reconciles, then runs `kb-git merge-continue`.
-        files = [l for l in note.splitlines()[1:] if l.strip()]
-        for f in files:
-            print(f)
-        sys.stderr.write(
-            "kb-git push: prose conflict in %d entry file(s) — rebase left in "
-            "progress; reconcile via the MERGE_PROMPT, then run "
-            "`kb-git merge-continue`.\n" % len(files))
-        return 3
-
-    stream = sys.stdout if rc == 0 else sys.stderr
-    stream.write("kb-git push: %s\n" % note)
-    return rc
-
-def kb_git_merge_continue(target):
-    """Finish a prose-merge rebase after the agent reconciled the entry files.
-
-    Phase 5 second half. Preconditions: a rebase is in progress (left by
-    `kb-git push --on-prose-conflict pause`) and the conflicted ENTRY files have
-    been reconciled in the work tree (both sides' facts retained, no conflict
-    markers). Deterministic, C-1/C-2:
-
-      1. Require a rebase in progress (else nothing to continue).
-      2. Refuse if any reconciled entry file still carries conflict markers — the
-         prose merge is incomplete (do NOT continue, do NOT abort: the partial
-         work is preserved for another reconciliation pass).
-      3. Stage the reconciled entry files, then UNCONDITIONALLY rebuild the
-         DERIVED files (`index.json`, rosters, `FEATURES.md`) from the entry
-         frontmatter union (`rebuild_kb`) — so even if the agent touched a derived
-         file it is overwritten with the canonical regenerated content (C-1).
-      4. `rebase --continue`, then push.
-
-    Returns (rc, note). rc 0 == pushed; rc 1 == fail loud (the rebase is left in
-    place for inspection, never silently aborted).
-    """
-    env = _git_noninteractive_env()
-    if not staging.git_rebase_in_progress(target):
-        return 1, "no rebase in progress — nothing to continue"
-
-    unmerged = staging.git_unmerged_paths(target)
-    entry_unmerged = [p for p in unmerged if not staging._is_derived_rel(p)]
-    for rel in entry_unmerged:
-        if staging.file_has_conflict_markers(os.path.join(target, rel)):
-            return 1, ("unresolved conflict markers remain in %s — prose merge "
-                       "incomplete (not continuing; rebase left in place)" % rel)
-
-    # Stage the agent-reconciled entry files (C-1: derived files are NEVER
-    # hand-merged — they are regenerated below).
-    if entry_unmerged:
-        add = _git(target, "add", "--", *entry_unmerged)
-        if add.returncode != 0:
-            return 1, "git add (entry files) failed: %s" % add.stderr.strip()
-
-    # Regenerate the DERIVED files from the reconciled entry union — never merged.
-    data, _rosters, errors = index.rebuild_kb(target)
-    if errors:
-        return 1, "rebuild after prose merge failed: %s" % "; ".join(errors)
-
-    # The ONE caller that legitimately stages DERIVED files: this step just
-    # REGENERATED them from the merged entry union, so they are the output of the
-    # merge rather than a stale artifact, and leaving them unstaged leaves the
-    # tree dirty for the next lane. Still scoped — cross-team paths and oversized
-    # blobs are refused exactly as everywhere else.
-    rc2, _n2, _rej2 = staging.kb_git_stage_scoped(target, allow_derived=True)
-    if rc2 != 0:
-        return 1, "git add (derived) failed (scoped allowlist)"
-
-    # Nothing-lost gate (C-2): the reconciled (mid-rebase) work tree must rebuild
-    # to a valid index whose entry-ID set is a superset of BOTH parents. On
-    # failure leave the rebase in place (never silently abort — the partial work
-    # is preserved for another reconciliation pass) and fail loud BEFORE the push.
-    ok, gnote = kb_nothing_lost_gate(target, ["ORIG_HEAD", "@{upstream}"],
-                                     base=_both_had(target, "@{upstream}"))
-    if not ok:
-        return 1, gnote
-
-    cont = _git(target, "rebase", "--continue", env=env)
-    if cont.returncode != 0:
-        return 1, "rebase --continue failed: %s" % kbgit._first_line(
-            cont.stderr or "rebase --continue failed", "")
-
-    push = staging.git_push(target)
-    if push.returncode == 0:
-        return 0, "pushed (prose conflict reconciled; derived files rebuilt)"
-    return 1, "push rejected after prose merge (re-push race)"
 
 def cmd_kb_git_merge_continue(args):
-    """Continue a paused prose-merge rebase, then push (feature 260625-kb-git-sync).
+    """There is nothing to continue any more: no merge ever stops half-way here.
 
-    Runs after the curated MERGE_PROMPT reconciled the conflicted entry markdown.
-    Same scope guards as push, through the SAME `_resolve_sync_target`: a
-    non-repo target is a graceful no-op (C-4) and the agentware package repo is
-    refused (C-3) — but NOT the upstream check, because a paused rebase must be
-    finishable on a repo whose upstream has since gone away. The derived files
-    are always rebuilt from frontmatter, never hand-merged (C-1).
+    The word still answers, for a loop script of an older day calls it. Same guards
+    as push, through the SAME `_resolve_sync_target`.
     """
     target, rc = _resolve_sync_target(args, "kb-git merge-continue",
                                       "nothing to continue")
     if target is None:
         return rc
+    print("kb-git merge-continue: nothing to continue")
+    return 0
 
-    with index.lock_if_there(target):
-        rc, note = kb_git_merge_continue(target)
-    stream = sys.stdout if rc == 0 else sys.stderr
-    stream.write("kb-git merge-continue: %s\n" % note)
-    return rc
+
+def cmd_kb_git_branch(args):
+    """Say on which branch the memory is kept and where it goes, or note it.
+
+    A name is noted only for a person in a terminal: whoever sets it wrongly hides
+    the notes of a whole team from the others.
+    """
+    override, name = getattr(args, "path", None), getattr(args, "name", None)
+    target = (os.path.abspath(os.path.expanduser(override)) if override
+              else config.require_knowledge_dir())
+    if not target:
+        return 1
+    if name and not personterminal.is_person_terminal():
+        code, notes = branchword.REFUSED, [("a person says this", dict(branch=name))]
+    else:
+        code, notes = branchword.branch(staging._memory_of(target)[0], name)
+    for situation, parts in notes:
+        sys.stderr.write(say.saved(situation, **parts) + "\n")
+    return code
 
 
 #: Verb declaration — the ONE place this verb is registered. Discovered by
@@ -550,8 +465,8 @@ def register_kb_git(sub, fmt_parent):
 
     p_kbpull = kbgit_sub.add_parser(
         "pull",
-        help="fast-forward the KB repo from upstream at a safe point (no-op "
-             "when dirty / offline / no upstream)")
+        help="bring the news of the others into this folder; nothing is sent, "
+             "and no unsaved text is written over")
     p_kbpull.add_argument(
         "--path", default=None,
         help="KB repo dir to pull (default: the resolved knowledge dir)")
@@ -559,38 +474,50 @@ def register_kb_git(sub, fmt_parent):
 
     p_kbpush = kbgit_sub.add_parser(
         "push",
-        help="push KB commits to upstream, auto-resolving derived-file "
-             "conflicts via index rebuild (no-op when offline / no upstream)")
+        help="send all that is in git here and bring the news of the others "
+             "(offline or no server: said, never an error)")
     p_kbpush.add_argument(
         "--path", default=None,
         help="KB repo dir to push (default: the resolved knowledge dir)")
     p_kbpush.add_argument(
         "--on-prose-conflict", dest="on_prose_conflict",
         choices=("abort", "pause"), default="abort",
-        help="same-entry (non-derived) conflict disposition: 'abort' fails loud "
-             "(default); 'pause' leaves the rebase in progress + lists the "
-             "conflicted entry files (rc 3) for the MERGE_PROMPT")
+        help="accepted, without effect: of two texts for one line the server's "
+             "stands, and yours is kept (see `kb-git aside`)")
     p_kbpush.add_argument(
         "--max-retries", dest="max_retries", type=int, default=3,
-        help="bounded pull→resolve→push retries on a re-push race before "
-             "failing loud (default: 3)")
+        help="accepted, without effect")
+    p_kbpush.add_argument(
+        "--as-one", dest="as_one", action="store_true",
+        help="save the open text, then send all that is unsent as one commit with "
+             "the last texts")
     p_kbpush.set_defaults(func=cmd_kb_git_push)
 
     p_kbcont = kbgit_sub.add_parser(
         "merge-continue",
-        help="continue a paused prose-merge rebase after the entry files were "
-             "reconciled, rebuild derived files, then push")
+        help="nothing is ever left to continue; it still answers for older scripts")
     p_kbcont.add_argument(
         "--path", default=None,
         help="KB repo dir to continue (default: the resolved knowledge dir)")
     p_kbcont.set_defaults(func=cmd_kb_git_merge_continue)
+
+    p_kbbranch = kbgit_sub.add_parser(
+        "branch",
+        help="say on which branch the memory is kept and where it goes, or set it")
+    p_kbbranch.add_argument(
+        "name", nargs="?", metavar="NAME", default=None,
+        help="keep the memory on this branch (only a person in a terminal)")
+    p_kbbranch.add_argument(
+        "--path", default=None,
+        help="KB repo dir (default: the resolved knowledge dir)")
+    p_kbbranch.set_defaults(func=cmd_kb_git_branch)
 
 
 _EXPORTS = [
     "kb_nothing_lost_gate", "_push_attempt", "_push_after_clean_rebase",
     "_prose_conflict_disposition", "_resolve_derived_conflict",
     "kb_git_push_once", "_rebase_and_push", "kb_git_push_synced", "_resolve_sync_target",
-    "cmd_kb_git_push", "kb_git_merge_continue", "cmd_kb_git_merge_continue",
+    "cmd_kb_git_push", "cmd_kb_git_merge_continue", "cmd_kb_git_branch",
 ]
 
 __all__ = list(_EXPORTS)

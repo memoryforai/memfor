@@ -232,7 +232,6 @@ _KB_LOCK_ONLY_TARGETS = (
     ("agentware_lib.ops.staging", "cmd_kb_git_commit"),
     ("agentware_lib.ops.kbpull", "cmd_kb_git_pull"),
     ("agentware_lib.ops.kbsync", "cmd_kb_git_push"),
-    ("agentware_lib.ops.kbsync", "cmd_kb_git_merge_continue"),
     ("agentware_lib.ops.fleet.fleetshard", "cmd_fleet_emit"),
     ("agentware_lib.features.graphdag.graphedit", "cmd_graph_new"),
     ("agentware_lib.features.graphdag.graphedit", "cmd_graph_add_node"),

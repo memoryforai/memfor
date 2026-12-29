@@ -211,7 +211,8 @@ class RefutationTest(unittest.TestCase):
         """Not one representative row -- ALL 242, so no row is inert."""
         inert = []
         for row in self.fx["rows"]:
-            report = bd.check(self.fx, self._shrink(self.tree, row["name"]))
+            name = row.get("successor", row["name"]).split("::")[-1]
+            report = bd.check(self.fx, self._shrink(self.tree, name))
             if not bd.violations(report):
                 inert.append(row["name"])
         self.assertEqual([], inert)
@@ -347,6 +348,17 @@ class RefutationTest(unittest.TestCase):
         self.assertTrue(bd.violations(report))
         self.assertTrue(any(hit["name"] == row["name"]
                             for hit in report["donor_longer"]))
+
+    def test_a_gone_definition_is_carried_by_its_successor(self):
+        """The successor must exist and keep its length, and the old name stay gone."""
+        rows = [r for r in self.fx["rows"] if r.get("successor")]
+        self.assertTrue(rows)
+        for row in rows:
+            name = row["successor"].split("::")[1]
+            without = {k: v for k, v in self.tree.items() if k != name}
+            back = dict(self.tree, **{row["name"]: [("scripts/x.py", "x" * 9999)]})
+            for tree in (self._shrink(self.tree, name), without, back):
+                self.assertTrue(bd.violations(bd.check(self.fx, tree)), row["name"])
 
     def _fixture_with_a_deferred_row(self):
         """The live fixture, with ONE row re-adjudicated as deferred.

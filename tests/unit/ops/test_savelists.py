@@ -25,20 +25,14 @@ text
 """
 
 
-class ChangedTest(SaverTestCase):
-
-    def changed(self, *names):
-        before = self.git("rev-parse", "HEAD")
-        for name in names:
-            self.put(name, "new\n")
-        self.by_hand()
-        return savelists.changed(self.clone, before, self.git("rev-parse", "HEAD"))
+class TouchedTest(SaverTestCase):
 
     def test_only_folders_whose_entries_differ(self):
-        self.assertEqual(self.changed("README.md", "teams/ops/list.md",
-                                      "teams/ops/work/p/plan.md"), {})
-        self.assertEqual(self.changed("teams/ops/learnings/a.md", "teams/ui/skills/s/SKILL.md",
-                                      "teams/ui/learnings/b.md"),
+        self.assertEqual(savelists.touched(self.clone, [
+            "README.md", "teams/ops/list.md", "teams/ops/work/p/plan.md"]), {})
+        self.assertEqual(savelists.touched(self.clone, [
+            "teams/ops/learnings/a.md", "teams/ui/skills/s/SKILL.md",
+            "teams/ui/learnings/b.md"]),
                          {"teams/ops/": False, "teams/ui/": True})
 
 

@@ -24,8 +24,8 @@ handlers in agentware_lib.features.proposals (wave-6 seam 21), reaching this mod
 catalog handlers via the `_skills` sibling alias; it is declared in that module's
 `__verbs__` and resolved by the assembler from there, NOT re-exported.
 
-Layer deps: features.skills -> core (config, frontmatter, paths, gitio._git) +
-knowledge (index) + features.skillmanifest (sideways, one-way), all DOWNWARD.
+Layer deps: features.skills -> core (config, frontmatter, paths, gitio._git,
+wholefile) + knowledge (index) + features.skillmanifest (sideways, one-way), all DOWNWARD.
 read_skill_frontmatter is CONSUMED UP by knowledge (build_index_from_frontmatter
 -> rebuild_kb) and by features.proposals (near_duplicate_proposal) via a
 FUNCTION-LOCAL (lazy) import -- one of the five measured irreducible upward
@@ -50,13 +50,13 @@ Fan-in: 4 (modules that import this; see catalog/modules.json depended_on_by; re
 import json
 import os
 import re
-import shutil
 import subprocess  # noqa: F401 -- resolves the by-name-imported gitio._git's LOAD_GLOBAL 'subprocess' (global-resolve gate)
 import sys
 
 import agentware_lib.core.config as config
 import agentware_lib.core.frontmatter as frontmatter
 import agentware_lib.core.paths as paths
+import agentware_lib.core.wholefile as wholefile
 import agentware_lib.knowledge.index as index
 import agentware_lib.knowledge.skillentry as skillentry
 from agentware_lib.core.gitio import _git
@@ -362,7 +362,7 @@ def _copy_skill_tree(src_dir, dest_dir):
         target_root = dest_dir if rel == "." else os.path.join(dest_dir, rel)
         os.makedirs(target_root, exist_ok=True)
         for fn in files:
-            shutil.copy2(os.path.join(root, fn), os.path.join(target_root, fn))
+            wholefile.copy(os.path.join(root, fn), os.path.join(target_root, fn))
     return True, "copied"
 
 
@@ -527,7 +527,7 @@ def cmd_skill_remove(args):
     dest_dir = os.path.join(kdir, "skills", name)
     removed_files = False
     if not getattr(args, "keep_files", False) and os.path.isdir(dest_dir):
-        shutil.rmtree(dest_dir)
+        wholefile.remove_tree(dest_dir)
         removed_files = True
 
     if not had_entry and not removed_files:

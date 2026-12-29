@@ -7,10 +7,8 @@ either went red somewhere else or nowhere.
 
 What this file is built to make falsifiable:
 
-  * the ORDER of `_pull_preconditions`. All three can be unmet at once, and the
-    notice the operator gets decides which thing they go and fix. Every arm is
-    asserted on a fixture where a LATER precondition would ALSO have failed, so
-    a transposition changes the message rather than reproducing it.
+  * the ORDER of `_pull_preconditions`. Both can be unmet at once, and the
+    notice the operator gets decides which thing they go and fix.
   * `NEVER RAISES`. Both reconciliations are best-effort by contract: a
     reconciliation that breaks the sync it follows is worse than the staleness
     it fixes. Each is driven with its collaborator wired to RAISE, and the
@@ -32,14 +30,20 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = TESTS_DIR
 REPO = os.path.dirname(HERE)
 if os.path.join(REPO, "scripts") not in sys.path:
     sys.path.insert(0, os.path.join(REPO, "scripts"))
 
+from tests.unit.ops._send_support import SendTestCase  # noqa: E402
+
+import agentware_lib.knowledge.index.indexlock as indexlock  # noqa: E402
 import agentware_lib.ops.kbgit as kbgit  # noqa: E402
 import agentware_lib.ops.kbpull as kbpull  # noqa: E402
+import agentware_lib.ops.savesend as savesend  # noqa: E402
+import agentware_lib.ops.saveserver as saveserver  # noqa: E402
 
 #: Absolute on every platform: on Windows `/kb` has no drive.
 KB = os.path.abspath("/kb")
@@ -88,6 +92,17 @@ def _capture(fn, *a, **k):
     return rv, out.getvalue(), err.getvalue()
 
 
+def own_skill_list(test):
+    """A pull reconciles skills: keep that off the operator's own lockfile."""
+    folder = tempfile.TemporaryDirectory(prefix="aw-skills-", ignore_cleanup_errors=True)
+    test.addCleanup(folder.cleanup)
+    env = mock.patch.dict(os.environ, {
+        "AGENTWARE_SKILLS_LOCK_PATH": os.path.join(folder.name, "skills.lock.json"),
+        "AGENTWARE_SKILLS_HARNESS_DIR": os.path.join(folder.name, "harness-skills")})
+    env.start()
+    test.addCleanup(env.stop)
+
+
 class SeamRestoringTest(unittest.TestCase):
     """Restores every module-level seam this file injects into. The originals
     are captured in `setUp` BEFORE any test patches anything: a cleanup
@@ -97,13 +112,10 @@ class SeamRestoringTest(unittest.TestCase):
     def setUp(self):
         self._saved = [
             (kbpull, "_git", kbpull._git),
-            (kbpull, "_git_head", kbpull._git_head),
-            (kbpull, "git_pull_ff", kbpull.git_pull_ff),
+            (savesend, "pull", savesend.pull),
             (kbpull, "git_fetch", kbpull.git_fetch),
-            (kbpull.index, "lock_if_there", kbpull.index.lock_if_there),
             (kbpull, "git_is_work_tree", kbpull.git_is_work_tree),
-            (kbpull, "git_has_upstream", kbpull.git_has_upstream),
-            (kbpull, "git_is_clean", kbpull.git_is_clean),
+            (kbpull, "git_has_server", kbpull.git_has_server),
             (kbpull, "_pull_preconditions", kbpull._pull_preconditions),
             (kbpull, "_kb_entry_files_changed", kbpull._kb_entry_files_changed),
             (kbpull, "_rebuild_kb_after_pull", kbpull._rebuild_kb_after_pull),
@@ -117,29 +129,17 @@ class SeamRestoringTest(unittest.TestCase):
         ]
         for mod, name, val in self._saved:
             self.addCleanup(setattr, mod, name, val)
+        own_skill_list(self)
 
 
 class GitPrimitivesTest(SeamRestoringTest):
-    """`git_pull_ff` / `git_fetch` — the two non-interactive git invocations."""
+    """`git_fetch` — read-only, and never a question for a password."""
 
     def setUp(self):
         SeamRestoringTest.setUp(self)
         self.calls = []
         kbpull._git = lambda t, *a, **k: (self.calls.append((t, a, k))
                                           or _CP(returncode=0))
-
-    def test_pull_ff_refuses_to_create_a_merge_commit(self):
-        """`--ff-only` is the whole safety property: real divergence is the
-        push/rebase path's business, and a merge commit here would rewrite the
-        KB's history behind the operator's back."""
-        kbpull.git_pull_ff(KB)
-        _t, argv, _kw = self.calls[0]
-        self.assertEqual(argv, ("merge", "--ff-only", "@{upstream}"))
-
-    def test_pull_ff_never_prompts_for_credentials(self):
-        kbpull.git_pull_ff(KB)
-        _t, _argv, kw = self.calls[0]
-        self.assertEqual(kw["env"]["GIT_TERMINAL_PROMPT"], "0")
 
     def test_fetch_is_quiet_and_read_only(self):
         """A fetch updates only the remote-tracking refs, which is what makes
@@ -156,14 +156,13 @@ class GitPrimitivesTest(SeamRestoringTest):
 
 
 class PullPreconditionsTest(SeamRestoringTest):
-    """`_pull_preconditions` — three guards whose ORDER decides which fact the
-    operator is told, on a repo where more than one can be false at once."""
+    """`_pull_preconditions` — two guards whose ORDER decides which fact the
+    operator is told. Open files are no guard any more: the news come beside them."""
 
     def setUp(self):
         SeamRestoringTest.setUp(self)
         kbpull.git_is_work_tree = lambda t: True
-        kbpull.git_has_upstream = lambda t: True
-        kbpull.git_is_clean = lambda t: True
+        kbpull.git_has_server = lambda t: True
 
     def test_all_three_met_returns_true_and_prints_nothing(self):
         ok, out, err = _capture(kbpull._pull_preconditions, KB)
@@ -172,40 +171,26 @@ class PullPreconditionsTest(SeamRestoringTest):
 
     def test_a_non_work_tree_is_reported_first(self):
         kbpull.git_is_work_tree = lambda t: False
-        kbpull.git_has_upstream = _raiser("upstream probe on a non-work-tree")
+        kbpull.git_has_server = _raiser("upstream probe on a non-work-tree")
         ok, out, _err = _capture(kbpull._pull_preconditions, KB)
         self.assertFalse(ok)
         self.assertEqual(out, "kb-git pull: %s is not a git work tree — "
                               "skipping pull (local-only).\n" % KB)
 
     def test_a_missing_upstream_wins_over_a_dirty_tree(self):
-        """ORDER, on a fixture where BOTH are false: "you have no remote to
-        pull from" is the actionable fact; reporting the dirty tree instead
-        sends the operator to commit work that still cannot be pulled onto."""
-        kbpull.git_has_upstream = lambda t: False
-        kbpull.git_is_clean = lambda t: False
+        """"You have no remote to pull from" is the actionable fact, whatever is
+        open here."""
+        kbpull.git_has_server = lambda t: False
         ok, out, _err = _capture(kbpull._pull_preconditions, KB)
         self.assertFalse(ok)
         self.assertIn("no upstream tracking branch", out)
         self.assertNotIn("uncommitted", out)
 
-    def test_a_dirty_tree_is_the_last_guard(self):
-        kbpull.git_is_clean = lambda t: False
-        ok, out, _err = _capture(kbpull._pull_preconditions, KB)
-        self.assertFalse(ok)
-        self.assertIn("work tree has uncommitted changes", out)
-        self.assertIn("never pulling onto uncommitted writes", out)
-
-    def test_the_clean_check_is_not_reached_without_an_upstream(self):
-        kbpull.git_has_upstream = lambda t: False
-        kbpull.git_is_clean = _raiser("clean probe without an upstream")
-        self.assertFalse(_capture(kbpull._pull_preconditions, KB)[0])
-
     def test_every_notice_goes_to_stdout_not_stderr(self):
         """An unmet precondition is a graceful skip, not an error: the loop
         runs this at every agent start and a stderr line would read as a
         failure in every transcript."""
-        for seam in ("git_is_work_tree", "git_has_upstream", "git_is_clean"):
+        for seam in ("git_is_work_tree", "git_has_server"):
             setattr(kbpull, seam, lambda t: False)
             _ok, out, err = _capture(kbpull._pull_preconditions, KB)
             self.assertEqual(err, "")
@@ -374,17 +359,22 @@ class SkillReconcileAfterPullTest(SeamRestoringTest):
 
 
 class CmdKbGitPullTest(SeamRestoringTest):
-    """`cmd_kb_git_pull` — the handler, top to bottom."""
+    """`cmd_kb_git_pull` — the handler, top to bottom. What the sender has brought is
+    a stand-in; the folder of the memory is a plain one."""
 
     def setUp(self):
         SeamRestoringTest.setUp(self)
+        self.kb = os.path.realpath(tempfile.mkdtemp(prefix="agentware-test-kbpull-"))
+        self.addCleanup(shutil.rmtree, self.kb, True)
         kbpull._pull_preconditions = lambda t: True
-        kbpull._git_head = lambda t: "aaa"
-        kbpull.git_fetch = lambda t: _CP(returncode=0)
-        kbpull.git_pull_ff = lambda t: _CP(returncode=0,
-                                           stdout="Already up to date.\n")
-        kbpull._rebuild_kb_after_pull = lambda t, b, a: False
         kbpull._skill_reconcile_after_pull = lambda k: True
+        self.brings()
+
+    def brings(self, **what):
+        """The sender answers this."""
+        sent = savesend.Sent()
+        vars(sent).update(what)
+        savesend.pull = lambda *a, **k: sent
 
     def test_an_explicit_path_is_absolutized_and_expanded(self):
         seen = []
@@ -414,116 +404,52 @@ class CmdKbGitPullTest(SeamRestoringTest):
 
     def test_an_unmet_precondition_is_a_graceful_rc_zero_skip(self):
         kbpull._pull_preconditions = lambda t: False
-        kbpull.git_pull_ff = _raiser("fetch on an unmet precondition")
+        savesend.pull = _raiser("fetch on an unmet precondition")
         self.assertEqual(
             _capture(kbpull.cmd_kb_git_pull, _Args(path=KB))[0], 0)
 
-    def test_the_server_is_asked_before_the_lock_is_taken(self):
-        """A slow server must not make every save of this memory wait."""
-        order = []
-
-        @contextlib.contextmanager
-        def lock(folder):
-            order.append("lock")
-            yield
-            order.append("free")
-
-        kbpull.index.lock_if_there = lock
-        kbpull.git_fetch = lambda t: order.append("fetch") or _CP(returncode=0)
-        kbpull.git_pull_ff = lambda t: order.append("files") or _CP(returncode=0)
-        kbpull._rebuild_kb_after_pull = lambda t, b, a: order.append("index")
-        _capture(kbpull.cmd_kb_git_pull, _Args(path=KB))
-        self.assertEqual(order, ["fetch", "lock", "files", "index", "free"])
-
-    def test_an_unreachable_server_changes_no_file(self):
-        kbpull.git_fetch = lambda t: _CP(returncode=1, stderr="offline\n")
-        kbpull.git_pull_ff = _raiser("files after a failed fetch")
-        rc, out, _err = _capture(kbpull.cmd_kb_git_pull, _Args(path=KB))
-        self.assertEqual(rc, 0)
-        self.assertIn("skipped — offline", out)
-
     def test_a_failed_fetch_is_a_graceful_skip_naming_the_first_line(self):
-        kbpull.git_pull_ff = lambda t: _CP(
-            returncode=1, stderr="fatal: could not read\nhint: check\n")
-        rc, out, _err = _capture(kbpull.cmd_kb_git_pull, _Args(path=KB))
+        self.brings(why=("waiting", dict(reason="fatal: could not read")))
+        rc, out, _err = _capture(kbpull.cmd_kb_git_pull, _Args(path=self.kb))
         self.assertEqual(rc, 0)
         self.assertIn("skipped — fatal: could not read (offline or diverged",
                       out)
 
-    def test_a_failed_fetch_with_no_stderr_names_the_step(self):
-        kbpull.git_pull_ff = lambda t: _CP(returncode=1, stderr="")
-        _rc, out, _err = _capture(kbpull.cmd_kb_git_pull, _Args(path=KB))
-        self.assertIn("skipped — fetch failed", out)
-
-    def test_a_failed_fetch_with_blank_stderr_names_the_step(self):
-        kbpull.git_pull_ff = lambda t: _CP(returncode=1, stderr="  \n \n")
-        _rc, out, _err = _capture(kbpull.cmd_kb_git_pull, _Args(path=KB))
-        self.assertIn("skipped — fetch failed", out)
-
-    def test_a_failed_fetch_skips_leading_blank_lines(self):
-        kbpull.git_pull_ff = lambda t: _CP(returncode=1,
-                                           stderr="\n\nreal first\n")
-        _rc, out, _err = _capture(kbpull.cmd_kb_git_pull, _Args(path=KB))
-        self.assertIn("skipped — real first", out)
-
     def test_a_failed_fetch_does_not_reconcile(self):
-        kbpull.git_pull_ff = lambda t: _CP(returncode=1, stderr="offline")
-        kbpull._rebuild_kb_after_pull = _raiser("rebuild after a failed fetch")
+        self.brings(why=("waiting", dict(reason="offline")))
         kbpull._skill_reconcile_after_pull = _raiser("skills after a failed "
                                                      "fetch")
         self.assertEqual(
-            _capture(kbpull.cmd_kb_git_pull, _Args(path=KB))[0], 0)
-
-    def test_the_summary_is_the_first_line_of_stdout(self):
-        kbpull.git_pull_ff = lambda t: _CP(
-            returncode=0, stdout="Updating aaa..bbb\nFast-forward\n")
-        _rc, out, _err = _capture(kbpull.cmd_kb_git_pull, _Args(path=KB))
-        self.assertEqual(out, "kb-git pull: Updating aaa..bbb\n")
+            _capture(kbpull.cmd_kb_git_pull, _Args(path=self.kb))[0], 0)
 
     def test_an_empty_stdout_falls_back_to_up_to_date(self):
-        kbpull.git_pull_ff = lambda t: _CP(returncode=0, stdout="")
-        _rc, out, _err = _capture(kbpull.cmd_kb_git_pull, _Args(path=KB))
-        self.assertEqual(out, "kb-git pull: up to date\n")
-
-    def test_a_blank_stdout_falls_back_to_up_to_date(self):
-        kbpull.git_pull_ff = lambda t: _CP(returncode=0, stdout=" \n\t\n")
-        _rc, out, _err = _capture(kbpull.cmd_kb_git_pull, _Args(path=KB))
+        _rc, out, _err = _capture(kbpull.cmd_kb_git_pull, _Args(path=self.kb))
         self.assertEqual(out, "kb-git pull: up to date\n")
 
     def test_a_rebuild_that_ran_is_appended_to_the_summary(self):
-        kbpull._rebuild_kb_after_pull = lambda t, b, a: True
-        _rc, out, _err = _capture(kbpull.cmd_kb_git_pull, _Args(path=KB))
-        self.assertEqual(out, "kb-git pull: Already up to date. "
+        self.brings(came=1, rebuilt=True)
+        _rc, out, _err = _capture(kbpull.cmd_kb_git_pull, _Args(path=self.kb))
+        self.assertEqual(out, "kb-git pull: 1 file came "
                               "(index rebuilt from pulled frontmatter)\n")
 
     def test_a_rebuild_that_did_not_run_appends_nothing(self):
-        _rc, out, _err = _capture(kbpull.cmd_kb_git_pull, _Args(path=KB))
-        self.assertEqual(out, "kb-git pull: Already up to date.\n")
-
-    def test_the_head_is_read_before_and_after_the_fetch(self):
-        """The rebuild predicate compares the two, so a `before` captured after
-        the pull would make every fast-forward look like a no-op and the index
-        would stay stale."""
-        order = []
-        kbpull._git_head = lambda t: order.append("head") or "aaa"
-        kbpull.git_pull_ff = lambda t: (order.append("pull")
-                                        or _CP(returncode=0, stdout="ok\n"))
-        _capture(kbpull.cmd_kb_git_pull, _Args(path=KB))
-        self.assertEqual(order, ["head", "pull", "head"])
+        self.brings(came=2)
+        _rc, out, _err = _capture(kbpull.cmd_kb_git_pull, _Args(path=self.kb))
+        self.assertEqual(out, "kb-git pull: 2 files came\n")
 
     def test_the_skills_reconcile_runs_even_when_no_rebuild_was_needed(self):
         """It is a SEPARATE trigger: a pulled skill reaches the pending roster
         whether or not any knowledge entry changed."""
         seen = []
         kbpull._skill_reconcile_after_pull = lambda k: seen.append(k) or True
-        _capture(kbpull.cmd_kb_git_pull, _Args(path=KB))
-        self.assertEqual(seen, [KB])
+        _capture(kbpull.cmd_kb_git_pull, _Args(path=self.kb))
+        self.assertEqual(seen, [self.kb])
 
     def test_a_failing_skills_reconcile_does_not_change_the_result(self):
         kbpull._skill_reconcile_after_pull = lambda k: False
-        rc, out, _err = _capture(kbpull.cmd_kb_git_pull, _Args(path=KB))
+        rc, out, _err = _capture(kbpull.cmd_kb_git_pull, _Args(path=self.kb))
         self.assertEqual(rc, 0)
-        self.assertIn("Already up to date.", out)
+        self.assertIn("up to date", out)
 
     def test_a_missing_path_attribute_is_read_as_absent(self):
         kbpull.require_knowledge_dir = lambda: "/resolved"
@@ -531,6 +457,62 @@ class CmdKbGitPullTest(SeamRestoringTest):
         kbpull._pull_preconditions = lambda t: seen.append(t) or False
         _capture(kbpull.cmd_kb_git_pull, _Args())
         self.assertEqual(seen, ["/resolved"])
+
+
+class PullFromAServerTest(SendTestCase):
+    """The same word against a real server."""
+
+    def setUp(self):
+        super().setUp()
+        own_skill_list(self)
+        self.kb = self.path("teams/ops")
+
+    def pull(self):
+        return _capture(kbpull.cmd_kb_git_pull, _Args(path=self.kb))
+
+    def test_the_server_is_asked_before_the_lock_is_taken(self):
+        """A slow server must not make every save of this memory wait."""
+        self.he({"teams/ops/n.md": "his\n"})
+        order, fetch, lock = [], saveserver.fetch, indexlock.lock_if_there
+
+        def asked(*a):
+            order.append("fetch")
+            return fetch(*a)
+
+        def locked(folder):
+            order.append("lock")
+            return lock(folder)
+
+        with mock.patch.object(saveserver, "fetch", asked), \
+                mock.patch.object(indexlock, "lock_if_there", locked):
+            self.assertEqual(self.pull()[0], 0)
+        self.assertEqual(order, ["fetch", "lock"])
+        self.assertEqual(self.read("teams/ops/n.md"), b"his\n")
+
+    def test_an_unreachable_server_changes_no_file(self):
+        self.note("ops", "open.md")
+        os.rename(self.hub, self.hub + ".away")
+        before = self.git("status", "--porcelain", "-uall")
+        rc, out, err = self.pull()
+        self.assertEqual((rc, err), (0, ""))
+        self.assertIn("kb-git pull: skipped — the server could not be read", out)
+        self.assertEqual(self.git("status", "--porcelain", "-uall"), before)
+
+    def test_the_skill_list_of_the_home_stays_as_it_is(self):
+        """The list and the skills lie where these two variables say, never in the
+        home of whoever runs the tests.
+        """
+        planted = os.path.join(self.home, ".agentware", "skills.lock.json")
+        os.makedirs(os.path.dirname(planted))
+        self.write(planted, "planted\n")
+        self.he({"teams/ops/skills/tea/SKILL.md": "---\nid: skill-tea\nname: tea\n"
+                 "title: Tea\ncategory: skills\ntags: [tea]\ncreated: 2026-12-01\n"
+                 "summary: tea\ndescription: tea\n---\ntext\n"})
+        self.assertEqual(self.pull()[0], 0)
+        with open(planted, encoding="utf-8") as f:
+            self.assertEqual(f.read(), "planted\n")
+        with open(os.environ["AGENTWARE_SKILLS_LOCK_PATH"], encoding="utf-8") as f:
+            self.assertIn("tea", f.read())
 
 
 @unittest.skipUnless(HAVE_GIT, "git not available")
@@ -570,12 +552,12 @@ class PullAgainstRealGitTest(unittest.TestCase):
         self.assertIn("no upstream tracking branch", out)
 
     def test_the_module_reads_the_same_state_helpers_kbgit_publishes(self):
-        """`ops.kbpull` imports `git_has_upstream` from `ops.kbgit` and the
-        other two from `core.gitio`; a divergence between the two definitions
+        """`ops.kbpull` imports `git_has_server` from `ops.kbgit` and
+        `git_is_work_tree` from `core.gitio`; a divergence between the two definitions
         would make the pull's preconditions disagree with `kb-git status`."""
         plain = os.path.join(self.tmp, "plain2")
         os.makedirs(plain)
-        self.assertEqual(kbpull.git_has_upstream, kbgit.git_has_upstream)
+        self.assertEqual(kbpull.git_has_server, kbgit.git_has_server)
         self.assertFalse(kbpull.git_is_work_tree(plain))
         self.assertFalse(kbgit.git_is_work_tree(plain))
 

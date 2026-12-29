@@ -291,7 +291,11 @@ NOW (see `planned_layout` in the manifest for the full target map).
 | `agentware_lib.ops.savelook` | ops | `look`: may what stands on the server be merged at all, or has somebody taken something back, made the memory anew or renamed the branch; `seen`, the states this clone has had; `new_clone`, the lines for another clone | `tests/unit/ops/test_savelook.py` |
 | `agentware_lib.ops.saveagain` | ops | Unsent commits made again as one: `without` the files that may not go out, `as_one` with the last texts only; `named`, the files that an answer names | `tests/unit/ops/test_saveagain.py` |
 | `agentware_lib.ops.savesend` | ops | `send` and `pull`: fetch, look, merge beside the folder, push exactly that commit, then the folder follows; `Sent`, what became of it | `tests/unit/ops/test_savesend.py` |
-| `agentware_lib.ops.savelists` | ops | `changed`, the folders whose entries a move has changed, and `renew`, their lists made anew | `tests/unit/ops/test_savelists.py` |
+| `agentware_lib.ops.savelists` | ops | `touched`, the folders whose entries are among some files, and `renew`, their lists made anew | `tests/unit/ops/test_savelists.py` |
+| `agentware_lib.ops.saveanswer` | ops | what a person reads after a save: `lines`, `true_of` (is a file written, saved or sent; git is asked), `faults` (memfor itself has failed: the trace goes into the log), `aside`, `me` | `tests/unit/ops/test_saveanswer.py` |
+| `agentware_lib.ops.typedword` | ops | the typed `kb-git pull` and `push`: `receive`, `push`, what both bring back first (`bring_back`, `folder_again`), `finish_move` before a command reads, `what_waits` for the status | `tests/unit/ops/test_typedword.py` |
+| `agentware_lib.core.personterminal` | core | `is_person_terminal`: is this typed by a person in a terminal, and not by a chat; `asked`, a question to that person | `tests/unit/core/test_personterminal.py` |
+| `agentware_lib.features.aftercommand` | features | the one place where a command that has written a note saves and sends it (`after`, called by `cli.main`), `before`, and `NOT_BY_ITSELF`, the commands that never do, with the reasons | `tests/unit/features/test_aftercommand.py` |
 
 ## Naming disambiguation ("gate"/"lint" fan out — the manifest resolves each to ONE module)
 

@@ -448,6 +448,8 @@ _SAVED = {
     "own fault": (
         None, "{done}: {file}. memfor itself has failed: {reason}. The place is in "
         "{log}."),
+    "own fault, no file": (
+        None, "{done}. memfor itself has failed: {reason}. The place is in {log}."),
     "no second copy": (
         None, "your memory exists only on this computer. A second copy:\n  "
         "{second_copy}"),
@@ -484,6 +486,13 @@ def _first(names):
     """One name as the subject of a sentence, so that its verb fits any number."""
     names = [names] if isinstance(names, str) else names
     return shown(names[0]) + (" (and %d more)" % (len(names) - 1) if names[1:] else "")
+
+
+def names_files(situation):
+    """Does this sentence begin with the files that a command has written? Whoever
+    knows them hands them over as `file`.
+    """
+    return _SAVED[situation][0] is not None
 
 
 def saved(situation, **parts):
@@ -557,6 +566,7 @@ _EXPORTS = [
     "without_login",
     "quote",
     "suggest",
+    "names_files",
     "saved",
     "no_lock",
     "login_needs",

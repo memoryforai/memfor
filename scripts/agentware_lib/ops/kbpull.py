@@ -1,11 +1,11 @@
 """agentware_lib.ops.kbpull -- the KB git PULL path and its post-pull reconciliations (layer: ops).
 
-Owns: `kb-git pull` end to end — the fetch/fast-forward primitives (`git_fetch`,
-`git_pull_ff`), the handler `cmd_kb_git_pull`, and the two RECONCILIATIONS a
-successful fast-forward must trigger (`_rebuild_kb_after_pull`,
+Owns: `kb-git pull`: its guards, the handler `cmd_kb_git_pull`, the read-only
+`git_fetch` of `update --check`, and the two RECONCILIATIONS a pull must trigger (`_rebuild_kb_after_pull`,
 `_skill_reconcile_after_pull`, plus the `_kb_entry_files_changed` predicate that
 decides whether the first is needed).
-Does NOT own: the commit/push/merge paths or the scoped stage allowlist (those
+Does NOT own: how the news come into the folder (`ops.typedword`, `ops.savesend`), nor
+the rebuild of each folder they touch (`ops.savelists`); the commit/push/merge paths or the scoped stage allowlist (those
 stay in `ops.staging`); the rebuild itself (`knowledge.index.indexrebuild`); the
 skills reconcile (`features.skillsync`).
 
@@ -19,7 +19,7 @@ operation, and the reconciliations are why.
 
 WHAT THE RECONCILIATIONS PROTECT
 --------------------------------
-A fast-forward brings in a teammate's entry FILES; the index that makes them
+A pull brings in a teammate's entry FILES; the index that makes them
 recallable is DERIVED and is not in the pull. Without `_rebuild_kb_after_pull`
 those entries exist on disk and are invisible to `recall` until someone happens
 to rebuild — a silent, unbounded window in which the KB under-reports itself, and
@@ -30,9 +30,9 @@ NEITHER may ever raise or block the pull: a reconciliation that breaks the sync 
 follows is worse than the staleness it fixes.
 
 Layer deps: DOWNWARD only -- core.config/gitio/kblayout, knowledge.index,
-ops.kbgit; `features.skillsync` is reached FUNCTION-LOCALLY inside the skills
-reconcile because that module reaches back into this surface and a module-scope
-edge would close the cycle.
+ops.kbgit, and inside the handler ops.typedword; `features.skillsync` is reached
+FUNCTION-LOCALLY inside the skills reconcile because that module reaches back into
+this surface and a module-scope edge would close the cycle.
 """
 
 import os
@@ -40,31 +40,15 @@ import subprocess  # noqa: F401 — resolves the by-name-imported gitio._git's L
 import sys
 
 import agentware_lib.core.config as config
-import agentware_lib.knowledge.index as index
 from agentware_lib.core.config import require_knowledge_dir
 from agentware_lib.core.gitio import (
-    _git, _git_head, _git_noninteractive_env, git_is_clean, git_is_work_tree)
+    _git, git_is_work_tree)
 from agentware_lib.knowledge.index import (
     KNOWLEDGE_SUBDIRS, build_index_from_frontmatter, rebuild_kb,
     _is_sync_candidate)
 from agentware_lib.features.skilllock import (
     _skill_cache_dir, load_skill_lock, save_skill_lock)
-from agentware_lib.ops.kbgit import (
-    _first_line, git_has_upstream, git_toplevel)
-
-
-def git_pull_ff(target):
-    """Fast-forward-only `git pull`; non-interactive (never prompts for input).
-
-    Returns the CompletedProcess. `GIT_TERMINAL_PROMPT=0` makes an offline /
-    auth-required fetch fail fast instead of hanging for credentials
-    (R-SHELL-01), and `--ff-only` refuses to create a merge commit — a divergent
-    upstream is reported as a non-zero exit the caller treats as a graceful skip
-    (the push/rebase path, Phase 4, owns real divergence).
-    """
-    env = dict(os.environ)
-    env["GIT_TERMINAL_PROMPT"] = "0"
-    return _git(target, "merge", "--ff-only", "@{upstream}", env=env)
+from agentware_lib.ops.kbgit import git_has_server
 
 
 def git_fetch(target):
@@ -162,91 +146,54 @@ def _skill_reconcile_after_pull(kdir):
 
 
 def _pull_preconditions(target):
-    """The three preconditions a fast-forward pull requires, IN ORDER.
+    """What a pull requires, IN ORDER: a git repository, then a server.
 
-    Returns True when the pull may proceed. Each unmet precondition PRINTS its
-    own notice and returns False, which the caller turns into a graceful rc-0
-    skip — an unmet precondition never blocks work (C-4).
-
-    The order is load-bearing, and is the reason this is ONE function rather
-    than three inline guards that could be reordered without anyone noticing: a
-    repo with no upstream is reported as such even when it is ALSO dirty,
-    because "you have no remote to pull from" is the actionable fact and
-    "commit your work first" would send the operator to fix the wrong thing.
+    Returns True when the pull may proceed. Each unmet precondition PRINTS its own
+    notice and returns False, which the caller turns into a graceful rc-0 skip — an
+    unmet precondition never blocks work (C-4). Open files are none: the news come
+    around them, or the sentence names the file that they wait for.
     """
-    # C-4: degrade to local-only (never block) when the KB is not a git repo.
     if not git_is_work_tree(target):
         print("kb-git pull: %s is not a git work tree — skipping pull "
               "(local-only)." % target)
         return False
 
-    if not git_has_upstream(target):
+    if not git_has_server(target):
         print("kb-git pull: no upstream tracking branch — skipping pull "
               "(local-only).")
-        return False
-
-    # Precondition: a clean tree. Prior writes must be committed first so a
-    # fast-forward can never clobber or conflict with uncommitted edits.
-    if not git_is_clean(target):
-        print("kb-git pull: work tree has uncommitted changes — skipping pull "
-              "(commit first; never pulling onto uncommitted writes).")
         return False
     return True
 
 
 def cmd_kb_git_pull(args):
-    """Fast-forward the KB repo from its upstream at a safe point.
+    """Bring the news of the others into this folder. Nothing is sent.
 
-    Pull cadence (feature 260625-kb-git-sync, Task 3.1): run at agent start and
-    again right before a push. Preconditions — the target is a git work tree
-    (C-4), has a configured upstream, and the tree is CLEAN (prior writes must be
-    committed first; we NEVER pull onto uncommitted edits). Any unmet
-    precondition, an offline fetch, or a non-fast-forward divergence is a
-    graceful SKIP (rc 0 + a clear notice) — pulling NEVER blocks work. Beyond the
-    fast-forward this mutates nothing.
+    What it does is `typedword.receive`: a loop, the start of a chat and a person call
+    it at any time, also beside unsaved text, which nothing here writes over. Offline
+    and news that have to wait are no error (rc 0 and the reason): a pull NEVER blocks
+    work. The index of each folder that has changed is rebuilt, and a skill that came
+    along reaches the pending-approval roster.
     """
+    # In here, for the sender behind it calls the lists, and they this module.
+    import agentware_lib.ops.typedword as typedword
     override = getattr(args, "path", None)
     if override:
         target = os.path.abspath(os.path.expanduser(override))
     else:
+        typedword.folder_again(config.resolve_knowledge_dir())
         target = require_knowledge_dir()
         if not target:
             return 1
-
     if not _pull_preconditions(target):
         return 0
-
-    # The network first: the memory's lock is held only while files change, so no
-    # save has to wait for a slow server.
-    cp = git_fetch(target)
-    if cp.returncode == 0:
-        with index.lock_if_there(target):
-            before = _git_head(target)
-            cp = git_pull_ff(target)
-            # Trigger (ii): a fast-forward that ADVANCED HEAD and changed tracked
-            # entry `.md` files makes the DERIVED index stale — teammates' pulled
-            # entries would be silently dropped by recall (they are not in our old
-            # index.json) until the next rebuild. Reconcile now so a pull leaves the
-            # KB immediately recallable.
-            rebuilt = cp.returncode == 0 and _rebuild_kb_after_pull(
-                target, before, _git_head(target))
-    if cp.returncode != 0:
-        print("kb-git pull: skipped — %s (offline or diverged; not blocking "
-              "work)." % _first_line(cp.stderr, "fetch failed"))
-        return 0
-
-    summary = _first_line(cp.stdout, "up to date")
-    if rebuilt:
-        summary += " (index rebuilt from pulled frontmatter)"
-    # Trigger (feature 260713-p4): a QUARANTINE-ONLY skills reconcile so a freshly
-    # pulled skill reaches the pending-approval roster. NEVER installs, NEVER
-    # raises, NEVER blocks the pull (best-effort; mirrors _rebuild_kb_after_pull).
-    _skill_reconcile_after_pull(target)
+    summary, went = typedword.receive(target)
+    if went:  # whether or not an entry came: a skill of an earlier day may still wait
+        _skill_reconcile_after_pull(target)
     print("kb-git pull: %s" % summary)
     return 0
 
 
-_EXPORTS = ["git_fetch", "git_pull_ff", "_pull_preconditions",
+_EXPORTS = ["git_fetch", "_pull_preconditions",
              "cmd_kb_git_pull", "_kb_entry_files_changed",
              "_rebuild_kb_after_pull", "_skill_reconcile_after_pull"]
 

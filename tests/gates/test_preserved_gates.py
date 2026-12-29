@@ -11,9 +11,9 @@ Stdlib `unittest` only. Never touches the real knowledge base.
 from tests._paths import HAS_MODE_BITS
 
 from tests.gates._preserved_gates_support import (  # noqa: F401
-    FIXTURE, FIXTURE_FAMILIES, REPO, ScopeIndex, check_destination,
-    collect_node_ids, load_fixture, load_node_ids, os, reachable_symbols,
-    resolves, scan_cli_symbols, shutil, tempfile, unittest,
+    FIXTURE, FIXTURE_FAMILIES, REPO, RETIRED_WITH_THEIR_FEATURE, ScopeIndex,
+    check_destination, collect_node_ids, diff_node_ids, load_fixture, load_node_ids,
+    os, reachable_symbols, resolves, scan_cli_symbols, shutil, stands, tempfile, unittest,
     unsatisfied_assets)
 
 
@@ -200,13 +200,29 @@ class LiveGateTest(unittest.TestCase):
         all 2,624 as missing -- a true statement about a string and a false one
         about the suite. `resolves()` retries each id at the module the ledger
         RECORDS as its successor; an id no successor collects is still missing,
-        which `LedgerHonestyTest` proves from the other side.
+        which `LedgerHonestyTest` proves from the other side. A test that went
+        with its feature counts as long as its new test is there.
         """
         live, errors = collect_node_ids(REPO)
         self.assertEqual(errors, [])
         frozen = set(load_node_ids(FIXTURE, "local")["node_ids"])
         live = set(live)
-        self.assertEqual(sorted(n for n in frozen if not resolves(n, live)), [])
+        self.assertEqual(sorted(n for n in frozen if not stands(
+            n, live, RETIRED_WITH_THEIR_FEATURE)), [])
+        self.assertEqual([n for n in RETIRED_WITH_THEIR_FEATURE if resolves(n, live)], [])
+
+    def test_a_retired_name_needs_its_new_test(self):
+        """Each row names a frozen test that is really gone, with a reason. Without
+        its new test the old name is LOST again."""
+        frozen = set(load_node_ids(FIXTURE, "local")["node_ids"])
+        self.assertTrue(RETIRED_WITH_THEIR_FEATURE)
+        for old, (why, new) in RETIRED_WITH_THEIR_FEATURE.items():
+            with self.subTest(old=old):
+                self.assertIn(old, frozen)
+                self.assertGreater(len(why.split()), 10)
+                self.assertEqual(diff_node_ids([old], [old], [], [new]), [])
+                self.assertEqual(diff_node_ids([old], [old], [], [new + "_x"]), [
+                    "LOST node id: " + old, "LOST donor node id: " + old])
 
     def test_head_is_not_yet_a_superset_of_the_donor_set(self):
         """States the ratchet's premise explicitly, so the day it becomes false

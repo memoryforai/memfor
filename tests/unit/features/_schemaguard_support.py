@@ -47,7 +47,7 @@ def _lib_cli():
 #: a loop, the start of a chat and a nightly job run them, not a person.
 _LOCK_ONLY_WRITERS = {
     "cmd_kb_git_commit", "cmd_kb_git_pull", "cmd_kb_git_push",
-    "cmd_kb_git_merge_continue", "cmd_fleet_emit",
+    "cmd_fleet_emit",
     "cmd_graph_new", "cmd_graph_add_node", "cmd_graph_rm_node",
     "cmd_graph_add_edge", "cmd_graph_rm_edge", "cmd_graph_run",
     "cmd_graph_resume", "cmd_graph_checkpoint", "cmd_graph_cancel",
@@ -164,7 +164,6 @@ _EXPECTED_INDEX_WRITER_DEFS = {
     # write" -- a stale entry here is a function the gate believes it is
     # policing and is not.
     "_resolve_derived_conflict": "cmd_kb_git_commit",  # git-sync rebuild-before-commit
-    "kb_git_merge_continue": "cmd_kb_git_merge_continue",
     # The lists of the folders whose notes came with a receive (`ops.savelists`).
     "renew": "cmd_kb_git_pull",
     "_mq_integrate_kb": "cmd_fanout_merge_queue",

@@ -2,7 +2,7 @@
 
 Owns: move(), which brings the news of the others into the folder, all of them or
 none; the note about it while git writes (journal, `clone.moving`); settle(), which
-puts a move right that a kill has cut; news(), why they wait and who can end that;
+puts a move right that a kill has cut; news() and held_up(), why they wait and who can end that;
 and follow(), which takes unsaved files along when a team
 has another folder now.
 Does NOT own: the commit that it goes to (agentware_lib.ops.savemerge); which file of
@@ -72,6 +72,23 @@ def _several_teams(clone):
     return bool(head) and len(gitenv.names(
         clone.top, "ls-tree", "-d", "-z", "--full-tree", "--name-only", head,
         clone.pre + "teams/")) > 1
+
+
+def held_up(clone, team, there):
+    """The first file here that the news up to the commit `there` would have to write
+    over -> [(situation, parts)], or [] if nothing stands in their way.
+    """
+    base = gitenv.asked(clone.top, "merge-base", "HEAD", there)
+    came = gitobjects.changed(clone.top, base, there) if base else {}
+    here = [f for f in sorted(came) if os.path.lexists(clone.on_disk(f))]
+    unsaved = _unsaved(clone, clone.head())
+    texts = gitobjects.texts(clone.top, there, here)
+    for path in here:
+        how = OPEN if path in unsaved else None if came[path][0] else IN_THE_WAY
+        if how and not gitobjects.same(savelist.read(
+                clone.on_disk(path))) == gitobjects.same(texts[path]):
+            return [news(clone, team, path, how, {})]
+    return []
 
 
 # --- the locks of the writers -------------------------------------------------
@@ -166,15 +183,17 @@ def _moved(clone, now, to, came, say, waits):
 def settle(clone, say):
     """If a kill has cut the last move, it is put right before anything else is done
     here. NotYet if that cannot be now: then nothing may go into git.
+
+    -> the files that came with it after all: the lists of their folders are old now.
     """
     found = saverundo.cut(clone)
     if found is None:
-        return
+        return []
     saverundo.wait_for_git(clone)
     came = gitobjects.changed(clone.top, found.before, found.to)
     try:
         with _writers_wait(clone, came):
-            _put_right(clone, found, came, say)
+            return list(came) if _put_right(clone, found, came, say) else []
     except filelock.NoLock as exc:
         raise gitenv.NotYet("not in git", reason=(
             "a move of this folder was cut, and somebody is writing there now"
@@ -335,6 +354,7 @@ _EXPORTS = [
     "OPEN",
     "IN_THE_WAY",
     "news",
+    "held_up",
     "move",
     "settle",
     "follow",
