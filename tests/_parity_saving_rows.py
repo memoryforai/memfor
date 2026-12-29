@@ -406,8 +406,8 @@ SAVING_PROBES = {
     "kb:a-key-stays-out-of-git": {
         "kind": "replace",
         "path": "scripts/agentware_lib/ops/savekeys.py",
-        "find": "        if not late:\n",
-        "replace": "        if True:\n"
+        "find": "        return self._judge({path: text or b\"\" for path, text in texts}, before)",
+        "replace": "        return set()"
     },
     "kb:what-the-person-ignores-everywhere-stays-here": {
         "kind": "replace",
