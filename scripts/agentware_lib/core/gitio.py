@@ -6,8 +6,7 @@ returning stripped stdout, or '' on any failure — non-zero exit OR the OSError
 git being absent); _git_noninteractive_env (the fail-fast never-prompt git env)
 co-moved wave-4 seam 8; and — COMPLETING the module in wave-5 seam 1 — the general
 `git -C <target> <args>` CompletedProcess runner _git (~88 resident call sites;
-never raises: FileNotFoundError → synthetic returncode 127) and the on-branch
-@{upstream} ref-name resolver _git_upstream_name (reads _git). Assembled across
+never raises: FileNotFoundError → synthetic returncode 127). Assembled across
 waves per the plan's "open early with a primitives block, complete later"
 allowance — domain purity is the contract, wave order is not.
 Does NOT own: any git WORKFLOW (pull/fetch/push/rebase/status/staging helpers stay
@@ -95,22 +94,9 @@ def _git(target, *args, **kwargs):
         return subprocess.CompletedProcess(cmd, 127, "", "git: command not found")
 
 
-def _git_upstream_name(target):
-    """The current branch's upstream ref name (e.g. `origin/main`), or "".
-
-    Resolved while ON the branch (before any rebase detaches HEAD) so the
-    nothing-lost gate can reference the upstream parent by a concrete name that
-    still resolves mid-rebase.
-    """
-    cp = _git(target, "rev-parse", "--abbrev-ref",
-              "--symbolic-full-name", "@{upstream}")
-    return cp.stdout.strip() if cp.returncode == 0 else ""
-
-
-# _git / _git_upstream_name ARE re-exported BY NAME on the entrypoint facade
-# (unlike the private _git_capture): ~88 resident bare-name `_git(...)` callers in
-# the KB-git/staging/fanout/dream workflow code + the resident kb_git_push_once's
-# `_git_upstream_name(target)` resolve them as bare re-exported names.
+# _git IS re-exported BY NAME on the entrypoint facade (unlike the private
+# _git_capture): ~88 resident bare-name `_git(...)` callers in the
+# KB-git/staging/fanout/dream workflow code resolve it as a bare re-exported name.
 
 # --- repository STATE predicates (feature 260813 task 41) -------------------
 # Moved here rather than into the updater that needed them: 'is this a work tree',
@@ -300,7 +286,7 @@ def _pinned_ref():
     return "unknown"
 
 
-__all__ = ["_git", "_git_capture", "_git_noninteractive_env", "_git_upstream_name",
+__all__ = ["_git", "_git_capture", "_git_noninteractive_env",
            "git_is_work_tree", "git_has_upstream", "git_is_clean", "git_status_lines",
            "git_fetch",
            "_git_head", "_is_ancestor", "DREAM_PULL_TIMEOUT", "_git_timed",

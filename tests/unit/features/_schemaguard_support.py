@@ -130,8 +130,7 @@ _EXPECTED_INDEX_WRITER_DEFS = {
     "cmd_index_rebuild": "cmd_index_rebuild",
     "_attach_migrate_structure": "cmd_attach",   # arbitrary candidate path
     # `cmd_learn`, `cmd_decide` and `cmd_ingest` were here until task 99 wave
-    # 13. Same shape as `_relate_commit_index` at task 38 and
-    # `_resolve_derived_conflict` at wave 8: the OWNING COMMANDS are unchanged
+    # 13. Same shape as `_relate_commit_index` at task 38: the OWNING COMMANDS are unchanged
     # and the writes did not go away, they moved ONE FRAME DOWN into the
     # receivers the ceiling paydown named. `_finish_curation_write` is the
     # shared register-or-roll-back step BOTH curation verbs now call inside the
@@ -154,16 +153,6 @@ _EXPECTED_INDEX_WRITER_DEFS = {
     # OWNING COMMAND is unchanged, which is the only thing this map governs.
     "_relate_commit_index": "cmd_relate",
 
-    # `kb_git_push_once` was here until task 99 wave 8. Same shape as
-    # `_relate_commit_index` at task 38: the OWNING COMMAND is unchanged and the
-    # write did not go away, it moved ONE FRAME DOWN into the receiver the
-    # ceiling paydown named (`_resolve_derived_conflict`, which holds the whole
-    # derived-conflict resolution: rebuild -> scoped stage -> nothing-lost gate
-    # -> rebase --continue -> push). The old name is REMOVED rather than left
-    # beside the new one, so this set keeps meaning "the functions that actually
-    # write" -- a stale entry here is a function the gate believes it is
-    # policing and is not.
-    "_resolve_derived_conflict": "cmd_kb_git_commit",  # git-sync rebuild-before-commit
     # The lists of the folders whose notes came with a receive (`ops.savelists`).
     "renew": "cmd_kb_git_pull",
     "_mq_integrate_kb": "cmd_fanout_merge_queue",

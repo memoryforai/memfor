@@ -1,8 +1,8 @@
 """`test_kbsync` part 2 — the CLI HANDLERS (task 99 wave 8).
 
-Split from the owning unit file at the module's own seam when it outgrew the
-600-line corpus cap. `tests/unit/ops/test_kbsync.py` remains the R-MOD-06
-owning path and holds the push pipeline; the shared header is
+Split from the owning unit file at the module's own seam.
+`tests/unit/ops/test_kbsync.py` remains the R-MOD-06 owning path and holds the
+nothing-lost gate; the shared header is
 `_kbsync_support`. This part holds what the `cmd_*` entry points own: the
 precondition chain two of them share (`_resolve_sync_target`), the options that
 still answer without effect, and who may name another branch.
@@ -271,12 +271,6 @@ class ModuleSurfaceTest(unittest.TestCase):
 
     def test_all_mirrors_exports(self):
         self.assertEqual(list(kbsync.__all__), list(kbsync._EXPORTS))
-
-    def test_the_five_wave_eight_helpers_are_exported(self):
-        for name in ("_push_attempt", "_push_after_clean_rebase",
-                     "_prose_conflict_disposition", "_resolve_derived_conflict",
-                     "_resolve_sync_target"):
-            self.assertIn(name, kbsync._EXPORTS)
 
     def test_the_verb_declaration_names_this_module_registrar(self):
         self.assertEqual(kbsync.__verbs__, (("kb-git", 2800, "register_kb_git"),))

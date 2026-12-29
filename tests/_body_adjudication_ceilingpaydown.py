@@ -140,68 +140,6 @@ CEILING_PAYDOWN_ROWS = {
 }
 
 # --------------------------------------------------------------------------
-# DECOMPOSED -- task 99 wave 8: the KB-git sync path
-# --------------------------------------------------------------------------
-# Four ceiling rows paid down in one wave, across two modules that are two ends
-# of ONE workflow: pull the teammate's entries in, push yours back out, and
-# finish the prose merge when the two collide. Five bodies shrank, and all five
-# shrank for the same two reasons -- whole DISPOSITIONS moved into named
-# functions, and a two-line "first line of the failure" idiom written at six
-# sites collapsed onto one shared reduction.
-#
-# `_first_line` is named as a receiver on three rows even though it is small,
-# and that is deliberate: it is the ONLY receiver that lives in a different
-# module from its hosts, so it is the one a later port is most likely to drop
-# on the floor. Losing it reddens these rows by name instead of quietly
-# returning three operator-facing notes to a shape nobody chose.
-#
-# The floors are the MEASURED host bodies after the split. A decomposed row
-# carries TWO obligations and the second one pins the host alone, so this is not
-# a licence to keep hollowing the parents out.
-
-_KBSYNC = "scripts/agentware_lib/ops/kbsync.py"
-_KBPULL = "scripts/agentware_lib/ops/kbpull.py"
-_KBGIT = "scripts/agentware_lib/ops/kbgit.py"
-_FIRST_LINE = _KBGIT + "::_first_line"
-
-CEILING_PAYDOWN_ROWS.update({
-    "kb_git_push_once": {
-        "adjudication": "decomposed",
-        "host": _KBSYNC,
-        "floor_chars": 2301,
-        "absorbs": [_KBSYNC + "::" + n for n in (
-            "_push_attempt",                # attempt + the two terminal arms
-            "_push_after_clean_rebase",     # the conflict-free replay's tail
-            "_prose_conflict_disposition",  # abort vs pause, C-1
-            "_resolve_derived_conflict",    # rebuild, stage, gate, continue, push
-            "_rebase_and_push")]            # all of that, under the memory's lock
-        + [_FIRST_LINE],
-        "rationale": "Task 99 wave 8 paid down the widest body left in the lib "
-                     "after wave 7: 22 branches, now 6. What remains in the "
-                     "parent is the ORDER and nothing else -- attempt, classify, "
-                     "rebase, classify the conflicts, dispatch -- and each "
-                     "receiver is named individually because each is a "
-                     "disposition an operator can lose. Drop `_push_attempt` "
-                     "and a push that failed for being OFFLINE stops being a "
-                     "graceful C-4 skip and starts rebasing the operator's tree; "
-                     "drop `_resolve_derived_conflict` and the nothing-lost gate "
-                     "(C-2) goes with it, so a lossy merge reaches the remote; "
-                     "drop `_prose_conflict_disposition` and the agent-free "
-                     "contract (C-1) loses its abort arm. Nothing was dropped, "
-                     "and that is PROVEN rather than asserted: "
-                     "`evidence/task99/kbsync_boundary.py` captures 112 rows "
-                     "across the CLI and function boundaries -- including each "
-                     "repo's porcelain, branch list, rebase-in-progress state, "
-                     "commit subjects and entry-id set after every row -- and "
-                     "the before/after diff is EMPTY at 32,704 bytes. The order "
-                     "is pinned by `tests/unit/ops/test_kbsync.py`, and the "
-                     "non-vacuity sweep transposes it for real (86 mutations, "
-                     "86 RED).",
-    },
-})
-
-
-# --------------------------------------------------------------------------
 # DECOMPOSED -- task 99 wave 9: the RECALL READ-PATH
 # --------------------------------------------------------------------------
 # Five ceiling rows paid down in one wave, spanning the four modules that turn a

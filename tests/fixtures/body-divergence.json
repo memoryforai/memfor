@@ -3262,19 +3262,11 @@
    "donor_sites": [
     "scripts/agentware_lib/ops/kbsync.py"
    ],
-   "adjudication": "decomposed",
+   "adjudication": "superseded",
    "winner_chars": 4015,
-   "host": "scripts/agentware_lib/ops/kbsync.py",
-   "floor_chars": 2301,
-   "absorbs": [
-    "scripts/agentware_lib/ops/kbsync.py::_push_attempt",
-    "scripts/agentware_lib/ops/kbsync.py::_push_after_clean_rebase",
-    "scripts/agentware_lib/ops/kbsync.py::_prose_conflict_disposition",
-    "scripts/agentware_lib/ops/kbsync.py::_resolve_derived_conflict",
-    "scripts/agentware_lib/ops/kbsync.py::_rebase_and_push",
-    "scripts/agentware_lib/ops/kbgit.py::_first_line"
-   ],
-   "rationale": "Task 99 wave 8 paid down the widest body left in the lib after wave 7: 22 branches, now 6. What remains in the parent is the ORDER and nothing else -- attempt, classify, rebase, classify the conflicts, dispatch -- and each receiver is named individually because each is a disposition an operator can lose. Drop `_push_attempt` and a push that failed for being OFFLINE stops being a graceful C-4 skip and starts rebasing the operator's tree; drop `_resolve_derived_conflict` and the nothing-lost gate (C-2) goes with it, so a lossy merge reaches the remote; drop `_prose_conflict_disposition` and the agent-free contract (C-1) loses its abort arm. Nothing was dropped, and that is PROVEN rather than asserted: `evidence/task99/kbsync_boundary.py` captures 112 rows across the CLI and function boundaries -- including each repo's porcelain, branch list, rebase-in-progress state, commit subjects and entry-id set after every row -- and the before/after diff is EMPTY at 32,704 bytes. The order is pinned by `tests/unit/ops/test_kbsync.py`, and the non-vacuity sweep transposes it for real (86 mutations, 86 RED)."
+   "floor_chars": 788,
+   "rationale": "One push, and a rebase of the open folder if it was refused. Now exactly one commit goes out, merged beside the folder, and `_answer` says what the server's answer means: sent, faster, refused, a hook, no answer. The nothing-lost gate still stands before it (`ops.savesend`). tests/unit/ops/test_saveserver.py holds each answer, tests/unit/ops/test_savesend.py what follows.",
+   "successor": "scripts/agentware_lib/ops/saveserver.py::push"
   },
   {
    "name": "kb_git_push_synced",
@@ -3287,8 +3279,11 @@
    "donor_sites": [
     "scripts/agentware_lib/ops/kbsync.py"
    ],
-   "adjudication": "longer-body",
-   "winner_chars": 1230
+   "adjudication": "superseded",
+   "winner_chars": 1230,
+   "floor_chars": 1068,
+   "rationale": "The bounded retry with a growing wait. `_rounds` holds the lock for sending and the end of the time, and `_Send.go` waits a little longer after each round, up to a limit. tests/unit/ops/test_savesend.py holds the end, tests/integration/test_adopted_capabilities.py the wait.",
+   "successor": "scripts/agentware_lib/ops/savesend.py::_rounds"
   },
   {
    "name": "kb_nothing_lost_gate",

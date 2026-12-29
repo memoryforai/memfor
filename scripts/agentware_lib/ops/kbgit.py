@@ -11,12 +11,8 @@ tests drive throwaway temp repos and the loop never blocks.
 
 Does NOT own: the scoped-staging engine + commit/pull workflow (agentware_lib.ops.staging,
 which imports THESE helpers downward as a same-layer ops->ops edge); the low-level git
-runners (core.gitio -- _git/_git_capture/_git_noninteractive_env/_git_upstream_name); and
-the push/merge-continue handlers that rebuild the index (kb_nothing_lost_gate /
-kb_git_push_once / kb_git_push_synced / kb_git_merge_continue + cmd_kb_git_push /
-cmd_kb_git_merge_continue) -- those stay RESIDENT in scripts/agentware until
-rebuild_kb / build_index_from_frontmatter leave the monolith (they forward-reference
-those resident index functions; NO-FORWARD-REFERENCE).
+runners (core.gitio -- _git/_git_capture/_git_noninteractive_env); and the
+words that send with the nothing-lost gate (agentware_lib.ops.kbsync).
 
 Layer deps: ops.kbgit -> core (core.config for the knowledge-dir resolver;
 core.gitio._git; core.say) and, function-local, ops.saver + ops.staging for the line of

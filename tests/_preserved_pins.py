@@ -451,6 +451,9 @@ RELAYERING_COLLISIONS = tuple(sorted(
 _REBASE = ("memfor no longer rebases: it merges beside the folder, so no merge stops "
            "half-way and nothing is left to continue. ")
 _WRITERS = "tests.integration.test_writers_save."
+_RETRY = ("The rounds of rebase and push are gone; the sender looks, merges and pushes "
+          "again. ")
+_SEND = "tests.unit.ops.test_savesend."
 #: Frozen tests that went together with the feature they were about:
 #: {frozen id: (why, the test that holds what a person can still rely on)}. The
 #: freeze accepts a missing name only while its new test exists.
@@ -470,4 +473,14 @@ RETIRED_WITH_THEIR_FEATURE = {
     "tests.test_kb_git.KbGitPushTest.test_non_derived_conflict_fails_loud": (
         _REBASE + "A clash is said with the place of my text, and the rest is sent.",
         _WRITERS + "AsideTest.test_same_line_twice_goes_to_shelf"),
+    "tests.test_kb_git.KbNothingLostGateTest.test_bounded_retry_succeeds_within_cap": (
+        _RETRY + "Somebody who is quicker costs one more push, and all is sent.",
+        _SEND + "SendTest.test_somebody_is_quicker"),
+    "tests.test_kb_git.KbNothingLostGateTest.test_bounded_retry_fails_loud_after_cap": (
+        _RETRY + "When its time is over it says that others are sending; the note waits.",
+        _SEND + "TimeTest.test_the_time_is_over"),
+    "tests.test_kb_git.KbNothingLostGateTest."
+    "test_non_race_failure_returns_immediately": (
+        _RETRY + "A push that fails for another reason ends after three, with the reason.",
+        _SEND + "LostAnswerTest.test_never"),
 }

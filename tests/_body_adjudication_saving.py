@@ -45,4 +45,25 @@ SAVING_ROWS = {
                      "the server's stands and mine lies on the shelf. "
                      "tests/unit/ops/test_savemerge.py holds that no text is lost.",
     },
+    "kb_git_push_once": {
+        "adjudication": "superseded",
+        "successor": "scripts/agentware_lib/ops/saveserver.py::push",
+        "floor_chars": 788,
+        "rationale": "One push, and a rebase of the open folder if it was refused. Now "
+                     "exactly one commit goes out, merged beside the folder, and "
+                     "`_answer` says what the server's answer means: sent, faster, "
+                     "refused, a hook, no answer. The nothing-lost gate still stands "
+                     "before it (`ops.savesend`). tests/unit/ops/test_saveserver.py "
+                     "holds each answer, tests/unit/ops/test_savesend.py what follows.",
+    },
+    "kb_git_push_synced": {
+        "adjudication": "superseded",
+        "successor": "scripts/agentware_lib/ops/savesend.py::_rounds",
+        "floor_chars": 1068,
+        "rationale": "The bounded retry with a growing wait. `_rounds` holds the lock for "
+                     "sending and the end of the time, and `_Send.go` waits a little "
+                     "longer after each round, up to a limit. "
+                     "tests/unit/ops/test_savesend.py holds the end, "
+                     "tests/integration/test_adopted_capabilities.py the wait.",
+    },
 }
