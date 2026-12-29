@@ -44,10 +44,10 @@ class AfterTest(SendTestCase):
         os.makedirs(os.path.dirname(self.path(name)), exist_ok=True)
         wholefile.write_whole(self.path(name), text)
 
-    def after(self, code=0, func=LEARN):
+    def after(self, code=0, func=LEARN, begun=None):
         errors = io.StringIO()
         with contextlib.redirect_stderr(errors):
-            code = aftercommand.after(func, code)
+            code = aftercommand.after(func, code, begun)
         return code, errors.getvalue()
 
     def test_one_save_and_one_send(self):
@@ -103,6 +103,27 @@ class AfterTest(SendTestCase):
     def test_the_note_of_the_person_is_named_first(self):
         plan, lists = "teams/ops/work/p/plan.md", "teams/ops/.schema"
         self.assertEqual(aftercommand._note_first([lists, plan, ONE]), [ONE, plan, lists])
+
+    def test_the_settings_name_another_memory_by_now(self):
+        """Somebody changes the default while the command runs: the note is saved where
+        it was written, and the person reads it.
+        """
+        begun = aftercommand.before(LEARN)
+        self.assertEqual(begun, self.path("teams/ops"))
+        other = os.path.join(self.home, "other")
+        os.makedirs(other)
+        for number, now in enumerate((other, os.path.join(other, "not there"))):
+            wholefile.begin()
+            self.writes(ONE, "%d\n" % number)
+            os.environ["AGENTWARE_KNOWLEDGE_DIR"] = now
+            self.assertEqual(self.after(begun=begun),
+                             (0, "memfor: saved and sent: %s.\n" % ONE))
+            self.assertEqual(self.there(ONE), b"%d\n" % number)
+        # `init` writes into the memory that it has just put into the settings.
+        os.environ["AGENTWARE_KNOWLEDGE_DIR"] = self.path("teams/ops")
+        wholefile.begin()
+        self.writes(ONE, "2\n")
+        self.assertEqual(self.after(begun=other), (0, "memfor: saved and sent: %s.\n" % ONE))
 
     def test_what_is_not_saved_is_not_followed_by_a_send(self):
         self.git("switch", "-q", "-c", "topic")

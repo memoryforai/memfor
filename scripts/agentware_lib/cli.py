@@ -136,8 +136,8 @@ def main(argv=None):
         rc = migratecmd._kb_predispatch_gate(args)
         if rc is not None:
             return rc
-        aftercommand.before(args.func)
-        return aftercommand.after(args.func, args.func(args))
+        memory = aftercommand.before(args.func)
+        return aftercommand.after(args.func, args.func(args), memory)
     except filelock.NoLock as refused:
         sys.stderr.write(say.no_lock(refused.situation, folder=refused.folder,
                                      seconds=refused.seconds,

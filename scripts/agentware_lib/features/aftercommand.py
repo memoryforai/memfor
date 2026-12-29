@@ -61,10 +61,14 @@ def _saves(func):
 
 
 def before(func):
-    """A command that writes begins: it must not read half of a cut move."""
+    """A command that writes begins: it must not read half of a cut move.
+
+    -> the memory that the settings name now. after() wants it back.
+    """
     kdir = config.resolve_knowledge_dir()
     if kdir and os.path.isdir(kdir) and _saves(func):
         typedword.finish_move(kdir)
+    return kdir
 
 
 # --- the files ---------------------------------------------------------------
@@ -94,6 +98,17 @@ def _by_team(clone, files):
 
 
 # --- the save ----------------------------------------------------------------
+def _written_into(places):
+    """Of the memories that the settings named, before the command and after it, the one
+    into which it has written. Somebody may have changed them meanwhile, or it did.
+    """
+    begun, kdir = places[0], places[-1]
+    if begun == kdir:
+        return kdir
+    folder = staging._memory_of(begun)[0]
+    return begun if savewritten.files_for_git(gitenv.Clone(folder), folder) else kdir
+
+
 def _all(kdir, code):
     """Save what the command has written, team by team, the caller's last."""
     folder, mine, _area = staging._memory_of(kdir)
@@ -107,15 +122,18 @@ def _all(kdir, code):
     return lines, code
 
 
-def after(func, code):
+def after(func, code, begun=None):
     """The command has ended with `code` -> the exit code, once its notes are saved.
 
+    begun: what before() has answered.
     0 written, 1 saved but laid aside; what the command has refused stays refused.
     """
-    kdir = config.resolve_knowledge_dir()
-    if not wholefile.written() or not kdir or not os.path.isdir(kdir) or not _saves(func):
+    places = [p for p in (begun, config.resolve_knowledge_dir()) if p and os.path.isdir(p)]
+    if not wholefile.written() or not places or not _saves(func):
         return code
+    kdir = places[-1]
     try:
+        kdir = _written_into(places)
         lines, code = _all(kdir, code)
     except Exception as exc:  # a program error here is no error of the command
         saver.reason_of(exc)
