@@ -97,7 +97,7 @@ _259 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.config.mysettings` | `tests/unit/core/test_mysettings.py` | 17 |
 | `agentware_lib.core.config.oldplace` | `tests/unit/core/test_oldplace.py` | 3 |
 | `agentware_lib.core.config.orgresolve` | `tests/unit/core/test_orgresolve.py` | 0 |
-| `agentware_lib.core.config.sessionplace` | `tests/unit/core/test_sessionplace.py` | 15 |
+| `agentware_lib.core.config.sessionplace` | `tests/unit/core/test_sessionplace.py` | 19 |
 | `agentware_lib.core.config.whichteam` | `tests/unit/core/test_whichteam.py` | 6 |
 | `agentware_lib.core.dates` | `tests/unit/core/test_dates.py` | 56 |
 | `agentware_lib.core.embedderapi` | `tests/unit/core/test_embedderapi.py` | 1 |

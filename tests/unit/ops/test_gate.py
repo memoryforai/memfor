@@ -212,6 +212,14 @@ class ToolTest(GateTestCase):
     def tool(self, command, **more):
         return self.ask(gate.TOOL, tool_name="Bash", tool_input={"command": command}, **more)
 
+    def test_a_prompt_that_takes_in_a_chat_of_another_team(self):
+        text = "look at @" + self.home + "/.claude/history.jsonl"
+        self.goes_on(self.ask(gate.PROMPT, prompt=text))
+        self.begin()
+        self.more_memories()
+        self.blocked(self.ask(gate.PROMPT, prompt=text), "is not known as a chat of ops")
+        self.goes_on(self.ask(gate.PROMPT, prompt="look at @a.txt"))
+
     def test_what_names_another_memory(self):
         self.more_memories()
         said = self.tool("cat %s/note.md" % self.ui)["hookSpecificOutput"]

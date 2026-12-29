@@ -1,8 +1,9 @@
 """agentware_lib.ops.namedplaces — which places does a tool call name? (layer: ops).
 
 Owns: check(), which refuses a call of a tool that names another memory, a chat of another
-team, a file of memfor itself, or on Windows a program outside of the session; Lock, what
-it compares with.
+team, a file of memfor itself, or on Windows a program outside of the session;
+check_prompt(), the same for a chat text that a prompt takes in; Lock, what it compares
+with.
 Does NOT own: which places are closed (ops.closedplaces); when it is asked and how a
 harness hears the answer (ops.gate); the sentences (core.saystart).
 Layer deps: ops -> core (config.mysettings, orgkeys, paths, startrecord) and
@@ -21,6 +22,7 @@ SEARCHES from a folder above one. `ls ~` names nothing and goes through.
 import collections
 import fnmatch
 import functools
+import glob
 import os
 import platform
 import re
@@ -51,6 +53,17 @@ _MOST_WORDS = 3000
 #: Between two commands of a line, and between two words.
 _NEXT = re.compile(r"&&|\|\||[;|&\n]")
 _SPLIT = re.compile(r"[\s()<>{},`]+")
+#: One word with its quotes, or what ends a command. A quote without a second one is
+#: found by none of them and stands between two words.
+_PIECE = re.compile(
+    r"(?P<word>(?:'[^']*'|\"[^\"]*\"|[^\s'\";|&<>(){},`])+)|(?P<next>[;|&\n]+)" if WINDOWS else
+    r"(?P<word>(?:'[^']*'|\"(?:\\.|[^\"\\])*\"|\\.|[^\s'\"\\;|&<>(){},`])+)"
+    r"|(?P<next>[;|&\n]+)", re.S)
+_HOLDS_MORE = re.compile(r"[\s()<>{},`;|&\"']")
+_QUOTED = re.compile(r"'([^']*)'|\"([^\"]*)\"" if WINDOWS else
+                     r"'([^']*)'|\"((?:\\.|[^\"\\])*)\"|\\(.)", re.S)
+#: `@a.md` and `@"my notes.md"` in a prompt, with the lines that are meant behind it.
+_TAKEN_IN = re.compile(r"(?:^|(?<=\s))@(?:\"([^\"]+)\"|(\S+))")
 _PATTERN = re.compile(r"[*?\[]")
 _UUID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 
@@ -125,6 +138,16 @@ def check(tool, given, cwd, lock, chat=""):
         look.path(os.path.join(given.get("path") or cwd, given["pattern"]))
 
 
+def check_prompt(text, cwd, lock, chat):
+    """Refused if this prompt takes in a chat text (`@file`) that is not one of my team. No
+    tool runs for that, so nobody else asks. Other memories are closed to it by a rule."""
+    look = _Look(lock, cwd, chat)
+    for match in _TAKEN_IN.finditer(text):
+        word = re.sub(r"#L?\d+(-L?\d+)?$", "", match.group(1) or match.group(2))
+        for name in (word, word.rstrip(".,;:!?)'\"")):
+            look.taken_in(name)
+
+
 def _strings(given, name=""):
     """(name, text) of everything in the input of a tool, however deep."""
     if isinstance(given, str):
@@ -169,6 +192,41 @@ def _bare(text):
     return re.sub(r"(^|[\s=(:,])/([A-Za-z])(?=/)", r"\1\2:", text)
 
 
+def _commands(text):
+    """[(the text of one command, its words)]. A word is what the shell makes of it: what
+    stands in quotes is one, with its blanks."""
+    out, words, start = [], [], 0
+    for piece in _PIECE.finditer(text):
+        if piece.group("next"):
+            out.append((text[start:piece.start()], words))
+            words, start = [], piece.end()
+        else:
+            words.append(_unquoted(piece.group("word")))
+    return out + [(text[start:], words)]
+
+
+def _unquoted(word):
+    def inside(match):
+        single, double, *hidden = match.groups()
+        if single is not None:
+            return single
+        if double is None:
+            return hidden[0]
+        return double if WINDOWS else re.sub(r"\\([\"\\$`\n])", r"\1", double)
+    return _QUOTED.sub(inside, word)
+
+
+def _split_at_pattern(path):
+    """(the folder above the first step that is a pattern, the rest). `we [ird]` is none if
+    a folder has that name."""
+    before = path[:_PATTERN.search(path).start()].rpartition(os.sep)[0] or os.sep
+    for step in path[len(before.rstrip(os.sep)) + 1:].split(os.sep):
+        if not os.path.lexists(os.path.join(before, step)):
+            break
+        before = os.path.join(before, step)
+    return before, path[len(before.rstrip(os.sep)):]
+
+
 def _below(path, folder):
     """closedplaces.below, and on a Mac without a look at capital letters: a real path
     has them there as they were typed."""
@@ -190,6 +248,7 @@ class _Look:
     def __init__(self, lock, cwd, chat):
         self.lock, self.cwd, self.chat = lock, os.path.realpath(cwd or os.getcwd()), chat
         self.shell = False      # is it a command that is looked at?
+        self.seen = 0           # so many words of it
 
     # --- one path
     def path(self, text, searches=False):
@@ -205,7 +264,9 @@ class _Look:
     def place(self, path, shown):
         """Refused if this path is closed, or if a pattern in it fits a closed one."""
         if _PATTERN.search(path) and not os.path.lexists(path):
-            return self.pattern(path, shown)
+            before, rest = _split_at_pattern(os.path.normpath(path))
+            if _PATTERN.search(rest):
+                return self.pattern(before, rest, shown)
         real = os.path.realpath(path)
         lock = self.lock
         if any(_below(real, mine) for mine in lock.mine):
@@ -218,6 +279,13 @@ class _Look:
         if self.shell:
             self.of_memfor(real, shown)
         return self.of_a_chat(real, shown)
+
+    def taken_in(self, text):
+        real = os.path.realpath(os.path.join(self.cwd, os.path.expanduser(text)))
+        texts = closedplaces.chat_texts("claude")[1:] + closedplaces.chat_texts("codex")
+        if any(_below(real, place) for place in texts):
+            self.lock.refuse("chats of all", path=text)
+        self.of_a_chat(real, text)
 
     def of_memfor(self, real, shown):
         """memfor's own folder, in a command: nobody sees there whether it only reads. The
@@ -253,13 +321,11 @@ class _Look:
             return False
         return bool(known) and known["TEAM_ID"] == self.lock.record["TEAM_ID"]
 
-    def pattern(self, path, shown):
+    def pattern(self, before, rest, shown):
         """`/home/ana/w*/teams/u?`: does it fit a closed place, step by step?"""
-        path = os.path.normpath(path)
-        before = path[:_PATTERN.search(path).start()].rpartition(os.sep)[0] or os.sep
         self.place(before, shown)       # there may be a link in it
-        path = os.path.realpath(before) + path[len(before.rstrip(os.sep)):]
-        steps = _plain(path).split("/")
+        steps = [glob.escape(step) for step in _plain(os.path.realpath(before)).rstrip(
+            "/").split("/")] + _plain(rest).split("/")[1:]
         chats = closedplaces.chat_texts("claude")[0]
         for place in self.lock.closed + [paths.memfor_home(), chats]:
             wanted = _plain(place).split("/")
@@ -287,20 +353,51 @@ class _Look:
             self.outside(whole)
             self.network(whole)
         self.named_in_full(whole)
-        here, entered, seen = self.cwd, [self.cwd], 0
-        for part in _NEXT.split(whole):
-            words = [w for w in _SPLIT.split(part) if w]
-            seen += len(words)
-            if not words or seen > _MOST_WORDS:
+        self.line(_filled(text), self.cwd)
+
+    def line(self, text, here):
+        """A line for the shell, or what stands in it in quotes: that can be code."""
+        entered = [here]
+        for part, typed in _commands(text):
+            bases = [here] + [e for e in entered if e != here]
+            words = self.taken_apart(typed, bases)
+            self.seen += len(words)
+            if not words or self.seen > _MOST_WORDS:
                 continue
-            places = self.words(words, [here] + [e for e in entered if e != here])
+            places = self.words(words, bases)
             if words[0].lower() in _ENTER:
                 here = places[0] if places else os.path.expanduser("~")
                 entered.append(here)
                 continue
             entered += [p for p in places if os.path.isdir(p) and p not in entered][:8]
-            self.reads_below(part, places or [here])
+            self.reads_below(_bare(part), places or [here])
             self.git(words, here)
+
+    def taken_apart(self, typed, bases):
+        """The words of one command. One that is a text or code gives all that is in it, and
+        is looked at as a line of its own too."""
+        words = []
+        for word in typed:
+            if self.is_one(word, bases):
+                words.append(word.replace("\\", "/") if WINDOWS else word)
+                continue
+            words += [w for w in _SPLIT.split(_bare(word)) if w]
+            if self.seen <= _MOST_WORDS and _HOLDS_MORE.search(word):
+                self.line(word, bases[0])
+        return words
+
+    def is_one(self, word, bases):
+        """Does this word name a place although a blank or another such sign is in it? The
+        folder with that sign must be there."""
+        for part in _parts(word):
+            sign = _HOLDS_MORE.search(part)
+            if sign:
+                end = re.search(r"[/\\]" if WINDOWS else "/", part[sign.start():])
+                top = part[:sign.start() + end.start()] if end else part
+                if any(os.path.lexists(os.path.join(base, top))
+                       for base in bases + [self.lock.repo or bases[0]]):
+                    return True
+        return False
 
     def reads_below(self, part, places):
         if _SEARCH.search(part):
@@ -413,6 +510,7 @@ _EXPORTS = [
     "WINDOWS",
     "Lock",
     "check",
+    "check_prompt",
 ]
 
 __all__ = list(_EXPORTS)

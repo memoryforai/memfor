@@ -45,6 +45,7 @@ import os
 import sys
 
 import agentware_lib.core.config as config
+import agentware_lib.core.config.sessionplace as sessionplace
 import agentware_lib.core.frontmatter as frontmatter
 import agentware_lib.core.orgkeys as orgkeys
 import agentware_lib.knowledge.index as index
@@ -265,6 +266,10 @@ def lint_org(kdir, strict=False):
     if os.path.isdir(teams_dir):
         team_names = sorted(d for d in os.listdir(teams_dir)
                             if os.path.isdir(os.path.join(teams_dir, d)))
+    # The report quotes what is wrong in the files of every team. A session that is
+    # locked to one of them is refused before the first is opened.
+    for name in team_names:
+        sessionplace.may_read(os.path.join(teams_dir, name))
 
     # O5 — registry.json well-formed + unique (user, team).
     reg = _team.load_registry(org_root)

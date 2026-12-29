@@ -280,5 +280,74 @@ class WindowsTest(PlacesTestCase):
         self.assertEqual(namedplaces._bare("cat /c/notes"), "cat c:/notes")
 
 
+class NameWithBlanksTest(PlacesTestCase):
+    """My repository is `my work [new]`: the shell needs quotes, and `[new]` is a pattern."""
+
+    def folder(self, name, *more):
+        return super().folder("my work [new]" if name == "work" else name, *more)
+
+    def given(self, **change):
+        return super().given(**dict({"REPO": self.folder("work")}, **change))
+
+    def setUp(self):
+        super().setUp()
+        self.work = self.folder("work").replace(os.sep, "/")
+        self.write(self.ops + "/my notes/a.md", "text\n")
+        self.folder("my shop", "src")
+
+    def test_quoted(self):
+        work, blank = self.work, self.work.replace(" ", "\\ ").replace("[", "\\[")
+        self.refused("cat '%s/teams/ui/note.md'" % work, "cd '%s/teams/ops'; cat ../ui/note.md" % work, "cat \"%s\"/teams/ui/x" % work,
+                     "bash -c \"cd '%s/teams/ops'; cat ../ui/note.md\"" % work,
+                     "python3 -c 'print(open(\"%s/teams/ops/../ui/note.md\"))'" % work,
+                     "cat --file='%s/teams/ui/note.md'" % work)
+        self.refused("cat '%s'/teams/u*/note.md" % work, "ls '%s/teams'" % work,
+                     "grep -r x '%s'" % work, "cd '%s' && cat teams/ui/note.md" % work,
+                     "git -C '%s' show HEAD:teams/ui/note.md" % work,
+                     "find '%s' -name a" % work, why="above a memory")
+        self.refused("git -C '%s/teams/ops/my notes' show" % work,
+                     "cd '%s/teams/ops/my notes' && git log -p" % work, why="history of all")
+        if os.name != "nt":
+            self.refused("cat %s/teams/ui/note.md" % blank)
+            self.refused("cat %s/teams/w*/note.md" % blank, why="above a memory")
+            self.refused("git -C %s/teams/ops/my\\ notes show" % blank, why="history of all")
+
+    def test_my_own_work(self):
+        work, shop = self.work, os.path.join(self.tmp, "my shop").replace(os.sep, "/")
+        self.goes("cat '%s/teams/ops/my notes/a.md'" % work, "cat '%s/teams/ops/new.md'" % work,
+                  "cd '%s' && grep -r x ." % shop, "cd '%s' && find . -name a && ls -R" % shop,
+                  "cd '%s'; cd src; rg x" % shop, "grep -r x '%s/teams/ops/my notes'" % work,
+                  "git -C '%s/teams/ops' show 'HEAD:teams/ops/my notes/a.md'" % work,
+                  "git -C '%s/teams/ops/my notes' log --oneline" % work,
+                  "git commit -m \"it's done; don't (ever) look\"", "echo 'a \"b c\" d' | wc")
+
+
+class PromptTest(PlacesTestCase):
+
+    def taken(self, text):
+        try:
+            namedplaces.check_prompt(text, self.shop, self.lock, MINE)
+        except startrecord.Refused as refused:
+            return refused.situation
+        return None
+
+    def test_a_chat_text_in_a_prompt(self):
+        texts = self.home + "/.claude/projects/my p/"
+        for path in (texts + THEIRS + ".jsonl", self.home + "/.claude/history.jsonl",
+                     self.home + "/.codex/sessions/2026/a.jsonl", texts):
+            for text in ('look at @"%s" please', '@"%s"', 'a\n@"%s#L1-20"'):
+                self.assertEqual(self.taken(text % path), "chats of all", text % path)
+        plain = texts.replace("my p", "p") + THEIRS + ".jsonl"
+        for text in ("see @%s.", "(see) @%s, please", "@%s#L3"):
+            self.assertEqual(self.taken(text % plain), "chats of all", text)
+        self.assertEqual(self.taken("@~/.claude/projects/p/%s.jsonl" % THEIRS), "chats of all")
+
+    def test_what_goes_through(self):
+        for text in ("hi", "@", "ana@example.invalid", "@src/a.py and @nowhere",
+                     "~/.claude/history.jsonl is a file", "@~/.claude/settings.json",
+                     "@%s/.claude/projects/p/%s.jsonl" % (self.home, MINE)):
+            self.assertIsNone(self.taken(text), text)
+
+
 if __name__ == "__main__":
     unittest.main()

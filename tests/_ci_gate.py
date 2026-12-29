@@ -87,6 +87,8 @@ START_MODULES = (
     ("tests.gates.test_clean_wrapper", SYSTEMS, ""),
     ("tests.integration.test_harness_present", SYSTEMS, ""),
     ("tests.integration.test_no_lock_no_write", SYSTEMS, ""),
+    ("tests.integration.test_lock_matrix", SYSTEMS, ""),
+    ("tests.e2e.test_read_wall", SYSTEMS, ""),
     ("tests.integration.test_record_twin", SYSTEMS, ""),
     ("tests.integration.test_lock_reading", SYSTEMS, ""),
     ("tests.integration.test_private_logs", SYSTEMS, ""),
@@ -164,6 +166,7 @@ START_MODULES = (
 #: `start.yml` installs those, so every collection by folder leaves these out
 #: (`leave_to_start_yml`) and a run of the suite prints their names.
 NEEDS_REAL_PROGRAMS = (
+    "tests.e2e.test_read_wall",
     "tests.integration.test_harness_present",
     "tests.integration.test_start_gate",
     "tests.integration.test_start_status",

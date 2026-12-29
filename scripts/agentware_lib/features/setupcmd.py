@@ -157,7 +157,7 @@ def _init_refuse_repoint(kdir, as_json, force):
 
 
 def _init_report(kdir, as_json, seeded, created_dirs, installed_templates,
-                 gitignore_action):
+                 gitignore_action, points=True):
     """Render what the scaffold did, in whichever mode was asked for."""
     if as_json:
         json.dump({"ok": True, "knowledge_dir": kdir, "seeded_index": seeded,
@@ -169,7 +169,7 @@ def _init_report(kdir, as_json, seeded, created_dirs, installed_templates,
     print("INITIALIZED knowledge dir: %s" % kdir)
     print("  index:  %s%s" % (index.index_path(kdir),
                               " (seeded)" if seeded else " (kept)"))
-    print("  config: %s" % config.HOME_CONFIG)
+    print("  config: %s%s" % (config.HOME_CONFIG, "" if points else " (left unchanged)"))
     print("  work:   %s/work/<feature>/   logs: %s/" % (kdir, kblayout.logs_dir(kdir)))
     print("  .gitignore: %s (logs/ + .loop/ excluded — transcripts & loop "
           "state never committed)" % gitignore_action)
@@ -211,9 +211,14 @@ def cmd_init(args):
     if refused is not None:
         return refused
 
-    config._write_config(kdir)
+    # Where a plain terminal goes is no matter of a chat: `config --set-knowledge-dir` is
+    # refused there, and so this leaves the settings as they are.
+    place = config.session_place()
+    points = not (place and place.team_id)
+    if points:
+        config._write_config(kdir)
     _init_report(kdir, as_json, seeded, created_dirs, installed_templates,
-                 gitignore_action)
+                 gitignore_action, points)
     return 0
 
 

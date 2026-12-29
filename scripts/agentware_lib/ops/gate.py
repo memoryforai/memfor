@@ -159,6 +159,9 @@ def _prompt(case):
     if known and known["TEAM_ID"] == case.record["TEAM_ID"]:
         _note_process(case.record, number)
     startrecord.may_use(None, False, doing=saystart.ASK)
+    if case.strict and case.settings is not None:
+        namedplaces.check_prompt(str(case.given.get("prompt") or ""), case.given.get("cwd"),
+                                 namedplaces.Lock.of(case.record, case.settings), number)
     if case.strict and not case.locked:
         return {"systemMessage": saystart.told(
             "lock missing", team=_name(case.record, case.settings))}

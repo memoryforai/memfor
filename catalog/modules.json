@@ -2290,6 +2290,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/e2e/test_read_wall.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/e2e/test_skill_e2e.py"
     },
     {
@@ -2485,6 +2490,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/gates/test_one_harness_door.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/gates/test_one_logs_dir.py"
     },
     {
@@ -2650,6 +2660,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/integration/_lock_rows.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/integration/_twin_support.py"
     },
     {
@@ -2726,6 +2741,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/integration/test_kb_push.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/integration/test_lock_matrix.py"
     },
     {
       "layer": "tests",
@@ -5526,13 +5546,17 @@
         "agentware_lib.core.frontmatter",
         "agentware_lib.core.kblayout",
         "agentware_lib.core.placewords",
+        "agentware_lib.features.graphdag.graphmanifest",
         "agentware_lib.features.mcp",
         "agentware_lib.features.migratecmd",
         "agentware_lib.features.placesetup",
         "agentware_lib.knowledge.curation.curationingest",
         "agentware_lib.knowledge.index.indexlock",
+        "agentware_lib.knowledge.proposals",
         "agentware_lib.ops.fleet.fleetreport",
         "agentware_lib.ops.memorymake",
+        "agentware_lib.ops.orglint",
+        "agentware_lib.ops.planauthor.planedit",
         "agentware_lib.retrieval.corpus",
         "agentware_lib.retrieval.workcorpus"
       ],
@@ -8263,6 +8287,7 @@
       ],
       "dependency_direction": "features -> core, knowledge, ops, retrieval",
       "depends_on": [
+        "agentware_lib.core.config.sessionplace",
         "agentware_lib.features.fanout",
         "agentware_lib.features.graphdag.graphcanon",
         "agentware_lib.features.graphdag.graphconst",
@@ -9952,7 +9977,9 @@
         "agentware_lib.knowledge.worklog"
       ],
       "dependency_direction": "knowledge -> core",
-      "depends_on": [],
+      "depends_on": [
+        "agentware_lib.core.config.sessionplace"
+      ],
       "layer": "knowledge",
       "name": "agentware_lib.knowledge.proposals",
       "not_owns": "the proposal WRITE / lifecycle (create-or-increment ledger append, near-duplicate slug dedup, ripe report, `skill promote`) — those reach skills/fanout and stay in the proposal-lifecycle surface; the skills catalog (see agentware_lib.features.skills); the index CRUD/validate/rebuild core (see agentware_lib.knowledge.index) — this module READS index.SKILLS_PROPOSED_DIR only.",
@@ -11663,6 +11690,7 @@
         "_Look",
         "_bare",
         "_below",
+        "_commands",
         "_filled",
         "_fold",
         "_may_be_path",
@@ -11670,8 +11698,11 @@
         "_parts",
         "_plain",
         "_shows_texts",
+        "_split_at_pattern",
         "_strings",
-        "check"
+        "_unquoted",
+        "check",
+        "check_prompt"
       ],
       "depended_on_by": [
         "agentware_lib.ops.gate"
@@ -11687,7 +11718,7 @@
       "layer": "ops",
       "name": "agentware_lib.ops.namedplaces",
       "not_owns": "which places are closed (ops.closedplaces); when it is asked and how a harness hears the answer (ops.gate); the sentences (core.saystart).",
-      "owns": "check(), which refuses a call of a tool that names another memory, a chat of another team, a file of memfor itself, or on Windows a program outside of the session; Lock, what it compares with.",
+      "owns": "check(), which refuses a call of a tool that names another memory, a chat of another team, a file of memfor itself, or on Windows a program outside of the session; check_prompt(), the same for a chat text that a prompt takes in; Lock, what it compares with.",
       "path": "scripts/agentware_lib/ops/namedplaces.py",
       "test_file": "tests/unit/ops/test_namedplaces.py",
       "test_file_present": true,
@@ -11710,6 +11741,7 @@
       "depended_on_by": [],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
+        "agentware_lib.core.config.sessionplace",
         "agentware_lib.core.frontmatter",
         "agentware_lib.core.orgkeys",
         "agentware_lib.ops.staging",
@@ -11815,6 +11847,7 @@
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
+        "agentware_lib.core.config.sessionplace",
         "agentware_lib.core.dates",
         "agentware_lib.core.filelock",
         "agentware_lib.core.routing",
