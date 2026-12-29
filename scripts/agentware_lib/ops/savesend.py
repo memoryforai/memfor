@@ -131,7 +131,8 @@ class _Send:
         """
         (new, base), self.unsure = self.unsure, None
         if up and gitobjects.contains(self.clone.top, up, new):
-            self._arrived(new, ours, None, None)
+            self._arrived(new, ours, None, None,
+                          savebranch.pushes(self.clone, self.note["remote"]))
             return self._move(new, base)
         self.forget()
         if self.refusals.get(up, 0) >= _REFUSALS:
@@ -267,6 +268,7 @@ class _Send:
             return False
         track = savebranch.tracking(self.note)
         was = savebranch.known(clone, track)
+        other = savebranch.pushes(clone, self.note["remote"])  # not after the push: see _arrived
         sent.pushes += 1
         self.unsure = new, base
         how, reason = saveserver.push(clone, self.note, new, up, self.left())
@@ -276,20 +278,20 @@ class _Send:
             return False
         self.unsure = None
         if how == saveserver.SENT:
-            self._arrived(new, ours, track, was)
+            self._arrived(new, ours, track, was, other)
             return self._move(new, base)
         self.forget()
         if self.refusals[up] < _REFUSALS:
             return False  # somebody was quicker, or the answer was lost: look again
         return self._refused(base, ours, up, how, reason)
 
-    def _arrived(self, new, ours, track, was):
+    def _arrived(self, new, ours, track, was, other):
         """The server has it. git's own name for its branch goes back to where it was,
         and moves with the folder: whoever types `git reset --soft origin/main` then
-        takes back only what is his.
+        takes back only what is his. No other question to git stands before that.
+        `other`: see savebranch.pushes().
         """
         clone = self.clone
-        other = savebranch.pushes(clone, self.note["remote"])
         rows = [(SERVER, new)] if track and not other else []
         rows += [(track, was)] if was else []
         with contextlib.suppress(OSError, gitenv.GitError):  # it is sent all the same
