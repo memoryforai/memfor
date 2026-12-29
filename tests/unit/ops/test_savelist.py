@@ -6,7 +6,9 @@ answers.
 
 import os
 import unittest
+from unittest import mock
 
+from tests._paths import link_folder
 from tests.unit.ops._gitenv_support import gitenv
 from tests.unit.ops._saver_support import BAD_NAME, LIST, SaverTestCase
 
@@ -35,6 +37,22 @@ class ListedTest(SaverTestCase):
         for name in (".tmp-0a1b2c3d", "index.json", ".index.lock", "work/p/.loop/state"):
             self.note("ops", name)
         self.assertEqual(self.listed(), ([], []))
+
+    def test_a_folder_that_leads_to_another_memory(self):
+        """git goes into a junction of Windows and lists each note there as a new one of
+        mine. So it is asked here on every system what it would answer."""
+        self.note("ui", "deep/his.md")
+        self.note("ui", "deep/more.md")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "x")
+        link_folder(self.path("teams/ui/deep"), self.path(OPS + "linked"))
+        want = ([], [(OPS + "linked", "a link")])
+        self.assertEqual(self.listed(), want)
+        there = [OPS + "linked/his.md", OPS + "linked/more.md"]
+        with mock.patch.object(savelist, "_pending", lambda *_: there):
+            self.assertEqual(self.listed(), want)
+        for path in there:
+            self.assertEqual(savelist.left_out(self.clone, path), "behind a link")
 
     def test_what_is_taken_out_at_this_moment(self):
         """`git rm --cached` was typed, the line in .gitignore not yet."""

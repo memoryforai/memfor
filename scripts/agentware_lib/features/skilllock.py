@@ -38,7 +38,7 @@ hash. Binary members are hashed by bytes rather than decoded (`_skill_is_binary`
 — refusing to hash a PNG would make an illustrated skill unapprovable, and
 decoding it would make the hash locale-dependent.
 
-Layer deps: features -> core (`config.HOME_CONFIG`, `dates.utc_now_iso`,
+Layer deps: features -> core (`linkedpath`, `config.HOME_CONFIG`, `dates.utc_now_iso`,
 `gitio._git` for the display-only author lookup), features -> ops
 (`planauthor.planedit._atomic_write` — the durable write this toolkit already
 uses everywhere, rather than a second one). Pure and read-only apart from
@@ -55,6 +55,7 @@ import shutil
 from agentware_lib.core.config import HOME_CONFIG
 from agentware_lib.core.dates import utc_now_iso
 from agentware_lib.core.gitio import _git
+from agentware_lib.core.linkedpath import is_link
 from agentware_lib.ops.planauthor.planedit import _atomic_write
 
 
@@ -127,17 +128,17 @@ def _skill_name_ok(name):
 
 def _skill_tree_link(skill_dir):
     """Return the first symlink relpath (a directory OR file) under `skill_dir`,
-    else None. Walks with followlinks=False AND checks os.path.islink on every
+    else None. Walks with followlinks=False AND asks is_link() for every
     entry (dirs included), so a symlinked SUBDIR is detected — closing the
     os.walk(followlinks=False) vs copytree(symlinks=False) inconsistency."""
     if not os.path.isdir(skill_dir):
         return None
-    if os.path.islink(skill_dir):
+    if is_link(skill_dir):
         return "."
     for root, dirs, files in os.walk(skill_dir, followlinks=False):
         for nm in sorted(dirs) + sorted(files):
             p = os.path.join(root, nm)
-            if os.path.islink(p):
+            if is_link(p):
                 return os.path.relpath(p, skill_dir)
     return None
 

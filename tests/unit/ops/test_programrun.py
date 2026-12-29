@@ -8,10 +8,12 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 if os.path.join(REPO_ROOT, "scripts") not in sys.path:
     sys.path.insert(0, os.path.join(REPO_ROOT, "scripts"))
 
+import agentware_lib.core.livingprocs as livingprocs  # noqa: E402
 import agentware_lib.ops.programrun as programrun  # noqa: E402
 
 #: It starts another program that keeps the output open, notes when it has begun and, a
@@ -27,6 +29,66 @@ while not os.path.exists(sys.argv[1]):
 print("begun", flush=True)
 time.sleep(float(sys.argv[3]))
 """
+
+
+#: It is killed when the program that it starts has only just been made.
+STOPS_THERE = """import subprocess, sys, time
+sys.path.insert(0, sys.argv[1])
+from agentware_lib.ops import programrun
+class Popen(subprocess.Popen):
+    def __init__(self, *words, **how):
+        super().__init__(*words, **how)
+        print(self.pid, flush=True)
+        time.sleep(300)
+%s
+subprocess.Popen = Popen
+programrun.answer([sys.executable, "-c", "import time; time.sleep(3)"], None)
+"""
+
+
+class KilledTest(unittest.TestCase):
+
+    def test_a_program_that_was_only_just_made(self):
+        """On Windows it stood still for ever, and each save saw a git at work. Elsewhere it
+        goes on to its end. `before`: another one has run in the same process."""
+        for before in ("", "programrun.answer([sys.executable, '-c', ''], 60)"):
+            with self.subTest(before=before):
+                ours = subprocess.Popen(
+                    [sys.executable, "-c", STOPS_THERE % before, os.path.join(REPO_ROOT, "scripts")],
+                    stdin=subprocess.DEVNULL, stdout=subprocess.PIPE)
+                pid = int(ours.stdout.readline())
+                self.assertIn(pid, livingprocs.processes())
+                ours.kill()
+                ours.wait()
+                ours.stdout.close()
+                end = time.monotonic() + 30
+                while pid in livingprocs.processes() and time.monotonic() < end:
+                    time.sleep(0.2)
+                self.assertNotIn(pid, livingprocs.processes())
+
+    def test_our_own_job_ends_something_only_while_a_program_runs(self):
+        """Else a harness would end with the `memfor` that has opened it."""
+        jobs, both = [], programrun._Job.END_ALL | programrun._Job.MAY_LEAVE
+
+        class Job(programrun._Job):
+            def __init__(self, flags):
+                self.seen = [flags]
+                jobs.append(self)
+
+            def take_us(self):
+                self.seen.append("us")
+                raise programrun.NotStarted("a job around us forbids it")
+
+            def set(self, flags):
+                self.seen.append(flags)
+        with mock.patch.object(programrun, "_Job", Job), \
+                mock.patch.object(programrun, "_ours", None):
+            with programrun._none_outlives_us():
+                with self.assertRaises(ValueError), programrun._none_outlives_us():
+                    raise ValueError
+                self.assertEqual(jobs[0].seen[-1], both)
+            self.assertEqual(jobs[0].seen, [Job.MAY_LEAVE, "us", both, both, Job.MAY_LEAVE])
+            self.assertEqual(len(jobs), 1)
 
 
 class AnswerTest(unittest.TestCase):

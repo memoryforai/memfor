@@ -250,6 +250,11 @@
     {
       "layer": "lib",
       "line_cap": 600,
+      "path": "scripts/agentware_lib/core/linkedpath.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
       "path": "scripts/agentware_lib/core/livingprocs.py"
     },
     {
@@ -3246,6 +3251,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/core/test_kblayout.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/core/test_linkedpath.py"
     },
     {
       "layer": "tests",
@@ -6401,6 +6411,28 @@
       "owns": "the knowledge-dir-relative layout NAMES — the `.initialized` sentinel, the entry document (`MAIN.md`), the derived index (`index.json`), the `.gitignore` rules/content and the non-indexed dir tuple — plus the idempotent `_ensure_kb_gitignore` scaffolder and the read-only `kb_pointable` target guard that answers \"is this directory safe to point the KB pointer at?\"; and where the logs of a memory lie: logs_dir() to write, logs_dirs() to read, and the same for one file.",
       "path": "scripts/agentware_lib/core/kblayout.py",
       "test_file": "tests/unit/core/test_kblayout.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "is_link"
+      ],
+      "depended_on_by": [
+        "agentware_lib.features.setuprepo",
+        "agentware_lib.features.skilllock",
+        "agentware_lib.ops.codexopts",
+        "agentware_lib.ops.namedplaces",
+        "agentware_lib.ops.savelist"
+      ],
+      "dependency_direction": "core -> (nothing above)",
+      "depends_on": [],
+      "layer": "core",
+      "name": "agentware_lib.core.linkedpath",
+      "not_owns": "where it leads, and whether that is allowed (core.mayuse).",
+      "owns": "is_link(), for a link and for a junction of Windows.",
+      "path": "scripts/agentware_lib/core/linkedpath.py",
+      "test_file": "tests/unit/core/test_linkedpath.py",
       "test_file_present": true,
       "verbs": []
     },
@@ -9677,7 +9709,6 @@
         "_answer",
         "_fits",
         "_id",
-        "_is_link",
         "_registry",
         "_waits",
         "_who",
@@ -9693,6 +9724,7 @@
       "depends_on": [
         "agentware_lib.core.config.mysettings",
         "agentware_lib.core.kblayout",
+        "agentware_lib.core.linkedpath",
         "agentware_lib.core.orgkeys",
         "agentware_lib.core.routing",
         "agentware_lib.core.say",
@@ -9774,6 +9806,7 @@
       "depends_on": [
         "agentware_lib.core.dates",
         "agentware_lib.core.gitio",
+        "agentware_lib.core.linkedpath",
         "agentware_lib.ops.planauthor.planedit"
       ],
       "layer": "features",
@@ -11179,6 +11212,7 @@
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
+        "agentware_lib.core.linkedpath",
         "agentware_lib.core.paths",
         "agentware_lib.core.saystart",
         "agentware_lib.core.startrecord",
@@ -12290,6 +12324,7 @@
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
         "agentware_lib.core.config.mysettings",
+        "agentware_lib.core.linkedpath",
         "agentware_lib.core.orgkeys",
         "agentware_lib.core.paths",
         "agentware_lib.core.startrecord",
@@ -13294,6 +13329,8 @@
         "NotStarted",
         "_Job",
         "_end",
+        "_none_outlives_us",
+        "_run",
         "answer",
         "run"
       ],
@@ -13934,6 +13971,7 @@
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
+        "agentware_lib.core.linkedpath",
         "agentware_lib.core.notenames",
         "agentware_lib.core.teamid",
         "agentware_lib.core.wholefile",
