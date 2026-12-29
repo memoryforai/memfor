@@ -1,7 +1,7 @@
 """Tests of `agentware_lib.features.setuprepo`: a memory that is there is entered, and
 nothing of it is lost or guessed."""
 
-from tests.unit.features._setup_support import SetupTestCase, gitenv
+from tests.unit.features._setup_support import SetupTestCase, gitenv, shown
 
 import os
 import shutil
@@ -61,7 +61,7 @@ class EnterTest(SetupTestCase):
         self.by_hand(root)
         said = self.refused("repo", "work", root, "--me", "anna")
         self.assertIn("a.miller, ana, bo", said)
-        self.assertIn("agentware team register TEAM --handle anna", said.replace(".cmd", ""))
+        self.assertIn("agentware team register TEAM --handle anna", said.replace(".cmd", "").replace("'", ""))
         rows = self.read(root + "/teams/registry.json")
         self.done("repo", "work", root, "--me", "a.miller")
         self.assertEqual(self.data()["repositories"]["work"]["me"], "a.miller")
@@ -120,12 +120,13 @@ class EnterTest(SetupTestCase):
         self.by_hand(root)
         self.git(root, "push", "-q")
         there = self.git(root, "rev-parse", "origin/main")
+        self.git(root, "config", "core.symlinks", "true")
         said = self.done("repo", "work", root)
         self.assertIn("also holds src, which is no memory", said)
         self.assertNotIn("kb-git branch", said)
         self.assertIn("work", self.data()["repositories"])
         self.assertEqual(self.git(self.tmp, "--git-dir", self.hub, "rev-parse", "main"), there)
-        self.assertEqual(self.git(root, "config", "--local", "--default", "", "core.symlinks"), "")
+        self.assertEqual(self.git(root, "config", "--local", "core.symlinks"), "true")
 
 
 class NamesTest(SetupTestCase):
@@ -141,7 +142,7 @@ class NamesTest(SetupTestCase):
         old = self.everything()
         said = self.done("repo", "work", new)
         self.assertEqual(self.data()["repositories"]["work"]["folder"], new)
-        self.assertIn("The old folder ~/work stays as it is", said)
+        self.assertIn(shown("The old folder ~/work stays as it is"), said)
         self.assertEqual([p for p in self.changed(old) if p.startswith("home/work")], [])
 
     def test_the_same_memory_twice(self):
@@ -170,7 +171,7 @@ class BranchTest(SetupTestCase):
 
     def test_without_a_terminal_the_line_is_printed_and_it_is_entered(self):
         said = self.done("repo", "work", self.root)
-        self.assertIn("kb-git branch NAME", said.replace(".cmd", ""))
+        self.assertIn("kb-git branch NAME", said.replace(".cmd", "").replace("'", ""))
         self.assertIn("here: main, notes", said)
         self.assertIn("work", self.data()["repositories"])
         self.assertIn(".team-id", self.waits())

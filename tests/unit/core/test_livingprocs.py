@@ -12,11 +12,16 @@ import concurrent.futures
 import os
 import subprocess
 import sys
+import tempfile
 import time
 import unittest
 from unittest import mock
 
 import agentware_lib.core.livingprocs as livingprocs  # noqa: E402
+from agentware_lib.core.gitio import git_bash  # noqa: E402
+
+BASH = git_bash() if os.name == "nt" else "/bin/bash"
+SCRIPTS = os.path.dirname(os.path.dirname(os.path.dirname(livingprocs.__file__)))
 
 LINUX = livingprocs.SYSTEM == "linux"
 PS = """    1     0 Ss   Tue Dec  1 07:05:09 2026
@@ -47,6 +52,23 @@ class ProcessesTest(unittest.TestCase):
             "print([p.pid for p in livingprocs.lineage(livingprocs.processes())])")
         self.assertIn(os.getpid(), eval(said))
         self.assertEqual(livingprocs.lineage(livingprocs.processes())[0].pid, os.getpid())
+
+    def test_the_lineage_leads_through_scripts_that_bash_starts(self):
+        """As a hook calls a script, and that one Python. In Git Bash each `$(...)` whose
+        last command is a program takes one Windows process out of the chain."""
+        script = ('if [ "$2" = 0 ]; then x=$("$PYTHON" -c "$ASK"); '
+                  'else x=$("$1" -c "$SCRIPT" - "$1" $(($2 - 1))); fi; printf %s "$x"')
+        env = {"SCRIPT": script, "PYTHON": sys.executable.replace(os.sep, "/"), "ASK":
+               "import sys; sys.path.insert(0, %r)\n"
+               "import agentware_lib.core.livingprocs as l\n"
+               "print([p.pid for p in l.lineage(l.processes())])" % SCRIPTS}
+        for deep in range(3):
+            done = subprocess.run(
+                [BASH, "-c", script, "-", BASH.replace(os.sep, "/"), str(deep)],
+                env=dict(os.environ, **env), stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE, encoding="utf-8")
+            with self.subTest(deep=deep):
+                self.assertIn(os.getpid(), eval(done.stdout))
 
     def test_a_later_process_has_another_start_time(self):
         first = Session(self)
@@ -118,6 +140,54 @@ class ReadersTest(unittest.TestCase):
                          livingprocs.Process(42, 7, 1000 + 22))
         for ended in (b"Z", b"X"):
             self.assertIsNone(livingprocs._from_stat(b"42 (a) " + ended + b" 7 " + rest, 0))
+
+
+class GitBashTest(unittest.TestCase):
+    """The answer of its `ps -e`, on every system read from a fixed text. Process 40 is
+    the script that a hook (20) has called: Windows says that 30 was its parent, and that
+    one has ended."""
+
+    PS = """      PID    PPID    PGID     WINPID   TTY         UID    STIME COMMAND
+     1207       1    1207         20  ?         197609 20:25:01 /usr/bin/bash
+S    1210    1207    1207         40  ?         197609 20:25:02 /usr/bin/bash
+     1211    1210    1207         50  ?         197609 20:25:03 /usr/bin/bash
+     1300    1299    1207         60  ?         197609 20:25:03 /usr/bin/bash
+"""
+
+    def setUp(self):
+        P = livingprocs.Process
+        self.table = {row[0]: P(*row) for row in (
+            (10, 0, 1), (20, 10, 2), (40, 30, 4), (50, 40, 5), (60, 30, 6),
+            (os.getpid(), 50, 7))}
+
+    def test_a_lost_parent_comes_back(self):
+        P = livingprocs.Process
+        self.assertEqual(livingprocs._parents_again(self.table, self.PS), {40: P(40, 20, 4)})
+        self.table[30] = P(30, 1, 9)    # a later program has got the number
+        self.assertEqual(livingprocs._parents_again(self.table, self.PS), {40: P(40, 20, 4)})
+        self.table[30] = P(30, 1, 3)    # it still lives
+        self.assertEqual(livingprocs._parents_again(self.table, self.PS), {})
+
+    def test_only_git_bash_is_asked(self):
+        with tempfile.TemporaryDirectory() as folder, \
+                mock.patch.object(livingprocs, "_image",
+                                  lambda pid: os.path.join(folder, "bash%d.exe" % pid)), \
+                mock.patch.object(livingprocs, "SYSTEM", "windows"), \
+                mock.patch.object(livingprocs, "PARENTS_CAN_BE_STALE", True), \
+                mock.patch.object(livingprocs, "_from_windows", lambda: dict(self.table)), \
+                mock.patch.object(livingprocs, "_ask") as ask:
+            ask.return_value = self.PS
+
+            def pids():
+                return [p.pid for p in livingprocs.lineage(livingprocs.processes())][1:]
+            self.assertEqual(pids(), [50, 40])
+            ask.assert_not_called()
+            open(os.path.join(folder, "msys-2.0.dll"), "w").close()
+            self.assertEqual(pids(), [50, 40, 20, 10])
+            ask.assert_called_with(os.path.join(folder, "ps.exe"), "-e")
+            for trouble in (FileNotFoundError(), subprocess.TimeoutExpired("ps", 1)):
+                ask.side_effect = trouble
+                self.assertEqual(pids(), [50, 40])
 
 
 class LinuxListTest(HomeTestCase):

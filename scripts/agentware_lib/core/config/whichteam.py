@@ -9,7 +9,8 @@ mysettings); where the names of before lead (agentware_lib.core.config.oldplace)
 start record (agentware_lib.core.startrecord); what binds a living session, and
 whether the chosen folder may be used, which is asked again at each access
 (agentware_lib.core.mayuse); the sentences (agentware_lib.core.saystart).
-Layer deps: core -> core only (config.mysettings, config.oldplace, mayuse, saystart,
+Layer deps: core -> core only (config.mysettings, config.oldplace, mayuse,
+personterminal, saystart,
 startrecord).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
@@ -27,6 +28,7 @@ import sys
 import agentware_lib.core.config.mysettings as mysettings
 import agentware_lib.core.config.oldplace as oldplace
 import agentware_lib.core.mayuse as mayuse
+import agentware_lib.core.personterminal as personterminal
 import agentware_lib.core.saystart as saystart
 import agentware_lib.core.startrecord as startrecord
 
@@ -86,7 +88,7 @@ class _Question:
         return mysettings.teams(self.data) if self.data else []
 
     def refuse(self, situation, **parts):
-        if situation == "nothing set up" and not (sys.stdin and sys.stdin.isatty()):
+        if situation == "nothing set up" and not personterminal.is_terminal(sys.stdin):
             situation = "nothing set up, no terminal"
         raise Refused(situation, **parts)
 

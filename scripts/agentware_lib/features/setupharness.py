@@ -27,6 +27,7 @@ import agentware_lib.core.startrecord as startrecord
 import agentware_lib.ops.codexrules as codexrules
 import agentware_lib.ops.gitenv as gitenv
 import agentware_lib.ops.harnessopts as harnessopts
+import agentware_lib.ops.programrun as programrun
 import agentware_lib.ops.startcmd as startcmd
 from agentware_lib.core.saysetup import Stop
 
@@ -119,11 +120,10 @@ def _dotted(version):
 
 def _version(program):
     try:
-        said = subprocess.run([program, "--version"], stdin=subprocess.DEVNULL,
-                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                              timeout=_VERSION_SECONDS).stdout.decode("utf-8", "replace")
+        done = programrun.answer([program, "--version"], _VERSION_SECONDS)
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise Stop("no version", reason=_reason(exc)) from exc
+    said = (done.stdout + done.stderr).decode("utf-8", "replace")
     found = re.search(r"(\d+)\.(\d+)\.(\d+)", said)
     if not found:
         raise Stop("no version", reason=said.strip()[:200] or "it said nothing")
@@ -145,10 +145,9 @@ def _try_chat(program):
     number = None
     try:
         wanted = harnessopts.options(record, "", "work", _TEST_WORDS)
-        done = subprocess.run(
-            [program] + list(wanted.argv), cwd=paths.REPO_ROOT, timeout=_CHAT_SECONDS,
-            env=startcmd.environment(record, "", wanted.environ), stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        done = programrun.answer(
+            [program] + list(wanted.argv), _CHAT_SECONDS, folder=paths.REPO_ROOT,
+            env=startcmd.environment(record, "", wanted.environ))
         answer = _answer(done.stdout)
         number = answer.get("session_id")
         return _what_is_wrong(answer, done, number, record)

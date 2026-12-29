@@ -6,12 +6,15 @@ the servers are folders. A person at a terminal is one who has the answers ready
 
 from tests.unit.core._settings_support import HomeTestCase
 
+import atexit
 import contextlib
+import functools
 import io
 import json
 import os
 import shutil
 import sys
+import tempfile
 import zipfile
 from unittest import mock
 
@@ -65,6 +68,34 @@ def _windows_program(text):
     return starter + ('#!"%s"\r\n' % sys.executable).encode() + code.getvalue()
 
 
+HARNESSES = ("claude", "codex")
+
+
+@functools.lru_cache(maxsize=None)
+def _without_harness(path):
+    """The folders of this PATH, without Claude Code and Codex. What else lies beside them
+    stays: on a Mac that is git, and the one of the system is another and a slow one. On
+    Windows nobody may make a link, and there they lie alone."""
+    folders = []
+    for folder in path.split(os.pathsep):
+        if any(shutil.which(name, path=folder) for name in HARNESSES):
+            if os.name == "nt":
+                continue
+            links = tempfile.TemporaryDirectory(prefix="aw-path-")
+            atexit.register(links.cleanup)
+            for name in os.listdir(folder):
+                if name not in HARNESSES:
+                    os.symlink(os.path.join(folder, name), os.path.join(links.name, name))
+            folder = links.name
+        folders.append(folder)
+    return folders
+
+
+def shown(text):
+    """A sentence with folders in it, as this system writes them: `~\\work` on Windows."""
+    return text.replace("/", os.sep)
+
+
 class _Terminal(io.StringIO):
     def isatty(self):
         return True
@@ -78,9 +109,7 @@ class SetupTestCase(HomeTestCase):
         super().setUp()
         os.environ["USER"] = "ana"
         self.bin = self.folder("bin")
-        rest = [f for f in os.environ["PATH"].split(os.pathsep)
-                if not any(shutil.which(name, path=f) for name in ("claude", "codex"))]
-        os.environ["PATH"] = os.pathsep.join([self.bin] + rest)
+        os.environ["PATH"] = os.pathsep.join([self.bin] + _without_harness(os.environ["PATH"]))
         for name in self.programs:
             self.program(name)
         self.person("[user]\n\tname = ana\n\temail = ana@example.invalid\n")
@@ -179,4 +208,4 @@ class SetupTestCase(HomeTestCase):
             return json.load(f)
 
 
-__all__ = ["SetupTestCase", "gitenv", "placesetup"]
+__all__ = ["SetupTestCase", "gitenv", "placesetup", "shown"]

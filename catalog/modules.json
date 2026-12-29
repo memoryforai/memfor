@@ -1215,6 +1215,11 @@
     {
       "layer": "lib",
       "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/programrun.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
       "path": "scripts/agentware_lib/ops/releasegate.py"
     },
     {
@@ -4385,6 +4390,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/ops/test_programrun.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/ops/test_release_gate.py"
     },
     {
@@ -5842,6 +5852,7 @@
         "agentware_lib.core.config.mysettings",
         "agentware_lib.core.config.oldplace",
         "agentware_lib.core.mayuse",
+        "agentware_lib.core.personterminal",
         "agentware_lib.core.saystart",
         "agentware_lib.core.startrecord"
       ],
@@ -6293,15 +6304,19 @@
       "anchor_symbols": [
         "Process",
         "_ask",
+        "_from_git_bash",
         "_from_proc",
         "_from_ps",
         "_from_stat",
         "_from_windows",
+        "_image",
+        "_is_child",
         "_mac_number",
         "_made_number",
         "_noted_number",
         "_older",
         "_own_number",
+        "_parents_again",
         "_seconds",
         "_windows_number",
         "computer",
@@ -6575,11 +6590,13 @@
     {
       "anchor_symbols": [
         "CHAT_MARKS",
-        "_is_terminal",
+        "_is_console",
         "asked",
-        "is_person_terminal"
+        "is_person_terminal",
+        "is_terminal"
       ],
       "depended_on_by": [
+        "agentware_lib.core.config.whichteam",
         "agentware_lib.ops.asideword",
         "agentware_lib.ops.asking",
         "agentware_lib.ops.kbsync"
@@ -6589,7 +6606,7 @@
       "layer": "core",
       "name": "agentware_lib.core.personterminal",
       "not_owns": "what only a person may do (each command says so itself), nor the sentences (agentware_lib.core.say).",
-      "owns": "is_person_terminal(), the one answer to that question; and asked(), which puts a question to that person.",
+      "owns": "is_person_terminal(), the one answer to that question; is_terminal(), the same for one stream; and asked(), which puts a question to that person.",
       "path": "scripts/agentware_lib/core/personterminal.py",
       "test_file": "tests/unit/core/test_personterminal.py",
       "test_file_present": true,
@@ -9476,6 +9493,7 @@
         "agentware_lib.ops.codexrules",
         "agentware_lib.ops.gitenv",
         "agentware_lib.ops.harnessopts",
+        "agentware_lib.ops.programrun",
         "agentware_lib.ops.startcmd"
       ],
       "layer": "features",
@@ -11032,7 +11050,8 @@
         "agentware_lib.core.paths",
         "agentware_lib.core.say",
         "agentware_lib.core.wholefile",
-        "agentware_lib.ops.closedplaces"
+        "agentware_lib.ops.closedplaces",
+        "agentware_lib.ops.programrun"
       ],
       "layer": "ops",
       "name": "agentware_lib.ops.codexrules",
@@ -11407,10 +11426,7 @@
         "GitError",
         "Lock",
         "NotYet",
-        "_Job",
         "_below_a_git_folder",
-        "_end",
-        "_run",
         "_windows_home",
         "asked",
         "environment",
@@ -11462,11 +11478,12 @@
       "depends_on": [
         "agentware_lib.core.filelock",
         "agentware_lib.core.notenames",
-        "agentware_lib.core.say"
+        "agentware_lib.core.say",
+        "agentware_lib.ops.programrun"
       ],
       "layer": "ops",
       "name": "agentware_lib.ops.gitenv",
-      "not_owns": "saving, merging, sending or repairing; whether a login works in this environment (agentware_lib.ops.gitlogin); the lock of the index; the git calls on the engine's own folder and on code (agentware_lib.core.gitio).",
+      "not_owns": "saving, merging, sending or repairing; whether a login works in this environment (agentware_lib.ops.gitlogin); the lock of the index; the git calls on the engine's own folder and on code (agentware_lib.core.gitio); how a program is started and ended (agentware_lib.ops.programrun).",
       "owns": "git(), through which every git call on a memory goes: an environment of its own (environment), answers in files, real flushes, no program that lives on with a lock of ours, on Windows a git that ends with its parent; the questions that git may answer with \"no\" (asked); the places, names and locks of a clone, and whose hooks run for a commit (Clone, Lock); too_old(); and why something is not done now (GitError, NotYet, Busy).",
       "path": "scripts/agentware_lib/ops/gitenv.py",
       "test_file": "tests/unit/ops/test_gitenv.py",
@@ -13063,6 +13080,30 @@
       "owns": "one evaluator per member of the closed check grammar and the dispatcher over them — `_eval_check_cite_live` (with `_premise_cite_resolves`, the index lookup), `_eval_check_config_eq` (a config read), `_eval_check_path` (with `_premise_path_state` and `_parse_iso_to_epoch`, the only time comparison in the system and an author-supplied one), `_eval_check_corpus_metric` (with `_premise_corpus_metric_value` and the numeric comparator `_premise_num_cmp`), and `evaluate_premise`, which routes a parsed record to its evaluator.",
       "path": "scripts/agentware_lib/ops/premisecheck.py",
       "test_file": "tests/unit/ops/test_premisecheck.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "NotStarted",
+        "_Job",
+        "_end",
+        "answer",
+        "run"
+      ],
+      "depended_on_by": [
+        "agentware_lib.features.setupharness",
+        "agentware_lib.ops.codexrules",
+        "agentware_lib.ops.gitenv"
+      ],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [],
+      "layer": "ops",
+      "name": "agentware_lib.ops.programrun",
+      "not_owns": "what git gets and says (agentware_lib.ops.gitenv); the harness of a session, which has the terminal of the person (agentware_lib.ops.startcmd).",
+      "owns": "run(), which starts a program, waits for it and leaves nothing behind that was to end; answer(), the same for a question with a short answer; and NotStarted.",
+      "path": "scripts/agentware_lib/ops/programrun.py",
+      "test_file": "tests/unit/ops/test_programrun.py",
       "test_file_present": true,
       "verbs": []
     },

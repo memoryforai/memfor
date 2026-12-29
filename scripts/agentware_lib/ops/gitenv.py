@@ -8,9 +8,10 @@ whose hooks run for a commit (Clone, Lock); too_old(); and why something is not
 done now (GitError, NotYet, Busy).
 Does NOT own: saving, merging, sending or repairing; whether a login works in this
 environment (agentware_lib.ops.gitlogin); the lock of the index; the git calls on the
-engine's own folder and on code (agentware_lib.core.gitio).
-Layer deps: ops -> core only (say, for addresses without a password; filelock;
-notenames, for two names that are one file).
+engine's own folder and on code (agentware_lib.core.gitio); how a program is started
+and ended (agentware_lib.ops.programrun).
+Layer deps: ops -> core (say, for addresses without a password; filelock;
+notenames, for two names that are one file) and ops.programrun.
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 Why an environment of its own: a project that sets XDG_CONFIG_HOME, GIT_DIR or a
@@ -21,7 +22,6 @@ person's login needs more.
 
 import os
 import re
-import signal
 import subprocess
 import sys
 import tempfile
@@ -30,6 +30,7 @@ import time
 import agentware_lib.core.filelock as filelock
 import agentware_lib.core.notenames as notenames
 import agentware_lib.core.say as say
+import agentware_lib.ops.programrun as programrun
 
 try:
     import fcntl as _locks
@@ -64,7 +65,6 @@ FED = ("--pathspec-from-file=-", "--pathspec-file-nul")
 OLDEST_GIT = (2, 25)  # the first that takes FED
 
 _NO_SUCH_THING = re.compile(rb"Not a valid (commit|object) name|bad revision")
-_SUSPENDED = 0x4  # CREATE_SUSPENDED, which subprocess does not name
 
 
 class GitError(RuntimeError):
@@ -155,126 +155,20 @@ def git(folder, *words, inp=None, ok=True, limit=None, index=None, env=None):
             tempfile.TemporaryFile() as err:
         given.write(inp or b"")
         given.seek(0)
-        code = _run(command, env, given, out, err, limit)
+        try:
+            code = programrun.run(command, env, given, out, err, limit)
+        except programrun.NotStarted as exc:
+            raise GitError("git %s" % exc) from exc
+        except subprocess.TimeoutExpired:
+            code = 124
+            err.seek(0, os.SEEK_END)
+            err.write(b"\nno answer within %d seconds\n" % limit)
         out.seek(0)
         err.seek(0)
         done = subprocess.CompletedProcess(words, code, out.read(), err.read())
     if ok and code:
         raise GitError("git %s: %s" % (" ".join(words[:3]), why(done)))
     return done
-
-
-def _run(command, env, given, out, err, limit):
-    """Start it, wait for it, and leave nothing behind that we were to end."""
-    windows = os.name == "nt"
-    job = _Job() if windows else None
-    try:
-        try:
-            # close_fds: no lock of ours is handed on. Windows starts it standing
-            # still, so that it can start nothing before it is in the job.
-            child = subprocess.Popen(
-                command, stdin=given, stdout=out, stderr=err, env=env,
-                close_fds=True, start_new_session=bool(limit) and not windows,
-                creationflags=_SUSPENDED if windows else 0)
-        except OSError as exc:
-            raise GitError("git cannot be started: %s" % (exc.strerror or exc))
-        try:
-            if job:
-                job.take(child)
-            return child.wait(limit)
-        except subprocess.TimeoutExpired:
-            _end(child, job, group=True)
-            err.seek(0, os.SEEK_END)
-            err.write(b"\nno answer within %d seconds\n" % limit)
-            return 124
-        except BaseException:  # Ctrl-C too: no git goes on without its parent
-            _end(child, job, group=bool(limit))
-            raise
-    finally:
-        if job:
-            job.close()
-
-
-def _end(child, job, group):
-    """End git, and with `group` or a job all that it has started."""
-    try:
-        if job:
-            job.end()
-        elif group:
-            os.killpg(child.pid, signal.SIGKILL)
-    except OSError:  # it has ended by itself in this moment
-        pass
-    child.kill()
-    child.wait()
-
-
-class _Job:
-    """Windows: a git that ends with its parent.
-
-    A file handle cannot be passed on there as on macOS and Linux, so a git that
-    outlives its save could not hold the save's lock. It lies in a job object
-    instead, which ends all its programs when our process is gone.
-    """
-
-    END_ALL = 0x2000    # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
-    LIMITS = 9          # JobObjectExtendedLimitInformation
-
-    def __init__(self):
-        import ctypes  # only Windows needs it
-        from ctypes import wintypes as w
-        size = ctypes.c_size_t
-
-        class Limits(ctypes.Structure):
-            _fields_ = [("process_time", ctypes.c_int64), ("job_time", ctypes.c_int64),
-                        ("flags", w.DWORD), ("least", size), ("most", size),
-                        ("processes", w.DWORD), ("affinity", size),
-                        ("priority", w.DWORD), ("scheduling", w.DWORD),
-                        ("io", ctypes.c_uint64 * 6), ("memory", size * 4)]
-
-        self._ctypes, self._limits = ctypes, Limits
-        kernel = self._kernel = ctypes.WinDLL("kernel32", use_last_error=True)
-        self._nt = ctypes.WinDLL("ntdll")
-        for dll, name, result, arguments in (
-                (kernel, "CreateJobObjectW", w.HANDLE, [ctypes.c_void_p, w.LPCWSTR]),
-                (kernel, "SetInformationJobObject", w.BOOL,
-                 [w.HANDLE, ctypes.c_int, ctypes.c_void_p, w.DWORD]),
-                (kernel, "AssignProcessToJobObject", w.BOOL, [w.HANDLE, w.HANDLE]),
-                (kernel, "TerminateJobObject", w.BOOL, [w.HANDLE, w.UINT]),
-                (kernel, "CloseHandle", w.BOOL, [w.HANDLE]),
-                (self._nt, "NtResumeProcess", ctypes.c_long, [w.HANDLE])):
-            function = getattr(dll, name)
-            function.restype, function.argtypes = result, arguments
-        self._handle = self._sure(kernel.CreateJobObjectW(None, None))
-        self._set(self.END_ALL)
-
-    def _sure(self, answer):
-        if not answer:
-            raise GitError("git cannot be tied to memfor: %s"
-                           % self._ctypes.WinError(self._ctypes.get_last_error()))
-        return answer
-
-    def _set(self, flags):
-        limits = self._limits(flags=flags)
-        self._sure(self._kernel.SetInformationJobObject(
-            self._handle, self.LIMITS, self._ctypes.byref(limits),
-            self._ctypes.sizeof(limits)))
-
-    def take(self, child):
-        """Put the standing program into the job, then let it go."""
-        handle = int(child._handle)
-        self._sure(self._kernel.AssignProcessToJobObject(self._handle, handle))
-        self._sure(self._nt.NtResumeProcess(handle) == 0)
-
-    def end(self):
-        """End everything in the job now."""
-        self._kernel.TerminateJobObject(self._handle, 1)
-
-    def close(self):
-        """git has ended: what a hook has left running on purpose may go on."""
-        try:
-            self._set(0)
-        finally:
-            self._kernel.CloseHandle(self._handle)
 
 
 # --- what git says -----------------------------------------------------------
@@ -284,7 +178,7 @@ def why(done):
     lines = [ln.strip() for ln in text.splitlines()]
     lines = [ln for ln in lines if ln and not ln.startswith(("hint:", "warning:"))]
     first = lines[0] if lines else "git ended with %d" % done.returncode
-    if done.returncode == 124:  # _run's own line, behind what git had said
+    if done.returncode == 124:  # our own line, behind what git had said
         first = lines[-1]
     return say.without_login(first)[:200]
 

@@ -58,6 +58,7 @@ ROWS = {
     "kb-git status": "",
     "kb-git commit": "",
     "kb-git aside": "",
+    "kb-git branch": "main",
     "kb-git pull": "",
     "kb-git push": "",
     "kb-git merge-continue": "",

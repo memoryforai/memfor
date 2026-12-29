@@ -26,6 +26,8 @@ import agentware_lib.core.startrecord as startrecord  # noqa: E402
 from agentware_lib.core.gitio import git_bash  # noqa: E402
 
 BASH = git_bash() if os.name == "nt" else "bash"
+#: A program of ours that was called with its folder, as a line for the person names it.
+X_MEMFOR = say.suggest(["/x/memfor"], elsewhere=False)
 
 NEAR = {"--team": "it's $HOME", "--repo": None}
 #: One value for every part that a sentence can ask for.
@@ -74,7 +76,8 @@ class RefusedTest(unittest.TestCase):
         self.assertEqual(
             self.said("not a sentence", line=("/x/memfor", "why", "now"), open=[("memfor",)],
                       message=[("memfor", "--", "why now")])[1:3],
-            ["Open this folder:      /x/memfor", "With a first message:  /x/memfor -- 'why now'"])
+            ["Open this folder:      " + X_MEMFOR,
+             "With a first message:  %s -- 'why now'" % X_MEMFOR])
         self.assertIn("Install it:  brew install jq",
                       self.said("no jq", install=[("brew", "install", "jq")]))
         self.assertEqual(len(self.said("no jq", install=None)), 2, "no line, no label")
@@ -331,7 +334,7 @@ class RetypedTest(unittest.TestCase):
                 self.assertEqual(saystart.retyped(line.split(), change), want.split())
 
     def test_a_program_is_named_as_it_was_called(self):
-        for called, want in (("memfor", "memfor setup"), ("/x/memfor", "/x/memfor setup"),
+        for called, want in (("memfor", "memfor setup"), ("/x/memfor", X_MEMFOR + " setup"),
                              ("/x/memfor.cmd", "/x/memfor.cmd setup")):
             self.assertIn("Type:  %s\n" % want,
                           saystart.refused("nothing set up", "start", (called,)))

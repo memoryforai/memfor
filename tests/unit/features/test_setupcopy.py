@@ -253,6 +253,30 @@ class PublicTest(CopyTestCase):
             finally:
                 server.shutdown()
 
+    #: The words of git that ask a server.
+    ASKS = {"ls-remote", "fetch", "push", "pull", "clone"}
+
+    def test_nobody_waits_for_a_server_without_an_end(self):
+        """A password, a key without an agent, the keychain of a Mac, a server that says
+        nothing: whatever git waits for, it cannot ask here, and it is ended."""
+        root = self.memory()
+        do, seen = gitenv.git, []
+
+        def git(folder, *words, **how):
+            if self.ASKS.intersection(words) and "--get-url" not in words:
+                seen.append((next(w for w in words if w in self.ASKS), how.get("limit")))
+            return do(folder, *words, **how)
+
+        with self.web(locked=True) as address, mock.patch.object(gitenv, "git", git):
+            self.done("--yes")
+            self.done("repo", "personal", "--address", self.server("new.git"))
+            self.done("repo", "work", root)
+            self.setup("repo", "personal", "--address", address)
+        self.assertLessEqual({"ls-remote", "push", "fetch"}, {word for word, _ in seen})
+        self.assertEqual([row for row in seen if not row[1]], [])
+        self.assertEqual((gitenv.FIXED["GIT_TERMINAL_PROMPT"],
+                          "credential.interactive=false" in gitenv.ALWAYS), ("0", True))
+
     def test_a_server_that_answers_everybody_gets_nothing(self):
         with self.web() as address:
             before = self.git(self.place, "remote")

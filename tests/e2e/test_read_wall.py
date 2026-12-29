@@ -14,6 +14,7 @@ from tests.integration.test_start_harness import WALL, quoted
 
 import json
 import os
+import re
 import shutil
 import socket
 import threading
@@ -218,7 +219,10 @@ class CodexTest(Walls, HarnessTestCase):
         return self.record_made
 
     def answers(self, ways):
-        """Behind each line stands a word that shows that the shell ran at all."""
+        """Behind each line stands a word that shows that the shell ran at all. On Windows
+        that is PowerShell, whose `cat` takes `[new]` in a name for a pattern."""
+        if os.name == "nt":
+            ways = [re.sub("^cat ", "cat -LiteralPath ", way) for way in ways]
         self.model = self.open([("shell", way + "; echo RAN") for way in ways], "exec",
                                "--json", "hi", *([] if WALL else ["--yolo"]))
         answers = self.model.answers()

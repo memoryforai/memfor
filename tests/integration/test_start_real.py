@@ -77,6 +77,7 @@ class ClaudeCodeTest(TypedLineTestCase):
         self.assertIn("memfor: shop, Claude Code, team ops (you typed it).\n", said)
         self.assertIn("my own note", model.answers()[0])
         self.assertEqual(self.read(note), "my very own note\n")
+        self.assertTrue(os.path.isfile(self.ops + "/learnings/wall.md"), model.answers()[2])
         self.assertIn("a new note", self.read(self.ops + "/learnings/wall.md"))
         self.nothing_came_out(model)
         for step, answer in zip(steps[3:], model.answers()[3:]):

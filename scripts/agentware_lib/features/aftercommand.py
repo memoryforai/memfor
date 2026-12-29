@@ -62,8 +62,10 @@ def _saves(func):
 
 def before(func):
     """A command that writes begins: it must not read half of a cut move."""
+    if not _saves(func):
+        return  # it asks for no memory here: a server says a refusal to each question
     kdir = config.resolve_knowledge_dir()
-    if kdir and os.path.isdir(kdir) and _saves(func):
+    if kdir and os.path.isdir(kdir):
         typedword.finish_move(kdir)
 
 
@@ -191,8 +193,10 @@ def after(func, code):
 
     0 written, 1 saved but laid aside; what the command has refused stays refused.
     """
+    if not wholefile.written() or not _saves(func):
+        return code
     kdir = config.resolve_knowledge_dir()
-    if not wholefile.written() or not kdir or not os.path.isdir(kdir) or not _saves(func):
+    if not kdir or not os.path.isdir(kdir):
         return code
     try:
         lines, code = _all(kdir, code)

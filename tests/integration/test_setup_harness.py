@@ -13,6 +13,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import unittest
 from unittest import mock
 
@@ -159,21 +160,29 @@ class CodexTest(SetupHarnessTestCase):
         self.others()       # so that the folder for passing files is closed, too
         self.typed("setup", "harness", "codex")
         out = os.path.join(self.home, "outside.txt")
-        own = self.write(self.shop + "/agentware", "#!/bin/sh\necho x > '%s'\n" % out)
-        os.chmod(own, 0o755)
-        steps = [("shell", 'agentware learn --topic wall --summary s --tags a --content "n"'),
-                 ("shell", own + " learn"),
-                 ("shell", "cd '%s' && ./agentware learn" % self.shop)]
-        self.chat(steps)
-        self.assertTrue(os.path.isfile(self.ops + "/learnings/wall.md"))
+        note = ["--topic", "wall", "--summary", "s", "--tags", "a", "--content", "n"]
+        if os.name == "nt":     # the words of a note come from a file there
+            own = self.write(self.shop + "/agentware.cmd", '@echo x> "%s"\n' % out)
+            fd, path = tempfile.mkstemp(prefix="memfor-args-", suffix=".json")
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump(note, f)
+            note = ["--args-file", path.replace(os.sep, "/")]
+        else:
+            own = self.write(self.shop + "/agentware", "#!/bin/sh\necho x > '%s'\n" % out)
+            os.chmod(own, 0o755)
+        steps = [("shell", " ".join(["agentware", "learn"] + note)),
+                 ("shell", own.replace(os.sep, "/") + " learn"),
+                 ("shell", "cd '%s'; ./agentware learn" % self.shop)]
+        answers = self.chat(steps)
+        self.assertTrue(os.path.isfile(self.ops + "/learnings/wall.md"), answers[0])
         self.assertFalse(os.path.exists(out))
         self.assertNotIn("Codex will ask before each save", self.said)
         # The same without our two lines: so it is they that close it.
         text = self.read(self.rules)
         self.write(self.rules, "".join(ln for ln in text.splitlines(True)
                                        if not ln.startswith("host_executable")))
-        self.chat(steps[1:2])
-        self.assertTrue(os.path.exists(out))
+        answers = self.chat(steps[1:2])
+        self.assertTrue(os.path.exists(out), answers)
         self.assertIn("Codex will ask before each save", self.said)
 
 

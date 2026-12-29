@@ -32,8 +32,8 @@ class LookTest(SetupTestCase):
         self.assertEqual(setupfound.look(), ([flat], [root], [], None))
         # The variable of a team folder, and one that leads nowhere.
         os.environ["AGENTWARE_KNOWLEDGE_DIR"] = root + "/teams/ops"
-        os.environ["AGENTWARE_ORG_ROOT"] = self.tmp + "/gone"
-        self.assertEqual(setupfound.look(), ([flat], [root], [self.tmp + "/gone"], None))
+        os.environ["AGENTWARE_ORG_ROOT"] = gone = os.path.join(self.tmp, "gone")
+        self.assertEqual(setupfound.look(), ([flat], [root], [gone], None))
 
     def test_a_folder_without_a_note_is_no_memory(self):
         flat = self.folder("home", "notes")
@@ -64,7 +64,7 @@ class LookTest(SetupTestCase):
 class AliasTest(SetupTestCase):
 
     def test_what_stands_in_the_shell_files(self):
-        path = self.write(self.home + "/.zshrc", (
+        path = self.write(os.path.join(self.home, ".zshrc"), (
             "# WORK_AW is mine\nexport A=1\n"
             "alias WORK_AW='(cd ~/aw && claude --agent x --dangerously-skip-permissions)'\n"
             "alias PLAN_AW='(cd ~/aw && claude --agent y)'\n"))

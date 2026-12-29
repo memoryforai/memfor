@@ -178,7 +178,7 @@ class LogsTest(SessionTestCase):
     def test_logs_of_before_are_found_and_new_ones_are_private(self):
         """The setup gives the id by which the logs of a chat get a place of their own."""
         ops = os.path.join(self.home, "work", "teams", "ops")
-        old = self.write(ops + "/logs/metrics.jsonl", '{"event": "before"}\n')
+        old = self.write(os.path.join(ops, "logs", "metrics.jsonl"), '{"event": "before"}\n')
         root = self.entered()
         self.assertEqual(kblayout.logs_dirs(ops), [os.path.dirname(old)])
         harness, record = self.start("ops")

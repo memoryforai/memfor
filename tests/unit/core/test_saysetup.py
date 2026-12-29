@@ -7,11 +7,13 @@ import os
 import re
 import sys
 import unittest
+from unittest import mock
 
 if os.path.join(REPO_ROOT, "scripts") not in sys.path:
     sys.path.insert(0, os.path.join(REPO_ROOT, "scripts"))
 
 import agentware_lib.core.saysetup as saysetup  # noqa: E402
+import agentware_lib.core.typedline as typedline  # noqa: E402
 
 PARTS = dict(
     path=os.path.join(os.path.expanduser("~"), "work"), me="ana", harness="Codex",
@@ -24,6 +26,12 @@ PARTS = dict(
 
 
 class SentencesTest(unittest.TestCase):
+
+    def setUp(self):
+        """Our programs stand in /here: a clone's own path may hold any sign."""
+        patch = mock.patch.object(typedline.paths, "REPO_ROOT", "/here")
+        patch.start()
+        self.addCleanup(patch.stop)
 
     def test_every_sentence_can_be_said(self):
         for name in saysetup._TOLD:

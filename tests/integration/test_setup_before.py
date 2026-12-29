@@ -6,17 +6,17 @@ person had stays as it is, byte for byte, and the way back leads to where they w
 """
 
 from tests.integration.test_setup import NAME, TypedCase
-from tests.unit.features._setup_support import SetupTestCase, gitenv
-from tests.unit.ops._cut_support import put, stands
+from tests.unit.features._setup_support import SetupTestCase, gitenv, placesetup, shown
+from tests.unit.ops._cut_support import put, remove, stands
 
 import json
 import os
-import shutil
 import unittest
 from unittest import mock
 
 import agentware_lib.core.config.mysettings as mysettings
 import agentware_lib.core.config.whichteam as whichteam
+import agentware_lib.features.setupfound as setupfound
 
 SHELL = """# mine
 export EDITOR=vi
@@ -55,7 +55,7 @@ class Shapes:
         """A launcher, a folder of settings, a hook in Claude Code and two in git."""
         self.plain()
         os.unlink(self.old_config)
-        self.config = self.home + "/.config/private-aw"
+        self.config = os.path.join(self.home, ".config", "private-aw")
         self.write(self.config + "/config.env", "AGENTWARE_KB_AUTO_SYNC=off\n")
         self.write(self.config + "/skills.lock.json", '{"schema": 1, "skills": {}}\n')
         self.write(self.home + "/.local/bin/memfor", LAUNCHER.format(root=self.root))
@@ -101,9 +101,9 @@ class FoundTest(Shapes, TypedCase):
         self.assertEqual(sorted(data["repositories"]["work"]["teams"].values()), ["ops", "ui"])
         self.assertEqual(json.loads(self.type(self.ours() + " status --json")[0])["team"],
                          "ops")                          # the one that config.env names
-        for part in ("chats still open the old way from ~/.zshrc",
-                     "scripts/memfor --role work -- --dangerously-skip-permissions",
-                     "scripts/memfor --role plan'", "own? Let it call:", "drop MEMFOR_*",
+        for part in (shown("chats still open the old way from ~/.zshrc"),
+                     setupfound.alias("WORK_AW", True), setupfound.alias("PLAN_AW"),
+                     "own? Let it call:", "drop MEMFOR_*",
                      "take no messages from other chats, not even from those of the same"):
             self.assertIn(part, said)
         again = self.everything()
@@ -117,9 +117,9 @@ class FoundTest(Shapes, TypedCase):
     def test_the_way_back(self):
         for shape in (self.plain, self.private):
             with self.subTest(shape=shape.__name__):
-                shutil.rmtree(self.home + "/work", ignore_errors=True)
-                shutil.rmtree(self.tmp + "/work.git", ignore_errors=True)
-                shutil.rmtree(self.home + "/.memfor", ignore_errors=True)
+                for made in (self.home + "/work", self.tmp + "/work.git",
+                             self.home + "/.memfor"):
+                    remove(made)
                 self.env = {}
                 shape()
                 env = {k: v for k, v in self.env.items() if k.startswith("AGENTWARE")}
@@ -183,8 +183,9 @@ class OldMemoryTest(Shapes, SetupTestCase):
         self.plain(AGENTWARE_KNOWLEDGE_DIR=self.old_notes())
         said = self.done(answers=["y"])
         self.assertIn("memfor is in use on this computer. This is what is there", said)
-        self.assertIn("keep the old memory in ~/notes as it is", said)
-        self.assertIn("Commands without --team go on in your old memory, ~/notes", said)
+        self.assertIn(shown("keep the old memory in ~/notes as it is"), said)
+        self.assertIn(shown("Commands without --team go on in your old memory, ~/notes"),
+                      said)
         data = self.data()
         self.assertEqual(data["flat"], self.notes)
         self.assertNotIn("team_id", data["default"])
@@ -211,7 +212,7 @@ class OldMemoryTest(Shapes, SetupTestCase):
         more = self.folder("home", "more")
         self.write(more + "/a.md", "a\n")
         os.environ["AGENTWARE_KNOWLEDGE_DIR"] = more
-        self.assertIn("~/notes is an old memory too", self.done("--yes"))
+        self.assertIn(shown("~/notes is an old memory too"), self.done("--yes"))
 
     def test_a_memory_that_is_not_there(self):
         self.write(self.old_config, "AGENTWARE_KNOWLEDGE_DIR=%s/usb\n" % self.home)
@@ -223,7 +224,7 @@ class OldMemoryTest(Shapes, SetupTestCase):
         self.assertIn("your memory is not at", self.refused("--yes"))
         os.unlink(mysettings.path())
         self.plain(AGENTWARE_KNOWLEDGE_DIR=self.home + "/usb")
-        self.assertIn("there is no memory at ~/usb any more", self.done("--yes"))
+        self.assertIn(shown("there is no memory at ~/usb any more"), self.done("--yes"))
 
 
 class DayOfTheChangeTest(Shapes, SetupTestCase):
@@ -235,13 +236,13 @@ class DayOfTheChangeTest(Shapes, SetupTestCase):
         self.write(self.home + "/.agentware/dream.cron",
                    "0 3 * * * nice -n 10 %s/scripts/agentware dream\n" % engine)
         said = self.done("--yes")
-        self.assertIn("the plan tidy is running in ~/work", said)
-        self.assertIn("git -C %s pull" % engine, said)
+        self.assertIn(shown("the plan tidy is running in ~/work"), said)
+        self.assertIn("git -C %s pull" % placesetup.say.quote(engine), said)
 
     def test_two_repositories_of_one_name(self):
         self.plain()
-        other = self.home + "/x/work"
-        shutil.move(self.memory("home2", teams=("own",), server=False), other)
+        other = os.path.join(self.folder("home", "x"), "work")
+        os.rename(self.memory("home2", teams=("own",), server=False), other)
         os.environ["AGENTWARE_ORG_ROOT"] = other
         self.done("--yes")
         self.assertEqual({n: r["folder"] for n, r in self.data()["repositories"].items()},

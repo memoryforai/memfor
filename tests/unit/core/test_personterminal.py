@@ -55,6 +55,13 @@ class PersonTest(unittest.TestCase):
         for name in ("AGENTWARE_PERSON", "CI", "TERM", "FORCE_TTY"):
             self.assertFalse(self.asks(input_=False, **{name: "1"}), name)
 
+    def test_the_input_of_a_program_that_shall_have_none(self):
+        """Windows says of it that it is a terminal, and then a question waits there."""
+        with open(os.devnull) as nothing, open(os.devnull, "w") as nowhere:
+            with mock.patch.multiple(sys, stdin=nothing, stderr=nowhere):
+                self.assertFalse(personterminal.is_terminal(sys.stdin))
+                self.assertFalse(personterminal.is_person_terminal())
+
     def test_a_stream_that_is_closed_or_missing(self):
         closed = Stream(True)
         closed.isatty = mock.Mock(side_effect=ValueError("closed"))

@@ -2,7 +2,7 @@
 question, and what stands on the computer afterwards."""
 
 from tests.unit.core._session_support import Session
-from tests.unit.features._setup_support import SetupTestCase, placesetup
+from tests.unit.features._setup_support import SetupTestCase, placesetup, shown
 
 import os
 import unittest
@@ -19,10 +19,10 @@ class EmptyComputerTest(SetupTestCase):
 
     def test_one_question_and_there_is_a_memory(self):
         said = self.done(answers=["y"])
-        self.assertIn("I make your memory in ~/memfor/personal, your name in it is ana, "
-                      "with Claude Code. OK?", said)
+        self.assertIn(shown("I make your memory in ~/memfor/personal, your name in it is "
+                            "ana, with Claude Code. OK?"), said)
         self.assertEqual(said.count("OK?"), 1)
-        self.assertIn("your memory is ~/memfor/personal.", said)
+        self.assertIn(shown("your memory is ~/memfor/personal."), said)
         self.assertIn("your memory exists only on this computer", said)
         self.assertNotIn("team", said)
         data = self.data()
@@ -177,7 +177,7 @@ class AgainTest(SetupTestCase):
         os.unlink(os.path.join(root, "teams", "ui", ".initialized"))
         self.git(root, "config", "core.symlinks", "true")
         said = self.refused(answers=["n"])
-        self.assertIn("note in ~/work that ui needs no onboarding any more", said)
+        self.assertIn(shown("note in ~/work that ui needs no onboarding any more"), said)
         self.assertIn("core.symlinks", said)
         self.assertIn("set up Claude Code", said)
         self.done(answers=["y"])

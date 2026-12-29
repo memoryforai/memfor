@@ -17,6 +17,7 @@ start time is a whole number that means something on this computer only, and onl
     behind a number for this switching on. Not a time of day: that one would jump
     whenever the clock is set, and a living process would look like another one;
   * Windows: steps of 100 nanoseconds since 1601, UTC.
+On Windows the parents of what Git Bash has started come from Git Bash itself.
 """
 
 import calendar
@@ -66,6 +67,7 @@ def processes():
     try:
         if SYSTEM == "windows":
             table = _from_windows()
+            table.update(_from_git_bash(table))
         elif SYSTEM == "macos":
             table = _from_ps(_ask("/bin/ps", "-axo", "pid=,ppid=,stat=,lstart="))
         else:
@@ -112,9 +114,13 @@ def _ask(*words):
     because a project can put a `ps` of its own on the PATH.
     """
     env = {"PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "LC_ALL": "C", "TZ": "UTC0"}
+    if SYSTEM == "windows":  # no program starts without these, and none opens a window
+        env = {name: os.environ[name] for name in ("SYSTEMROOT", "TEMP", "TMP")
+               if name in os.environ}
     done = subprocess.run(words, env=env, stdin=subprocess.DEVNULL, check=True,
                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                          timeout=_ASK_SECONDS)
+                          timeout=_ASK_SECONDS,
+                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     return done.stdout.decode("utf-8", "replace")
 
 
@@ -172,6 +178,68 @@ def _from_stat(line, boot):
     if words[0] in (b"Z", b"X", b"x"):
         return None
     return Process(int(head.split()[0]), int(words[1]), boot + int(words[19]))
+
+
+# In Git Bash a program that bash starts instead of itself (`exec`, and the last command
+# of `$(...)`) is a new process for Windows, and the one before it ends. So the chain of
+# parents breaks between a hook and the script that it calls, and a hook would not find
+# its own chat. The processes of Git Bash have a list of their own, with parents that
+# stay the same; its `ps` tells it.
+_BASH_ROW = re.compile(r"\s*[A-Z]?\s+(\d+)\s+(\d+)\s+\d+\s+(\d+)\s")
+_BASH_LIBRARIES = ("msys-2.0.dll", "cygwin1.dll")
+
+
+def _from_git_bash(table):
+    """The processes of `table` that have lost their parent and get it back, as far as
+    this program stands below one of them."""
+    above = lineage(table)
+    if not above:
+        return {}
+    folder = os.path.dirname(_image(above[-1].pid) or "")
+    if not any(os.path.exists(os.path.join(folder, name)) for name in _BASH_LIBRARIES):
+        return {}
+    try:
+        return _parents_again(table, _ask(os.path.join(folder, "ps.exe"), "-e"))
+    except (OSError, subprocess.SubprocessError):
+        return {}  # as if there were none: then a session does not know its own program
+
+
+def _parents_again(table, text):
+    rows = [tuple(map(int, row.groups())) for row in map(_BASH_ROW.match, text.splitlines())
+            if row]
+    windows = {number: pid for number, _parent, pid in rows}
+    out = {}
+    for _number, parent, pid in rows:
+        at, above = table.get(pid), table.get(windows.get(parent))
+        if at and above and not _is_child(table, at):
+            out[pid] = at._replace(parent=above.pid)
+    return out
+
+
+def _is_child(table, process):
+    above = table.get(process.parent)
+    return above is not None and _older(above, process)
+
+
+def _image(pid):
+    """Windows: the full path of the program that this process runs, or None."""
+    import ctypes
+    from ctypes import wintypes as w
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.OpenProcess.restype = w.HANDLE
+    kernel.OpenProcess.argtypes = [w.DWORD, w.BOOL, w.DWORD]
+    kernel.QueryFullProcessImageNameW.argtypes = [
+        w.HANDLE, w.DWORD, w.LPWSTR, ctypes.POINTER(w.DWORD)]
+    kernel.CloseHandle.argtypes = [w.HANDLE]
+    handle = kernel.OpenProcess(0x1000, False, pid)
+    if not handle:
+        return None
+    try:
+        path, size = ctypes.create_unicode_buffer(32768), w.DWORD(32768)
+        done = kernel.QueryFullProcessImageNameW(handle, 0, path, ctypes.byref(size))
+        return path.value if done else None
+    finally:
+        kernel.CloseHandle(handle)
 
 
 def _from_windows():

@@ -190,10 +190,12 @@ def repository(folder, name, me):
 
 def _git_folder(folder):
     """No template: a hook of the person's own could refuse every note. And a branch
-    of a known name, if the person has not chosen one."""
+    of a known name, if the person has not chosen one. What the installer of git has
+    written for the whole computer is no choice: on Windows it says `master`."""
     gitenv.git(folder, "init", "-q", "--template=")
     if (gitenv.asked(folder, "rev-parse", "-q", "--verify", "HEAD") is None
-            and not gitenv.asked(folder, "config", "init.defaultBranch")):
+            and not gitenv.asked(
+                folder, "config", "--global", "--includes", "init.defaultBranch")):
         gitenv.git(folder, "symbolic-ref", "HEAD", savebranch.HEADS + "main")
     gitenv.git(folder, "config", "core.symlinks", "false")
 

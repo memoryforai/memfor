@@ -5,7 +5,8 @@ engine; write(), which tries it with Codex itself before it counts.
 Does NOT own: the words (agentware_lib.ops.harnessopts, SAVING_WORDS); when it is written
 and what is said about it (agentware_lib.features.setupharness); the line at a start if it
 does not fit (agentware_lib.ops.harnessopts).
-Layer deps: ops -> core (paths, say, wholefile) and ops.closedplaces.
+Layer deps: ops -> core (paths, say, wholefile) and ops (closedplaces,
+programrun).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 It is a file of our own beside the rules of the person, which nobody here opens. Whoever
@@ -24,6 +25,7 @@ import agentware_lib.core.paths as paths
 import agentware_lib.core.say as say
 import agentware_lib.core.wholefile as wholefile
 import agentware_lib.ops.closedplaces as closedplaces
+import agentware_lib.ops.programrun as programrun
 
 #: The first line. A file of this name without it is not ours, and nobody touches it.
 _HEAD = "# Written by memfor. Its setup for Codex writes it anew."
@@ -110,10 +112,9 @@ def _try(trial, saves, codex):
 
 def _allows(trial, command, codex):
     try:
-        done = subprocess.run(
+        done = programrun.answer(
             [codex, "execpolicy", "check", "--resolve-host-executables", "--rules", trial,
-             "--"] + command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE, timeout=_SECONDS)
+             "--"] + command, _SECONDS)
         if done.returncode:
             raise ValueError(_last(done.stderr) or "code %d" % done.returncode)
         return json.loads(done.stdout.decode("utf-8")).get("decision") == "allow"

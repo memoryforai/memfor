@@ -25,6 +25,8 @@ import agentware_lib.core.cmdline as cmdline  # noqa: E402
 import agentware_lib.core.say as say  # noqa: E402
 from agentware_lib.features import migratecmd  # noqa: E402
 
+#: A program of ours that was called with its folder, as a line for the person names it.
+X_AGENTWARE = say.suggest(["/x/agentware"], elsewhere=False)
 #: What PowerShell, `cmd` and a `.cmd` file change or cut off.
 TEXT = 'one "two"\nthree %PATH% & \'four\' ^ | > `five` $HOME\n\u00fcber \u4e2d \U0001f600\\'
 
@@ -64,7 +66,8 @@ class ThroughCmdTest(unittest.TestCase):
                         self.assertRaises(startrecord.Refused) as said:
                     cmdline.Line(front + words).words()
                 self.assertEqual(said.exception.situation, "text through cmd")
-        self.assertIn("agentware --team learn --repo=x learn --args-file FILE",
+        self.assertIn(say.suggest("agentware --team learn --repo=x learn --args-file FILE"
+                                  .split()),
                       str(said.exception))
         self.assertIn("Nothing was saved.", str(said.exception))
 
@@ -319,7 +322,7 @@ class SettleTest(WorldTestCase):
         self.build("memories", "work")
         said = self.said(self.LEARN)
         for text in ("you have 3 teams. Say where this goes:", "Nothing was saved.",
-                     "/x/agentware --team ops " + self.LEARN):
+                     X_AGENTWARE + " --team ops " + self.LEARN):
             self.assertIn(text, said)
         self.assertEqual(self.settle(self.LEARN, {"MEMFOR_TEAM": "ops"}),
                          dict(self.of("work", "ops", "a.miller"), MEMFOR_TEAM=None))
@@ -348,7 +351,7 @@ class SettleTest(WorldTestCase):
                 cmdline.Line(line).settle(args, set())
             self.assertIn("%s needs a name." % line[0], str(got.exception))
         said = self.said("--team opz --format json fanout teardown a --repo /p")
-        self.assertIn("/x/agentware --team ops --format json fanout teardown a --repo /p", said)
+        self.assertIn(X_AGENTWARE + " --team ops --format json fanout teardown a --repo /p", said)
 
     def test_recall_takes_only_the_team_of_its_session(self):
         self.build("memories", "work", "client")

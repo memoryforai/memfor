@@ -4,7 +4,7 @@ that is printed typed as it was printed, and a kill at every step.
 
 from tests._paths import REPO_ROOT
 from tests.unit.features._setup_support import SetupTestCase, gitenv, placesetup
-from tests.unit.ops._cut_support import put, stands
+from tests.unit.ops._cut_support import put, remove, stands
 
 import json
 import os
@@ -87,8 +87,10 @@ class PrintedLinesTest(TypedCase):
     """Whatever setup prints as a line does what it says, typed as it stands there."""
 
     def line(self, said, *words):
+        """The printed line with these words. A program in a folder with a space in its name
+        stands in quotes, in PowerShell with `&` in front."""
         found = [part for text in said.splitlines() for part in re.split(r":?  +", text)
-                 if all(w in part for w in words) and re.match(r"\S*(memfor|git|python)", part)]
+                 if all(w in part for w in words) and re.match(r"(& )?('[^']*|\S*)(memfor|git|python)", part)]
         self.assertTrue(found, said)
         return found[-1]
 
@@ -101,7 +103,8 @@ class PrintedLinesTest(TypedCase):
         self.assertTrue(os.path.isdir(self.place))
 
     def test_a_memory_lies_in_the_place(self):
-        shutil.move(self.memory(), self.place)
+        os.rename(self.memory(), os.path.join(
+            self.folder("home", "memfor"), os.path.basename(self.place)))
         _, said = self.type(self.ours() + " setup --yes", code=125)
         self.type_printed(self.line(said, "setup repo NAME").replace("NAME", "work"))
         self.assertEqual(self.data()["repositories"]["work"]["folder"], self.place)
@@ -113,7 +116,7 @@ class PrintedLinesTest(TypedCase):
         self.write(root + "/teams/ops/two.md", "2\n")
         self.by_hand(root)
         self.git(root, "push", "-q")
-        shutil.rmtree(clone)
+        remove(clone)
         gitenv.git(self.home, "clone", "-q", "--depth", "1", "file://" + self.hub, clone)
         line = "%s setup repo work %s" % (self.ours(shell=PRINTED), placesetup.say.quote(clone))
         _, said = self.type(line, PRINTED, code=125)
@@ -125,7 +128,7 @@ class PrintedLinesTest(TypedCase):
 
     def test_the_new_folder_and_the_default(self):
         root = self.memory(teams=("ops", "ui"))
-        _, said = self.type("%s setup repo work %s" % (self.ours(), root))
+        _, said = self.type("%s setup repo work '%s'" % (self.ours(), root))
         self.type_printed(self.line(said, "setup default"))
         self.assertIn("team_id", self.data()["default"])
         os.rename(root, os.path.join(self.home, NAME))

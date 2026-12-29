@@ -68,6 +68,25 @@ def link(target, place):
         os.symlink(target, place)
 
 
+def is_link(path):
+    """Python says of a junction that it is no link, and walks into it."""
+    return os.path.islink(path) or getattr(os.path, "isjunction", os.path.islink)(path)
+
+
+def own_files(folder):
+    """([the files], [(target, link)]) of a folder, without what lies behind a link."""
+    files, links = [], []
+    for here, folders, names in os.walk(folder):
+        for name in list(folders) + names:
+            path = os.path.join(here, name)
+            if is_link(path):
+                links.append((os.path.realpath(path), path))
+                folders[:] = [n for n in folders if n != name]
+            elif name in names:
+                files.append(path)
+    return files, links
+
+
 class MatrixTestCase(WorldTestCase):
     """My memory is work/ops. `targets`: the three others, each full of its marker word."""
 
@@ -300,14 +319,8 @@ class LeadingOutTest(MatrixTestCase):
     def each(self, lines, inside):
         """Type each line in the same memory of mine: its files are made anew each time,
         and its links too, because Windows would copy what is behind one."""
-        files, links = {}, []
-        junction = getattr(os.path, "isjunction", os.path.islink)       # from Python 3.12 on
-        for here, folders, names in os.walk(self.mine):
-            links += [(os.path.realpath(p), p) for p in (
-                os.path.join(here, n) for n in folders + names)
-                if os.path.islink(p) or junction(p)]
-            files.update({p: self.read(p).decode() for p in (os.path.join(here, n) for n in names)
-                          if not os.path.islink(p)})
+        files, links = own_files(self.mine)
+        files = {path: self.read(path).decode() for path in files}
         for line in lines:
             before = self.others()
             shutil.rmtree(self.mine)
@@ -320,10 +333,8 @@ class LeadingOutTest(MatrixTestCase):
                 code, said = self.type(self.words(line) if line in ROWS
                                        else self.words("", line), inside)
                 self.sees_nothing(said, before)
-                for here, _, names in os.walk(self.mine):       # does not follow a link
-                    for path in (os.path.join(here, n) for n in names):
-                        if not os.path.islink(path):
-                            self.assertNotIn(SECRET.encode(), self.read(path), path)
+                for path in own_files(self.mine)[0]:
+                    self.assertNotIn(SECRET.encode(), self.read(path), path)
                 yield line, code, said
 
     def test_every_command(self):

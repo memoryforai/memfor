@@ -123,6 +123,15 @@ class RepositoryTest(MakeTestCase):
         self.assertEqual(self.git("symbolic-ref", "HEAD"), "refs/heads/notes")
         self.assertFalse(os.path.exists(os.path.join(self.place, ".git", "hooks")))
 
+    def test_what_the_installer_of_git_has_written_is_no_choice(self):
+        """On Windows the settings of the whole computer name a first branch."""
+        whole = self.write(os.path.join(self.tmp, "gitconfig"),
+                           "[init]\n\tdefaultBranch = master\n")
+        env = dict(gitenv.environment(), GIT_CONFIG_SYSTEM=whole)
+        with mock.patch.object(gitenv, "environment", lambda *_: env):
+            memorymake.repository(self.place, "personal", "ana")
+        self.assertEqual(self.git("symbolic-ref", "HEAD"), "refs/heads/main")
+
     def test_variables_that_lead_elsewhere_change_nothing_there(self):
         other = self.folder("other")
         os.environ.update(AGENTWARE_ORG_ROOT=other, AGENTWARE_TEAM="ops")

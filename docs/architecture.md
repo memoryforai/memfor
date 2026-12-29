@@ -82,7 +82,7 @@ modules import it, i.e. what a change here ripples into).
 
 <!-- BEGIN GENERATED: module-map (python3 tests/_doc_sync.py --write) -->
 
-_271 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in the [router table](../scripts/agentware_lib/README.md) beside it._
+_272 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in the [router table](../scripts/agentware_lib/README.md) beside it._
 
 #### `core/` — 39 modules
 
@@ -112,7 +112,7 @@ _271 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.orgidentity` | `tests/unit/core/test_orgidentity.py` | 2 |
 | `agentware_lib.core.orgkeys` | `tests/unit/core/test_orgkeys.py` | 26 |
 | `agentware_lib.core.paths` | `tests/unit/core/test_paths.py` | 56 |
-| `agentware_lib.core.personterminal` | `tests/unit/core/test_personterminal.py` | 3 |
+| `agentware_lib.core.personterminal` | `tests/unit/core/test_personterminal.py` | 4 |
 | `agentware_lib.core.pkgchannel` | `tests/unit/core/test_pkgchannel.py` | 6 |
 | `agentware_lib.core.pkghome` | `tests/unit/core/test_pkghome.py` | 10 |
 | `agentware_lib.core.pkgstate` | `tests/unit/core/test_pkgstate.py` | 6 |
@@ -177,7 +177,7 @@ _271 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.retrieval.vectorcache` | `tests/unit/retrieval/test_vectorcache.py` | 6 |
 | `agentware_lib.retrieval.workcorpus` | `tests/unit/retrieval/test_workcorpus.py` | 1 |
 
-#### `ops/` — 113 modules
+#### `ops/` — 114 modules
 
 | Module | Owning test | Fan-in |
 |--------|-------------|--------|
@@ -246,6 +246,7 @@ _271 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.ops.prefergate` | `tests/unit/ops/test_prefergate.py` | 6 |
 | `agentware_lib.ops.preferqueue` | `tests/unit/ops/test_preferqueue.py` | 5 |
 | `agentware_lib.ops.premisecheck` | `tests/unit/ops/test_premisecheck.py` | 4 |
+| `agentware_lib.ops.programrun` | `tests/unit/ops/test_programrun.py` | 3 |
 | `agentware_lib.ops.releasegate` | `tests/unit/ops/test_releasegate.py` | 0 |
 | `agentware_lib.ops.releasepreflight` | `tests/unit/ops/test_releasepreflight.py` | 0 |
 | `agentware_lib.ops.reviewaudit` | `tests/unit/ops/test_reviewaudit.py` | 1 |
