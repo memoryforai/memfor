@@ -70,6 +70,9 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
 - **Every run writes a file of its own in `fleet/`**, `<name>.<run id>.jsonl`. Two runs
   of one person on two computers used to add to one file, so one of the two lines was
   laid aside as a conflict. `fleet issues` and `fleet impact` read old and new files.
+- **A note is saved where it was written**, also if somebody changes the default team or
+  memory while the command runs. It used to stay in the folder without a word, until the
+  next save there.
 - **The night saves, receives and sends like everybody else.** `dream` used to rebase the
   open folder and to call a backup sent that had not left the computer. Now it goes
   through the same save as every command, waits while you have a rebase or a merge open,
@@ -91,6 +94,8 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
   and sends its file when it is done, and says in one line what became of it. Exit
   code 1 means: saved, but your text was laid aside. `AGENTWARE_KB_AUTOCOMMIT=0` and
   `AGENTWARE_KB_PUSH=0` switch the two halves off, as before.
+- **The older engine goes on working beside this one** in the same memory. It ignores
+  the ids of teams and sends as before. A test runs both in turn on two computers.
 - **`team create NAME` and `team register NAME`** save and send the team and the member
   list by themselves, also as the first commit of a new repository (`--name` still
   works). Each team has an id in `.team-id`, so a new name or two teams of one name never

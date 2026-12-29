@@ -18,6 +18,7 @@ START_MODULES = (
     ("tests.gates.test_one_git_writer", SYSTEMS, ""),
     ("tests.integration.test_harness_present", SYSTEMS, ""),
     ("tests.integration.test_no_lock_no_write", SYSTEMS, ""),
+    ("tests.integration.test_older_engine", SYSTEMS, ""),
     ("tests.integration.test_printed_lines", SYSTEMS, ""),
     ("tests.integration.test_two_clones", SYSTEMS, ""),
     ("tests.integration.test_wall_trial", ("windows",),

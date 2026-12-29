@@ -195,6 +195,19 @@ The package consistency pass also runs the suite:
 scripts/agentware audit --with-tests
 ```
 
+## Load tests
+
+`tests/load/` holds three programs that write notes with the real command line until
+something gives. They take minutes, so no job runs them: start them by hand before a
+release, on Linux or macOS. Each judges its own minimum, and its last line and exit code
+are the result.
+
+```sh
+tests/clean.sh python3 tests/load/load_push.py       # 60 writers, 20 computers in one second
+tests/clean.sh python3 tests/load/load_kill.py       # kill -9, mostly while the folder moves
+tests/clean.sh python3 tests/load/load_disturbed.py  # defaults and team names change meanwhile
+```
+
 ## How it works
 
 - `tests/_fixtures.py` builds a **synthetic temp KB** (`tempfile.mkdtemp`) with a
