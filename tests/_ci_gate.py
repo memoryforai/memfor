@@ -141,6 +141,18 @@ NEEDS_REAL_PROGRAMS = (
     "tests.integration.test_wall_trial",
 )
 
+#: Nothing runs beside these on Windows. They leave the lock file of a dead git, or a
+#: cut move, and the saver puts it right only while no git runs in the folder. Windows
+#: cannot say in which folder a process works, so there every `git.exe` of the computer
+#: counts (`saverundo.living`), and beside other stages there always is one.
+ALONE_ON_WINDOWS = (
+    "tests.integration.test_two_clones",
+    "tests.unit.features.test_aftercommand",
+    "tests.unit.ops.test_savemove",
+    "tests.unit.ops.test_saver_stopped",
+    "tests.unit.ops.test_typedword",
+)
+
 #: So many long stages run side by side at most. GitHub's computers have three or
 #: four cores, and one after the other they went over the time limit of the job.
 LANES = 4
@@ -179,6 +191,12 @@ def _stage(sid, title, argv, profiles, why, systems=SYSTEMS, show=False,
             "systems": tuple(systems), "show": show, "beside": beside}
 
 
+def runs_beside(module, system):
+    """May this module of the profile `start` run beside others on this system?"""
+    return module not in NEEDS_REAL_PROGRAMS and not (
+        system == "windows" and module in ALONE_ON_WINDOWS)
+
+
 def _start_stages():
     """One stage per module, so a red one is named and timed by itself."""
     return [
@@ -188,7 +206,7 @@ def _start_stages():
                "%s must hold on %s; a red, a skipped or a missing test ends the "
                "job. %s" % (module, ", ".join(systems), reason),
                systems, module in NEEDS_REAL_PROGRAMS,
-               module not in NEEDS_REAL_PROGRAMS)
+               runs_beside(module, system_name()))
         for module, systems, reason in START_MODULES
     ]
 

@@ -543,7 +543,17 @@ class StageRunnerTest(unittest.TestCase):
         self.assertEqual({s["id"] for s in cg.STAGES if s["beside"]}, {
             "parity-sweep", *("suite-" + t for t in cg.SUITE_TIERS),
             *("start-" + m.rsplit(".", 1)[1][5:] for m, _s, _r in cg.START_MODULES
-              if m not in cg.NEEDS_REAL_PROGRAMS)})
+              if cg.runs_beside(m, cg.system_name()))})
+
+    def test_ciwf_on_windows_nothing_runs_beside_a_test_of_a_dead_git(self):
+        """There the saver cannot tell the git of another stage from one in its own
+        folder, waits for it and gives up."""
+        modules = [m for m, _s, _r in cg.START_MODULES]
+        self.assertLessEqual(set(cg.ALONE_ON_WINDOWS), set(modules))
+        self.assertEqual([m for m in modules if not cg.runs_beside(m, "linux")],
+                         [m for m in modules if m in cg.NEEDS_REAL_PROGRAMS])
+        self.assertEqual({m for m in modules if not cg.runs_beside(m, "windows")},
+                         set(cg.NEEDS_REAL_PROGRAMS + cg.ALONE_ON_WINDOWS))
 
     def test_ciwf_every_python_entrypoint_stage_uses_python3(self):
         """Direct script execution fails on platforms without shebang support."""
