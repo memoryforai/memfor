@@ -134,6 +134,50 @@ class KeyStaysOutTest(KeyTestCase):
         self.assertEqual(saver.keys_waiting(self.home, None), [])
 
 
+class CommitsTest(KeyTestCase):
+    """What a person has committed by hand, before it is sent."""
+
+    LIST = "teams/ops/list.md"
+
+    def merge(self, his, mine, both):
+        """Two changes of one line, and what somebody types to end the conflict."""
+        start = self.git("rev-parse", "HEAD")
+        out = []
+        for text, branch in ((his, "his"), (mine, "main")):
+            self.git("switch", "-q", "-C", branch, start)
+            self.put(self.LIST, text)
+            self.by_hand()
+            out.append(self.git("rev-parse", "HEAD"))
+        gitenv.git(self.repo, "merge", "-q", "his", ok=False)
+        self.put(self.LIST, both)
+        self.by_hand()
+        self.assertEqual(len(self.git("rev-parse", "HEAD^@").split()), 2)
+        return out[0]
+
+    def found(self, up):
+        return savekeys.in_commits(self.clone, "HEAD", up)
+
+    def test_a_key_typed_into_a_merge(self):
+        up = self.merge("his\n", "mine\n", "both\n" + KEY)
+        found = self.found(up)
+        self.assertEqual((found["file"], found["line"]), (self.LIST, 2))
+        self.put(self.LIST, "both\n")
+        self.by_hand()
+        self.assertEqual(self.found(up), found, "a later commit does not take it back")
+
+    def test_a_key_of_one_side_is_not_new_in_a_merge(self):
+        """A colleague's is on the server already, and stops nobody."""
+        self.assertIsNone(self.found(self.merge(KEY, "mine\n", "mine\n" + KEY)))
+        self.assertIsNone(self.found(self.merge(KEY, "mine\n", "more\nmine\n" + KEY)))
+
+    def test_a_new_file_and_an_ordinary_commit(self):
+        up = self.git("rev-parse", "HEAD")
+        self.assertIsNone(self.found(up))
+        name = self.note("ops", "new.md", "a\nb\n" + KEY)
+        self.by_hand()
+        self.assertEqual((self.found(up)["file"], self.found(up)["line"]), (name, 3))
+
+
 class PasswordTest(KeyTestCase):
 
     def test_what_may_be_a_password_goes_and_is_named_once(self):

@@ -16,6 +16,31 @@ import agentware_lib.ops.savebranch as savebranch  # noqa: E402
 MAIN = "refs/heads/main"
 
 
+class PushesTest(SaverTestCase):
+
+    def pushes(self):
+        return savebranch.pushes(self.clone, "origin")
+
+    def test_where_git_pushes_to(self):
+        self.assertEqual(self.pushes(), "")
+        other, hub = self.slashes(self.tmp) + "/other.git", self.slashes(self.hub)
+        for key, value in (("remote.origin.pushurl", other),
+                           ("url.%s.pushInsteadOf" % other, hub)):
+            self.git("config", key, value)
+            self.assertEqual(self.pushes(), "%s -> %s" % (hub, other), key)
+            self.git("config", "--unset", key)
+        self.git("config", "remote.origin.pushurl", hub)
+        self.assertEqual(self.pushes(), "", "the same one")
+
+    def test_a_login_is_no_other_place_and_is_never_kept(self):
+        self.git("config", "remote.origin.url", "https://example.invalid/a.git")
+        self.git("config", "remote.origin.pushurl", "https://ana:pw@example.invalid/a.git")
+        self.assertEqual(self.pushes(), "")
+        self.git("config", "remote.origin.pushurl", "https://ana:pw@example.invalid/b.git")
+        self.assertNotIn("pw", self.pushes())
+        self.assertIn("b.git", self.pushes())
+
+
 class ObviousTest(SaverTestCase):
 
     def obvious(self):

@@ -2,8 +2,9 @@
 
 Owns: memfor's note of that branch (written, note, begin, keep), what is obvious
 without a note (obvious, home, noted), the question if nothing is (unknown), the
-refusal on another branch (elsewhere), the place of a memory (lead, spot), and
-whether the memory lies in a larger repository (beside, larger).
+refusal on another branch (elsewhere), the place of a memory (lead, spot), another
+one that git pushes to (pushes), and whether the memory lies in a larger repository
+(beside, larger).
 Does NOT own: the word `kb-git branch` (agentware_lib.ops.branchword); commits
 (agentware_lib.ops.saver); any question to a server, for none is asked here.
 Layer deps: ops -> core (say, wholefile) and ops.gitenv.
@@ -133,6 +134,21 @@ def lead(clone, remote):
     can be a token. A name that git does not know comes back as it is.
     """
     return say.without_login(gitenv.line(clone.top, "ls-remote", "--get-url", remote))
+
+
+def pushes(clone, remote):
+    """"" if git pushes to the address that it fetches from, else both addresses.
+
+    A `pushurl` leads to another one, and so does a `url.….pushInsteadOf`, which mostly
+    stands in the settings of the person. Only git itself knows which one counts.
+    """
+    if not gitenv.asked(clone.top, "config", "--get-regexp",
+                        r"^(remote\.%s\.pushurl|url\..*\.pushinsteadof)$"
+                        % re.escape(remote)):
+        return ""
+    from_, to = (say.without_login(gitenv.line(
+        clone.top, "remote", "get-url", *way, "--all", remote)) for way in ((), ("--push",)))
+    return "" if from_ == to else "%s -> %s" % (from_, to)
 
 
 def spot(address):
@@ -407,6 +423,7 @@ _EXPORTS = [
     "larger",
     "follows",
     "lead",
+    "pushes",
     "spot",
     "leads_on",
     "now",

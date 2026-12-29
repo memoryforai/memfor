@@ -163,6 +163,18 @@ older versions pay no attention to them.
 - **A save that is killed on Windows leaves no git behind.** In one short moment the git
   that it had just made stood still for ever, and each later save said that another git
   command is running, until somebody ended it by hand.
+- **A git hook cannot add files to a save.** Many a pre-commit hook formats and then
+  runs `git add -A`. The commit then took along what memfor had just named as left out:
+  a `.har`, a large file, the open note of another team. The commit holds only the files
+  on the list now, whatever the hook has added.
+- **A key that somebody types while ending a merge by hand is not sent.** memfor looked
+  at all unsent commits but the merges.
+- **"Sent" is true with a `pushInsteadOf` too.** This setting of git leads a push to
+  another address than the one it fetches from, and memfor called the note sent. It is
+  handled like a `pushurl` now, and the printed line shows both, with the file in which
+  they stand.
+- **A sparse checkout without the team's `.team-id` can save.** Git had left the file out
+  itself, and memfor took the folder for an emptied one.
 - **The night saves, receives and sends like everybody else.** `dream` used to rebase the
   open folder and to call a backup sent that had not left the computer. Now it goes
   through the same save as every command, waits while you have a rebase or a merge open,

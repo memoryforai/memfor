@@ -230,6 +230,8 @@ class PrintedLinesTest(LedTestCase):
             git("config", "url.%s.insteadOf" % path, self.hub)
         elif how == "pushes":
             git("remote", "set-url", "--push", "origin", path)
+        elif how == "pushes, for all":
+            git("config", "--global", "url.%s.pushInsteadOf" % path, self.hub)
         return path
 
     def back(self, how):
@@ -271,11 +273,17 @@ class PrintedLinesTest(LedTestCase):
         self.ana.git("config", "--unset", shown.split()[0])
         self.goes_on("new")
 
-    def way_pushes_elsewhere(self):
-        self.elsewhere("pushes")
+    def way_pushes_elsewhere(self, how="pushes"):
+        self.elsewhere(how)
         text = self.says("pushes to another place")
-        self.ana.git("config", "--unset", self.type_all(text)[0].split()[0])
+        # Also in which file it stands, for that can be the one for all repositories.
+        place, setting = self.type_all(text)[0].split("\t")
+        self.assertEqual(place[:5], "file:")
+        self.ana.git("config", "--file", place[5:].strip('"'), "--unset", setting.split()[0])
         self.goes_on("new")
+
+    def way_pushes_elsewhere_for_all(self):
+        self.way_pushes_elsewhere("pushes, for all")
 
 
 if __name__ == "__main__":

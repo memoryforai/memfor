@@ -352,11 +352,24 @@ class BranchTest(SendTestCase):
         self.git("config", "remote.origin.pushurl", self.slashes(fork))
         for pushes in (1, 0):
             self.assertWaits(self.saves("ops", self.put(ONE)), "pushes elsewhere",
-                             "pushurl")
+                             r"--show-origin --get-regexp '\.push.'")
             self.assertEqual(self.sent.pushes, pushes)
         self.assertIsNone(self.there(ONE))
         self.git("config", "remote.origin.pushurl", self.slashes(self.hub) + "/")
         self.assertSent(self.saves("ops"), ONE)  # the same place, written otherwise
+
+    def test_a_setting_that_pushes_to_another_place(self):
+        """It mostly stands in the settings of the person, for another repository."""
+        self.save("ops")
+        fork = os.path.join(self.tmp, "fork.git")
+        gitenv.git(self.tmp, "clone", "-q", "--bare", self.slashes(self.hub), fork)
+        self.git("config", "--global", "url.%s.pushInsteadOf" % self.slashes(fork),
+                 self.slashes(self.hub))
+        for pushes in (1, 0):
+            self.assertWaits(self.saves("ops", self.put(ONE)), "pushes elsewhere",
+                             r"--show-origin --get-regexp '\.push.'")
+            self.assertEqual(self.sent.pushes, pushes)
+        self.assertIsNone(self.there(ONE))
 
 
 class LockedTest(SendTestCase):

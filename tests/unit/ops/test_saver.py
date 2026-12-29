@@ -187,6 +187,26 @@ class NameAndHookTest(SaverTestCase):
         with open(calls) as f:
             self.assertLess(len(f.readlines()), 30)
 
+    def test_a_hook_that_takes_everything_along(self):
+        """S25, `git add -A` at its end: only what is listed goes into git."""
+        before = self.git("rev-parse", "HEAD")
+        calls = os.path.join(self.tmp, "calls")
+        self.hook(self.clone.common + "/hooks", "pre-commit",
+                  "echo x >> '%s'\ngit add -A\n" % self.slashes(calls))
+        out = [self.note("ops", "big.txt", "x" * 300000), self.note("ui", "open.md"),
+               self.put("shared/rule.md"), self.put("src/main.c")]
+        self.note("ui", "list.md", "open\n")
+        note = self.note("ops", "n.md")
+        answer = self.save("ops", note)
+        self.assertTrue(os.path.exists(calls))
+        self.assertEqual((answer.state, answer.commit), ("here", self.git("rev-parse", "HEAD")))
+        self.assertEqual(self.git("diff", "--name-only", before, "HEAD"), note)
+        self.assertEqual(self.git("rev-parse", "HEAD^"), before)
+        self.assertEqual(self.git("diff", "--cached", "--name-only"), "")
+        for name in out:
+            self.assertTrue(os.path.exists(self.path(name)), name)
+        self.assertSaved(self.save("ui"), "teams/ui/open.md", "teams/ui/list.md")
+
     def test_a_new_name_that_the_hook_refuses_keeps_the_old_one(self):
         """S25: else the note would vanish for all the others."""
         old = self.note("ops", "plan.md", "BAD plan\nline\n")
