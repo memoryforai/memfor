@@ -23,6 +23,7 @@ if SCRIPTS not in sys.path:
     sys.path.insert(0, SCRIPTS)
 
 import agentware_lib.core.filelock as filelock  # noqa: E402
+import agentware_lib.core.notenames as notenames  # noqa: E402
 import agentware_lib.core.pkghome as pkghome  # noqa: E402
 import agentware_lib.core.wholefile as wholefile  # noqa: E402
 import agentware_lib.ops.planauthor.workstamp as workstamp  # noqa: E402
@@ -184,6 +185,70 @@ class SideFileNameTest(unittest.TestCase):
             self.assertFalse(wholefile.is_side_file(name), name)
 
 
+class ListTest(Folder):
+    """What this process has written, for the save that comes after a command."""
+
+    def setUp(self):
+        super().setUp()
+        self.addCleanup(wholefile.begin)
+        wholefile.begin()
+
+    def inside(self, *names):
+        return os.path.join(self.dir, *names)
+
+    def test_the_text_of_the_command_and_not_what_lies_there_later(self):
+        wholefile.write_whole(self.path, "one\n")
+        wholefile.write_whole(self.path, "two\n")
+        self.put(b"somebody else\n")
+        self.assertEqual(wholefile.written(), {self.path: b"two\n"})
+        wholefile.written().clear()
+        self.assertTrue(wholefile.written())
+        wholefile.begin()
+        self.assertEqual(wholefile.written(), {})
+
+    def test_a_write_that_failed_is_not_on_it(self):
+        with mock.patch.object(os, "replace", side_effect=OSError("full")), \
+                self.assertRaises(OSError):
+            wholefile.write_whole(self.path, "x")
+        with self.assertRaises(OSError):
+            wholefile.remove(self.path)
+        self.assertEqual(wholefile.written(), {})
+
+    def test_append_copy_remove(self):
+        self.put(b"one\n")
+        wholefile.append(self.path, "zw\u00f6lf\n")
+        self.assertEqual(self.read(), "one\nzw\u00f6lf\n".encode())
+        self.assertEqual(wholefile.written(), {self.path: self.read()})
+        os.utime(self.path, (1000, 1000))
+        wholefile.copy(self.path, self.inside("b.md"))
+        self.assertEqual(os.stat(self.inside("b.md")).st_mtime, 1000)
+        wholefile.remove(self.path)
+        self.assertFalse(os.path.exists(self.path))
+        self.assertEqual(wholefile.written(), {
+            self.path: None, self.inside("b.md"): "one\nzw\u00f6lf\n".encode()})
+
+    def test_whole_folders(self):
+        os.makedirs(self.inside("a", "deep"))
+        for name in ("x.md", os.path.join("deep", "y.md")):
+            self.put(b"text", self.inside("a", name))
+        wholefile.move_tree(self.inside("a"), self.inside("b"))
+        self.assertFalse(os.path.exists(self.inside("a")))
+        gone = {self.inside("a", "x.md"): None, self.inside("a", "deep", "y.md"): None}
+        self.assertEqual(wholefile.written(), dict(gone, **{
+            self.inside("b", "x.md"): b"text", self.inside("b", "deep", "y.md"): b"text"}))
+        wholefile.remove_tree(self.inside("b"))
+        self.assertEqual(set(wholefile.written().values()), {None})
+        wholefile.remove_tree(self.inside("b"), ignore_errors=True)
+        with self.assertRaises(OSError):
+            wholefile.remove_tree(self.inside("b"))
+
+    def test_a_file_that_the_command_only_registers(self):
+        self.put(b"by hand\n")
+        wholefile.stands_for(self.path)
+        wholefile.stands_for(self.inside("not-there.md"))
+        self.assertEqual(wholefile.written(), {self.path: b"by hand\n"})
+
+
 class EveryWriterTest(Folder):
     """Each command runs, and each move that it makes is looked at."""
 
@@ -207,9 +272,21 @@ class EveryWriterTest(Folder):
             self.assertTrue(wholefile.is_side_file(side), (side, name))
         return [side for side, name in self.moves if name == target]
 
+    def files(self):
+        return {path: self.read(path) for path in wholefile._files_below(self.dir)
+                if not notenames.local(os.path.relpath(path, self.dir).replace(
+                    os.sep, "/"))}
+
     def run_ok(self, *argv):
+        """Whatever the command changed stands in its list too, or no save knows it."""
+        before = self.files()
         code, out, err = run_cli(list(argv), self.dir)
         self.assertEqual(code, 0, (argv, out, err))
+        after, written = self.files(), wholefile.written()
+        for path in before.keys() | after.keys():
+            if before.get(path) != after.get(path):
+                self.assertIn(path, written, argv)
+                self.assertEqual(written[path], after.get(path), path)
 
     def test_notes_and_the_index(self):
         long = "a" * 247  # with `.md` 250 bytes, and no room for an ending
@@ -225,6 +302,22 @@ class EveryWriterTest(Folder):
         self.assertEqual(len(self.written(long + ".md")), 2)
         self.run_ok("index", "rebuild")
         self.written("")
+
+    def test_what_is_registered_or_goes_away(self):
+        self.put(b"# The pot\n", os.path.join(self.dir, "references", "pot.md"))
+        self.run_ok("index", "add", "--id", "ref-pot", "--title", "The pot", "--category",
+                    "references", "--path", "references/pot.md", "--tags", "pot",
+                    "--summary", "the pot")
+        self.assertIn(os.path.join(self.dir, "references", "pot.md"), wholefile.written())
+        self.run_ok("prefer", "capture", "--global", "--key", "pot",
+                    "always keep the pot blue")
+        path = os.path.join(self.dir, "learnings", "pref-global-pot.md")
+        self.assertTrue(os.path.exists(path))
+        self.run_ok("prefer", "forget", "learn-pref-global-pot")
+        self.assertIsNone(wholefile.written()[path])
+        with tempfile.TemporaryDirectory(prefix="aw-docs-") as docs:
+            self.put(b"# Kettles\n\nThey boil water.\n", os.path.join(docs, "k.md"))
+            self.run_ok("ingest", "--source", "docs", "--path", docs)
 
     def test_plans(self):
         self.run_ok("plan", "new", "demo", "--title", "Demo Feature")
@@ -271,9 +364,11 @@ class EveryWriterTest(Folder):
                         and getattr(node.value, "id", None) == "os"
                         for node in ast.walk(ast.parse(self.read(path)))):
                     found.add(os.path.relpath(path, lib).replace(os.sep, "/"))
-        # These two move something away before they delete it, and nothing into place:
-        # dreamgate its own lock file, the shelf an entry that a person has cleared.
-        self.assertEqual(found - {"features/dreamgate.py", "ops/shelf.py"}, MOVERS)
+        # These move no new text into place. Two move something away before they delete
+        # it: dreamgate its own lock file, the shelf an entry that a person has cleared.
+        # savemove takes a person's own file along to the new folder of its team.
+        self.assertEqual(found - {"features/dreamgate.py", "ops/shelf.py",
+                                  "ops/savemove.py"}, MOVERS)
 
 
 if __name__ == "__main__":

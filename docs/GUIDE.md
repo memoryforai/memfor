@@ -269,10 +269,11 @@ The same plumbing is available as direct commands if you'd rather drive it by ha
 
 ```bash
 scripts/agentware kb-git status     # is_work_tree / has_upstream / is_clean
-scripts/agentware kb-git pull        # fast-forward from upstream at a safe point
+scripts/agentware kb-git pull        # bring the news of the others, send nothing
 scripts/agentware kb-git commit      # one feat|chore(tag): commit, KB repo only
-scripts/agentware kb-git push        # push, auto-resolving derived-file conflicts
+scripts/agentware kb-git push        # send all that is in git here, and bring the news
 scripts/agentware kb-git aside       # list the texts that lie aside, outside of git
+scripts/agentware kb-git branch      # on which branch this memory is kept, and where it goes
 ```
 
 **What lies aside.** While you have a rebase, merge or cherry-pick open, git can throw
@@ -284,12 +285,12 @@ entries with their folder. Put what is missing into the note, then clear the ent
 
 ### The cadence
 
-1. **Pull at the start (safe-point fast-forward).** When the tree is a clean work
-   tree with an upstream, the loop fast-forwards your KB from upstream before doing
-   any work, so the run builds on the latest shared knowledge. If the tree is dirty,
-   offline, or has no upstream, the pull is a **graceful skip** — it prints a notice
-   and never blocks the run, and it never pulls onto uncommitted writes
-   (`--ff-only`, so it never invents a merge commit).
+1. **Pull at the start.** The loop brings the news of the others before it does any
+   work. Nothing leaves this computer with a pull. Your own unsent notes are merged
+   with the news in the folder's repository, beside the folder; text that you have not
+   saved is never touched. If a file with news holds unsaved text of yours, the news
+   wait and the file is named. Without a server or a network the pull is a
+   **graceful skip**: it prints why and never blocks the run.
 
 2. **Commit at the end (after learnings are promoted).** When a run wrote to the KB,
    the commit fires at the **tail of the post-phase, only after the zero-knowledge-
@@ -306,43 +307,45 @@ entries with their folder. Put what is missing into the note, then clear the ent
    It can never stage your code project or the agentware package — a scope guard
    refuses if the target's work-tree root is the package repo.
 
-3. **Push (separately gated on `AGENTWARE_KB_PUSH`), resolving derived-file
-   conflicts deterministically.** The push only runs when `AGENTWARE_KB_PUSH` is on
-   (default). When push is off (`AGENTWARE_KB_PUSH=0`), the commit still happens
-   but the push is skipped and the loop logs a line telling you how to push
-   manually (`git -C "$KDIR" push`). On a push that the remote rejects because
-   upstream moved, agentware pulls with `--rebase`. If the only conflicts are in
-   **derived files** (`index.json`, the `*/index.md` rosters, `FEATURES.md`), it
-   discards the textual conflict and **rebuilds those files from the entry
-   frontmatter** (`index rebuild`) — *no agent, no hand-merge*. This is why two
-   agents each adding a *different* learning merge cleanly: their entry files live
-   at distinct paths, and the only collision (the index) is regenerated.
+3. **Push (separately gated on `AGENTWARE_KB_PUSH`).** With the push switched off
+   (`AGENTWARE_KB_PUSH=0`) the commit still happens, and the notes stay on this
+   computer until the next push. A push fetches first, merges beside the folder and
+   sends exactly that commit; if a colleague was faster, it begins again. There is no
+   rebase, and nothing ever stops half-way. The index and the lists are not in git:
+   they are made anew from the entries on each computer. A push that could not happen
+   is said with its reason and is no error; the next save tries again.
 
-### The rare case: the same entry edited two ways
+### Every note is saved and sent by itself
 
-If two sides edited the **same entry's prose**, that can't be regenerated — it needs
-judgment. Here, and only here, agentware reconciles with a curated **`MERGE_PROMPT`**
-that reuses the execution agent (no new agent type): it is told to merge **only** the
-listed entry files, preserve the facts from **both** sides and the YAML frontmatter,
-and **never** touch derived files. After the agent reconciles the prose, the derived
-files are **unconditionally rebuilt** from frontmatter — so the agent literally
-cannot corrupt the index — and the merge continues.
+Not only the loop does this. Each command that writes a note (`learn`, `decide`,
+`relate`, `prefer`, `index add`, `plan new` and the others) saves and sends it when it
+is done, and says so on the error output:
 
-### Nothing-lost guarantee
+```text
+memfor: saved and sent: teams/ops/learnings/kettle.md.
+```
 
-Before any resolved merge is pushed, a **mechanical nothing-lost gate** runs (no
-LLM): it rebuilds + validates the index, then checks that the merged set of entry
-IDs is a **superset of the union** of both parents' entry IDs (read straight from
-each parent commit's frontmatter, no checkout). If any entry ID was dropped or the
-index is invalid, the merge is **aborted and fails loud** — a lossy merge can never
-reach the remote. Re-push races (upstream moving again mid-resolve) retry the whole
-pull→resolve→push cycle a bounded number of times (default 3) and then fail loud
-rather than loop forever.
+*Written* means on this disk, *saved* means in git on this computer, and *sent* means
+that the server has it. `AGENTWARE_KB_AUTOCOMMIT=0` and `AGENTWARE_KB_PUSH=0` switch the
+two halves off. The exit code is 0, or 1 if your text was saved but laid aside, or 125
+if nothing was written. If memfor itself fails, the note is written all the same, the
+command keeps its exit code, and the trace goes to `logs/memfor-errors.log`.
 
-> **Determinism first, agent last, nothing silently lost.** Structured/derived files
-> are *always* regenerated, never merged. An agent is involved *only* for same-entry
-> prose, and even then it can't touch the derived files. Every merge is gated on an
-> entry-ID superset check before it's allowed to leave your machine.
+### The rare case: two people change the same line
+
+The server's line stands, all your other lines are merged, and your whole text lies
+aside. The answer names the place and the line to type (see *What lies aside*). No mark
+of a clash ever gets into a note, and no agent is asked to merge anything.
+
+If a word that must not go out was already saved but not sent, take it out of the note
+and type `kb-git push --as-one`: all that waits goes out as one commit with the last
+texts. If anything that waits has other text here than in git, it stops and names it.
+
+### On which branch a memory is kept
+
+A memory is kept on one branch. `kb-git branch` names it, with the address where it
+goes. `kb-git branch NAME` notes another one, only when a person types it in a terminal:
+whoever sets it wrongly hides the notes of a whole team from the others.
 
 ### Per-user provenance contract (team mode)
 
@@ -717,12 +720,18 @@ order, each step idempotent and individually skippable:
 
 | Step | What it does | Mutation |
 |---|---|---|
+| **1** kb pull | bring the news of the others, as `kb-git pull` does; sends nothing. A text that loses a clash lies aside and is named in the journal | the memory's folder, through the saver |
+| **2** health-gate | check settings, profile, schedule and structure; fill in a missing setting, a stale schedule, a new template | settings with a default, never which memory is meant |
 | **a** index rebuild | regenerate index.json + rosters + FEATURES + BM25 cache | derived caches (sole writer) |
 | **b** bench redact | scrub `gold_path` PII from the benchmark ledger | ledger `gold_path` only |
 | **c** audit `--with-tests` | full health check (incl. unittest + gate) | none (read-only) |
 | **d** eval `--record` | append ONE reliability row, then redact it | one append-only ledger row |
 | **e** detect & report | `audit --stale` + worklog scan → writes an actionable `logs/dream-report-latest.md` | **none** — REPORTS only |
 | **f** kb-git commit | nightly backup (+ optional push), gated on autocommit; push separately gated on `AGENTWARE_KB_PUSH` | one KB commit |
+
+Steps **1**, **a** and **f** wait while you have a rebase or a merge open in the memory:
+they are skipped, and the journal says why. The night never ends your open work. If the
+server cannot be reached, step 1 is skipped and step f says that nothing was sent.
 
 ```bash
 scripts/agentware dream --dry-run            # show the ordered plan; mutate nothing
@@ -772,17 +781,17 @@ needs no re-derivation.
   `<knowledge-dir>/logs/dream-scheduler.log` (gitignored), whose dir is created on
   install (launchd will not create it itself). A scheduled run that fails is now
   fully recoverable from disk.
-- **Best-effort max-runtime guard (fully offline).** `AGENTWARE_DREAM_MAX_RUNTIME`
+- **Best-effort max-runtime guard.** `AGENTWARE_DREAM_MAX_RUNTIME`
   (default 30m, `off` to disable) caps the cycle's wall-clock so a hung/runaway
   step cannot stack nightly. The guard is a **between-steps** check — it never
   interrupts a step already running (interrupting a sanctioned writer mid-`index
   rebuild`/git-commit risks a torn KB). On trip it stops the remaining steps,
   records a **PARTIAL** cycle + the trip reason to the journal + metric, and exits
   non-zero.
-- **Fully offline — no external monitoring.** Dream makes **no network calls**
-  under any configuration. There is **no** outbound-ping / dead-man's-switch
+- **No external monitoring.** The only server that dream asks is the one of your
+  memory (steps 1 and f), and only if it has one. There is **no** outbound-ping / dead-man's-switch
   integration (e.g. healthchecks.io) anywhere in the code — this was considered
-  and **deliberately dropped** to preserve the offline, no-new-dependency boundary
+  and **deliberately dropped** to preserve the no-new-dependency boundary
   (`R-DEP-01`). The **local** `dream_health` heartbeat (age + outcome) is the
   in-box signal; an operator who wants off-box alerting points **their own**
   monitor at the local artifacts (`logs/metrics.jsonl`, `logs/dream-failures/`).
@@ -827,7 +836,7 @@ shaped this design:
   artifacts above add the structured failure logs + stop discarding scheduler
   output; the max-runtime guard is the timeout; `dream_health` (age + outcome) is
   the **local** heartbeat. The off-box external monitor is intentionally left to the
-  operator to keep dream offline. _(CronBeacon — Cron Job Best Practices,
+  operator. _(CronBeacon — Cron Job Best Practices,
   cronbeacon.dev/guides/cron-job-best-practices.)_
 
 > **Phase 2 (deferred, NOT in Phase 1):** all LLM-driven curation lives behind a

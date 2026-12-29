@@ -2,10 +2,11 @@
 
 Owns: look(), what a folder holds and who I am in it, with every reason why it cannot be
 entered; Entry.do(), which gives ids, sets git up for it, enters it in the settings, notes
-its branch, tries the login and sends; branch(), the question on which branch or in which
+its branch, tries the login and has it sent; branch(), the question on which branch or in which
 place it is kept.
 Does NOT own: a new memory (agentware_lib.ops.memorymake); the second copy that a typed
-address begins (agentware_lib.features.setupcopy); the settings themselves
+address begins (agentware_lib.features.setupcopy); every other sending
+(agentware_lib.ops.savesend); the settings themselves
 (agentware_lib.core.config.mysettings); the words of the command
 (agentware_lib.features.placesetup); every sentence (agentware_lib.core.saysetup and say).
 Layer deps: features -> core, ops.
@@ -31,10 +32,11 @@ import agentware_lib.ops.asking as asking
 import agentware_lib.ops.branchword as branchword
 import agentware_lib.ops.gitenv as gitenv
 import agentware_lib.ops.gitlogin as gitlogin
-import agentware_lib.ops.kbsync as kbsync
 import agentware_lib.ops.memorymake as memorymake
+import agentware_lib.ops.saveanswer as saveanswer
 import agentware_lib.ops.savebranch as savebranch
 import agentware_lib.ops.saver as saver
+import agentware_lib.ops.savesend as savesend
 import agentware_lib.features.setupcopy as setupcopy
 from agentware_lib.core.saysetup import Stop
 
@@ -110,10 +112,10 @@ class Entry:
         return {id_: team for team, id_ in self.teams.items()}
 
     # --- the steps
-    def do(self, data_edit=None, ask=False, address=None, public=False):
+    def do(self, data_edit=None, ask=False, copy=None):
         """All of it. `data_edit(data)` is done in the same write as the entry. `ask`: a
-        person is there who can say which branch is meant. `address`: where the second
-        copy goes, `public` although everybody can read there."""
+        person is there who can say which branch is meant. `copy`: a setupcopy.Wish, where
+        the second copy goes."""
         try:
             self._git_settings()
             self._files()
@@ -121,8 +123,8 @@ class Entry:
             memorymake.entered(self.folder)
             self._links()
             if self.clone.known:
-                self._in_git(ask, address, public)
-            elif address:
+                self._in_git(ask, copy)
+            elif copy:
                 raise Stop("copy needs git", path=self.folder)
         except (gitenv.GitError, OSError) as exc:
             raise Stop("git fails", reason=str(exc).strip().rstrip(".")) from exc
@@ -169,23 +171,23 @@ class Entry:
             more = ["and %d more" % (len(found) - _MANY)] if len(found) > _MANY else []
             self.tell("links", path=self.folder, files=sorted(found)[:_MANY] + more)
 
-    def _in_git(self, ask, address, public):
+    def _in_git(self, ask, copy):
         self._left_out()
         more = self.larger
         if more:
             self.tell_saved("branch, larger repository", dict(path=more))
-        clear = not more and branch(self, ask, address)
+        clear = not more and branch(self, ask, copy)
         for team in self.teams:
             for situation, parts in saver.save(self.folder, team).notes:
                 if not situation.startswith(("which branch", "larger")):  # told already
                     self.tell_saved(situation, parts)
-        if address:
-            self._copy(address, public)
+        if copy:
+            self._copy(copy)
         elif clear:
             self._to_the_server()
 
-    def _copy(self, address, public):
-        there = setupcopy.fill(self, address, public)
+    def _copy(self, wish):
+        there = setupcopy.fill(self, wish)
         self._note_address(there)
         self.tell("copy is there", address=there)
 
@@ -221,23 +223,21 @@ class Entry:
         elif not reach.ok:
             self.tell("server silent", address=address, reason=reach.reason)
         elif kept["branch"] == self.clone.branch() and _waits(self.clone, kept):
-            reason = _send(self.folder)
-            if _waits(self.clone, kept):
-                self.tell_saved("waiting", dict(reason=reason))
+            self._send()
+
+    def _send(self):
+        """What every save does too: the news of the others come here with it."""
+        sent = savesend.send(self.folder, me=saveanswer.me(self.me))
+        for situation, parts in sent.notes + [n for n in (sent.why, sent.news) if n]:
+            self.tell_saved(situation, parts)
 
 
 def _waits(clone, kept):
-    """Is something in git here that was never seen on the server?"""
+    """Is something in git here that was never seen on this server? memfor's own name for
+    its state does not count: it may still be the one of the place before."""
     there = savebranch.tracking(kept)
     known = ["^" + there] if savebranch.known(clone, there) else []
     return bool(gitenv.line(clone.top, "rev-list", "-n", "1", kept["branch"], *known))
-
-
-def _send(folder):
-    """The one place that sends -> why not, if it is not sent. The next one is the
-    sending of every save, as soon as that is in this version."""
-    _code, note = kbsync.kb_git_push_synced(folder)
-    return str(note).strip().split("\n")[0].rstrip(".")
 
 
 # --- the look -------------------------------------------------------------------------
@@ -323,17 +323,17 @@ def _fits(data, name, folder, teams):
 
 
 # --- the branch -----------------------------------------------------------------------
-def branch(entry, ask, address=None):
+def branch(entry, ask, copy=None):
     """Is it clear on which branch, and in which place, this memory is kept? A person
     who can be asked says it now, for everybody else the line that says it is told. A
-    typed `address` is the word on the place.
+    typed address (`copy`) is the word on the place.
     """
     clone = entry.clone
     kept = savebranch.home(clone)
     if not kept:
         asks = savebranch.unknown(clone)
     else:
-        asks = None if address else branchword.another(clone, kept)
+        asks = None if copy else branchword.another(clone, kept)
     if asks is None:
         savebranch.noted(clone)
         return True

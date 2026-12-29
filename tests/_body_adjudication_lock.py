@@ -7,8 +7,7 @@ fell below the length it was adjudicated at. Nothing left the package:
 `tests/integration/test_no_lock_no_write.py` runs every command with a free lock and
 sees it write, and with a held one and sees it refuse.
 
-`_dream_step_kb_pull`, `kb_git_push_once`, `cmd_bench_swe`, `cmd_bench_redact` and
-`write_scorecard` changed for the same reason and keep their rows where their earlier
+`cmd_bench_swe`, `cmd_bench_redact` and `write_scorecard` changed for the same reason and keep their rows where their earlier
 split is told. The mechanics live in `_body_differ`, the roster in
 `_body_adjudication_siblings`.
 """

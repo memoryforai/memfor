@@ -39,6 +39,7 @@ NO_PLACE = {
     "index add": "--created --last-verified",
     "ingest": "--only",
     "kb-git aside": "--done",
+    "kb-git branch": "<name>",
     "kb-git commit": "--message --tag",
     "kb-git push": "--max-retries",
     "learn": "--content --source",

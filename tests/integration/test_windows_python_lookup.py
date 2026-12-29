@@ -137,6 +137,16 @@ class TestCallers(_Case):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertEqual(os.path.basename(proc.stdout.strip()), "kb")
 
+    def test_the_cli_starts_by_the_name_that_windows_gives_it(self):
+        """The lines that memfor prints name the program with backslashes."""
+        with open(CLI, encoding="utf-8") as fh:
+            text = fh.read()
+        path = [self.stubs(python='#!/bin/sh\nprintf "ran %s" "$*"\n')]
+        for name in (CLI, CLI.replace("/agentware", "\\agentware")):
+            with self.subTest(name=name):
+                proc = self.run_bash(["-c", text, name, "a b"], path)
+                self.assertEqual(proc.stdout.strip(), "ran %s a b" % name, proc.stderr)
+
     def test_the_documented_shortcuts_name_the_project(self):
         """The PLAN_AW / WORK_AW lines onboarding writes, run as a user would."""
         with open(REPO_ROOT + "/.claude/skills/onboarding/SKILL.md",

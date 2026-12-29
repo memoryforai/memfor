@@ -7,7 +7,7 @@ person had stays as it is, byte for byte, and the way back leads to where they w
 
 from tests.integration.test_setup import NAME, TypedCase
 from tests.unit.features._setup_support import SetupTestCase, gitenv
-from tests.unit.ops._cut_support import cuts
+from tests.unit.ops._cut_support import put, stands
 
 import json
 import os
@@ -285,18 +285,15 @@ class KilledTest(Shapes, SetupTestCase):
         self.plain(AGENTWARE_KNOWLEDGE_DIR=self.old_notes())
         stand = os.path.join(self.tmp, "stand")
         hub = os.path.join(self.tmp, "hub-stand")
-        shutil.copytree(self.home, stand, symlinks=True)
-        shutil.copytree(self.hub, hub)
-
-        def anew():
-            for place, copy in ((self.home, stand), (self.hub, hub)):
-                shutil.rmtree(place)
-                shutil.copytree(copy, place, symlinks=True)
-
+        put(self.home, stand)
+        put(self.hub, hub)
         before = self.everything()
         self.done("--yes")
         whole = self.data()
-        for step in cuts(lambda: self.setup("--yes"), anew):
+        put(stand, self.home)
+        put(hub, self.hub)
+        seen = 0
+        for step in stands(lambda: self.setup("--yes"), self.home, self.hub):
             with self.subTest(step=step):
                 self.killed()
                 self.assertEqual(whichteam.decide(whichteam.READ).memory, self.notes)
@@ -307,6 +304,8 @@ class KilledTest(Shapes, SetupTestCase):
                 self.assertEqual([p for p in self.not_ours(before) if ".tmp-" not in p], [])
                 self.assertIn("teams/ops/.team-id", self.git(
                     self.tmp, "--git-dir", self.hub, "ls-tree", "-r", "--name-only", "main"))
+                seen += 1
+        self.assertGreater(seen, 40)
 
 
 if __name__ == "__main__":

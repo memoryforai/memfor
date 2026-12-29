@@ -1,12 +1,15 @@
-"""agentware_lib.ops.saverundo — what stands in the way of a save in git's own folder (layer: ops).
+"""agentware_lib.ops.saverundo — what a killed git or a killed save leaves behind (layer: ops).
 
 Owns: living(), whether a git runs in this clone; run(), a git call that gets past
 the lock file of a dead git; opened(), stop() and stopped(), what a person has open
-in git here and why nobody may commit now.
+in git here and why nobody may commit now; cut(), the move of the folder that a kill
+has cut, and put_back(), which gives its files the text of the branch again.
 Does NOT own: the person's open work itself, which nothing here ends or changes;
-the copy of what is written meanwhile (agentware_lib.ops.saver); how git is called
+the copy of what is written meanwhile (agentware_lib.ops.saver); the move and when a
+cut one is put right (agentware_lib.ops.savemove); how git is called
 (agentware_lib.ops.gitenv).
-Layer deps: ops -> ops.gitenv only.
+Layer deps: ops -> core (filelock, wholefile) and ops (gitenv, gitobjects, savelist,
+savemerge).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 memfor leaves no open merge behind. So whatever is open here belongs to the person
@@ -14,13 +17,21 @@ and is never touched, whatever its message says.
 """
 
 import collections
+import contextlib
+import json
 import os
 import re
 import subprocess
 import sys
 import time
 
+import agentware_lib.core.filelock as filelock
+import agentware_lib.core.wholefile as wholefile
 import agentware_lib.ops.gitenv as gitenv
+import agentware_lib.ops.gitobjects as gitobjects
+import agentware_lib.ops.savelist as savelist
+import agentware_lib.ops.savemerge as savemerge
+from agentware_lib.ops.savelist import LITERAL
 
 #: The signs that git leaves in its folder, the more exact ones first.
 OPEN = (("rebase-merge", "rebase"), ("rebase-apply/applying", "am"),
@@ -35,6 +46,12 @@ LEFT_OVER = 1.5  # so long a lock file must stay the same before it counts as on
 #: refusal: why nobody may commit now (gitenv.NotYet). work: its name, None for a
 #: clash. sign: tells this open work from the next one.
 Opened = collections.namedtuple("Opened", "refusal work sign")
+
+#: A move of the folder from commit `before` (None: there was none) to `to`; `here`:
+#: the files that lay in its way, which git did not touch.
+Cut = collections.namedtuple("Cut", "before to here")
+_COMMIT = re.compile(r"[0-9a-f]{40,64}")
+_CUT = "a move of this folder was cut, and "
 
 
 # --- the lock file of a dead git ---------------------------------------------
@@ -174,8 +191,8 @@ def opened(clone):
             commit = gitenv.asked(clone.top, "rev-parse", "-q", "--verify", name)
             if commit:
                 return _open_work(work, commit)
-    # `stash pop`, `pull --autostash` and `merge --squash` leave both texts in a
-    # file and none of the signs above.
+    # `stash pop`, a pull that stashes by itself and `merge --squash` leave both
+    # texts in a file and none of the signs above.
     clash = gitenv.names(clone.top, "ls-files", "-u", "-z")
     if clash:
         return Opened(gitenv.NotYet("a clash", clash=clash[0].split("\t", 1)[1]),
@@ -196,14 +213,148 @@ def stop(clone):
     return " ".join(at)
 
 
-def stopped(clone):
-    """Why nobody may commit here now (a NotYet), or None. It only looks."""
+def stopped(clone, branch=False):
+    """Why nobody may commit here now (a NotYet), or None. It only looks.
+    `branch`: the open one, if somebody has just asked for it.
+    """
     work = opened(clone)
     if work:
         return work.refusal
-    if clone.branch() is None:
+    if (clone.branch() if branch is False else branch) is None:
         return gitenv.NotYet("not in git", reason="no branch is open in this folder")
     return None
+
+
+# --- a move that was cut ------------------------------------------------------
+def cut(clone):
+    """The move that was written down and never crossed out (a Cut), or None.
+
+    NotYet if the note of it says nothing: then nobody knows which files are missing
+    only because of the kill, and a save would take them for deleted.
+    """
+    try:
+        with filelock.retry_busy(open, clone.moving, "rb") as f:
+            said = json.loads(f.read())
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError):
+        said = None
+    try:
+        found = Cut(said["from"], said["to"], said["here"])
+        whole = (all(_COMMIT.fullmatch(at) for at in found[:2] if at is not None)
+                 and all(isinstance(path, str) for path in found.here)
+                 and gitobjects.contains(clone.top, found.to, found.before or found.to))
+    except (KeyError, TypeError):
+        whole = False
+    if not whole:
+        raise gitenv.NotYet("a cut move", path=clone.moving, reason=_CUT
+                            + "memfor's note of it cannot be read: " + clone.moving)
+    return found
+
+
+def wait_for_git(clone):
+    """A git that has outlived its save still writes: wait for it, else NotYet."""
+    end = time.monotonic() + WAIT
+    while living(clone):
+        if time.monotonic() > end:
+            raise gitenv.NotYet("not in git", reason=BUSY)
+        time.sleep(0.1)
+
+
+def _stuck(path):
+    return gitenv.NotYet("a cut move, one file", path=path,
+                         reason=_CUT + "%s cannot be written back" % path)
+
+
+def _of_the_move(text, new):
+    """Has git written this: the new text, or only its beginning?
+
+    On Windows a line end is two signs, and the kill can come between them.
+    """
+    if text is None or new is None:
+        return False
+    text, new = gitobjects.same(text), gitobjects.same(new)
+    return new.startswith(text) or text[-1:] == b"\r" and new.startswith(text[:-1])
+
+
+def put_back(clone, found, came, head):
+    """git was stopped while it moved the folder: a file of the move that is missing,
+    or holds the new text or its beginning, gets the text of the branch again.
+
+    `came`: the files that differ between the two commits. `head`: the last commit
+    here, which need not be `found.before`: the person may have committed something
+    else meanwhile. None of the files was open before. What somebody has written since
+    is joined, or stays as it is. NotYet if a file cannot be written back whole: the
+    next save would take a missing one for deleted, and send half a text to everybody.
+    """
+    files = [path for path in came if path not in set(found.here)]
+    if not files:
+        return
+    old = gitobjects.texts(clone.top, head, files)
+    new = gitobjects.texts(clone.top, found.to, files)
+    done = run(clone, LITERAL, "reset", "-q", *gitenv.FED, inp=gitenv.feed(files))
+    if done.returncode:
+        raise gitenv.NotYet("not in git", reason=gitenv.why(done))
+    # New names first: one of them may lie where a folder was, or be the same file
+    # as an old one that differs only in case.
+    for path in [path for path in files if old[path] is None]:
+        if _of_the_move(_text(clone, path), new[path]):
+            _take_away(clone, path)
+    again = [path for path in files if old[path] is not None
+             and _needs_git(clone, path, old[path], new[path])]
+    if again:
+        run(clone, "checkout-index", "-q", "-f", "-u", "-z", "--stdin",
+            inp=gitenv.feed(again))
+        # git compares: so line ends and filters count as they should.
+        differ = set(gitenv.names(clone.top, "diff", "-z", "--name-only",
+                                  "--no-renames", "HEAD")).intersection(again)
+        if differ:
+            raise _stuck(min(differ))
+
+
+def _text(clone, path):
+    try:
+        return savelist.read(clone.on_disk(path))
+    except OSError:
+        raise _stuck(path) from None
+
+
+def _take_away(clone, path):
+    """The file goes, and each folder that is empty then."""
+    try:
+        filelock.retry_busy(os.unlink, clone.on_disk(path))
+    except OSError:
+        raise _stuck(path) from None
+    prune(os.path.dirname(clone.on_disk(path)), clone.top)
+
+
+def prune(folder, end):
+    """`folder` goes if it is empty, and each one above it, up to and with `end`."""
+    with contextlib.suppress(OSError):  # something still lies there
+        while len(folder) >= len(end):
+            os.rmdir(folder)
+            folder = os.path.dirname(folder)
+
+
+def _needs_git(clone, path, old, new):
+    """True if git has to write the file `path` again; what somebody has written into
+    it since is joined with the text of the branch.
+    """
+    now = _text(clone, path)
+    if now is None:
+        return not os.path.lexists(clone.on_disk(path))  # else a folder lies there
+    if gitobjects.same(now) == gitobjects.same(old):
+        return False
+    if _of_the_move(now, new):
+        return True
+    if new is not None:
+        both, clean = savemerge.join(clone, *map(gitobjects.same, (now, new, old)))
+        if clean:
+            try:
+                wholefile.write_whole(clone.on_disk(path), both)
+            except OSError:
+                raise _stuck(path) from None
+    return False
 
 
 _EXPORTS = [
@@ -215,6 +366,11 @@ _EXPORTS = [
     "opened",
     "stop",
     "stopped",
+    "Cut",
+    "cut",
+    "wait_for_git",
+    "put_back",
+    "prune",
 ]
 
 __all__ = list(_EXPORTS)

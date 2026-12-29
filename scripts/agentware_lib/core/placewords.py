@@ -72,7 +72,7 @@ PLACES = {
     "config --repo": GIT,
 }
 PLACES.update({"kb-git %s --path" % word: GIT for word in (
-    "status", "commit", "aside", "pull", "push", "merge-continue")})
+    "status", "commit", "aside", "branch", "pull", "push", "merge-continue")})
 PLACES.update({"%s %s" % (word, option): GIT for option in ("--repo", "--kb-repo") for word in (
     "fanout spin-up", "fanout merge-queue", "fanout teardown", "graph teardown")})
 PLACES.update({"plan %s <feature>" % word: WORK for word in (

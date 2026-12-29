@@ -1,0 +1,314 @@
+"""Owning unit file for `agentware_lib.ops.savelook` (R-MOD-06).
+
+A colleague takes something back, makes the memory anew or gives its branch another
+name. Nothing that he has taken out may ever come back from this clone, and no line
+that is printed may do it either.
+"""
+
+import os
+import re
+import unittest
+from unittest import mock
+
+from tests.unit.ops._gitenv_support import gitenv
+from tests.unit.ops._send_support import OPS_LIST, SendTestCase, lines
+
+import agentware_lib.core.config as config  # noqa: E402
+import agentware_lib.ops.savebranch as savebranch  # noqa: E402
+import agentware_lib.ops.savelook as savelook  # noqa: E402
+
+SECRET = "teams/ops/login.md"
+
+
+class LookTestCase(SendTestCase):
+
+    def clean_the_logs(self):
+        self.git("reflog", "expire", "--expire=now", "--all")
+
+    def rename(self, name, old="main"):
+        self.server("branch", "-m", old, name)
+
+    def waits(self, situation, *words):
+        """The next save is not sent, for this reason, and its note is not lost."""
+        sent = self.saves("ops", self.note("ops", "later.md"))
+        self.assertWaits(sent, situation, *words)
+        self.assertTrue(self.text("teams/ops/later.md"))
+        return self.words(sent)
+
+
+class SeenTest(LookTestCase):
+
+    def test_every_state_that_this_clone_has_had(self):
+        first = self.git("rev-parse", "HEAD")
+        self.first_save()
+        second = self.server("rev-parse", "main")
+        third = self.he({OPS_LIST: lines("his")})
+        self.assertSent(self.saves("ops"))
+        seen = savelook.seen(self.clone, self.noted(), self.git("rev-parse", "HEAD"))
+        self.assertEqual(seen, {first, second, third})
+
+    def test_with_cleaned_logs_the_note_still_knows_the_last_one(self):
+        self.first_save()
+        self.clean_the_logs()
+        self.git("update-ref", "-d", savebranch.SERVER)
+        self.git("update-ref", "-d", "refs/remotes/origin/main")
+        now = self.git("rev-parse", "HEAD")
+        self.assertEqual(savelook.seen(self.clone, self.noted(), now), {now})
+
+    def test_each_look_notes_what_both_have(self):
+        self.save("ops")
+        note = {k: v for k, v in self.noted().items() if k != "state"}
+        savebranch.keep(self.clone, note)
+        now = self.git("rev-parse", "HEAD")
+        self.assertEqual(savelook.look(self.clone, note, now, now), now)
+        self.assertEqual(self.noted()["state"], now)
+
+    def test_what_went_to_another_place_was_never_there(self):
+        self.first_save()
+        now = self.git("rev-parse", "HEAD")
+        note = dict(self.noted(), elsewhere=["the setting", now])
+        self.assertNotIn(now, savelook.seen(self.clone, note, now))
+
+
+class TakenBackTest(LookTestCase):
+
+    def test_a_state_that_the_server_no_longer_has(self):
+        for clean in (False, True):
+            with self.subTest(clean=clean):
+                self.he({SECRET: "geheim %s\n" % clean})
+                self.assertSent(self.saves("ops"))
+                if clean:
+                    self.clean_the_logs()
+                gitenv.git(self.his, "reset", "-q", "--hard", "HEAD~1")
+                gitenv.git(self.his, "push", "-q", "-f")
+                said = self.waits("taken back", "somebody has taken back what", "his",
+                                  "To bring them back, type,")
+                self.assertIn("git pull --no-rebase --ff --no-edit origin main", said)
+                self.assertNotIn(str(clean).encode(), self.there(SECRET) or b"")
+                self.git("push", "-q", "origin", "main")  # it was a mistake
+
+    def test_my_own_unsent_commit_may_be_taken_back(self):
+        self.first_save()
+        self.save("ops", self.note("ops", "mine.md"))
+        self.git("reset", "-q", "--soft", "origin/main")
+        self.assertSent(self.saves("ops", self.note("ops", "n.md")), "teams/ops/mine.md")
+
+    def test_made_anew(self):
+        self.he({SECRET: "geheim\n"})
+        self.assertSent(self.saves("ops"))
+        new = self.anew(SECRET)
+        said = self.waits("taken back, made anew", "This clone and branch main on the "
+                          "server have no common beginning", "do not mix the two")
+        self.assertNotRegex(said, r"git (pull|push|merge)")
+        self.assertIn("-new\n", said)
+        self.assertEqual(self.server("rev-parse", "main"), new)
+
+    def test_made_anew_and_nothing_here_knows_of_a_server(self):
+        self.anew("teams/ui/list.md")
+        self.clean_the_logs()
+        self.git("update-ref", "-d", "refs/remotes/origin/main")
+        self.waits("made anew", "not sent: this clone and branch main")
+
+
+class BranchGoneTest(LookTestCase):
+
+    def test_it_has_a_new_name_and_nothing_was_taken_out(self):
+        self.first_save()
+        self.rename("trunk")
+        said = self.waits("branch gone", "is no longer on the server. Its main branch is "
+                          "trunk now. If this memory goes on there")
+        self.assertIn("git config branch.main.merge refs/heads/trunk", said)
+        self.assertEqual(self.server("branch", "--format=%(refname:short)"), "trunk")
+
+    def test_the_server_names_no_main_one(self):
+        self.first_save()
+        self.rename("trunk")
+        self.server("symbolic-ref", "HEAD", "refs/heads/nowhere")
+        self.waits("branch gone, no main one", "Ask who knows why. It has: trunk. If",
+                   "refs/heads/NAME")
+
+    def test_the_new_one_lacks_something(self):
+        """Nobody can know why, so no line is printed that would bring it back."""
+        self.he({SECRET: "geheim\n"})
+        self.assertSent(self.saves("ops"))
+        self.server("update-ref", "refs/heads/main", "main~1")
+        self.rename("trunk")
+        said = self.waits("branch gone, clone anew", "Its main branch is trunk now. Clone "
+                          "anew", "git clone -b trunk ")
+        self.assertNotIn("git config", said)
+        self.assertNotIn("no common beginning", said)
+
+    def test_git_here_has_forgotten_the_old_one(self):
+        """`git fetch -p`: then nothing shows that nothing was taken out."""
+        self.first_save()
+        self.rename("trunk")
+        self.git("fetch", "-q", "-p")
+        self.waits("branch gone, clone anew", "Its main branch is trunk now. Clone anew")
+
+    def test_something_was_taken_back_and_fetched_before_the_new_name(self):
+        self.he({SECRET: "geheim\n"})
+        self.assertSent(self.saves("ops"))
+        self.server("update-ref", "refs/heads/main", "main~1")
+        self.git("fetch", "-q")
+        self.rename("trunk")
+        self.waits("branch gone, clone anew", "Its main branch is trunk now. Clone anew")
+
+    def test_the_new_one_was_made_anew(self):
+        self.first_save()
+        self.anew("teams/ui/list.md", branch="trunk")
+        self.server("symbolic-ref", "HEAD", "refs/heads/trunk")
+        self.server("update-ref", "-d", "refs/heads/main")
+        self.waits("branch gone, clone anew", "This clone and trunk there have no common "
+                   "beginning: somebody has made this memory anew", "git clone -b trunk ")
+
+    def test_several_that_hold_a_memory(self):
+        self.he({SECRET: "geheim\n"})
+        self.assertSent(self.saves("ops"))
+        gitenv.git(self.his, "push", "-q", "origin", "main~1:refs/heads/mem",
+                   "main~1:refs/heads/pr")
+        self.he({"src/main.c": "int main;\n"}, push=("-q", "origin", "main:code"))
+        gitenv.git(self.his, "switch", "-q", "--orphan", "site")
+        self.he_page()
+        self.server("symbolic-ref", "HEAD", "refs/heads/site")
+        self.server("update-ref", "-d", "refs/heads/main")
+        self.waits("branch gone, clone anew", "Its main branch is site now. Clone anew",
+                   "These branches there hold a memory: mem, pr. To clone",
+                   "git clone -b NAME ")
+
+    def he_page(self):
+        with open(os.path.join(self.his, "index.html"), "w") as f:
+            f.write("a page\n")
+        gitenv.git(self.his, "add", "-A")
+        gitenv.git(self.his, "commit", "-q", "-m", "page")
+        gitenv.git(self.his, "push", "-q", "origin", "site")
+
+    def test_no_branch_there_holds_a_memory(self):
+        self.first_save()
+        gitenv.git(self.his, "switch", "-q", "--orphan", "site")
+        self.he_page()
+        self.server("symbolic-ref", "HEAD", "refs/heads/site")
+        self.server("update-ref", "-d", "refs/heads/main")
+        said = self.waits("branch gone, no memory there", "No branch there holds a memory.")
+        self.assertNotIn("git clone", said)
+
+    def test_an_emptied_server_is_not_filled(self):
+        self.first_save()
+        self.server("update-ref", "-d", "refs/heads/main")
+        self.waits("empty server", "it has no branch at all", "git push origin main")
+        self.assertEqual(self.server("for-each-ref"), "")
+
+    def test_a_new_server_that_never_had_a_branch(self):
+        hub = os.path.join(self.tmp, "new.git")
+        gitenv.git(self.tmp, "init", "-q", "--bare", "-b", "main", hub)
+        self.git("remote", "remove", "origin")
+        self.git("remote", "add", "origin", self.slashes(hub))
+        self.git("config", "branch.main.remote", "origin")
+        self.git("config", "branch.main.merge", "refs/heads/main")
+        self.hub = hub
+        self.assertSent(self.saves("ops", self.note("ops", "n.md")), "teams/ops/n.md")
+
+
+class OtherPlaceTest(LookTestCase):
+
+    def go_to(self, goal):
+        note = dict(self.noted(), goal="refs/heads/" + goal, look="refs/remotes/origin/main")
+        return savelook.look(self.clone, note, self.git("rev-parse", "HEAD"),
+                             self.server("rev-parse", goal)), note
+
+    def test_it_holds_all_that_this_clone_has_had(self):
+        self.first_save()
+        self.server("branch", "trunk", "main")
+        base, note = self.go_to("trunk")
+        self.assertEqual(base, self.server("rev-parse", "trunk"))
+        self.assertNotIn("look", note)
+
+    def test_it_does_not(self):
+        self.first_save()
+        self.server("branch", "trunk", "main~1")
+        with self.assertRaises(gitenv.NotYet) as caught:
+            self.go_to("trunk")
+        self.assertEqual(caught.exception.situation, "other name")
+
+    def test_other_work_there(self):
+        self.first_save()
+        self.he({"src/main.c": "int main;\n"})
+        self.waits("other work there", "src")
+        self.assertFalse(os.path.exists(self.path("src")))
+
+
+class BeginningsTest(LookTestCase):
+
+    def test_only_who_began_empty_may_meet(self):
+        other = self.anew("teams/ui/list.md", branch="other")
+        gitenv.git(self.repo, "fetch", "-q", "origin")
+        self.save("ops")
+        ours = self.git("rev-parse", "HEAD")
+        note = self.noted()
+        self.assertFalse(savelook.apart(self.clone, note, ours, None))
+        self.assertFalse(savelook.apart(self.clone, note, ours, ours))
+        self.assertTrue(savelook.apart(self.clone, note, ours, other))
+        note["empty"] = True  # all here has to be memfor's own: it is not
+        self.assertTrue(savelook.apart(self.clone, note, ours, other))
+        with mock.patch.object(savelook, "foreign", return_value=None):
+            self.assertFalse(savelook.apart(self.clone, note, ours, other))
+
+    def test_the_commit_of_a_person_is_named(self):
+        self.first_save()
+        up = self.git("rev-parse", "HEAD")
+        self.save("ops", self.note("ops", "n.md"))
+        self.assertIsNone(savelook.foreign(self.clone, "HEAD", up))
+        self.note("ops", "mine.md")
+        self.by_hand("my own")
+        self.save("ops", self.note("ops", "o.md"))
+        self.assertRegex(savelook.foreign(self.clone, "HEAD", up),
+                         r"^[0-9a-f]{7,} \(my own\)$")
+
+
+class NewCloneTest(LookTestCase):
+
+    def parts(self, **setting):
+        self.save("ops")
+        with mock.patch.dict(os.environ, setting):
+            return savelook.new_clone(self.clone, self.noted())
+
+    def test_a_free_name_and_the_whole_address(self):
+        os.mkdir(self.repo + "-new")
+        self.git("remote", "set-url", "origin", "../hub.git")
+        parts = self.parts()
+        self.assertEqual(parts["fresh"], self.clone.top + "-new2")
+        self.assertEqual(parts["address"], self.slashes(self.hub))
+        self.assertEqual((parts["take"], parts["pointer"], parts["memory"]),
+                         ("main", "--set-org-root", self.clone.top + "-new2"))
+
+    def test_a_direct_pointer_to_a_team(self):
+        parts = self.parts(**{config.CONFIG_KEY: self.path("teams/ops")})
+        self.assertEqual((parts["pointer"], parts["memory"]),
+                         ("--set-knowledge-dir", self.clone.top + "-new/teams/ops"))
+
+    def test_a_pointer_to_another_memory(self):
+        parts = self.parts(**{config.CONFIG_KEY: self.home})
+        self.assertEqual(parts["pointer"], "--set-org-root")
+
+    def test_a_flat_memory(self):
+        flat = self.folder("flat")
+        gitenv.git(flat, "init", "-q", "-b", "main")
+        os.mkdir(os.path.join(flat, "learnings"))
+        self.write(os.path.join(flat, "learnings", "a.md"), "a\n")
+        gitenv.git(flat, "add", "-A")
+        gitenv.git(flat, "commit", "-q", "-m", "x")
+        clone = gitenv.Clone(flat)
+        self.assertTrue(clone.flat)
+        self.assertEqual(savelook._setting(clone, clone.top + "-new"),
+                         ("--set-knowledge-dir", clone.top + "-new"))
+
+    def test_the_address_shows_no_password(self):
+        self.save("ops")
+        self.git("remote", "set-url", "origin", "https://ana:geheim@example.invalid/n.git")
+        said = self.words(mock.Mock(notes=[], news=None, why=(
+            "made anew", savelook.new_clone(self.clone, self.noted()))))
+        self.assertTrue(re.search(r"git clone -b main https://example.invalid/n.git ", said))
+        self.assertNotIn("geheim", said)
+
+
+if __name__ == "__main__":
+    unittest.main()

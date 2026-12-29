@@ -6,6 +6,8 @@ missing here fails there, so a new one cannot write past the lock unseen.
 GIT      changes a file that git keeps: refused, and nothing changed. The same line
          with a free lock changes one, or the row proves nothing.
 LOCAL    changes a file that only this computer has: refused all the same.
+WAITS    changes files that git keeps, and is no error if it cannot now: nothing
+         changed, it says what waits and why, and ends with 0. With a free lock it does.
 STARTS   starts agents: refused before the first. Never run with a free lock here.
 FREE     takes no lock, with the reason. Nothing that git keeps may change.
 NOT_RUN  is not run here at all, with the reason.
@@ -21,7 +23,7 @@ from tests._org_writer_rows import (
 import collections
 import os
 
-GIT, LOCAL, STARTS, FREE = "git", "local", "starts", "free"
+GIT, LOCAL, WAITS, STARTS, FREE = "git", "local", "waits", "starts", "free"
 
 Row = collections.namedtuple("Row", "command argv kind setup why")
 
@@ -149,18 +151,6 @@ def _news_both_ways(memory):
     memory.git("commit", "-q", "-m", "here")
 
 
-def _merge_stands_open(memory):
-    """A pull that stopped in the middle, its conflict solved."""
-    _news_both_ways(memory)
-    _text(memory, "from-there", "other text")
-    memory.git("add", "-A")
-    memory.git("commit", "-q", "-m", "here too")
-    memory.git("fetch", "-q")
-    memory.git("rebase", "@{upstream}", ok=False)
-    _text(memory, "from-there", "both texts")
-    memory.git("add", "-A")
-
-
 def _approved_then_changed(memory):
     """Resume says so in the graph's log, and starts nothing."""
     memory.write("work/graphs/%s/graph-run.jsonl" % GRAPH,
@@ -244,9 +234,8 @@ ROWS = (
     _row("team register", GIT, ["--name", "ops", "--handle", "ana"], _team_of_another),
     _row("fanout merge-policy", GIT),
     _row("kb-git commit", GIT, (), _one_new_text),
-    _row("kb-git pull", GIT, (), _server),
+    _row("kb-git pull", WAITS, (), _server),
     _row("kb-git push", GIT, (), _news_both_ways),
-    _row("kb-git merge-continue", GIT, (), _merge_stands_open),
     # --- the rest ---
     _row("migrate", FREE, ["--list"], None, _READS),
     _row("config", FREE, (), None, "settings of this computer, outside the memory"),
@@ -270,8 +259,10 @@ ROWS = (
     _row("fleet issues", FREE, (), None, _READS),
     _row("fleet impact", FREE, (), None, _READS),
     _row("team list", FREE, (), None, _READS),
+    _row("kb-git merge-continue", FREE, (), None, "no merge stops half-way any more"),
     _row("kb-git status", FREE, (), None, _READS),
     _row("kb-git aside", FREE, (), None, "the shelf lies outside of git"),
+    _row("kb-git branch", FREE, (), None, "memfor's own note beside git, never in it"),
     _row("steering lint", FREE, (), None, _READS),
     _row("org lint", FREE, (), None, _READS),
     _row("templates lint", FREE, (), None, _READS),

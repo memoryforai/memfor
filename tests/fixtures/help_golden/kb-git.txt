@@ -8,13 +8,14 @@ positional arguments:
                     commit
     aside           list the texts of this team that git does not have, or
                     clear them
-    pull            fast-forward the KB repo from upstream at a safe point
-                    (no-op when dirty / offline / no upstream)
-    push            push KB commits to upstream, auto-resolving derived-file
-                    conflicts via index rebuild (no-op when offline / no
-                    upstream)
-    merge-continue  continue a paused prose-merge rebase after the entry files
-                    were reconciled, rebuild derived files, then push
+    pull            bring the news of the others into this folder; nothing is
+                    sent, and no unsaved text is written over
+    push            send all that is in git here and bring the news of the
+                    others (offline or no server: said, never an error)
+    merge-continue  nothing is ever left to continue; it still answers for
+                    older scripts
+    branch          say on which branch the memory is kept and where it goes,
+                    or set it
 
 options:
   -h, --help        show this help message and exit

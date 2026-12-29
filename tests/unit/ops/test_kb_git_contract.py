@@ -12,7 +12,7 @@ from tests.unit.ops._kb_git_support import (  # noqa: F401
 
 @unittest.skipUnless(HAVE_GIT, "git not available")
 class KbNothingLostGateTest(unittest.TestCase):
-    """Task 6.1 — mechanical nothing-lost ID-superset gate (C-2) + bounded retry."""
+    """Task 6.1 — mechanical nothing-lost ID-superset gate (C-2)."""
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="agentware-test-kbgate-")
@@ -79,6 +79,30 @@ class KbNothingLostGateTest(unittest.TestCase):
             repo, ["HEAD", "refs/does/not/exist"])
         self.assertTrue(ok, note)
 
+    def test_gate_sees_the_entries_of_a_team(self):
+        """A team is a folder of the repository: its entries were not seen there."""
+        repo = _init_repo(self._mk("team"), with_commit=False)
+        team = os.path.join(repo, "teams", "ops")
+        self._build_frontmatter_kb(team, "alpha")
+        self._add_learning_and_commit(team, "beta")
+        self.assertEqual(self.cli.git_entry_ids_at_ref(team, "HEAD"),
+                         {"learn-alpha", "learn-beta"})
+        os.remove(os.path.join(team, "learnings", "beta.md"))
+        ok, note = self.cli.kb_nothing_lost_gate(team, ["HEAD"])
+        self.assertFalse(ok)
+        self.assertIn("learn-beta", note)
+
+    def test_gate_lets_a_deletion_of_one_side_through(self):
+        repo = _init_repo(self._mk("gone"), with_commit=False)
+        self._build_frontmatter_kb(repo, "alpha")
+        self._add_learning_and_commit(repo, "beta")
+        base = self._rev(repo)
+        os.remove(os.path.join(repo, "learnings", "beta.md"))
+        _run(repo, "add", "-A")
+        _run(repo, "commit", "-q", "-m", "beta is not true any more")
+        ok, note = self.cli.kb_nothing_lost_gate(repo, [base, "HEAD"], base=base)
+        self.assertTrue(ok, note)
+
     def test_entry_ids_at_ref(self):
         """git_entry_ids_at_ref reads entry ids from a ref tree (no checkout)."""
         repo = _init_repo(self._mk("ids"), with_commit=False)
@@ -89,65 +113,6 @@ class KbNothingLostGateTest(unittest.TestCase):
         self.assertIsNone(
             self.cli.git_entry_ids_at_ref(repo, "refs/nope"))
 
-    # --- bounded retry -----------------------------------------------------
-
-    def test_bounded_retry_fails_loud_after_cap(self):
-        """A persistent re-push race retries exactly max_retries times, then rc 1."""
-        calls = {"n": 0}
-
-        def fake_push_once(target, on_prose_conflict="abort"):
-            calls["n"] += 1
-            return self.cli.RC_REPUSH_RACE, "race"
-
-        saved = self.cli.kb_git_push_once
-        self.cli.kb_git_push_once = fake_push_once
-        try:
-            rc, note = self.cli.kb_git_push_synced(
-                self._mk("unused"), max_retries=3)
-        finally:
-            self.cli.kb_git_push_once = saved
-        self.assertEqual(calls["n"], 3)          # bounded — no unbounded loop
-        self.assertEqual(rc, 1)                  # fail loud (race mapped to 1)
-        self.assertIn("re-push race", note)
-
-    def test_bounded_retry_succeeds_within_cap(self):
-        """A race that clears before the cap returns the eventual success."""
-        seq = [self.cli.RC_REPUSH_RACE, self.cli.RC_REPUSH_RACE, 0]
-        calls = {"n": 0}
-
-        def fake_push_once(target, on_prose_conflict="abort"):
-            rc = seq[calls["n"]]
-            calls["n"] += 1
-            return rc, ("pushed" if rc == 0 else "race")
-
-        saved = self.cli.kb_git_push_once
-        self.cli.kb_git_push_once = fake_push_once
-        try:
-            rc, note = self.cli.kb_git_push_synced(
-                self._mk("unused"), max_retries=3)
-        finally:
-            self.cli.kb_git_push_once = saved
-        self.assertEqual(calls["n"], 3)
-        self.assertEqual(rc, 0)
-        self.assertIn("pushed", note)
-
-    def test_non_race_failure_returns_immediately(self):
-        """A fail-loud rc 1 (not a race) is returned without retrying."""
-        calls = {"n": 0}
-
-        def fake_push_once(target, on_prose_conflict="abort"):
-            calls["n"] += 1
-            return 1, "non-derived conflict"
-
-        saved = self.cli.kb_git_push_once
-        self.cli.kb_git_push_once = fake_push_once
-        try:
-            rc, note = self.cli.kb_git_push_synced(
-                self._mk("unused"), max_retries=3)
-        finally:
-            self.cli.kb_git_push_once = saved
-        self.assertEqual(calls["n"], 1)          # no retry on a non-race failure
-        self.assertEqual(rc, 1)
 
 @unittest.skipUnless(HAVE_GIT, "git not available")
 class KbCommitSubjectContractTest(unittest.TestCase):

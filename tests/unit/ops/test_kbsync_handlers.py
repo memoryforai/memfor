@@ -1,17 +1,19 @@
-"""`test_kbsync` part 2 — the two CLI HANDLERS (task 99 wave 8).
+"""`test_kbsync` part 2 — the CLI HANDLERS (task 99 wave 8).
 
-Split from the owning unit file at the module's own seam when it outgrew the
-600-line corpus cap. `tests/unit/ops/test_kbsync.py` remains the R-MOD-06
-owning path and holds the push pipeline; the shared header is
-`_kbsync_support`. This part holds what the two `cmd_*` entry points own: the
-precondition chain they share (`_resolve_sync_target`), the prose-merge
-continuation (`kb_git_merge_continue`), and the stdout/stderr split that IS the
-contract for a refusal.
+Split from the owning unit file at the module's own seam.
+`tests/unit/ops/test_kbsync.py` remains the R-MOD-06 owning path and holds the
+nothing-lost gate; the shared header is
+`_kbsync_support`. This part holds what the `cmd_*` entry points own: the
+precondition chain two of them share (`_resolve_sync_target`), the options that
+still answer without effect, and who may name another branch.
 """
 
+from unittest import mock
+
 from tests.unit.ops._kbsync_support import (  # noqa: F401
-    SeamRestoringTest, _Args, _CP, _capture, _raiser, index, kbgit, kbsync,
-    os, staging, unittest)
+    SeamRestoringTest, _Args, _capture, _raiser, kbgit, kbsync, os, typedword,
+    unittest)
+from tests.unit.ops._send_support import SendTestCase
 
 #: Absolute on every platform: on Windows `/kb` has no drive.
 KB = os.path.abspath("/kb")
@@ -25,7 +27,7 @@ class ResolveSyncTargetTest(SeamRestoringTest):
         SeamRestoringTest.setUp(self)
         kbgit.git_is_work_tree = lambda t: True
         kbgit.git_toplevel = lambda t: "/somewhere/%s" % os.path.basename(t)
-        kbgit.git_has_upstream = lambda t: True
+        kbgit.git_has_server = lambda t: True
 
     def test_an_explicit_path_is_absolutized_and_expanded(self):
         target, rc = kbsync._resolve_sync_target(_Args(path="~/kb"), "v", "s")
@@ -86,7 +88,7 @@ class ResolveSyncTargetTest(SeamRestoringTest):
         upstream must REFUSE (rc 1), not skip (rc 0). A transposition turns a
         loud refusal into a quiet no-op on the operator's own checkout."""
         kbgit.git_toplevel = lambda t: "/pkg/top"
-        kbgit.git_has_upstream = lambda t: False
+        kbgit.git_has_server = lambda t: False
         (target, rc), _out, err = _capture(
             kbsync._resolve_sync_target, _Args(path=KB), "kb-git push",
             "skipping push", require_upstream=True)
@@ -114,14 +116,13 @@ class ResolveSyncTargetTest(SeamRestoringTest):
         self.assertEqual((target, rc), (KB, 0))
 
     def test_the_upstream_check_is_skipped_unless_requested(self):
-        """merge-continue does NOT require an upstream: a paused rebase must be
-        finishable on a repo whose remote has since gone away."""
-        kbgit.git_has_upstream = _raiser("upstream probe without require")
+        """merge-continue does NOT require one: it answers anywhere."""
+        kbgit.git_has_server = _raiser("upstream probe without require")
         target, rc = kbsync._resolve_sync_target(_Args(path=KB), "v", "s")
         self.assertEqual((target, rc), (KB, 0))
 
     def test_a_missing_upstream_is_a_graceful_skip_when_requested(self):
-        kbgit.git_has_upstream = lambda t: False
+        kbgit.git_has_server = lambda t: False
         (target, rc), out, _err = _capture(
             kbsync._resolve_sync_target, _Args(path=KB), "kb-git push",
             "skipping push", require_upstream=True)
@@ -138,180 +139,21 @@ class ResolveSyncTargetTest(SeamRestoringTest):
         self.assertEqual(target, "/resolved/kb")
 
 
-class MergeContinueTest(SeamRestoringTest):
-    """`kb_git_merge_continue` — the fail-loud disposition set that finishes a
-    paused prose merge.
-
-    The governing asymmetry: a failure here leaves the rebase IN PLACE. The
-    partial reconciliation is a human's work, and aborting it to tidy up would
-    throw that work away to make the tree look clean.
-    """
-
-    def setUp(self):
-        SeamRestoringTest.setUp(self)
-        self.calls = []
-        kbsync._git = lambda t, *a, **k: (self.calls.append(a)
-                                          or _CP(returncode=0))
-        staging.git_rebase_in_progress = lambda t: True
-        staging.git_unmerged_paths = lambda t: ["learnings/alpha.md"]
-        staging._is_derived_rel = lambda p: False
-        staging.file_has_conflict_markers = lambda p: False
-        staging.kb_git_stage_scoped = lambda t, **k: (0, 1, [])
-        index.rebuild_kb = lambda t: ({}, {}, [])
-        kbsync.kb_nothing_lost_gate = lambda t, refs: (True, "ok")
-        staging.git_push = lambda t: _CP(returncode=0)
-
-    def test_no_rebase_in_progress_is_a_fail_loud_no_op(self):
-        staging.git_rebase_in_progress = lambda t: False
-        staging.git_unmerged_paths = _raiser("unmerged read with no rebase")
-        self.assertEqual(kbsync.kb_git_merge_continue(KB),
-                         (1, "no rebase in progress — nothing to continue"))
-
-    def test_remaining_conflict_markers_refuse_without_aborting(self):
-        """NOT continuing AND not aborting is the point: the partial prose
-        merge is preserved for another reconciliation pass."""
-        staging.file_has_conflict_markers = lambda p: True
-        rc, note = kbsync.kb_git_merge_continue(KB)
-        self.assertEqual(rc, 1)
-        self.assertIn("unresolved conflict markers remain in "
-                      "learnings/alpha.md", note)
-        self.assertIn("rebase left in place", note)
-        self.assertEqual(self.calls, [])
-
-    def test_only_entry_files_are_checked_for_markers(self):
-        """A DERIVED file is regenerated below, so conflict markers in one are
-        about to be overwritten — refusing on them would block a merge that is
-        already resolved."""
-        staging.git_unmerged_paths = lambda t: ["index.json"]
-        staging._is_derived_rel = lambda p: p == "index.json"
-        staging.file_has_conflict_markers = _raiser("marker scan of a derived "
-                                                    "file")
-        self.assertEqual(kbsync.kb_git_merge_continue(KB)[0], 0)
-
-    def test_the_reconciled_entry_files_are_staged_by_name(self):
-        kbsync.kb_git_merge_continue(KB)
-        self.assertEqual(self.calls[0], ("add", "--", "learnings/alpha.md"))
-
-    def test_no_entry_files_unmerged_skips_the_add(self):
-        staging.git_unmerged_paths = lambda t: []
-        kbsync.kb_git_merge_continue(KB)
-        self.assertEqual(self.calls, [("rebase", "--continue")])
-
-    def test_a_failed_add_fails_loud_with_the_stderr(self):
-        def _git(t, *a, **k):
-            self.calls.append(a)
-            if a[:1] == ("add",):
-                return _CP(returncode=1, stderr="fatal: pathspec\n")
-            return _CP(returncode=0)
-        kbsync._git = _git
-        rc, note = kbsync.kb_git_merge_continue(KB)
-        self.assertEqual(rc, 1)
-        self.assertEqual(note, "git add (entry files) failed: fatal: pathspec")
-
-    def test_the_derived_files_are_regenerated_never_hand_merged(self):
-        """C-1: even if the agent touched `index.json`, the rebuild overwrites
-        it with the canonical content derived from the merged entry union."""
-        seen = []
-        index.rebuild_kb = lambda t: seen.append(t) or ({}, {}, [])
-        kbsync.kb_git_merge_continue(KB)
-        self.assertEqual(seen, [KB])
-
-    def test_a_rebuild_error_fails_loud(self):
-        index.rebuild_kb = lambda t: ({}, {}, ["bad fm"])
-        rc, note = kbsync.kb_git_merge_continue(KB)
-        self.assertEqual((rc, note),
-                         (1, "rebuild after prose merge failed: bad fm"))
-
-    def test_the_derived_stage_is_the_one_caller_allowed_to_stage_derived(self):
-        """It just REGENERATED them from the merged union, so they are the
-        output of the merge rather than a stale artifact — and leaving them
-        unstaged leaves the tree dirty for the next lane."""
-        seen = []
-        staging.kb_git_stage_scoped = lambda t, **k: (seen.append(k)
-                                                      or (0, 1, []))
-        kbsync.kb_git_merge_continue(KB)
-        self.assertEqual(seen, [{"allow_derived": True}])
-
-    def test_a_refused_derived_stage_fails_loud(self):
-        staging.kb_git_stage_scoped = lambda t, **k: (1, 0, ["oversized"])
-        rc, note = kbsync.kb_git_merge_continue(KB)
-        self.assertEqual((rc, note),
-                         (1, "git add (derived) failed (scoped allowlist)"))
-
-    def test_a_failing_gate_stops_before_the_push_and_leaves_the_rebase(self):
-        kbsync.kb_nothing_lost_gate = lambda t, refs: (False, "would DROP y")
-        staging.git_push = _raiser("push after a failed nothing-lost gate")
-        rc, note = kbsync.kb_git_merge_continue(KB)
-        self.assertEqual((rc, note), (1, "would DROP y"))
-        self.assertNotIn(("rebase", "--abort"), self.calls)
-
-    def test_the_gate_names_both_parents_including_the_upstream(self):
-        seen = []
-        kbsync.kb_nothing_lost_gate = lambda t, refs: (seen.append(list(refs))
-                                                       or (True, "ok"))
-        kbsync.kb_git_merge_continue(KB)
-        self.assertEqual(seen, [["ORIG_HEAD", "@{upstream}"]])
-
-    def test_a_failed_continue_reports_the_first_stderr_line(self):
-        def _git(t, *a, **k):
-            self.calls.append(a)
-            if a[:1] == ("rebase",):
-                return _CP(returncode=1, stderr="error: no changes\nhint\n")
-            return _CP(returncode=0)
-        kbsync._git = _git
-        self.assertEqual(kbsync.kb_git_merge_continue(KB),
-                         (1, "rebase --continue failed: error: no changes"))
-
-    def test_a_failed_continue_with_empty_stderr_names_the_step(self):
-        def _git(t, *a, **k):
-            self.calls.append(a)
-            return _CP(returncode=1 if a[:1] == ("rebase",) else 0)
-        kbsync._git = _git
-        self.assertEqual(
-            kbsync.kb_git_merge_continue(KB)[1],
-            "rebase --continue failed: rebase --continue failed")
-
-    def test_a_failed_continue_with_blank_stderr_reports_nothing(self):
-        """INNER differs from OUTER at this site, so a collapsed extraction
-        returns the row above and this one reddens."""
-        def _git(t, *a, **k):
-            self.calls.append(a)
-            if a[:1] == ("rebase",):
-                return _CP(returncode=1, stderr=" \n\t\n")
-            return _CP(returncode=0)
-        kbsync._git = _git
-        self.assertEqual(kbsync.kb_git_merge_continue(KB)[1],
-                         "rebase --continue failed: ")
-
-    def test_a_rejected_push_after_a_prose_merge_fails_loud(self):
-        """Unlike the push path, there is no retry sentinel here: the rebase is
-        finished, so a rejection means a human decides what happens next."""
-        staging.git_push = lambda t: _CP(returncode=1)
-        self.assertEqual(kbsync.kb_git_merge_continue(KB),
-                         (1, "push rejected after prose merge (re-push race)"))
-
-    def test_success(self):
-        self.assertEqual(
-            kbsync.kb_git_merge_continue(KB),
-            (0, "pushed (prose conflict reconciled; derived files rebuilt)"))
-
-
 class CmdKbGitPushTest(SeamRestoringTest):
-    """`cmd_kb_git_push` — flag plumbing and the stdout/stderr split."""
+    """`cmd_kb_git_push` — the flags of today, and one line on stdout."""
 
     def setUp(self):
         SeamRestoringTest.setUp(self)
         self.seen = []
         kbsync._resolve_sync_target = lambda a, v, s, **k: (KB, 0)
-        kbsync.kb_git_push_synced = lambda t, **k: (self.seen.append(k)
-                                                    or (0, "pushed"))
+        typedword.push = lambda *a: self.seen.append(a) or "pushed"
 
     def test_a_none_target_returns_the_resolver_rc_without_pushing(self):
         for rc in (0, 1):
             kbsync._resolve_sync_target = lambda a, v, s, rc=rc, **k: (None, rc)
-            kbsync.kb_git_push_synced = _raiser("push on an unresolved target")
+            typedword.push = _raiser("push on an unresolved target")
             self.assertEqual(
-                _capture(kbsync.cmd_kb_git_push, _Args(path=None))[0], rc)
+                _capture(kbsync.cmd_kb_git_push, _Args(path=KB))[0], rc)
 
     def test_the_resolver_is_asked_for_an_upstream(self):
         """push REQUIRES one; merge-continue does not, and the two verbs share
@@ -323,75 +165,49 @@ class CmdKbGitPushTest(SeamRestoringTest):
         self.assertEqual(seen, [("kb-git push", "skipping push",
                                  {"require_upstream": True})])
 
-    def test_the_flags_are_forwarded_to_the_synced_push(self):
-        _capture(kbsync.cmd_kb_git_push,
-                 _Args(path=KB, on_prose_conflict="pause", max_retries=7))
-        self.assertEqual(self.seen,
-                         [{"on_prose_conflict": "pause", "max_retries": 7}])
+    def test_the_old_options_have_no_effect(self):
+        for more in ({}, dict(on_prose_conflict="pause", max_retries=0)):
+            self.assertEqual(_capture(kbsync.cmd_kb_git_push, _Args(path=KB, **more)),
+                             (0, "kb-git push: pushed\n", ""))
+        self.assertEqual(self.seen, [(KB, False)] * 2)
 
-    def test_absent_flag_attributes_take_their_defaults(self):
+    def test_as_one_is_handed_on(self):
+        _capture(kbsync.cmd_kb_git_push, _Args(path=KB, as_one=True))
+        self.assertEqual(self.seen, [(KB, True)])
+
+    def test_only_without_a_path_the_own_folder_is_looked_for(self):
+        """With one, the person has said which folder he means."""
+        seen = []
+        typedword.folder_again = seen.append
+        kbsync.config = _Config("/settings/teams/ops")
         _capture(kbsync.cmd_kb_git_push, _Args(path=KB))
-        self.assertEqual(self.seen,
-                         [{"on_prose_conflict": "abort", "max_retries": 3}])
+        self.assertEqual(seen, [])
+        _capture(kbsync.cmd_kb_git_push, _Args(path=None))
+        self.assertEqual(seen, ["/settings/teams/ops"])
 
-    def test_a_zero_max_retries_floors_at_three(self):
-        """`getattr(...) or 3`: an explicit 0 is falsy, and an unbounded-looking
-        0 must not become "one attempt" by accident here — the flooring to a
-        single attempt belongs to `kb_git_push_synced`, not to the flag."""
-        _capture(kbsync.cmd_kb_git_push, _Args(path=KB, max_retries=0))
-        self.assertEqual(self.seen[0]["max_retries"], 3)
 
-    def test_the_prose_pause_writes_paths_to_stdout_and_prose_to_stderr(self):
-        """The SPLIT is the contract: the loop consumes stdout to feed the
-        MERGE_PROMPT, so a human note on the same stream would be read as a
-        file path."""
-        kbsync.kb_git_push_synced = lambda t, **k: (
-            3, "PROSE_CONFLICT\nlearnings/a.md\n\nlearnings/b.md")
-        rc, out, err = _capture(kbsync.cmd_kb_git_push, _Args(path=KB))
-        self.assertEqual(rc, 3)
-        self.assertEqual(out, "learnings/a.md\nlearnings/b.md\n")
-        self.assertIn("prose conflict in 2 entry file(s)", err)
-        self.assertIn("rebase left in progress", err)
+class _Config:
+    """What the settings of this computer say."""
 
-    def test_an_rc_three_without_the_sentinel_takes_the_ordinary_tail(self):
-        kbsync.kb_git_push_synced = lambda t, **k: (3, "something else")
-        rc, out, err = _capture(kbsync.cmd_kb_git_push, _Args(path=KB))
-        self.assertEqual(rc, 3)
-        self.assertEqual(out, "")
-        self.assertEqual(err, "kb-git push: something else\n")
-
-    def test_rc_zero_goes_to_stdout(self):
-        rc, out, err = _capture(kbsync.cmd_kb_git_push, _Args(path=KB))
-        self.assertEqual((rc, err), (0, ""))
-        self.assertEqual(out, "kb-git push: pushed\n")
-
-    def test_a_non_zero_rc_goes_to_stderr(self):
-        kbsync.kb_git_push_synced = lambda t, **k: (1, "failed loud")
-        rc, out, err = _capture(kbsync.cmd_kb_git_push, _Args(path=KB))
-        self.assertEqual((rc, out), (1, ""))
-        self.assertEqual(err, "kb-git push: failed loud\n")
+    def __init__(self, kdir):
+        self.resolve_knowledge_dir = self.require_knowledge_dir = lambda: kdir
 
 
 class CmdKbGitMergeContinueTest(SeamRestoringTest):
-    """`cmd_kb_git_merge_continue` — the same shape without the upstream."""
+    """`cmd_kb_git_merge_continue` — it still answers, and nothing waits for it."""
 
     def setUp(self):
         SeamRestoringTest.setUp(self)
         kbsync._resolve_sync_target = lambda a, v, s, **k: (KB, 0)
-        kbsync.kb_git_merge_continue = lambda t: (0, "pushed")
 
     def test_a_none_target_returns_the_resolver_rc_without_continuing(self):
         for rc in (0, 1):
             kbsync._resolve_sync_target = lambda a, v, s, rc=rc, **k: (None, rc)
-            kbsync.kb_git_merge_continue = _raiser("continue on an unresolved "
-                                                   "target")
-            self.assertEqual(
-                _capture(kbsync.cmd_kb_git_merge_continue,
-                         _Args(path=None))[0], rc)
+            self.assertEqual(_capture(kbsync.cmd_kb_git_merge_continue,
+                                      _Args(path=None)), (rc, "", ""))
 
     def test_the_resolver_is_not_asked_for_an_upstream(self):
-        """A paused rebase must be finishable on a repo whose remote has since
-        gone away, so this verb passes no `require_upstream`."""
+        """The word answers in a memory without a server too."""
         seen = []
         kbsync._resolve_sync_target = lambda a, v, s, **k: (seen.append((v, s, k))
                                                             or (KB, 0))
@@ -399,18 +215,49 @@ class CmdKbGitMergeContinueTest(SeamRestoringTest):
         self.assertEqual(seen, [("kb-git merge-continue",
                                  "nothing to continue", {})])
 
-    def test_rc_zero_goes_to_stdout(self):
-        rc, out, err = _capture(kbsync.cmd_kb_git_merge_continue,
-                                _Args(path=KB))
-        self.assertEqual((rc, err), (0, ""))
-        self.assertEqual(out, "kb-git merge-continue: pushed\n")
+    def test_it_says_that_nothing_is_left(self):
+        self.assertEqual(
+            _capture(kbsync.cmd_kb_git_merge_continue, _Args(path=KB)),
+            (0, "kb-git merge-continue: nothing to continue\n", ""))
 
-    def test_a_non_zero_rc_goes_to_stderr(self):
-        kbsync.kb_git_merge_continue = lambda t: (1, "no rebase in progress")
-        rc, out, err = _capture(kbsync.cmd_kb_git_merge_continue,
-                                _Args(path=KB))
-        self.assertEqual((rc, out), (1, ""))
-        self.assertEqual(err, "kb-git merge-continue: no rebase in progress\n")
+
+class CmdKbGitBranchTest(SendTestCase):
+    """`cmd_kb_git_branch` — everybody may ask, only a person may say."""
+
+    def branch(self, name=None, person=False):
+        with mock.patch.object(kbsync.personterminal, "is_person_terminal",
+                               return_value=person):
+            return _capture(kbsync.cmd_kb_git_branch,
+                            _Args(path=self.path("teams/ops"), name=name))
+
+    def test_where_it_goes_without_the_password(self):
+        code, out, err = self.branch()
+        self.assertEqual((code, out), (0, ""))
+        self.assertEqual(err, "memfor: this memory is kept on branch main. It goes to "
+                         "origin, branch main there (%s).\n" % self.slashes(self.hub))
+        self.git("remote", "set-url", "origin", "https://ana:geheim@example.invalid/m")
+        self.assertIn("(https://example.invalid/m)", self.branch()[2])
+        self.assertNotIn("geheim", self.branch()[2])
+
+    def test_a_name_from_somebody_else_is_refused(self):
+        self.first_save()
+        self.git("branch", "--track", "topic", "origin/main")
+        before = self.noted()
+        code, _out, err = self.branch("topic")
+        self.assertEqual(code, 125)
+        self.assertIn("only a person says this. Type it in a terminal of your own:", err)
+        self.assertRegex(err, r"  \S.*agentware'? kb-git branch topic\n$")
+        self.assertEqual(self.noted(), before)
+
+    def test_a_name_from_a_person_counts(self):
+        self.git("branch", "--track", "topic", "origin/main")
+        code, _out, err = self.branch("topic", person=True)
+        self.assertEqual(code, 0, err)
+        self.assertEqual(self.noted()["branch"], "refs/heads/topic")
+
+    def test_no_memory_is_set(self):
+        with mock.patch.object(kbsync, "config", _Config(None)):
+            self.assertEqual(kbsync.cmd_kb_git_branch(_Args(path=None, name=None)), 1)
 
 
 class ModuleSurfaceTest(unittest.TestCase):
@@ -425,18 +272,9 @@ class ModuleSurfaceTest(unittest.TestCase):
     def test_all_mirrors_exports(self):
         self.assertEqual(list(kbsync.__all__), list(kbsync._EXPORTS))
 
-    def test_the_five_wave_eight_helpers_are_exported(self):
-        for name in ("_push_attempt", "_push_after_clean_rebase",
-                     "_prose_conflict_disposition", "_resolve_derived_conflict",
-                     "_resolve_sync_target"):
-            self.assertIn(name, kbsync._EXPORTS)
-
     def test_the_verb_declaration_names_this_module_registrar(self):
         self.assertEqual(kbsync.__verbs__, (("kb-git", 2800, "register_kb_git"),))
 
-
-if __name__ == "__main__":
-    unittest.main()
 
 if __name__ == "__main__":
     unittest.main()

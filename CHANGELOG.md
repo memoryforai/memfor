@@ -47,11 +47,47 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
 - **The first `kb-git commit` in a new team repository takes the notes along.** It
   used to stage nothing, because git names a new folder and not its files. Names
   with a space or an accent are read right too.
+- **`kb-git push` sees a lost entry in a team too.** Its check before a push looked
+  at the top of the repository only, so in a team it found nothing and always said
+  yes. And a note that somebody has deleted on purpose no longer counts as lost.
 - **A note added after an `index rebuild` is found at once** by the recall of its
   team; its entry lacked the team until the next rebuild.
 
+- **A pull or a push never stops half-way.** `kb-git push` merges beside the folder and
+  sends exactly that commit; it no longer rebases. If two people have changed the same
+  line, the server's line stands and your whole text lies aside, with its place named.
+  `kb-git merge-continue` still answers and has nothing to do; `--on-prose-conflict` and
+  `--max-retries` are accepted and have no effect.
+- **`kb-git pull` brings the news beside your own unsent notes**, and sends nothing.
+  It used to skip as soon as both sides had something new. `pull` and `push` also bring
+  back what is missing in a team folder that has lost its `.team-id`.
+- **A finished run no longer fails because its notes could not be sent.** Without a
+  network, or if two people changed the same line, `./agentware.sh` ends with exit code
+  0, says why, and its last line is `finished, not sent yet` instead of `fully complete`.
+  It no longer starts an agent to merge two texts.
+- **A run that stops before its first ticked task leaves its line in `fleet/` too.** An
+  error in counting lost it, so exactly these runs were missing in the reports.
+- **The night saves, receives and sends like everybody else.** `dream` used to rebase the
+  open folder and to call a backup sent that had not left the computer. Now it goes
+  through the same save as every command, waits while you have a rebase or a merge open,
+  and says in its journal what was laid aside or not sent. It no longer advises
+  to give up an open rebase, which threw away what was written meanwhile, and it no
+  longer writes a memory folder into your settings.
+- **One place writes git in a memory.** A test reads the whole engine and fails if a
+  script or a module commits, merges or pushes by itself.
+
 ### Added
 
+- **Every note is saved and sent by itself.** `learn`, `decide`, `relate`, `prefer`,
+  `index add`, `plan new` and every other command that writes into the memory commits
+  and sends its file when it is done, and says in one line what became of it. Exit
+  code 1 means: saved, but your text was laid aside. `AGENTWARE_KB_AUTOCOMMIT=0` and
+  `AGENTWARE_KB_PUSH=0` switch the two halves off, as before.
+- **`kb-git push --as-one`** sends all that waits as one commit with the last texts, for
+  a word that was saved and must not go out.
+- **`kb-git branch [NAME]`** says on which branch the memory is kept and where it goes.
+  Another branch is noted only for a person in a terminal, and so is the yes to
+  `kb-git aside --done all`; a chat gets exit code 125 and the line to type.
 - **A key stays out of git.** Before a commit memfor looks at the new lines of the
   notes. A file with a private key or a token of AWS, GitHub, OpenAI, Anthropic,
   Slack, Google, Stripe or npm is not committed, all others are; the answer names
@@ -107,8 +143,9 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
   declares every gate CI runs — the four tier-scoped suite runs, the portability,
   parity, body-differ, constant-differ and modularity-ratchet gates, the
   modularity negative test and steering lint — and
-  [`.github/workflows/ci.yml`](.github/workflows/ci.yml) calls exactly that, with
-  no gate command of its own. A red in CI is reproduced locally by running the
+  [`.github/workflows/ci.yml`](.github/workflows/ci.yml) calls exactly that, in
+  three parts side by side and with one last job that is green only if every part
+  is, with no gate command of its own. A red in CI is reproduced locally by running the
   same line, and a gate cannot be added to one side without the other.
 - **A publishable-history gate.** `python3 tests/_commit_series.py` reads the
   whole branch range and fails on a second author identity — in the author

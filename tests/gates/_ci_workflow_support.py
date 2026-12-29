@@ -116,6 +116,19 @@ def job_names(text):
              for line in _block(text, "jobs")) if m]
 
 
+def job_bodies(text):
+    """{job id: its lines}, cut at the two-space keys below `jobs:`."""
+    found, name = {}, None
+    for line in _block(text, "jobs"):
+        match = re.match(r"^  ([A-Za-z_][A-Za-z0-9_-]*):\s*$", line)
+        if match:
+            name = match.group(1)
+            found[name] = []
+        elif name:
+            found[name].append(line)
+    return {k: "\n".join(v) for k, v in found.items()}
+
+
 def trigger_events(text):
     """The event names declared under `on:`."""
     return [m.group(1) for m in

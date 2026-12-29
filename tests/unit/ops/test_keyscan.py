@@ -10,6 +10,7 @@ import os
 import random
 import sys
 import unittest
+from unittest import mock
 
 SCRIPTS = os.path.join(REPO_ROOT, "scripts")
 if SCRIPTS not in sys.path:
@@ -65,6 +66,22 @@ class MaybeTest(unittest.TestCase):
     def test_the_word_alone_is_none(self):
         self.assertEqual(keyscan.scan(b"The password for the door is with ana.\n"),
                          ([], []))
+
+    def test_an_endless_word_is_looked_at_in_pieces(self):
+        """A picture in a note: the redaction needs minutes for a word of this length."""
+        words, real = [], keyscan._transcript_redact_secrets
+
+        def look(text):
+            words.extend(text.split())
+            return real(text)
+
+        with mock.patch.object(keyscan, "_transcript_redact_secrets", look):
+            for before in range(484, 504, 3):  # also across a cut
+                text = "x" * before + ";password=hunter2;" + "y" * 250000
+                self.assertEqual(keyscan.scan(b"one\n" + text.encode() + b"\nthree")[1],
+                                 [(2, keyscan.PASSWORD)], before)
+            self.assertEqual(keyscan.scan(b"x" * 250000), ([], []))
+        self.assertLessEqual(max(map(len, words)), 600)
 
 
 class NewLinesTest(unittest.TestCase):

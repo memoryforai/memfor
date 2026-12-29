@@ -91,7 +91,9 @@ except ImportError:  # pragma: no cover - non-POSIX
 # writing team A's KB block a thread writing team B's, which is pure lost liveness
 # for zero safety (they contend for nothing; their lockfiles differ).
 _INDEX_LOCK_GUARD = threading.RLock()
-# abs lockpath -> {"rlock": <RLock>, "file": <fileobj|None>, "depth": int}
+# (device, number) of the folder -> {"rlock": <RLock>, "file": <fileobj|None>,
+# "depth": int}. Not its name: a link, or `Ops` and `ops` on a Mac, are two names of
+# one folder, and whoever holds the lock under one would wait for himself.
 _INDEX_LOCK_STATE = {}
 
 
@@ -107,11 +109,16 @@ def _index_lock_path(kdir):
 
 def _lock_state(lockpath):
     """Get-or-create the per-knowledge-dir lock record, atomically."""
+    try:
+        folder = os.stat(os.path.dirname(lockpath))
+        key = folder.st_dev, folder.st_ino
+    except OSError:  # there is none; taking the lock says so
+        key = lockpath
     with _INDEX_LOCK_GUARD:
-        st = _INDEX_LOCK_STATE.get(lockpath)
+        st = _INDEX_LOCK_STATE.get(key)
         if st is None:
             st = {"rlock": threading.RLock(), "file": None, "depth": 0}
-            _INDEX_LOCK_STATE[lockpath] = st
+            _INDEX_LOCK_STATE[key] = st
         return st
 
 
@@ -171,7 +178,7 @@ def _still_mine(kdir, st):
 
 
 @contextlib.contextmanager
-def _index_lock(kdir):
+def _index_lock(kdir, mine=True):
     """Serialize a `load_index -> mutate -> save_index` critical section.
 
     Re-entrant + thread-safe + cross-process (see the module note above). Acquire
@@ -180,7 +187,7 @@ def _index_lock(kdir):
     happened. Always paired via the context manager so an exception or an early
     return releases it. Raises NoLock, before the block has begun, if there is no
     lock to be had within LOCK_WAIT_SECONDS, and startrecord.Refused if this session may
-    not write there.
+    not write there. `mine=False`: see lock_for_git().
     """
     lockpath = _index_lock_path(kdir)
     st = _lock_state(lockpath)
@@ -196,7 +203,8 @@ def _index_lock(kdir):
         # ever read or written by the thread holding this record's RLock.
         if st["depth"] == 0:
             st["file"] = _acquire_flock(lockpath, end - time.monotonic())
-            _still_mine(kdir, st)
+            if mine:
+                _still_mine(kdir, st)
         st["depth"] += 1
         try:
             yield
@@ -215,6 +223,14 @@ def lock_if_there(folder):
     What a missing folder means is for the command to say, not for the lock.
     """
     return _index_lock(folder) if os.path.isdir(folder) else contextlib.nullcontext()
+
+
+def lock_for_git(folder):
+    """The same for the saver, which brings the news of all teams into their folders, as
+    git does: in a chat too, although the chat itself may write and read nothing there.
+    """
+    return _index_lock(folder, mine=False) if os.path.isdir(folder) \
+        else contextlib.nullcontext()
 
 
 def wait_for_turn(kdir):

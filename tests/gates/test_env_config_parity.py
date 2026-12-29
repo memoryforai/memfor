@@ -268,6 +268,23 @@ class DestinationGateTest(unittest.TestCase):
         self.assertTrue(any("LOST" in p and "AGENTWARE_NEVER_READ" in p
                             for p in problems), problems)
 
+    def test_a_key_goes_only_with_a_reason_and_a_test_that_exists(self):
+        key, (why, test) = "GIT_AUTHOR_NAME", cap.RETIRED["GIT_AUTHOR_NAME"]
+        for row in ((why, test + "_x"), ("", test), None):
+            with self.subTest(row=row):
+                table = dict(cap.RETIRED)
+                table.pop(key) if row is None else table.update({key: row})
+                problems, unresolved = cap.check_destination(self.fixture, REPO, table)
+                self.assertEqual(len(problems), 1, problems)
+                self.assertIn("LOST: %s " % key, problems[0])
+                self.assertIn(key, unresolved)
+
+    def test_a_retired_key_that_is_read_again_reddens(self):
+        problems, _ = cap.check_destination(self.fixture, REPO, dict(
+            cap.RETIRED, AGENTWARE_TEAM=cap.RETIRED["GIT_AUTHOR_NAME"]))
+        self.assertEqual(problems, [
+            "RETIRED: AGENTWARE_TEAM is read again -- remove it from the table"])
+
     def test_a_resolved_key_left_in_the_ratchet_reddens(self):
         broken = copy.deepcopy(self.fixture)
         broken["pending_in_destination"].append("AGENTWARE_KNOWLEDGE_DIR")

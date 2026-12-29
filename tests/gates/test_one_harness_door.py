@@ -33,7 +33,6 @@ OTHER = {
     LIB + "core/gitio.py": {"_git_capture", "_git", "git_bash", "_kill_tree", "_git_timed"},
     LIB + "core/livingprocs.py": {"_ask"},
     LIB + "features/dreamsched.py": {"_dream_install_schedule", "_dream_uninstall_schedule"},
-    LIB + "features/dreamsteps/dreamgit.py": {"_git_timed"},
     LIB + "features/dreamsteps/stephealthgate.py": {"_dream_hg_check_cron"},
     LIB + "features/fanout.py": {"_run_gate"},
     LIB + "features/graphdag/graphlane.py": {"_graph_spawn"},

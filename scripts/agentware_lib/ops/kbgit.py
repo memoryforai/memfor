@@ -11,16 +11,12 @@ tests drive throwaway temp repos and the loop never blocks.
 
 Does NOT own: the scoped-staging engine + commit/pull workflow (agentware_lib.ops.staging,
 which imports THESE helpers downward as a same-layer ops->ops edge); the low-level git
-runners (core.gitio -- _git/_git_capture/_git_noninteractive_env/_git_upstream_name); and
-the push/merge-continue handlers that rebuild the index (kb_nothing_lost_gate /
-kb_git_push_once / kb_git_push_synced / kb_git_merge_continue + cmd_kb_git_push /
-cmd_kb_git_merge_continue) -- those stay RESIDENT in scripts/agentware until
-rebuild_kb / build_index_from_frontmatter leave the monolith (they forward-reference
-those resident index functions; NO-FORWARD-REFERENCE).
+runners (core.gitio -- _git/_git_capture/_git_noninteractive_env); and the
+words that send with the nothing-lost gate (agentware_lib.ops.kbsync).
 
 Layer deps: ops.kbgit -> core (core.config for the knowledge-dir resolver;
-core.gitio._git; core.say) and, function-local, ops.saver + ops.staging for the line of
-`kb-git status` about what waits. ops.staging imports it (same-layer ops).
+core.gitio._git; core.say) and, function-local, ops.branchword, saver, staging and
+typedword for the lines of `kb-git status` about what waits. ops.staging imports it (same-layer ops).
 
 Determinism: read-only git introspection (INV-2). No new dependency (shells `git` only);
 never raises on a non-repo target.
@@ -39,6 +35,7 @@ import sys
 
 import agentware_lib.core.config as config
 import agentware_lib.core.say as say
+import agentware_lib.ops.gitenv as gitenv
 from agentware_lib.core.gitio import _git, git_status_lines
 from agentware_lib.core.kblayout import KB_INDEX_LOCK_REL
 
@@ -59,6 +56,12 @@ def git_has_upstream(target):
         return False
     cp = _git(target, "rev-parse", "--abbrev-ref",
               "--symbolic-full-name", "@{upstream}")
+    return cp.returncode == 0 and bool(cp.stdout.strip())
+
+
+def git_has_server(target):
+    """True iff this clone names a server at all, whichever branch follows it."""
+    cp = _git(target, "remote")
     return cp.returncode == 0 and bool(cp.stdout.strip())
 
 
@@ -109,21 +112,33 @@ def cmd_kb_git_status(args):
 
 
 def _say_what_waits(target):
-    said = [say.saved(situation, **parts) for situation, parts in what_waits(target)]
+    """To the error output: on which branch the memory is kept, and what waits. If the
+    branch is not known both have the same answer, which stands there once."""
+    # Function-local: the saver stands on kbstage, and that on this module.
+    import agentware_lib.ops.branchword as branchword
+    import agentware_lib.ops.saver as saver
+    import agentware_lib.ops.staging as staging
+    folder = staging._memory_of(target)[0]
+    if not git_is_work_tree(target) or saver.is_engine(gitenv.Clone(folder)):
+        return
+    said = [say.saved(situation, **parts) for situation, parts in
+            branchword.branch(folder)[1] + what_waits(target)]
     if said:
-        sys.stderr.write("\n".join(said) + "\n")
+        sys.stderr.write("\n".join(dict.fromkeys(said)) + "\n")
 
 
 def what_waits(target):
-    """What is written in this memory and cannot go into git now, and what lies on the
-    shelf: [(situation, parts)] for say.saved(). It asks no server and changes nothing."""
-    # Function-local: the saver stands on kbstage, and that on this module.
+    """What is written in this memory and cannot go into git now, what holds up the news
+    of the others, each with why, and what lies on the shelf: [(situation, parts)] for
+    say.saved(). It asks no server and changes nothing."""
     import agentware_lib.ops.saver as saver
     import agentware_lib.ops.staging as staging
+    import agentware_lib.ops.typedword as typedword
     folder, team, area = staging._memory_of(target)
     aside = saver.lies(folder, team)
     return (_refusal(saver.waiting(folder, team, area))
-            + saver.keys_waiting(folder, team, area) + ([aside] if aside else []))
+            + saver.keys_waiting(folder, team, area) + typedword.what_waits(target)
+            + ([aside] if aside else []))
 
 
 def _refusal(waits):
@@ -180,35 +195,9 @@ def _sanitize_commit_tag(tag):
     return tag or "kb"
 
 
-def _first_line(text, fallback):
-    """First NON-BLANK line of `text`, or `fallback` when there is none.
-
-    The ONE definition of an idiom the KB-git sync path writes at six sites —
-    four in `ops.kbsync` and two in `ops.kbpull` — where a git CompletedProcess's
-    stderr (or stdout) must be reduced to one line for a human note.
-
-    TWO-STAGE by design, and the two stages are NOT interchangeable. Callers
-    pass `cp.stderr or OUTER` as `text` and a possibly-DIFFERENT INNER as
-    `fallback`, because the sites distinguish an ABSENT stderr from a BLANK one:
-    an empty stderr means git said nothing and the caller supplies its own
-    description of what failed ("rebase failed"), while a stderr that is truthy
-    but whitespace-only means git DID write something that carried no
-    information, which the callers report differently again ("unknown", or the
-    empty string). Collapsing the two into one fallback silently rewrites those
-    notes, so the parameterization is the contract rather than an artifact of
-    the extraction — `tests/unit/ops/test_kbgit.py` pins both directions.
-
-    Blank interior lines are dropped rather than merely stripped, which matches
-    the `[l for l in … if l.strip()]` spelling two of the six sites used; the
-    other four spelled it without the filter, and the two agree on every input
-    because `.strip()` already removes every leading line boundary.
-    """
-    lines = [l for l in (text or "").strip().splitlines() if l.strip()]
-    return lines[0] if lines else fallback
-
-
 _EXPORTS = [
     "git_is_work_tree",
+    "git_has_server",
     "git_has_upstream",
     "git_is_clean",
     "git_status",
@@ -216,22 +205,6 @@ _EXPORTS = [
     "git_toplevel",
     "git_changed_paths",
     "_sanitize_commit_tag",
-    "_first_line",
 ]
 
 __all__ = list(_EXPORTS)
-
-
-def git_tracked_paths(target, rels):
-    """Subset of `rels` (repo-relative) that git currently TRACKS in `target`.
-
-    Used by the commit path to detect DERIVED artifacts a pre-de-commit history
-    still tracks, so they can be untracked (`git rm --cached`) exactly once.
-    Empty on any git error. NUL-delimited so unusual paths are safe.
-    """
-    if not rels:
-        return []
-    cp = _git(target, "ls-files", "-z", "--", *rels)
-    if cp.returncode != 0:
-        return []
-    return [p for p in cp.stdout.split("\0") if p]

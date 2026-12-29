@@ -10,8 +10,25 @@
 # adds a gate to CONTRIBUTING.md and forgets the YAML, and a contributor cannot
 # reproduce a red locally without hand-translating it.
 #
-#   local:  python3 tests/_ci_gate.py
-#   CI:     python3 tests/_ci_gate.py     <- the step below, verbatim
+#   local:  python3 tests/_ci_gate.py                 everything on this computer
+#   CI:     python3 tests/_ci_gate.py --part <id>     the same, on three Macs at once
+#
+# WHICH MAC RUNS WHAT stands in ONE place, PARTS in `tests/_ci_gate.py`: one job
+# here for each part, with its id. Three, because an account gets five Macs at
+# once and start.yml needs one of them.
+#
+# THE LAST JOB, `gate`, is the one check that `main` requires. It is green only if
+# every part ended with `success`. Three things about GitHub make it look as it does:
+#   - A job whose `needs` failed is skipped, and a skipped required check lets a
+#     pull request through. So it has `if: always()`, never `!cancelled()`, which
+#     would skip it after a cancelled run.
+#   - A cancelled part is not a failed one. So it asks for `success`, not for the
+#     absence of `failure`.
+#   - It needs no Mac, so it cannot wait for one.
+# https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks
+#
+# A part that got no Mac: `gh run rerun --failed` repeats that part and the last
+# job, not the others.
 #
 # `tests/gates/test_ci_workflow.py` arm B FAILS if any `run:` line here names a
 # gate command other than that entrypoint, so the property is enforced rather
@@ -49,8 +66,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  gate:
-    name: gate (tests/_ci_gate.py)
+  sweep:
+    name: part (sweep)
     runs-on: macos-latest
     timeout-minutes: 45
     steps:
@@ -78,4 +95,68 @@ jobs:
           git config --global user.email "ci@agentware.invalid"
 
       - name: Run the gate
-        run: python3 tests/_ci_gate.py
+        run: python3 tests/_ci_gate.py --part sweep
+
+  unit:
+    name: part (unit)
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Configure a git identity for the throwaway repositories tests build
+        run: |
+          git config --global user.name "agentware ci"
+          git config --global user.email "ci@agentware.invalid"
+
+      - name: Run the gate
+        run: python3 tests/_ci_gate.py --part unit
+
+  wide:
+    name: part (wide)
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Configure a git identity for the throwaway repositories tests build
+        run: |
+          git config --global user.name "agentware ci"
+          git config --global user.email "ci@agentware.invalid"
+
+      - name: Run the gate
+        run: python3 tests/_ci_gate.py --part wide
+
+  gate:
+    name: gate (tests/_ci_gate.py)
+    needs: [sweep, unit, wide]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      # `always()` here too: whatever happened before this step, it runs, and
+      # without the file or without a `success` for each part it is red.
+      - name: Every part ended with success
+        if: ${{ always() }}
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: python3 tests/_ci_gate.py --verdict "$NEEDS"

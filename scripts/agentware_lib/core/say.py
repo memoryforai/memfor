@@ -1,11 +1,11 @@
 """agentware_lib.core.say — the sentences that memfor says, word for word (layer: core).
 
 Owns: the answers after a save (saved(), the table _SAVED) and the refusal of a
-writer that got no lock (no_lock(), the table _NO_LOCK); suggest(), the one
-function that builds a line for a person to type, with quote(), place() and
-program(), its words; and how a name or an address may be shown (shown, without_login).
-Does NOT own: which answer is true. The caller names it and hands over the parts.
-Layer deps: core -> core only (paths, for the full path of our own programs).
+writer that got no lock (no_lock(), the table _NO_LOCK); and how a name or an address
+may be shown (shown, without_login).
+Does NOT own: which answer is true. The caller names it and hands over the parts; the
+lines that a person types (agentware_lib.core.typedline, whose names are handed on here).
+Layer deps: core -> core only (typedline).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 All sentences stand in one table, so that one situation has one wording and a
@@ -13,16 +13,9 @@ changed command is changed once. A test runs every suggested line, and another
 one makes sure that no line names a git command that can destroy work.
 """
 
-import itertools
-import os
 import re
-import shlex
 
-import agentware_lib.core.paths as paths
-
-#: Our own programs. A suggested line names them with the full path, because it
-#: is typed in another terminal, where they need not be on the PATH.
-PROGRAMS = ("agentware", "memfor")
+from agentware_lib.core.typedline import PROGRAMS, place, program, quote, suggest
 
 
 def shown(text):
@@ -41,83 +34,6 @@ def without_login(address):
     return re.sub(r"(://[^/\s:@]*):[^/\s]*@", r"\1@", text)
 
 
-def place(name):
-    """The full path of our own program. No other module puts it together."""
-    return os.path.join(paths.REPO_ROOT, "scripts", name)
-
-
-def _powershell():
-    """Is the line typed into PowerShell? On Windows people and both harnesses type
-    there, and it can start our programs through their `.cmd` files only. A copy of
-    memfor that has none is used from Git Bash.
-    """
-    return os.name == "nt" and os.path.isfile(place("agentware") + ".cmd")
-
-
-def program(name):
-    """The beginning of a line that starts our program from any terminal."""
-    return _started(place(name))
-
-
-def _started(word):
-    """The first word of a line, however it came here: as a name, as our full path, or
-    as Windows says that we were called. On Windows with `/`, which PowerShell and Git
-    Bash both understand without quotes; `\\` they do not. PowerShell takes a word in
-    quotes for a text; `&` in front says that it is to be started.
-    """
-    word = word.replace(os.sep, "/")
-    folder, _, name = word.rpartition("/")
-    if folder and name in PROGRAMS and _powershell():
-        word += ".cmd"
-    quoted = quote(word)
-    return "& " + quoted if _powershell() and quoted != word else quoted
-
-
-def _quote_powershell(word):
-    """In quotes PowerShell changes nothing. It takes five signs for a single quote, and
-    a doubled one stands for itself. What cannot be seen is written as its number.
-    """
-    if re.fullmatch(r"(?!-.*[.:])[A-Za-z0-9_./:=+-]+", word):
-        return word
-    parts = []
-    for seen, signs in itertools.groupby(word, str.isprintable):
-        text = "".join(signs)
-        if seen:
-            parts.append("'%s'" % re.sub("(['\u2018-\u201b])", r"\1\1", text))
-        else:
-            data = text.encode("utf-16-le", "surrogatepass")
-            parts += ["[char]0x%02x%02x" % (data[n + 1], data[n])
-                      for n in range(0, len(data), 2)]
-    if len(parts) < 2 and word.isprintable():
-        return "".join(parts) or "''"
-    return "(''+%s)" % "+".join(parts)
-
-
-def quote(word):
-    """One word for the shell into which it is typed (bash and zsh, on Windows
-    PowerShell), a sign that cannot be seen too.
-    """
-    if _powershell():
-        return _quote_powershell(word)
-    if word.isprintable():
-        return shlex.quote(word)
-    signs = {"\\": "\\\\", "'": "\\'"}
-    return "$'%s'" % "".join(
-        signs.get(c, c) if c.isprintable()
-        else "".join("\\x%02x" % b for b in os.fsencode(c)) for c in word)
-
-
-def suggest(words, elsewhere=True):
-    """The complete line that a person is to type, quoted for the shell.
-
-    The caller changes only the word that was wrong. `elsewhere`: it is typed in
-    another terminal, so our own program stands there with its full path.
-    """
-    first, *others = [str(w) for w in words]
-    ours = elsewhere and first in PROGRAMS
-    return " ".join([program(first) if ours else _started(first)] + [quote(w) for w in others])
-
-
 # --- after a save ------------------------------------------------------------
 #: The beginning of an answer, if a file was written. A typed `kb-git push` or
 #: `pull` wrote none; then the answer begins with its second sentence.
@@ -129,6 +45,7 @@ _LINES = {
     "push": ("agentware", "kb-git", "push"),
     "pull": ("agentware", "kb-git", "pull"),
     "aside": ("agentware", "kb-git", "aside"),
+    "rebuild": ("agentware", "index", "rebuild"),
     "aside_done": ("agentware", "kb-git", "aside", "--done", "{number}"),
     "keep": ("agentware", "kb-git", "branch", "{branch}"),
     "keep_open": ("agentware", "kb-git", "branch", "{open}"),
@@ -138,8 +55,8 @@ _LINES = {
     "second_copy": ("memfor", "setup", "repo", "{repository}", "--address",
                     "ADDRESS-OR-FOLDER"),
     "name_any": ("agentware", "config", "{pointer}", "NEW-FOLDER"),
-    "name_new": ("agentware", "config", "{pointer}", "{fresh}"),
-    "clone": ("git", "clone", "-b", "{goal}", "{address}", "{fresh}"),
+    "name_new": ("agentware", "config", "{pointer}", "{memory}"),
+    "clone": ("git", "clone", "-b", "{take}", "{address}", "{fresh}"),
     "bring_back": ("git", "pull", "--no-rebase", "--ff", "--no-edit", "{remote}",
                    "{goal}"),
     "send_back": ("git", "push", "{remote}", "{refs}"),
@@ -148,6 +65,7 @@ _LINES = {
     "stay": ("git", "config", "branch.{branch}.remote", "{remote}"),
     "stay_goal": ("git", "config", "branch.{branch}.merge", "refs/heads/{goal}"),
     "set_address": ("git", "remote", "set-url", "{remote}", "{old}"),
+    "pushurl": ("git", "config", "--get-regexp", "pushurl"),
     "add_remote": ("git", "remote", "add", "{remote}", "{old}"),
     "track": ("git", "branch", "--track", "{branch}", "{upstream}"),
     "insteadof": ("git", "config", "--get-regexp", "insteadof"),
@@ -160,7 +78,7 @@ _LINES = {
 _WHERE = "in a terminal, in the folder {folder}"
 _CLONE_ANEW = (
     "Clone anew and copy over only what you have written since. What is missing "
-    "there may have been taken out on purpose. To clone, type, " + _WHERE + ":\n"
+    "there may have been taken out on purpose. {fits?}To clone, type, " + _WHERE + ":\n"
     "  {clone}\nthen, to name the new folder to memfor:\n  {name_new}")
 _NO_BEGINNING = (
     "somebody has made this memory anew, or this folder was begun on its own. Ask "
@@ -175,13 +93,15 @@ _SAY_IT_ONCE = ("Say it once, " + _WHERE + ":\n  {keep_any}      (here: {branche
 _BRING_IT = "\nBranch {branch} is not here. This brings it:  {track}  then  {switch}"
 _NO_END = "This does not end by itself: "
 _KEPT_ELSEWHERE = "branch {open} is open, and this memory is kept on branch {branch}"
-_NEWS_FILE = ("news of the others wait: {file} has unsaved text here and was "
-              "changed on the server. ")
+_NEWS_FILE = "news of the others wait: {file} {how}. "
+_KEPT_WHOLE = "Yours is kept whole:\n  {shelf}\n"
 _PUT_BACK = "Put what is missing into the note, then:  {aside_done}"
 _BRANCH_HOLDS = ("branch {other} holds notes that are not on the server and not on "
                  "branch {branch}: {notes}. ")
 _BRANCH_HAS_MORE = "branch {other} holds notes that are not on branch {branch}: {notes}. "
 _ALSO = "The same holds for: {branches}. "
+_MADE_ANEW = ("branch {goal} on the server have no common beginning: " + _NO_BEGINNING
+              + _CLONE_ANEW)
 _TWO_BEGINNINGS = ("The two have no common beginning: " + _NO_BEGINNING
                    + "Clone anew and copy over only what you have written since. "
                    "What is missing there may have been taken out on purpose.")
@@ -218,23 +138,24 @@ _SAVED = {
         "If it was a mistake: this clone still has the notes. To bring them back, "
         "type, " + _WHERE + ":\n  {bring_back}  then  {send_back}"),
     "branch gone": (
-        "saved", "Not sent: branch {branch} {gone}. Its main branch is {main} now. If "
+        "saved", "Not sent: branch {goal} {gone}. Its main branch is {main} now. If "
         "this memory goes on there, type, " + _WHERE + ":\n  {follow}  then  {keep}"),
     "branch gone, no main one": (
-        "saved", "Not sent: branch {branch} {gone}. Ask who knows why. It has: "
+        "saved", "Not sent: branch {goal} {gone}. Ask who knows why. It has: "
         "{branches}. If this memory goes on there, type, " + _WHERE
         + ":\n  {follow_any}  then  {keep}"),
     "branch gone, clone anew": (
-        "saved", "Not sent: branch {branch} {gone}. " + _CLONE_ANEW),
+        "saved", "Not sent: branch {goal} {gone}. {main?}{all?}{anew?}" + _CLONE_ANEW),
     "branch gone, no memory there": (
-        "saved", "Not sent: branch {branch} {gone}. No branch there holds a memory. "
-        "Ask who knows why."),
+        "saved", "Not sent: branch {goal} {gone}. {main?}{anew?}No branch there holds a "
+        "memory. Ask who knows why."),
     "other name": (
         "saved", "Not sent: nothing here shows that branch {goal} on the server holds "
         "all that this clone has had from a server. " + _CLONE_ANEW),
     "made anew": (
-        "saved", "Not sent: this clone and branch {goal} on the server have no common "
-        "beginning: " + _NO_BEGINNING + _CLONE_ANEW),
+        "saved", "Not sent: this clone and " + _MADE_ANEW),
+    "taken back, made anew": (
+        "saved", "Not sent: " + _TAKEN_BACK + " This clone and " + _MADE_ANEW),
     "empty server": (
         "saved", "Not sent: the server is empty, it has no branch at all. memfor does "
         "not fill it by itself. If somebody else has emptied it, ask first, or all "
@@ -248,12 +169,33 @@ _SAVED = {
     "two places, a setting": (
         "saved", _TWO_PLACES + "to {new}, branch {main} there now. " + _WHAT_GIT_SAYS
         + "{insteadof}      (this setting of git leads elsewhere now: take it out)"),
+    "pushes elsewhere": (
+        "saved", "Not sent: git in this folder pushes to another place than it fetches "
+        "from, and what goes there does not arrive here. Nothing more goes there. This "
+        "shows the setting, take it out, " + _WHERE + ":\n  {pushurl}"),
+    "other work there": (
+        "saved", "Not sent: the server's state also holds {path}, which is no memory. "
+        "Until somebody takes it out, nothing is mixed or sent."),
+    "nothing there": (
+        None, "nothing is in git yet, neither here nor on the server."),
+    "no longer a member": (
+        "saved", "Not sent: you are no longer a member of {team}. Somebody has taken "
+        "you out of the member list on the server. Nothing is mixed or sent."),
+    "locked": (
+        None, "{team} is locked by {who} on {computer} since {since}: \"{reason}\".\n"
+        "Not sent, only in this folder: {file}. When the lock is gone, the next save "
+        "sends it."),
+    "locked, own commit": (
+        "saved", "Not sent: {team} is locked by {who} on {computer} since {since}: "
+        "\"{reason}\". Your commit {commit} waits beside it, so memfor takes nothing "
+        "back. When the lock is gone, the next save sends it."),
     # --- the server, or a hook before a push, says no
     "server refuses": (
         None, "not sent, only in this folder: {file}. The server refuses it: {reason}"),
     "push hook refuses": (
         None, "not sent, only in this folder: {file}. The hook before a push of this "
         "clone refuses it: {reason}"),
+    "old names stay": (None, "{notes} [stays|stay] for the others until then."),
     "no file named": (
         "saved", "Not sent: {who} refuses it: {reason}\nIf something in these notes "
         "must not go out: take it out, then\n  {as_one}\n(it saves, and sends all that "
@@ -356,6 +298,7 @@ _SAVED = {
         "from the folders of all other computers, yours too; what was sent before "
         "stays in the history."),
     "stays": (None, "{file} stays: somebody has changed it."),
+    "stays, plan held": (None, "{file} stays: another run has this plan now."),
     "ignored": (None, "not sent: {file} is ignored by {gitignore}, line {line}."),
     "shared": (
         "written", "It is for all teams, so it is not sent by itself. When it is "
@@ -375,9 +318,8 @@ _SAVED = {
     "news, for good": (
         None, _NEWS_FILE + "It cannot go into git: {why}. " + _NO_END
         + "put that right, or move the file out of the memory."),
-    "news, in the way": (
-        None, "news of the others wait: {file} lies in the way here. The next save "
-        "tries again."),
+    "news, git": (
+        None, "news of the others wait: {reason}. The next save tries again."),
     "news, others write": (
         None, "news of the others wait: somebody is writing in {n} other "
         "[folder|folders]. The next save tries again."),
@@ -387,13 +329,29 @@ _SAVED = {
     "news, a name": (
         None, "news of the others wait: this computer cannot hold the name {file}. "
         "Somebody must rename it on another computer."),
+    "lists fail": (
+        None, "the notes of the others are here, but the list of {path} could not be "
+        "made anew: {reason}. This makes it:\n  {rebuild}"),
     # --- the shelf
     "lost a conflict": (
         None, "{file}: somebody changed the same line. Their line stands. Your whole "
         "text is kept:\n  {shelf}\n" + _PUT_BACK),
     "no text": (
         None, "{file}: somebody changed it too, and git cannot join it line by line. "
-        "Theirs stands. Yours is kept whole:\n  {shelf}\n" + _PUT_BACK),
+        "Theirs stands. " + _KEPT_WHOLE + _PUT_BACK),
+    "name taken": (
+        None, "{file}: the server has {other}, and not every system can hold both "
+        "names. Theirs stands. " + _KEPT_WHOLE
+        + "Put it under another name, then:  {aside_done}"),
+    "team gone": (
+        None, "{file}: somebody has taken the folder of these notes out of this memory. "
+        + _KEPT_WHOLE + "Put what you need into another note, then:  {aside_done}"),
+    "plan held": (
+        None, "{file}: this plan is run by {who} on {computer} now. The text there "
+        "stands. " + _KEPT_WHOLE + _PUT_BACK),
+    "plan changed": (
+        None, "{file}: somebody has changed run.json of this plan and has not taken the "
+        "run over. The text there stands. " + _KEPT_WHOLE + _PUT_BACK),
     "aside": (
         None, "{n} [text lies|texts lie] aside, the newest from {file}:  {aside}"),
     "aside, entry": (None, "{number}  {branches}, {why}\n  {shelf}"),
@@ -465,19 +423,30 @@ _SAVED = {
     "own fault": (
         None, "{done}: {file}. memfor itself has failed: {reason}. The place is in "
         "{log}."),
+    "own fault, no file": (
+        None, "{done}. memfor itself has failed: {reason}. The place is in {log}."),
     "no second copy": (
         None, "your memory exists only on this computer. A second copy:\n  "
         "{second_copy}"),
 }
 
+#: `{main?}` in a sentence: these words, but only if the part `main` is there.
+_SOMETIMES = {
+    "main": "Its main branch is {main} now. ",
+    "all": "Ask who knows why. It has: {all}. ",
+    "anew": "This clone and {anew} there have no common beginning: " + _NO_BEGINNING,
+    "fits": "These branches there hold a memory: {fits}. ",
+}
 #: Parts that are nearly always the same.
 _USUAL = {"gone": "is no longer on the server", "who": "the server",
-          "pointer": "--set-org-root"}
-#: Lists: `branches` names all, `notes` the first three, any other the first one.
-_LISTED = {"branches": None, "notes": 3}
+          "pointer": "--set-org-root",
+          "how": "has unsaved text here and was changed on the server"}
+#: Lists: of branches all are named, of `notes` the first three, else the first one.
+_LISTED = {"branches": None, "all": None, "anew": None, "fits": None, "notes": 3}
 #: Addresses, never with a password.
 _ADDRESSES = ("address", "old", "new")
 _PART_RE = re.compile(r"\{(\w+)\}")
+_SOMETIMES_RE = re.compile(r"\{(\w+)\?\}")
 
 
 def _listed(value, most):
@@ -494,6 +463,13 @@ def _first(names):
     return shown(names[0]) + (" (and %d more)" % (len(names) - 1) if names[1:] else "")
 
 
+def names_files(situation):
+    """Does this sentence begin with the files that a command has written? Whoever
+    knows them hands them over as `file`.
+    """
+    return _SAVED[situation][0] is not None
+
+
 def saved(situation, **parts):
     """The answer after a save, ready to be printed to the error output.
 
@@ -504,6 +480,8 @@ def saved(situation, **parts):
     head, text = _SAVED[situation]
     if head and parts.get("file") is not None:
         text = _HEADS[head] + text
+    text = _SOMETIMES_RE.sub(
+        lambda m: _SOMETIMES[m.group(1)] if parts.get(m.group(1)) else "", text)
     parts = dict(_USUAL, **parts)
     parts.update((k, without_login(parts[k])) for k in _ADDRESSES if k in parts)
     text = re.sub(r"\[([^|\]]*)\|([^\]]*)\]",
@@ -565,6 +543,7 @@ _EXPORTS = [
     "place",
     "program",
     "suggest",
+    "names_files",
     "saved",
     "no_lock",
     "login_needs",

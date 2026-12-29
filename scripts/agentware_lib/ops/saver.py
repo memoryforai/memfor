@@ -10,7 +10,7 @@ the copy of what git may throw away (agentware_lib.ops.savecopy); on which branc
 the memory is kept (agentware_lib.ops.savebranch); sending and receiving; the
 sentences (agentware_lib.core.say); the lock of the index, which the writer holds.
 Layer deps: ops -> core (kblayout, notenames, paths) and ops (gitenv, gitobjects,
-savebranch, savecopy, savekeys, savelist, saverundo, shelf, shelfcopy).
+savebranch, savecopy, savekeys, savelist, savemove, saverundo, shelf, shelfcopy).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 A save never raises for something that git, a hook or the disk says no to: the note
@@ -20,7 +20,7 @@ guessed: where two things could be meant, a person is asked once.
 
 import os
 import re
-import sys
+import time
 import traceback
 
 import agentware_lib.core.kblayout as kblayout
@@ -32,6 +32,7 @@ import agentware_lib.ops.savebranch as savebranch
 import agentware_lib.ops.savecopy as savecopy
 import agentware_lib.ops.savekeys as savekeys
 import agentware_lib.ops.savelist as savelist
+import agentware_lib.ops.savemove as savemove
 import agentware_lib.ops.saverundo as saverundo
 import agentware_lib.ops.shelf as shelf
 import agentware_lib.ops.shelfcopy as shelfcopy
@@ -43,6 +44,8 @@ LOOKS = 5           # so often a list is made again because a file has gone
 _REFUSALS = 15      # so many and no success: it is no matter of one file
 _NOTHING = re.compile(rb"^(nothing to commit|nothing added|no changes added)", re.M)
 FAULT = "memfor itself has failed"
+#: [(kind of error, its trace)] of this process, for whoever writes it into the log.
+FAULTS = []
 
 
 class Refused(Exception):
@@ -63,12 +66,20 @@ class Answer:
     failed  True if something of it could not be committed and should have been
     aside   (situation, parts): the sentence about the shelf, None if nothing lies
             there. It is said last, whatever became of the save
+
+    For the send that comes after it:
+    wrote   {git's name of a file: the text that the command wrote, None: deleted}
+    out     the files that are not in git with their text, `stays` {file: why}
+    began   when the save began, in the numbers of the shelf
+    came    the files of the others that a cut move has brought after all
     """
 
     def __init__(self, state, notes=(), commit=None, new=False, failed=False):
         self.state, self.notes = state, list(notes)
         self.commit, self.new, self.failed = commit, new, failed
         self.aside = None
+        self.wrote, self.out, self.stays, self.began = {}, set(), {}, 0
+        self.came = []
 
 
 class _Job:
@@ -85,6 +96,8 @@ class _Job:
         self.wrote, self.before = {}, {}  # {file: its text}, by the command; in git
         self.commit, self.new, self.failed = None, False, False
         self.out = set()      # files that are not in git with their text
+        self.stays = {}       # {file: why it cannot go into git}
+        self.came = []        # see Answer
 
     def say(self, situation, **parts):
         self.notes.append((situation, parts))
@@ -145,7 +158,7 @@ def _committer(clone, title):
     return go
 
 
-def _unstage(clone, files):
+def unstage(clone, files):
     """Exactly these: what a person takes out of git at this moment stays out."""
     if files:
         gitenv.git(clone.top, LITERAL, "reset", "-q", *FED, inp=feed(files), ok=False)
@@ -203,7 +216,7 @@ def _tidy(clone, job):
         job.new = True
     if by_hand:
         job.say("out of git", file=by_hand)
-    _unstage(clone, staged + old)
+    unstage(clone, staged + old)
     mine = clone.folder(job.team) if job.team or clone.flat else job.area
     if any(f.startswith(mine) for f in local):  # else each git status shows them
         kblayout._ensure_kb_gitignore(clone.on_disk(mine))
@@ -234,6 +247,7 @@ def _ready(clone, job):
     opened = clone.branch()
     if opened is None:
         raise savebranch.elsewhere(clone, None, None)
+    job.came = savemove.settle(clone, job.say)
     if not savebranch.larger(clone):
         job.on = savebranch.noted(clone)["branch"]
         if opened != job.on:
@@ -305,7 +319,7 @@ def _commit(clone, job):
     go = sorted(set(clone.spelled(go, have)) & there
                 - set(clone.spelled([f for f, _ in no], have)))
     refused = _committed(clone, title, go, held, no)
-    _unstage(clone, [f for f, _ in refused] + list(held) + sorted(empty))
+    unstage(clone, [f for f, _ in refused] + list(held) + sorted(empty))
     job.commit = (gitenv.asked(clone.top, "rev-parse", "-q", "--verify", job.on)
                   if job.on else clone.head())
     done = [f for f in go if f not in dict(refused) and f not in held]
@@ -319,6 +333,7 @@ def _commit(clone, job):
     _tell_all(job, look, done, no, refused, held)
     job.failed = bool(refused)
     job.out = set(clone.spelled([f for f, _ in no + refused], have)) | set(held) | empty
+    job.stays = dict(no + refused)
     _check_written(clone, job, have)
 
 
@@ -336,7 +351,7 @@ def _look_back(clone, job, was, title, look, done):
                job.commit)
     job.commit = new
     late = [f for f in done if f in look.keys]
-    _unstage(clone, late)
+    unstage(clone, late)
     return [(f, savekeys.WHY) for f in late]
 
 
@@ -390,15 +405,16 @@ def _as_git(clone, texts, have):
     return out
 
 
-def _reason(exc):
+def reason_of(exc):
     """The reason in one line. An error that nobody expected is named as memfor's
-    own, and its trace goes to the error output.
+    own, and its trace is kept in FAULTS.
     """
     if isinstance(exc, OSError):
         return exc.strerror or str(exc)
     if isinstance(exc, (gitenv.GitError, NotYet, gitenv.Busy)):
         return str(exc)
-    traceback.print_exc(file=sys.stderr)
+    FAULTS.append((type(exc).__name__, "".join(
+        traceback.format_exception(type(exc), exc, exc.__traceback__))))
     return "%s (%s)" % (FAULT, type(exc).__name__)
 
 
@@ -433,9 +449,10 @@ def save(folder, team, wrote=None, area=None, title=None, limit=WAIT):
         return Answer("here")
     if is_engine(clone):
         return Answer("refused", failed=True)
-    answer = _saved(clone, _Job(clone, team, area, title or _plain_title(team)),
-                    wrote, limit)
-    answer.aside = _lies(clone, team)
+    began, job = time.time_ns(), _Job(clone, team, area, title or _plain_title(team))
+    answer = _saved(clone, job, wrote, limit)
+    answer.wrote, answer.out, answer.stays = job.wrote, job.out, job.stays
+    answer.began, answer.aside, answer.came = began, _lies(clone, team), job.came
     return answer
 
 
@@ -449,7 +466,7 @@ def _commit_and_look(clone, job):
     try:
         shelfcopy.look(clone, job.team, job.say)
     except Exception as exc:  # whatever it is, the commit is made all the same
-        job.say("shelf fails", reason=_reason(exc))
+        job.say("shelf fails", reason=reason_of(exc))
     if late:
         raise late
 
@@ -458,7 +475,7 @@ def _lies(clone, team):
     try:
         return shelf.lies(clone, team)
     except Exception as exc:  # a shelf that cannot be read ends no save
-        return "shelf fails", dict(reason=_reason(exc))
+        return "shelf fails", dict(reason=reason_of(exc))
 
 
 def _saved(clone, job, wrote, limit):
@@ -481,7 +498,7 @@ def _saved(clone, job, wrote, limit):
         job.notes.insert(0, (exc.situation, exc.parts))
         return Answer("folder", job.notes, failed=True)
     except Exception as exc:  # whatever it is, the note is written
-        job.say("not in git", reason=_reason(exc))
+        job.say("not in git", reason=reason_of(exc))
         return Answer("folder", job.notes, failed=True)
     out = job.out & set(job.wrote) if job.wrote else job.out
     return Answer("folder" if out else "here", job.notes, job.commit, job.new, job.failed)
@@ -514,7 +531,7 @@ def waiting(folder, team, area=None):
         files = savelist.listed(clone, job.area, known)[0]
         return (bad, files) if files else None
     except (gitenv.GitError, OSError) as exc:
-        return NotYet("not in git", reason=_reason(exc)), []
+        return NotYet("not in git", reason=reason_of(exc)), []
 
 
 def keys_waiting(folder, team, area=None):
@@ -536,6 +553,10 @@ def _stands_in_the_way(clone):
     bad = saverundo.stopped(clone)
     if bad:
         return bad
+    try:
+        saverundo.cut(clone)  # one that can be read is put right by the next save
+    except NotYet as exc:
+        return exc
     kept, opened = savebranch.home(clone).get("branch"), clone.branch()
     if kept == opened or savebranch.larger(clone):
         return None
@@ -549,6 +570,8 @@ _EXPORTS = [
     "Answer",
     "sift",
     "is_engine",
+    "unstage",
+    "reason_of",
     "save",
     "lies",
     "waiting",

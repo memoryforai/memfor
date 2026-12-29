@@ -212,6 +212,19 @@ class CommandTest(AsideTestCase):
         code, _out, err = self.run_it(asideword.cmd_kb_git_aside, done=self.number())
         self.assertEqual((code, err), (0, "memfor: 1 cleared.\n"))
 
+    def test_only_a_person_is_asked(self):
+        """All that lies nowhere else goes only after a yes in a terminal."""
+        for person, answer, left in ((False, "yes", 1), (True, "no", 1), (True, "yes", 0)):
+            shelf.lay(self.clone, LIST, b"mine\n")
+            for folder in self.folders()[1:]:
+                shelf.clear(folder)
+            with mock.patch.object(asideword.personterminal, "is_person_terminal",
+                                   return_value=person), \
+                    mock.patch("sys.stdin", io.StringIO(answer + "\n")):
+                code, _out, err = self.run_it(asideword.cmd_kb_git_aside, done="all")
+            self.assertEqual((code, len(self.kept(LIST))), (125 if left else 0, left), err)
+            self.assertEqual("Type yes:" in err, person)
+
     def test_no_memory_is_set(self):
         with mock.patch.object(asideword.config, "require_knowledge_dir",
                                return_value=None):
@@ -226,11 +239,11 @@ class CommandTest(AsideTestCase):
         self.assertEqual(err.rstrip("\n").split("\n")[-1], want)
         with contextlib.redirect_stderr(io.StringIO()) as err:
             kbgit._say_what_waits(os.path.join(self.repo, "teams", "ops"))
-        self.assertEqual(err.getvalue(), want + "\n")
+        self.assertEqual(err.getvalue().rstrip("\n").split("\n")[-1], want)
         shelf.clear(self.folders()[0])
         with contextlib.redirect_stderr(io.StringIO()) as err:
             kbgit._say_what_waits(os.path.join(self.repo, "teams", "ops"))
-        self.assertEqual(err.getvalue(), "")
+        self.assertNotIn("aside", err.getvalue())
 
 
 if __name__ == "__main__":

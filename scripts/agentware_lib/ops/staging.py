@@ -3,34 +3,26 @@
 Owns: `kb-git commit` (cmd_kb_git_commit): which memory is meant (_memory_of), the
 subject and its rules (COMMIT_MSG_RE / COMMIT_SUBJECT_MAX / COMMIT_TOPICS_LIMIT /
 kb_changed_knowledge_topics / _format_topics_label / _truncate_subject), what is
-printed; the fast-forward pull/fetch primitives (git_pull_ff / git_fetch) + pull CLI
-(cmd_kb_git_pull); the conflict-introspection helpers (git_unmerged_paths /
-git_rebase_in_progress / file_has_conflict_markers); the push primitive + rejection
-classifier (git_push / _push_was_rejected / RC_REPUSH_RACE); the entry-id readers the
-nothing-lost gate compares (git_entry_ids_at_ref / kb_entry_ids); and the bounded-retry
-backoff schedule (KB_PUSH_MAX_RETRIES / _KB_PUSH_BACKOFF_BASE / _KB_PUSH_BACKOFF_CAP /
-_kb_push_backoff_delay).
+printed; the pull of `kb-git` by name (git_fetch / cmd_kb_git_pull, from ops.kbpull);
+what an open merge or rebase of a person has left (git_unmerged_paths /
+git_rebase_in_progress); and the entry ids that the nothing-lost gate compares
+(git_entry_ids_at_ref / entry_ids_of).
 
 Does NOT own: what goes into a commit and what stays out (agentware_lib.ops.saver);
 the team-scoped allowlist and the caps (agentware_lib.ops.kbstage, re-exported here).
-Nor the nothing-lost gate kb_nothing_lost_gate and the push/merge orchestration
-kb_git_push_once / kb_git_push_synced / kb_git_merge_continue + cmd_kb_git_push /
-cmd_kb_git_merge_continue + the `kb-git` registrar register_kb_git -- these CONSUME the
-primitives above and moved to a NEW pure-sink module ops.kbsync (wave-6 seam 20; the wave-5
-deferral is complete now that rebuild_kb / build_index_from_frontmatter live in
-knowledge.index). Also does NOT own the git state queries (ops.kbgit) or the git runners
-(core.gitio, and ops.gitenv for a commit).
+Nor what is sent and when (ops.savesend), nor the nothing-lost gate
+kb_nothing_lost_gate, cmd_kb_git_push / cmd_kb_git_merge_continue and the `kb-git`
+registrar register_kb_git (ops.kbsync, which reads the ids here). Also does NOT own the
+git state queries (ops.kbgit) or the git runners (core.gitio, and ops.gitenv for a commit).
 
 Layer deps: ops.staging -> core (config/frontmatter/orgkeys/paths/gitio/say) + knowledge
-(index) + same-layer ops edges to gitenv, kbgit, kbstage and saver.
+(index) + same-layer ops edges to gitenv, kbgit, kbstage, saveanswer, savelists and saver.
 
 Determinism: read-only git introspection + deterministic string ops over the staged diff
-(INV-1: the retry backoff jitter is derived from attempt+pid, NO RNG). No new dependency
-(shells `git` only); every helper takes an explicit target dir and degrades gracefully.
+(INV-1). No new dependency (shells `git` only); every helper takes an explicit target dir and degrades gracefully.
 
-_EXPORTS is imported BY NAME onto the scripts/agentware facade so the resident deferred
-kb_nothing_lost_gate / kb_git_push_once / kb_git_push_synced / kb_git_merge_continue +
-their cmd_* handlers + the resident loop-sync / org-lint callers + the kb-git registrar
+_EXPORTS is imported BY NAME onto the scripts/agentware facade so the nothing-lost
+gate, the cmd_* handlers, the loop-sync / org-lint callers and the kb-git registrar
 resolve these as bare names, and load_cli tests reach them as CLI.<name>.
 Fan-in: 8 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 """
@@ -61,9 +53,12 @@ from agentware_lib.ops.kbstage import (   # noqa: F401  (re-export)
 )
 import agentware_lib.knowledge.index as index
 import agentware_lib.ops.gitenv as gitenv
+import agentware_lib.ops.gitobjects as gitobjects
+import agentware_lib.ops.saveanswer as saveanswer
+import agentware_lib.ops.savelists as savelists
 import agentware_lib.ops.saver as saver
 from agentware_lib.core.gitio import (
-    _git, _git_head, _git_noninteractive_env)
+    _git, _git_head)
 # Bound BY NAME because the ported pull path is the preserved monolith's body
 # verbatim and calls these bare. The two POST-PULL RECONCILIATIONS it restores
 # are the reason this port matters: without them a fast-forward that brought in
@@ -83,7 +78,7 @@ from agentware_lib.core.paths import REPO_ROOT
 # pre-split caller and monkeypatch target (`staging.cmd_kb_git_pull`) resolves
 # unchanged.
 from agentware_lib.ops.kbpull import (   # noqa: F401  (re-export)
-    cmd_kb_git_pull, git_fetch, git_pull_ff, _kb_entry_files_changed,
+    cmd_kb_git_pull, git_fetch, _kb_entry_files_changed,
     _rebuild_kb_after_pull, _skill_reconcile_after_pull)
 from agentware_lib.ops.kbgit import (
     _sanitize_commit_tag, git_changed_paths, git_has_upstream, git_is_clean,
@@ -201,6 +196,18 @@ def _memory_of(target):
     return here, None, None
 
 
+def _tell(folder, team, answer, lists):
+    """What a person reads of this save besides its commit: on the error output."""
+    said = [say.saved(situation, **parts) for situation, parts in answer.notes + lists
+            if not saveanswer.is_fault(situation, parts)]
+    said += saveanswer.faults(saveanswer.log_of(folder, team), (
+        "the notes are written" if answer.failed else "the notes are saved"))
+    if answer.aside:
+        said.append(say.saved(answer.aside[0], **answer.aside[1]))
+    for line in said:
+        sys.stderr.write(line + "\n")
+
+
 def cmd_kb_git_commit(args):
     """Save ONLY the knowledge-base repo, as one conventional commit; no network.
 
@@ -252,8 +259,9 @@ def cmd_kb_git_commit(args):
 
     with index._index_lock(target):
         answer = saver.save(folder, team, area=area, title=title)
-    for situation, parts in answer.notes + [answer.aside] * bool(answer.aside):
-        sys.stderr.write(say.saved(situation, **parts) + "\n")
+        clone = gitenv.Clone(folder)
+        lists = savelists.renew(clone, savelists.touched(clone, answer.came))
+    _tell(folder, team, answer, lists)
     if answer.new:
         print("kb-git commit: %s — %s" % tuple(gitenv.line(
             target, "log", "-1", "--abbrev=9", "--format=%h%x00%s",
@@ -276,10 +284,8 @@ def git_rebase_in_progress(target):
     """True iff a rebase is currently paused/in progress in `target`.
 
     Checks both git rebase backends (merge → `rebase-merge`, am → `rebase-apply`)
-    via `rev-parse --git-path`, which respects worktrees. Used by the prose-merge
-    path (Phase 5): `kb-git push --on-prose-conflict pause` leaves a rebase in
-    progress for the MERGE_PROMPT, and `kb-git merge-continue` only proceeds when
-    one is actually in progress.
+    via `rev-parse --git-path`, which respects worktrees. The saver never starts one:
+    an open one is the work of a person, and whoever writes has to see it.
     """
     for marker in ("rebase-merge", "rebase-apply"):
         cp = _git(target, "rev-parse", "--git-path", marker)
@@ -295,55 +301,13 @@ def git_rebase_in_progress(target):
     return False
 
 
-def file_has_conflict_markers(path):
-    """True iff `path` still contains git conflict markers (`<<<<<<<`/`>>>>>>>`).
-
-    Only the 7-angle-bracket markers are checked: they never occur in normal
-    prose/markdown, so this avoids false positives on a `=======` setext heading
-    or horizontal rule. The nothing-lost prose merge (Phase 5) refuses to continue
-    a rebase while any reconciled entry file still carries an unresolved marker.
-    """
-    try:
-        with open(path, encoding="utf-8", errors="replace") as f:
-            for line in f:
-                if line.startswith("<<<<<<<") or line.startswith(">>>>>>>"):
-                    return True
-    except OSError:
-        return False
-    return False
-
-
-def git_push(target):
-    """`git push` to the upstream; non-interactive. Returns the CompletedProcess."""
-    return _git(target, "push", env=_git_noninteractive_env())
-
-
-def _push_was_rejected(cp):
-    """True iff a non-zero push failed because the upstream moved (non-fast-forward).
-
-    Distinguishes a resolvable rejection (rebase + retry) from an offline / auth /
-    network failure (graceful skip, C-4). Matches git's stable wording.
-    """
-    blob = ((cp.stderr or "") + (cp.stdout or "")).lower()
-    return ("rejected" in blob or "non-fast-forward" in blob
-            or "fetch first" in blob or "updates were rejected" in blob)
-
-
-# Distinct return code for a re-push RACE (upstream moved again between our
-# resolve and our push). It is recoverable — `kb_git_push_synced` retries the
-# whole pull→resolve→push up to a bounded cap (C-2) — so it is kept separate from
-# a fail-loud rc 1. Never surfaced to a CLI caller: the wrapper maps an exhausted
-# race to a plain rc 1.
-RC_REPUSH_RACE = 4
-
-
 def git_entry_ids_at_ref(target, ref, rel_prefix=None):
     """Set of entry frontmatter IDs present at a git ref's tree, or None.
 
     Lists the tree at `ref` WITHOUT a checkout (`git ls-tree -r`), keeps only
     indexable entry files (the same `<sub>/…md` candidate rule as
-    `scan_entry_files`, minus the `<sub>/index.md` rosters), reads each blob via
-    `git show <ref>:<path>`, and parses its frontmatter `id`. Returns None when
+    `scan_entry_files`, minus the `<sub>/index.md` rosters), reads all of them with
+    one git, and parses the frontmatter `id` of each. Returns None when
     `ref` does not resolve, so the nothing-lost gate can SKIP an unavailable
     parent (e.g. `@{upstream}` during a detached-HEAD rebase) rather than
     mis-count it as empty. Pure git — no new dependency (C-5).
@@ -355,12 +319,13 @@ def git_entry_ids_at_ref(target, ref, rel_prefix=None):
     """
     if rel_prefix is None:
         rel_prefix = kb_rel_prefix(target)
-    ls = _git(target, "ls-tree", "-r", "--name-only", ref)
+    # --full-tree: in a team's folder git lists only that folder else, by names that
+    # begin there, and then no entry matches the prefix.
+    ls = _git(target, "ls-tree", "-r", "-z", "--full-tree", "--name-only", ref)
     if ls.returncode != 0:
         return None
-    ids = set()
-    for rel in ls.stdout.splitlines():
-        rel = rel.strip().strip('"')
+    files = []
+    for rel in ls.stdout.split("\0"):
         if not rel.endswith(".md"):
             continue
         inner = _strip_rel_prefix(rel, rel_prefix)
@@ -371,48 +336,19 @@ def git_entry_ids_at_ref(target, ref, rel_prefix=None):
             continue
         if not index._is_sync_candidate(inner):
             continue
-        show = _git(target, "show", "%s:%s" % (ref, rel))
-        if show.returncode != 0:
-            continue
-        fields, _body = frontmatter.split_frontmatter(show.stdout)
+        files.append(rel)
+    return entry_ids_of(gitobjects.texts(target, ref, files).values())
+
+
+def entry_ids_of(texts):
+    """The ids in the frontmatter of these texts (bytes, None for a missing one)."""
+    ids = set()
+    for text in texts:
+        fields, _body = frontmatter.split_frontmatter(
+            (text or b"").decode("utf-8", "replace"))
         if fields and fields.get("id"):
             ids.add(fields["id"])
     return ids
-
-
-def kb_entry_ids(target):
-    """Set of entry frontmatter IDs in the WORKING TREE at `target`.
-
-    The same enumeration the index derives from (`scan_entry_files` +
-    `read_entry_frontmatter`); used by the nothing-lost gate to compute the
-    MERGED entry-ID set after a resolution.
-    """
-    ids = set()
-    for rel in index.scan_entry_files(target):
-        fm = frontmatter.read_entry_frontmatter(os.path.join(target, rel))
-        if fm.get("id"):
-            ids.add(fm["id"])
-    return ids
-
-
-# Org-scale push retry: a shared knowledge repo behind a server-side write lock
-# strands ~40% of pushes at ~100 concurrent writers (measured on a centrally
-# hosted git server). Raise the retry cap and add exponential backoff + jitter so
-# a lost fast-forward race retries instead of failing the run. Jitter is
-# DETERMINISTIC (attempt + pid derived) — no RNG (INV-1 forbids Math.random in the
-# moat; this is off the recall path but we keep it reproducible). Cap ~8-10 models
-# peak strand 40% -> < 10%.
-KB_PUSH_MAX_RETRIES = 8
-_KB_PUSH_BACKOFF_BASE = 0.2   # seconds
-_KB_PUSH_BACKOFF_CAP = 5.0    # seconds
-
-
-def _kb_push_backoff_delay(attempt):
-    """Deterministic exponential backoff + jitter for push retry `attempt` (1-based)."""
-    base = min(_KB_PUSH_BACKOFF_BASE * (2 ** (attempt - 1)), _KB_PUSH_BACKOFF_CAP)
-    # Deterministic jitter in [0, base/2): derived from attempt + pid, no RNG.
-    jitter = (base / 2.0) * (((attempt * 2654435761 + os.getpid()) % 1000) / 1000.0)
-    return base + jitter
 
 
 _EXPORTS = [
@@ -422,11 +358,8 @@ _EXPORTS = [
     "COMMIT_MSG_RE",
     "COMMIT_SUBJECT_MAX", "COMMIT_TOPICS_LIMIT", "kb_changed_knowledge_topics",
     "_format_topics_label", "_truncate_subject", "cmd_kb_git_commit",
-    "git_pull_ff",
     "git_fetch", "cmd_kb_git_pull", "_is_derived_rel", "git_unmerged_paths",
-    "git_rebase_in_progress", "file_has_conflict_markers", "git_push", "_push_was_rejected",
-    "RC_REPUSH_RACE", "git_entry_ids_at_ref", "kb_entry_ids", "KB_PUSH_MAX_RETRIES",
-    "_KB_PUSH_BACKOFF_BASE", "_KB_PUSH_BACKOFF_CAP", "_kb_push_backoff_delay",
+    "git_rebase_in_progress", "git_entry_ids_at_ref", "entry_ids_of",
     "_kb_commit_subject",
 ]
 

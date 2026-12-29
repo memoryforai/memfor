@@ -5,14 +5,6 @@ only through `test_kb_git*` (the staging/commit/pull/push WORKFLOW) and through
 whatever else happened to shell git, so a break confined to these read-only
 state helpers reddened somebody else's file, or nobody's.
 
-The load-bearing half is `_first_line`, the shared reduction wave 8 extracted
-from six sites across `ops.kbsync` and `ops.kbpull`. It is TWO-STAGE on
-purpose — callers pass `cp.stderr or OUTER` as the text and a possibly
-DIFFERENT `INNER` as the fallback — and the ONLY input that separates the two
-stages is a stderr that is TRUTHY BUT BLANK. A single-fallback extraction
-passes every ordinary test and silently rewrites two of the six notes, so both
-directions are asserted here rather than assumed.
-
 Every git-touching test drives a throwaway repo under `mkdtemp`: nothing here
 reads the operator's checkout or knowledge base.
 """
@@ -67,76 +59,6 @@ def _capture(fn, *a, **k):
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
         rv = fn(*a, **k)
     return rv, out.getvalue(), err.getvalue()
-
-
-class FirstLineTest(unittest.TestCase):
-    """`_first_line` — the shared two-stage reduction (wave 8's seam).
-
-    Pure: no git, no filesystem. Each test names the caller shape it protects.
-    """
-
-    def test_returns_the_first_line_of_multi_line_text(self):
-        self.assertEqual(
-            kbgit._first_line("fatal: it broke\nhint: try again\n", "FB"),
-            "fatal: it broke")
-
-    def test_single_line_without_trailing_newline(self):
-        self.assertEqual(kbgit._first_line("just this", "FB"), "just this")
-
-    def test_empty_text_takes_the_fallback(self):
-        self.assertEqual(kbgit._first_line("", "FB"), "FB")
-
-    def test_none_text_takes_the_fallback(self):
-        """Callers hand it `cp.stderr`, which a CompletedProcess stand-in (and
-        a `capture_output=False` run) can leave as None."""
-        self.assertEqual(kbgit._first_line(None, "FB"), "FB")
-
-    def test_whitespace_only_text_takes_the_fallback(self):
-        """THE row the two-stage contract exists for. A caller writes
-        `_first_line(cp.stderr or OUTER, INNER)`: an ABSENT stderr never reaches
-        here (OUTER was substituted upstream and comes back as the first line),
-        so the fallback is reachable ONLY from a stderr that is truthy and
-        blank — which is why OUTER and INNER may differ."""
-        self.assertEqual(kbgit._first_line("   \n\t\n  ", "INNER"), "INNER")
-
-    def test_the_two_stages_are_independently_selectable(self):
-        """Absent vs blank must reach DIFFERENT strings when the caller asks
-        for different strings. A single-fallback extraction collapses these two
-        assertions into one answer and this test is the one that reddens."""
-        self.assertEqual(kbgit._first_line("" or "OUTER", "INNER"), "OUTER")
-        self.assertEqual(kbgit._first_line("  \n" or "OUTER", "INNER"), "INNER")
-
-    def test_leading_blank_lines_are_skipped_not_returned(self):
-        """`.strip()` already removes every leading line boundary, so the first
-        element is never blank — the property that lets the filtered and
-        unfiltered spellings of this idiom agree on every input."""
-        self.assertEqual(kbgit._first_line("\n\n \nreal first\nsecond\n", "FB"),
-                         "real first")
-
-    def test_interior_blank_lines_do_not_become_the_answer(self):
-        self.assertEqual(kbgit._first_line("first\n\n\nsecond", "FB"), "first")
-
-    def test_exotic_line_boundaries_are_stripped_like_newlines(self):
-        """`str.splitlines` splits on \\x0b/\\x0c/\\x85 too, and `str.strip`
-        counts each as whitespace — so a text made only of them is BLANK, not a
-        list of empty lines that would index a blank string out."""
-        self.assertEqual(kbgit._first_line("\x0b\x0c\x85", "FB"), "FB")
-        self.assertEqual(kbgit._first_line("\x0balpha", "FB"), "alpha")
-
-    def test_fallback_is_returned_verbatim_including_empty_string(self):
-        """One live caller passes "" as INNER, so an implementation that
-        substituted a default for a falsy fallback would change that note."""
-        self.assertEqual(kbgit._first_line("", ""), "")
-        self.assertEqual(kbgit._first_line("  \n", ""), "")
-
-    def test_the_line_is_returned_as_the_whole_text_strip_left_it(self):
-        """The reduction strips the WHOLE TEXT, not each line — so a first line
-        keeps its own trailing spacing when another line follows it, and loses
-        it when it is also the last. Asserted rather than tidied because the
-        six call sites interpolate the result into an operator-facing note, and
-        `%s` renders whatever this returns."""
-        self.assertEqual(kbgit._first_line("   a  b   \nrest", "FB"), "a  b   ")
-        self.assertEqual(kbgit._first_line("   a  b   ", "FB"), "a  b")
 
 
 class SanitizeCommitTagTest(unittest.TestCase):
@@ -312,25 +234,6 @@ class GitStateTest(unittest.TestCase):
                 pass
         self.assertEqual(kbgit.git_changed_paths(self.repo), sorted(names))
 
-    def test_tracked_paths_reports_only_what_git_tracks(self):
-        with open(os.path.join(self.repo, "untracked.md"), "w",
-                  encoding="utf-8") as f:
-            f.write("u\n")
-        self.assertEqual(
-            kbgit.git_tracked_paths(self.repo,
-                                    ["README.md", "untracked.md"]),
-            ["README.md"])
-
-    def test_tracked_paths_is_empty_for_an_empty_request(self):
-        """The early return matters: `ls-files -- ` with no pathspec would list
-        the WHOLE index, so the de-commit step would untrack everything."""
-        self.assertEqual(kbgit.git_tracked_paths(self.repo, []), [])
-
-    def test_tracked_paths_is_empty_on_a_non_repo(self):
-        self.assertEqual(
-            kbgit.git_tracked_paths(self.plain, ["README.md"]), [])
-
-
 @unittest.skipUnless(HAVE_GIT, "git not available")
 class KbGitStatusCommandTest(unittest.TestCase):
     """`cmd_kb_git_status` — the read-only CLI handler."""
@@ -427,13 +330,6 @@ class ModuleSurfaceTest(unittest.TestCase):
 
     def test_all_mirrors_exports(self):
         self.assertEqual(list(kbgit.__all__), list(kbgit._EXPORTS))
-
-    def test_first_line_is_exported(self):
-        """Wave 8's shared helper is reached from `ops.kbpull` by NAME import
-        and from `ops.kbsync` through the module alias; dropping it from the
-        surface breaks the facade's bare-name re-export."""
-        self.assertIn("_first_line", kbgit._EXPORTS)
-
 
 if __name__ == "__main__":
     unittest.main()

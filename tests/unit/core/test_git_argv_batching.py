@@ -3,8 +3,8 @@
 REPRODUCED, not supposed: a legacy KB with 14,000 tracked log files raised
 `OSError: [Errno 7] Argument list too long` out of `kb-git commit`. A directory in the
 ignore contract enumerates whatever the repository tracks beneath it, so that list has
-no bound. `git_pathspec_batches` splits one for a command line; the commit hands its
-names to git through the input instead, and its test asserts the outcome.
+no bound. The commit hands its names to git through the input, and the test asserts the
+outcome.
 
 Stdlib-only unittest; every scenario runs against a throwaway temp repo (R-LOC-03).
 """
@@ -23,8 +23,6 @@ except ImportError:  # discover -s tests
 
 CLI = load_cli()
 
-from agentware_lib.core import gitio
-from agentware_lib.core.gitio import git_pathspec_batches
 
 
 def _have_git():
@@ -49,56 +47,12 @@ def _argv_bytes(paths):
     return sum(len(str(p).encode("utf-8")) + 1 for p in paths)
 
 
-class PathspecBatchesTest(unittest.TestCase):
-    """The batcher itself: budget respected, nothing dropped, nothing reordered."""
-
-    def test_batching_empty_yields_nothing(self):
-        self.assertEqual(list(git_pathspec_batches([])), [])
-
-    def test_batching_small_list_is_a_single_batch(self):
-        paths = ["a.md", "b.md", "c.md"]
-        self.assertEqual(list(git_pathspec_batches(paths)), [paths])
-
-    def test_batching_preserves_every_path_exactly_once_and_in_order(self):
-        paths = ["logs/sessions/%04d.md" % i for i in range(5000)]
-        batches = list(git_pathspec_batches(paths, max_bytes=4096))
-        self.assertGreater(len(batches), 1, "budget did not force a split")
-        flat = [p for b in batches for p in b]
-        self.assertEqual(flat, paths, "batching lost, duplicated or reordered a path")
-
-    def test_batching_every_batch_is_within_the_byte_budget(self):
-        paths = ["logs/sessions/%04d.md" % i for i in range(5000)]
-        for batch in git_pathspec_batches(paths, max_bytes=4096):
-            self.assertLessEqual(_argv_bytes(batch), 4096,
-                                 "batch exceeded its byte budget")
-
-    def test_batching_respects_the_count_cap(self):
-        paths = ["%d" % i for i in range(2500)]
-        for batch in git_pathspec_batches(paths, max_bytes=10 ** 9, max_count=100):
-            self.assertLessEqual(len(batch), 100)
-
-    def test_batching_yields_an_over_long_path_alone_rather_than_dropping_it(self):
-        # Silently skipping a path would leave a real file tracked forever, which
-        # is a worse failure than handing the kernel one long argument.
-        huge = "x" * 5000
-        batches = list(git_pathspec_batches(["a.md", huge, "b.md"], max_bytes=100))
-        flat = [p for b in batches for p in b]
-        self.assertIn(huge, flat)
-        self.assertEqual(flat, ["a.md", huge, "b.md"])
-        self.assertIn([huge], batches, "the over-long path was not isolated")
-
-    def test_batching_default_budget_leaves_headroom_under_arg_max(self):
-        # The reproduction raised at ~1.30 MB. A default anywhere near the
-        # platform ceiling would be a lock that passes and still breaks live.
-        self.assertLessEqual(gitio.GIT_ARGV_BATCH_BYTES, 256 * 1024)
-
-
 @unittest.skipUnless(HAVE_GIT, "git not available")
 class LargeLegacyMemoryTest(unittest.TestCase):
-    """The outcome the batches were made for: a large memory can be committed.
+    """A large memory can be committed.
 
-    The commit itself hands names to git through its input now, so no list of files
-    can be too long for a command line. Here the names alone are longer than that.
+    The commit hands names to git through its input, so no list of files can be too
+    long for a command line. Here the names alone are longer than that.
     """
 
     COUNT, NAME = 6500, "logs/sessions/%05d-" + "x" * 190 + ".md"

@@ -4,16 +4,19 @@ Owns: fill(), which brings the memory to the address that a person has typed, on
 nothing else lies there, and notes that it is kept there from now on; the question to a
 server whether it answers without a login; a folder on another drive that is made ready
 for it.
-Does NOT own: every later sending (agentware_lib.ops.kbsync); the note of the branch and
-its place (agentware_lib.ops.savebranch); why a login fails (agentware_lib.ops.gitlogin);
-the sentences (agentware_lib.core.saysetup).
+Does NOT own: every later sending (agentware_lib.ops.savesend); the push itself
+(agentware_lib.ops.saveserver) and what a key looks like (agentware_lib.ops.savekeys); the
+note of the branch and its place (agentware_lib.ops.savebranch); why a login fails
+(agentware_lib.ops.gitlogin); the sentences (agentware_lib.core.saysetup).
 Layer deps: features -> core, ops.
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
-What was sent cannot be taken back. So the server is looked at first, and it gets exactly
-one branch, the noted one, whichever is open here.
+What was sent cannot be taken back. So the server is looked at first, every commit is
+looked through for a key, and the server gets exactly one branch, the noted one, whichever
+is open here.
 """
 
+import collections
 import os
 import re
 import shutil
@@ -22,13 +25,24 @@ import tempfile
 import agentware_lib.core.say as say
 import agentware_lib.ops.gitenv as gitenv
 import agentware_lib.ops.gitlogin as gitlogin
+import agentware_lib.ops.saveagain as saveagain
 import agentware_lib.ops.savebranch as savebranch
+import agentware_lib.ops.savekeys as savekeys
+import agentware_lib.ops.saveserver as saveserver
 from agentware_lib.core.saysetup import Stop
 
+#: What a person has typed. public: although everybody can read there. as_one: the notes as
+#: they are now, without the commits before.
+Wish = collections.namedtuple("Wish", "address public as_one", defaults=(False, False))
+
 _WAIT = 30
-#: git's answers of a server that wants to know who asks.
-_WANTS_LOGIN = re.compile(r"could not read (Username|Password)|Authentication failed|"
-                          r"\b(401|403)\b", re.I)
+#: The first copy of a large memory takes its time, but not for ever.
+_FILL_SECONDS = 1800
+#: What git says of a server that shuts the door without asking who is there.
+_CLOSED = re.compile(r"\b(401|403)\b")
+#: git asks this helper for a login only if the server wants one. It has none, and leaves a
+#: sign. git's own words for the same thing change from version to version.
+_HELPER = "!f() { : > \"$MEMFOR_WAS_ASKED\"; }; f"
 #: What `git init --bare` puts into a folder: only that, and it was cut before its end.
 _BARE = frozenset(("HEAD", "config", "description", "hooks", "info", "objects", "refs",
                    "branches", "config.lock", "HEAD.lock"))
@@ -89,11 +103,12 @@ def _refs(clone, address):
 
 
 def _without_login(address, limit=_WAIT):
-    """Ask once as somebody whom the server does not know -> None if it answers, else
-    git's reason. The person's proxies and other ways to the server stay."""
+    """Ask once as somebody whom the server does not know -> (does it want a login, git's
+    reason); (False, None): it answers. The person's proxies and ways to it stay."""
     empty = tempfile.mkdtemp()
-    home = os.path.expanduser("~")
-    env = dict(gitenv.environment(), HOME=empty, GIT_ASKPASS="", SSH_ASKPASS="")
+    home, asked = os.path.expanduser("~"), os.path.join(empty, "asked")
+    env = dict(gitenv.environment(), HOME=empty, GIT_ASKPASS="", SSH_ASKPASS="",
+               MEMFOR_WAS_ASKED=asked.replace(os.sep, "/"))
     for path in (os.path.join(home, ".gitconfig"),
                  os.path.join(home, ".config", "git", "config")):
         if os.path.isfile(path):
@@ -102,12 +117,16 @@ def _without_login(address, limit=_WAIT):
     bare = re.sub(r"^(\w+://)[^/@]*@", r"\1", address)
     try:
         done = gitenv.git(
-            empty, "-c", "credential.helper=", "-c", "core.askPass=",
+            empty, "-c", "credential.helper=", "-c", "credential.helper=" + _HELPER,
+            "-c", "core.askPass=",
             "-c", "http.extraHeader=", "-c", "http.%s.extraHeader=" % bare,
             "ls-remote", "--", bare, ok=False, limit=limit, env=env)
+        wants = os.path.exists(asked)
     finally:
         shutil.rmtree(empty, ignore_errors=True)
-    return None if done.returncode == 0 else gitenv.why(done)
+    if done.returncode == 0:
+        return False, None
+    return wants or bool(_CLOSED.search(gitenv.why(done))), gitenv.why(done)
 
 
 def _web_twin(address):
@@ -118,58 +137,92 @@ def _web_twin(address):
     return "https://%s/%s" % found.groups() if found else None
 
 
-def _nobody_else_reads(clone, name, address):
+def _nobody_else_reads(clone, name, wish, address):
     """Stop if the server answers without a login, or if that cannot be seen."""
     real = gitenv.line(clone.top, "ls-remote", "--get-url", address)
+    also = "--as-one" if wish.as_one else ""
     if _is_folder(real) or real.startswith("file://"):
         return
     if re.match(r"(https?|ftps?|git)://", real):
-        reason = _without_login(real)
-        if reason and not _WANTS_LOGIN.search(reason):
-            raise Stop("copy maybe public", address=address, repository=name,
+        wants, reason = _without_login(real)
+        if reason and not wants:
+            raise Stop("copy maybe public", address=address, repository=name, also=also,
                        reason=reason.rstrip("."))
     else:
         twin = _web_twin(real)
-        reason = _without_login(twin, 10) if twin else "no page"
+        reason = _without_login(twin, 10)[1] if twin else "no page"
     if reason is None:
-        raise Stop("copy is public", address=address, repository=name)
+        raise Stop("copy is public", address=address, repository=name, also=also)
 
 
 # --- the filling ----------------------------------------------------------------------
-def fill(entry, address, public=False):
+def fill(entry, wish):
     """Bring the noted branch of this memory to an empty place, and note that it is kept
     there -> the address. Whoever calls again goes on where a kill has cut."""
-    clone = entry.clone
+    clone, address = entry.clone, wish.address
     if not clone.known:
         raise Stop("copy needs git", path=entry.folder)
     if entry.larger:
         raise Stop("copy of other work", path=entry.folder, more=entry.larger)
+    address = place(clone, address)
     try:
-        with gitenv.Lock(clone.send_lock, _WAIT), gitenv.Lock(clone.save_lock, _WAIT):
-            return _filled(clone, entry.name, place(clone, address), public)
+        with gitenv.Lock(clone.send_lock, _WAIT):
+            with gitenv.Lock(clone.save_lock, _WAIT):
+                kept = savebranch.noted(clone)
+            commit = savebranch.known(clone, kept["branch"])
+            if not commit:
+                raise Stop("copy needs a note", address=address)
+            goal = kept["goal"] or kept["branch"]
+            there = _looked_at(clone, entry.name, wish, address, commit, goal)
+            if there != commit:
+                commit = _without_a_key(clone, entry.name, wish, address, kept, commit, there)
+            remote = _remote(clone, address)
+            if there != commit:
+                _push(clone, address, dict(remote=remote, goal=goal), commit, there)
+            with gitenv.Lock(clone.save_lock, _WAIT):
+                return _noted(clone, kept["branch"], remote, goal)
     except gitenv.Busy as exc:
         raise Stop("copy, save at work", holder=str(exc).strip()) from exc
     except gitenv.NotYet as exc:
         raise Stop("copy needs a branch", address=address) from exc
 
 
-def _filled(clone, name, address, public):
-    kept = savebranch.noted(clone)
-    branch, goal = kept["branch"], kept["goal"] or kept["branch"]
-    commit = savebranch.known(clone, branch)
-    if not commit:
-        raise Stop("copy needs a note", address=address)
+def _looked_at(clone, name, wish, address, commit, goal):
+    """The place may have this memory -> the state of it that is there already, or None."""
     if _is_folder(address):
         _made_ready(address, goal)
     there = _refs(clone, address)
     mine = there.get(goal)
     if set(there) - {goal} or mine and not _holds(clone, commit, mine):
         raise Stop("copy not empty", address=address)
-    if not public:
-        _nobody_else_reads(clone, name, address)
-    remote = _remote(clone, address)
-    if not mine:
-        _push(clone, remote, address, commit, goal)
+    if not wish.public:
+        _nobody_else_reads(clone, name, wish, address)
+    return mine
+
+
+def _without_a_key(clone, name, wish, address, kept, commit, there):
+    """No commit that goes out holds a key, also none that a later one took out again
+    -> the commit that goes. `wish.as_one`: the notes as they are now become one commit."""
+    found = (savekeys.in_change(clone, there, commit) if wish.as_one else
+             savekeys.in_commits(clone, commit, there))
+    if wish.as_one and not found:
+        if saveagain.without(clone, kept, there, commit, (), _WAIT):
+            return savebranch.known(clone, kept["branch"])
+        raise gitenv.Busy("somebody has saved at this moment")
+    if found:
+        raise Stop("copy holds a key", address=address, repository=name,
+                   also="--public" if wish.public else "", **found)
+    return commit
+
+
+def _push(clone, address, goes, commit, there):
+    how, reason = saveserver.push(clone, goes, commit, there, _FILL_SECONDS)
+    if how != saveserver.SENT:
+        raise Stop("copy refused", address=address,
+                   reason=saveserver.shown(reason).rstrip("."))
+
+
+def _noted(clone, branch, remote, goal):
     for key, value in (("remote", remote), ("merge", goal)):
         gitenv.git(clone.top, "config",
                    "branch.%s.%s" % (savebranch.short(branch), key), value)
@@ -199,26 +252,8 @@ def _remote(clone, address):
     return name
 
 
-def _push(clone, remote, address, commit, goal):
-    """Exactly this commit, and only while there is no such branch there."""
-    done = gitenv.git(
-        clone.top, *clone.for_my_text(), "-c", "push.followTags=false",
-        "-c", "push.gpgSign=false", "-c", "push.recurseSubmodules=no",
-        "-c", "remote.%s.mirror=false" % remote, "push", "--porcelain",
-        "--force-with-lease=%s:" % goal, remote, "%s:%s" % (commit, goal), ok=False)
-    if done.returncode:
-        raise Stop("copy refused", address=address, reason=_reason(done))
-
-
-def _reason(done):
-    """What the server says, or git."""
-    said = [ln[len("remote:"):].strip() for ln in
-            done.stderr.decode("utf-8", "replace").splitlines()
-            if ln.startswith("remote:") and ln[len("remote:"):].strip()]
-    return (said[0] if said else gitenv.why(done)).rstrip(".")
-
-
 _EXPORTS = [
+    "Wish",
     "place",
     "fill",
 ]

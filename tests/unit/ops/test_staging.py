@@ -95,9 +95,12 @@ class StatusOfATeamTest(SaverTestCase):
         return run_cli(["kb-git", "status", "--path", target, *more], target)
 
     def test_what_waits_and_why(self):
-        self.assertEqual(self.status()[2], "")
+        kept = ("memfor: this memory is kept on branch main. It goes to origin, branch "
+                "main there (%s).\n" % self.slashes(self.hub))
+        self.assertEqual(self.status()[2], kept)
+        self.save("ops")
         self.git("switch", "-q", "-c", "topic")
-        self.assertEqual(self.status()[2], "", "nothing is written that could wait")
+        self.assertEqual(self.status()[2], kept, "nothing is written that could wait")
         self.note("ops", "a.md")
         self.note("ops", "b.md")
         code, out, err = self.status()

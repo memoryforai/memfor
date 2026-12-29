@@ -275,12 +275,21 @@ class KbGitPullTest(unittest.TestCase):
         self.assertIn("no upstream", out)
 
     def test_dirty_tree_skips(self):
-        _bare, _seed, clone = self._clone_tracking("dirty")
+        """An open file skips nothing any more: it stays as it is, and the news come."""
+        _bare, seed, clone = self._clone_tracking("dirty")
         with open(os.path.join(clone, "wip.md"), "w", encoding="utf-8") as f:
             f.write("uncommitted work\n")
+        with open(os.path.join(seed, "news.md"), "w", encoding="utf-8") as f:
+            f.write("news\n")
+        _run(seed, "add", "-A")
+        _run(seed, "commit", "-q", "-m", "news")
+        _run(seed, "push", "-q")
         code, out, err = run_cli(["kb-git", "pull", "--path", clone], clone)
-        self.assertEqual(code, 0, err)
-        self.assertIn("uncommitted", out)
+        self.assertEqual((code, out), (0, "kb-git pull: 1 file came\n"), err)
+        self.assertTrue(os.path.exists(os.path.join(clone, "news.md")))
+        with open(os.path.join(clone, "wip.md"), encoding="utf-8") as f:
+            self.assertEqual(f.read(), "uncommitted work\n")
+        self.assertEqual(_run(clone, "ls-files", "wip.md").stdout, "")
 
     def test_clean_up_to_date(self):
         _bare, _seed, clone = self._clone_tracking("uptodate")

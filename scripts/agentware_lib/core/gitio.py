@@ -6,8 +6,7 @@ returning stripped stdout, or '' on any failure — non-zero exit OR the OSError
 git being absent); _git_noninteractive_env (the fail-fast never-prompt git env)
 co-moved wave-4 seam 8; and — COMPLETING the module in wave-5 seam 1 — the general
 `git -C <target> <args>` CompletedProcess runner _git (~88 resident call sites;
-never raises: FileNotFoundError → synthetic returncode 127) and the on-branch
-@{upstream} ref-name resolver _git_upstream_name (reads _git). Assembled across
+never raises: FileNotFoundError → synthetic returncode 127). Assembled across
 waves per the plan's "open early with a primitives block, complete later"
 allowance — domain purity is the contract, wave order is not.
 Does NOT own: any git WORKFLOW (pull/fetch/push/rebase/status/staging helpers stay
@@ -64,7 +63,7 @@ def _git_noninteractive_env():
     """Env that makes git fail fast instead of prompting (stdin/editor/creds)."""
     env = dict(os.environ)
     env["GIT_TERMINAL_PROMPT"] = "0"  # never prompt for credentials (R-SHELL-01)
-    env["GIT_EDITOR"] = "true"        # never open an editor (rebase --continue)
+    env["GIT_EDITOR"] = "true"        # never open an editor (it would wait)
     return env
 
 
@@ -95,22 +94,9 @@ def _git(target, *args, **kwargs):
         return subprocess.CompletedProcess(cmd, 127, "", "git: command not found")
 
 
-def _git_upstream_name(target):
-    """The current branch's upstream ref name (e.g. `origin/main`), or "".
-
-    Resolved while ON the branch (before any rebase detaches HEAD) so the
-    nothing-lost gate can reference the upstream parent by a concrete name that
-    still resolves mid-rebase.
-    """
-    cp = _git(target, "rev-parse", "--abbrev-ref",
-              "--symbolic-full-name", "@{upstream}")
-    return cp.stdout.strip() if cp.returncode == 0 else ""
-
-
-# _git / _git_upstream_name ARE re-exported BY NAME on the entrypoint facade
-# (unlike the private _git_capture): ~88 resident bare-name `_git(...)` callers in
-# the KB-git/staging/fanout/dream workflow code + the resident kb_git_push_once's
-# `_git_upstream_name(target)` resolve them as bare re-exported names.
+# _git IS re-exported BY NAME on the entrypoint facade (unlike the private
+# _git_capture): ~88 resident bare-name `_git(...)` callers in the
+# KB-git/staging/fanout/dream workflow code resolve it as a bare re-exported name.
 
 # --- repository STATE predicates (feature 260813 task 41) -------------------
 # Moved here rather than into the updater that needed them: 'is this a work tree',
@@ -255,43 +241,6 @@ def _git_timed(target, *args, **kwargs):
         return subprocess.CompletedProcess(cmd, 126, "", "OS error: %s" % exc)
 
 
-# Conservative per-invocation argv budget for a BULK pathspec call. The platform
-# ceiling (`getconf ARG_MAX`, 1 MiB on macOS) is shared with the environment block
-# and git's own leading arguments, so it is not the usable figure: a real
-# reproduction raised `OSError: [Errno 7] Argument list too long` at ~1.30 MB of
-# paths. 128 KiB leaves an order of magnitude of headroom on every platform this
-# runs on, and the cost of being wrong is asymmetric — an extra `git` exec per
-# 128 KiB is free, while overflowing is an unhandled OSError mid-migration.
-GIT_ARGV_BATCH_BYTES = 128 * 1024
-GIT_ARGV_BATCH_COUNT = 1000
-
-
-def git_pathspec_batches(paths, max_bytes=GIT_ARGV_BATCH_BYTES,
-                         max_count=GIT_ARGV_BATCH_COUNT):
-    """Split `paths` into argv-sized batches for a bulk git invocation.
-
-    Yields non-empty lists. A single path longer than `max_bytes` is still yielded
-    ALONE rather than dropped — refusing to act on it would silently skip a real
-    file, and one over-long path is a case the kernel can still take.
-
-    Exists because a pathspec list derived from what a repository TRACKS is
-    unbounded: sweeping a directory rule (`logs/`) can enumerate five figures of
-    session transcripts, where sweeping a fixed set of nine derived files never
-    could. Callers that splat such a list into argv break on the one tree that
-    matters most — the large, long-lived one the sweep exists to migrate.
-    """
-    batch, size = [], 0
-    for path in paths:
-        cost = len(str(path).encode("utf-8", "surrogateescape")) + 1
-        if batch and (size + cost > max_bytes or len(batch) >= max_count):
-            yield batch
-            batch, size = [], 0
-        batch.append(path)
-        size += cost
-    if batch:
-        yield batch
-
-
 def _pinned_ref():
     """Short git SHA of the package repo, or 'unknown' (read-only)."""
     cp = _git(REPO_ROOT, "rev-parse", "--short", "HEAD")
@@ -300,9 +249,8 @@ def _pinned_ref():
     return "unknown"
 
 
-__all__ = ["_git", "_git_capture", "_git_noninteractive_env", "_git_upstream_name",
+__all__ = ["_git", "_git_capture", "_git_noninteractive_env",
            "git_is_work_tree", "git_has_upstream", "git_is_clean", "git_status_lines",
            "git_fetch",
            "_git_head", "_is_ancestor", "DREAM_PULL_TIMEOUT", "_git_timed",
-           "_pinned_ref", "git_pathspec_batches", "GIT_ARGV_BATCH_BYTES",
-           "GIT_ARGV_BATCH_COUNT"]
+           "_pinned_ref"]

@@ -1,0 +1,143 @@
+"""agentware_lib.ops.saveserver — the three questions to the server of a memory (layer: ops).
+
+Owns: fetch(), the state of the one branch; branches(), all of them, only to look;
+push(), one commit to that branch, and what the answer means.
+Does NOT own: whether what stands there may be merged (agentware_lib.ops.savelook);
+when something is sent, and how often it is tried (agentware_lib.ops.savesend);
+the sentences (agentware_lib.core.say).
+Layer deps: ops -> core (say) and ops (gitenv, gitobjects, savebranch, saverundo).
+Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
+
+Everything is asked by the full name of the branch, and no setting of the person
+decides what goes where: no tags, no mirror, no other branch.
+"""
+
+import os
+
+import agentware_lib.core.say as say
+import agentware_lib.ops.gitenv as gitenv
+import agentware_lib.ops.gitobjects as gitobjects
+import agentware_lib.ops.saverundo as saverundo
+from agentware_lib.ops.savebranch import HEADS, SERVER
+
+SENT = "sent"
+FASTER = "faster"      # the server has moved since we looked
+REFUSED = "refused"    # the server says no
+HOOK = "hook"          # the hook of this clone before a push says no
+NO_ANSWER = "no answer"
+
+_TIME_OVER = 124       # see gitenv.git
+_LONGEST = 300         # so many signs of an answer a person reads
+_LOOK_SECONDS = 15
+
+
+def shown(reason):
+    """What a person reads of an answer; it is searched for names as a whole."""
+    reason = say.without_login(reason)
+    return reason if len(reason) <= _LONGEST else reason[:_LONGEST] + " ..."
+
+
+def no_answer(done, limit):
+    """Why the server has said nothing: a NotYet."""
+    if done.returncode == _TIME_OVER and limit:
+        return gitenv.NotYet("too slow", n=max(1, int(limit)))
+    return gitenv.NotYet(
+        "waiting", reason="the server could not be read: " + gitenv.why(done))
+
+
+# --- looking -----------------------------------------------------------------
+def fetch(clone, note, limit=None):
+    """The commit at which this branch of the server stands, None if there is none.
+
+    It goes into memfor's own name for it, and that one keeps a log: a state that
+    this clone has seen is never forgotten.
+    """
+    done = saverundo.run(
+        clone, "-c", "core.logAllRefUpdates=always", "fetch", "-q", "--no-tags",
+        "--no-prune", "--no-recurse-submodules", "--refmap=", note["remote"],
+        "+%s:%s" % (note["goal"], SERVER), limit=limit)
+    if done.returncode and b"couldn't find remote ref" in done.stderr:
+        return None
+    if done.returncode:
+        raise no_answer(done, limit)
+    return gitenv.line(clone.top, "rev-parse", SERVER)
+
+
+def branches(clone, note, limit=None):
+    """({branch of the server: its commit}, the name of its main one or "").
+
+    They are fetched only to look: no branch and no name of git here moves.
+    """
+    short = min(limit or _LOOK_SECONDS, _LOOK_SECONDS)
+    done = gitenv.git(clone.top, "ls-remote", "--symref", note["remote"], ok=False,
+                      limit=short)
+    if done.returncode:
+        raise no_answer(done, short)
+    at, main = {}, ""
+    for row in os.fsdecode(done.stdout).splitlines():
+        value, _, name = row.partition("\t")
+        if name.startswith(HEADS):
+            at[name[len(HEADS):]] = value
+        elif name == "HEAD" and value.startswith("ref: " + HEADS):
+            main = value[len("ref: " + HEADS):]
+    if at:
+        done = saverundo.run(
+            clone, "fetch", "-q", "--no-tags", "--no-prune", "--no-recurse-submodules",
+            "--refmap=", note["remote"], *(HEADS + name for name in at), limit=limit)
+        if done.returncode:
+            raise no_answer(done, limit)
+    return dict(sorted(at.items())), main
+
+
+# --- sending -----------------------------------------------------------------
+def push(clone, note, new, up, limit=None):
+    """Send exactly the commit `new`, only while the server still stands at `up`
+    -> (one of the words above, the whole reason).
+
+    git's own word for that condition also lets through what does not contain `up`. So
+    that is asked first, and there is no other word here that can press a push through.
+    """
+    if up and not gitobjects.contains(clone.top, new, up):
+        raise gitenv.GitError("the merge does not contain the server's state")
+    done = gitenv.git(
+        clone.top, "-c", "push.followTags=false", "-c", "push.gpgSign=false",
+        "-c", "push.recurseSubmodules=no", "-c",
+        "remote.%s.mirror=false" % note["remote"], "push", "--porcelain",
+        "--force-with-lease=%s:%s" % (note["goal"], up or ""), note["remote"],
+        "%s:%s" % (new, note["goal"]), ok=False, limit=limit)
+    return _answer(done, limit)
+
+
+def _answer(done, limit):
+    """git's answer has one row for each branch, `!` in front if it was refused."""
+    rows = [row for row in done.stdout.decode("utf-8", "replace").splitlines()
+            if row[1:2] == "\t"]
+    said = [row.strip() for row in done.stderr.decode("utf-8", "replace").splitlines()]
+    if rows and not rows[0].startswith("!"):
+        return SENT, ""
+    if rows:
+        server = " ".join(row[len("remote:"):].strip() for row in said
+                          if row.startswith("remote:")).strip()
+        return (FASTER if "[rejected]" in rows[0] else REFUSED,
+                server or rows[0].split("\t")[-1])
+    if done.returncode == _TIME_OVER and limit:
+        return NO_ANSWER, "no answer within %d seconds" % max(1, int(limit))
+    reason = " ".join(row for row in said if not row.startswith("error: failed to push"))
+    return (HOOK if done.returncode == 1 else NO_ANSWER,
+            reason.strip() or "it gives no reason")
+
+
+_EXPORTS = [
+    "SENT",
+    "FASTER",
+    "REFUSED",
+    "HOOK",
+    "NO_ANSWER",
+    "shown",
+    "no_answer",
+    "fetch",
+    "branches",
+    "push",
+]
+
+__all__ = list(_EXPORTS)

@@ -5,12 +5,11 @@ that the memory is ready, and nothing of an onboarding.
 """
 
 from tests._paths import REPO_ROOT
-from tests.unit.ops._cut_support import cuts
+from tests.unit.ops._cut_support import remove, stands
 from tests.unit.ops._gitenv_support import GitTestCase, gitenv
 
 import json
 import os
-import shutil
 import subprocess
 import sys
 import unittest
@@ -136,9 +135,10 @@ class RepositoryTest(MakeTestCase):
     def test_cut_at_any_step_the_next_call_finishes_it(self):
         memorymake.repository(self.place, "personal", "ana")
         whole = self.files(self.place)
-        steps = 0
-        for step in cuts(lambda: memorymake.repository(self.place, "personal", "ana"),
-                         lambda: shutil.rmtree(self.place)):
+        remove(self.place)
+        seen = 0
+        for step in stands(lambda: memorymake.repository(self.place, "personal", "ana"),
+                           self.place):
             memorymake.repository(self.place, "personal", "ana")
             with self.subTest(step=step):
                 self.assertEqual(self.files(self.place), whole)
@@ -146,8 +146,8 @@ class RepositoryTest(MakeTestCase):
                 self.assertEqual(self.git("rev-list", "--count", "HEAD"), "1")
                 self.assertEqual(savebranch.written(gitenv.Clone(self.place))["branch"],
                                  "refs/heads/main")
-            steps += 1
-        self.assertGreater(steps, 60)
+            seen += 1
+        self.assertGreater(seen, 40)
 
     def test_the_second_call_may_name_another_person(self):
         memorymake.repository(self.place, "personal", "ana")

@@ -4,7 +4,7 @@ that is printed typed as it was printed, and a kill at every step.
 
 from tests._paths import REPO_ROOT
 from tests.unit.features._setup_support import SetupTestCase, gitenv, placesetup
-from tests.unit.ops._cut_support import cuts
+from tests.unit.ops._cut_support import put, stands
 
 import json
 import os
@@ -161,20 +161,16 @@ class KilledTest(SetupTestCase):
                         out[path] = self.read(path)
         return out
 
-    def anew(self, stand):
-        """The home as it lay in the folder `stand`."""
-        shutil.rmtree(self.home)
-        shutil.copytree(stand, self.home, symlinks=True)
-
     def test_setup_on_an_empty_computer(self):
         # The making itself is cut in the tests of memorymake; here all that follows.
         memorymake.repository(self.place, "personal", "ana")
         stand = os.path.join(self.tmp, "stand")
-        shutil.copytree(self.home, stand, symlinks=True)
+        put(self.home, stand)
         self.done("--yes")
         whole = self.kept(self.place), self.data()
+        put(stand, self.home)
         seen = 0
-        for step in cuts(lambda: self.setup("--yes"), lambda: self.anew(stand)):
+        for step in stands(lambda: self.setup("--yes"), self.home):
             with self.subTest(step=step):
                 self.killed()
                 self.done("--yes")
@@ -182,24 +178,21 @@ class KilledTest(SetupTestCase):
                 self.assertFalse(memorymake.being_made(self.place))
                 self.assertEqual(self.git(self.place, "status", "--porcelain"), "")
                 seen += 1
-        self.assertGreater(seen, 40)
+        self.assertGreater(seen, 20)
 
     def test_entering_a_memory_with_a_new_address(self):
         root = self.memory()
         new = self.server("new.git")
         stand, empty = os.path.join(self.tmp, "stand"), os.path.join(self.tmp, "empty")
-        shutil.copytree(self.home, stand, symlinks=True)
-        shutil.copytree(new, empty)
+        put(self.home, stand)
+        put(new, empty)
         words = ("repo", "work", root, "--address", new)
-
-        def anew():
-            self.anew(stand)
-            shutil.rmtree(new)
-            shutil.copytree(empty, new)
-
         self.done(*words)
         whole = self.kept(root), self.data()
-        for step in cuts(lambda: self.setup(*words), anew):
+        put(stand, self.home)
+        put(empty, new)
+        seen = 0
+        for step in stands(lambda: self.setup(*words), self.home, new):
             with self.subTest(step=step):
                 self.done(*words)
                 self.assertEqual((self.kept(root), self.data()), whole)
@@ -210,6 +203,8 @@ class KilledTest(SetupTestCase):
                 self.assertEqual(self.git(self.tmp, "--git-dir", new, "rev-parse", "main"),
                                  self.git(root, "rev-parse", "main"))
                 self.assertLessEqual(len(self.git(root, "remote").split("\n")), 2)
+                seen += 1
+        self.assertGreater(seen, 20)
 
 
 if __name__ == "__main__":

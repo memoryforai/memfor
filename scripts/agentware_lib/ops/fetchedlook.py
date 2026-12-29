@@ -6,7 +6,7 @@ Owns: Look, the questions to a fetched commit: which teams have moved or gone
 the member list row by row.
 Does NOT own: fetching, merging or sending; any file: it only reads. What a person is
 told, and the shelf, are the caller's. It writes no `run.json` and no lock.
-Layer deps: ops -> core (orgkeys, teamid) and ops (gitenv, gitobjects).
+Layer deps: ops -> core (mayuse, orgkeys, teamid) and ops (gitenv, gitobjects).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 A team is found by its id, never by its name: a colleague may have renamed it, or
@@ -23,15 +23,13 @@ import agentware_lib.core.orgkeys as orgkeys
 import agentware_lib.core.teamid as teamid
 import agentware_lib.ops.gitenv as gitenv
 import agentware_lib.ops.gitobjects as gitobjects
+from agentware_lib.core.mayuse import MEMORY_LOCK, memory_lock
 
-MEMORY_LOCK = ".memory-lock.json"
 RUN = "run.json"
 _COMMIT = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")
 
 #: One team of a commit: its folder's name, its id, its MemoryLock or None.
 Team = collections.namedtuple("Team", "name id lock")
-#: Who has locked a team. `start`: the session that holds it, "" for a terminal.
-MemoryLock = collections.namedtuple("MemoryLock", "who computer why since start")
 #: Who asks. `start`: the number of his session, "" in a plain terminal.
 Me = collections.namedtuple("Me", "who computer start", defaults=("",))
 #: Another run has this plan. how: one of the words below.
@@ -58,17 +56,6 @@ def record(text):
 def _word(data, name):
     value = data.get(name)
     return value if isinstance(value, str) else ""
-
-
-def memory_lock(text):
-    """The lock in this file, None without a file. One that cannot be read is a lock:
-    who has set it wanted nobody to write.
-    """
-    if text is None:
-        return None
-    data = record(text)
-    return MemoryLock(*(_word(data, name) or "?" for name in MemoryLock._fields[:-1]),
-                      _word(data, "start"))
 
 
 def is_mine(lock, me):

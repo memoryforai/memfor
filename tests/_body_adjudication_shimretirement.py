@@ -32,7 +32,6 @@ _IDXVALIDATE = "scripts/agentware_lib/knowledge/index/indexvalidate.py"
 _IDXREBUILD = "scripts/agentware_lib/knowledge/index/indexrebuild.py"
 _STEPDETECT = "scripts/agentware_lib/features/dreamsteps/stepdetectreport.py"
 _STEPAUDIT = "scripts/agentware_lib/features/dreamsteps/stepaudit.py"
-_STEPKBPULL = "scripts/agentware_lib/features/dreamsteps/stepkbpull.py"
 _FRESHNESS = "scripts/agentware_lib/ops/freshness.py"
 _ALERTS = "scripts/agentware_lib/ops/alerts.py"
 _DERIVE = "scripts/agentware_lib/ops/derive.py"
@@ -207,21 +206,6 @@ SHIM_RETIREMENT_ROWS = {
         "rationale": "Parsing the captured audit JSON and counting the unittest "
                      "results are both pure readers over the capture; the step "
                      "keeps the dispatch and the change-gate.",
-    },
-    "_dream_step_kb_pull": {
-        "adjudication": "decomposed",
-        "host": _STEPKBPULL,
-        "floor_chars": 1078,
-        "absorbs": [_STEPKBPULL + "::" + n for n in (
-            "_dream_pull_resolve_derived", "_dream_pull_skip_reason",
-            "_dream_pull_ok", "_dream_pull_offline_reason",
-            "_dream_pull_head_sha", "_dream_pull_fetched")],
-        "rationale": "Each precondition that can SKIP the pull became its own "
-                     "named reason function, so the step reads as the sequence of "
-                     "reasons it can decline. The derived-file reconcile is the "
-                     "one that mutates and is named separately for that reason. "
-                     "The step asks the server first, without the memory's lock; "
-                     "`_dream_pull_fetched` then moves the branch under it.",
     },
     "_print_stale_report": {
         "adjudication": "decomposed",

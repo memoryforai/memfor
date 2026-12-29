@@ -21,7 +21,7 @@ docstring for why a naive grep scores `log` at 68 by counting English.
 
 ## Direction of the ratchet
 
-Per capability the assertion is `live >= premerge`, not `live == premerge`. The
+Per capability the assertion is `live >= premerge` (less what is retired), not `live == premerge`. The
 split is allowed to ADD wiring — this task adds three call sites that did not
 exist before (two org-lint, one retrieval-quality) — but it may never DROP any.
 Equality would redden on exactly the change the plan asks for, which is how a
@@ -33,6 +33,14 @@ The recorded `premerge` numbers are ALSO cross-checked against
 cannot be quietly lowered to make a live regression pass. That check is skipped,
 not failed, when git or the ref is unavailable (a fresh clone, a shallow CI
 checkout) — a missing oracle must not turn into a false accusation.
+
+## A call that went for good
+
+A feature that ends takes its calls along. Such a call stands in `RETIRED`: the
+function, how many of its calls went, why, and the test that protects the same thing
+now. The gate then asks for that many fewer, and for no fewer than that: the next call
+that goes is LOST again. A row whose test does not exist forgives nothing. The frozen
+`premerge` number stays what it was, git still proves it.
 
 ## The injected donor gates
 
@@ -46,6 +54,7 @@ retrieval-quality call site.
 Stdlib only, read-only, deterministic, py3.7-safe.
 """
 
+import ast
 import glob
 import json
 import os
@@ -66,6 +75,16 @@ LIB_GLOB = os.path.join("scripts", "loop", "*.sh")
 # Scripts held to the 250-line orchestrator/loop/hook ceiling (plan "Ceilings").
 CAPPED_GLOBS = [ORCHESTRATOR, LIB_GLOB, os.path.join("scripts", "hooks", "*")]
 SCRIPT_LINE_CAP = 250
+
+#: {function: (calls that went, why, the test that takes over)}.
+RETIRED = {
+    "run_agent": (
+        1, "The merge prompt went with the push by rebase: a push never stops half-way, "
+        "so no agent has to reconcile two texts. The server's line stands, and the "
+        "whole other text is kept beside it.",
+        "tests.integration.test_two_clones.LoopTest."
+        "test_the_same_line_twice_needs_no_agent"),
+}
 
 
 def _read(path):
@@ -94,6 +113,36 @@ def defined_in(sources, name):
     return [rel for rel, text in sources.items() if name in shell_defs(text)]
 
 
+def test_exists(name, tests=HERE):
+    """Does `tests.<path>.<Class>.<method>` stand in the test folder? Nothing runs."""
+    parts = name.split(".")
+    path = os.path.join(tests, *parts[1:-2]) + ".py"
+    if parts[0] != "tests" or len(parts) < 4 or not os.path.isfile(path):
+        return False
+    return any(isinstance(node, ast.ClassDef) and node.name == parts[-2]
+               and any(isinstance(f, ast.FunctionDef) and f.name == parts[-1]
+                       for f in node.body)
+               for node in ast.parse(_read(path)).body)
+
+
+def retired_calls(retired, fixture):
+    """({function: calls that may be missing}, violations); None: the table RETIRED."""
+    retired = RETIRED if retired is None else retired
+    names = {row["name"] for row in fixture.get("capabilities", [])}
+    gone, violations = {}, []
+    for name, (calls, why, test) in sorted(retired.items()):
+        if name not in names:
+            violations.append("RETIRED: %s has no checklist row to retire from" % name)
+        elif calls < 1 or not why:
+            violations.append("RETIRED: %s needs a number of calls and a reason" % name)
+        elif not test_exists(test):
+            violations.append("RETIRED: %s names %s, and there is no such test"
+                              % (name, test))
+        else:
+            gone[name] = calls
+    return gone, violations
+
+
 def premerge_counts(ref="aw-pre-merge", root=REPO_ROOT):
     """Call-site counts at the pre-merge orchestrator, or None if unavailable."""
     try:
@@ -120,7 +169,7 @@ def capped_scripts(root=REPO_ROOT):
     return sorted(seen.items())
 
 
-def evaluate(fixture, root=REPO_ROOT):
+def evaluate(fixture, root=REPO_ROOT, retired=None):
     """Return (violations, checklist). Empty violations == the gate passes."""
     violations = []
     checklist = []
@@ -131,21 +180,25 @@ def evaluate(fixture, root=REPO_ROOT):
 
     # --- 1. every pre-merge capability still reachable, and defined exactly once
     live_baseline = premerge_counts(fixture.get("premerge_ref", "aw-pre-merge"), root)
+    gone, bad = retired_calls(retired, fixture)
+    violations += bad
     for row in fixture.get("capabilities", []):
         name = row["name"]
         want = int(row["premerge"])
+        need = want - gone.get(name, 0)
         got = total_call_sites(sources, name)
         where = defined_in(sources, name)
         checklist.append({
             "capability": name, "origin": row.get("origin", "local"),
-            "premerge": want, "live": got,
+            "premerge": want, "live": got, "min": need,
             "defined_in": where[0] if len(where) == 1 else where,
         })
-        if got < want:
+        if got < need:
             violations.append(
                 "WIRING LOST: %s is called %d time(s) in the split tree but %d at "
-                "%s — a call site did not move with its definition"
-                % (name, got, want, fixture.get("premerge_ref", "aw-pre-merge")))
+                "%s (%d of them retired) — a call site did not move with its definition"
+                % (name, got, want, fixture.get("premerge_ref", "aw-pre-merge"),
+                   want - need))
         if len(where) != 1:
             violations.append(
                 "DEFINITION: %s is defined in %d file(s) (%s); expected exactly one"

@@ -1,10 +1,9 @@
 """agentware_lib.ops.statuscmd — `memfor status`: where this chat stands (layer: ops).
 
 Owns: main(), its words; look(), what it knows, as one dict; what is in git here and not
-on the server yet, which unsaved file holds up the news of the others, and which files
-stay out of git.
-Does NOT own: the decision for a team (agentware_lib.core.config.whichteam); what waits
-and what lies aside (agentware_lib.ops.saver, by ops.kbgit.what_waits); on which branch a
+on the server yet, and which files stay out of git.
+Does NOT own: the decision for a team (agentware_lib.core.config.whichteam); what waits,
+here and of the others, and what lies aside (agentware_lib.ops.kbgit.what_waits); on which branch a
 memory is kept (ops.savebranch) and whether git sends it elsewhere now (ops.branchword);
 what is a wall (ops.harnessopts.lock_of); the sentences (core.saystart and core.say).
 Layer deps: ops -> core (config.mysettings, config.whichteam, mayuse, say, saystart,
@@ -96,7 +95,7 @@ def look(typed, line):
     given = record or _would_open(typed, line)
     several = _several(choice, given)
     out = _who(choice, record, given, several)
-    more, notes = _git(choice, several)
+    more, notes = _git(choice)
     out.update(more)
     out["said"] += notes
     out["said"] += _lock(record, given, out) if several and given else []
@@ -162,7 +161,7 @@ def _lock(record, given, out):
 
 
 # --- git -----------------------------------------------------------------------------
-def _git(choice, several):
+def _git(choice):
     """What is not in git, not sent or left out, and the branch of the memory."""
     folder, team, area = staging._memory_of(choice.memory)
     clone = gitenv.Clone(folder)
@@ -174,7 +173,7 @@ def _git(choice, several):
         out["second_copy"] = False if clone.broken is None else None
     else:
         try:
-            notes += _kept(clone, clone.folder(team) or ".", out, several, team)
+            notes += _kept(clone, clone.folder(team) or ".", out)
         except (gitenv.GitError, OSError) as exc:
             notes.append(("branch, git fails", dict(reason=str(exc).strip())))
     if out["second_copy"] is False and choice.repository:
@@ -182,7 +181,7 @@ def _git(choice, several):
     return out, [say.saved(situation, **parts) for situation, parts in notes]
 
 
-def _kept(clone, area, out, several, team):
+def _kept(clone, area, out):
     known = gitenv.names(clone.top, "ls-files", "-z", "--", *clone.mem)
     out["left_out"] = savelist.listed(clone, area, known)[1]
     notes = [("left out", dict(file=path, why=why)) for path, why in out["left_out"]]
@@ -208,8 +207,6 @@ def _kept(clone, area, out, several, team):
     out["not_sent"] = _unsent(clone, kept["branch"], area, server)
     if out["not_sent"]:
         notes.append(("unsent", dict(n=len(out["not_sent"]), file=out["not_sent"])))
-    if server and kept["branch"] == clone.branch():
-        notes += _news(clone, server, team, several)
     return notes
 
 
@@ -220,34 +217,6 @@ def _unsent(clone, branch, area, server):
     return sorted(set(gitenv.names(
         clone.top, "log", "--format=", "--name-only", "-z", "--no-renames", branch,
         *(["--not"] + server if server else []) + ["--", area])))
-
-
-def _news(clone, server, team, several):
-    """The files here that hold up the news that were fetched, and who can end it."""
-    came = set()
-    for ref in server:
-        if gitenv.asked(clone.top, "merge-base", "HEAD", ref):
-            came.update(gitenv.names(clone.top, "diff", "--name-only", "-z", "--no-renames",
-                                     "HEAD..." + ref))
-    found = {}
-    for path in sorted(came.intersection(kbgit.git_changed_paths(clone.top))):
-        situation, parts = _who_ends_it(clone, path, team, several)
-        found.setdefault((situation, tuple(sorted(parts.items()))), []).append(path)
-    return [(situation, dict(parts, file=files))
-            for (situation, parts), files in found.items()]
-
-
-def _who_ends_it(clone, path, team, several):
-    why, owner = savelist.left_out(clone, path), clone.team_of(path)
-    if not why and gitenv.asked(clone.top, "check-ignore", "--", path) is not None:
-        why = savelist.IGNORED
-    if why:
-        return "news, for good", {"why": why}
-    if owner is None and not clone.flat:
-        return ("news, no team" if several else "news, alone"), {}
-    if owner != team:
-        return "news, other team", {"team": owner}
-    return "news, next save", {}
 
 
 _EXPORTS = [

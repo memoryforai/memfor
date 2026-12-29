@@ -1,8 +1,12 @@
 """agentware_lib.core.wholefile — a file is written whole, or not at all (layer: core).
 
 Owns: write_whole(), the one way a note, a list or a settings file gets onto the
-disk: side file, flush to the drive, move; and is_side_file(), the one name
-pattern of all side files, so that no save takes one along.
+disk: side file, flush to the drive, move; is_side_file(), the one name pattern of all
+side files, so that no save takes one along; and the list of the files that this
+process has written, copied or removed, with their texts (written), for the save that
+comes after a command. append(), copy(), remove(), remove_tree() and move_tree() are
+the other ways to change a file of a memory: they keep that list too. stands_for()
+puts a file on it that the command has only registered.
 Does NOT own: any lock (two writers that load, change and save still need one,
 agentware_lib.knowledge.index.indexlock); what is written, or where.
 Layer deps: core -> core only (filelock, for a file that is busy on Windows).
@@ -19,6 +23,7 @@ one has no room for an ending and could then never be written again.
 
 import os
 import re
+import shutil
 import sys
 import uuid
 
@@ -35,6 +40,48 @@ except ImportError:  # Windows
 #: and our eight signs behind a whole name (`a.md.tmp-0a1b2c3d`).
 _SIDE_FILE_RE = re.compile(
     r"\.tmp-[0-9a-f]{8}$|^\.(?:index|bm25)\..*\.tmp$|\.tmp\.\d+$|\.md\.tmp$")
+
+
+#: {full path: the bytes that this process gave the file, None: it has removed it}.
+_WRITTEN = {}
+
+
+def begin():
+    """A command begins: nothing is written yet."""
+    _WRITTEN.clear()
+
+
+def written():
+    """{full path: its bytes, or None for a removed file}, since begin().
+
+    The folder may have changed since. Whoever has to say what became of a note
+    compares with this text, not with what lies there now.
+    """
+    return dict(_WRITTEN)
+
+
+def _note(path, data):
+    _WRITTEN[os.path.abspath(path)] = data
+
+
+def _note_as_it_is(path):
+    try:
+        with open(path, "rb") as f:
+            _note(path, f.read())
+    except OSError:  # it is gone again, or nobody may read it: the save will say so
+        pass
+
+
+def stands_for(path):
+    """The command says what is true of this file, which somebody else has written:
+    then its save takes it along as if it had written it.
+    """
+    _note_as_it_is(path)
+
+
+def _files_below(folder):
+    return [os.path.join(where, name) for where, _, names in os.walk(folder)
+            for name in names]
 
 
 def is_side_file(name):
@@ -97,11 +144,58 @@ def write_whole(path, text, mode=None):
         except OSError:
             pass
         raise
+    _note(path, data)
+
+
+def append(path, text):
+    """Add `text` to the end of a log. What stood there stays as it is."""
+    with open(path, "a", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+    _note_as_it_is(path)
+
+
+def copy(source, path):
+    """Copy one file with its permission bits and its time."""
+    shutil.copy2(source, path)
+    _note_as_it_is(path)
+
+
+def remove(path):
+    """Remove one file; OSError as from os.remove."""
+    os.remove(path)
+    _note(path, None)
+
+
+def remove_tree(folder, ignore_errors=False):
+    """Remove a folder with all that is in it."""
+    files = _files_below(folder)
+    shutil.rmtree(folder, ignore_errors=ignore_errors)
+    for path in files:
+        if not os.path.lexists(path):
+            _note(path, None)
+
+
+def move_tree(source, folder):
+    """Move a folder to a place where nothing is yet."""
+    files = _files_below(source)
+    shutil.move(source, folder)
+    for path in files:
+        _note(path, None)
+    for path in _files_below(folder):
+        _note_as_it_is(path)
 
 
 _EXPORTS = [
+    "append",
+    "begin",
+    "copy",
     "is_side_file",
+    "move_tree",
+    "remove",
+    "remove_tree",
+    "stands_for",
     "write_whole",
+    "written",
 ]
 
 __all__ = list(_EXPORTS)

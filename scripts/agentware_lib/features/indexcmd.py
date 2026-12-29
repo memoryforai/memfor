@@ -16,7 +16,7 @@ the frontmatter backfill (ensure_entry_frontmatter / DEFAULT_ENTRY_SOURCE /
 _operator_handle) -> agentware_lib.core.frontmatter; per-user provenance
 (resolve_user_handle) -> agentware_lib.core.routing.
 
-Layer deps: features.indexcmd -> core (config, frontmatter, routing) + knowledge
+Layer deps: features.indexcmd -> core (config, frontmatter, routing, wholefile) + knowledge
 (index, proposals) + retrieval (vectorcache) -- ALL DOWNWARD for the features layer.
 The retrieval read (cmd_index_rebuild -> vectorcache.rebuild_vector_cache) is exactly
 why these HANDLERS cannot live in knowledge.index with the CRUD primitives:
@@ -46,6 +46,7 @@ import sys
 import agentware_lib.core.config as config
 import agentware_lib.core.frontmatter as frontmatter
 import agentware_lib.core.routing as routing
+import agentware_lib.core.wholefile as wholefile
 import agentware_lib.knowledge.index as index
 import agentware_lib.knowledge.proposals as proposals
 import agentware_lib.retrieval.vectorcache as vectorcache
@@ -79,6 +80,7 @@ def cmd_index_add(args):
         backfilled = frontmatter.ensure_entry_frontmatter(kdir, entry, author=_add_author)
 
         index.save_index(kdir, data)
+        wholefile.stands_for(os.path.join(kdir, entry["path"]))
         if getattr(args, "format", "text") == "json":
             json.dump({"ok": True, "added": entry, "frontmatter_backfilled": backfilled},
                       sys.stdout, ensure_ascii=False, indent=2)

@@ -1,7 +1,7 @@
 #!/bin/sh
 """": # python source; sh runs the lines down to `exec`, python reads them as text
 case "${OSTYPE:-}" in
-  msys*|cygwin*) exec "${0%/*}/hooks/python.sh" "$0" "$@" ;;
+  msys*|cygwin*) exec "${0%[/\\]*}/hooks/python.sh" "$0" "$@" ;;
 esac
 exec python3 "$0" "$@"
 

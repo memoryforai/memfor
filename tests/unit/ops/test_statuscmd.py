@@ -217,7 +217,8 @@ class GitTest(StatusTestCase):
         self.assertIn("also holds code,", self.status()[0])
 
     def test_the_news_wait(self):
-        """A colleague has changed four files, and here they have text of their own."""
+        """A colleague has changed four files, and here one of them has text of its own.
+        How far the server is, memfor has seen when it last sent or received."""
         names = {"teams/ops/note.md": "The next save tries again",
                  "teams/ui/x.md": "The next save in team ui takes it along",
                  "README.md": "No save takes this file along",
@@ -231,14 +232,16 @@ class GitTest(StatusTestCase):
             self.write(os.path.join(self.work, name), "2\n")
         self.commit("the colleague")
         self.git("push", "-q")
+        self.git("update-ref", savebranch.SERVER, "HEAD")
         self.git("reset", "-q", "--hard", was)
         self.assertNotIn("news of the others", self.status()[0])
-        for name in names:
-            self.write(os.path.join(self.work, name), "3\n" * (200000 if "big" in name else 1))
-        text, _ = self.status()
-        self.assertEqual(text.count("news of the others wait"), 4)
         for name, said in names.items():
+            path = os.path.join(self.work, name)
+            self.write(path, "3\n" * (200000 if "big" in name else 1))
+            text, _ = self.status()
+            self.assertEqual(text.count("news of the others wait"), 1, text)
             self.assertRegex(text, r"wait: %s has unsaved text here[^\n]*%s" % (name, said))
+            self.git("checkout", "-q", "--", name)
 
     def test_the_start_line_says_it_too(self):
         self.git("switch", "-q", "-c", "try")

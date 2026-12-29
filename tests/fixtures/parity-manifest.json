@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 629,
+    "rows": 644,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 130,
@@ -42,7 +42,7 @@
       "dream_maintenance": 7,
       "env_config": 82,
       "evaluation_quality": 4,
-      "kb_integrity": 67,
+      "kb_integrity": 82,
       "loop_orchestration": 7,
       "modularity": 21,
       "org_team": 7,
@@ -51,13 +51,13 @@
       "test_corpus": 256
     },
     "by_status": {
-      "required": 620,
+      "required": 635,
       "excluded": 5,
       "superseded": 4
     },
     "by_verification": {
       "generated": 482,
-      "curated": 142,
+      "curated": 157,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -2196,8 +2196,8 @@
         "probe": {
           "kind": "replace",
           "path": "docs/add-a-feature.md",
-          "find": "-EXPECTED_SURFACES = 129\n+EXPECTED_SURFACES = 130",
-          "replace": "-EXPECTED_SURFACES = 128\n+EXPECTED_SURFACES = 130"
+          "find": "-EXPECTED_SURFACES = 130\n+EXPECTED_SURFACES = 131",
+          "replace": "-EXPECTED_SURFACES = 129\n+EXPECTED_SURFACES = 131"
         }
       }
     },
@@ -2300,7 +2300,7 @@
         "probe": {
           "kind": "append",
           "path": "scripts/agentware_lib/features/dreamsteps/dreamgit.py",
-          "text": "\n\ndef _dream_revert_worktree(target, sha):\n    \"\"\"Restored hard-reset in the dream corpus (the invariant this row gates).\"\"\"\n    return _git_timed(target, \"reset\", \"--hard\", sha)\n"
+          "text": "\n\ndef _dream_revert_worktree(target, sha):\n    \"\"\"Restored hard-reset in the dream corpus (the invariant this row gates).\"\"\"\n    return _git(target, \"reset\", \"--hard\", sha)\n"
         }
       }
     },
@@ -3495,6 +3495,48 @@
       }
     },
     {
+      "id": "kb:a-cut-move-is-put-right-before-anything-is-saved",
+      "dimension": "kb_integrity",
+      "capability": "If a kill has cut the move of the folder to the merged commit, `ops.saverundo` gives its files the text of the branch again and git compares them; while one differs nothing goes into git",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_saverundo",
+        "mutation": "believe that git has written every file: half a text goes to everybody",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/saverundo.py",
+          "find": "            raise _stuck(min(differ))",
+          "replace": "            pass"
+        }
+      }
+    },
+    {
+      "id": "kb:a-file-that-may-not-go-out-stays-here",
+      "dimension": "kb_integrity",
+      "capability": "Unsent commits are made again (`ops.saveagain`): without the files that the server refuses, or as one with only the last texts; the folder is not touched",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_saveagain",
+        "mutation": "make `--as-one` without a look at the last texts: a key goes to the server",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/saveagain.py",
+          "find": "    if found:",
+          "replace": "    if False:"
+        }
+      }
+    },
+    {
       "id": "kb:a-harness-is-opened-locked",
       "dimension": "kb_integrity",
       "capability": "The options, variables and files of one start (`ops.harnessopts`): the hand-over, the closed places, no memory of the harness's own; no file of the person is changed, and a word that would undo the lock is refused",
@@ -3621,6 +3663,27 @@
       }
     },
     {
+      "id": "kb:a-lost-folder-comes-back-with-one-word",
+      "dimension": "kb_integrity",
+      "capability": "A typed `kb-git pull` or `push` (`ops.typedword`) brings back what is missing in a team folder that has lost its id, and never writes over a file",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_typedword",
+        "mutation": "bring nothing back: the answer of every save names a word that does not help",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/typedword.py",
+          "find": "            if savelist.lost_id(clone, t.name)]",
+          "replace": "            if False]"
+        }
+      }
+    },
+    {
       "id": "kb:a-memory-has-one-branch",
       "dimension": "kb_integrity",
       "capability": "The branch of a memory (`ops.savebranch`) is noted with the address of its server, or it is obvious, or a person says it once; it is never guessed",
@@ -3636,8 +3699,8 @@
         "probe": {
           "kind": "replace",
           "path": "scripts/agentware_lib/ops/savebranch.py",
-          "find": "    return bool(goes) and goes[1] == noted_[\"goal\"] and (\n        spot(lead(clone, goes[0])) == spot(noted_[\"place\"]))",
-          "replace": "    return bool(goes) and goes[1] == noted_[\"goal\"]"
+          "find": "    return (fresh[\"goal\"], spot(fresh[\"place\"])) == (\n        noted_[\"goal\"], spot(noted_[\"place\"]))",
+          "replace": "    return fresh[\"goal\"] == noted_[\"goal\"]"
         }
       }
     },
@@ -3659,6 +3722,27 @@
           "path": "scripts/agentware_lib/features/setuprepo.py",
           "find": "teamid.calculate(first, team, shallow)",
           "replace": "teamid.calculate(first, team)"
+        }
+      }
+    },
+    {
+      "id": "kb:a-merge-never-loses-a-text",
+      "dimension": "kb_integrity",
+      "capability": "Two sides are merged beside the folder (`ops.savemerge`): where both changed one line the server's stands and mine goes to the shelf, a line that somebody took out of a log does not come back, and names that are one file elsewhere never stand side by side",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_savemerge",
+        "mutation": "keep both ends of every log: a line that a colleague has taken out comes back with the next save of anybody",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/savemerge.py",
+          "find": "                log = path.endswith(_LOGS) and all(only_added(old, t)\n                                                   for t in (here, there))",
+          "replace": "                log = path.endswith(_LOGS)"
         }
       }
     },
@@ -3705,6 +3789,27 @@
       }
     },
     {
+      "id": "kb:a-note-is-saved-and-sent-by-itself",
+      "dimension": "kb_integrity",
+      "capability": "One place (`features.aftercommand`, called by `cli.main`) saves and sends what a command has written, once, whatever command it was; the commands that never do this stand in one constant with their reasons",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.features.test_aftercommand",
+        "mutation": "do it for no command: each note stays on one computer until somebody thinks of `kb-git push`",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/features/aftercommand.py",
+          "find": "    return (func in migratecmd._kb_writer_funcs()",
+          "replace": "    return (False"
+        }
+      }
+    },
+    {
       "id": "kb:a-note-never-vanishes-for-the-others",
       "dimension": "kb_integrity",
       "capability": "What a save takes along (`ops.savelist`): each left-out file has a reason, and a deletion waits as long as the text of the note lies only in a file that stays out",
@@ -3722,6 +3827,27 @@
           "path": "scripts/agentware_lib/ops/savelist.py",
           "find": "                out.setdefault(note, path)",
           "replace": "                pass"
+        }
+      }
+    },
+    {
+      "id": "kb:a-note-that-came-is-found-at-once",
+      "dimension": "kb_integrity",
+      "capability": "After news (`ops.savelists`): the index and the lists of each folder whose entries have changed are made anew, and what fails is named and ends nothing",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_savelists",
+        "mutation": "make no list anew: the note of a colleague lies here and no search finds it",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/savelists.py",
+          "find": "        if kind in kblayout.KNOWLEDGE_SUBDIRS:",
+          "replace": "        if False:"
         }
       }
     },
@@ -4146,6 +4272,27 @@
       }
     },
     {
+      "id": "kb:every-writer-names-its-files",
+      "dimension": "kb_integrity",
+      "capability": "Each way to change a file of a memory (`core.wholefile`) puts it on the list of what this process has written, with its text",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.core.test_wholefile",
+        "mutation": "forget the removed files: a note that somebody forgets stays for all others",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/wholefile.py",
+          "find": "    os.remove(path)\n    _note(path, None)\n",
+          "replace": "    os.remove(path)\n"
+        }
+      }
+    },
+    {
       "id": "kb:foreign-schema-cache-rejection",
       "dimension": "kb_integrity",
       "capability": "A BM25 postings-cache version neither tree has used (this tree wrote v2, the donor v1, to the SAME .cache/bm25-postings.json), so a foreign-schema cache can never load as valid. Scoped to the BM25 cache deliberately: the VECTOR cache is v1 on both sides with a byte-identical payload, so it is not a collision and must not be bumped",
@@ -4337,6 +4484,27 @@
       }
     },
     {
+      "id": "kb:one-place-writes-git",
+      "dimension": "kb_integrity",
+      "capability": "No git commit, merge or push in Python or shell outside the saver, except in five files with a reason; nothing rebases, and no message can destroy a text",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.gates.test_one_git_writer",
+        "mutation": "let a script of the loop send by itself: what the server has meanwhile gets lost or the run stops half-way",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/loop/hooks.sh",
+          "find": "    scripts/agentware kb-git pull || true",
+          "replace": "    git pull || true"
+        }
+      }
+    },
+    {
       "id": "kb:one-table-of-sentences",
       "dimension": "kb_integrity",
       "capability": "One table for every answer after a save (`core.say`), and one function that builds a line to type, quoted for the shell",
@@ -4375,6 +4543,27 @@
           "path": "scripts/agentware_lib/features/curationcmd.py",
           "find": "        topic = _curation_topic(raw_topic)  # writes its own refusal/notice",
           "replace": "        topic = raw_topic"
+        }
+      }
+    },
+    {
+      "id": "kb:only-a-person-names-the-branch",
+      "dimension": "kb_integrity",
+      "capability": "A person in a terminal (`core.personterminal`): input and error output are one, no chat has started the command, and nothing switches the question off",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.core.test_personterminal",
+        "mutation": "ask only for the terminal: the shell of a chat has one too, and an agent then hides the notes of a team on another branch",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/personterminal.py",
+          "find": "            and not any(os.environ.get(mark) for mark in CHAT_MARKS))",
+          "replace": "            )"
         }
       }
     },
@@ -4527,6 +4716,48 @@
       }
     },
     {
+      "id": "kb:sent-is-not-said-of-a-text-that-lies-aside",
+      "dimension": "kb_integrity",
+      "capability": "What a person reads after a save (`ops.saveanswer`): written, saved and sent are each said only when they are true, also when memfor itself has failed",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_saveanswer",
+        "mutation": "call a file sent although the server's line stands and mine lies aside: nobody looks for the text that is missing",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/saveanswer.py",
+          "find": "        gone = [f for f in here if f not in sent.out and f not in laid]",
+          "replace": "        gone = [f for f in here if f not in sent.out]"
+        }
+      }
+    },
+    {
+      "id": "kb:sent-is-only-said-of-what-is-there",
+      "dimension": "kb_integrity",
+      "capability": "One send (`ops.savesend`): fetch, merge beside the folder, push, then the folder follows; two computers never lose a text, and `sent` is only said of a file that the server has",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_savesend",
+        "mutation": "clear the shelf although the answer to a push was lost: a text that lost a conflict is nowhere any more",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/savesend.py",
+          "find": "        if self.merge and not self.unsure:",
+          "replace": "        if self.merge:"
+        }
+      }
+    },
+    {
       "id": "kb:setup-leaves-what-was-there",
       "dimension": "kb_integrity",
       "capability": "`memfor setup` on a computer where memfor is in use (`features.setupfound`, `features.placesetup`) shows what it found, takes one yes, and changes no shell file, no hook and no byte of config.env; an old memory without teams stays the one that commands use; without settings.json everything is as before",
@@ -4564,6 +4795,27 @@
           "kind": "replace",
           "path": "scripts/agentware_lib/core/config/whichteam.py",
           "find": "        if mayuse.bound(q.record, q.typed._asdict(), q.command):",
+          "replace": "        if True:"
+        }
+      }
+    },
+    {
+      "id": "kb:the-folder-gets-all-the-news-or-none",
+      "dimension": "kb_integrity",
+      "capability": "The folder follows to the merged commit (`ops.savemove`): with unsaved text in a file that has news nothing is written and the file is named, a file that is only missing holds nothing up, and unsaved files follow the id of their team",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_savemove",
+        "mutation": "take a missing file for an open one: one note deleted by hand then stops the news of everybody",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/savemove.py",
+          "find": "        if here(path):  # a missing file has no text, it comes back",
           "replace": "        if True:"
         }
       }
@@ -4632,6 +4884,27 @@
       }
     },
     {
+      "id": "kb:the-night-goes-through-the-saver",
+      "dimension": "kb_integrity",
+      "capability": "The dream steps receive, save and send like everybody else, wait while a person has work open, and call nothing sent that the server does not have",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.features.test_stepkbgit",
+        "mutation": "say `pushed` after every try: a memory whose server is away for weeks looks like one that is backed up each night",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/features/dreamsteps/stepkbgit.py",
+          "find": "    result[\"pushed\"] = word.went",
+          "replace": "    result[\"pushed\"] = True"
+        }
+      }
+    },
+    {
       "id": "kb:the-record-has-one-answer-in-two-languages",
       "dimension": "kb_integrity",
       "capability": "`scripts/aw-record` reads the start record for shell programs: the same folder or the same refusal as `core.mayuse` for reading, and no if Python cannot start",
@@ -4649,6 +4922,27 @@
           "path": "scripts/aw-record",
           "find": "  [ \"$REPLY\" = \"$AW_RECORD_TEAM_ID\" ] || _aw_record_no \"id gone\"",
           "replace": "  return 0"
+        }
+      }
+    },
+    {
+      "id": "kb:the-server-is-asked-for-one-branch",
+      "dimension": "kb_integrity",
+      "capability": "What is asked of the server (`ops.saveserver`): the state of one branch, and a push of exactly one commit, only while the server stands where it was looked at and only if that commit contains its state",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_saveserver",
+        "mutation": "push without the question whether the commit contains the server's state: the notes of a colleague are written over",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/saveserver.py",
+          "find": "    if up and not gitobjects.contains(clone.top, new, up):",
+          "replace": "    if False:"
         }
       }
     },
@@ -4729,6 +5023,27 @@
           "path": "scripts/agentware_lib/ops/savecopy.py",
           "find": "        if not why or path in know and why != \"behind a link\":",
           "replace": "        if not why:"
+        }
+      }
+    },
+    {
+      "id": "kb:what-was-taken-out-never-comes-back",
+      "dimension": "kb_integrity",
+      "capability": "Before anything is merged or sent (`ops.savelook`): if somebody has taken something back, made the memory anew or given its branch another name, nothing is mixed, and a person reads what to type",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_savelook",
+        "mutation": "take a take-back for a server that is only behind: a password that somebody took out of the memory comes back with the next save of anybody",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/savelook.py",
+          "find": "    if back and up:",
+          "replace": "    if False:"
         }
       }
     },
@@ -5670,13 +5985,13 @@
       "verification": "curated",
       "task": 53,
       "evidence": {
-        "test": "tests.integration.test_kb_push",
-        "mutation": "remove the retry loop: simulated push contention fails the run",
+        "test": "tests.unit.ops.test_savesend",
+        "mutation": "try once and not again: somebody who pushes in between leaves a note unsent",
         "probe": {
           "kind": "replace",
-          "path": "scripts/agentware_lib/ops/kbsync.py",
-          "find": "    for attempt in range(1, attempts + 1):",
-          "replace": "    for attempt in range(1, 1):"
+          "path": "scripts/agentware_lib/ops/savesend.py",
+          "find": "        while not self._turn():",
+          "replace": "        if not self._turn():"
         }
       }
     },

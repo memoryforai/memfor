@@ -27,9 +27,9 @@ import os
 import sys
 
 from . import verbs
-from .core import cmdline, filelock, placewords, projectcontext, say, startrecord
+from .core import cmdline, filelock, placewords, projectcontext, say, startrecord, wholefile
 from .core.config import sessionplace
-from .features import migratecmd
+from .features import aftercommand, migratecmd
 
 
 def assemble_parser():
@@ -100,6 +100,11 @@ def main(argv=None):
     A writer that gets no lock on the memory ends here too, whichever verb it is:
     one sentence, exit code 125, and nothing was written. The same for a team, a file
     of words or a memory that this command cannot have (`core.cmdline`).
+
+    A writer that has written a note is followed by one save and one send
+    (``features.aftercommand``), here for the same reason: a command that writes
+    cannot be added without them. Both run inside of the line: a team that was typed
+    counts for them too, and the file of words goes only when all is done.
     """
     parser = build_parser()
     try:
@@ -107,10 +112,12 @@ def main(argv=None):
             args = parser.parse_args(line.words())
             line.settle(args, migratecmd._kb_writer_funcs())
             placewords.ask(parser, args)
+            wholefile.begin()
             rc = migratecmd._kb_predispatch_gate(args)
             if rc is not None:
                 return rc
-            return line.done(args.func(args))
+            aftercommand.before(args.func)
+            return line.done(aftercommand.after(args.func, args.func(args)))
     except startrecord.Refused as refused:
         sys.stderr.write("%s\n" % refused)
         return refused.code

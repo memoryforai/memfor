@@ -1,9 +1,9 @@
 """agentware_lib.ops.gitobjects — what stands in a commit, and a commit made beside the folder (layer: ops).
 
 Owns: texts() and blobs(), the texts of many files with one git call; versions(),
-the texts that a file has had; entries()
-and changed(), the files of a commit and what differs between two; make(), a
-commit built with an index of its own; and how two texts are compared (same,
+the texts that a file has had; contains(), whether one commit is part of another;
+entries() and changed(), the files of a commit and what differs between two; make(),
+a commit built with an index of its own; and how two texts are compared (same,
 lines, carries).
 Does NOT own: how git is called (agentware_lib.ops.gitenv); which commit is made
 and why (agentware_lib.ops.saver); any file in the person's folder, which nothing
@@ -14,13 +14,16 @@ Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; re
 No step here runs one git for each file: a first save has thousands of them.
 """
 
+import functools
 import os
+import re
 import tempfile
 
 import agentware_lib.ops.gitenv as gitenv
 
 #: A line of every commit that memfor makes. Nothing else is ever taken back.
 MARK = "Saved-by: memfor"
+_ID = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 
 
 # --- texts -------------------------------------------------------------------
@@ -92,6 +95,12 @@ def versions(top, rev, files, since=None):
 
 
 # --- commits -----------------------------------------------------------------
+def contains(top, whole, part):
+    """Is the commit `part` in the history of `whole`? None, no commit yet, always is."""
+    return not part or gitenv.asked(top, "merge-base", "--is-ancestor", part,
+                                    whole) is not None
+
+
 def nothing(top):
     """The id of git's empty tree: the state before the first commit."""
     return gitenv.line(top, "hash-object", "-t", "tree", "--stdin", inp=b"")
@@ -112,6 +121,14 @@ def changed(top, before, after):
 
     Never a rename: two notes made from one template would be taken for one.
     """
+    if before == after:
+        return {}
+    if _ID.fullmatch(before or "") and _ID.fullmatch(after):
+        return dict(_changed_once(top, before, after))
+    return _changed(top, before, after)
+
+
+def _changed(top, before, after):
     rows = gitenv.names(top, "diff-tree", "-r", "-z", "--no-renames",
                         before or nothing(top), after)
     out = {}
@@ -120,6 +137,10 @@ def changed(top, before, after):
         out[path] = (None if not old.strip("0") else (old_mode, old),
                      None if not new.strip("0") else (new_mode, new))
     return out
+
+
+#: What differs between two commits never changes, and one save asks up to four times.
+_changed_once = functools.lru_cache(maxsize=8)(_changed)
 
 
 def make(clone, rev, new, parents, title):
@@ -156,6 +177,7 @@ _EXPORTS = [
     "blobs",
     "texts",
     "versions",
+    "contains",
     "nothing",
     "entries",
     "changed",

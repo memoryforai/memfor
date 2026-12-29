@@ -1,10 +1,10 @@
 """agentware_lib.ops.asking — a question to the person at the terminal (layer: ops).
 
-Owns: can_ask(), whether somebody can answer here at all; yes() and number(), one
+Owns: can_ask(), whether a person can answer here at all; yes() and number(), one
 question and its answer.
 Does NOT own: the words of a question (agentware_lib.core.saysetup); what a command does
 where nobody can be asked (the command).
-Layer deps: ops -> core (saysetup).
+Layer deps: ops -> core (personterminal, saysetup).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 The question goes to the error output, like every sentence of memfor. Whoever ends the
@@ -13,6 +13,7 @@ input or presses Ctrl-C has said no.
 
 import sys
 
+import agentware_lib.core.personterminal as personterminal
 import agentware_lib.core.saysetup as saysetup
 
 _TRIES = 3
@@ -20,7 +21,7 @@ _TRIES = 3
 
 def can_ask():
     """Is there a person who reads the question and can type an answer?"""
-    return all(s is not None and s.isatty() for s in (sys.stdin, sys.stderr))
+    return personterminal.is_person_terminal()
 
 
 def _typed(ask):

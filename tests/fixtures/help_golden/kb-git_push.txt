@@ -1,16 +1,16 @@
 usage: agentware kb-git push [-h] [--path PATH]
                              [--on-prose-conflict {abort,pause}]
-                             [--max-retries MAX_RETRIES]
+                             [--max-retries MAX_RETRIES] [--as-one]
 
 options:
   -h, --help            show this help message and exit
   --path PATH           KB repo dir to push (default: the resolved knowledge
                         dir)
   --on-prose-conflict {abort,pause}
-                        same-entry (non-derived) conflict disposition: 'abort'
-                        fails loud (default); 'pause' leaves the rebase in
-                        progress + lists the conflicted entry files (rc 3) for
-                        the MERGE_PROMPT
+                        accepted, without effect: of two texts for one line
+                        the server's stands, and yours is kept (see `kb-git
+                        aside`)
   --max-retries MAX_RETRIES
-                        bounded pull→resolve→push retries on a re-push race
-                        before failing loud (default: 3)
+                        accepted, without effect
+  --as-one              save the open text, then send all that is unsent as
+                        one commit with the last texts

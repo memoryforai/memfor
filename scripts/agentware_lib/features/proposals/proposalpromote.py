@@ -46,7 +46,6 @@ Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; re
 import json
 import os
 import re
-import shutil
 import sys
 
 import agentware_lib.core.config as config
@@ -267,7 +266,7 @@ def cmd_skill_promote(args):
     # skills/ dir, then rename the whole proposal folder (ledger travels with it
     # as the audit trail; it is a non-.md file so it is never indexed).
     os.makedirs(os.path.join(kdir, "skills"), exist_ok=True)
-    shutil.move(pdir, dest_dir)
+    wholefile.move_tree(pdir, dest_dir)
 
     # Rewrite the promoted SKILL.md: category->skills, status->active, provenance.
     promoted_by = _promote_rewrite(kdir, os.path.join(dest_dir, "SKILL.md"),

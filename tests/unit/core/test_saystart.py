@@ -20,6 +20,7 @@ if SCRIPTS not in sys.path:
     sys.path.insert(0, SCRIPTS)
 
 import agentware_lib.core.say as say  # noqa: E402
+import agentware_lib.core.typedline as typedline  # noqa: E402
 import agentware_lib.core.saystart as saystart  # noqa: E402
 import agentware_lib.core.startrecord as startrecord  # noqa: E402
 from agentware_lib.core.gitio import git_bash  # noqa: E402
@@ -56,7 +57,7 @@ TYPED = ("agentware", "recall", "--team=persnal", "it's\n%PATH% \u00fc", "--", "
 
 def every_sentence(line=TYPED, command=saystart.START, **change):
     """Our programs stand in /here: a clone's own path may hold any word."""
-    with mock.patch.object(say.paths, "REPO_ROOT", "/here"):
+    with mock.patch.object(typedline.paths, "REPO_ROOT", "/here"):
         return {name: saystart.refused(name, command, line, **dict(PARTS, **change))
                 for name in saystart._REFUSED}
 
@@ -273,7 +274,7 @@ class RefusedTest(unittest.TestCase):
         """The words of the person arrive as they were typed: a quote, a line break."""
         # What stands behind `recall` is its own.
         wanted = [["--team", name] + list(TYPED[1:]) for name in ("it's $HOME", "ui")]
-        with mock.patch.object(say, "_powershell", lambda: False):  # test_say has both
+        with mock.patch.object(typedline, "_powershell", lambda: False):  # test_typedline has both
             lines = re.findall(r"(?m)^ +(\S*agentware .*)$", every_sentence()["which team"])
         got = []
         for line in lines:
@@ -288,9 +289,9 @@ class RefusedTest(unittest.TestCase):
         here = types.SimpleNamespace(name="nt", path=ntpath, sep="\\", fsencode=os.fsencode)
         root = "D:\\a\\memfor"
         for ending, powershell in (("", False), (".cmd", True)):
-            with mock.patch.object(say, "os", here), mock.patch.object(saystart, "os", here), \
-                    mock.patch.object(say.paths, "REPO_ROOT", root), \
-                    mock.patch.object(say, "_powershell", lambda: powershell):
+            with mock.patch.object(typedline, "os", here), mock.patch.object(saystart, "os", here), \
+                    mock.patch.object(typedline.paths, "REPO_ROOT", root), \
+                    mock.patch.object(typedline, "_powershell", lambda: powershell):
                 right = {"D:/a/memfor/scripts/" + p + ending for p in say.PROGRAMS}
                 for line in (("memfor",), (say.place("memfor"),), (say.place("agentware"), "x")):
                     for name in saystart._REFUSED:

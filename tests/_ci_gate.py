@@ -3,6 +3,7 @@
 (feature 260813-modular-core-adoption, task 78).
 
     python3 tests/_ci_gate.py                      # everything CI runs
+    python3 tests/_ci_gate.py --part unit          # what one Mac of CI runs of it
     python3 tests/_ci_gate.py --profile bootstrap  # "does this clone work?"
     python3 tests/_ci_gate.py --profile start      # on macOS, Linux and Windows
     python3 tests/_ci_gate.py --stage portability  # one stage
@@ -62,9 +63,16 @@ import os
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 REPO_ROOT = os.path.dirname(HERE)
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+
+from _start_profile import (  # noqa: E402,F401  (handed on)
+    ALONE_ON_WINDOWS, NEEDS_REAL_PROGRAMS, START_MODULES, SYSTEMS, leave_to_start_yml,
+    runs_beside, system_name)
 
 #: The profiles a stage can belong to. `full` is what CI and a contributor run;
 #: `bootstrap` is the fast subset that answers only "is this clone WORKING?" and
@@ -78,136 +86,42 @@ BOOTSTRAP = "bootstrap"
 START = "start"
 PROFILES = (FULL, BOOTSTRAP, START)
 
-SYSTEMS = ("macos", "linux", "windows")
-
-#: THE PROFILE `start`: (module, systems, reason). A module that has a meaning on
-#: some systems only names them, with the reason; an empty reason means all three.
-#: No module here may skip a test: `tests/gates/test_ci_gate_stages.py`.
-START_MODULES = (
-    ("tests.gates.test_clean_wrapper", SYSTEMS, ""),
-    ("tests.integration.test_harness_present", SYSTEMS, ""),
-    ("tests.integration.test_no_lock_no_write", SYSTEMS, ""),
-    ("tests.integration.test_lock_matrix", SYSTEMS, ""),
-    ("tests.e2e.test_read_wall", SYSTEMS, ""),
-    ("tests.integration.test_record_twin", SYSTEMS, ""),
-    ("tests.integration.test_lock_reading", SYSTEMS, ""),
-    ("tests.integration.test_private_logs", SYSTEMS, ""),
-    ("tests.integration.test_session_lookup", SYSTEMS, ""),
-    ("tests.integration.test_setup", SYSTEMS, ""),
-    ("tests.integration.test_setup_before", SYSTEMS, ""),
-    ("tests.integration.test_setup_harness", SYSTEMS, ""),
-    ("tests.integration.test_setup_session", SYSTEMS, ""),
-    ("tests.integration.test_start", SYSTEMS, ""),
-    ("tests.integration.test_start_gate", SYSTEMS, ""),
-    ("tests.integration.test_start_harness", SYSTEMS, ""),
-    ("tests.integration.test_start_real", SYSTEMS, ""),
-    ("tests.integration.test_start_status", SYSTEMS, ""),
-    ("tests.integration.test_start_ways", SYSTEMS, ""),
-    ("tests.integration.test_start_windows", ("windows",),
-     "Only Windows starts our programs through .cmd files, in PowerShell and in cmd."),
-    ("tests.integration.test_wall_trial", ("windows",),
-     "Only Windows has permissions that can lock a session out of a folder "
-     "without an administrator."),
-    ("tests.unit.core.test_cmdline", SYSTEMS, ""),
-    ("tests.unit.core.test_jobrecord", SYSTEMS, ""),
-    ("tests.unit.core.test_kblayout", SYSTEMS, ""),
-    ("tests.unit.core.test_livingprocs", SYSTEMS, ""),
-    ("tests.unit.core.test_mayuse", SYSTEMS, ""),
-    ("tests.unit.core.test_mayuse_start", SYSTEMS, ""),
-    ("tests.unit.core.test_mysettings", SYSTEMS, ""),
-    ("tests.unit.core.test_notenames", SYSTEMS, ""),
-    ("tests.unit.core.test_oldplace", SYSTEMS, ""),
-    ("tests.unit.core.test_placewords", SYSTEMS, ""),
-    ("tests.unit.core.test_say", SYSTEMS, ""),
-    ("tests.unit.core.test_saysetup", SYSTEMS, ""),
-    ("tests.unit.core.test_saystart", SYSTEMS, ""),
-    ("tests.unit.core.test_sessionplace", SYSTEMS, ""),
-    ("tests.unit.core.test_startrecord", SYSTEMS, ""),
-    ("tests.unit.core.test_teamid", SYSTEMS, ""),
-    ("tests.unit.core.test_whichteam", SYSTEMS, ""),
-    ("tests.unit.core.test_whichteam_before", SYSTEMS, ""),
-    ("tests.unit.core.test_wholefile", SYSTEMS, ""),
-    ("tests.unit.features.test_placesetup", SYSTEMS, ""),
-    ("tests.unit.features.test_setupcopy", SYSTEMS, ""),
-    ("tests.unit.features.test_setupfound", SYSTEMS, ""),
-    ("tests.unit.features.test_setupharness", SYSTEMS, ""),
-    ("tests.unit.features.test_setuprepo", SYSTEMS, ""),
-    ("tests.unit.features.test_skillowner", SYSTEMS, ""),
-    ("tests.unit.ops.test_asideword", SYSTEMS, ""),
-    ("tests.unit.ops.test_asking", SYSTEMS, ""),
-    ("tests.unit.ops.test_branchword", SYSTEMS, ""),
-    ("tests.unit.ops.test_closedplaces", SYSTEMS, ""),
-    ("tests.unit.ops.test_codexopts", SYSTEMS, ""),
-    ("tests.unit.ops.test_codexrules", SYSTEMS, ""),
-    ("tests.unit.ops.test_fetchedlook", SYSTEMS, ""),
-    ("tests.unit.ops.test_gate", SYSTEMS, ""),
-    ("tests.unit.ops.test_gitenv", SYSTEMS, ""),
-    ("tests.unit.ops.test_gitlogin", SYSTEMS, ""),
-    ("tests.unit.ops.test_gitobjects", SYSTEMS, ""),
-    ("tests.unit.ops.test_harnessopts", SYSTEMS, ""),
-    ("tests.unit.ops.test_keyscan", SYSTEMS, ""),
-    ("tests.unit.ops.test_memorymake", SYSTEMS, ""),
-    ("tests.unit.ops.test_namedplaces", SYSTEMS, ""),
-    ("tests.unit.ops.test_savebranch", SYSTEMS, ""),
-    ("tests.unit.ops.test_savecopy", SYSTEMS, ""),
-    ("tests.unit.ops.test_savekeys", SYSTEMS, ""),
-    ("tests.unit.ops.test_savelist", SYSTEMS, ""),
-    ("tests.unit.ops.test_saver", SYSTEMS, ""),
-    ("tests.unit.ops.test_saver_stopped", SYSTEMS, ""),
-    ("tests.unit.ops.test_saverundo", SYSTEMS, ""),
-    ("tests.unit.ops.test_shelf", SYSTEMS, ""),
-    ("tests.unit.ops.test_shelfcopy", SYSTEMS, ""),
-    ("tests.unit.ops.test_shelllock", SYSTEMS, ""),
-    ("tests.unit.ops.test_startcmd", SYSTEMS, ""),
-    ("tests.unit.ops.test_statuscmd", SYSTEMS, ""),
-)
-
-#: The modules of START_MODULES that open the real Claude Code and Codex. Only
-#: `start.yml` installs those, so every collection by folder leaves these out
-#: (`leave_to_start_yml`) and a run of the suite prints their names.
-NEEDS_REAL_PROGRAMS = (
-    "tests.e2e.test_read_wall",
-    "tests.integration.test_harness_present",
-    "tests.integration.test_start_gate",
-    "tests.integration.test_start_status",
-    "tests.integration.test_start_ways",
-    "tests.integration.test_start_harness",
-    "tests.integration.test_setup_harness",
-    "tests.integration.test_start_real",
-    "tests.integration.test_start_windows",
-    "tests.integration.test_wall_trial",
-)
+#: So many long stages run side by side at most. GitHub's computers have three or
+#: four cores, and one after the other they went over the time limit of the job.
+LANES = 4
 
 #: The tiers of the test corpus, in the order CI runs them: cheapest and most
 #: localising first, so a broken build fails in two minutes rather than ten.
 SUITE_TIERS = ("unit", "gates", "integration", "e2e")
 
 
-def system_name(platform=None):
-    """This computer in the words of START_MODULES."""
-    return {"darwin": "macos", "win32": "windows"}.get(
-        sys.platform if platform is None else platform, "linux")
+#: THE PARTS OF THE PROFILE `full`, one Mac for each: `ci.yml` has one job with
+#: the id of each part and a last job that asks `verdict`. Every stage of `full`
+#: stands in exactly one part, or `--part` runs nothing (`part_errors`). On one Mac
+#: the sweep shared three cores with the tiers, and a limit inside a test fell.
+#: Minutes on GitHub's Mac on 28 December 2026, of commits 1059a74 and 61ddb7d.
+PARTS = {
+    "sweep": ("parity-sweep",),                                     # 13.0, 11.4
+    "unit": ("steering-lint", "module-manifest", "ceilings",        # 10.7, 10.7
+             "layer-direction", "test-ownership", "parity", "parity-probes",
+             "portability", "object-store", "neutrality-redaction",
+             "body-differ", "constant-differ", "solo-parity", "commit-series",
+             "modularity-negative", "bootstrap", "suite-unit"),
+    "wide": ("suite-gates", "suite-integration", "suite-e2e"),      # 13.9, 12.6
+}
 
 
-def leave_to_start_yml(loader, tests, pattern):
-    """The `load_tests` of a module in NEEDS_REAL_PROGRAMS.
-
-    unittest hands over a file pattern when it collects a folder, and None when
-    the module was named. So a folder run on a computer without the programs
-    leaves the module out, and naming it always runs it.
-    """
-    return tests if pattern is None else loader.suiteClass()
-
-
-def _stage(sid, title, argv, profiles, why, systems=SYSTEMS, show=False):
+def _stage(sid, title, argv, profiles, why, systems=SYSTEMS, show=False,
+           beside=False):
     """One CI stage. `argv` is the command an operator would type, verbatim.
 
     `show`: print the output while it comes, also when it is green, because it is
     a measurement and a job that is cut off at its time limit must not lose it.
+    `beside`: a long one. It runs beside others, in a home of its own.
     """
     return {"id": sid, "title": title, "argv": list(argv),
             "profiles": tuple(profiles), "why": why,
-            "systems": tuple(systems), "show": show}
+            "systems": tuple(systems), "show": show, "beside": beside}
 
 
 def _start_stages():
@@ -218,7 +132,8 @@ def _start_stages():
                ("python3", "tests/_suite_gate.py", "--module", module), (START,),
                "%s must hold on %s; a red, a skipped or a missing test ends the "
                "job. %s" % (module, ", ".join(systems), reason),
-               systems, module in NEEDS_REAL_PROGRAMS)
+               systems, module in NEEDS_REAL_PROGRAMS,
+               runs_beside(module, system_name()))
         for module, systems, reason in START_MODULES
     ]
 
@@ -240,12 +155,13 @@ def _suite_stages():
                "the %s tier of the corpus, gated against the declared "
                "known-failure ledger; four tier-scoped runs rather than one "
                "whole-tree discover, which collects tests/fixtures/ and "
-               "intermittently hangs" % tier)
+               "intermittently hangs" % tier, beside=True)
         for tier in SUITE_TIERS
     ]
 
 
-#: THE STAGE TABLE. Order is execution order. Every row is a command; nothing is
+#: THE STAGE TABLE. Order is execution order: first the stages that run alone, then
+#: those that run beside others begin in this order. Every row is a command; nothing is
 #: a Python call, so the CI log and a local terminal print the same thing.
 STAGES = tuple(
     [
@@ -298,7 +214,8 @@ STAGES = tuple(
                "applied in a throwaway clone and its named test must go RED. "
                "Costs ~5 minutes and is worth it -- the first run of this stage "
                "found eight rows whose named test could not observe the "
-               "capability at all and one capability nothing guarded."),
+               "capability at all and one capability nothing guarded.",
+               beside=True),
         _stage("portability", "portability gate (under the debt ratchet)",
                ("python3", "tests/_portability_gate.py", "--debt"), (FULL,),
                "The shipped tree is vendor- and operator-neutral across all "
@@ -399,10 +316,46 @@ TASK_COVERAGE = (
 )
 
 
-def stages_for(profile=FULL, only=()):
-    """The stages to run, in table order, for a profile and optional id filter."""
+def part_errors(parts=None, stages=None):
+    """What is wrong with PARTS: a stage of `full` in no part or in two, say."""
+    parts = PARTS if parts is None else parts
+    full = [s["id"] for s in (STAGES if stages is None else stages)
+            if FULL in s["profiles"]]
+    placed = [sid for ids in parts.values() for sid in ids]
+    return (["stage %s stands in %d parts, not in one" % (sid, placed.count(sid))
+             for sid in full if placed.count(sid) != 1]
+            + ["%s is no stage of the profile full" % sid
+               for sid in sorted(set(placed) - set(full))]
+            + ["part %s has no stage" % name for name in parts if not parts[name]])
+
+
+def verdict(needs):
+    """The last job of ci.yml: print each job of GitHub's `needs` (JSON); 0 or 1.
+
+    Only the word `success` is green. A part that is missing, failed, cancelled or
+    skipped is not, and neither is any further job that the last one waits for.
+    """
+    try:
+        said = {job: row.get("result") for job, row in json.loads(needs).items()}
+    except (ValueError, AttributeError):
+        said = {}
+    said = dict({name: "not in `needs`" for name in PARTS}, **said)
+    ok = all(word == "success" for word in said.values())
+    sys.stdout.write("".join("%s: %s\n" % row for row in said.items())
+                     + "ci gate: %s\n" % ("every part is green" if ok else "NOT green"))
+    return 0 if ok else 1
+
+
+def stages_for(profile=FULL, only=(), part=None):
+    """The stages to run, in table order, for a profile, a part or some ids."""
+    if part is not None:
+        wrong = part_errors() + (["--part divides the profile full, it goes with no "
+                                  "--stage"] if only or profile != FULL else [])
+        if wrong:
+            raise ValueError("nothing was run: " + "; ".join(wrong))
     chosen = [s for s in STAGES if profile in s["profiles"]
-              and system_name() in s["systems"]]
+              and system_name() in s["systems"]
+              and (part is None or s["id"] in PARTS[part])]
     if only:
         wanted = set(only)
         unknown = sorted(wanted - set(s["id"] for s in STAGES))
@@ -427,15 +380,40 @@ def child_env(env=None):
     return out
 
 
+def _bash():
+    if os.name != "nt":
+        return "bash"
+    sys.path.insert(0, os.path.join(REPO_ROOT, "scripts"))
+    from agentware_lib.core.gitio import git_bash
+    return git_bash()                     # a bare `bash` may be the WSL launcher
+
+
+def own_home(argv, env):
+    """(argv, env) of the same command in a home and a temporary folder of its own.
+
+    Two stages that run side by side would else write into one home. The new folder
+    lies beside the one of this process, not in it: a socket and a path on Windows
+    must stay short. `clean.sh` hands nothing on, so what `child_env` sets goes along.
+    """
+    work = os.path.dirname(env.get("AGENTWARE_TESTS_CLEAN") or "")
+    if os.path.basename(work).startswith("aw-clean-"):
+        env = dict(env, TMPDIR=os.path.dirname(work))
+    keep = ["%s=%s" % (k, env[k]) for k in
+            ("AGENTWARE_NESTED_UNITTEST", "PYTHONDONTWRITEBYTECODE")]
+    return [_bash(), os.path.join(HERE, "clean.sh"), "env"] + keep + argv, env
+
+
 def run_stage(stage, root=None, env=None, echo=True):
     """Run one stage as a subprocess. Returns a result dict; never raises."""
     root = root or REPO_ROOT
-    argv = list(stage["argv"])
+    argv, env = list(stage["argv"]), child_env(env)
     if argv and argv[0] == "python3":
         argv[0] = sys.executable          # honour the interpreter we run under
+    if stage["beside"]:
+        argv, env = own_home(argv, env)
     started, live = time.monotonic(), echo and stage["show"]
     sys.stdout.flush()
-    proc = subprocess.run(argv, cwd=root, env=child_env(env),
+    proc = subprocess.run(argv, cwd=root, env=env, stdin=subprocess.DEVNULL,
                           stdout=None if live else subprocess.PIPE,
                           stderr=subprocess.STDOUT,
                           text=True, encoding="utf-8", errors="replace")
@@ -446,11 +424,11 @@ def run_stage(stage, root=None, env=None, echo=True):
               "seconds": round(time.monotonic() - started, 1),
               "output": output}
     if echo:
-        sys.stdout.write("%s %-34s %6.1fs  %s\n"
+        # One write, or the lines of two stages that end together get mixed.
+        sys.stdout.write("%s %-34s %6.1fs  %s\n%s"
                          % ("PASS" if result["ok"] else "FAIL", stage["id"],
-                            result["seconds"], result["command"]))
-        if not result["ok"]:
-            sys.stdout.write(_tail(output))
+                            result["seconds"], result["command"],
+                            "" if result["ok"] else _tail(output)))
         sys.stdout.flush()
     return result
 
@@ -461,22 +439,31 @@ def _tail(output, lines=25):
     return "".join("     | %s\n" % ln for ln in kept)
 
 
-def run(profile=FULL, only=(), fail_fast=False, echo=True):
-    """Run a profile. Returns (results, ok)."""
-    results = []
-    for stage in stages_for(profile, only):
-        result = run_stage(stage, echo=echo)
-        results.append(result)
-        if fail_fast and not result["ok"]:
-            break
+def run(profile=FULL, only=(), fail_fast=False, echo=True, part=None):
+    """Run a profile. Returns (results in the order of the table, ok).
+
+    The stages that run alone come first, one by one; then the long ones, side by
+    side. A line is printed when its stage has ended.
+    """
+    planned, done = stages_for(profile, only, part), {}
+
+    def one(stage):
+        if not (fail_fast and any(not r["ok"] for r in list(done.values()))):
+            done[stage["id"]] = run_stage(stage, echo=echo)
+
+    for stage in planned:
+        if not stage["beside"]:
+            one(stage)
+    with ThreadPoolExecutor(max(1, min(LANES, os.cpu_count() or 1))) as pool:
+        list(pool.map(one, [s for s in planned if s["beside"]]))
+    results = [done[s["id"]] for s in planned if s["id"] in done]
     return results, all(r["ok"] for r in results)
 
 
-def _summary(results, profile):
+def _summary(results, profile, seconds):
     failed = [r for r in results if not r["ok"]]
-    total = sum(r["seconds"] for r in results)
     head = ("ci gate (%s): %d stage(s), %d failed, %.1fs\n"
-            % (profile, len(results), len(failed), total))
+            % (profile, len(results), len(failed), seconds))
     if not failed:
         return head
     return head + "".join("  FAILED %s: %s\n" % (r["id"], r["command"])
@@ -503,16 +490,25 @@ def through_wrapper(argv):
     So the full gate gives the same result in a chat, in a terminal and in CI,
     and no stage can reach the settings of the person who started it.
     """
-    bash = "bash"
-    if os.name == "nt":     # a bare `bash` may be the WSL launcher
-        sys.path.insert(0, os.path.join(REPO_ROOT, "scripts"))
-        from agentware_lib.core.gitio import git_bash
-        bash = git_bash()
-        if not bash:
-            sys.stderr.write("ci gate: Git Bash is missing, nothing was run\n")
-            return 2
+    bash = _bash()
+    if not bash:
+        sys.stderr.write("ci gate: Git Bash is missing, nothing was run\n")
+        return 2
     return subprocess.call([bash, os.path.join(HERE, "clean.sh"), sys.executable,
                             os.path.abspath(__file__)] + list(argv))
+
+
+def print_list(as_json):
+    rows = [{"id": s["id"], "title": s["title"], "profiles": s["profiles"],
+             "systems": s["systems"], "command": " ".join(s["argv"]), "why": s["why"]}
+            for s in STAGES]
+    if as_json:
+        sys.stdout.write(json.dumps(rows, indent=2) + "\n")
+        return 0
+    for row in rows:
+        sys.stdout.write("%-22s %-12s %s\n"
+                         % (row["id"], ",".join(row["profiles"]), row["command"]))
+    return 0
 
 
 def main(argv=None):
@@ -523,6 +519,11 @@ def main(argv=None):
                     help="which set of stages to run (default: full)")
     ap.add_argument("--stage", action="append", default=[], metavar="ID",
                     help="run only this stage (repeatable)")
+    ap.add_argument("--part", choices=tuple(PARTS),
+                    help="run only this part of the profile full")
+    ap.add_argument("--verdict", metavar="JSON",
+                    help="run nothing: 0 only if each part ended with success in "
+                         "GitHub's `needs` (the last job of ci.yml)")
     ap.add_argument("--list", action="store_true",
                     help="print the declared stage table and exit")
     ap.add_argument("--fail-fast", action="store_true",
@@ -531,39 +532,32 @@ def main(argv=None):
     ap.add_argument("--json", action="store_true", help="emit JSON results")
     args = ap.parse_args(list(sys.argv[1:] if argv is None else argv))
 
+    if args.verdict is not None:
+        return verdict(args.verdict)
     if args.list:
-        rows = [{"id": s["id"], "title": s["title"], "profiles": s["profiles"],
-                 "systems": s["systems"], "command": " ".join(s["argv"]), "why": s["why"]}
-                for s in STAGES]
-        if args.json:
-            sys.stdout.write(json.dumps(rows, indent=2) + "\n")
-        else:
-            for row in rows:
-                sys.stdout.write("%-22s %-12s %s\n"
-                                 % (row["id"], ",".join(row["profiles"]),
-                                    row["command"]))
-        return 0
-
+        return print_list(args.json)
     try:
-        planned = stages_for(args.profile, tuple(args.stage))
+        planned = stages_for(args.profile, tuple(args.stage), args.part)
     except ValueError as exc:
         sys.stderr.write("%s\n" % exc)
         return 2
+    name = args.profile + (", part %s" % args.part if args.part else "")
     if not args.json:
         sys.stdout.write("ci gate: profile=%s, %d stage(s)\n"
-                         % (args.profile, len(planned)))
+                         % (name, len(planned)))
         if any(s["id"].startswith("suite-") for s in planned):
             sys.stdout.write("".join(
                 "left to start.yml, needs the real programs: %s\n" % m
                 for m in NEEDS_REAL_PROGRAMS))
+    started = time.monotonic()
     results, ok = run(args.profile, tuple(args.stage), args.fail_fast,
-                      echo=not args.json)
+                      echo=not args.json, part=args.part)
     if args.json:
         sys.stdout.write(json.dumps(
             {"profile": args.profile, "ok": ok, "stages": results},
             indent=2) + "\n")
     else:
-        sys.stdout.write(_summary(results, args.profile))
+        sys.stdout.write(_summary(results, name, time.monotonic() - started))
     return 0 if ok else 1
 
 

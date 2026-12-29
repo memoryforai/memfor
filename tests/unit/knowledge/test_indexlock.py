@@ -314,6 +314,15 @@ class ReentrancyTest(IndexLockTestCase):
                 data, err = CLI.load_index(self.kdir)
                 self.assertIsNone(err, err)
 
+    def test_indexlock_two_names_of_one_folder_are_one_lock(self):
+        # A link, or `Ops` and `ops` on a Mac: the holder must not wait for itself.
+        with CLI._index_lock(self.kdir), \
+                mock.patch.object(indexlock, "LOCK_WAIT_SECONDS", 0.2), \
+                mock.patch.object(indexlock, "_index_lock_path",
+                                  lambda kdir: os.path.join(kdir, ".", ".index.lock")):
+            with CLI._index_lock(self.kdir):
+                pass
+
     def test_indexlock_reentrant_rebuild_inside_writer_no_deadlock(self):
         # A `learn` whose load_index auto-rebuilds (missing index.json) re-enters
         # the lock via rebuild_kb WHILE the learn already holds it. Must complete.

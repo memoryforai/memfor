@@ -43,7 +43,8 @@ repo through `tests/_paths.py` (`REPO_ROOT`, `TESTS_DIR`) rather than counting
 **Put `tests/clean.sh` before every test and every engine command you try out.**
 It starts the command with an empty environment and a throw-away home, so nothing
 it does can reach your settings or your notes. Tests have overwritten both before,
-because they inherit variables. `tests/_ci_gate.py` does it by itself.
+because they inherit variables. `tests/_ci_gate.py` does it by itself. Its long
+stages run side by side, up to four at once, each in a home of its own.
 
 ```sh
 tests/clean.sh python3 -m unittest tests.unit.ops.test_audit
@@ -177,7 +178,7 @@ and reads as coverage that is not happening.
 
 `.github/workflows/start.yml` installs a fixed version of Claude Code and Codex
 on macOS, Linux and Windows and runs `python3 tests/_ci_gate.py --profile start`
-there. The modules stand in ONE constant, `START_MODULES` in `tests/_ci_gate.py`.
+there. The modules stand in ONE constant, `START_MODULES` in `tests/_start_profile.py`.
 Nothing in it may skip: a skipped test ends the job. A module that means something
 on some systems only names them there, with the reason.
 

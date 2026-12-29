@@ -31,6 +31,7 @@ import agentware_lib.core.say as say
 import agentware_lib.core.saysetup as saysetup
 import agentware_lib.core.saystart as saystart
 import agentware_lib.core.startrecord as startrecord
+import agentware_lib.features.setupcopy as setupcopy
 import agentware_lib.features.setupfound as setupfound
 import agentware_lib.features.setupharness as setupharness
 import agentware_lib.features.setuprepo as setuprepo
@@ -48,12 +49,13 @@ _LOCK_SECONDS = 10
 
 #: Word -> (the options with a value, those without one, how many words may follow).
 _WORDS = {None: (("--me", "--harness"), ("--yes",), 0),
-          "repo": (("--me", "--address"), ("--public",), 2),
+          "repo": (("--me", "--address"), ("--public", "--as-one"), 2),
           "default": (("--team", "--harness"), (), 0),
           "harness": ((), (), 1),
           "wall": ((), (), 2)}
 
 _VALUED = {option for with_, _, _ in _WORDS.values() for option in with_}
+_BARE = {option for _, without, _ in _WORDS.values() for option in without}
 
 _Words = collections.namedtuple("_Words", "command names options line")
 
@@ -121,7 +123,7 @@ def _apart(rest):
             if not value.strip():
                 raise Refused("no name", option=option)
             options[option] = value.strip()
-        elif word in ("--yes", "--public"):
+        elif word in _BARE:
             options[word] = True
         else:
             raise Refused("no option", option=option)
@@ -419,6 +421,13 @@ def _entered(entry):
 
 
 # --- setup repo -----------------------------------------------------------------------
+def _wish(options):
+    """Where the second copy goes, or None if no address was typed."""
+    address = options.get("--address")
+    return setupcopy.Wish(address, "--public" in options, "--as-one" in options) \
+        if address else None
+
+
 def _repo(words, said):
     """Enter one repository, or the new folder of a known one. Asks nothing but the
     branch, if that is not clear."""
@@ -437,8 +446,7 @@ def _repo(words, said):
         kept = []
         before.keep(kept)
         try:
-            entry.do(ask=asking.can_ask(), address=words.options.get("--address"),
-                     public="--public" in words.options)
+            entry.do(ask=asking.can_ask(), copy=_wish(words.options))
         finally:
             said += entry.said
         before.default()

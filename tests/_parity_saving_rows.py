@@ -89,6 +89,12 @@ SAVING_ROWS = (
      LOCAL, 22, "tests.unit.ops.test_saverundo",
      "take a living git for a dead one: its lock file is deleted while it "
      "writes"),
+    ("kb:a-cut-move-is-put-right-before-anything-is-saved", "kb_integrity",
+     "If a kill has cut the move of the folder to the merged commit, "
+     "`ops.saverundo` gives its files the text of the branch again and git "
+     "compares them; while one differs nothing goes into git",
+     LOCAL, 22, "tests.unit.ops.test_saverundo",
+     "believe that git has written every file: half a text goes to everybody"),
     ("kb:what-git-may-throw-away-has-a-second-place", "kb_integrity",
      "While something is open in git, `ops.savecopy` hands what is written to "
      "the shelf, because `git rebase --abort` puts the folder back to an older "
@@ -155,6 +161,93 @@ SAVING_ROWS = (
      LOCAL, 22, "tests.unit.ops.test_fetchedlook",
      "take a team that the server does not have for a gone one: a new team is set "
      "aside when a colleague's news arrive first"),
+    ("kb:a-merge-never-loses-a-text", "kb_integrity",
+     "Two sides are merged beside the folder (`ops.savemerge`): where both changed "
+     "one line the server's stands and mine goes to the shelf, a line that somebody "
+     "took out of a log does not come back, and names that are one file elsewhere "
+     "never stand side by side",
+     LOCAL, 22, "tests.unit.ops.test_savemerge",
+     "keep both ends of every log: a line that a colleague has taken out comes back "
+     "with the next save of anybody"),
+    ("kb:the-folder-gets-all-the-news-or-none", "kb_integrity",
+     "The folder follows to the merged commit (`ops.savemove`): with unsaved text in a "
+     "file that has news nothing is written and the file is named, a file that is only "
+     "missing holds nothing up, and unsaved files follow the id of their team",
+     LOCAL, 22, "tests.unit.ops.test_savemove",
+     "take a missing file for an open one: one note deleted by hand then stops the "
+     "news of everybody"),
+    ("kb:the-server-is-asked-for-one-branch", "kb_integrity",
+     "What is asked of the server (`ops.saveserver`): the state of one branch, and a "
+     "push of exactly one commit, only while the server stands where it was looked at "
+     "and only if that commit contains its state",
+     LOCAL, 22, "tests.unit.ops.test_saveserver",
+     "push without the question whether the commit contains the server's state: the "
+     "notes of a colleague are written over"),
+    ("kb:what-was-taken-out-never-comes-back", "kb_integrity",
+     "Before anything is merged or sent (`ops.savelook`): if somebody has taken "
+     "something back, made the memory anew or given its branch another name, nothing "
+     "is mixed, and a person reads what to type",
+     LOCAL, 22, "tests.unit.ops.test_savelook",
+     "take a take-back for a server that is only behind: a password that somebody "
+     "took out of the memory comes back with the next save of anybody"),
+    ("kb:a-file-that-may-not-go-out-stays-here", "kb_integrity",
+     "Unsent commits are made again (`ops.saveagain`): without the files that the "
+     "server refuses, or as one with only the last texts; the folder is not touched",
+     LOCAL, 22, "tests.unit.ops.test_saveagain",
+     "make `--as-one` without a look at the last texts: a key goes to the server"),
+    ("kb:sent-is-only-said-of-what-is-there", "kb_integrity",
+     "One send (`ops.savesend`): fetch, merge beside the folder, push, then the folder "
+     "follows; two computers never lose a text, and `sent` is only said of a file that "
+     "the server has",
+     LOCAL, 22, "tests.unit.ops.test_savesend",
+     "clear the shelf although the answer to a push was lost: a text that lost a "
+     "conflict is nowhere any more"),
+    ("kb:a-note-that-came-is-found-at-once", "kb_integrity",
+     "After news (`ops.savelists`): the index and the lists of each folder whose "
+     "entries have changed are made anew, and what fails is named and ends nothing",
+     LOCAL, 22, "tests.unit.ops.test_savelists",
+     "make no list anew: the note of a colleague lies here and no search finds it"),
+    ("kb:a-note-is-saved-and-sent-by-itself", "kb_integrity",
+     "One place (`features.aftercommand`, called by `cli.main`) saves and sends what a "
+     "command has written, once, whatever command it was; the commands that never do "
+     "this stand in one constant with their reasons",
+     LOCAL, 22, "tests.unit.features.test_aftercommand",
+     "do it for no command: each note stays on one computer until somebody thinks of "
+     "`kb-git push`"),
+    ("kb:every-writer-names-its-files", "kb_integrity",
+     "Each way to change a file of a memory (`core.wholefile`) puts it on the list of "
+     "what this process has written, with its text",
+     LOCAL, 22, "tests.unit.core.test_wholefile",
+     "forget the removed files: a note that somebody forgets stays for all others"),
+    ("kb:sent-is-not-said-of-a-text-that-lies-aside", "kb_integrity",
+     "What a person reads after a save (`ops.saveanswer`): written, saved and sent are "
+     "each said only when they are true, also when memfor itself has failed",
+     LOCAL, 22, "tests.unit.ops.test_saveanswer",
+     "call a file sent although the server's line stands and mine lies aside: nobody "
+     "looks for the text that is missing"),
+    ("kb:a-lost-folder-comes-back-with-one-word", "kb_integrity",
+     "A typed `kb-git pull` or `push` (`ops.typedword`) brings back what is missing in "
+     "a team folder that has lost its id, and never writes over a file",
+     LOCAL, 22, "tests.unit.ops.test_typedword",
+     "bring nothing back: the answer of every save names a word that does not help"),
+    ("kb:only-a-person-names-the-branch", "kb_integrity",
+     "A person in a terminal (`core.personterminal`): input and error output are one, "
+     "no chat has started the command, and nothing switches the question off",
+     LOCAL, 22, "tests.unit.core.test_personterminal",
+     "ask only for the terminal: the shell of a chat has one too, and an agent then "
+     "hides the notes of a team on another branch"),
+    ("kb:one-place-writes-git", "kb_integrity",
+     "No git commit, merge or push in Python or shell outside the saver, except in "
+     "five files with a reason; nothing rebases, and no message can destroy a text",
+     LOCAL, 22, "tests.gates.test_one_git_writer",
+     "let a script of the loop send by itself: what the server has meanwhile gets lost "
+     "or the run stops half-way"),
+    ("kb:the-night-goes-through-the-saver", "kb_integrity",
+     "The dream steps receive, save and send like everybody else, wait while a person "
+     "has work open, and call nothing sent that the server does not have",
+     LOCAL, 22, "tests.unit.features.test_stepkbgit",
+     "say `pushed` after every try: a memory whose server is away for weeks looks "
+     "like one that is backed up each night"),
 )
 
 SAVING_PROBES = {
@@ -211,9 +304,9 @@ SAVING_PROBES = {
     "kb:a-memory-has-one-branch": {
         "kind": "replace",
         "path": "scripts/agentware_lib/ops/savebranch.py",
-        "find": "    return bool(goes) and goes[1] == noted_[\"goal\"] and (\n"
-                "        spot(lead(clone, goes[0])) == spot(noted_[\"place\"]))",
-        "replace": "    return bool(goes) and goes[1] == noted_[\"goal\"]"
+        "find": "    return (fresh[\"goal\"], spot(fresh[\"place\"])) == (\n"
+                "        noted_[\"goal\"], spot(noted_[\"place\"]))",
+        "replace": "    return fresh[\"goal\"] == noted_[\"goal\"]"
     },
     "kb:the-word-for-the-branch-brings-nothing-back": {
         "kind": "replace",
@@ -226,6 +319,12 @@ SAVING_PROBES = {
         "path": "scripts/agentware_lib/ops/saverundo.py",
         "find": "        if time.monotonic() - start > LEFT_OVER and not living(clone):",
         "replace": "        if time.monotonic() - start > LEFT_OVER:"
+    },
+    "kb:a-cut-move-is-put-right-before-anything-is-saved": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/saverundo.py",
+        "find": "            raise _stuck(min(differ))",
+        "replace": "            pass"
     },
     "kb:what-git-may-throw-away-has-a-second-place": {
         "kind": "replace",
@@ -286,5 +385,90 @@ SAVING_PROBES = {
         "path": "scripts/agentware_lib/ops/fetchedlook.py",
         "find": "        if (team.name, team.id) not in same and not new:",
         "replace": "        if (team.name, team.id) not in same:"
+    },
+    "kb:a-merge-never-loses-a-text": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/savemerge.py",
+        "find": "                log = path.endswith(_LOGS) and all(only_added(old, t)\n"
+                "                                                   for t in (here, there))",
+        "replace": "                log = path.endswith(_LOGS)"
+    },
+    "kb:the-folder-gets-all-the-news-or-none": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/savemove.py",
+        "find": "        if here(path):  # a missing file has no text, it comes back",
+        "replace": "        if True:"
+    },
+    "kb:the-server-is-asked-for-one-branch": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/saveserver.py",
+        "find": "    if up and not gitobjects.contains(clone.top, new, up):",
+        "replace": "    if False:"
+    },
+    "kb:what-was-taken-out-never-comes-back": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/savelook.py",
+        "find": "    if back and up:",
+        "replace": "    if False:"
+    },
+    "kb:a-file-that-may-not-go-out-stays-here": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/saveagain.py",
+        "find": "    if found:",
+        "replace": "    if False:"
+    },
+    "kb:sent-is-only-said-of-what-is-there": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/savesend.py",
+        "find": "        if self.merge and not self.unsure:",
+        "replace": "        if self.merge:"
+    },
+    "kb:a-note-that-came-is-found-at-once": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/savelists.py",
+        "find": "        if kind in kblayout.KNOWLEDGE_SUBDIRS:",
+        "replace": "        if False:"
+    },
+    "kb:a-note-is-saved-and-sent-by-itself": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/features/aftercommand.py",
+        "find": "    return (func in migratecmd._kb_writer_funcs()",
+        "replace": "    return (False"
+    },
+    "kb:every-writer-names-its-files": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/core/wholefile.py",
+        "find": "    os.remove(path)\n    _note(path, None)\n",
+        "replace": "    os.remove(path)\n"
+    },
+    "kb:sent-is-not-said-of-a-text-that-lies-aside": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/saveanswer.py",
+        "find": "        gone = [f for f in here if f not in sent.out and f not in laid]",
+        "replace": "        gone = [f for f in here if f not in sent.out]"
+    },
+    "kb:a-lost-folder-comes-back-with-one-word": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/typedword.py",
+        "find": "            if savelist.lost_id(clone, t.name)]",
+        "replace": "            if False]"
+    },
+    "kb:only-a-person-names-the-branch": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/core/personterminal.py",
+        "find": "            and not any(os.environ.get(mark) for mark in CHAT_MARKS))",
+        "replace": "            )"
+    },
+    "kb:one-place-writes-git": {
+        "kind": "replace",
+        "path": "scripts/loop/hooks.sh",
+        "find": "    scripts/agentware kb-git pull || true",
+        "replace": "    git pull || true"
+    },
+    "kb:the-night-goes-through-the-saver": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/features/dreamsteps/stepkbgit.py",
+        "find": "    result[\"pushed\"] = word.went",
+        "replace": "    result[\"pushed\"] = True"
     },
 }

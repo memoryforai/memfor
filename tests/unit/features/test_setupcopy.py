@@ -18,6 +18,9 @@ import agentware_lib.ops.savebranch as savebranch
 import agentware_lib.ops.saver as saver
 
 
+WISH = setupcopy.Wish("")
+
+
 class _Quiet(http.server.SimpleHTTPRequestHandler):
     """Answers everybody, or asks everybody for a login."""
 
@@ -153,7 +156,6 @@ class LostServerTest(CopyTestCase):
     def test_an_address_that_holds_an_older_state_of_mine(self):
         self.git(self.root, "push", "-q", self.new, "main~1:refs/heads/main")
         self.fill()
-        self.done("repo", "work")
         self.assertIn("teams/ops/.team-id", self.files(self.new))
 
     def test_somebody_is_faster(self):
@@ -190,6 +192,34 @@ class LostServerTest(CopyTestCase):
                 False, "no", True, ["MY_TOKEN"])):
             self.assertIn("MY_TOKEN", self.refused(
                 "repo", "work", "--address", "file://%s-nowhere" % self.new))
+
+    def test_a_key_in_an_old_commit(self):
+        """It is out of the note again, and would still be sent with the old commit."""
+        note, text = self.root + "/teams/ops/note.md", "an answer\n"
+        self.write(note, text + "ghp_" + "a1B2" * 9 + "\n")
+        self.by_hand(self.root)
+        self.write(note, text)
+        self.by_hand(self.root)
+        code, said = self.setup("repo", "work", "--address", self.new)
+        self.assertEqual(code, 125)
+        self.assertIn("holds what looks like a key: teams/ops/note.md, line 2 ", said)
+        self.assertIn("setup repo work --address %s --as-one" % self.new, said)
+        self.assertEqual((self.branches(self.new), self.git(self.root, "remote")),
+                         ("", "origin"))
+        self.done("repo", "work", "--address", self.new, "--as-one")
+        self.assertEqual(self.there(self.new, "show", "main:teams/ops/note.md"), text.strip())
+        self.assertNotIn("ghp_", self.there(self.new, "log", "-p", "--all"))
+        self.assertEqual(self.git(self.root, "status", "--porcelain"), "")
+
+    def test_a_key_that_still_stands_there(self):
+        self.write(self.root + "/teams/ops/note.md", "ghp_" + "a1B2" * 9 + "\n")
+        self.by_hand(self.root)
+        for more in ((), ("--as-one",), ("--as-one", "--public")):
+            with self.subTest(more=more):
+                said = self.setup("repo", "work", "--address", self.new, *more)[1]
+                self.assertIn("looks like a key: teams/ops/note.md, line 1 ", said)
+                self.assertEqual(said.rstrip().endswith("--public"), "--public" in more)
+        self.assertEqual(self.branches(self.new), "")
 
     def test_other_work_and_no_git(self):
         self.write(self.root + "/src/app.py", "x\n")
@@ -239,16 +269,24 @@ class PublicTest(CopyTestCase):
         with self.web(locked=True) as address:
             self.person('[http]\n\textraHeader = "X-Key: 1"\n[credential]\n\thelper = '
                         '"!f() { echo username=ana; echo password=x; }; f"\n')
-            self.assertRegex(setupcopy._without_login(address), "could not read Username")
+            wants, reason = setupcopy._without_login(address)
+            self.assertTrue(wants, reason)
             clone = gitenv.Clone(self.place)
-            self.assertIsNone(setupcopy._nobody_else_reads(clone, "personal", address))
-        self.assertIsNotNone(setupcopy._without_login(address, 5))
+            # Each version of git says it in its own words, and none of them counts.
+            for words in ("fatal: unable to get password from user",
+                          "fatal: could not read Username", "fatal: something new"):
+                with self.subTest(words=words), mock.patch.object(
+                        gitenv, "why", return_value=words):
+                    self.assertIsNone(
+                        setupcopy._nobody_else_reads(clone, "personal", WISH, address))
+        wants, reason = setupcopy._without_login(address, 5)
+        self.assertEqual((wants, bool(reason)), (False, True), "nobody is there any more")
 
     def test_what_cannot_be_seen_is_said(self):
         clone = gitenv.Clone(self.place)
-        with mock.patch.object(setupcopy, "_without_login", return_value="no route."):
+        with mock.patch.object(setupcopy, "_without_login", return_value=(False, "no route.")):
             with self.assertRaises(setupcopy.Stop) as stop:
-                setupcopy._nobody_else_reads(clone, "personal", "https://x.invalid/a.git")
+                setupcopy._nobody_else_reads(clone, "personal", WISH, "https://x.invalid/a.git")
         self.assertIn("cannot see whether everybody can read https://x.invalid/a.git: no "
                       "route.", str(stop.exception))
 
@@ -257,15 +295,15 @@ class PublicTest(CopyTestCase):
 
         def answers(address, limit=0):
             asked.append(address)
-            return None if "open" in address else "could not connect"
+            return False, None if "open" in address else "could not connect"
 
         with mock.patch.object(setupcopy, "_without_login", answers):
-            setupcopy._nobody_else_reads(clone, "personal", "git@host.invalid:ana/notes.git")
+            setupcopy._nobody_else_reads(clone, "personal", WISH, "git@host.invalid:ana/notes.git")
             setupcopy._nobody_else_reads(
-                clone, "personal", "ssh://git@host.invalid:22/ana/notes.git")
+                clone, "personal", WISH, "ssh://git@host.invalid:22/ana/notes.git")
             self.assertEqual(set(asked), {"https://host.invalid/ana/notes.git"})
             with self.assertRaises(setupcopy.Stop) as stop:
-                setupcopy._nobody_else_reads(clone, "personal", "git@host.invalid:ana/open")
+                setupcopy._nobody_else_reads(clone, "personal", WISH, "git@host.invalid:ana/open")
         self.assertEqual(stop.exception.situation, "copy is public")
 
 
