@@ -36,6 +36,7 @@ import shutil
 import sys
 
 import agentware_lib.core.config as config
+import agentware_lib.core.config.sessionplace as sessionplace
 import agentware_lib.core.dates as dates
 import agentware_lib.core.frontmatter as frontmatter
 import agentware_lib.core.wholefile as wholefile
@@ -134,6 +135,7 @@ def _ingest_docs_adapter(path, extra_tags=None):
                 found.append(os.path.join(root, fn))
     for abs_path in sorted(found):
         rel = os.path.relpath(abs_path, path).replace(os.sep, "/")
+        sessionplace.may_read(abs_path)  # a memory can lie further down, or behind a link
         try:
             with open(abs_path, "r", encoding="utf-8") as f:
                 text = f.read()

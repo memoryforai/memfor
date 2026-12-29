@@ -2466,8 +2466,10 @@
    "donor_sites": [
     "scripts/agentware_lib/features/mcp.py"
    ],
-   "adjudication": "longer-body",
-   "winner_chars": 1043
+   "adjudication": "superseded",
+   "winner_chars": 1043,
+   "floor_chars": 973,
+   "rationale": "Finding the memory and loading its index went to `_mcp_memory`, the question for the record before each answer to `_mcp_answer`. The frames, the parse error and the clean end stay here."
   },
   {
    "name": "cmd_metrics",

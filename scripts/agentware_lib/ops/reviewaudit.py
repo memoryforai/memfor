@@ -300,6 +300,8 @@ def _review_resolve_diff(diff_range, cwd=None):
     non-gating caller (cmd_remediate) may coerce None to '' and degrade."""
     if not diff_range:
         return ""
+    if diff_range.startswith("-"):  # `--output=FILE` would write any file of this person
+        return None
     cp = _git(cwd or REPO_ROOT, "diff", diff_range)
     if cp.returncode != 0:
         return None

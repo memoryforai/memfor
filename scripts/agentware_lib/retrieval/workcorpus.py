@@ -48,6 +48,7 @@ import json
 import os
 import re as _re
 
+from agentware_lib.core.config import sessionplace
 from agentware_lib.ops.plangraph import _PLAN_DEFAULT_STATE, _read_plan_status
 
 
@@ -66,6 +67,7 @@ def _read_work_text(path):
     The SINGLE point of work-body I/O so a WARM `--scope work` cache can prove it
     re-reads ZERO work bodies (the counter test monkeypatches this).
     """
+    sessionplace.may_open(path)
     try:
         with open(path, "r", encoding="utf-8") as f:
             return f.read()

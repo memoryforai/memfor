@@ -84,6 +84,17 @@ START_ROWS = (
      "of preferences read the private logs and those of before below the memory",
      LOCAL, 25, "tests.integration.test_private_logs",
      "read only the first place: after the switch every number stands still"),
+    ("kb:no-word-names-a-place-in-another-memory", "kb_integrity",
+     "In a session every option and free word that names a file or a folder is looked at "
+     "before the command runs (`core.placewords`): another memory is refused, an "
+     "ordinary folder goes through",
+     LOCAL, 38, "tests.unit.core.test_placewords",
+     "look at no word: `ingest --path` copies the notes of another team into this one"),
+    ("kb:no-row-and-no-link-leads-into-another-memory", "kb_integrity",
+     "A file that the index names, or that a walk through a folder finds, is refused if it "
+     "lies in another memory (`sessionplace.may_open`, `may_read`)",
+     LOCAL, 38, "tests.integration.test_lock_reading",
+     "open what the index names: a row with `..` prints the note of another team"),
     ("kb:a-refusal-names-the-way-out", "kb_integrity",
      "One table for every reason why a command, a session or a start does not go on "
      "(`core.saystart`): the typed line again, only the wrong word changed, and what did "
@@ -275,6 +286,18 @@ START_PROBES = {
         "path": "scripts/agentware_lib/core/kblayout.py",
         "find": "        found.append(private)\n",
         "replace": "        pass\n"
+    },
+    "kb:no-word-names-a-place-in-another-memory": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/core/placewords.py",
+        "find": "                sessionplace.may_read(place)\n",
+        "replace": "                pass\n"
+    },
+    "kb:no-row-and-no-link-leads-into-another-memory": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/core/config/sessionplace.py",
+        "find": "        if not real.startswith(memory + os.sep):\n",
+        "replace": "        if False:\n"
     },
     "kb:the-status-says-wall-or-guard": {
         "kind": "replace",

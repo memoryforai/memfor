@@ -428,6 +428,15 @@ class DiffSourceFailClosedTests(unittest.TestCase):
         self.assertEqual(self.mod._review_resolve_diff(
             "HEAD", cwd=self.repo), "")
 
+    def test_a_range_that_is_an_option_of_git_writes_no_file(self):
+        """`git diff --output=FILE` would empty any file, a note of another team too."""
+        note = os.path.join(self.tmp, "note.md")
+        with open(note, "w", encoding="utf-8") as f:
+            f.write("a note")
+        self.assertIsNone(self.mod._review_resolve_diff("--output=" + note, cwd=self.repo))
+        with open(note, encoding="utf-8") as f:
+            self.assertEqual(f.read(), "a note")
+
     def test_genuinely_empty_resolvable_range_still_passes(self):
         # Over-blocking guard: a clean tree diffed against HEAD resolves fine
         # (git rc 0) to an empty diff — the audit runs and the gate passes,

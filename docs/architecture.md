@@ -82,9 +82,9 @@ modules import it, i.e. what a change here ripples into).
 
 <!-- BEGIN GENERATED: module-map (python3 tests/_doc_sync.py --write) -->
 
-_249 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in the [router table](../scripts/agentware_lib/README.md) beside it._
+_250 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in the [router table](../scripts/agentware_lib/README.md) beside it._
 
-#### `core/` — 35 modules
+#### `core/` — 36 modules
 
 | Module | Owning test | Fan-in |
 |--------|-------------|--------|
@@ -94,10 +94,10 @@ _249 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.config.configresolve` | `tests/unit/core/test_configresolve.py` | 0 |
 | `agentware_lib.core.config.configvalidate` | `tests/unit/core/test_configvalidate.py` | 1 |
 | `agentware_lib.core.config.configwrite` | `tests/unit/core/test_configwrite.py` | 0 |
-| `agentware_lib.core.config.mysettings` | `tests/unit/core/test_mysettings.py` | 12 |
+| `agentware_lib.core.config.mysettings` | `tests/unit/core/test_mysettings.py` | 13 |
 | `agentware_lib.core.config.oldplace` | `tests/unit/core/test_oldplace.py` | 1 |
 | `agentware_lib.core.config.orgresolve` | `tests/unit/core/test_orgresolve.py` | 0 |
-| `agentware_lib.core.config.sessionplace` | `tests/unit/core/test_sessionplace.py` | 5 |
+| `agentware_lib.core.config.sessionplace` | `tests/unit/core/test_sessionplace.py` | 13 |
 | `agentware_lib.core.config.whichteam` | `tests/unit/core/test_whichteam.py` | 4 |
 | `agentware_lib.core.dates` | `tests/unit/core/test_dates.py` | 55 |
 | `agentware_lib.core.embedderapi` | `tests/unit/core/test_embedderapi.py` | 1 |
@@ -116,11 +116,12 @@ _249 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.pkghome` | `tests/unit/core/test_pkghome.py` | 10 |
 | `agentware_lib.core.pkgstate` | `tests/unit/core/test_pkgstate.py` | 6 |
 | `agentware_lib.core.pkgtrust` | `tests/unit/core/test_pkgtrust.py` | 6 |
+| `agentware_lib.core.placewords` | `tests/unit/core/test_placewords.py` | 1 |
 | `agentware_lib.core.projectcontext` | `tests/unit/core/test_projectcontext.py` | 7 |
 | `agentware_lib.core.routing` | `tests/unit/core/test_routing.py` | 25 |
 | `agentware_lib.core.say` | `tests/unit/core/test_say.py` | 12 |
-| `agentware_lib.core.saystart` | `tests/unit/core/test_saystart.py` | 12 |
-| `agentware_lib.core.startrecord` | `tests/unit/core/test_startrecord.py` | 14 |
+| `agentware_lib.core.saystart` | `tests/unit/core/test_saystart.py` | 13 |
+| `agentware_lib.core.startrecord` | `tests/unit/core/test_startrecord.py` | 16 |
 | `agentware_lib.core.teamid` | `tests/unit/core/test_teamid.py` | 9 |
 | `agentware_lib.core.wholefile` | `tests/unit/core/test_wholefile.py` | 26 |
 

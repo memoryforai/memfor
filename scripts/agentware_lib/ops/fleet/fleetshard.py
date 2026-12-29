@@ -97,19 +97,20 @@ def fleet_shard_path(kdir, handle):
     return os.path.join(_fleet_dir_for(kdir), "%s.jsonl" % h)
 
 
-def fleet_read_all(org_root):
+def fleet_read_all(org_root, only=None):
     """All committed terminal events across teams/*/fleet/*.jsonl under org_root.
 
     READ-ONLY + tolerant (mirrors _read_metrics_jsonl): missing dir → [], malformed
     lines skipped, non-dict ignored. Each event is tagged with its team (from the
-    folder path) if not already present. Used by the `fleet` reporter to aggregate
+    folder path) if not already present. `only`: the folder of one team, for a session,
+    which reads no other. Used by the `fleet` reporter to aggregate
     fleet-wide without any git fan-out (one co-resident tree). Pure/stdlib.
     """
     out = []
     teams_dir = os.path.join(org_root, orgkeys.ORG_TEAMS_DIR)
     if not os.path.isdir(teams_dir):
         return out
-    for team in sorted(os.listdir(teams_dir)):
+    for team in sorted([only] if only else os.listdir(teams_dir)):
         fdir = os.path.join(teams_dir, team, orgkeys.ORG_FLEET_DIR)
         if not os.path.isdir(fdir):
             continue

@@ -27,7 +27,8 @@ import os
 import sys
 
 from . import verbs
-from .core import cmdline, filelock, projectcontext, say, startrecord
+from .core import cmdline, filelock, placewords, projectcontext, say, startrecord
+from .core.config import sessionplace
 from .features import migratecmd
 
 
@@ -105,6 +106,7 @@ def main(argv=None):
         with cmdline.Line(argv) as line:
             args = parser.parse_args(line.words())
             line.settle(args, migratecmd._kb_writer_funcs())
+            placewords.ask(parser, args)
             rc = migratecmd._kb_predispatch_gate(args)
             if rc is not None:
                 return rc
@@ -127,6 +129,7 @@ def cmd_whereami(args):
     renders — no layout knowledge lives here.
     """
     start_dir = getattr(args, "dir", None) or os.environ.get("AGENTWARE_INVOKED_FROM") or os.getcwd()
+    sessionplace.may_read(start_dir)
     result = projectcontext.whereami_payload(start_dir)
 
     fmt = getattr(args, "format", "json")

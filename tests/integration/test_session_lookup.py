@@ -52,7 +52,7 @@ class LookupTestCase(WorldTestCase):
     def run_it(self, words, env=None, give=None):
         done = subprocess.run(words, env=dict(os.environ, **(env or {})), cwd=self.shop,
                               input=give or b"", stdout=subprocess.PIPE,
-                              stderr=subprocess.PIPE)
+                              stderr=subprocess.PIPE, timeout=120)
         return (done.returncode, done.stdout.decode("utf-8", "replace"),
                 done.stderr.decode("utf-8", "replace"))
 
@@ -127,14 +127,13 @@ class TwinLookupTest(LookupTestCase):
 
 
 # --- every command -----------------------------------------------------------------------
-#: They ask for no memory: they look at a file that is named, at this engine or at this
-#: computer. What is named may still not lie in another memory; that is asked elsewhere.
+#: They ask for no memory: they look at this engine or at this computer. A word of theirs
+#: that names a place is asked for all the same (tests/unit/core/test_placewords.py). The
+#: memory server starts, and says the refusal to each question.
 NO_MEMORY = {
-    "attach", "bench swe", "fanout list", "fanout teardown", "plan lint",
-    "plan target-dirs", "plan verify-premises", "release preflight", "remediate", "review",
-    "scaffold check", "skill list", "skill propose", "skill roster-injectable",
-    "skill search", "skill validate", "steering lint", "trust", "trust list", "trust pin",
-    "trust rotate", "trust verify", "whereami",
+    "fanout list", "mcp serve", "release preflight", "remediate", "review", "scaffold check",
+    "skill list", "skill propose", "skill search", "skill validate", "steering lint", "trust",
+    "trust list", "trust pin", "trust rotate", "trust verify",
 }
 #: It makes a file in this engine, so it is not run here.
 MAKES_A_FILE = "scaffold new"

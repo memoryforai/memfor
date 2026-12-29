@@ -4,7 +4,8 @@ Owns: place(), what every lookup of the engine asks before it looks where it loo
 before: the memory, repository, team and name of the session, or those that hold in a
 plain terminal; and Command, which says for the time of one command what it is, so that
 one command gets one answer and a refusal that nobody handled is still a refusal;
-may_write(), asked under the lock of a memory; for_shell(), for `scripts/aw-knowledge-dir`.
+may_write(), asked under the lock of a memory; may_read() and may_open(), for a place that
+a line, the index or a link names; for_shell(), for `scripts/aw-knowledge-dir`.
 Does NOT own: the order that decides (agentware_lib.core.config.whichteam); the checks
 of a session (agentware_lib.core.mayuse); today's lookup (agentware_lib.core.config.
 configresolve and .orgresolve, which call place()).
@@ -150,6 +151,40 @@ def may_write(folder):
         startrecord.may_use(None, writes, source=folder)
 
 
+def may_read(path):
+    """For a file or folder that somebody has named: Refused if it lies in another memory
+    than the one of this session, and in a program that has lost its session."""
+    try:
+        if _said(startrecord.VARIABLE):
+            startrecord.may_use(None, False, source=path)
+        else:
+            mayuse.not_lost()
+    except startrecord.Refused as refused:
+        if Command.now is not None:
+            Command.now.told(refused)
+        raise
+
+
+def may_open(path):
+    """For a note that the index names or a walk has found: a row with `..`, or a link,
+    may lead out of the memory. Asked for every note, so one that lies in the memory of
+    this session costs almost nothing, and nothing at all without a session."""
+    if not _said(startrecord.VARIABLE):
+        return
+    mine = place()
+    if mine is not None and mine.team_id:
+        real, memory = os.path.realpath(path), os.path.realpath(mine.memory)
+        if not real.startswith(memory + os.sep):
+            may_read(path)
+
+
+def answered():
+    """For a program that answers many questions: a refusal was the answer to one of
+    them, and the command goes on."""
+    if Command.now is not None:
+        Command.now.refused = None
+
+
 def for_shell(logs=False):
     """The memory for `scripts/aw-knowledge-dir`, on standard output, and with `logs` a
     second line, where its logs go; the exit code is 0, 3 if there is none, or that of a
@@ -169,6 +204,9 @@ _EXPORTS = [
     "Command",
     "place",
     "may_write",
+    "may_read",
+    "may_open",
+    "answered",
     "for_shell",
 ]
 

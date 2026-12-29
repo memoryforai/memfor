@@ -56,6 +56,7 @@ same absorbers, same rationales. `_body_adjudication` merges this into
 #:                                  into the file itself.
 #:   lock            — the bodies whose write moved under the lock of the memory.
 #:   logs            — the bodies that no longer know where the logs lie.
+#:   reading         — the bodies that changed because a session reads one memory.
 #:                                  The next wave adds the next file here.
 from _body_adjudication_ceilingpaydown import CEILING_PAYDOWN_ROWS
 from _body_adjudication_curationwrite import CURATION_WRITE_ROWS
@@ -65,6 +66,7 @@ from _body_adjudication_flagverbs import FLAG_VERB_ROWS
 from _body_adjudication_lock import LOCK_ROWS
 from _body_adjudication_logs import LOG_ROWS
 from _body_adjudication_loopobs import LOOP_OBSERVABILITY_ROWS
+from _body_adjudication_reading import READING_ROWS
 from _body_adjudication_shimretirement import SHIM_RETIREMENT_ROWS
 from _body_adjudication_skilllifecycle import SKILL_LIFECYCLE_ROWS
 from _body_adjudication_verbemit import VERB_EMIT_ROWS
@@ -76,7 +78,7 @@ from _body_adjudication_wholefile import WHOLE_FILE_ROWS
 _TABLES = (SHIM_RETIREMENT_ROWS, LOOP_OBSERVABILITY_ROWS,
            CEILING_PAYDOWN_ROWS, SKILL_LIFECYCLE_ROWS, CURATION_WRITE_ROWS,
            FLAG_VERB_ROWS, FENCE_ROWS, VERB_EMIT_ROWS, DERIVATION_ROWS,
-           WHOLE_FILE_ROWS, LOCK_ROWS, LOG_ROWS)
+           WHOLE_FILE_ROWS, LOCK_ROWS, LOG_ROWS, READING_ROWS)
 _seen = set()
 for _t in _TABLES:
     _clash = _seen & set(_t)

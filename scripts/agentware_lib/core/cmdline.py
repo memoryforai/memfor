@@ -198,7 +198,7 @@ class Line:
             choice = whichteam.decide(whichteam.SAVE if note else whichteam.READ, typed,
                                       self._as_typed(self.typed), args.command == "team")
             self._take(choice)
-        if inside and args.command == "recall" and args.team:
+        if inside and args.command in ("recall", "fleet") and args.team:
             self._only_this_team(args)
 
     def _tell(self, args, writers):
@@ -250,7 +250,7 @@ class Line:
         self._set(AGENTWARE_ORG_ROOT=folder)
 
     def _only_this_team(self, args):
-        """`recall --team`: inside a session only its own team, by whatever name. The
+        """`recall --team`, `fleet … --team`: inside a session only its own team, by whatever name. The
         entries carry the name of the folder."""
         choice = whichteam.decide(whichteam.READ, whichteam.Typed(args.team),
                                   self._as_typed(["--team", args.team]

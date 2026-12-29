@@ -47,6 +47,15 @@ def build_parser():
     return parser
 
 
+def _memory(typed):
+    """(the refusal or None, the knowledge dir) for this session."""
+    try:
+        kdir = typed or toolkit.resolve_knowledge_dir()
+    except Exception as refused:  # the only one that comes out of there
+        return str(refused), None
+    return toolkit.refusal(kdir, at_start=True), kdir
+
+
 def _open_browser(url):
     """Open the dashboard without importing a network module at module scope."""
     try:
@@ -60,7 +69,10 @@ def main(argv=None):
     args = build_parser().parse_args(argv)
     # A directly-launched sidecar resolves its own knowledge dir rather than
     # serving an empty dashboard: the CLI passes --kdir, nothing else has to.
-    kdir = args.kdir or toolkit.resolve_knowledge_dir()
+    refused, kdir = _memory(args.kdir)
+    if refused:
+        print(refused, file=sys.stderr)
+        return 125
 
     try:
         httpd = make_server(host=args.host, port=args.port,

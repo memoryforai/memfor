@@ -300,6 +300,11 @@
     {
       "layer": "lib",
       "line_cap": 600,
+      "path": "scripts/agentware_lib/core/placewords.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
       "path": "scripts/agentware_lib/core/projectcontext.py"
     },
     {
@@ -1735,6 +1740,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/_body_adjudication_reading.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/_body_adjudication_shimretirement.py"
     },
     {
@@ -2675,6 +2685,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/integration/test_lock_reading.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/integration/test_loop_emission.py"
     },
     {
@@ -2991,6 +3006,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/core/test_pkg_trust_anchor.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/core/test_placewords.py"
     },
     {
       "layer": "tests",
@@ -4967,7 +4987,9 @@
       "dependency_direction": "cli -> core, features, knowledge, ops, retrieval",
       "depends_on": [
         "agentware_lib.core.cmdline",
+        "agentware_lib.core.config.sessionplace",
         "agentware_lib.core.filelock",
+        "agentware_lib.core.placewords",
         "agentware_lib.core.projectcontext",
         "agentware_lib.core.say",
         "agentware_lib.core.startrecord",
@@ -5262,6 +5284,7 @@
         "agentware_lib.core.config.sessionplace",
         "agentware_lib.core.config.whichteam",
         "agentware_lib.core.mayuse",
+        "agentware_lib.core.placewords",
         "agentware_lib.features.skillowner",
         "agentware_lib.ops.closedplaces",
         "agentware_lib.ops.gate",
@@ -5353,16 +5376,27 @@
         "_ask",
         "_said",
         "_state",
+        "answered",
         "for_shell",
+        "may_open",
+        "may_read",
         "may_write",
         "place"
       ],
       "depended_on_by": [
+        "agentware_lib.cli",
         "agentware_lib.core.cmdline",
         "agentware_lib.core.config.configresolve",
+        "agentware_lib.core.frontmatter",
         "agentware_lib.core.kblayout",
+        "agentware_lib.core.placewords",
+        "agentware_lib.features.mcp",
         "agentware_lib.features.migratecmd",
-        "agentware_lib.knowledge.index.indexlock"
+        "agentware_lib.knowledge.curation.curationingest",
+        "agentware_lib.knowledge.index.indexlock",
+        "agentware_lib.ops.fleet.fleetreport",
+        "agentware_lib.retrieval.corpus",
+        "agentware_lib.retrieval.workcorpus"
       ],
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [
@@ -5378,7 +5412,7 @@
       "layer": "core",
       "name": "agentware_lib.core.config.sessionplace",
       "not_owns": "the order that decides (agentware_lib.core.config.whichteam); the checks of a session (agentware_lib.core.mayuse); today's lookup (agentware_lib.core.config. configresolve and .orgresolve, which call place()).",
-      "owns": "place(), what every lookup of the engine asks before it looks where it looked before: the memory, repository, team and name of the session, or those that hold in a plain terminal; and Command, which says for the time of one command what it is, so that one command gets one answer and a refusal that nobody handled is still a refusal; may_write(), asked under the lock of a memory; for_shell(), for `scripts/aw-knowledge-dir`.",
+      "owns": "place(), what every lookup of the engine asks before it looks where it looked before: the memory, repository, team and name of the session, or those that hold in a plain terminal; and Command, which says for the time of one command what it is, so that one command gets one answer and a refusal that nobody handled is still a refusal; may_write(), asked under the lock of a memory; may_read() and may_open(), for a place that a line, the index or a link names; for_shell(), for `scripts/aw-knowledge-dir`.",
       "path": "scripts/agentware_lib/core/config/sessionplace.py",
       "test_file": "tests/unit/core/test_sessionplace.py",
       "test_file_present": true,
@@ -5670,6 +5704,7 @@
       ],
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [
+        "agentware_lib.core.config.sessionplace",
         "agentware_lib.core.dates",
         "agentware_lib.core.orgkeys",
         "agentware_lib.core.wholefile"
@@ -6295,6 +6330,35 @@
     },
     {
       "anchor_symbols": [
+        "PLACES",
+        "_meant",
+        "_my_repository",
+        "_no_settings",
+        "_typed",
+        "ask",
+        "label"
+      ],
+      "depended_on_by": [
+        "agentware_lib.cli"
+      ],
+      "dependency_direction": "core -> (nothing above)",
+      "depends_on": [
+        "agentware_lib.core.config.mysettings",
+        "agentware_lib.core.config.sessionplace",
+        "agentware_lib.core.saystart",
+        "agentware_lib.core.startrecord"
+      ],
+      "layer": "core",
+      "name": "agentware_lib.core.placewords",
+      "not_owns": "whether a place may be used (agentware_lib.core.mayuse); the memory of the session (agentware_lib.core.config.sessionplace); files that a command finds on its way, in a folder or in the index: whoever opens them asks sessionplace.",
+      "owns": "PLACES, every option and every free word that names a file or a folder, with the folder that a relative one is meant from; and ask(), which looks at all of them before the command runs.",
+      "path": "scripts/agentware_lib/core/placewords.py",
+      "test_file": "tests/unit/core/test_placewords.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
         "VCS_MARKERS",
         "WHEREAMI_KEY_MIRRORS",
         "_canonical_project_key",
@@ -6463,6 +6527,7 @@
         "agentware_lib.core.config.sessionplace",
         "agentware_lib.core.config.whichteam",
         "agentware_lib.core.mayuse",
+        "agentware_lib.core.placewords",
         "agentware_lib.core.startrecord",
         "agentware_lib.features.skillowner",
         "agentware_lib.ops.codexopts",
@@ -6533,6 +6598,8 @@
         "agentware_lib.core.config.whichteam",
         "agentware_lib.core.jobrecord",
         "agentware_lib.core.mayuse",
+        "agentware_lib.core.placewords",
+        "agentware_lib.features.mcp",
         "agentware_lib.ops.closedplaces",
         "agentware_lib.ops.codexopts",
         "agentware_lib.ops.gate",
@@ -8191,13 +8258,16 @@
         "MCP_SERVER_VERSION",
         "MCP_SUPPORTED_PROTOCOL_VERSIONS",
         "_McpInvalidParams",
+        "_mcp_answer",
         "_mcp_entries_for_ids",
         "_mcp_entry_maps",
         "_mcp_envelope",
         "_mcp_error",
         "_mcp_handle_tools_call",
         "_mcp_initialize",
+        "_mcp_memory",
         "_mcp_query_lookup",
+        "_mcp_refused",
         "_mcp_require_int",
         "_mcp_require_str",
         "_mcp_result",
@@ -8211,7 +8281,9 @@
       "depended_on_by": [],
       "dependency_direction": "features -> core, knowledge, ops, retrieval",
       "depends_on": [
+        "agentware_lib.core.config.sessionplace",
         "agentware_lib.core.dates",
+        "agentware_lib.core.startrecord",
         "agentware_lib.knowledge.graph",
         "agentware_lib.retrieval.recallcmd"
       ],
@@ -9087,6 +9159,7 @@
       "depended_on_by": [],
       "dependency_direction": "knowledge -> core",
       "depends_on": [
+        "agentware_lib.core.config.sessionplace",
         "agentware_lib.core.dates",
         "agentware_lib.core.frontmatter",
         "agentware_lib.core.kblayout",
@@ -10274,6 +10347,7 @@
       "depended_on_by": [],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
+        "agentware_lib.core.config.sessionplace",
         "agentware_lib.core.dates",
         "agentware_lib.core.frontmatter",
         "agentware_lib.ops.alerts",
@@ -13794,6 +13868,7 @@
       ],
       "dependency_direction": "retrieval -> core, knowledge",
       "depends_on": [
+        "agentware_lib.core.config.sessionplace",
         "agentware_lib.core.frontmatter",
         "agentware_lib.retrieval.workcorpus"
       ],
@@ -14324,6 +14399,7 @@
       ],
       "dependency_direction": "retrieval -> core, knowledge",
       "depends_on": [
+        "agentware_lib.core.config.sessionplace",
         "agentware_lib.ops.plangraph"
       ],
       "layer": "retrieval",
