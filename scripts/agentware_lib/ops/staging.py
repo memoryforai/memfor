@@ -326,11 +326,13 @@ def git_entry_ids_at_ref(target, ref, rel_prefix=None):
         rel_prefix = kb_rel_prefix(target)
     # --full-tree: in a team's folder git lists only that folder else, by names that
     # begin there, and then no entry matches the prefix.
-    ls = _git(target, "ls-tree", "-r", "-z", "--full-tree", "--name-only", ref)
+    # Through gitenv: in the hook of another repository GIT_DIR would lead git there.
+    ls = gitenv.git(target, "ls-tree", "-r", "-z", "--full-tree", "--name-only", ref,
+                    ok=False)
     if ls.returncode != 0:
         return None
     files = []
-    for rel in ls.stdout.split("\0"):
+    for rel in os.fsdecode(ls.stdout).split("\0"):
         if not rel.endswith(".md"):
             continue
         inner = _strip_rel_prefix(rel, rel_prefix)

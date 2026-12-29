@@ -5,6 +5,7 @@ server's state become one commit, and nothing of mine is lost by it.
 import json
 import os
 import unicodedata
+import shutil
 import unittest
 from unittest import mock
 
@@ -180,17 +181,40 @@ class FilesTest(MergeTestCase):
         self.assertIsNone(self.has(LIST))
         self.assertIsNone(self.has(UI_LIST))
 
+    def test_each_side_deletes_another_copy_of_one_entry(self):
+        """The attack of task 16, round 37: no copy was left, and nothing went out any more.
+        """
+        a, b, c = ("teams/ops/learnings/%s.md" % n for n in "abc")
+        text = "---\nid: learn-one\n---\n%s\n"
+        entry, other = text % "x", text.replace("one", "two") % "x"
+        for more, mine, theirs, stays, left in (
+                ({}, {a: None}, {b: None}, [b], [b]),
+                ({c: entry}, {a: None}, {b: None}, [], [c]),         # a third one is left
+                ({}, {a: None}, {a: None}, [], [b]),         # the same copy
+                ({}, {a: None}, {b: other}, [], [b]),        # he made another of it
+                ({b: other}, {a: None}, {b: None}, [], []),          # two entries
+                ({b: "no entry\n", a: "no entry\n"}, {a: None}, {b: None}, [], [])):
+            with self.subTest(more=more, theirs=theirs):
+                shutil.rmtree(self.path("teams/ops/learnings"), ignore_errors=True)
+                self.both({**dict.fromkeys((a, b), entry), **more})
+                self.there(theirs)
+                self.mine(mine)
+                self.assertEqual([p["file"] for s, p in self.merge().notes
+                                  if s == "stays, last copy"], stays)
+                self.assertEqual([f for f in (a, b, c) if self.has(f) is not None],
+                                 left)
+
     def test_no_rename_is_ever_guessed(self):
         """He renames and changes, I change the old one: both texts live."""
-        self.there({"teams/ops/names.md": tag(l3=" his")},
-                   moves=[(LIST, "teams/ops/names.md")])
+        self.there({"teams/ops/work/names.md": tag(l3=" his")},
+                   moves=[(LIST, "teams/ops/work/names.md")])
         self.mine({LIST: tag(l3=" mine")})
         self.assertEqual(self.merge().notes, [])
         self.assertEqual(self.has(LIST), tag(l3=" mine"))
-        self.assertEqual(self.has("teams/ops/names.md"), tag(l3=" his"))
+        self.assertEqual(self.has("teams/ops/work/names.md"), tag(l3=" his"))
 
     def test_the_same_change_on_both_sides(self):
-        self.there({LIST: tag(l1=" x"), "teams/ops/n.md": b"n\n"})
+        self.there({LIST: tag(l1=" x"), "teams/ops/work/n.md": b"n\n"})
         self.mine({LIST: tag(l1=" x"), UI_LIST: None})
         self.assertEqual(self.merge().notes, [])
         self.assertEqual(self.has(LIST), tag(l1=" x"))
@@ -210,11 +234,11 @@ class FilesTest(MergeTestCase):
         self.assertEqual(self.done, self.up)
 
     def test_two_who_began_in_an_empty_repository(self):
-        self.there({LIST: tag(l1=" b"), "teams/ops/his.md": b"his\n"})
-        self.mine({"teams/ops/mine.md": b"mine\n"})
+        self.there({LIST: tag(l1=" b"), "teams/ops/work/his.md": b"his\n"})
+        self.mine({"teams/ops/work/mine.md": b"mine\n"})
         self.merge(base=None)
-        self.assertEqual(self.has("teams/ops/his.md"), b"his\n")
-        self.assertEqual(self.has("teams/ops/mine.md"), b"mine\n")
+        self.assertEqual(self.has("teams/ops/work/his.md"), b"his\n")
+        self.assertEqual(self.has("teams/ops/work/mine.md"), b"mine\n")
 
     def test_a_file_against_a_folder_of_the_same_name(self):
         for theirs, mine in (("todo/a.md", "todo"), ("todo", "todo/a.md")):
@@ -247,11 +271,11 @@ class FilesTest(MergeTestCase):
     def test_two_new_names_of_mine_that_are_one_file_elsewhere(self):
         """A commit made by hand on Linux can hold both."""
         self.there({UI_LIST: tag(l1=" b")})
-        self.mine({}, links={"teams/ops/New.md": "a", "teams/ops/new.md": "b"})
+        self.mine({}, links={"teams/ops/work/New.md": "a", "teams/ops/work/new.md": "b"})
         merge = self.merge()
         self.assertEqual([f for f in self.files(self.done) if "new" in f.lower()],
-                         ["teams/ops/New.md"])
-        self.assertAside(merge, "name taken", "teams/ops/new.md")
+                         ["teams/ops/work/New.md"])
+        self.assertAside(merge, "name taken", "teams/ops/work/new.md")
 
     def test_a_repository_inside_the_memory(self):
         """git keeps only the number of its commit, so there is no text to read."""
@@ -268,9 +292,9 @@ class FilesTest(MergeTestCase):
         number = gitobjects.entries(self.repo, self.base)[LIST]
         self.there({UI_LIST: tag(l1=" b")})
         ours = gitobjects.make(self.clone, self.base,
-                               {LIST: None, "teams/ops/List.md": number}, [self.base], "x")
+                               {LIST: None, "teams/ops/work/List.md": number}, [self.base], "x")
         self.assertEqual(self.merge(ours=ours).notes, [])
-        self.assertIn("teams/ops/List.md", self.files(self.done))
+        self.assertIn("teams/ops/work/List.md", self.files(self.done))
         self.assertNotIn(LIST, self.files(self.done))
 
     def test_a_link_is_no_text(self):
@@ -282,11 +306,11 @@ class FilesTest(MergeTestCase):
         self.assertEqual(self.kept(LIST), [b"../ui/list.md"])
 
     def test_local_files_leave_git_and_mine_never_go(self):
-        self.there({"teams/ops/logs/his.jsonl": b"his\n", "teams/ops/n.md": b"n\n"})
+        self.there({"teams/ops/logs/his.jsonl": b"his\n", "teams/ops/work/n.md": b"n\n"})
         self.mine({"teams/ui/logs/mine.jsonl": b"mine\n"})
         self.merge()
         self.assertEqual([f for f in self.files(self.done) if "/logs/" in f], [])
-        self.assertIn("teams/ops/n.md", self.files(self.done))
+        self.assertIn("teams/ops/work/n.md", self.files(self.done))
 
     def test_the_folder_and_the_branch_are_not_touched(self):
         self.there({LIST: tag(l1=" b")})
@@ -320,36 +344,36 @@ class TeamsTest(MergeTestCase):
 
     def test_my_note_follows_the_id(self):
         self.there(moves=[("teams/ops", "teams/run")])
-        self.mine({"teams/ops/n.md": b"n\n", LIST: tag(l1=" a")})
+        self.mine({"teams/ops/work/n.md": b"n\n", LIST: tag(l1=" a")})
         self.assertEqual(self.merge().notes, [])
-        self.assertEqual(self.has("teams/run/n.md"), b"n\n")
-        self.assertEqual(self.has("teams/run/list.md"), tag(l1=" a"))
+        self.assertEqual(self.has("teams/run/work/n.md"), b"n\n")
+        self.assertEqual(self.has("teams/run/work/list.md"), tag(l1=" a"))
         self.assertEqual([f for f in self.files(self.done) if "/ops/" in f], [])
 
     def test_a_team_that_is_gone(self):
         self.there({f: None for f in self.files() if f.startswith("teams/ops/")})
-        self.mine({"teams/ops/n.md": b"n\n", LIST: tag(l1=" a"), UI_LIST: tag(l1=" a")})
+        self.mine({"teams/ops/work/n.md": b"n\n", LIST: tag(l1=" a"), UI_LIST: tag(l1=" a")})
         merge = self.merge()
-        self.assertAside(merge, "team gone", LIST, "teams/ops/n.md")
+        self.assertAside(merge, "team gone", LIST, "teams/ops/work/n.md")
         self.assertIn(os.sep + "id-ops" + os.sep, self.folders()[0])
         self.assertEqual([f for f in self.files(self.done) if "/ops/" in f], [])
         self.assertEqual(self.has(UI_LIST), tag(l1=" a"))
 
     def test_two_teams_of_one_name(self):
-        self.there({"teams/new/.team-id": b"id-b\n", "teams/new/his.md": b"his\n"})
-        self.mine({"teams/new/.team-id": b"id-a\n", "teams/new/mine.md": b"mine\n"})
+        self.there({"teams/new/.team-id": b"id-b\n", "teams/new/work/his.md": b"his\n"})
+        self.mine({"teams/new/.team-id": b"id-a\n", "teams/new/work/mine.md": b"mine\n"})
         self.merge()
         self.assertEqual(self.has("teams/new/.team-id"), b"id-b\n")
-        self.assertIsNone(self.has("teams/new/mine.md"))
-        self.assertEqual(self.kept("teams/new/mine.md"), [b"mine\n"])
+        self.assertIsNone(self.has("teams/new/work/mine.md"))
+        self.assertEqual(self.kept("teams/new/work/mine.md"), [b"mine\n"])
         # Nobody asks for the id of my team any more: the team that has its name sees it.
         self.assertIn(os.sep + "id-b" + os.sep, self.folders()[0])
 
     def test_a_new_team_of_mine_stays(self):
         self.there({LIST: tag(l1=" b")})
-        self.mine({"teams/new/.team-id": b"id-n\n", "teams/new/n.md": b"n\n"})
+        self.mine({"teams/new/.team-id": b"id-n\n", "teams/new/work/n.md": b"n\n"})
         self.assertEqual(self.merge().notes, [])
-        self.assertEqual(self.has("teams/new/n.md"), b"n\n")
+        self.assertEqual(self.has("teams/new/work/n.md"), b"n\n")
 
     # --- the member list
     def members(self, *names):
@@ -397,14 +421,14 @@ class PlansTest(MergeTestCase):
 
     def test_a_plan_that_another_run_has(self):
         self.replaced()
-        self.mine({NOTES: tag(l8=" r1"), "teams/ops/n.md": b"n\n",
+        self.mine({NOTES: tag(l8=" r1"), "teams/ops/work/n.md": b"n\n",
                    "teams/ops/work/p/new.md": b"new\n"})
         merge = self.merge(["r1"])
         self.assertAside(merge, "plan held", "teams/ops/work/p/new.md", NOTES)
         self.assertIn("this plan is run by bo on mac-b now", self.said(merge))
         self.assertEqual(self.has(NOTES), tag(l1=" r2"))
         self.assertIsNone(self.has("teams/ops/work/p/new.md"))
-        self.assertEqual(self.has("teams/ops/n.md"), b"n\n")
+        self.assertEqual(self.has("teams/ops/work/n.md"), b"n\n")
 
     def test_i_delete_nothing_in_it(self):
         self.replaced()

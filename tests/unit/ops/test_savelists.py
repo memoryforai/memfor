@@ -29,7 +29,7 @@ class TouchedTest(SaverTestCase):
 
     def test_only_folders_whose_entries_differ(self):
         self.assertEqual(savelists.touched(self.clone, [
-            "README.md", "teams/ops/list.md", "teams/ops/work/p/plan.md"]), {})
+            "README.md", "teams/ops/work/list.md", "teams/ops/work/p/plan.md"]), {})
         self.assertEqual(savelists.touched(self.clone, [
             "teams/ops/learnings/a.md", "teams/ui/skills/s/SKILL.md",
             "teams/ui/learnings/b.md"]),

@@ -110,6 +110,19 @@ class LookTest(PlaceTestCase):
         self.list_teams("ops", "fresh")
         self.assertIsNone(self.team("fresh"))
 
+    def test_a_team_that_was_renamed_by_hand(self):
+        """The attack of task 16, round 37: a look under the old name made its folder
+        anew, and from then on the notes went into it.
+        """
+        self.list_teams("ops", "old")
+        self.folder("teams", "old", "learnings")
+        self.assertIsNone(self.team("old"))
+        self.put("teams/new/.team-id", "0" * 32 + "\n")
+        self.assertEqual(self.team("old").team, "old")
+        self.assertIsNone(self.team("ops"), "a team with notes goes on")
+        self.list_teams("ops", "old", "new")
+        self.assertIsNone(self.team("old"), "both are listed: it is a fresh one")
+
     def test_a_row_without_a_folder_is_no_team_here(self):
         self.list_teams("ops", "ui")
         self.assertEqual(self.team("ui").team, "ui")

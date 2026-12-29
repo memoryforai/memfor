@@ -2,12 +2,13 @@
 
 Owns: Commits, the commits of one save from the first one until they were looked at:
 the note about them while they are made, how git's log names them, and look_back(),
-which makes them anew without what does not belong there; and settle(), which does the
-same for a save that was killed in between.
+which makes them anew without what does not belong there; strays(), the branches that
+still hold such a commit with a key; and settle(), which does the same for a save that
+was killed in between.
 Does NOT own: which of the files may stay (agentware_lib.ops.savelist); what a key is
 (agentware_lib.ops.savekeys); the commit itself (agentware_lib.ops.saver).
-Layer deps: ops -> core (wholefile) and ops (gitenv, gitobjects, savehidden, savekeys,
-savelist, saverundo).
+Layer deps: ops -> core (wholefile) and ops (gitenv, gitobjects, keyscan, savehidden,
+savekeys, savelist, saverundo).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 A hook that ends with `git add -A` takes along all that lies there: the open text of
@@ -22,6 +23,7 @@ import os
 import agentware_lib.core.wholefile as wholefile
 import agentware_lib.ops.gitenv as gitenv
 import agentware_lib.ops.gitobjects as gitobjects
+import agentware_lib.ops.keyscan as keyscan
 import agentware_lib.ops.savehidden as savehidden
 import agentware_lib.ops.savekeys as savekeys
 import agentware_lib.ops.savelist as savelist
@@ -123,13 +125,36 @@ class Commits:
         return {f for f, spelled in zip(more, self.clone.spelled(more, files))
                 if spelled not in files}
 
+    def _ours(self):
+        """The commits of this save, by its word in git's log."""
+        return set((gitenv.asked(
+            self.clone.top, "log", "-g", "--format=%H",
+            "--grep-reflog=^commit (memfor %s)" % self.word, "HEAD", "--") or "").split())
+
+    def strays(self):
+        """A commit of this save that a hook has put a key into, and it is not in the
+        memory's branch (any more), but in another one that somebody has opened meanwhile:
+        whoever sends that branch sends the key -> [(situation, parts)] for core.say.saved.
+        """
+        clone, top, found = self.clone, self.clone.top, {}
+        now, look = self._now(), savekeys.Look(clone)
+        for commit in self._ours():
+            names = gitenv.line(top, "for-each-ref", "--format=%(refname:short)",
+                                "--contains", commit, "refs/heads").split()
+            if not names or gitobjects.contains(top, now, commit):
+                continue
+            rows = gitobjects.changed(top, gitenv.asked(
+                top, "rev-parse", "-q", "--verify", commit + "^"), commit)
+            keys = look.again([(f, *rows[f]) for f in rows])
+            for name in names if keys else ():
+                found.setdefault(name, set()).update(map(keyscan.without, keys))
+        return [("key on a branch", dict(other=name, file=sorted(found[name])))
+                for name in sorted(found)]
+
     def _chain(self, now):
         """[(commit, its parents, is it one of these)], the oldest first."""
-        top = self.clone.top
-        ours = set((gitenv.asked(top, "log", "-g", "--format=%H",
-                                 "--grep-reflog=^commit (memfor %s)" % self.word, "HEAD",
-                                 "--") or "").split())
-        rows = gitenv.line(top, "rev-list", "--reverse", "--topo-order", "--parents", now,
+        ours = self._ours()
+        rows = gitenv.line(self.clone.top, "rev-list", "--reverse", "--topo-order", "--parents", now,
                            *(["^" + self.was] if self.was else [])).split("\n")
         return [(ids[0], ids[1:], ids[0] in ours) for ids in map(str.split, rows)]
 
@@ -148,7 +173,7 @@ class Commits:
             keys = look.again([(f, *rows[f]) for f in rows])
             stay = savelist.may_stay(self.clone, self.area, {
                 f: rows[f] for f in more - stays - keys - set(self.files)})
-            stay -= savehidden.Rules(self.clone).hold(sorted(stay), [
+            stay -= savehidden.Waits(self.clone).hold(sorted(stay), [
                 f for f in stay if rows[f][0]]).keys()
             gone |= keys | more - stay
             out |= {(f, rows[f][1]) for f in gone.intersection(rows)}
@@ -177,9 +202,9 @@ class Commits:
         return new.get(last, last)
 
 
-def settle(clone):
+def settle(clone, say):
     """A save was killed between its commit and the look at it: the look is made up. The
-    save lock is held, and the memory's branch is open.
+    save lock is held, and the memory's branch is open. `say(situation, **parts)`.
     """
     try:
         data = json.loads(savelist.read(clone.own + _NOTE) or b"null")
@@ -190,6 +215,8 @@ def settle(clone):
     saverundo.wait_for_git(clone)
     if made.branch == clone.branch():
         made.look_back(savekeys.Look(clone))
+    for situation, parts in made.strays():
+        say(situation, **parts)
     made.end()
 
 

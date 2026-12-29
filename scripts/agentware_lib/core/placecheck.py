@@ -7,7 +7,8 @@ memory that can be used on this computer.
 Does NOT own: which folder the settings name (agentware_lib.core.config); the sentences
 for a person (agentware_lib.core.sayteam); which commands go on all the same
 (agentware_lib.cli); who is a member (agentware_lib.ops.team).
-Layer deps: core -> core only (config, kblayout, linkedpath, notenames, orgkeys, wholefile).
+Layer deps: core -> core only (config, kblayout, linkedpath, notenames, orgkeys, teamid,
+wholefile).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 A wrong name makes nothing. One misspelled team name used to become a folder with a
@@ -16,6 +17,7 @@ too (`scripts/hooks/place.sh`), so there is one answer.
 """
 
 import collections
+import contextlib
 import json
 import os
 
@@ -24,6 +26,7 @@ import agentware_lib.core.kblayout as kblayout
 import agentware_lib.core.linkedpath as linkedpath
 import agentware_lib.core.notenames as notenames
 import agentware_lib.core.orgkeys as orgkeys
+import agentware_lib.core.teamid as teamid
 import agentware_lib.core.wholefile as wholefile
 
 #: A setting that leads nowhere. folder: where it leads. team: the name of the team
@@ -80,8 +83,21 @@ def _keeps_a_file(folder):
 
 def _is_team(root, name, listed):
     folder = os.path.join(root, orgkeys.ORG_TEAMS_DIR, name)
-    return os.path.isdir(folder) and (
-        listed is None or name in listed or holds_something(folder))
+    if not os.path.isdir(folder):
+        return False
+    return listed is None or holds_something(folder) or (
+        name in listed and not _renamed(root, listed))
+
+
+def _renamed(root, listed):
+    """Has a team another name here than in the member list? Somebody has renamed its
+    folder by hand, and the empty one with the old name is no team any more.
+    """
+    teams = os.path.join(root, orgkeys.ORG_TEAMS_DIR)
+    with contextlib.suppress(OSError):
+        return any(teamid.read(os.path.join(teams, name))
+                   for name in os.listdir(teams) if name not in listed)
+    return False
 
 
 def teams_here(root):

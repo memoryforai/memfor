@@ -35,7 +35,7 @@ import agentware_lib.ops.saver as saver
 LOG_REL = "logs/memfor-errors.log"
 #: The server's text stands, and mine lies on the shelf.
 _ASIDE = ("lost a conflict", "cut move, kept", "no text", "name taken", "team gone",
-          "plan held", "plan changed")
+          "plan held", "plan changed", "lost then")
 
 
 def me():

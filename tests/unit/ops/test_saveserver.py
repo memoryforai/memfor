@@ -116,8 +116,8 @@ class PushTest(SendTestCase):
 
     def test_the_server_refuses_and_its_whole_answer_comes(self):
         self.hook(os.path.join(self.hub, "hooks"), "pre-receive",
-                  "echo 'first line' >&2; echo 'teams/ops/n.md' >&2; exit 1\n")
-        self.assertEqual(self.push(), (saveserver.REFUSED, "first line teams/ops/n.md"))
+                  "echo 'first line' >&2; echo 'teams/ops/work/n.md' >&2; exit 1\n")
+        self.assertEqual(self.push(), (saveserver.REFUSED, "first line teams/ops/work/n.md"))
 
     def test_the_hook_of_this_clone_refuses(self):
         self.hook(os.path.join(self.repo, ".git", "hooks"), "pre-push",

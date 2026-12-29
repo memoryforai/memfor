@@ -6,7 +6,7 @@ waiting(), what is written and cannot go into git now, asked without a lock; and
 lies(), the sentence about the shelf that ends every answer.
 Does NOT own: which files go and which deletions wait (agentware_lib.ops.savelist);
 the look for keys (agentware_lib.ops.savekeys); what a hook adds to a commit
-(agentware_lib.ops.saveadded); what git ignores here (agentware_lib.ops.savehidden);
+(agentware_lib.ops.saveadded); what waits for a person's word (agentware_lib.ops.savehidden);
 the copy of what git may throw away (agentware_lib.ops.savecopy); on which branch
 the memory is kept (agentware_lib.ops.savebranch); sending and receiving; the
 sentences (agentware_lib.core.say); the lock of the index, which the writer holds.
@@ -103,8 +103,8 @@ class _Job:
         self.commit, self.new, self.failed = None, False, False
         self.out = set()      # files that are not in git with their text
         self.stays = {}       # {file: why it cannot go into git}
-        self.came = []        # see Answer
-        self.rules = None     # what stays on this computer, see savehidden.Rules
+        self.waits, self.his, self.shut = None, {}, {}  # see savehidden.Waits
+        self.held, self.came = {}, []  # {new file: its text}, for savecopy; see Answer
 
     def say(self, situation, **parts):
         self.notes.append((situation, parts))
@@ -190,14 +190,14 @@ def _tidy(clone, job):
                         "--no-renames", head or gitobjects.nothing(clone.top), "--",
                         *clone.mem)
     staged = rows[1::2]
-    job.rules = savehidden.Rules(clone, head)
+    job.waits = savehidden.Waits(clone, head)
     # What waits for a person's word stays staged: that is his word, and he can take it
     # back. Nothing goes along with it, for each commit names its files.
-    his = job.rules.hold([f for kind, f in zip(rows[0::2], staged) if kind != "D"],
-                         word=False)
+    job.his = job.waits.hold([f for kind, f in zip(rows[0::2], staged) if kind != "D"],
+                             word=False)
     by_hand, half = savehidden.taken_out(
         clone, [f for kind, f in zip(rows[0::2], staged) if kind == "D"])
-    local = sorted(f for f in job.rules.tracked() if notenames.local(clone.inner(f)))
+    local = sorted(f for f in job.waits.tracked() if notenames.local(clone.inner(f)))
     old = local + by_hand
     if old:
         commit = gitobjects.make(clone, head, dict.fromkeys(old), [head],
@@ -206,7 +206,7 @@ def _tidy(clone, job):
         job.new = True
     if by_hand:
         job.say("out of git", file=by_hand)
-    saverundo.unstage(clone, [f for f in staged if f not in half and f not in his] + old)
+    saverundo.unstage(clone, [f for f in staged if f not in half and f not in job.his] + old)
     mine = clone.folder(job.team) if job.team or clone.flat else job.area
     if any(f.startswith(mine) for f in local):  # else each git status shows them
         kblayout._ensure_kb_gitignore(clone.on_disk(mine))
@@ -242,7 +242,7 @@ def _ready(clone, job):
         job.on = savebranch.noted(clone)["branch"]
         if opened != job.on:
             raise savebranch.elsewhere(clone, opened, job.on)
-    saveadded.settle(clone)
+    saveadded.settle(clone, job.say)
     if savelist.lost_id(clone, job.team):
         raise NotYet("lost folder", path="teams/" + job.team,
                      folder=savebranch.where(clone))
@@ -250,26 +250,26 @@ def _ready(clone, job):
 
 def _staged(clone, job, known, names):
     """List the files, look for keys in them and add them -> (go, no, the Look, the last
-    commit before them). The lists that keep a file here and the files belong to one
-    moment: if a person pulls in between, the look begins again.
+    commit before them). If a person pulls in between, the look begins again.
     """
     for _ in range(LOOKS):
         go, no = savelist.listed(clone, job.area, known, job.beside, names)
-        shut = job.rules.hold(go)
+        job.shut = shut = job.waits.hold(go)
         look = savekeys.look(clone, [f for f in go if f not in shut])
         no += [*shut.items()] + [(f, savekeys.WHY) for f in look.keys]
         go = [f for f in go if f not in look.keys and f not in shut]
         if go:
             job.title(sorted(go))  # it may say that this save must not be made
+        job.held = savecopy.texts(clone, set(go).difference(known))
         try:
             no += sift(go, lambda part: _stage(clone, part, savelist.must_work(names)))
             was = _tip(clone, job)  # HEAD can be another branch by now
-            if was == job.rules.at:
-                job.rules.note()
+            if was == job.waits.at:
+                job.waits.note(go, names)
                 return go, no, look, was
             # Not what a person has added: that it is staged is his word.
-            saverundo.unstage(clone, [f for f in go if f not in job.rules.yes()])
-            job.rules = savehidden.Rules(clone)
+            saverundo.unstage(clone, [f for f in go if f not in job.his])
+            job.waits = savehidden.Waits(clone)
         except _GoneAgain:
             pass  # look again
     raise NotYet("not in git", reason="files come and go in %s" % (job.area or "."))
@@ -294,9 +294,10 @@ def _committed(clone, commit, go, held, no):
 
 def _waiting_deletions(clone, job, go, no, known):
     """({note: the left-out file it waits for}, the notes that wait because all are
-    gone at once).
+    gone at once). `no` grows by the files of other teams that hold one.
     """
     gone = savelist.missing(clone, go)
+    no += savelist.carried_away(clone, job.area, gone)
     held = dict(savelist.named_badly(clone, gone, no, known))
     held.update(savelist.only_renamed(clone, gone, no))
     return held, set() if held else _emptied(clone, job, go, known)
@@ -326,9 +327,11 @@ def _in_the_index(clone, go, no, known, was):
     return [f for f in go if f not in half], have
 
 
-def _landed(clone, job, was, done):
+def _landed(clone, job, was, done, made):
     """The commit is on the memory's branch, or the save ends here with a copy."""
-    if job.on and (clone.branch() != job.on or done and job.commit == was):
+    now = clone.branch()
+    job.notes += made.strays() if now != job.opened else []
+    if job.on and (now != job.on or done and job.commit == was):
         refusal, without = savecopy.landed(clone, job.team, job.on, was, done)
         job.no_copy(without)
         if refusal:
@@ -352,14 +355,18 @@ def _commit(clone, job):
         made.begin()
         refused = _committed(clone, _committer(
             clone, job, made, savelist.must_work(names), look), go, held, no)
-    saverundo.unstage(clone, [f for f, _ in refused] + list(held) + sorted(empty))
+    # What waits and is staged only now was staged by a hook: that is no person's word.
+    hooks = [f for f in job.shut if f not in job.his] if go else []
+    saverundo.unstage(clone, [f for f, _ in refused] + list(held) + sorted(empty) + hooks)
     job.commit = _tip(clone, job)
     done = [f for f in go if f not in dict(refused) and f not in held]
-    _landed(clone, job, was, done)
+    _landed(clone, job, was, done, made)
     if go:
         stays = {f for f, _ in no + refused} | set(held) | empty
         late, anew = made.look_back(look, stays)
-        job.commit = _tip(clone, job) if anew else job.commit
+        if anew:
+            job.commit = _tip(clone, job)
+            job.notes += made.strays()
         no += [(f, savekeys.WHY) for f in late]
         made.end()
     job.new = job.new or job.commit != was
@@ -379,9 +386,11 @@ def _tell_all(job, look, done, no, refused, held):
 
 def _tell(job, situation, files, held):
     """The first file that stays out, and how many more; one that holds the text of
-    a missing note comes first, with the names that stay for the others.
+    a missing note comes first, with the names that stay for the others. One that lies
+    outside of memfor's folders comes last: it may lie there for ever.
     """
-    files = sorted(files, key=lambda row: row[0] not in held.values())
+    files = sorted(files, key=lambda row: (
+        row[0] not in held.values(), row[1] == savelist.OUTSIDE))
     if not files:
         return
     first, why = files[0]
@@ -398,24 +407,15 @@ def _check_written(clone, job, have):
     """What the command wrote must stand in git, or something newer; not only what
     lies there now.
     """
-    wrote, before = _as_git(clone, job.wrote, have), _as_git(clone, job.before, have)
+    wrote, before = (savelist.texts_as_git(clone, texts, have) for texts in (job.wrote, job.before))
     now = gitobjects.texts(clone.top, job.commit, wrote)
     for path, text in wrote.items():
         if (path not in job.out and now[path] in (before[path], None)
                 and gitobjects.same(now[path]) != gitobjects.same(text)):
             job.out.add(path)
-            job.say("left out", file=path, why=savelist.not_taken(clone, path, text))
+            if not savecopy.undone(clone, path, text, before[path]):  # else it is kept
+                job.say("left out", file=path, why=savelist.not_taken(clone, path, text))
     job.wrote = wrote
-
-
-def _as_git(clone, texts, have):
-    """{git's name: text}. A command that renames only the case hands over both
-    names: the text counts, not the deletion of the other one.
-    """
-    out = {}
-    for path, spelled in zip(texts, clone.spelled(texts, have)):
-        out[spelled] = out.get(spelled) if texts[path] is None else texts[path]
-    return out
 
 
 def reason_of(exc):
@@ -478,6 +478,8 @@ def _commit_and_look(clone, job):
         _commit(clone, job)
     except NotYet as exc:
         late = exc
+    job.no_copy(savecopy.vanished(clone, job.team, {**job.held, **job.wrote}, job.before,
+                                  _tip(clone, job)))
     try:
         shelfcopy.look(clone, job.team, job.say)
     except Exception as exc:  # whatever it is, the commit is made all the same
@@ -501,7 +503,7 @@ def _saved(clone, job, wrote, limit):
         with gitenv.Lock(clone.save_lock, limit):
             if wrote:
                 have = gitenv.names(clone.top, "ls-files", "-z", "--", *clone.mem)
-                job.wrote = _as_git(clone, wrote, have)
+                job.wrote = savelist.texts_as_git(clone, wrote, have)
                 job.before = gitobjects.texts(clone.top, clone.head(), job.wrote)
             _commit_and_look(clone, job)
     except Refused:
@@ -529,10 +531,9 @@ def lies(folder, team):
 
 
 def _would_go(clone, job):
-    known = gitenv.names(clone.top, "ls-files", "-z", "--", *clone.mem)
-    files = savelist.listed(clone, job.area, known)[0]
-    shut = savehidden.Rules(clone).hold(files)
-    return [f for f in files if f not in shut]
+    files = savelist.listed(clone, job.area, gitenv.names(
+        clone.top, "ls-files", "-z", "--", *clone.mem))[0]
+    return sorted(set(files).difference(savehidden.Waits(clone).hold(files)))
 
 
 def waiting(folder, team, area=None):

@@ -45,7 +45,7 @@ class KeyStaysOutTest(KeyTestCase):
                     self.assertEqual(
                         (answer.state, answer.failed), ("folder", False))
                     self.assertEqual(
-                        self.told(answer), "memfor: written: teams/ops/key.md. Not in "
+                        self.told(answer), "memfor: written: teams/ops/work/key.md. Not in "
                         "git: line 3 looks like a key (%s). Take it out, then the next "
                         "save takes the note along. If it is a real one, change it too."
                         % kind)
@@ -55,7 +55,7 @@ class KeyStaysOutTest(KeyTestCase):
                     self.assertIn(good, self.files())
                     self.assertNotIn(form.encode(), self.every_text())
         self.note("ops", "key.md", "# A\n\n")
-        self.assertSaved(self.save("ops"), "teams/ops/key.md")
+        self.assertSaved(self.save("ops"), "teams/ops/work/key.md")
 
     def test_a_large_file_and_one_in_utf_16(self):
         large = self.note("ops", "large.md", "a line\n" * 29000 + KEY)
@@ -67,7 +67,7 @@ class KeyStaysOutTest(KeyTestCase):
 
     def test_links_and_branches_are_ordinary_notes(self):
         self.assertSaved(self.save("ops", self.note("ops", "a.md", "\n".join(ORDINARY))),
-                         "teams/ops/a.md")
+                         "teams/ops/work/a.md")
 
     def test_a_new_private_key_between_two_old_lines(self):
         block = FORMS["a private key"][0]
@@ -87,7 +87,7 @@ class KeyStaysOutTest(KeyTestCase):
         self.by_hand("somebody has not looked")
         self.note("ops", "old.md", "one\n%s\ntwo\n" % KEY)
         self.assertSaved(self.save("ops"), note)
-        self.move(note, "teams/ops/new.md")
+        self.move(note, "teams/ops/work/new.md")
         answer = self.save("ops")
         self.assertIn("line 2 looks like a key", self.told(answer))
         self.assertIn(note, self.files(), "its text lies only in a file that stays out")
@@ -121,7 +121,7 @@ class KeyStaysOutTest(KeyTestCase):
     def test_a_file_that_is_called_like_a_key(self):
         note, good = self.note("ops", KEY + ".md"), self.note("ops", "good.md")
         answer = self.save("ops")
-        self.assertIn("left out: teams/ops/[...].md: its name looks like a key (an AWS key)",
+        self.assertIn("left out: teams/ops/work/[...].md: its name looks like a key (an AWS key)",
                       self.told(answer))
         self.assertNoPart(self.told(answer), KEY)
         self.assertFalse(answer.failed)
@@ -177,7 +177,7 @@ class KeyStaysOutTest(KeyTestCase):
 class CommitsTest(KeyTestCase):
     """What a person has committed by hand, before it is sent."""
 
-    LIST = "teams/ops/list.md"
+    LIST = "teams/ops/work/list.md"
 
     def merge(self, his, mine, both):
         """Two changes of one line, and what somebody types to end the conflict."""
@@ -235,7 +235,7 @@ class CommitsTest(KeyTestCase):
         self.note("ops", KEY + ".md")
         self.by_hand()
         self.assertEqual(self.found(up), ("a key waits, a name", dict(
-            file="teams/ops/[...].md", what="an AWS key")))
+            file="teams/ops/work/[...].md", what="an AWS key")))
         up = self.git("rev-parse", "HEAD")
         self.note("ops", KEY + ".md", "more\n")
         self.by_hand()
@@ -248,7 +248,7 @@ class PasswordTest(KeyTestCase):
         one = self.note("ops", "one.md", "a\npassword = x\n")
         answer = self.save("ops", one)
         self.assertEqual((answer.state, self.told(answer)), (
-            "here", "memfor: maybe a password: teams/ops/one.md, line 2. If it is one, "
+            "here", "memfor: maybe a password: teams/ops/work/one.md, line 2. If it is one, "
                     "change it and take it out."))
         self.assertEqual(self.text(one), self.read(one))
         self.note("ops", "one.md", "a\npassword = x\nmore\n")
@@ -277,11 +277,11 @@ class CostTest(KeyTestCase):
         self.assertEqual(asked, [])
 
     def test_a_deletion_is_no_file_that_was_written_again(self):
-        look = savekeys.look(self.clone, [self.note("ops", "n.md"), "teams/ops/gone.md"])
+        look = savekeys.look(self.clone, [self.note("ops", "n.md"), "teams/ops/work/gone.md"])
         asked = []
         with At(lambda: None, before=asked.append):
             self.assertEqual(look.again([
-                ("teams/ops/gone.md", ("100644", "1" * 40), None)]), set())
+                ("teams/ops/work/gone.md", ("100644", "1" * 40), None)]), set())
         self.assertEqual(asked, [])
         self.assertEqual(keyscan.scan(b""), ([], []))
 

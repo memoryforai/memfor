@@ -176,7 +176,7 @@ class _Send:
         if not bad and opened != kept:
             bad = NotYet("not sent, other branch", open=short(opened), branch=short(kept))
         if not bad:
-            saveadded.settle(clone)
+            saveadded.settle(clone, self._say)
         bad = bad or branchword.another(clone, self.note)
         if bad:
             raise bad
@@ -414,6 +414,15 @@ class _Send:
             sent.state = "here"
             sent.why = ("waiting", dict(reason="%s is not on the server" % missing[0]))
 
+    def _has_lost(self, path, folder):
+        """Is it my text that lies in this entry of the shelf, and not on the server?"""
+        same, mine = gitobjects.same, self.saved.wrote[path]
+        at = self.view.follow(path) if self.view else path
+        there = gitobjects.texts(self.clone.top, self.sent.there, [at])[at] if at else None
+        if mine is not None and same(shelf.text_of(folder, path)) == same(mine):
+            return there is None or same(there) != same(mine)
+        return not self._holds(path, mine, there)
+
     def _holds(self, path, text, there):
         """Is it the same text, or one into which mine was joined?"""
         same, saved = gitobjects.same, self.saved
@@ -443,13 +452,18 @@ class _Send:
                     self._say("stays", file=path)
 
     def _laid_by_another(self):
-        """Another save has laid a file of this command on the shelf meanwhile."""
+        """Another save has laid a text of this command on the shelf meanwhile. The shelf
+        is one for all clones of a person: an entry with this file can hold the text of
+        another clone.
+        """
         told = {parts.get("shelf") for _, parts in self.sent.notes}
+        wrote = self.saved.wrote
         for folder in shelf.lying(self.clone, self.team):
             number = os.path.basename(folder)
             if int(number) > self.saved.began and folder not in told \
                     and not shelf.slip(folder):
-                mine = [f for f in shelf.held_in(folder) if f in self.saved.wrote]
+                mine = [f for f in shelf.held_in(folder)
+                        if f in wrote and self._has_lost(f, folder)]
                 if mine:
                     self._say("lost a conflict", file=mine, shelf=folder, number=number)
 

@@ -66,7 +66,7 @@ class BranchTest(SaverTestCase):
         answer = saver.save(other, "ops")
         self.refused(answer, "does not know on which branch", "kb-git branch NAME",
                      "(here: main, topic)")
-        self.assertEqual(gitenv.line(other, "ls-files", "teams/ops/n.md"), "")
+        self.assertEqual(gitenv.line(other, "ls-files", "teams/ops/work/n.md"), "")
 
 
 class OpenWorkTest(SaverTestCase):
@@ -74,22 +74,22 @@ class OpenWorkTest(SaverTestCase):
     def clash(self, *words):
         """Two branches change one line; `words` is the git command that meets both."""
         self.git("switch", "-q", "-c", "side")
-        self.put("teams/ui/list.md", "side\ntwo\nthree\n")
+        self.put("teams/ui/work/list.md", "side\ntwo\nthree\n")
         self.by_hand("side")
         self.git("switch", "-q", "main")
-        self.put("teams/ui/list.md", "main\ntwo\nthree\n")
+        self.put("teams/ui/work/list.md", "main\ntwo\nthree\n")
         self.by_hand("main")
         self.assertNotEqual(plain_git(self.repo, *words).returncode, 0)
 
     def test_what_is_written_during_an_open_rebase(self):
         """Giving it up sets every known file back, so there is a copy."""
         self.clash("rebase", "side")
-        known, new = "teams/ops/list.md", self.note("ops", "n.md", "new\n")
+        known, new = "teams/ops/work/list.md", self.note("ops", "n.md", "new\n")
         self.put(known, LIST + b"written meanwhile\n")
         film = self.note("ops", "film.mp4", "x\n")
         answer = self.save("ops", known, new)
         self.refused(answer, "you have an open rebase", "a copy lies in /shelf/1",
-                     "no copy was made of teams/ops/film.mp4: type .mp4")
+                     "no copy was made of teams/ops/work/film.mp4: type .mp4")
         self.assertEqual(self.shelf[0]["files"],
                          {known: LIST + b"written meanwhile\n", new: b"new\n"})
         self.assertNotIn(film, self.shelf[0]["files"])
@@ -113,7 +113,7 @@ class OpenWorkTest(SaverTestCase):
         with mock.patch.object(shelfcopy, "copy",
                                side_effect=OSError(28, "No space left on device")):
             self.refused(self.save("ops", note), "you have an open merge",
-                         "no copy was made of teams/ops/n.md: No space left")
+                         "no copy was made of teams/ops/work/n.md: No space left")
 
     def test_no_branch_is_open(self):
         self.git("switch", "-q", "--detach")
@@ -131,8 +131,8 @@ class CutMoveTest(SendTestCase):
     half, one is missing, one is new, and the branch stands where it stood.
     """
 
-    HIS = {OPS_LIST: lines("his"), "teams/ui/list.md": lines("his"),
-           "teams/ui/new.md": "new text\n"}
+    HIS = {OPS_LIST: lines("his"), "teams/ui/work/list.md": lines("his"),
+           "teams/ui/work/new.md": "new text\n"}
 
     def setUp(self):
         super().setUp()
@@ -145,7 +145,7 @@ class CutMoveTest(SendTestCase):
                 old = f.read()
             self.git("read-tree", "-m", "-u", "HEAD", "refs/memfor/server")
             self.put(OPS_LIST, b"his\nt")
-            os.unlink(self.path("teams/ui/list.md"))
+            os.unlink(self.path("teams/ui/work/list.md"))
             with open(index, "wb") as f:
                 f.write(old)
             raise Killed()
@@ -167,7 +167,7 @@ class CutMoveTest(SendTestCase):
         self.put("notes.txt", b"staged\n")
         self.git("add", "notes.txt")
         self.assertIsNone(saver.waiting(self.repo, "ops"))
-        self.assertSent(self.saves("ops", note), note, "teams/ops/mine.md")
+        self.assertSent(self.saves("ops", note), note, "teams/ops/work/mine.md")
         self.assertEqual(self.git("diff", "--cached", "--name-only"), "notes.txt")
         self.git("rm", "-q", "--cached", "notes.txt")
         self.assertAllThere()
@@ -299,9 +299,9 @@ class GitThatFailsTest(SaverTestCase):
         for count in (3, 3000):
             new = self.folder("n%d" % count)
             gitenv.git(new, "init", "-q", "-b", "main")
-            os.makedirs(os.path.join(new, "teams", "ops"))
+            os.makedirs(os.path.join(new, "teams", "ops", "work"))
             for i in range(count):
-                with open(os.path.join(new, "teams", "ops", "%d.md" % i), "w") as f:
+                with open(os.path.join(new, "teams", "ops", "work", "%d.md" % i), "w") as f:
                     f.write("%d\n" % i)
             patch, seen = self.dead_at(0)
             with patch:

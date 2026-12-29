@@ -113,19 +113,34 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
   used to stop every later send there.
 - **What was laid aside is named also if the team has another id now.** If two people
   create a team of one name, the first one on the server stands and the notes of the
-  other one go to the shelf. `kb-git aside` did not find them there.
-- **A private file stays private when the news of the others come.** If a colleague takes
-  a line out of `.gitignore`, sends one with `!`, or gives the team another name, a file
-  that git ignored on your computer was suddenly a new note, and the next save sent it.
-  The same if you fetch the news yourself with `git pull`. memfor remembers the whole
-  list now, in its own order, so new files in such a folder stay here too, also if your
-  line was not saved yet, went into a stash, or the news come in the middle of a save. It
-  names the file and the line, until you type `git add` for the file or take the line out
-  of your folder yourself. Your `git add` counts for the text that you have added, and
-  `git reset` takes it back. If two people each add a line to `.gitignore` or
-  `.gitattributes`, both lines stay.
+  other one go to the shelf. `kb-git aside` did not find them there. The same if somebody
+  has deleted `.team-id`.
+- **memfor sends by itself what lies in its own folders. Anything else it names, and you
+  decide.** Until now every new file below the folder of a team went to everybody, also a
+  private one that somebody had put there, for instance as soon as its line in
+  `.gitignore` was gone. Now a new file goes by itself only from a folder that memfor
+  makes (`work/`, `learnings/`, `projects/` and the others that its commands write into),
+  and memfor's own files at the top of the team. Every other new file stays here and is
+  named, with what to type: `git add` for that one file. `kb-git status` lists all that
+  wait. It stops neither the other notes nor a loop. Files that git has already go as
+  before, and if you move a note to such a place, the old one stays for the others until
+  you have decided. Who puts a private file into one of memfor's folders sends it, unless
+  git ignores it there.
+- **A note is not lost if something takes it out of the folder during a save**, for
+  instance `git stash` or `git reset --hard`. Its text goes to the shelf and is named.
+- **Two people who each delete another copy of one entry do not delete both.** The copy
+  of the second one stays and is named. Before, the entry was gone, and nobody could send.
+- **A name that is not UTF-8 is left out and named.** One such file from an old archive
+  stopped the index of the whole team.
+- **The empty folder of a team that was renamed by hand is no team any more.** A look
+  under the old name used to make it anew, and notes went there.
+- **`kb-git push` in a hook of another repository looks at the memory**, not at that one.
+- **A key that a hook has put into a branch of yours is named.** memfor takes it out of
+  its own commit; a branch that you opened in that moment still had it, without a word.
+- **A conflict in your other clone is not called one of this clone.** Both have one shelf.
 - **A file that a git filter encrypts does not go out in plain text** when its line in
-  `.gitattributes` is gone, changed or loses a conflict. It is left out and named too.
+  `.gitattributes` is gone, changed or loses a conflict. It is left out and named too,
+  also if the git of a colleague has sent an older text of it in plain meanwhile.
 - **Your own list of ignored files counts wherever your shell keeps it**, with
   `XDG_CONFIG_HOME`, `GIT_CONFIG_GLOBAL` and `GIT_CONFIG_COUNT` too. memfor's git did not
   know such a list, so a file that you ignore everywhere went out. Only the two lists are

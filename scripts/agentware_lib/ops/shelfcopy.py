@@ -33,7 +33,8 @@ import agentware_lib.ops.shelf as shelf
 _SIGNS = (b"<<<<<<<", b"=======", b">>>>>>>", b"|||||||")
 _COMMIT = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")
 #: What was going on, in words, where it is not "you had an open <work>".
-_WHAT = {"another branch": "another branch was opened", "clash": "a clash was open"}
+_WHAT = {"another branch": "another branch was opened", "clash": "a clash was open",
+         "a save": "a save was at work"}
 
 
 def _mark(line):
@@ -90,7 +91,7 @@ def copy(clone, team, work, sign, files, known, settled=(), stop=""):
     """Keep these texts as long as git may throw them away -> the folder of the
     entry, or None if git has it all.
 
-    work     its name: rebase, merge, …, "clash" or "another branch"
+    work     its name: rebase, merge, …, "clash", "another branch" or "a save"
     sign     tells this open work from the next one: one entry for each
     files    {file: text}
     known    [{file: text}], every version of them that git has
@@ -106,8 +107,7 @@ def copy(clone, team, work, sign, files, known, settled=(), stop=""):
         "clone": clone.top, "of": sign, "files": {}, "lost": [], "past": [],
         "what": _WHAT.get(work, "you had an open %s" % work),
         "closed": False, "stops": {}, "in": {}, "folder": shelf.new_entry(
-            shelf.place(clone, clone.folder(team) + "x" if team
-                        else clone.pre + "shared/x"))}
+            clone, clone.folder(team) + "x" if team else clone.pre + "shared/x")}
     slip["files"].update(new)
     slip["stops"].update(dict.fromkeys(new, stop))
     slip["at"] = None

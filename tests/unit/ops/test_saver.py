@@ -24,12 +24,12 @@ class OnlyMyTeamTest(SaverTestCase):
         """S1: the open file of a neighbour never leaves with mine."""
         mine = [self.note("ops", "learnings/a.md"), self.note("ops", "work/p/plan.md")]
         self.note("ui", "open.md")
-        self.put("teams/ui/list.md", "changed\n")
+        self.put("teams/ui/work/list.md", "changed\n")
         self.put("README.md", "changed\n")
-        self.put("shared/for-all.md")
+        self.put("shared/decisions/for-all.md")
         self.assertSaved(self.save("ops", *mine), *mine)
-        self.assertEqual(self.text("teams/ui/list.md"), LIST)
-        self.assertFalse({"teams/ui/open.md", "README.md", "shared/for-all.md"}
+        self.assertEqual(self.text("teams/ui/work/list.md"), LIST)
+        self.assertFalse({"teams/ui/work/open.md", "README.md", "shared/decisions/for-all.md"}
                          & self.files())
         self.assertIn("Saved-by: memfor", self.git("log", "-1", "--format=%B"))
 
@@ -37,11 +37,11 @@ class OnlyMyTeamTest(SaverTestCase):
         """S4: a staged file of another team stops nothing and does not go along."""
         self.note("ui", "staged.md")
         self.put("tools/x.py", "beside\n")
-        self.git("add", "teams/ui/staged.md", "tools/x.py")
+        self.git("add", "teams/ui/work/staged.md", "tools/x.py")
         mine = self.note("ops", "a.md")
         self.assertSaved(self.save("ops", mine), mine)
-        self.assertNotIn("teams/ui/staged.md", self.files())
-        self.assertEqual(self.read("teams/ui/staged.md"), b"n\n")
+        self.assertNotIn("teams/ui/work/staged.md", self.files())
+        self.assertEqual(self.read("teams/ui/work/staged.md"), b"n\n")
         self.assertIn("tools/x.py", self.git("diff", "--cached", "--name-only"),
                       "what is staged beside the memory stays as it is")
 
@@ -51,7 +51,7 @@ class OnlyMyTeamTest(SaverTestCase):
         self.assertNotIn(note, self.files())
 
     def test_what_is_for_all_teams_goes_only_by_its_name(self):
-        shared, mine = self.put("shared/for-all.md"), self.note("ops", "a.md")
+        shared, mine = self.put("shared/decisions/for-all.md"), self.note("ops", "a.md")
         self.assertSaved(self.save(None, area="shared"), shared)
         self.assertNotIn(mine, self.files())
 
@@ -67,9 +67,9 @@ class OnlyMyTeamTest(SaverTestCase):
         self.note("ops", "old.pdf")
         self.by_hand()
         for name in ("old.md", "old.pdf"):
-            os.unlink(self.path("teams/ops/" + name))
+            os.unlink(self.path("teams/ops/work/" + name))
         self.assertSaved(self.save("ops"))
-        self.assertFalse({"teams/ops/old.md", "teams/ops/old.pdf"} & self.files())
+        self.assertFalse({"teams/ops/work/old.md", "teams/ops/work/old.pdf"} & self.files())
 
     def test_no_team_folder_is_an_error_of_the_caller(self):
         with self.assertRaises(FileNotFoundError):
@@ -92,11 +92,11 @@ class PlacesOfAMemoryTest(SaverTestCase):
         """S2, its half on this computer: nothing was in git before."""
         new = self.folder("new")
         gitenv.git(new, "init", "-q", "-b", "main")
-        os.makedirs(os.path.join(new, "teams", "ops"))
-        self.write(os.path.join(new, "teams", "ops", "a.md"), "x\n")
+        os.makedirs(os.path.join(new, "teams", "ops", "work"))
+        self.write(os.path.join(new, "teams", "ops", "work", "a.md"), "x\n")
         answer = saver.save(new, "ops")
         self.assertEqual((self.told(answer), answer.state, answer.new), ("", "here", True))
-        self.assertEqual(gitenv.names(new, "ls-files", "-z"), ["teams/ops/a.md"])
+        self.assertEqual(gitenv.names(new, "ls-files", "-z"), ["teams/ops/work/a.md"])
 
     def test_no_repository_is_no_failure(self):
         plain = self.folder("plain")
@@ -110,7 +110,7 @@ class PlacesOfAMemoryTest(SaverTestCase):
         there = os.path.join(self.tmp, "second")
         self.save("ops", self.note("ops", "first.md"))
         self.git("worktree", "add", "-q", "-b", "side", there)
-        with open(os.path.join(there, "teams", "ops", "b.md"), "w") as f:
+        with open(os.path.join(there, "teams", "ops", "work", "b.md"), "w") as f:
             f.write("x\n")
         answer = saver.save(there, "ops")
         self.refused(answer, "branch side is open", "kept on branch main",
@@ -119,25 +119,25 @@ class PlacesOfAMemoryTest(SaverTestCase):
         self.git("switch", "-q", "-c", "other")
         gitenv.git(there, "switch", "-q", "main")
         self.assertEqual(self.told(saver.save(there, "ops")), "")
-        self.assertIn("teams/ops/b.md", self.files("main"))
+        self.assertIn("teams/ops/work/b.md", self.files("main"))
 
     def test_a_memory_in_a_subfolder_of_a_larger_repository(self):
         """Beside other work memfor commits its own files on the open branch."""
         big = self.folder("big")
         gitenv.git(big, "init", "-q", "-b", "main")
-        os.makedirs(os.path.join(big, "docs", "memory", "teams", "ops"))
+        os.makedirs(os.path.join(big, "docs", "memory", "teams", "ops", "work"))
         os.makedirs(os.path.join(big, "src"))
         self.write(os.path.join(big, "src", "app.py"), "code\n")
         gitenv.git(big, "add", "-A")
         gitenv.git(big, "commit", "-q", "-m", "code")
         gitenv.git(big, "switch", "-q", "-c", "topic")
         self.write(os.path.join(big, "src", "app.py"), "code at work\n")
-        note = os.path.join(big, "docs", "memory", "teams", "ops", "a.md")
+        note = os.path.join(big, "docs", "memory", "teams", "ops", "work", "a.md")
         self.write(note, "x\n")
         answer = saver.save(os.path.join(big, "docs", "memory"), "ops")
         self.assertEqual((self.told(answer), answer.state), ("", "here"))
         self.assertEqual(gitenv.names(big, "ls-tree", "-r", "-z", "--name-only", "topic"),
-                         ["docs/memory/teams/ops/a.md", "src/app.py"])
+                         ["docs/memory/teams/ops/work/a.md", "src/app.py"])
         self.assertIn("M src/app.py", gitenv.line(big, "status", "--porcelain"))
 
     def test_the_repository_of_the_program_is_refused(self):
@@ -169,7 +169,7 @@ class NameAndHookTest(SaverTestCase):
         good = [self.note("ops", "n%d.md" % i) for i in range(7)]
         bad = self.note("ops", "bad.md", "BAD\n")
         answer = self.save("ops", bad)
-        self.refused(answer, "teams/ops/bad.md", "no BAD here")
+        self.refused(answer, "teams/ops/work/bad.md", "no BAD here")
         self.assertTrue(answer.failed)
         self.assertEqual(self.files() & {bad, *good}, set(good))
         self.assertEqual(self.git("diff", "--cached", "--name-only"), "")
@@ -183,7 +183,7 @@ class NameAndHookTest(SaverTestCase):
                   "exit 1\nexit 0\n")
         bad = self.note("ops", "bad.md", "BAD\n")
         odd = self.note("ops", "n[1].md")
-        self.refused(self.save("ops", bad), "teams/ops/bad.md", "no BAD here")
+        self.refused(self.save("ops", bad), "teams/ops/work/bad.md", "no BAD here")
         self.assertEqual(self.files() & {bad, odd}, {odd})
 
     def test_a_name_with_a_pattern_in_it_is_a_name(self):
@@ -226,7 +226,7 @@ class NameAndHookTest(SaverTestCase):
         self.assertEqual(self.git("diff", "--cached", "--name-only"), "")
         for name in out:
             self.assertTrue(os.path.exists(self.path(name)), name)
-        self.assertSaved(self.save("ui"), "teams/ui/open.md", "teams/ui/list.md")
+        self.assertSaved(self.save("ui"), "teams/ui/work/open.md", "teams/ui/work/list.md")
 
     def test_what_a_hook_has_added_is_not_what_another_branch_has(self):
         """He opens another branch after the first look. What differs there was taken for
@@ -260,7 +260,7 @@ class NameAndHookTest(SaverTestCase):
                 after=lambda words: "commit" in words):
             self.save("ops", self.note("ops", "c.md"))
         self.assertEqual(self.git("rev-parse", "HEAD"), first)
-        self.assertSaved(self.save("ops"), "teams/ops/b.md", "teams/ops/c.md")
+        self.assertSaved(self.save("ops"), "teams/ops/work/b.md", "teams/ops/work/c.md")
 
     def test_a_new_name_that_the_hook_refuses_keeps_the_old_one(self):
         """S25: else the note would vanish for all the others."""
@@ -268,8 +268,8 @@ class NameAndHookTest(SaverTestCase):
         self.by_hand()
         self.hook(self.clone.common + "/hooks", "pre-commit",
                   "git diff --cached --no-renames | grep -q '^+BAD' && exit 1\nexit 0\n")
-        self.move(old, "teams/ops/plan 2.md")
-        self.refused(self.save("ops"), "plan 2.md", "Until then teams/ops/plan.md stays")
+        self.move(old, "teams/ops/work/plan 2.md")
+        self.refused(self.save("ops"), "plan 2.md", "Until then teams/ops/work/plan.md stays")
         self.assertIn(old, self.files())
 
 
@@ -309,7 +309,7 @@ class LeftOutTest(SaverTestCase):
         old = self.note("ui", ".list.md.swp", "unsaved\n")
         self.git("add", "-f", old)
         self.git("commit", "-q", "-m", "by an older engine")
-        good = [self.note("ops", n) for n in ("a#b.md", "x.swift", ".hidden.md")]
+        good = [self.note("ops", n) for n in ("a#b.md", "x.swift", "work/.hidden.md")]
         self.assertSaved(self.save("ops", *good), *good)
         self.assertFalse({old, *stay} & self.files())
         self.assertEqual({self.read(f) for f in [old, *stay]}, {b"unsaved\n"})
@@ -331,7 +331,7 @@ class LeftOutTest(SaverTestCase):
         self.note("ops", "side.md")
         good = self.note("ops", "good.md")
         with At(before=lambda w: "add" in w,
-                do=lambda: os.unlink(self.path("teams/ops/side.md"))):
+                do=lambda: os.unlink(self.path("teams/ops/work/side.md"))):
             self.assertSaved(self.save("ops", good), good)
 
     def test_gits_spelling_counts(self):
@@ -339,12 +339,12 @@ class LeftOutTest(SaverTestCase):
         are one file, git keeps its own name for it. Where they are two, both count.
         """
         for old, new in (("Notes/a.md", "notes/a.md"), ("caf\u00e9.md", "cafe\u0301.md")):
-            old, new = self.note("ops", old, "1\n"), "teams/ops/" + new
+            old, new = self.note("ops", "work/" + old, "1\n"), "teams/ops/work/" + new
             self.by_hand()
             one = os.path.exists(self.path(new))
-            top = old.split("/")[2], new.split("/")[2]
-            self.move("teams/ops/" + top[0], "teams/ops/between")
-            self.move("teams/ops/between", "teams/ops/" + top[1])
+            top = old.split("/")[3], new.split("/")[3]
+            self.move("teams/ops/work/" + top[0], "teams/ops/work/between")
+            self.move("teams/ops/work/between", "teams/ops/work/" + top[1])
             self.put(new, "2\n")
             answer = self.save("ops", new)
             with self.subTest(new=new):
@@ -370,7 +370,7 @@ class TakenOutByHandTest(SaverTestCase):
                 plain_git(self.repo, "commit", "-q", "-m", "back")
                 self.take_out(private)
                 answer = self.save(team, self.note(team, "n.md", team))
-                self.assertIn("out of git, for everybody: teams/ops/private.md",
+                self.assertIn("out of git, for everybody: teams/ops/work/private.md",
                               self.told(answer))
                 self.assertNotIn(private, self.files())
                 self.assertEqual(self.read(private), b"p\n")
@@ -414,7 +414,7 @@ class TakenOutByHandTest(SaverTestCase):
                 self.git("rm", "-q", "--cached", private)
                 answer = self.save(team, self.note(team, "n.md", team + "\n"))
                 self.assertEqual(answer.state, "here")
-                self.assertIn("teams/%s/n.md" % team, self.files())
+                self.assertIn("teams/%s/work/n.md" % team, self.files())
                 self.assertNotIn(private, self.git("ls-files"))
                 self.assertEqual("private.md: it is half out of git" in self.told(answer),
                                  team == "ops", "only its own team is told")
@@ -473,25 +473,25 @@ class DeletionThatWaitsTest(SaverTestCase):
                 self.assertEqual(self.old in self.files(), waits,
                                  "a name that must be put right holds every deletion")
                 self.assertEqual(self.text(other), new.encode())
-                self.move("teams/ops/" + new, "teams/ops/good.md")
-                self.put("teams/ops/good.md", text)
-                self.assertSaved(self.save("ops"), "teams/ops/good.md")
+                self.move("teams/ops/" + new, "teams/ops/work/good.md")
+                self.put("teams/ops/work/good.md", text)
+                self.assertSaved(self.save("ops"), "teams/ops/work/good.md")
                 self.assertFalse({self.plan, self.old} & self.files())
                 for name, was in ((self.plan, text), (self.old, b"no longer needed\n")):
                     self.put(name, was)
-                os.unlink(self.path("teams/ops/good.md"))
+                os.unlink(self.path("teams/ops/work/good.md"))
                 self.by_hand()
 
     def test_a_note_with_a_new_name_and_other_lines(self):
         """Nobody can tell that it is the same note, so no deletion goes out."""
         self.move(self.plan, "teams/ops/" + BAD_NAME)
         self.put("teams/ops/" + BAD_NAME, "another plan\n")
-        os.unlink(self.path("teams/ui/list.md"))
+        os.unlink(self.path("teams/ui/work/list.md"))
         told = self.told(self.save("ops"))
-        self.assertIn("Until then teams/ops/plan.md stays", told)
+        self.assertIn("Until then teams/ops/work/plan.md stays", told)
         self.assertIn(self.plan, self.files())
         self.assertSaved(self.save("ui"))
-        self.assertNotIn("teams/ui/list.md", self.files(), "other teams go on")
+        self.assertNotIn("teams/ui/work/list.md", self.files(), "other teams go on")
 
     def test_a_new_name_that_git_ignores(self):
         """It may be meant: the old name goes, and the answer names the file."""
@@ -508,10 +508,10 @@ class DeletionThatWaitsTest(SaverTestCase):
         self.refused(self.save("ops", new), "teams/ops has lost its .team-id",
                      "kb-git pull", "git commit -m 'teams/ops has gone' -- teams/ops")
         self.assertEqual(self.text(self.plan), b"our plan\nsecond line\n")
-        self.assertSaved(self.save("ui", self.note("ui", "n.md")), "teams/ui/n.md")
+        self.assertSaved(self.save("ui", self.note("ui", "n.md")), "teams/ui/work/n.md")
 
     def test_all_notes_gone_at_once(self):
-        for name in (self.plan, self.old, "teams/ops/list.md"):
+        for name in (self.plan, self.old, "teams/ops/work/list.md"):
             os.unlink(self.path(name))
         mine = self.note("ops", "new.md")
         for _ in range(2):  # it is said until they are back or deleted in git
@@ -522,14 +522,14 @@ class DeletionThatWaitsTest(SaverTestCase):
         self.put(self.plan, "our plan\nsecond line\n")
         self.assertIn("2 notes are gone", self.told(self.save("ops")))
         self.git("commit", "-q", "-m", "old notes deleted", "--",
-                 self.old, "teams/ops/list.md")
+                 self.old, "teams/ops/work/list.md")
         self.assertSaved(self.save("ops"))
         self.assertNotIn(self.old, self.files())
 
     def test_a_folder_put_in_order_is_not_emptied(self):
         for name in ("plan.md", "old.md", "list.md"):
-            self.move("teams/ops/" + name, "teams/ops/2026/" + name)
-        self.assertSaved(self.save("ops"), "teams/ops/2026/plan.md")
+            self.move("teams/ops/work/" + name, "teams/ops/work/2026/" + name)
+        self.assertSaved(self.save("ops"), "teams/ops/work/2026/plan.md")
         self.assertNotIn(self.plan, self.files())
 
 
@@ -537,9 +537,11 @@ class WhatTheCommandWroteTest(SaverTestCase):
 
     def test_written_and_gone_again(self):
         """The writer knows its text: that nothing lies there now is no success."""
-        note = "teams/ops/n.md"
+        note = "teams/ops/work/n.md"
         answer = saver.save(self.repo, "ops", wrote={note: b"mine\n"})
-        self.refused(answer, "it has gone from the folder")
+        self.refused(answer)
+        self.assertNotIn("left out", self.told(answer))  # its text is kept, and no lie told
+        self.assertEqual(self.shelf[0]["files"], {note: b"mine\n"})
 
     def test_written_into_a_note_that_leaves_git_with_this_save(self):
         """In one answer: out of git, and not saved. The commit has no text of it."""
@@ -556,7 +558,9 @@ class WhatTheCommandWroteTest(SaverTestCase):
         note = self.note("ops", "n.md", "old\n")
         self.by_hand()
         answer = saver.save(self.repo, "ops", wrote={note: b"mine\n"})
-        self.refused(answer, "somebody has written another text there since")
+        self.refused(answer)
+        self.assertEqual(self.shelf[0]["files"], {note: b"mine\n"})
+        self.assertEqual(self.text(note), b"old\n")
 
     def test_git_is_told_not_to_look(self):
         note = self.note("ops", "n.md", "old\n")
@@ -573,7 +577,7 @@ class WhatTheCommandWroteTest(SaverTestCase):
         for name in ("a.md", "list.md"):
             self.note("ops", name)
         self.by_hand()
-        gone = ["teams/ops/a.md", "teams/ops/list.md"]
+        gone = ["teams/ops/work/a.md", "teams/ops/work/list.md"]
         for name in gone:
             os.unlink(self.path(name))
         self.assertSaved(self.save("ops", *gone))

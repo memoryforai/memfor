@@ -7,6 +7,8 @@ drops deleted entries, and never invents or loses ids. Stdlib unittest only.
 
 import json
 import os
+import shutil
+import sys
 from unittest import mock
 
 try:
@@ -123,6 +125,17 @@ class RebuildTests(SyntheticKBTestCase):
                         disk_ids.add(fm["id"])
         index_ids = {e["id"] for e in self.read_index()["entries"]}
         self.assertEqual(index_ids, disk_ids)
+
+    def test_a_name_that_is_not_utf8_stops_no_index(self):
+        """From an old archive: the index cannot name such a file, so it was not written."""
+        name = os.fsdecode(b"learnings/caf\xe9.md")
+        self.assertFalse(load_cli()._is_sync_candidate(name))
+        if sys.platform != "linux":
+            return  # its disk does not take such a name
+        shutil.copy(os.path.join(self.kdir, "configurations", "python-runtime.md"),
+                    os.path.join(self.kdir, name))
+        code, _, err = self.run_cli(["index", "rebuild"])
+        self.assertEqual(code, 0, err)
 
     def test_validate_passes_after_rebuild(self):
         code, _, err = self.run_cli(["index", "validate"])

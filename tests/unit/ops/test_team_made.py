@@ -223,7 +223,7 @@ class SavedTest(SendTestCase):
         self.assertEqual((rc, "laid aside" in err), (1, True))
 
     def test_an_older_team_gets_its_id_when_somebody_registers(self):
-        self.he({"teams/old/a.md": "a\n", "teams/registry.json":
+        self.he({"teams/old/work/a.md": "a\n", "teams/registry.json":
                  '{"teams": [{"name": "old"}], "members": []}\n'})
         rc, err = self.run_cmd("register", "old", "ben")
         self.assertEqual(rc, 0, err)

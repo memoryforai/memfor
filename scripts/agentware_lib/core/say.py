@@ -257,6 +257,8 @@ _SAVED = {
         None, "not sent: the message of commit {commit} holds what looks like a key, "
         "line {line} ({what}). This sends all that waits as one commit with another "
         "message:  {as_one}"),
+    "key on a branch": (None, "a hook has put what looks like a key into branch "
+                        "{other}: {file}. Do not send that branch as it is."),
     "maybe a password": (
         None, "maybe a password: {file}, line {line}. If it is one, change it and take "
         "it out."),
@@ -341,6 +343,7 @@ _SAVED = {
         "from the folders of all other computers, yours too; what was sent before "
         "stays in the history."),
     "stays": (None, "{file} stays: somebody has changed it."),
+    "stays, last copy": (None, "{file} stays: somebody has deleted its other copy."),
     "stays, plan held": (None, "{file} stays: another run has this plan now."),
     "ignored": (None, "not sent: {file} is ignored by {gitignore}, line {line}."),
     "shared": (

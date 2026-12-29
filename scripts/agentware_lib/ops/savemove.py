@@ -164,7 +164,7 @@ def _moved(clone, now, to, came, say, waits):
     in_the_way = [path for path, (old, _) in came.items() if not old and here(path)]
     if in_the_way and not now:  # there git would write over an ignored file
         return waits(in_the_way[0], IN_THE_WAY)
-    savehidden.Rules(clone, now).note()  # the news can end that git ignores a file here
+    savehidden.Waits(clone, now).note((), savelist.filters(clone))  # the news can end one
     wholefile.write_whole(clone.moving, json.dumps(
         {"from": now, "to": to, "here": in_the_way}))
     done = _git_moves(clone, to)

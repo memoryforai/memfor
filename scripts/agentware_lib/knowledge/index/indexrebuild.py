@@ -37,6 +37,7 @@ import agentware_lib.core.config as config
 import agentware_lib.core.dates as dates
 import agentware_lib.core.frontmatter as frontmatter
 import agentware_lib.core.linkedpath as linkedpath
+import agentware_lib.core.notenames as notenames
 import agentware_lib.knowledge.index.indexlock as indexlock
 import agentware_lib.knowledge.index.indexread as indexread
 import agentware_lib.knowledge.index.indexvalidate as indexvalidate
@@ -53,6 +54,8 @@ def _is_sync_candidate(path):
     base = os.path.basename(p)
     parts = p.split("/")
     if base in SYNC_EXCLUDE_BASENAMES:
+        return False
+    if not notenames.readable(p):  # the index could not be written with it
         return False
     if "templates" in parts:
         return False

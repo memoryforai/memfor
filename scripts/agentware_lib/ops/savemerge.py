@@ -6,8 +6,8 @@ line; and only_added(), whether a text has only got new lines.
 Does NOT own: what the fetched state says about teams and plans
 (agentware_lib.ops.fetchedlook); fetching and sending; the person's folder, which
 follows later (agentware_lib.ops.savemove); the sentences (agentware_lib.core.say).
-Layer deps: ops -> core (notenames, orgkeys) and ops (fetchedlook, gitenv,
-gitobjects, shelf).
+Layer deps: ops -> core (frontmatter, notenames, orgkeys) and ops (fetchedlook,
+gitenv, gitobjects, shelf).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 There is no `git merge` that can clash. The merged state begins as the server's, and
@@ -18,6 +18,7 @@ taken for a rename: two notes made from one template would be taken for one.
 import os
 import tempfile
 
+import agentware_lib.core.frontmatter as frontmatter
 import agentware_lib.core.notenames as notenames
 import agentware_lib.core.orgkeys as orgkeys
 import agentware_lib.ops.fetchedlook as fetchedlook
@@ -142,6 +143,7 @@ class Merge:
         for path in paths:
             self._one(path, *self._mine[path], held)
         self._join()
+        self._last_copies()
         new = {path: self._out.get(path) for path in {**self._out, **self._there}
                if self._out.get(path) != self._there.get(path)}
         behind = gitobjects.contains(top, look.up, look.ours)
@@ -206,6 +208,48 @@ class Merge:
                 return
             self._names.add(at)
         self._out[at] = entry
+
+    def _last_copies(self):
+        """An entry lay here twice, and each side has deleted another one of the two.
+        Nobody wanted it to go, so mine stays.
+        """
+        follow = self.look.follow
+        mine = {follow(path) or path: old for path, (old, new) in self._mine.items()
+                if new is None and path.endswith(".md")}
+        if not mine:
+            return
+        his = self._gone_there()
+        theirs = self._ids(his)
+        both = set(self._ids(mine).values()).intersection(theirs.values()) - {None}
+        if both:
+            both -= set(self._ids({path: entry for path, entry in self._out.items()
+                                   if path.endswith(".md")}).values())
+        for at in sorted(theirs):
+            if theirs[at] in both:
+                both.remove(theirs[at])
+                self._out[at] = his[at]
+                self.notes.append(("stays, last copy", dict(file=at)))
+
+    def _gone_there(self):
+        """{its name now: its entry}, the notes that they have deleted and I have not."""
+        look, top, out = self.look, self.clone.top, {}
+        here = gitobjects.entries(top, look.ours)
+        for path, (old, new) in gitobjects.changed(top, look.base, look.up).items():
+            if new is None and path.endswith(".md") and here.get(path) == old:
+                at = look.follow(path)
+                if at and at not in self._out:
+                    out[at] = old
+        return out
+
+    def _ids(self, files):
+        """{file: (its team, the id in its frontmatter), None without one}."""
+        out = {}
+        for path, text in zip(files, gitobjects.blobs(
+                self.clone.top, [entry[1] for entry in files.values()])):
+            fields, _ = frontmatter.split_frontmatter((text or b"").decode("utf-8", "replace"))
+            number = fields and fields.get("id")
+            out[path] = (self.clone.team_of(path), number) if number else None
+        return out
 
     # --- files that both have changed
     def _join(self):

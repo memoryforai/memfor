@@ -181,7 +181,7 @@ class NotesElsewhereTest(WordCase):
         code, said = self.word("next")
         self.assertEqual((code, self.kept_on()), (125, "main"))
         self.assertIn("branch main holds notes that are not on the server and not on "
-                      "branch next: teams/ops/mine.md. Nothing was changed.", said)
+                      "branch next: teams/ops/work/mine.md. Nothing was changed.", said)
         self.typed(said)
         self.assertIn(note, self.files("next"))
         code, said = self.word("next")

@@ -106,7 +106,7 @@ def _first(clone, team):
             if not savebranch.larger(clone):
                 if savebranch.noted(clone)["branch"] != clone.branch():
                     raise gitenv.NotYet("not in git")  # the sender names the branch
-                saveadded.settle(clone)
+                saveadded.settle(clone, job.say)
                 saver._tidy(clone, job)
             back = back + bring_back(clone, job.say)
     except (gitenv.Busy, gitenv.NotYet, gitenv.GitError, OSError):

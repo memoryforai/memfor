@@ -1,8 +1,9 @@
 """agentware_lib.ops.savecopy — a copy of what git may throw away (layer: ops).
 
 Owns: meanwhile(), the copy of what is written while a person has something open in
-git; and landed(), the copy of what a save has put on a branch that was opened in
-its middle.
+git; landed(), the copy of what a save has put on a branch that was opened in its
+middle; and texts(), undone() and vanished(), the copy of what git took from the folder while
+the save was at work.
 Does NOT own: the copies themselves, when one covers another and when it goes
 (agentware_lib.ops.shelfcopy); the person's open work, which is never ended; the
 sentences (agentware_lib.core.say).
@@ -14,7 +15,9 @@ A rebase or a merge that is given up puts the folder back to an older state, and
 it goes what was written in between. So no text has only one place that git can empty.
 """
 
+import contextlib
 import os
+import time
 
 import agentware_lib.ops.gitenv as gitenv
 import agentware_lib.ops.gitobjects as gitobjects
@@ -113,7 +116,55 @@ def landed(clone, team, kept, before, files):
     return gitenv.NotYet("just opened", open=savebranch.short(opened), **parts), []
 
 
+def texts(clone, files):
+    """{file: its text} of the new files that are about to be added."""
+    out = {}
+    for path in files:
+        with contextlib.suppress(OSError):  # then git cannot read it either
+            text = savelist.read(clone.on_disk(path))
+            if text is not None:
+                out[path] = text
+    return out
+
+
+def undone(clone, path, text, before):
+    """Has this text gone from the folder, or did git put its old one (`before`) back?"""
+    if text is None:
+        return False
+    here, same = savelist.read(clone.on_disk(path)), gitobjects.same
+    return here is None or before is not None and same(here) == same(before) != same(text)
+
+
+def vanished(clone, team, files, before, rev):
+    """A text that this save had in its hands, and now it is neither in the folder nor
+    in the memory's branch (`rev`): it goes to the shelf, and shelfcopy.look() names it
+    -> [(file without a copy, why)].
+
+    files   {file: text}, what the command wrote and what is new in this save
+    before  {file: text} of what the command wrote: what git had until then
+
+    A new file that is added and not committed yet is git's own: `git stash` and
+    `git reset --hard` take it from the folder and keep it nowhere. So does the way back
+    from a branch that was opened only for the moment of the commit.
+    """
+    gone = {}
+    try:
+        gone = {f: text for f, text in files.items()
+                if undone(clone, f, text, before.get(f))}
+        there, same = gitobjects.texts(clone.top, rev, gone), gitobjects.same
+        gone = {f: text for f, text in gone.items() if same(text) != same(there[f])}
+        if gone:
+            shelfcopy.copy(clone, team, "a save", "save %d" % time.time_ns(), gone,
+                           [there])
+    except (gitenv.GitError, OSError) as exc:
+        return [(f, _why(exc)) for f in gone]
+    return []
+
+
 _EXPORTS = [
+    "texts",
+    "undone",
+    "vanished",
     "meanwhile",
     "landed",
 ]

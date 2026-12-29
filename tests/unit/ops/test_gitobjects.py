@@ -18,9 +18,9 @@ class TextsTest(SaverTestCase):
         real, calls = gitenv.git, []
         with mock.patch.object(gitenv, "git", lambda *a, **k: (
                 calls.append(a), real(*a, **k))[1]):
-            texts = gitobjects.texts(self.repo, "HEAD", names + ["teams/ops/none.md"])
+            texts = gitobjects.texts(self.repo, "HEAD", names + ["teams/ops/work/none.md"])
         self.assertEqual(texts, dict({n: b"text %d" % i for i, n in enumerate(names)},
-                                     **{"teams/ops/none.md": None}))
+                                     **{"teams/ops/work/none.md": None}))
         self.assertEqual(len(calls), 1)
 
     def test_what_is_no_file_has_no_text(self):
@@ -31,20 +31,20 @@ class TextsTest(SaverTestCase):
 
     def test_a_name_with_a_line_break(self):
         at = gitenv.line(self.repo, "hash-object", "-w", "--stdin", inp=b"x\n")
-        new = gitobjects.make(self.clone, "HEAD", {"teams/ops/a\nb.md": ("100644", at)},
+        new = gitobjects.make(self.clone, "HEAD", {"teams/ops/work/a\nb.md": ("100644", at)},
                               ["HEAD"], "t")
-        self.assertEqual(gitobjects.texts(self.repo, new, ["teams/ops/a\nb.md"]),
-                         {"teams/ops/a\nb.md": b"x\n"})
+        self.assertEqual(gitobjects.texts(self.repo, new, ["teams/ops/work/a\nb.md"]),
+                         {"teams/ops/work/a\nb.md": b"x\n"})
 
 
     def test_the_texts_that_a_note_has_had(self):
-        name, start = "teams/ops/list.md", self.git("rev-parse", "HEAD")
+        name, start = "teams/ops/work/list.md", self.git("rev-parse", "HEAD")
         for text in ("a\n", "b\n"):
             self.put(name, text)
             self.by_hand()
         os.unlink(self.path(name))
         self.by_hand("gone")
-        self.put("teams/ops/other.md", "x\n")
+        self.put("teams/ops/work/other.md", "x\n")
         self.by_hand()
 
         def had(*files, **how):
@@ -53,7 +53,7 @@ class TextsTest(SaverTestCase):
         self.assertEqual(had(name, since=start), [b"b\n", b"a\n"])
         commit, _text = gitobjects.versions(self.repo, "HEAD", [name])[1]
         self.assertEqual(commit, self.git("rev-parse", "HEAD~3"))
-        self.assertEqual(had("teams/ops/*.md"), [], "a name is no pattern")
+        self.assertEqual(had("teams/ops/work/*.md"), [], "a name is no pattern")
         self.assertEqual((had(), had("a\nb")), ([], []))
         self.assertEqual(gitobjects.versions(self.repo, None, [name]), [])
 
@@ -62,17 +62,17 @@ class MakeTest(SaverTestCase):
 
     def test_a_commit_beside_the_folder(self):
         """No branch moves, and neither the index nor a file of the person changes."""
-        self.put("teams/ops/list.md", "open\n")
-        self.git("add", "teams/ops/list.md")
+        self.put("teams/ops/work/list.md", "open\n")
+        self.git("add", "teams/ops/work/list.md")
         status, head = self.git("status", "--porcelain"), self.git("rev-parse", "HEAD")
         at = gitenv.line(self.repo, "hash-object", "-w", "--stdin", inp=b"beside\n")
         new = gitobjects.make(self.clone, head, {
-            "teams/ui/list.md": None, "teams/ui/list.md/now a folder.md": ("100644", at),
+            "teams/ui/work/list.md": None, "teams/ui/list.md/now a folder.md": ("100644", at),
             "CON": ("100644", at)}, [head], "a title")
         self.assertEqual(self.git("status", "--porcelain"), status)
         self.assertEqual(self.git("rev-parse", "HEAD"), head)
         self.assertEqual(set(gitobjects.changed(self.repo, head, new)), {
-            "teams/ui/list.md", "teams/ui/list.md/now a folder.md", "CON"})
+            "teams/ui/work/list.md", "teams/ui/list.md/now a folder.md", "CON"})
         self.assertEqual(gitenv.line(self.repo, "log", "-1", "--format=%s%n%b%n%P", new)
                          .split("\n"), ["a title", gitobjects.MARK, "", head])
         self.assertEqual([n for n in os.listdir(self.clone.memfor) if "tmp" in n], [])
@@ -127,11 +127,11 @@ class MakeTest(SaverTestCase):
 
     def test_what_changed_is_never_a_rename(self):
         head = self.git("rev-parse", "HEAD")
-        self.move("teams/ops/list.md", "teams/ops/other.md")
+        self.move("teams/ops/work/list.md", "teams/ops/work/other.md")
         self.by_hand()
         rows = gitobjects.changed(self.repo, head, "HEAD")
-        self.assertIsNone(rows["teams/ops/list.md"][1])
-        self.assertIsNone(rows["teams/ops/other.md"][0])
+        self.assertIsNone(rows["teams/ops/work/list.md"][1])
+        self.assertIsNone(rows["teams/ops/work/other.md"][0])
         everything = gitobjects.changed(self.repo, None, "HEAD")
         self.assertEqual(set(everything), self.files())
 

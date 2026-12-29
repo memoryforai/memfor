@@ -12,7 +12,7 @@ from tests.unit.ops._saver_support import SaverTestCase, plain_git
 
 import agentware_lib.ops.shelf as shelf  # noqa: E402
 
-STEPS = "teams/ui/steps.md"
+STEPS = "teams/ui/work/steps.md"
 PLAN = "teams/ops/work/p/notes.md"
 BASE = b"".join(b"%d\n" % i for i in range(1, 10))
 

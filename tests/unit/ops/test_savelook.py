@@ -17,7 +17,7 @@ import agentware_lib.core.config as config  # noqa: E402
 import agentware_lib.ops.savebranch as savebranch  # noqa: E402
 import agentware_lib.ops.savelook as savelook  # noqa: E402
 
-SECRET = "teams/ops/login.md"
+SECRET = "teams/ops/work/login.md"
 
 
 class LookTestCase(SendTestCase):
@@ -32,7 +32,7 @@ class LookTestCase(SendTestCase):
         """The next save is not sent, for this reason, and its note is not lost."""
         sent = self.saves("ops", self.note("ops", "later.md"))
         self.assertWaits(sent, situation, *words)
-        self.assertTrue(self.text("teams/ops/later.md"))
+        self.assertTrue(self.text("teams/ops/work/later.md"))
         return self.words(sent)
 
 
@@ -91,7 +91,7 @@ class TakenBackTest(LookTestCase):
         self.first_save()
         self.save("ops", self.note("ops", "mine.md"))
         self.git("reset", "-q", "--soft", "origin/main")
-        self.assertSent(self.saves("ops", self.note("ops", "n.md")), "teams/ops/mine.md")
+        self.assertSent(self.saves("ops", self.note("ops", "n.md")), "teams/ops/work/mine.md")
 
     def test_made_anew(self):
         self.he({SECRET: "geheim\n"})
@@ -104,7 +104,7 @@ class TakenBackTest(LookTestCase):
         self.assertEqual(self.server("rev-parse", "main"), new)
 
     def test_made_anew_and_nothing_here_knows_of_a_server(self):
-        self.anew("teams/ui/list.md")
+        self.anew("teams/ui/work/list.md")
         self.clean_the_logs()
         self.git("update-ref", "-d", "refs/remotes/origin/main")
         self.waits("made anew", "not sent: this clone and branch main")
@@ -155,7 +155,7 @@ class BranchGoneTest(LookTestCase):
 
     def test_the_new_one_was_made_anew(self):
         self.first_save()
-        self.anew("teams/ui/list.md", branch="trunk")
+        self.anew("teams/ui/work/list.md", branch="trunk")
         self.server("symbolic-ref", "HEAD", "refs/heads/trunk")
         self.server("update-ref", "-d", "refs/heads/main")
         self.waits("branch gone, clone anew", "This clone and trunk there have no common "
@@ -205,7 +205,7 @@ class BranchGoneTest(LookTestCase):
         self.git("config", "branch.main.remote", "origin")
         self.git("config", "branch.main.merge", "refs/heads/main")
         self.hub = hub
-        self.assertSent(self.saves("ops", self.note("ops", "n.md")), "teams/ops/n.md")
+        self.assertSent(self.saves("ops", self.note("ops", "n.md")), "teams/ops/work/n.md")
 
 
 class OtherPlaceTest(LookTestCase):
@@ -239,7 +239,7 @@ class OtherPlaceTest(LookTestCase):
 class BeginningsTest(LookTestCase):
 
     def test_only_who_began_empty_may_meet(self):
-        other = self.anew("teams/ui/list.md", branch="other")
+        other = self.anew("teams/ui/work/list.md", branch="other")
         gitenv.git(self.repo, "fetch", "-q", "origin")
         self.save("ops")
         ours = self.git("rev-parse", "HEAD")

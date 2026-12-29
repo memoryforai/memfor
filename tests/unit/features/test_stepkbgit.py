@@ -8,7 +8,7 @@ from tests.unit.features._dreamnight_support import NightTestCase, gitenv, mock
 import agentware_lib.ops.savesend as savesend  # noqa: E402
 from agentware_lib.features.dreamsteps import stepkbgit  # noqa: E402
 
-ONE = "teams/ops/one.md"
+ONE = "teams/ops/work/one.md"
 
 
 class KbGitTest(NightTestCase):

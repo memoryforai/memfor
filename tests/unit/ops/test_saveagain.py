@@ -14,7 +14,7 @@ from tests.unit.ops._send_support import OPS_LIST, SendTestCase, lines
 
 import agentware_lib.ops.saveagain as saveagain  # noqa: E402
 
-ONE, TWO = "teams/ops/one.md", "teams/ops/two.md"
+ONE, TWO = "teams/ops/work/one.md", "teams/ops/work/two.md"
 TOKEN = FORMS["a GitHub token"][0]
 KEY = "the key: %s\n" % TOKEN
 
@@ -44,8 +44,8 @@ class NamedTest(AgainTestCase):
     def test_the_whole_answer_is_searched(self):
         self.wait(ONE, TWO)
         far = "GH013: a heading\nhttps://example.invalid/%s\n" % ("x" * 4000)
-        self.assertEqual(self.named(far + "path: teams/ops/one.md:3"), {ONE: []})
-        self.assertEqual(self.named("it is one.md, that one"), {ONE: []})
+        self.assertEqual(self.named(far + "path: teams/ops/work/one.md:3"), {ONE: []})
+        self.assertEqual(self.named("it is work/one.md, that one"), {ONE: []})
 
     def test_only_whole_names(self):
         self.wait(ONE)
@@ -74,7 +74,7 @@ class WithoutTest(AgainTestCase):
         self.put(ONE, "open text\n")
         self.assertTrue(self.without(ONE))
         self.assertEqual((self.git("rev-parse", "HEAD^"), self.text(ONE),
-                          self.text(TWO)), (self.base, None, b"teams/ops/two.md\n"))
+                          self.text(TWO)), (self.base, None, b"teams/ops/work/two.md\n"))
         self.assertEqual(self.read(ONE), b"open text\n")
         self.assertIn("?? " + ONE, self.git("status", "--porcelain", "-uall"))
 
@@ -124,7 +124,7 @@ class AsOneTest(AgainTestCase):
         self.assertTrue(self.as_one())
         self.assertEqual(self.git("rev-parse", "HEAD^"), self.base)
         self.assertEqual((self.text(ONE), self.text(TWO)),
-                         (b"teams/ops/one.md\n", b"teams/ops/two.md\n"))
+                         (b"teams/ops/work/one.md\n", b"teams/ops/work/two.md\n"))
 
     def test_a_text_that_is_newer_than_what_would_go_out(self):
         self.wait(ONE)
@@ -155,7 +155,7 @@ class AsOneTest(AgainTestCase):
 
     def test_a_server_with_another_beginning(self):
         self.wait(ONE)
-        self.anew("teams/ui/list.md")
+        self.anew("teams/ui/work/list.md")
         for ref in ("refs/remotes/origin/main", "refs/memfor/server"):
             self.git("update-ref", "-d", ref)
         note = {k: v for k, v in self.noted().items() if k != "state"}

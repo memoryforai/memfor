@@ -65,7 +65,7 @@ class AfterTest(SendTestCase):
         """Open text of the person is no reason for a save."""
         self.put(OPS_LIST, "open\n")
         head = self.git("rev-parse", "HEAD")
-        for name in ("teams/ops/index.json", "teams/ops/logs/x.md", "teams/ops/a.md.tmp"):
+        for name in ("teams/ops/index.json", "teams/ops/logs/x.md", "teams/ops/work/a.md.tmp"):
             self.writes(name)
         wholefile.write_whole(os.path.join(self.home, "settings.json"), "{}")
         self.assertEqual(self.after(), (0, ""))

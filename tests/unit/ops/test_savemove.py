@@ -68,10 +68,10 @@ class NewsTest(MoveTestCase):
         self.news()
         self.put(UI_LIST, b"open\n")
         self.git("add", "-A")
-        self.put("teams/ui/new.md", b"new\n")
+        self.put("teams/ui/work/new.md", b"new\n")
         self.assertIsNone(self.move())
         self.assertEqual(self.read(UI_LIST), b"open\n")
-        self.assertEqual(self.read("teams/ui/new.md"), b"new\n")
+        self.assertEqual(self.read("teams/ui/work/new.md"), b"new\n")
         self.assertEqual(self.git("diff", "--cached", "--name-only"), UI_LIST)
 
     def test_an_empty_clone(self):
@@ -89,11 +89,11 @@ class NewsTest(MoveTestCase):
 
     def test_only_the_case_of_a_name_changes(self):
         self.there({}, moves=[(LIST, "teams/ops/tmp"), ("teams/ops/tmp",
-                                                        "teams/ops/List.md")])
+                                                        "teams/ops/work/List.md")])
         self.assertIsNone(self.move())
         self.assertThere()
-        self.assertIn("List.md", os.listdir(self.path("teams/ops")))
-        self.assertNotIn("list.md", os.listdir(self.path("teams/ops")))
+        self.assertIn("List.md", os.listdir(self.path("teams/ops/work")))
+        self.assertNotIn("list.md", os.listdir(self.path("teams/ops/work")))
 
     def test_a_folder_becomes_a_file(self):
         self.both({"teams/ops/old/plan.md": b"p\n"})
@@ -162,20 +162,20 @@ class OpenFilesTest(MoveTestCase):
         self.assertWaits(self.move(team="ui"), "The next save in team ops takes it along")
 
     def test_a_new_file_in_the_way(self):
-        self.news({"teams/ui/new.md": b"his\n"})
-        self.put("teams/ui/new.md", b"open\n")
-        self.assertWaits(self.move(), "teams/ui/new.md lies in the way here. The next "
+        self.news({"teams/ui/work/new.md": b"his\n"})
+        self.put("teams/ui/work/new.md", b"open\n")
+        self.assertWaits(self.move(), "teams/ui/work/new.md lies in the way here. The next "
                          "save in team ui takes it along.")
-        self.assertEqual(self.read("teams/ui/new.md"), b"open\n")
+        self.assertEqual(self.read("teams/ui/work/new.md"), b"open\n")
 
     def test_an_ignored_file_in_the_way(self):
         """`git merge` alone writes over it without a word."""
         self.write(self.clone.common + "/info/exclude", "local.md\n")
-        self.news({"teams/ops/local.md": b"his\n"})
-        self.put("teams/ops/local.md", b"my settings\n")
-        self.assertWaits(self.move(), "teams/ops/local.md lies in the way here. It cannot "
+        self.news({"teams/ops/work/local.md": b"his\n"})
+        self.put("teams/ops/work/local.md", b"my settings\n")
+        self.assertWaits(self.move(), "teams/ops/work/local.md lies in the way here. It cannot "
                          "go into git: git ignores it", "does not end by itself")
-        self.assertEqual(self.read("teams/ops/local.md"), b"my settings\n")
+        self.assertEqual(self.read("teams/ops/work/local.md"), b"my settings\n")
 
     def test_a_file_that_can_never_be_saved(self):
         self.news({LIST: tag(l8=" b")})
@@ -216,8 +216,8 @@ class OpenFilesTest(MoveTestCase):
 
     def test_written_in_the_last_moment(self):
         """After our look git looks once more, and writes nothing."""
-        self.news({LIST: tag(l8=" b"), "teams/ui/new.md": b"his\n"})
-        for name in (LIST, "teams/ui/new.md"):
+        self.news({LIST: tag(l8=" b"), "teams/ui/work/new.md": b"his\n"})
+        for name in (LIST, "teams/ui/work/new.md"):
             with self.subTest(name):
                 with At(lambda: self.put(name, b"late\n"),
                         before=lambda words: "--ff-only" in words):
@@ -303,22 +303,22 @@ class SettleTest(MoveTestCase):
     def test_the_branch_is_at_the_new_commit(self):
         """Only the last part is missing: unsaved text follows its team."""
         self.there({}, moves=[("teams/ui", "teams/ux")])
-        self.put("teams/ui/open.md", b"never saved\n")
+        self.put("teams/ui/work/open.md", b"never saved\n")
         self.git("merge", "-q", "--ff-only", self.up)
         self.note_of_a_move(json.dumps({"from": self.base, "to": self.up, "here": []}))
         self.settle()
-        self.assertEqual(self.read("teams/ux/open.md"), b"never saved\n")
-        self.assertFalse(os.path.exists(self.path("teams/ui/open.md")))
+        self.assertEqual(self.read("teams/ux/work/open.md"), b"never saved\n")
+        self.assertFalse(os.path.exists(self.path("teams/ui/work/open.md")))
         self.assertFalse(os.path.exists(self.clone.moving))
 
     def test_what_follows_and_is_laid_aside_is_told(self):
         self.there({name: None for name in self.files() if name.startswith("teams/ui/")})
-        self.put("teams/ui/open.md", b"never saved\n")
+        self.put("teams/ui/work/open.md", b"never saved\n")
         self.git("merge", "-q", "--ff-only", self.up)
         self.note_of_a_move(json.dumps({"from": self.base, "to": self.up, "here": []}))
         self.settle()
         self.assertEqual([s for s, _ in self.notes], ["team gone"])
-        self.assertEqual(self.kept("teams/ui/open.md"), [b"never saved\n"])
+        self.assertEqual(self.kept("teams/ui/work/open.md"), [b"never saved\n"])
 
     def test_a_text_that_can_be_mine_is_kept(self):
         """The attack of task 16, round 35: a note that was shortened after the kill looks

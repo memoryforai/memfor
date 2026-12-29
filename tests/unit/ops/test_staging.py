@@ -9,6 +9,7 @@ import contextlib
 import io
 import os
 import unittest
+from unittest import mock
 
 from tests._fixtures import run_cli
 from tests.unit.ops._gitenv_support import gitenv
@@ -42,6 +43,20 @@ class CommitOfATeamTest(SaverTestCase):
         self.assertIn(mine, self.files())
         self.assertNotIn(his, self.files())
 
+    def test_the_ids_of_this_memory_in_the_hook_of_another_one(self):
+        """The attack of task 16, round 37: git sets GIT_DIR in a hook, and the ids came
+        from the memory of the hook.
+        """
+        self.note("ops", "learnings/a.md", "---\nid: learn-a\n---\nx\n")
+        self.by_hand()
+        other = os.path.join(self.tmp, "other")
+        gitenv.git(self.tmp, "init", "-q", other)
+        with mock.patch.dict(os.environ, {"GIT_DIR": os.path.join(other, ".git"),
+                                          "GIT_WORK_TREE": other}):
+            self.assertEqual(staging.git_entry_ids_at_ref(self.repo, "HEAD", "teams/ops"),
+                             {"learn-a"})
+            self.assertIsNone(staging.git_entry_ids_at_ref(self.repo, "none", "teams/ops"))
+
     def test_a_key_in_the_message(self):
         note, before = self.note("ops", "a.md"), self.git("rev-parse", "HEAD")
         for key in (FORMS["a GitHub token"][0], FORMS["an AWS key"][0]):
@@ -61,7 +76,7 @@ class CommitOfATeamTest(SaverTestCase):
         self.assertNotIn(note, self.files())
 
     def test_what_is_for_all(self):
-        shared, mine = self.put("shared/a.md"), self.note("ops", "a.md")
+        shared, mine = self.put("shared/learnings/a.md"), self.note("ops", "a.md")
         self.assertEqual(self.commit(path="shared")[0], 0)
         self.assertIn(shared, self.files())
         self.assertNotIn(mine, self.files())
@@ -69,12 +84,12 @@ class CommitOfATeamTest(SaverTestCase):
     def test_a_left_out_file_is_named_and_is_no_failure(self):
         good = self.note("ops", "a.md")
         self.note("ops", "film.har")
-        self.note("ops", "new/big.md", "x" * 300000)
+        self.note("ops", "work/new/big.md", "x" * 300000)
         code, _out, err = self.commit()
         self.assertEqual(code, 0)
-        self.assertIn("memfor: left out: teams/ops/film.har and 1 more: type .har", err)
-        self.assertEqual(self.files() & {good, "teams/ops/film.har",
-                                         "teams/ops/new/big.md"}, {good})
+        self.assertIn("memfor: left out: teams/ops/work/film.har and 1 more: type .har", err)
+        self.assertEqual(self.files() & {good, "teams/ops/work/film.har",
+                                         "teams/ops/work/new/big.md"}, {good})
         self.assertEqual(self.commit()[1].strip(),
                          "kb-git commit: nothing to commit — work tree clean.")
 
@@ -118,7 +133,7 @@ class StatusOfATeamTest(SaverTestCase):
         code, out, err = self.status()
         self.assertEqual(code, 0)
         self.assertIn("is_clean:     no", out)
-        self.assertIn("memfor: written: teams/ops/a.md and 1 more. Not in git yet: branch "
+        self.assertIn("memfor: written: teams/ops/work/a.md and 1 more. Not in git yet: branch "
                       "topic is open", err)
         self.assertIn("memfor: is main the wrong one? Type in a terminal:", err)
         self.assertTrue(err.strip().endswith("kb-git branch topic"), err)

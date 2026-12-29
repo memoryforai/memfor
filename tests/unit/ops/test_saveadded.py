@@ -16,7 +16,7 @@ import agentware_lib.ops.saveadded as saveadded  # noqa: E402
 import agentware_lib.ops.typedword as typedword  # noqa: E402
 
 KEY = FORMS["an AWS key"][0]
-TOC, OPEN, FILM = "teams/ops/TOC.md", "teams/ui/open.md", "teams/ops/talk.har"
+TOC, OPEN, FILM = "teams/ops/work/TOC.md", "teams/ui/work/open.md", "teams/ops/work/talk.har"
 
 
 def stop():
@@ -63,7 +63,7 @@ class LookBackTest(HookTestCase):
         self.assertEqual(self.git("status", "--porcelain"), "")
 
     def test_such_a_list_with_a_key_or_in_another_team_does_not(self):
-        for name, text in ((TOC, KEY), ("teams/ui/TOC.md", "x"), ("TOC.md", "x"),
+        for name, text in ((TOC, KEY), ("teams/ui/work/TOC.md", "x"), ("TOC.md", "x"),
                            (FILM, "x"), ("teams/ops/index.json", "x")):
             with self.subTest(name=name):
                 self.pre_commit("echo %s > %s; git add -f %s" % (text, name, name))
@@ -100,7 +100,7 @@ class LookBackTest(HookTestCase):
     def test_a_note_that_is_half_out_of_git_does_not_come_back(self):
         """`git rm --cached` was typed, the line in .gitignore not yet, and a hook adds
         everything."""
-        private, theirs = self.note("ops", "private.md", "p\n"), "teams/ui/list.md"
+        private, theirs = self.note("ops", "private.md", "p\n"), "teams/ui/work/list.md"
         self.by_hand()
         self.git("rm", "-q", "--cached", private, theirs)
         for name in (private, theirs):
@@ -116,18 +116,18 @@ class LookBackTest(HookTestCase):
 
     def test_a_folder_that_has_taken_the_name_of_a_note(self):
         """The note goes with that commit. No hook has done that, git has to."""
-        self.note("ops", "trace", "t\n")
+        self.note("ops", "work/trace", "t\n")
         self.by_hand()
-        os.unlink(self.path("teams/ops/trace"))
-        inside = self.note("ops", "trace/ok.md")
-        self.note("ops", "trace/film.har")
+        os.unlink(self.path("teams/ops/work/trace"))
+        inside = self.note("ops", "work/trace/ok.md")
+        self.note("ops", "work/trace/film.har")
         self.save("ops", inside)
         self.assertIn(inside, self.files())
-        self.assertNotIn("teams/ops/trace", self.files())
+        self.assertNotIn("teams/ops/work/trace", self.files())
 
     def test_what_the_hook_deletes_stays(self):
-        self.pre_commit("git rm -q --cached teams/ui/list.md")
-        self.assertSaved(self.save("ops", self.note("ops", "n.md")), "teams/ui/list.md")
+        self.pre_commit("git rm -q --cached teams/ui/work/list.md")
+        self.assertSaved(self.save("ops", self.note("ops", "n.md")), "teams/ui/work/list.md")
 
     def test_the_commits_of_a_person_above_it_stay_his(self):
         self.pre_commit("git add teams/ui")
@@ -221,7 +221,7 @@ class KillTest(SendTestCase, HookTestCase):
         self.assertIn(OPEN, self.files())
         self.saves("ops", self.note("ops", "m.md"))
         self.assertIn("left out: " + FILM, self.told(self.saved))
-        self.assertEqual(self.there("teams/ops/n.md"), b"n\n")
+        self.assertEqual(self.there("teams/ops/work/n.md"), b"n\n")
         self.nothing_out(OPEN, FILM)
         self.assertSent(self.saves("ui"), OPEN)
 
@@ -229,7 +229,7 @@ class KillTest(SendTestCase, HookTestCase):
         self.pre_commit("git add -A")
         self.put(OPEN)
         self.killed()
-        self.assertSent(self.send(), "teams/ops/n.md")
+        self.assertSent(self.send(), "teams/ops/work/n.md")
         self.nothing_out(OPEN)
 
     def test_a_typed_word_too(self):
@@ -240,19 +240,53 @@ class KillTest(SendTestCase, HookTestCase):
         self.assertNotIn(OPEN, self.files())
         self.nothing_out(OPEN)
 
+    def test_a_key_that_stays_on_another_branch_is_named(self):
+        """The attack of task 16, round 45: main is made anew without the key, and a branch
+        that was opened meanwhile still has the commit.
+        """
+        self.pre_commit("git add -A")
+        self.note("ops", "key.md", KEY)
+        self.killed()
+        self.assertIn("teams/ops/work/key.md", self.files())
+        self.git("branch", "side")
+        self.saves("ops")
+        told = ("a hook has put what looks like a key into branch side: "
+                "teams/ops/work/key.md. Do not send that branch as it is.")
+        self.assertIn(told, self.told(self.saved))
+        self.saves("ops")
+        self.assertNotIn(told, self.told(self.saved))
+        self.assertIsNone(self.there("teams/ops/work/key.md"))
+
+    def test_a_commit_that_lands_on_another_branch_with_a_key(self):
+        self.pre_commit("git add -A")
+        self.note("ops", "key.md", KEY)
+        self.git("branch", "side")
+        with At(lambda: self.git("switch", "-q", "side"), before=lambda w: "commit" in w):
+            self.saves("ops", self.note("ops", "n.md"))
+        self.assertIn("looks like a key into branch side: teams/ops/work/key.md",
+                      self.told(self.saved))
+
+    def test_a_branch_without_a_key_is_nobodys_business(self):
+        self.pre_commit("git add -A")
+        self.put(OPEN)
+        self.killed()
+        self.git("branch", "side")
+        self.saves("ops")
+        self.assertNotIn("branch side", self.told(self.saved))
+
     def test_a_kill_while_it_is_put_right(self):
         self.pre_commit("git add -A")
         self.put(OPEN)
         for word in ("hash-object", "update-ref", "reset"):
-            self.put("teams/ops/n.md", word)
+            self.put("teams/ops/work/n.md", word)
             with self.subTest(after=word):
                 with At(stop, after=lambda words: "commit" in words):
                     with self.assertRaises(KeyboardInterrupt):
                         self.save("ops")
                 with At(stop, after=lambda words, word=word: word in words):
                     with self.assertRaises(KeyboardInterrupt):
-                        saveadded.settle(self.clone)
-                self.assertSent(self.send(), "teams/ops/n.md")
+                        saveadded.settle(self.clone, print)
+                self.assertSent(self.send(), "teams/ops/work/n.md")
                 self.nothing_out(OPEN)
 
     def test_a_key_that_came_in_at_the_last_moment(self):
@@ -271,7 +305,7 @@ class KillTest(SendTestCase, HookTestCase):
             with open(self.clone.own + saveadded._NOTE, "w") as f:
                 f.write(text)
             with self.subTest(text=text):
-                self.assertIsNone(saveadded.settle(self.clone))
+                self.assertIsNone(saveadded.settle(self.clone, self.fail))
 
 
 if __name__ == "__main__":

@@ -16,7 +16,7 @@ import agentware_lib.core.say as say  # noqa: E402
 import agentware_lib.ops.savebranch as savebranch  # noqa: E402
 import agentware_lib.ops.savesend as savesend  # noqa: E402
 
-OPS_LIST = "teams/ops/list.md"
+OPS_LIST = "teams/ops/work/list.md"
 #: The server refuses every push in which a file holds the word of "$1".
 REFUSES = """while read old new ref; do
   for f in $(git diff --name-only $old $new); do

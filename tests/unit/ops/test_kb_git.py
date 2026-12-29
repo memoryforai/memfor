@@ -97,7 +97,8 @@ class KbGitCommitTest(unittest.TestCase):
     def test_dirty_tree_makes_exactly_one_commit(self):
         repo = _init_repo(self._mk("kb"))
         before = _commit_count(repo)
-        with open(os.path.join(repo, "learnings.md"), "w", encoding="utf-8") as f:
+        os.makedirs(os.path.join(repo, "learnings"))
+        with open(os.path.join(repo, "learnings", "note.md"), "w", encoding="utf-8") as f:
             f.write("a new learning\n")
         # The shell strips the leading YYMMDD- date before passing --tag.
         code, out, err = run_cli(
@@ -124,7 +125,8 @@ class KbGitCommitTest(unittest.TestCase):
 
     def test_custom_type_and_message(self):
         repo = _init_repo(self._mk("custom"))
-        with open(os.path.join(repo, "note.md"), "w", encoding="utf-8") as f:
+        os.makedirs(os.path.join(repo, "work"))
+        with open(os.path.join(repo, "work", "note.md"), "w", encoding="utf-8") as f:
             f.write("x\n")
         code, out, err = run_cli(
             ["kb-git", "commit", "--path", repo, "--type", "feat",

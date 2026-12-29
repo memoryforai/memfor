@@ -554,7 +554,7 @@ class TeamsTest(TwoClonesTestCase):
 class NightTest(LedTestCase):
     """The real `dream`, while two people write in one memory."""
 
-    LINES = "teams/ops/list.md"
+    LINES = "teams/ops/work/list.md"
 
     def further(self):
         self.ana.write(self.LINES, LIST)

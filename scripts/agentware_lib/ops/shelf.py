@@ -16,6 +16,7 @@ itself, in its file `.copy`; there is no list anywhere else.
 """
 
 import collections
+import contextlib
 import errno
 import hashlib
 import json
@@ -95,12 +96,16 @@ def place(clone, path, rev=None, gone=None):
 
 
 # --- laying something there --------------------------------------------------
-def new_entry(aside):
-    """A new folder in `aside`, under a number that nobody else ever gets.
+def new_entry(clone, path, rev=None, gone=None):
+    """A new folder in the place() of this file, under a number that nobody else gets.
 
     The number is the time, so it counts up and a cleared one never comes back;
     also if the clock of this computer was set back. mkdir decides between two.
     """
+    aside, team = place(clone, path, rev, gone), clone.team_of(path)
+    if team and not clone.flat:  # tomorrow the team can have another id, or none
+        with contextlib.suppress(OSError):  # the text counts, not this note
+            _met(clone, team, aside)
     for folder in (private(), os.path.dirname(aside), aside):
         os.makedirs(folder, mode=0o700, exist_ok=True)
     number = max([time.time_ns(), *(int(n) + 1 for n in _numbers(aside))])
@@ -131,7 +136,7 @@ def lay(clone, path, text, rev=None, into=None, gone=None):
     """
     folder = into
     try:
-        folder = folder or new_entry(place(clone, path, rev, gone))
+        folder = folder or new_entry(clone, path, rev, gone)
         short = _short_name(folder, path)
         try:
             # An older text may stand under the short name: there is only one place.
@@ -182,12 +187,9 @@ def _numbers(aside):
     return [n for n in _names(aside) if _NUMBER.fullmatch(n)]
 
 
-def _earlier(clone, team, now):
-    """The asides of this team under an id that it had before, `now` is the one that it
-    has. Somebody has made the team anew, and nobody asks for the old id again.
-
-    This clone writes down each id that it meets here. A team that has only got another
-    name still has its id, and sees its entries itself.
+def _met(clone, team, aside):
+    """All ids that this team has had here, with that of `aside`: this clone writes down
+    each one that it meets.
     """
     note = clone.memfor + "/team-ids"
     try:
@@ -195,10 +197,19 @@ def _earlier(clone, team, now):
         ids = [n for n in known.get(team) or () if isinstance(n, str)]
     except (ValueError, AttributeError, TypeError):
         known, ids = {}, []
-    number = os.path.basename(os.path.dirname(now))
+    number = os.path.basename(os.path.dirname(aside))
     if number not in ids:
         ids.append(number)
         wholefile.write_whole(note, json.dumps(dict(known, **{team: ids})))
+    return ids
+
+
+def _earlier(clone, team, now):
+    """The asides of this team under an id that it had before, `now` is the one that it
+    has. Somebody has made the team anew, and nobody asks for the old id again. A team
+    that has only got another name still has its id, and sees its entries itself.
+    """
+    ids, number = _met(clone, team, now), os.path.basename(os.path.dirname(now))
     old = [os.path.join(private(), n, "aside") for n in ids if n != number]
     old = [aside for aside in old if _numbers(aside)]
     if not old:

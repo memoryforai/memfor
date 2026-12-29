@@ -1,8 +1,8 @@
 """agentware_lib.core.notenames — what the name of a file in a memory says (layer: core).
 
-Owns: local(), the files that never leave this computer; bad_name(), the names
-that another system cannot hold; same_name(), the key under which two names are
-one file on some system.
+Owns: local(), the files that never leave this computer; own_place(), those that memfor
+sends by itself; readable(), is it UTF-8; bad_name(), the names that another system
+cannot hold; same_name(), the key under which two names are one file on some system.
 Does NOT own: the ignore rules a memory is made with (core.kblayout, read here);
 side files of a writer (core.wholefile); types and sizes that stay out
 (agentware_lib.ops.kbstage).
@@ -58,9 +58,28 @@ def local(inner):
             or _WORKING.search(name) is not None)
 
 
+def own_place(inner):
+    """Does this name lie where memfor itself writes (kblayout.OWN_DIRS, OWN_FILES)? Then a
+    new file goes by itself. `inner` as for local(); None is not asked about.
+    """
+    if inner is None:
+        return True
+    first, below, _ = inner.partition("/")
+    return first in (kblayout.OWN_DIRS if below else kblayout.OWN_FILES)
+
+
+def readable(name):
+    """Is this name UTF-8? One from an old archive may not be, and a list that names it
+    cannot be written.
+    """
+    return not any("\ud800" <= sign <= "\udfff" for sign in name)
+
+
 def bad_name(inner):
     """Why another system cannot hold this name, or None."""
     parts = inner.split("/")
+    if not readable(inner):
+        return "its name is not written in UTF-8: rename it"
     if any(_NOT_ON_WINDOWS.search(p) for p in parts):
         return "Windows cannot hold this name: rename it"
     if any(len(os.fsencode(p)) > _LONGEST for p in parts):
@@ -79,6 +98,8 @@ def same_name(path):
 
 _EXPORTS = [
     "local",
+    "own_place",
+    "readable",
     "bad_name",
     "same_name",
 ]

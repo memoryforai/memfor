@@ -21,9 +21,9 @@ import agentware_lib.ops.saver as saver  # noqa: E402
 import agentware_lib.ops.savesend as savesend  # noqa: E402
 import agentware_lib.ops.typedword as typedword  # noqa: E402
 
-UI_LIST = "teams/ui/list.md"
+UI_LIST = "teams/ui/work/list.md"
 ID = "teams/ops/.team-id"
-ONE = "teams/ops/one.md"
+ONE = "teams/ops/work/one.md"
 
 
 class WordTestCase(SendTestCase):
@@ -62,10 +62,10 @@ class BringBackTest(WordTestCase):
 
     def test_a_folder_without_its_id(self):
         os.unlink(self.path(ID))
-        os.unlink(self.path("teams/ops/first.md"))
+        os.unlink(self.path("teams/ops/work/first.md"))
         self.put(OPS_LIST, "mine\n")
         back, said = self.bring()
-        self.assertEqual(sorted(back), [ID, "teams/ops/first.md"])
+        self.assertEqual(sorted(back), [ID, "teams/ops/work/first.md"])
         self.assertEqual(said, ["memfor: teams/ops had lost its .team-id: 2 missing files "
                                 "are back."])
         self.assertEqual(self.read(OPS_LIST), b"mine\n")  # never written over
@@ -84,16 +84,16 @@ class BringBackTest(WordTestCase):
             self.note("ops", name)
         self.by_hand()
         for name in ("a.md", "b.md", "c.md"):
-            os.unlink(self.path("teams/ops/" + name))
-        self.put("teams/ops/b.md", "made anew\n")
+            os.unlink(self.path("teams/ops/work/" + name))
+        self.put("teams/ops/work/b.md", "made anew\n")
         clone = gitenv.Clone(self.repo)
         with open(clone.missing, "w", encoding="utf-8") as f:
-            json.dump(["teams/ops/a.md", "teams/ops/b.md"], f)
+            json.dump(["teams/ops/work/a.md", "teams/ops/work/b.md"], f)
         back, said = self.bring()
-        self.assertEqual((back, said), (["teams/ops/a.md"],
+        self.assertEqual((back, said), (["teams/ops/work/a.md"],
                                         ["memfor: 1 missing note is back."]))
-        self.assertEqual(self.read("teams/ops/b.md"), b"made anew\n")
-        self.assertFalse(os.path.exists(self.path("teams/ops/c.md")))
+        self.assertEqual(self.read("teams/ops/work/b.md"), b"made anew\n")
+        self.assertFalse(os.path.exists(self.path("teams/ops/work/c.md")))
         with open(clone.missing, encoding="utf-8") as f:
             self.assertEqual(json.load(f), [])
 
@@ -187,11 +187,11 @@ class ReceiveTest(WordTestCase):
         """And git ignores it from now on, so it is no mistake."""
         with open(self.path(".git/info/exclude"), "a", encoding="utf-8") as f:
             f.write("first.md\n")
-        self.git("rm", "-q", "--cached", "teams/ops/first.md")
+        self.git("rm", "-q", "--cached", "teams/ops/work/first.md")
         _, said = self.pull()
-        self.assertIn("teams/ops/first.md", said)
+        self.assertIn("teams/ops/work/first.md", said)
         self.assertNotIn("first.md", self.git("ls-tree", "-r", "--name-only", "HEAD"))
-        self.assertTrue(os.path.exists(self.path("teams/ops/first.md")))
+        self.assertTrue(os.path.exists(self.path("teams/ops/work/first.md")))
 
     def test_an_open_merge_of_the_person_is_left_alone(self):
         with open(self.path(".git/MERGE_HEAD"), "w", encoding="utf-8") as f:
@@ -382,7 +382,7 @@ class WhatWaitsTest(WordTestCase):
         self.assertEqual(typedword.what_waits(self.ops), [])
 
     def test_a_file_that_git_ignores_lies_in_the_way(self):
-        name = "teams/ui/his.md"
+        name = "teams/ui/work/his.md"
         with open(self.path(".git/info/exclude"), "a", encoding="utf-8") as f:
             f.write(name + "\n")
         self.put(name, "mine\n")

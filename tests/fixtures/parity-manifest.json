@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 624,
+    "rows": 622,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 132,
@@ -42,7 +42,7 @@
       "dream_maintenance": 7,
       "env_config": 83,
       "evaluation_quality": 4,
-      "kb_integrity": 59,
+      "kb_integrity": 57,
       "loop_orchestration": 7,
       "modularity": 21,
       "org_team": 7,
@@ -51,13 +51,13 @@
       "test_corpus": 256
     },
     "by_status": {
-      "required": 613,
+      "required": 611,
       "excluded": 5,
       "superseded": 6
     },
     "by_verification": {
       "generated": 485,
-      "curated": 134,
+      "curated": 132,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -3502,48 +3502,6 @@
       }
     },
     {
-      "id": "kb:a-line-of-git-means-the-same-from-the-top",
-      "dimension": "kb_integrity",
-      "capability": "A line of `.gitignore` or `.gitattributes` (`ops.gitrules`) is written so that it says the same from the top of the repository, also under the new name of a folder; whether it covers a file is asked of git",
-      "sides": [
-        "local"
-      ],
-      "status": "required",
-      "verification": "curated",
-      "task": 22,
-      "evidence": {
-        "test": "tests.unit.ops.test_gitrules",
-        "mutation": "take each line as if it stood at the top: `private/` of a team's folder then covers only a folder at one place, and a private file below it goes out",
-        "probe": {
-          "kind": "replace",
-          "path": "scripts/agentware_lib/ops/gitrules.py",
-          "find": "pattern if fixed else \"**/\" + pattern)",
-          "replace": "pattern)"
-        }
-      }
-    },
-    {
-      "id": "kb:a-list-of-git-keeps-its-order",
-      "dimension": "kb_integrity",
-      "capability": "All lines of the `.gitignore` and `.gitattributes` files of a memory are read as one list in git's own order (`ops.savelines`), and what the news did to it between two commits is seen, whoever has brought it",
-      "sides": [
-        "local"
-      ],
-      "status": "required",
-      "verification": "curated",
-      "task": 22,
-      "evidence": {
-        "test": "tests.unit.ops.test_savelines",
-        "mutation": "take the lines in any order: one with `!` that stood above the private file's own line then ends it, and the file goes out",
-        "probe": {
-          "kind": "replace",
-          "path": "scripts/agentware_lib/ops/savelines.py",
-          "find": "    return row[2].count(\"/\"), row[2]",
-          "replace": "    return -row[2].count(\"/\"), row[2]"
-        }
-      }
-    },
-    {
       "id": "kb:a-local-file-never-goes-out",
       "dimension": "kb_integrity",
       "capability": "One place says what a file name means (`core.notenames`): files that stay on this computer, names that another system cannot hold, two names that are one file on a Mac or on Windows",
@@ -3670,6 +3628,27 @@
       }
     },
     {
+      "id": "kb:a-new-file-goes-by-itself-only-from-memfor-s-folders",
+      "dimension": "kb_integrity",
+      "capability": "A new file goes into git by itself only if it lies in a folder that memfor makes (`core.kblayout.OWN_DIRS`, `OWN_FILES`). Every other one is left out and named (`ops.savehidden`), whoever adds it, until a person has typed `git add` for that file; what git has already goes on",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_savehidden",
+        "mutation": "add whatever lies in the folder of a team: a private file beside the notes goes to all colleagues, for good",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/notenames.py",
+          "find": "    return first in (kblayout.OWN_DIRS if below else kblayout.OWN_FILES)",
+          "replace": "    return True"
+        }
+      }
+    },
+    {
       "id": "kb:a-new-team-has-a-name-for-every-system",
       "dimension": "kb_integrity",
       "capability": "The name of a new team (`core.teamname`) is a plain word, no name that Windows keeps for itself and no word of memfor; a name that is there stays valid",
@@ -3750,27 +3729,6 @@
           "path": "scripts/agentware_lib/ops/savelists.py",
           "find": "        if kind in kblayout.KNOWLEDGE_SUBDIRS:",
           "replace": "        if False:"
-        }
-      }
-    },
-    {
-      "id": "kb:a-private-file-stays-private-when-the-news-come",
-      "dimension": "kb_integrity",
-      "capability": "The lists that have kept a file here or encrypted it (`ops.savehidden`) count on, each whole and in its own order, when the news change them: the file is left out and named, also a new one, until a person adds it with git or takes the line out himself",
-      "sides": [
-        "local"
-      ],
-      "status": "required",
-      "verification": "curated",
-      "task": 22,
-      "evidence": {
-        "test": "tests.unit.ops.test_savehidden",
-        "mutation": "ask git only what it ignores now: the news of a colleague publish a private file of this computer",
-        "probe": {
-          "kind": "replace",
-          "path": "scripts/agentware_lib/ops/savehidden.py",
-          "find": "        lists = [*self.then[kind], self.here[kind]]",
-          "replace": "        lists = [self.here[kind]]"
         }
       }
     },

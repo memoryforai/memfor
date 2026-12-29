@@ -22,10 +22,10 @@ class OpenedTest(SaverTestCase):
         super().setUp()
         self.git("switch", "-q", "-c", "side")
         for text in ("side\n", "side 2\n"):
-            self.put("teams/ui/list.md", text)
+            self.put("teams/ui/work/list.md", text)
             self.by_hand(text)
         self.git("switch", "-q", "main")
-        self.put("teams/ui/list.md", "main\n")
+        self.put("teams/ui/work/list.md", "main\n")
         self.by_hand("main")
 
     def test_every_kind_of_open_work(self):
@@ -58,7 +58,7 @@ class OpenedTest(SaverTestCase):
                               ("revert", ["side", "side~1"])):
             with self.subTest(word=word):
                 plain_git(self.repo, word, *commits)
-                self.put("teams/ui/list.md", word + "\n")
+                self.put("teams/ui/work/list.md", word + "\n")
                 self.by_hand(word)
                 self.assertFalse(os.path.exists(self.clone.own + "/CHERRY_PICK_HEAD"))
                 self.assertEqual(saverundo.opened(self.clone).work, word)
@@ -71,21 +71,21 @@ class OpenedTest(SaverTestCase):
                       ["pull", "-q", "--rebase", "--autostash", self.slashes(self.repo),
                        "main"]):
             with self.subTest(words=words):
-                self.put("teams/ui/list.md", "open\n")
+                self.put("teams/ui/work/list.md", "open\n")
                 if words[0] == "stash":
                     self.git("stash", "push", "-q", "-m", "test")
-                    self.put("teams/ui/list.md", "since\n")
+                    self.put("teams/ui/work/list.md", "since\n")
                     self.by_hand("since")
                 elif words[0] == "merge":
                     self.by_hand("open")
                 else:
                     self.git("switch", "-q", "-c", "behind", "-f", base + "~1")
-                    self.put("teams/ui/list.md", "open\n")
+                    self.put("teams/ui/work/list.md", "open\n")
                 plain_git(self.repo, *words)
                 found = saverundo.opened(self.clone)
                 self.assertIsNone(found.work)
                 self.assertEqual((found.refusal.situation, found.refusal.parts),
-                                 ("a clash", {"clash": "teams/ui/list.md"}))
+                                 ("a clash", {"clash": "teams/ui/work/list.md"}))
                 self.git("reset", "-q", "--hard", base)
                 self.git("switch", "-q", "main")
                 self.git("reset", "-q", "--hard", base)
@@ -94,7 +94,7 @@ class OpenedTest(SaverTestCase):
         before = saverundo.stop(self.clone)
         plain_git(self.repo, "cherry-pick", "side~1", "side")
         first = saverundo.stop(self.clone)
-        self.put("teams/ui/list.md", "solved\n")
+        self.put("teams/ui/work/list.md", "solved\n")
         self.git("add", "-A")
         plain_git(self.repo, "-c", "core.editor=true", "cherry-pick", "--continue")
         second = saverundo.stop(self.clone)
@@ -221,7 +221,7 @@ class CutTest(MergeTestCase):
         self.assertIn(saverundo.BUSY, str(said.exception))
 
 
-NEW, DEEP = "teams/ops/new.md", "teams/ui/deep/er/new.md"
+NEW, DEEP = "teams/ops/work/new.md", "teams/ui/deep/er/new.md"
 
 
 class PutBackTest(MergeTestCase):
@@ -229,9 +229,9 @@ class PutBackTest(MergeTestCase):
 
     def setUp(self):
         super().setUp()
-        self.both({"teams/ops/gone.md": tag(), "teams/ops/other.md": tag()})
+        self.both({"teams/ops/work/gone.md": tag(), "teams/ops/work/other.md": tag()})
         self.there({LIST: tag(l3=" his"), UI_LIST: tag(l3=" his"), NEW: b"new text\n",
-                    DEEP: b"new text\n", "teams/ops/gone.md": None})
+                    DEEP: b"new text\n", "teams/ops/work/gone.md": None})
 
     def put_back(self, left=(), here=()):
         self.cut_short(dict(left))
@@ -272,8 +272,8 @@ class PutBackTest(MergeTestCase):
         self.put_back({
             LIST: tag(l3=" his", l8=" since"),          # into the new text
             UI_LIST: tag(l8=" since"),                  # git had not come to it yet
-            NEW: b"typed over it\n", "teams/ops/gone.md": tag(l1=" since")})
-        self.assertAsBefore(LIST, UI_LIST, NEW, "teams/ops/gone.md")
+            NEW: b"typed over it\n", "teams/ops/work/gone.md": tag(l1=" since")})
+        self.assertAsBefore(LIST, UI_LIST, NEW, "teams/ops/work/gone.md")
         self.assertEqual(self.read(LIST), tag(l8=" since"))
         self.assertEqual(self.read(UI_LIST), tag(l8=" since"))
         self.assertEqual(self.read(NEW), b"typed over it\n")
@@ -290,15 +290,15 @@ class PutBackTest(MergeTestCase):
 
     def test_other_open_and_staged_files_are_not_touched(self):
         self.cut_short({})
-        self.put("teams/ops/other.md", b"open\n")
+        self.put("teams/ops/work/other.md", b"open\n")
         self.put("staged.txt", b"staged\n")
         self.git("add", "staged.txt")
         found = saverundo.cut(self.clone)
         saverundo.put_back(self.clone, found, gitobjects.changed(
             self.clone.top, found.before, found.to), self.clone.head())
-        self.assertAsBefore("staged.txt", "teams/ops/other.md")
+        self.assertAsBefore("staged.txt", "teams/ops/work/other.md")
         self.assertEqual(self.git("diff", "--cached", "--name-only"), "staged.txt")
-        self.assertEqual(self.read("teams/ops/other.md"), b"open\n")
+        self.assertEqual(self.read("teams/ops/work/other.md"), b"open\n")
 
     def test_files_that_lay_in_the_way_are_the_persons(self):
         self.put_back(here=[NEW])
@@ -320,10 +320,10 @@ class PutBackTest(MergeTestCase):
             self.clone.top, found.before, found.to), self.clone.head())
 
     def test_a_folder_has_taken_the_place_of_a_file(self):
-        self.there({"teams/ops/other.md": None, "teams/ops/other.md/a.md": b"a\n"})
+        self.there({"teams/ops/work/other.md": None, "teams/ops/other.md/a.md": b"a\n"})
         self.put_back()
         self.assertAsBefore()
-        self.assertEqual(self.read("teams/ops/other.md"), tag())
+        self.assertEqual(self.read("teams/ops/work/other.md"), tag())
 
     def test_a_file_has_taken_the_place_of_a_folder(self):
         self.both({"teams/ops/old/plan.md": b"p\n"})
@@ -335,7 +335,7 @@ class PutBackTest(MergeTestCase):
     def test_only_the_case_of_a_name_changes(self):
         """On a Mac and on Windows both names are one file: it must not go."""
         self.there({}, moves=[(LIST, "teams/ops/tmp"), ("teams/ops/tmp",
-                                                        "teams/ops/List.md")])
+                                                        "teams/ops/work/List.md")])
         self.put_back()
         self.assertAsBefore()
         self.assertEqual(self.read(LIST), tag())
@@ -361,7 +361,7 @@ class PutBackTest(MergeTestCase):
             with self.subTest(left), mock.patch.object(saverundo, "run", run):
                 with self.assertRaises(gitenv.NotYet) as said:
                     self.put_back({UI_LIST: left, LIST: tag(),
-                                   "teams/ops/gone.md": tag()})
+                                   "teams/ops/work/gone.md": tag()})
                 self.assertEqual(said.exception.parts["path"], UI_LIST)
                 self.assertIn(UI_LIST + " cannot be written back", str(said.exception))
                 self.git("read-tree", "-m", "-u", self.base)

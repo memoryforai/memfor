@@ -9,7 +9,7 @@ from tests.unit.features._dreamnight_support import (
 import agentware_lib.ops.savesend as savesend  # noqa: E402
 from agentware_lib.features.dreamsteps import stepkbpull  # noqa: E402
 
-UI_LIST = "teams/ui/list.md"
+UI_LIST = "teams/ui/work/list.md"
 
 
 class KbPullTest(NightTestCase):
@@ -25,7 +25,7 @@ class KbPullTest(NightTestCase):
         self.assertEqual((result["status"], result["updated"]), ("ok", True))
         self.assertNotEqual(result["from"], result["to"])
         self.assertEqual(self.read(UI_LIST), lines("his"))
-        self.assertIsNone(self.there("teams/ops/one.md"))
+        self.assertIsNone(self.there("teams/ops/work/one.md"))
         self.assertEqual(self.step(), {"status": "ok", "from": result["to"],
                                        "to": result["to"], "updated": False})
 

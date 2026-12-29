@@ -141,27 +141,14 @@ SAVING_ROWS = (
      LOCAL, 22, "tests.unit.ops.test_gitlists",
      "forget them: a file that the person's git ignores in every folder goes to all "
      "colleagues"),
-    ("kb:a-private-file-stays-private-when-the-news-come", "kb_integrity",
-     "The lists that have kept a file here or encrypted it (`ops.savehidden`) count on, "
-     "each whole and in its own order, when the news change them: the file is left out and "
-     "named, also a new one, until a person adds it with git or takes the line out himself",
+    ("kb:a-new-file-goes-by-itself-only-from-memfor-s-folders", "kb_integrity",
+     "A new file goes into git by itself only if it lies in a folder that memfor makes "
+     "(`core.kblayout.OWN_DIRS`, `OWN_FILES`). Every other one is left out and named "
+     "(`ops.savehidden`), whoever adds it, until a person has typed `git add` for that "
+     "file; what git has already goes on",
      LOCAL, 22, "tests.unit.ops.test_savehidden",
-     "ask git only what it ignores now: the news of a colleague publish a private file "
-     "of this computer"),
-    ("kb:a-line-of-git-means-the-same-from-the-top", "kb_integrity",
-     "A line of `.gitignore` or `.gitattributes` (`ops.gitrules`) is written so that it "
-     "says the same from the top of the repository, also under the new name of a folder; "
-     "whether it covers a file is asked of git",
-     LOCAL, 22, "tests.unit.ops.test_gitrules",
-     "take each line as if it stood at the top: `private/` of a team's folder then covers "
-     "only a folder at one place, and a private file below it goes out"),
-    ("kb:a-list-of-git-keeps-its-order", "kb_integrity",
-     "All lines of the `.gitignore` and `.gitattributes` files of a memory are read as one "
-     "list in git's own order (`ops.savelines`), and what the news did to it between two "
-     "commits is seen, whoever has brought it",
-     LOCAL, 22, "tests.unit.ops.test_savelines",
-     "take the lines in any order: one with `!` that stood above the private file's own "
-     "line then ends it, and the file goes out"),
+     "add whatever lies in the folder of a team: a private file beside the notes goes to "
+     "all colleagues, for good"),
     ("kb:a-hook-adds-nothing-that-nobody-has-seen", "kb_integrity",
      "What a hook has added to the commits of a save (`ops.saveadded`) leaves them again "
      "if it may not stay, also after a kill in between; words, author and the commits of "
@@ -429,23 +416,11 @@ SAVING_PROBES = {
         "find": "    if not own and not more:",
         "replace": "    if True:"
     },
-    "kb:a-private-file-stays-private-when-the-news-come": {
+    "kb:a-new-file-goes-by-itself-only-from-memfor-s-folders": {
         "kind": "replace",
-        "path": "scripts/agentware_lib/ops/savehidden.py",
-        "find": "        lists = [*self.then[kind], self.here[kind]]",
-        "replace": "        lists = [self.here[kind]]"
-    },
-    "kb:a-line-of-git-means-the-same-from-the-top": {
-        "kind": "replace",
-        "path": "scripts/agentware_lib/ops/gitrules.py",
-        "find": "pattern if fixed else \"**/\" + pattern)",
-        "replace": "pattern)"
-    },
-    "kb:a-list-of-git-keeps-its-order": {
-        "kind": "replace",
-        "path": "scripts/agentware_lib/ops/savelines.py",
-        "find": "    return row[2].count(\"/\"), row[2]",
-        "replace": "    return -row[2].count(\"/\"), row[2]"
+        "path": "scripts/agentware_lib/core/notenames.py",
+        "find": "    return first in (kblayout.OWN_DIRS if below else kblayout.OWN_FILES)",
+        "replace": "    return True"
     },
     "kb:a-hook-adds-nothing-that-nobody-has-seen": {
         "kind": "replace",

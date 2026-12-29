@@ -1,15 +1,16 @@
 """agentware_lib.ops.savelist — which files a save takes along (layer: ops).
 
 Owns: listed(), the files of one team that may go into git and those that are left
-out, each with its reason; which deletions wait: only_renamed(), named_badly(),
-emptied(), lost_id(); hidden(), what git ignores and holds the text of a missing note;
+out, each with its reason; which deletions wait: only_renamed(), carried_away(),
+named_badly(), emptied(), lost_id(); hidden(), what git ignores and holds the text of a missing note;
 may_stay(), which of the files that a hook has added may stay in the commit; and
-filters(), the filters of this clone, which have to work for each file.
+filters(), the filters of this clone, which have to work for each file, and
+filters_now(), which one each file has.
 Does NOT own: types, sizes and sinks (agentware_lib.ops.kbstage, asked here); names
 (agentware_lib.core.notenames); the commit (agentware_lib.ops.saver). It only looks,
 and writes nothing but the list of the deletions that wait.
 Layer deps: ops -> core (linkedpath, notenames, teamid, wholefile) and ops (gitenv,
-gitobjects, gitrules, kbstage).
+gitobjects, kbstage).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 One file never stops the others: what cannot go is left out and named. And a note
@@ -17,6 +18,7 @@ never vanishes for the others because its new name or its new place stays out: a
 long as the text has no other place in git, the deletion of the old name waits.
 """
 
+import collections
 import json
 import os
 
@@ -26,13 +28,15 @@ import agentware_lib.core.teamid as teamid
 import agentware_lib.core.wholefile as wholefile
 import agentware_lib.ops.gitenv as gitenv
 import agentware_lib.ops.gitobjects as gitobjects
-import agentware_lib.ops.gitrules as gitrules
 import agentware_lib.ops.kbstage as kbstage
 
 LITERAL = "--literal-pathspecs"  # a name with a star is a name, no pattern
 IGNORED = "git ignores it"
 HALF_OUT = ("it is half out of git, by  git rm --cached . If it is to stay on this computer "
             "only, name it in .gitignore too. If not, type  git add  and its name")
+OUTSIDE = ("memfor sends by itself what lies in its own folders. This file lies beside "
+           "them, so you decide. If it is for everybody, type  git add  and its name, then "
+           "the next save takes it along")
 #: Above this a left-out file is read only if its size is that of a missing note.
 _READ_AT_MOST = 1 << 22
 
@@ -132,10 +136,36 @@ def must_work(names):
                  for word in ("-c", "filter.%s.required=true" % name))
 
 
+def own(clone, path):
+    """Does this file lie where memfor itself writes (notenames.own_place)? On a Mac or on
+    Windows `Learnings` can be the folder into which `learn` writes, and git spells it so.
+    """
+    inner = clone.inner(path)
+    if notenames.own_place(inner):
+        return True
+    first, below, _ = inner.partition("/")
+    above, lower = path[:len(path) - len(inner)], first.lower()
+    if not below or lower == first or not notenames.own_place(lower + "/x"):
+        return False
+    try:
+        return os.path.samefile(clone.on_disk(above + first), clone.on_disk(above + lower))
+    except OSError:
+        return False
+
+
+def filters_now(clone, files):
+    """{file: the name of its filter}, as .gitattributes says it here now."""
+    said = gitenv.in_groups(gitenv.git(
+        clone.top, "check-attr", "-z", "--stdin", "filter",
+        inp=gitenv.feed(files)).stdout) if files else []
+    return {path: name for path, name in zip(said[0::3], said[2::3])
+            if name not in ("unspecified", "unset", "set", "")}
+
+
 def _unfiltered(clone, files, names):
     """{file: why}, those that .gitattributes gives a filter that is not set up here."""
     return {path: "its filter `%s` is not set up on this computer" % name
-            for path, name in gitrules.filters_now(clone, files).items()
+            for path, name in filters_now(clone, files).items()
             if name not in names}
 
 
@@ -200,6 +230,16 @@ def listed(clone, area, known, beside=(), names=None):
     return [f for f in go if f not in plain], list(dict.fromkeys(no))
 
 
+def texts_as_git(clone, texts, have):
+    """{git's name: text}. A command that renames only the case hands over both
+    names: the text counts, not the deletion of the other one.
+    """
+    out = {}
+    for path, spelled in zip(texts, clone.spelled(texts, have)):
+        out[spelled] = out.get(spelled) if texts[path] is None else texts[path]
+    return out
+
+
 def _as_git_spells(clone, files, known):
     """Without those that git knows under another spelling: they are listed there."""
     return [f for f, spelled in zip(files, clone.spelled(files, known)) if f == spelled]
@@ -223,8 +263,6 @@ def not_taken(clone, path, text):
     if gitenv.asked(clone.top, "check-ignore", "--no-index", "--", path):
         return IGNORED
     here = read(clone.on_disk(path))
-    if here is None:
-        return "it has gone from the folder"
     if gitobjects.same(here) != gitobjects.same(text):
         return "somebody has written another text there since"
     return flagged(clone, path) or "git has not taken it along"
@@ -288,7 +326,42 @@ def only_renamed(clone, gone, no):
         for candidate in _candidates(clone, path, names):
             for note in _holds(candidate, notes, sizes):
                 out.setdefault(note, path)
+    return {**_carried_off(clone, notes, [f for f, why in no if why == OUTSIDE]), **out}
+
+
+def _carried_off(clone, notes, files):
+    """{note: the file outside of memfor's folders that is probably the same}: it has its
+    name or most of its lines. Whoever moves a note can also write in it, and nothing but
+    a word of that person brings the file to the others again.
+    """
+    names, lines, out = {}, {}, {}
+    for note, text in notes.items():
+        names.setdefault(notenames.same_name(note.rsplit("/", 1)[-1]), []).append(note)
+        for line in {*gitobjects.lines(text)} - {b""}:
+            lines.setdefault(line, []).append(note)
+    size = collections.Counter(note for some in lines.values() for note in some)
+    for path in files:
+        same = names.get(notenames.same_name(path.rsplit("/", 1)[-1]), [])
+        if (_size(clone.on_disk(path))[0] or 0) < _READ_AT_MOST:
+            found = collections.Counter(
+                note for line in {*gitobjects.lines(read(clone.on_disk(path)))}
+                for note in lines.get(line, ()))
+            same = same + [note for note, n in found.items() if 2 * n > size[note]]
+        for note in same:
+            out.setdefault(note, path)
     return out
+
+
+def carried_away(clone, area, gone):
+    """[(file, OUTSIDE)], those of the other teams that hold the text of a missing note of
+    `area`. Their own save names them, but it does not know this note.
+    """
+    files = [f for f in gitenv.names(
+        clone.top, LITERAL, "ls-files", "-z", "-o", "--exclude-standard", "--", *clone.mem)
+        if not f.startswith(area) and _may_go(clone, f)
+        and not own(clone, f)] if gone else []
+    held = only_renamed(clone, gone, [(f, OUTSIDE) for f in files])
+    return [(f, OUTSIDE) for f in sorted(set(held.values()))]
 
 
 def named_badly(clone, gone, no, known):
@@ -329,7 +402,8 @@ def may_stay(clone, area, rows):
     out = [path for path, (_, now) in rows.items()
            if now and path.startswith(area) and _may_go(clone, path)
            and not left_out(clone, path)
-           and (rows[path][0] or not notenames.bad_name(clone.inner(path) or path))]
+           and (rows[path][0] or own(clone, path)
+                and not notenames.bad_name(clone.inner(path) or path))]
     new = [path for path in out if not rows[path][0]]
     ignored = gitenv.git(clone.top, "check-ignore", "--no-index", "-z", "--stdin",
                          inp=gitenv.feed(new), ok=False).stdout if new else b""
@@ -396,17 +470,21 @@ _EXPORTS = [
     "LITERAL",
     "IGNORED",
     "HALF_OUT",
+    "OUTSIDE",
     "read",
     "left_out",
     "twins",
     "filters",
     "must_work",
+    "own",
+    "filters_now",
     "listed",
     "is_file",
     "not_taken",
     "flagged",
     "missing",
     "only_renamed",
+    "carried_away",
     "named_badly",
     "hidden",
     "may_stay",

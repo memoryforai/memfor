@@ -45,7 +45,26 @@ class LocalTest(unittest.TestCase):
         self.assertFalse(notenames.local(None))
 
 
+class OwnPlaceTest(unittest.TestCase):
+
+    def test_what_memfor_writes_goes_by_itself(self):
+        """That the list is whole is proven in tests/integration/test_own_places.py."""
+        for name in ("work/a.md", "learnings/deep/er/a.md", "fleet/ana.jsonl", "MAIN.md",
+                     ".team-id", "skills-proposed/x/SKILL.md", None):
+            self.assertTrue(notenames.own_place(name), name)
+        for name in ("private/a.md", "a.md", "Work/a.md", "work", "work.md", "my/work/a.md",
+                     "MAIN.md/a.md", "", "learnings2/a.md", "logs/a.md"):
+            self.assertFalse(notenames.own_place(name), name)
+
+
 class BadNameTest(unittest.TestCase):
+
+    def test_a_name_from_an_old_archive(self):
+        """The attack of task 16, round 37: the index could not be written with it."""
+        name = os.fsdecode(b"work/caf\xe9.md")
+        self.assertFalse(notenames.readable(name))
+        self.assertIn("UTF-8", notenames.bad_name(name))
+        self.assertTrue(notenames.readable("work/caf\u00e9.md"))
 
     def test_what_windows_cannot_hold(self):
         for name in ("10:30.md", "what?.md", "aux.md", "CON", "nul.txt", "lpt1.md",

@@ -2,7 +2,8 @@
 
 Owns: the knowledge-dir-relative layout NAMES — the `.initialized` sentinel, the
 entry document (`MAIN.md`), the derived index (`index.json`), the `.gitignore`
-rules/content and the non-indexed dir tuple — plus the idempotent
+rules/content, the non-indexed dir tuple and the list of what memfor sends by
+itself (`OWN_DIRS`, `OWN_FILES`) — plus the idempotent
 `_ensure_kb_gitignore` scaffolder and the read-only `kb_pointable` target guard
 that answers "is this directory safe to point the KB pointer at?".
 Does NOT own: config.env values or knowledge-dir resolution (see agentware_lib.core.config),
@@ -155,6 +156,16 @@ KB_GITIGNORE_CONTENT = (
 # package stays read-only across projects.
 NON_INDEXED_DIRS = ("work", "logs", os.path.join("logs", "sessions"), "profiles")
 
+#: THE LIST of what memfor sends by itself: a file that git does not have yet goes only
+#: if it lies in one of these folders of a team, of `shared/` or of a flat memory, or is
+#: one of these files beside them. Any other one is named and waits for a `git add`.
+#: Whoever writes a command that makes another folder adds it here
+#: (tests/integration/test_own_places.py). `logs` never leaves the computer.
+OWN_DIRS = KNOWLEDGE_SUBDIRS + (
+    "work", "profiles", "fleet", "benchmarks", "templates", "skills-proposed")
+OWN_FILES = (MAIN_REL, "FEATURES.md", INDEX_REL, ".team-id", SCHEMA_REL,
+             SENTINEL_REL, GITIGNORE_REL, ".gitattributes")
+
 
 def _ensure_kb_gitignore(kdir):
     """Ensure the KB `.gitignore` exists and ignores local-only run state.
@@ -249,6 +260,8 @@ _EXPORTS = [
     "KB_GITIGNORE_REQUIRED",
     "KB_GITIGNORE_CONTENT",
     "NON_INDEXED_DIRS",
+    "OWN_DIRS",
+    "OWN_FILES",
     "_ensure_kb_gitignore",
     "_gitignore_rule_line",
 ]

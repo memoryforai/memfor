@@ -24,8 +24,8 @@ import agentware_lib.ops.savemove as savemove  # noqa: E402
 import agentware_lib.ops.savesend as savesend  # noqa: E402
 import agentware_lib.ops.saveserver as saveserver  # noqa: E402
 
-UI_LIST = "teams/ui/list.md"
-ONE, TWO = "teams/ops/one.md", "teams/ops/two.md"
+UI_LIST = "teams/ui/work/list.md"
+ONE, TWO = "teams/ops/work/one.md", "teams/ops/work/two.md"
 TOKEN = FORMS["a GitHub token"][0]
 KEY = "the key: %s\n" % TOKEN
 ANA = fetchedlook.Me("ana", "macbook", "")
@@ -201,7 +201,7 @@ class RefusedTest(SendTestCase):
         self.move(OPS_LIST, ONE)
         self.put(ONE, lines() + b"geheim\n")
         sent = self.saves("ops", OPS_LIST, ONE)
-        self.assertIn("teams/ops/list.md stays for the others until then.",
+        self.assertIn("teams/ops/work/list.md stays for the others until then.",
                       self.words(sent))
         self.assertEqual(self.there(OPS_LIST), lines())
 
@@ -228,10 +228,10 @@ class RefusedTest(SendTestCase):
     def test_the_hook_of_this_clone_not_the_server(self):
         self.save("ops")
         self.hook(os.path.join(self.repo, ".git", "hooks"), "pre-push",
-                  "echo 'teams/ops/one.md is too long' >&2; exit 1\n")
+                  "echo 'teams/ops/work/one.md is too long' >&2; exit 1\n")
         before = self.server("rev-parse", "main")
         words = self.words(self.saves("ops", self.put(ONE)))
-        self.assertIn("The hook before a push of this clone refuses it: teams/ops/one.md "
+        self.assertIn("The hook before a push of this clone refuses it: teams/ops/work/one.md "
                       "is too long", words)
         self.assertNotIn("server refuses", words)
         self.assertEqual(self.server("rev-parse", "main"), before)

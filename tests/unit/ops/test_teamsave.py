@@ -55,7 +55,7 @@ class NumberTest(TeamsaveTestCase):
         self.assertIsNone(self.number("ops"))
 
     def test_an_old_team_gets_the_same_id_on_every_computer(self):
-        self.he({"teams/old/a.md": "a\n"})
+        self.he({"teams/old/work/a.md": "a\n"})
         self.assertSent(self.send())
         first = gitenv.line(self.repo, "rev-list", "--max-parents=0", "HEAD")
         want = teamid.calculate([first], "old")
@@ -68,7 +68,7 @@ class NumberTest(TeamsaveTestCase):
         self.assertNotEqual(self.number("fresh", made=True), self.number("fresh", made=True))
 
     def test_a_clone_without_its_first_commit(self):
-        self.he({"teams/old/a.md": "a\n"})
+        self.he({"teams/old/work/a.md": "a\n"})
         short = os.path.join(self.tmp, "short")
         gitenv.git(self.tmp, "clone", "-q", "--depth", "1", "file://" + (
             "/" if os.name == "nt" else "") + self.slashes(self.hub), short)
@@ -182,7 +182,7 @@ class SendTest(TeamsaveTestCase):
         with self.assertRaises(teamsave.Refused) as caught:
             self.sends("new", made=number)
         self.assertEqual(len(self.kept("own.md")), 1)
-        self.assertIn("teams/new/own.md", "".join(caught.exception.more))
+        self.assertIn("teams/new/work/own.md", "".join(caught.exception.more))
 
     def test_who_has_made_it_without_a_member_list(self):
         self.he({"teams/new/.team-id": "id-his\n"})

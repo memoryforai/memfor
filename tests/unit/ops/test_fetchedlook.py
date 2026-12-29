@@ -68,7 +68,7 @@ class TeamsTest(LookTestCase):
     def test_the_teams_of_a_commit(self):
         self.note("ops", ".memory-lock.json", text(dict(
             who="bo", computer="mac-b", why="moving house", since="09:12", start="")))
-        self.put("teams/plain/a.md")
+        self.put("teams/plain/work/a.md")
         self.by_hand()
         teams = fetchedlook.teams(self.clone, "HEAD")
         self.assertEqual([(t.name, t.id) for t in teams],
@@ -90,24 +90,24 @@ class TeamsTest(LookTestCase):
     def test_a_team_is_found_by_its_id(self):
         """A colleague has given `ui` another name, and its old name to a new team."""
         self.on_their_side({"teams/ui/.team-id": "id-another\n",
-                            "teams/ui/list.md": "new\n"}, moves=[("teams/ui", "teams/ux")])
+                            "teams/ui/work/list.md": "new\n"}, moves=[("teams/ui", "teams/ux")])
         look = self.look()
         self.assertEqual(look.moved, {"ui": "ux"})
         self.assertEqual(look.follow("teams/ui/work/p/a.md"), "teams/ux/work/p/a.md")
-        for name in ("teams/ops/a.md", "README.md", "shared/x.md"):
+        for name in ("teams/ops/work/a.md", "README.md", "shared/x.md"):
             self.assertEqual(look.follow(name), name)
 
     def test_a_team_is_gone(self):
-        self.on_their_side({"teams/ui/list.md": None, "teams/ui/.team-id": None})
+        self.on_their_side({"teams/ui/work/list.md": None, "teams/ui/.team-id": None})
         look = self.look()
-        self.assertEqual((look.moved, look.follow("teams/ui/list.md")), ({"ui": None}, None))
+        self.assertEqual((look.moved, look.follow("teams/ui/work/list.md")), ({"ui": None}, None))
 
     def test_a_new_team_that_was_never_sent_stays(self):
         """The news of a colleague arrive first. It stood in no common state."""
-        self.on_their_side({"teams/ops/his.md": "his\n"})
-        self.commit_all({"teams/new/.team-id": "id-new\n", "teams/new/a.md": "a\n"})
+        self.on_their_side({"teams/ops/work/his.md": "his\n"})
+        self.commit_all({"teams/new/.team-id": "id-new\n", "teams/new/work/a.md": "a\n"})
         self.assertEqual(self.look().moved, {})
-        self.assertEqual(self.look().follow("teams/new/a.md"), "teams/new/a.md")
+        self.assertEqual(self.look().follow("teams/new/work/a.md"), "teams/new/work/a.md")
 
     def test_two_teams_of_one_name(self):
         """Both were made at the same moment: the folder there is another team."""
@@ -249,7 +249,7 @@ class RunsTest(LookTestCase):
     def test_another_run_took_over(self):
         self.both(self.run_file("r1"))
         self.on_their_side(self.run_file("r2", after="r1"))
-        held = self.held(PLAN + "/plan.md", "teams/ops/list.md")
+        held = self.held(PLAN + "/plan.md", "teams/ops/work/list.md")
         self.assertEqual(held, {PLAN: (REPLACED, "r2", "bo", "mac-b")})
         self.assertEqual(self.how(runs=()), REPLACED, "the same whoever sends")
 
@@ -260,7 +260,7 @@ class RunsTest(LookTestCase):
 
     def test_i_took_over_and_the_news_are_older(self):
         self.both(self.run_file("r1"))
-        self.on_their_side({"teams/ops/x.md": "x\n"})
+        self.on_their_side({"teams/ops/work/x.md": "x\n"})
         self.commit_all(self.run_file("r2", after="r1"))
         self.assertIsNone(self.how())
 
@@ -281,7 +281,7 @@ class RunsTest(LookTestCase):
 
     def test_a_run_that_everybody_knows_stops_nobody(self):
         self.both(self.run_file("r2"))
-        self.on_their_side({"teams/ops/x.md": "x\n"})
+        self.on_their_side({"teams/ops/work/x.md": "x\n"})
         self.assertIsNone(self.how())
         self.commit_all({RUN: None})
         self.assertIsNone(self.how())

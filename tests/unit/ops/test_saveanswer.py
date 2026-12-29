@@ -20,7 +20,7 @@ import agentware_lib.ops.saveanswer as saveanswer  # noqa: E402
 import agentware_lib.ops.saver as saver  # noqa: E402
 import agentware_lib.ops.savesend as savesend  # noqa: E402
 
-ONE, TWO = "teams/ops/one.md", "teams/ops/two.md"
+ONE, TWO = "teams/ops/work/one.md", "teams/ops/work/two.md"
 KEY = "the key: %s\n" % FORMS["a GitHub token"][0]
 
 

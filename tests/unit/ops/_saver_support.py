@@ -12,6 +12,7 @@ from unittest import mock
 
 from tests.unit.ops._gitenv_support import GitTestCase, gitenv
 
+import agentware_lib.core.kblayout as kblayout  # noqa: E402
 import agentware_lib.core.say as say  # noqa: E402
 import agentware_lib.ops.saver as saver  # noqa: E402
 import agentware_lib.ops.shelfcopy as shelfcopy  # noqa: E402
@@ -64,7 +65,11 @@ class SaverTestCase(GitTestCase):
         return name
 
     def note(self, team, name, text="n\n"):
-        return self.put("teams/%s/%s" % (team, name), text)
+        """A note where memfor writes: `name` alone lies in `work/`, as a new file at the
+        top of the team would wait for a person.
+        """
+        mine = "/" in name or name[0] == "." or name in kblayout.OWN_FILES
+        return self.put("teams/%s/%s%s" % (team, "" if mine else "work/", name), text)
 
     def read(self, name):
         with open(self.path(name), "rb") as f:

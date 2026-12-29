@@ -20,14 +20,14 @@ class MovedTeamTest(MoveTestCase):
     def test_unsaved_files_follow_the_id(self):
         self.write(self.clone.common + "/info/exclude", "local.md\n")
         self.renamed()
-        self.put("teams/ui/open.md", b"never saved\n")
+        self.put("teams/ui/work/open.md", b"never saved\n")
         self.put("teams/ui/deep/down/x.md", b"x\n")
-        self.put("teams/ui/local.md", b"ignored\n")
+        self.put("teams/ui/work/local.md", b"ignored\n")
         self.put("teams/ui/logs/chat.jsonl", b"private\n")
         self.put("teams/ui/index.json", b"made here\n")
         self.assertIsNone(self.move())
-        for name, want in (("open.md", b"never saved\n"), ("deep/down/x.md", b"x\n"),
-                           ("local.md", b"ignored\n"), ("logs/chat.jsonl", b"private\n")):
+        for name, want in (("work/open.md", b"never saved\n"), ("deep/down/x.md", b"x\n"),
+                           ("work/local.md", b"ignored\n"), ("logs/chat.jsonl", b"private\n")):
             self.assertEqual(self.read("teams/ux/" + name), want)
             self.assertFalse(os.path.exists(self.path("teams/ui/" + name)), name)
         self.assertFalse(os.path.exists(self.path("teams/ui/deep")))
@@ -37,13 +37,13 @@ class MovedTeamTest(MoveTestCase):
 
     def test_the_new_folder_has_the_same_name_already(self):
         """Nothing in common: theirs stands, mine lies on the shelf."""
-        self.renamed({"teams/ux/open.md": b"his\n"})
-        self.put("teams/ui/open.md", b"mine\n")
+        self.renamed({"teams/ux/work/open.md": b"his\n"})
+        self.put("teams/ui/work/open.md", b"mine\n")
         self.assertIsNone(self.move())
-        self.assertEqual(self.read("teams/ux/open.md"), b"his\n")
-        self.assertEqual(self.kept("teams/ui/open.md"), [b"mine\n"])
-        self.assertIn("teams/ui/open.md: somebody changed the same line", self.told_aside)
-        self.assertFalse(os.path.exists(self.path("teams/ui/open.md")))
+        self.assertEqual(self.read("teams/ux/work/open.md"), b"his\n")
+        self.assertEqual(self.kept("teams/ui/work/open.md"), [b"mine\n"])
+        self.assertIn("teams/ui/work/open.md: somebody changed the same line", self.told_aside)
+        self.assertFalse(os.path.exists(self.path("teams/ui/work/open.md")))
 
     def test_a_file_that_cannot_follow_holds_nobody_up(self):
         """A file stands where its folder would go: its text lies aside, the move ends."""
@@ -60,7 +60,7 @@ class MovedTeamTest(MoveTestCase):
 
     def test_a_file_that_may_not_be_moved_holds_nobody_up(self):
         self.renamed()
-        self.put("teams/ui/open.md", b"mine\n")
+        self.put("teams/ui/work/open.md", b"mine\n")
         rename = os.rename
 
         def no(old, new):
@@ -71,7 +71,7 @@ class MovedTeamTest(MoveTestCase):
                 mock.patch.object(os, "rename", no):
             self.assertIsNone(self.move())
         self.assertFalse(os.path.exists(self.clone.moving))
-        self.assertEqual(self.kept("teams/ui/open.md"), [b"mine\n"])
+        self.assertEqual(self.kept("teams/ui/work/open.md"), [b"mine\n"])
 
     def test_news_for_a_note_that_is_half_out_of_git(self):
         """`git rm --cached` was typed: nothing is written over the text here."""
@@ -86,11 +86,11 @@ class MovedTeamTest(MoveTestCase):
         before = self.git("rev-parse", "main")
         self.renamed()
         self.assertIsNone(self.move())
-        self.put("teams/ux/list.md", tag(l1=" typed"))
+        self.put("teams/ux/work/list.md", tag(l1=" typed"))
         self.put(UI_LIST, tag(l8=" open"))
         savemove.follow(self.clone, before, self.up,
                         lambda s, **p: self.assertEqual(s, "lost a conflict"))
-        self.assertEqual(self.read("teams/ux/list.md"), tag(l1=" typed"))
+        self.assertEqual(self.read("teams/ux/work/list.md"), tag(l1=" typed"))
         self.assertEqual(self.kept(UI_LIST), [tag(l8=" open")])
 
     def test_a_team_that_is_gone(self):
@@ -114,30 +114,30 @@ class MovedTeamTest(MoveTestCase):
                    moves=[("teams/ui", "teams/ux")])
         self.put(UI_LIST, tag(l1=" open"))
         self.assertIsNone(self.move())
-        self.assertEqual(self.read("teams/ux/list.md"), tag(l1=" open"))
+        self.assertEqual(self.read("teams/ux/work/list.md"), tag(l1=" open"))
         self.assertEqual(self.read(UI_LIST), tag())
         self.assertEqual(self.git("status", "--porcelain", "-uno").split(),
-                         ["M", "teams/ux/list.md"])
+                         ["M", "teams/ux/work/list.md"])
 
     def test_only_the_case_of_the_teams_name(self):
         """On some systems both are one folder. The text must be there in any case."""
         self.news(moves=[("teams/ui", "teams/tmp"), ("teams/tmp", "teams/UI")])
-        self.put("teams/ui/open.md", b"open\n")
+        self.put("teams/ui/work/open.md", b"open\n")
         self.assertIsNone(self.move())
-        self.assertEqual(self.read("teams/UI/open.md"), b"open\n")
+        self.assertEqual(self.read("teams/UI/work/open.md"), b"open\n")
         self.assertEqual(self.folders(), [])
 
     def test_a_second_time_it_changes_nothing(self):
         """After a kill it is done once more."""
         self.renamed()
-        self.put("teams/ui/open.md", b"open\n")
+        self.put("teams/ui/work/open.md", b"open\n")
         before = self.git("rev-parse", "main")
         self.assertIsNone(self.move())
-        self.put("teams/ui/late.md", b"late\n")
+        self.put("teams/ui/work/late.md", b"late\n")
         for _ in range(2):
             savemove.follow(self.clone, before, self.up, self.fail)
-        self.assertEqual(self.read("teams/ux/open.md"), b"open\n")
-        self.assertEqual(self.read("teams/ux/late.md"), b"late\n")
+        self.assertEqual(self.read("teams/ux/work/open.md"), b"open\n")
+        self.assertEqual(self.read("teams/ux/work/late.md"), b"late\n")
 
 
 if __name__ == "__main__":

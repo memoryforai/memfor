@@ -80,6 +80,20 @@ class PlaceTest(ShelfTestCase):
             f.write("[3]")
         self.assertEqual(len(shelf.lying(self.clone, "ops")), 1, "a broken list is empty")
 
+    def test_the_id_goes_before_anybody_has_looked(self):
+        """Found on 29 December in a week of random acts: somebody deletes `.team-id` and
+        commits that by hand, and the entries of the team were named no more.
+        """
+        shelf.lay(self.clone, LIST, b"mine\n")
+        os.unlink(self.path("teams/ops/.team-id"))
+        self.by_hand()
+        self.assertEqual(self.sentence(), (1, LIST))
+        with mock.patch.object(shelf.wholefile, "write_whole", side_effect=OSError(28, "full")):
+            with self.assertRaises(shelf.gitenv.GitError):
+                shelf.lay(self.clone, LIST, b"no room\n")
+        with mock.patch.object(shelf, "_met", side_effect=OSError(28, "full")):
+            shelf.lay(self.clone, LIST, b"the text counts\n")
+
     def test_a_team_without_an_id_has_a_place_of_its_own(self):
         one, two = self.ids("teams/old/a.md", "teams/older/a.md")
         self.assertRegex(one, r"^[0-9a-f]{20}$")

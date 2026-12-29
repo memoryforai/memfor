@@ -5,6 +5,11 @@ it. Across: what happens to that line. In each cell there are three files: one t
 there before, one that is away while it happens, and one that is written later. None of
 their texts may reach the server, each of them is named, the other notes go on, and
 `git add` releases a file, only that one. A cell that cannot be says why.
+
+There are two kinds of places. Beside memfor's own folders (here) no new file goes by
+itself, whatever becomes of its line. In them (`test_private_inside`) only a line that is
+there counts, for whoever puts a private file into them carries the risk (decided on 29
+December); but a file that git has encrypted still never goes out without its filter.
 """
 
 import os
@@ -30,6 +35,11 @@ class Shield:
     def shared(self):
         return self.path.startswith((".gitignore", ".gitattributes", "teams/"))
 
+    def at(self, place):
+        """The same for the folder `private/` in another place of the team."""
+        return Shield(self.path, self.line.replace("private/", place),
+                      self.against.replace("private/", place), self.filtered)
+
 
 SHIELDS = {
     "a line at the top": Shield(".gitignore", "private/", "!private/"),
@@ -44,43 +54,51 @@ SHIELDS = {
     "a filter of the team": Shield(
         OPS + ".gitattributes", "private/** filter=vault", "private/** !filter", True),
 }
+BESIDE, INSIDE = "private/", "work/private/"
 FIRST = "# what is private\nlogs/\n"
 HIS_ALONE = "no news can touch a line that is in no commit"
 
 
-class PrivateStaysTest(SendTestCase):
+class Cells(SendTestCase):
 
-    def cell(self, shield, act):
-        self.team, self.shield = OPS, shield
+    def cell(self, shield, act, place):
+        self.team, self.shield, self.place = OPS, shield.at(place), place
+        shield = self.shield
         self.day = 1000
         # Only here: a colleague without it has the encrypted text in his folder.
         self.git("config", "filter.vault.clean", "tr a-z n-za-m")
         self.git("config", "filter.vault.smudge", "tr n-za-m a-z")
         self.lines(FIRST + shield.line + "\n", send=True)
-        self.note("ops", "private/pay.md", SECRET % 1)
-        self.note("ops", "private/away.md", SECRET % 2)
+        for n, name in enumerate(("pay.md", "away.md")):
+            mine = self.put(OPS + place + name, SECRET % n)
+            if shield.filtered and place == BESIDE:
+                self.git("add", mine)
         self.assertSent(self.saves("ops", self.note("ops", "first.md")))
         self.assertEqual(self.on_the_server(), [])
         away = os.path.join(self.tmp, "away.md")
-        os.rename(self.path(OPS + "private/away.md"), away)
+        os.rename(self.path(OPS + place + "away.md"), away)
         if shield.filtered:  # git has this file: it is no deletion
-            self.git("checkout", "-q", "--", OPS + "private/away.md")
-            for name in ("private/pay.md", "private/away.md"):
-                os.utime(self.path(OPS + name), (1e9, 1e9))
+            self.git("checkout", "-q", "--", OPS + place + "away.md")
+            for name in ("pay.md", "away.md"):
+                os.utime(self.path(OPS + place + name), (1e9, 1e9))
             self.git("update-index", "-q", "--refresh")  # so git need not read them again
         act(self)
         self.look("pay.md")
-        os.makedirs(self.path(self.team + "private"), exist_ok=True)
-        os.replace(away, self.path(self.team + "private/away.md"))
+        os.makedirs(self.path(self.team + place), exist_ok=True)
+        os.replace(away, self.path(self.team + place + "away.md"))
         self.look("away.md", "pay.md")
-        self.look("later.md", "pay.md", "away.md")
-        self.look("later.md")
-        if not self.still_shown(self.team + "private/later.md"):
+        mine = "pay.md"
+        if place == BESIDE:
+            mine = "later.md"
+            self.look("later.md", "pay.md", "away.md")
+            self.look("later.md")
+        mine = self.team + place + mine
+        if not self.still_shown(mine):
             return  # the line is there still, or moved along: it is private as before
-        self.git("add", self.team + "private/later.md")
+        self.git("add", mine)
         self.saves(self.name(), self.note(self.name(), "last.md"))
-        self.assertIn(b"earns", self.there(self.team + "private/later.md"))
-        self.assertEqual(self.on_the_server(), [self.team + "private/later.md"])
+        self.assertIn(b"earns", self.there(mine))
+        self.assertEqual(self.on_the_server(), [mine])
 
     def name(self):
         return self.team.split("/")[1]
@@ -88,14 +106,14 @@ class PrivateStaysTest(SendTestCase):
     def look(self, *names):
         """Somebody writes into these files, and a command saves another note."""
         self.day += 10
-        files = [self.put(self.team + "private/" + name, SECRET % (self.day + n))
+        files = [self.put(self.team + self.place + name, SECRET % (self.day + n))
                  for n, name in enumerate(names)]
         note = self.note(self.name(), "n%d.md" % self.day)
         self.saves(self.name(), note)
         self.assertEqual(self.on_the_server(), [], self.told(self.saved))
         self.assertEqual(self.there(note), b"n\n", self.words(self.sent))
         if self.still_shown(files[0]):
-            self.assertIn("left out: %sprivate/" % self.team, self.told(self.saved))
+            self.assertIn("left out: %s%s" % (self.team, self.place), self.told(self.saved))
             self.assertIn("type  git add  and its name", self.told(self.saved))
         for n, name in enumerate(files):
             self.assertEqual(self.read(name), (SECRET % (self.day + n)).encode())
@@ -160,11 +178,13 @@ class PrivateStaysTest(SendTestCase):
 
     def one_after_the_other(self):
         self.line_goes()
-        self.look("between.md")  # not one that git has: with an open text the news wait
+        # Not one that git has: with an open text the news wait.
+        if self.place == BESIDE:
+            self.look("between.md")
         self.renamed()
 
     def pulled_by_hand(self):
-        self.note("ops", "private/pay.md", SECRET % 3)  # after the last save
+        self.put(OPS + self.place + "pay.md", SECRET % 3)  # after the last save
         self.he_changes(FIRST, pull=False)
         self.git("pull", "-q", "--no-rebase", "--ff-only")
 
@@ -205,7 +225,8 @@ class PrivateStaysTest(SendTestCase):
         """It stands above the line, so it says nothing as long as that one is there."""
         front = FIRST + self.shield.against + "\n"
         self.he_changes(front + self.shield.line + "\n")
-        self.look("between.md")
+        if self.place == BESIDE:
+            self.look("between.md")
         self.he_changes(front)
 
     def filter_without_a_name(self):
@@ -232,9 +253,9 @@ class PrivateStaysTest(SendTestCase):
     def a_word_taken_back(self):
         """`git add`, a save of another team, `git reset`."""
         self.line_goes()
-        self.git("add", OPS + "private/pay.md")
+        self.git("add", OPS + self.place + "pay.md")
         self.saves("ui", self.note("ui", "beside.md"))
-        self.git("reset", "-q", "--", OPS + "private/pay.md")
+        self.git("reset", "-q", "--", OPS + self.place + "pay.md")
 
     def theirs_for_an_open_line(self):
         """The line stands only in the open folder. git takes no news over that, so the
@@ -251,29 +272,29 @@ class PrivateStaysTest(SendTestCase):
 #: {what happens: (the act, {why it cannot be: these shields})}
 OWN = {"the clone's own list", "the person's own list"}
 ACTS = {
-    "the line goes": (PrivateStaysTest.line_goes, {HIS_ALONE: OWN}),
-    "the whole file goes": (PrivateStaysTest.the_file_goes, {HIS_ALONE: OWN}),
-    "an opposite line comes": (PrivateStaysTest.an_opposite_comes, {}),
-    "the team has a new name": (PrivateStaysTest.renamed, {}),
-    "both at once": (PrivateStaysTest.both_at_once, {HIS_ALONE: OWN}),
-    "one after the other": (PrivateStaysTest.one_after_the_other, {HIS_ALONE: OWN}),
-    "pulled by hand": (PrivateStaysTest.pulled_by_hand, {HIS_ALONE: OWN}),
-    "new name, pulled by hand": (PrivateStaysTest.renamed_and_pulled_by_hand, {}),
-    "another branch is merged": (PrivateStaysTest.another_branch, {HIS_ALONE: OWN}),
-    "both have changed it": (PrivateStaysTest.a_clash, {HIS_ALONE: OWN}),
-    "an own change beside it": (PrivateStaysTest.own_line_beside, {HIS_ALONE: OWN}),
-    "theirs for an open line": (PrivateStaysTest.theirs_for_an_open_line, {HIS_ALONE: OWN}),
-    "an opposite line beside it": (PrivateStaysTest.an_opposite_line_beside, {HIS_ALONE: OWN}),
-    "a filter without a name": (PrivateStaysTest.filter_without_a_name, {
+    "the line goes": (Cells.line_goes, {HIS_ALONE: OWN}),
+    "the whole file goes": (Cells.the_file_goes, {HIS_ALONE: OWN}),
+    "an opposite line comes": (Cells.an_opposite_comes, {}),
+    "the team has a new name": (Cells.renamed, {}),
+    "both at once": (Cells.both_at_once, {HIS_ALONE: OWN}),
+    "one after the other": (Cells.one_after_the_other, {HIS_ALONE: OWN}),
+    "pulled by hand": (Cells.pulled_by_hand, {HIS_ALONE: OWN}),
+    "new name, pulled by hand": (Cells.renamed_and_pulled_by_hand, {}),
+    "another branch is merged": (Cells.another_branch, {HIS_ALONE: OWN}),
+    "both have changed it": (Cells.a_clash, {HIS_ALONE: OWN}),
+    "an own change beside it": (Cells.own_line_beside, {HIS_ALONE: OWN}),
+    "theirs for an open line": (Cells.theirs_for_an_open_line, {HIS_ALONE: OWN}),
+    "an opposite line beside it": (Cells.an_opposite_line_beside, {HIS_ALONE: OWN}),
+    "a filter without a name": (Cells.filter_without_a_name, {
         "only a filter has a name": {how for how, x in SHIELDS.items() if not x.filtered}}),
-    "pulled in the middle": (PrivateStaysTest.pulled_in_the_middle, {HIS_ALONE: OWN}),
-    "an open line in the stash": (PrivateStaysTest.an_open_line_in_the_stash, {
+    "pulled in the middle": (Cells.pulled_in_the_middle, {HIS_ALONE: OWN}),
+    "an open line in the stash": (Cells.an_open_line_in_the_stash, {
         HIS_ALONE: OWN}),
-    "a word taken back": (PrivateStaysTest.a_word_taken_back, {HIS_ALONE: OWN}),
+    "a word taken back": (Cells.a_word_taken_back, {HIS_ALONE: OWN}),
 }
 
 
-def _fill(case):
+def fill(case, where):
     """One test for each cell of the table. On Windows, where each git takes a tenth of a
     second, only some of them, so that each row and each column is there: the questions to
     git are the same on every system, only the paths differ.
@@ -282,19 +303,25 @@ def _fill(case):
         for place, (how, shield) in enumerate(SHIELDS.items()):
             if any(how in shields for shields in never.values()):
                 continue
-            if os.name == "nt" and (place - number) % 5:
+            if where == INSIDE and not shield.filtered:
+                continue  # there a line counts as long as it stands, no longer
+            if os.name == "nt" and (place - number + 2 * (where == INSIDE)) % 5:
                 continue
 
             def test(self, shield=shield, act=act):
-                self.cell(shield, act)
+                self.cell(shield, act, where)
 
-            test.__doc__ = "%s: %s" % (how, what)
+            test.__doc__ = "%s: %s, in %s" % (how, what, where)
             setattr(case, "test_%s__%s" % tuple(
                 text.replace(" ", "_").replace("'", "").replace(",", "")
                 for text in (what, how)), test)
 
 
-_fill(PrivateStaysTest)
+class PrivateStaysTest(Cells):
+    """Beside memfor's own folders."""
+
+
+fill(PrivateStaysTest, BESIDE)
 
 if __name__ == "__main__":
     unittest.main()

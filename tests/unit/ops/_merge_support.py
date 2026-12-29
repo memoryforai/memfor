@@ -20,9 +20,9 @@ import agentware_lib.ops.fetchedlook as fetchedlook  # noqa: E402
 import agentware_lib.ops.savemerge as savemerge  # noqa: E402
 import agentware_lib.ops.savemove as savemove  # noqa: E402
 
-LIST = "teams/ops/list.md"
-UI_LIST = "teams/ui/list.md"
-NEW = "teams/ops/his.md"
+LIST = "teams/ops/work/list.md"
+UI_LIST = "teams/ui/work/list.md"
+NEW = "teams/ops/work/his.md"
 
 
 def tag(**words):
