@@ -68,6 +68,8 @@ of your shell, rename `~/.memfor/settings.json` and delete `~/.codex/rules/memfo
 it is there: with it Codex saves notes without a question. Everything is as before. The files
 `.team-id` in your memory stay; older versions pay no attention to them.
 
+What the words mean, and what lies where in `~/.memfor`: [names.md](names.md).
+
 ---
 
 ## One-time setup
@@ -811,6 +813,14 @@ needs no re-derivation.
   in-box signal; an operator who wants off-box alerting points **their own**
   monitor at the local artifacts (`logs/metrics.jsonl`, `logs/dream-failures/`).
 
+**Several memories, one line.** After `memfor setup` the one scheduled line goes to
+every team of this computer, one after the other, and to your memory without teams too.
+Each visit is on its own: a memory that is gone or closed is named and stops no other, and
+the exit code is that of the first visit that failed. The line's own output is then in
+`~/.agentware/logs/dream-scheduler.log`; the journal and the report stay with each memory.
+`dream` and `tick`, typed in a terminal without `--team`, do the same; `--team TEAM` visits
+one. Without `memfor setup` nothing of this applies.
+
 **Install the nightly schedule (opt-in).** The portable artifact is the `dream`
 command; the installer is a thin, fully non-interactive wrapper that writes ONLY
 into your `HOME`:
@@ -885,7 +895,8 @@ authorized R-GIT-02 exception), re-smokes to confirm restoration, and
 `logs/tick-scheduler.log`) dispatches a job-agnostic registry. The updater is the
 first job — it due-gates in-band (~6h since last check, wall-clock so a slept
 machine self-corrects), holds a single-writer lock distinct from `dream.lock`, and
-**defers while a loop session is active** so an apply never lands mid-loop. As with
+**defers while a loop session is active** so an apply never lands mid-loop. After
+`memfor setup` it also waits while a chat or a run of any team is open, and says which. As with
 dream, the install needs launchd or `crontab`, so it refuses on Windows for now.
 
 ```bash
