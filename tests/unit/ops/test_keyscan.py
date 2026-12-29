@@ -35,6 +35,26 @@ class ExactTest(unittest.TestCase):
                 self.assertEqual(keyscan.scan((text % form).encode(how)),
                                  ([(2, "an AWS key")], []))
 
+    def test_each_line_of_a_private_key(self):
+        """So a new key between the two old lines is new. What stands below is none."""
+        body = ("Ab3+" * 16, "x9/Z" * 12 + "Qw==")
+        for front, more in (("", ()), ("    ", ()), ("> ", ()), ("", ("", "Version: 1", ""))):
+            for (block, last), end in (((form, form.replace("BEGIN", "END")), eol)
+                                       for form in FORMS["a private key"]
+                                       for eol in ("\n", "\r\n")):
+                lines = ["# Key", block, *more, *body, last, "", "a" * 40, *body]
+                text = end.join(front + line for line in lines)
+                want = [2, 3 + len(more), 4 + len(more)]
+                self.assertEqual(keyscan.scan(text.encode()),
+                                 ([(n, "a private key") for n in want], []), text)
+
+    def test_a_block_ends_where_other_words_begin(self):
+        block, sign = FORMS["a private key"][0], "0123456789" * 4
+        for between in ("never put one into a note", "%s\nand then" % ("Ab3+" * 16)):
+            text = "a file with %s\n%s\nsee commit %s\n" % (block, between, sign)
+            self.assertNotIn(text.count("\n"),
+                             [number for number, _ in keyscan.scan(text.encode())[0]])
+
     def test_what_is_nearly_a_key(self):
         """One sign less than the form asks for, or a longer word around it."""
         for kind in ("an AWS key", "a Google key", "an npm token"):

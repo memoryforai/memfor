@@ -54,6 +54,15 @@ class PlaceTest(ShelfTestCase):
         os.unlink(self.path("teams/ops/.team-id"))
         self.assertEqual(self.ids(LIST), ["id-ops"], "git still has it")
 
+    def test_a_team_that_is_gone_and_another_one_has_its_name(self):
+        self.note("ops", ".team-id", "id-new\n")
+        self.by_hand()
+        for how in ({}, {"rev": "HEAD^"}):
+            self.assertEqual(self.ids(LIST, gone="HEAD", **how), ["id-new"])
+        self.assertEqual(self.ids(LIST, rev="HEAD^"), ["id-ops"])
+        self.assertEqual(self.ids(LIST, rev="HEAD^", gone="HEAD^:teams/ui"), ["id-ops"],
+                         "nobody has its name")
+
     def test_a_team_without_an_id_has_a_place_of_its_own(self):
         one, two = self.ids("teams/old/a.md", "teams/older/a.md")
         self.assertRegex(one, r"^[0-9a-f]{20}$")

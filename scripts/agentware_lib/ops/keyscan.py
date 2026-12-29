@@ -20,16 +20,20 @@ from agentware_lib.ops.sessionparse.minerextract import _transcript_redact_secre
 #: in names of branches: so 20 letters or digits in a row, or a capital and a digit.
 _EXACT = tuple((kind, re.compile(form, re.ASCII)) for kind, form in (
     ("a private key", r"-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----"),
-    ("an AWS key", r"\bAKIA[0-9A-Z]{16}\b"),
+    ("an AWS key", r"\bA[KS]IA[0-9A-Z]{16}\b"),
     ("a GitHub token", r"\bgh[pousr]_[A-Za-z0-9]{36,}|\bgithub_pat_[A-Za-z0-9_]{50,}"),
     ("an OpenAI or Anthropic key",
      r"\bsk-(?=[A-Za-z0-9_-]{32})(?:[A-Za-z0-9_-]*[A-Za-z0-9]{20}"
      r"|(?=[a-z0-9_-]*[A-Z])(?=[A-Za-z_-]*[0-9])[A-Za-z0-9_-]{32})"),
     ("a Slack token", r"\bxox[abprs]-[A-Za-z0-9-]{20,}"),
-    ("a Google key", r"\bAIza[0-9A-Za-z_-]{35}\b"),
+    ("a Google key", r"\bAIza[0-9A-Za-z_-]{35}(?![0-9A-Za-z_-])"),
     ("a Stripe key", r"\b[sr]k_live_[0-9A-Za-z]{20,}"),
     ("an npm token", r"\bnpm_[A-Za-z0-9]{36}\b"),
 ))
+#: In a private key block each line of the key itself counts, not only the first one:
+#: whoever puts a new key between two old lines has a new one in the note all the same.
+_BLOCK, _BODY = _EXACT[0], re.compile(r"(?:^|\s)[A-Za-z0-9+/]{40,}={0,2}\s*$", re.ASCII)
+_BEFORE_BODY = re.compile(r"\W*(?:[A-Za-z-]+: .*)?")
 #: `task-key-scan-proposal`, `sk-hynix-says-...`: the redaction of chats hides them, for
 #: there one word too many costs nothing. Here a person would be asked about each.
 _ORDINARY = re.compile(r"(?<=[A-Za-z0-9])sk-|\bsk(?:-[a-z]{1,19}|-[0-9]{1,8})+(?![\w-])")
@@ -63,6 +67,20 @@ def _maybe(line):
     return PASSWORD if _transcript_redact_secrets(line) != line else None
 
 
+def _in_blocks(lines):
+    """The numbers of the lines of key text that stand below the first line of a block."""
+    out, state = set(), None
+    for number, line in enumerate(lines, 1):
+        if _BLOCK[1].search(line):
+            state = "begun"
+        elif state and _BODY.search(line):
+            state = "body"
+            out.add(number)
+        elif state != "begun" or not _BEFORE_BODY.fullmatch(line):
+            state = None
+    return out
+
+
 def scan(data):
     """(exact, maybe), each [(line number, kind)] of these bytes; a line stands in one
     of them at most.
@@ -72,9 +90,10 @@ def scan(data):
     pieces = _in_pieces(text)
     if not sure and _transcript_redact_secrets(pieces) == pieces:
         return [], []  # as with nearly every note
-    exact, maybe = [], []
-    for number, line in enumerate(text.split("\n"), 1):
-        kind = _exact(line) if sure else None
+    exact, maybe, lines = [], [], text.split("\n")
+    blocks = _in_blocks(lines) if sure else ()
+    for number, line in enumerate(lines, 1):
+        kind = _BLOCK[0] if number in blocks else _exact(line) if sure else None
         if kind:
             exact.append((number, kind))
         elif _maybe(line):

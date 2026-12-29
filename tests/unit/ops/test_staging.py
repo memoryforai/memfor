@@ -12,6 +12,7 @@ import unittest
 
 from tests._fixtures import run_cli
 from tests.unit.ops._gitenv_support import gitenv
+from tests.unit.ops._key_forms import FORMS
 from tests.unit.ops._saver_support import SaverTestCase
 
 import agentware_lib.ops.staging as staging  # noqa: E402
@@ -40,6 +41,17 @@ class CommitOfATeamTest(SaverTestCase):
             self.git("log", "-1", "--format=%s")))
         self.assertIn(mine, self.files())
         self.assertNotIn(his, self.files())
+
+    def test_a_key_in_the_message(self):
+        note, before = self.note("ops", "a.md"), self.git("rev-parse", "HEAD")
+        for key in (FORMS["a GitHub token"][0], FORMS["an AWS key"][0]):
+            code, _out, err = self.commit("--message", "deploy with " + key)
+            self.assertEqual(code, 1)
+            self.assertIn("what looks like a key", err)
+            self.assertNotIn(key, err)
+        self.assertEqual(self.git("rev-parse", "HEAD"), before)
+        self.assertEqual(self.commit("--message", "the key of the door")[0], 0)
+        self.assertIn(note, self.files())
 
     def test_only_the_fleet(self):
         shard, note = self.note("ops", "fleet/ana.jsonl", "{}\n"), self.note("ops", "a.md")

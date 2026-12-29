@@ -173,6 +173,16 @@ older versions pay no attention to them.
   another address than the one it fetches from, and memfor called the note sent. It is
   handled like a `pushurl` now, and the printed line shows both, with the file in which
   they stand.
+- **A new private key between two old lines stays out of git.** Only the first line of
+  such a block counted, and that one can be old. Each line of the key counts now.
+- **`kb-git commit --message` refuses a message with a key in it.**
+- **Two more forms of a key are known**: a Google key that ends in `-`, and a temporary
+  key of AWS (`ASIA…`).
+- **A memory in a repository with SHA-256 ids goes on after a deletion.** One deleted note
+  used to stop every later send there.
+- **What was laid aside is named also if the team has another id now.** If two people
+  create a team of one name, the first one on the server stands and the notes of the
+  other one go to the shelf. `kb-git aside` did not find them there.
 - **A sparse checkout without the team's `.team-id` can save.** Git had left the file out
   itself, and memfor took the folder for an emptied one.
 - **The night saves, receives and sends like everybody else.** `dream` used to rebase the

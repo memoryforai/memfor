@@ -336,7 +336,8 @@ class _Following:
             folder = None
             for path in files:
                 text = savelist.read(self.clone.on_disk(path))
-                folder = shelf.lay(self.clone, path, text or b"", self.now, folder)
+                folder = shelf.lay(self.clone, path, text or b"", self.now, folder,
+                                   gone=None if self.name else self.to)
             say(situation, file=files, shelf=folder, number=os.path.basename(folder))
             self.gone += files
 

@@ -255,7 +255,9 @@ class Merge:
                     text = texts[path]
                     if text is None:  # a link to a commit of another repository
                         text = b"Subproject commit " + entry[1].encode() + b"\n"
-                    made = shelf.lay(self.clone, path, text, self.look.ours, folder)
+                    made = shelf.lay(
+                        self.clone, path, text, self.look.ours, folder,
+                        gone=None if self.look.follow(path) else self.look.up)
                     if folder is None:
                         folder = made
                         self.laid.append(folder)

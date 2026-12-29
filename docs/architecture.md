@@ -218,7 +218,7 @@ _281 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.ops.kbpull` | `tests/unit/ops/test_kbpull.py` | 2 |
 | `agentware_lib.ops.kbstage` | `tests/unit/ops/test_kbstage.py` | 2 |
 | `agentware_lib.ops.kbsync` | `tests/unit/ops/test_kbsync.py` | 3 |
-| `agentware_lib.ops.keyscan` | `tests/unit/ops/test_keyscan.py` | 1 |
+| `agentware_lib.ops.keyscan` | `tests/unit/ops/test_keyscan.py` | 2 |
 | `agentware_lib.ops.loopanalytics` | `tests/unit/ops/test_loopanalytics.py` | 3 |
 | `agentware_lib.ops.loophealth` | `tests/unit/ops/test_loophealth.py` | 1 |
 | `agentware_lib.ops.looptrace` | `tests/unit/ops/test_looptrace.py` | 2 |

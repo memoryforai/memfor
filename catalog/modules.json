@@ -12240,6 +12240,7 @@
       "anchor_symbols": [
         "PASSWORD",
         "_exact",
+        "_in_blocks",
         "_in_pieces",
         "_maybe",
         "new_lines",
@@ -12247,7 +12248,8 @@
         "scan"
       ],
       "depended_on_by": [
-        "agentware_lib.ops.savekeys"
+        "agentware_lib.ops.savekeys",
+        "agentware_lib.ops.staging"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
@@ -15328,6 +15330,7 @@
         "agentware_lib.ops.kbgit",
         "agentware_lib.ops.kbpull",
         "agentware_lib.ops.kbstage",
+        "agentware_lib.ops.keyscan",
         "agentware_lib.ops.saveanswer",
         "agentware_lib.ops.savelists",
         "agentware_lib.ops.saver"

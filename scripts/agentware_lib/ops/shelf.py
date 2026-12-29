@@ -73,13 +73,19 @@ def _id_of(clone, team, rev):
     return teamid.calculate(first or [os.path.realpath(clone.top)], team or "shared")
 
 
-def place(clone, path, rev=None):
+def place(clone, path, rev=None, gone=None):
     """The folder in which the entries with this file lie.
 
     What belongs to no team (`shared/`, the member list, a flat memory) lies below
-    the id that a team of the name `shared` would have.
+    the id that a team of the name `shared` would have. `gone`: a commit in which the
+    team is not there any more. If another one has its name there, it is the one that
+    sees the entry, for nobody asks for the old id again.
     """
-    number = teamid.folder_name(_id_of(clone, clone.team_of(path), rev))
+    team = clone.team_of(path)
+    name = clone.folder(team) + teamid.FILE
+    heir = teamid.first_line(gitobjects.texts(clone.top, gone, [name])[name]) if (
+        gone and team) else None
+    number = teamid.folder_name(heir or _id_of(clone, team, rev))
     return os.path.join(private(), number, "aside")
 
 
@@ -110,17 +116,17 @@ def _short_name(folder, path):
         os.fsencode(path)).hexdigest()[:8])
 
 
-def lay(clone, path, text, rev=None, into=None):
+def lay(clone, path, text, rev=None, into=None, gone=None):
     """Lay the text of this file on the shelf of its team -> the folder of the entry.
 
-    `rev`: the commit in which the team is called so. `into`: an entry that is
-    there. A path that the shelf cannot hold, because it is longer there, stops
-    nobody: the text gets a short name, and its real path stands beside it.
+    `rev`: the commit in which the team is called so, `gone`: see place(). `into`: an
+    entry that is there. A path that the shelf cannot hold, because it is longer there,
+    stops nobody: the text gets a short name, and its real path stands beside it.
     GitError names the file if nothing can be written at all.
     """
     folder = into
     try:
-        folder = folder or new_entry(place(clone, path, rev))
+        folder = folder or new_entry(place(clone, path, rev, gone))
         short = _short_name(folder, path)
         try:
             # An older text may stand under the short name: there is only one place.

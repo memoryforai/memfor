@@ -69,6 +69,19 @@ class KeyStaysOutTest(KeyTestCase):
         self.assertSaved(self.save("ops", self.note("ops", "a.md", "\n".join(ORDINARY))),
                          "teams/ops/a.md")
 
+    def test_a_new_private_key_between_two_old_lines(self):
+        block = FORMS["a private key"][0]
+        text = "# How to\n%s\n%s\n" + block.replace("BEGIN", "END") + "\n"
+        name = self.note("ops", "key.md", text % (block, "Old+" * 16))
+        self.by_hand("a colleague")
+        self.note("ops", "key.md", text % (block, "New+" * 16))
+        answer = self.save("ops", name)
+        self.assertEqual(answer.notes[0], ("looks like a key", dict(
+            file=name, line=3, what="a private key")))
+        self.assertNotIn(b"New+", self.text(name))
+        self.note("ops", "key.md", "more\n" + text % (block, "Old+" * 16))
+        self.assertSaved(self.save("ops", name), name)
+
     def test_an_old_key_stops_nobody(self):
         note = self.note("ops", "old.md", "one\n%s\n" % KEY)
         self.by_hand("somebody has not looked")
