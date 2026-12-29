@@ -92,6 +92,7 @@ START_MODULES = (
     ("tests.integration.test_start_gate", SYSTEMS, ""),
     ("tests.integration.test_start_harness", SYSTEMS, ""),
     ("tests.integration.test_start_real", SYSTEMS, ""),
+    ("tests.integration.test_start_status", SYSTEMS, ""),
     ("tests.integration.test_wall_trial", ("windows",),
      "Only Windows has permissions that can lock a session out of a folder "
      "without an administrator."),
@@ -131,7 +132,9 @@ START_MODULES = (
     ("tests.unit.ops.test_saverundo", SYSTEMS, ""),
     ("tests.unit.ops.test_shelf", SYSTEMS, ""),
     ("tests.unit.ops.test_shelfcopy", SYSTEMS, ""),
+    ("tests.unit.ops.test_shelllock", SYSTEMS, ""),
     ("tests.unit.ops.test_startcmd", SYSTEMS, ""),
+    ("tests.unit.ops.test_statuscmd", SYSTEMS, ""),
 )
 
 #: The modules of START_MODULES that open the real Claude Code and Codex. Only
@@ -140,6 +143,7 @@ START_MODULES = (
 NEEDS_REAL_PROGRAMS = (
     "tests.integration.test_harness_present",
     "tests.integration.test_start_gate",
+    "tests.integration.test_start_status",
     "tests.integration.test_start_harness",
     "tests.integration.test_start_real",
     "tests.integration.test_wall_trial",

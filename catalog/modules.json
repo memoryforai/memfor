@@ -1295,6 +1295,11 @@
     {
       "layer": "lib",
       "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/shelllock.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
       "path": "scripts/agentware_lib/ops/skillcluster.py"
     },
     {
@@ -1306,6 +1311,11 @@
       "layer": "lib",
       "line_cap": 600,
       "path": "scripts/agentware_lib/ops/startcmd.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/statuscmd.py"
     },
     {
       "layer": "lib",
@@ -2780,6 +2790,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/integration/test_start_status.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/integration/test_strangler_routing.py"
     },
     {
@@ -4160,6 +4175,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/ops/test_shelllock.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/ops/test_skill_pin_floor.py"
     },
     {
@@ -4181,6 +4201,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/ops/test_startcmd.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/ops/test_statuscmd.py"
     },
     {
       "layer": "tests",
@@ -5185,7 +5210,8 @@
         "agentware_lib.ops.gate",
         "agentware_lib.ops.harnessopts",
         "agentware_lib.ops.namedplaces",
-        "agentware_lib.ops.startcmd"
+        "agentware_lib.ops.startcmd",
+        "agentware_lib.ops.statuscmd"
       ],
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [
@@ -5305,7 +5331,8 @@
       ],
       "depended_on_by": [
         "agentware_lib.core.cmdline",
-        "agentware_lib.ops.startcmd"
+        "agentware_lib.ops.startcmd",
+        "agentware_lib.ops.statuscmd"
       ],
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [
@@ -5744,7 +5771,8 @@
         "agentware_lib.features.skillowner",
         "agentware_lib.ops.gate",
         "agentware_lib.ops.harnessopts",
-        "agentware_lib.ops.startcmd"
+        "agentware_lib.ops.startcmd",
+        "agentware_lib.ops.statuscmd"
       ],
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [
@@ -5920,6 +5948,7 @@
         "agentware_lib.ops.scaffoldunit",
         "agentware_lib.ops.staging",
         "agentware_lib.ops.startcmd",
+        "agentware_lib.ops.statuscmd",
         "agentware_lib.ops.steering",
         "agentware_lib.ops.templaterefresh",
         "agentware_lib.ops.tickcmd",
@@ -6207,7 +6236,9 @@
         "agentware_lib.ops.gitenv",
         "agentware_lib.ops.kbgit",
         "agentware_lib.ops.savebranch",
-        "agentware_lib.ops.staging"
+        "agentware_lib.ops.staging",
+        "agentware_lib.ops.startcmd",
+        "agentware_lib.ops.statuscmd"
       ],
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [
@@ -6259,7 +6290,8 @@
         "agentware_lib.ops.codexopts",
         "agentware_lib.ops.gate",
         "agentware_lib.ops.harnessopts",
-        "agentware_lib.ops.startcmd"
+        "agentware_lib.ops.startcmd",
+        "agentware_lib.ops.statuscmd"
       ],
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [
@@ -6323,7 +6355,8 @@
         "agentware_lib.ops.gate",
         "agentware_lib.ops.harnessopts",
         "agentware_lib.ops.namedplaces",
-        "agentware_lib.ops.startcmd"
+        "agentware_lib.ops.startcmd",
+        "agentware_lib.ops.statuscmd"
       ],
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [
@@ -9529,7 +9562,9 @@
         "holds_all",
         "unsent"
       ],
-      "depended_on_by": [],
+      "depended_on_by": [
+        "agentware_lib.ops.statuscmd"
+      ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
         "agentware_lib.ops.gitenv",
@@ -9767,7 +9802,8 @@
       "depended_on_by": [
         "agentware_lib.ops.codexopts",
         "agentware_lib.ops.harnessopts",
-        "agentware_lib.ops.namedplaces"
+        "agentware_lib.ops.namedplaces",
+        "agentware_lib.ops.shelllock"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
@@ -9800,6 +9836,7 @@
         "_instructions",
         "_is_of_project",
         "_is_our_server",
+        "_lock",
         "_open",
         "_opens_here",
         "_opens_nothing",
@@ -9817,7 +9854,8 @@
         "_table",
         "_toml",
         "_too_weak",
-        "argv"
+        "argv",
+        "lock_of"
       ],
       "depended_on_by": [
         "agentware_lib.ops.harnessopts"
@@ -10222,7 +10260,8 @@
         "agentware_lib.ops.shelf",
         "agentware_lib.ops.shelfcopy",
         "agentware_lib.ops.staging",
-        "agentware_lib.ops.startcmd"
+        "agentware_lib.ops.startcmd",
+        "agentware_lib.ops.statuscmd"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
@@ -10335,12 +10374,15 @@
         "_handed",
         "_hook",
         "_hooks_are_off",
+        "_note_lock",
         "_open_folders",
         "claude_path",
+        "lock_of",
         "options"
       ],
       "depended_on_by": [
-        "agentware_lib.ops.startcmd"
+        "agentware_lib.ops.startcmd",
+        "agentware_lib.ops.statuscmd"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
@@ -10351,7 +10393,8 @@
         "agentware_lib.core.startrecord",
         "agentware_lib.core.wholefile",
         "agentware_lib.ops.closedplaces",
-        "agentware_lib.ops.codexopts"
+        "agentware_lib.ops.codexopts",
+        "agentware_lib.ops.shelllock"
       ],
       "layer": "ops",
       "name": "agentware_lib.ops.harnessopts",
@@ -10375,7 +10418,8 @@
         "git_is_work_tree",
         "git_status",
         "git_toplevel",
-        "git_tracked_paths"
+        "git_tracked_paths",
+        "what_waits"
       ],
       "depended_on_by": [
         "agentware_lib.features.dreamsteps.stephealthgate",
@@ -10389,7 +10433,9 @@
         "agentware_lib.ops.kbpull",
         "agentware_lib.ops.kbstage",
         "agentware_lib.ops.kbsync",
-        "agentware_lib.ops.staging"
+        "agentware_lib.ops.staging",
+        "agentware_lib.ops.startcmd",
+        "agentware_lib.ops.statuscmd"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
@@ -12103,7 +12149,8 @@
         "agentware_lib.ops.branchword",
         "agentware_lib.ops.savecopy",
         "agentware_lib.ops.saver",
-        "agentware_lib.ops.shelfcopy"
+        "agentware_lib.ops.shelfcopy",
+        "agentware_lib.ops.statuscmd"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
@@ -12206,7 +12253,8 @@
         "agentware_lib.ops.savecopy",
         "agentware_lib.ops.savekeys",
         "agentware_lib.ops.saver",
-        "agentware_lib.ops.shelfcopy"
+        "agentware_lib.ops.shelfcopy",
+        "agentware_lib.ops.statuscmd"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
@@ -12878,6 +12926,30 @@
     },
     {
       "anchor_symbols": [
+        "_broken",
+        "_sandbox",
+        "_way_out",
+        "look",
+        "own_file"
+      ],
+      "depended_on_by": [
+        "agentware_lib.ops.harnessopts"
+      ],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [
+        "agentware_lib.ops.closedplaces"
+      ],
+      "layer": "ops",
+      "name": "agentware_lib.ops.shelllock",
+      "not_owns": "the settings of a start (agentware_lib.ops.harnessopts); the same question for Codex (agentware_lib.ops.codexopts); the sentences (agentware_lib.core.saystart).",
+      "owns": "look(), which says whether the sandbox of Claude Code, as this person has set it, closes the other memories to its commands: a wall, or which guard; and own_file(), the settings file of this person.",
+      "path": "scripts/agentware_lib/ops/shelllock.py",
+      "test_file": "tests/unit/ops/test_shelllock.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
         "_SKILL_CLUSTER_DENSITY_MIN",
         "_SKILL_CLUSTER_EDGE_MIN",
         "_SKILL_CLUSTER_MAX_SIZE",
@@ -12960,7 +13032,8 @@
         "agentware_lib.ops.asideword",
         "agentware_lib.ops.kbgit",
         "agentware_lib.ops.kbsync",
-        "agentware_lib.ops.orglint"
+        "agentware_lib.ops.orglint",
+        "agentware_lib.ops.statuscmd"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
@@ -13003,7 +13076,9 @@
         "open_child",
         "project_of"
       ],
-      "depended_on_by": [],
+      "depended_on_by": [
+        "agentware_lib.ops.statuscmd"
+      ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
         "agentware_lib.core.cmdline",
@@ -13011,10 +13086,12 @@
         "agentware_lib.core.config.whichteam",
         "agentware_lib.core.mayuse",
         "agentware_lib.core.paths",
+        "agentware_lib.core.say",
         "agentware_lib.core.saystart",
         "agentware_lib.core.startrecord",
         "agentware_lib.ops.gitenv",
-        "agentware_lib.ops.harnessopts"
+        "agentware_lib.ops.harnessopts",
+        "agentware_lib.ops.kbgit"
       ],
       "layer": "ops",
       "name": "agentware_lib.ops.startcmd",
@@ -13022,6 +13099,50 @@
       "owns": "main(), the line of `memfor` from its words to the exit code of the harness; what a word there means (_Line); the project of a start (project_of); environment(), what the harness gets of the calling shell, and the one named list of what it does not get; and open_child(), the only place that starts a harness on Windows.",
       "path": "scripts/agentware_lib/ops/startcmd.py",
       "test_file": "tests/unit/ops/test_startcmd.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "_git",
+        "_kept",
+        "_lock",
+        "_news",
+        "_place",
+        "_several",
+        "_unsent",
+        "_who",
+        "_who_ends_it",
+        "_words",
+        "_would_open",
+        "look",
+        "main"
+      ],
+      "depended_on_by": [],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [
+        "agentware_lib.core.config.mysettings",
+        "agentware_lib.core.config.whichteam",
+        "agentware_lib.core.mayuse",
+        "agentware_lib.core.paths",
+        "agentware_lib.core.say",
+        "agentware_lib.core.saystart",
+        "agentware_lib.core.startrecord",
+        "agentware_lib.ops.branchword",
+        "agentware_lib.ops.gitenv",
+        "agentware_lib.ops.harnessopts",
+        "agentware_lib.ops.kbgit",
+        "agentware_lib.ops.savebranch",
+        "agentware_lib.ops.savelist",
+        "agentware_lib.ops.staging",
+        "agentware_lib.ops.startcmd"
+      ],
+      "layer": "ops",
+      "name": "agentware_lib.ops.statuscmd",
+      "not_owns": "the decision for a team (agentware_lib.core.config.whichteam); what waits and what lies aside (agentware_lib.ops.saver, by ops.kbgit.what_waits); on which branch a memory is kept (ops.savebranch) and whether git sends it elsewhere now (ops.branchword); what is a wall (ops.harnessopts.lock_of); the sentences (core.saystart and core.say).",
+      "owns": "main(), its words; look(), what it knows, as one dict; what is in git here and not on the server yet, which unsaved file holds up the news of the others, and which files stay out of git.",
+      "path": "scripts/agentware_lib/ops/statuscmd.py",
+      "test_file": "tests/unit/ops/test_statuscmd.py",
       "test_file_present": true,
       "verbs": []
     },

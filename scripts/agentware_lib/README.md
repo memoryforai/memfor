@@ -300,6 +300,8 @@ NOW (see `planned_layout` in the manifest for the full target map).
 | `agentware_lib.ops.harnessopts` | ops | with which arguments, variables and files a start opens its harness (`options`), and `SAVING_WORDS`, the one list of commands that may save from inside a sandbox | `tests/unit/ops/test_harnessopts.py` |
 | `agentware_lib.ops.gate` | ops | main(), behind `scripts/hooks/gate.sh EVENT open\|locked RECORD`; the chat file of a chat in Claude Code; the note of a harness process that a start did not open itself; answer(), the decision for one event. | `tests/unit/ops/test_gate.py` |
 | `agentware_lib.ops.namedplaces` | ops | check(), which refuses a call of a tool that names another memory, a chat of another team, a file of memfor itself, or on Windows a program outside of the session; Lock, what it compares with. | `tests/unit/ops/test_namedplaces.py` |
+| `agentware_lib.ops.shelllock` | ops | look(), which says whether the sandbox of Claude Code, as this person has set it, closes the other memories to its commands: a wall, or which guard; and own_file(), the settings file of this person. | `tests/unit/ops/test_shelllock.py` |
+| `agentware_lib.ops.statuscmd` | ops | main(), its words; look(), what it knows, as one dict; what is in git here and not on the server yet, which unsaved file holds up the news of the others, and which files stay out of git. | `tests/unit/ops/test_statuscmd.py` |
 
 ## Naming disambiguation ("gate"/"lint" fan out — the manifest resolves each to ONE module)
 

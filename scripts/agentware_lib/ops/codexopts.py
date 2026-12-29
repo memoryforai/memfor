@@ -53,7 +53,8 @@ _GLOB = re.compile(r"[*?\[\]]")     # these signs make a path in a profile a pat
 
 
 def argv(record, project, role, words, settings, persona, environ):
-    """(all arguments, lines for the person). `settings`: None without another memory.
+    """(all arguments, lines for the person, "wall" or the name of a guard in
+    saystart.told()). `settings`: None without another memory.
     `environ`: what the commands of the chat must find in their environment."""
     project = os.path.realpath(project) if project else ""
     skills, closed = {}, []
@@ -73,9 +74,19 @@ def argv(record, project, role, words, settings, persona, environ):
         ours += _set("skills.config", [
             {"path": os.path.join(f, "SKILL.md"), "enabled": False}
             for f in sorted(skills.values())])
-    permission, words, says = _permission(record, project, role, words, own, closed)
+    permission, words, says, lock = _permission(record, project, role, words, own, closed)
     cut = words.index("--") if "--" in words else len(words)
-    return words[:cut] + ours + permission + words[cut:], says
+    return words[:cut] + ours + permission + words[cut:], says, lock
+
+
+def lock_of(record):
+    """What a chat without words of its own would have: see argv()."""
+    own = _own_settings(record, ())
+    return _lock(_own_sandbox(own, [], record["ROLE"])[0], _too_weak(own))
+
+
+def _lock(chosen, weak):
+    return "guard, own sandbox" if chosen else "guard, Windows" if weak else "wall"
 
 
 # --- values ------------------------------------------------------------------------
@@ -150,18 +161,20 @@ def _skills(record):
 
 # --- the permission ----------------------------------------------------------------
 def _permission(record, project, role, words, own, closed):
-    """(the options for what the chat may do, the words that go on, lines to say)."""
+    """(the options for what the chat may do, the words that go on, lines to say, what
+    closes the other memories)."""
     chosen, words = _own_sandbox(own, words, role)
     weak = _too_weak(own)
+    lock = _lock(chosen, weak)
     if role == "plan" and (weak or not closed):
-        return ["--sandbox", "read-only"], words, []
-    if chosen or weak and role == "work":
-        return (["--add-dir", project] if project else []), words, []
+        return ["--sandbox", "read-only"], words, [], lock
+    if chosen or weak:
+        return (["--add-dir", project] if project else []), words, [], lock
     writes, says = role == "work" and _has_git(project), []
     if role == "work" and project and not writes and not _said_before(record):
         says = [saystart.told("no git")]
     return _set("default_permissions", "memfor") + _set("permissions.memfor", _profile(
-        record, project, writes, closed)), words, says
+        record, project, writes, closed)), words, says, lock
 
 
 def _own_sandbox(own, words, role):
@@ -426,6 +439,7 @@ _EXPORTS = [
     "NO_LOCK",
     "WINDOWS",
     "argv",
+    "lock_of",
 ]
 
 __all__ = list(_EXPORTS)

@@ -81,7 +81,8 @@ class HandOverTest(CodexTestCase):
         self.assertEqual(inside, dict(startrecord.handover(self.made),
                                       AGENTWARE_INVOKED_FROM=self.shop))
         self.assertEqual(self.done.environ, inside)
-        self.assertEqual(self.done.files, [])
+        self.assertEqual([os.path.basename(f).partition(".")[2] for f in self.done.files],
+                         ["lock.json"])
         self.assertEqual(given["memories"], {"use_memories": False,
                                              "generate_memories": False})
         self.assertNotIn("mcp_servers", given)

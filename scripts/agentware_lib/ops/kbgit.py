@@ -109,23 +109,25 @@ def cmd_kb_git_status(args):
 
 
 def _say_what_waits(target):
-    """To the error output: what is written and cannot go into git now, and why."""
-    # Function-local: the saver stands on kbstage, and that on this module.
-    import agentware_lib.ops.saver as saver
-    import agentware_lib.ops.staging as staging
-    folder, team, area = staging._memory_of(target)
-    said = _refusal(saver.waiting(folder, team, area))
-    said += [say.saved(s, **parts) for s, parts in
-             saver.keys_waiting(folder, team, area)]
-    aside = saver.lies(folder, team)
-    if aside:
-        said.append(say.saved(aside[0], **aside[1]))
+    said = [say.saved(situation, **parts) for situation, parts in what_waits(target)]
     if said:
         sys.stderr.write("\n".join(said) + "\n")
 
 
+def what_waits(target):
+    """What is written in this memory and cannot go into git now, and what lies on the
+    shelf: [(situation, parts)] for say.saved(). It asks no server and changes nothing."""
+    # Function-local: the saver stands on kbstage, and that on this module.
+    import agentware_lib.ops.saver as saver
+    import agentware_lib.ops.staging as staging
+    folder, team, area = staging._memory_of(target)
+    aside = saver.lies(folder, team)
+    return (_refusal(saver.waiting(folder, team, area))
+            + saver.keys_waiting(folder, team, area) + ([aside] if aside else []))
+
+
 def _refusal(waits):
-    """The lines for the answer of saver.waiting()."""
+    """The situations for the answer of saver.waiting()."""
     if waits is None:
         return []
     refusal, files = waits
@@ -134,9 +136,9 @@ def _refusal(waits):
         situation, parts["n"] = "files not in git", len(files)
     elif files:
         parts["file"] = files
-    said = [say.saved(situation, **parts)]
+    said = [(situation, parts)]
     if situation.startswith("other branch"):
-        said.append(say.saved("other branch, wrong one", **parts))
+        said.append(("other branch, wrong one", parts))
     return said
 
 

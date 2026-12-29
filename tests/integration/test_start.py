@@ -317,6 +317,25 @@ class MemforTest(StartTestCase):
         self.assertRegex(got, r"^--settings \S+\.claude\.json --agent agentware-planner hi$")
         self.assertEqual(said, "memfor: shop, Claude Code.\n")
 
+    def test_the_status_in_an_editor_that_a_chat_has_opened(self):
+        """R17: its terminal keeps the variables of that chat, also after its end."""
+        self.build("client", default={"harness": "claude"})
+        session, env = self.start("memfor")
+        found, _ = self.memfor("status", "--json", code=0, **env)
+        self.assertEqual((found["chat"], found["team"], found["closed"]), (True, None, None))
+        session.end()
+        found, _ = self.memfor("status", "--json", code=0, **env)
+        self.assertEqual((found["chat"], found["team"], found["closed"]), (False, None, None))
+        self.build("memories", "work")
+        session, env = self.start("memfor --team ops")
+        _, said = self.memfor("status", code=125, **env)
+        self.assertIn("Nothing was read.", said)
+        session.end()
+        _, said = self.memfor("status", code=125, **env)
+        self.assertIn("this terminal was opened by a session that has ended", said)
+        found, _ = self.memfor("--team", "work/ui", "status", "--json", code=0)
+        self.assertEqual((found["team"], found["why"]), ("ui", "typed"))
+
     def test_the_folder_of_a_team_and_a_folder_of_its_name(self):
         self.build("memories", "work", harness="codex")
         folder = self.folder("code", "shop", "ui")      # in the git folder of the shop

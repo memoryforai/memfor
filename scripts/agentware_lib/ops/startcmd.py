@@ -29,10 +29,12 @@ import agentware_lib.core.config.mysettings as mysettings
 import agentware_lib.core.config.whichteam as whichteam
 import agentware_lib.core.mayuse as mayuse
 import agentware_lib.core.paths as paths
+import agentware_lib.core.say as say
 import agentware_lib.core.saystart as saystart
 import agentware_lib.core.startrecord as startrecord
 import agentware_lib.ops.gitenv as gitenv
 import agentware_lib.ops.harnessopts as harnessopts
+import agentware_lib.ops.kbgit as kbgit
 
 Refused = startrecord.Refused
 
@@ -69,6 +71,7 @@ _GONE = frozenset((
 
 HELP = """usage: memfor [FOLDER] [--team TEAM] [--harness claude|codex] [--repo REPO]
               [--role work|plan] [-- WORDS]
+       memfor status [--json]
 
 Opens a chat that remembers, in this folder or in FOLDER.
 
@@ -78,6 +81,7 @@ Opens a chat that remembers, in this folder or in FOLDER.
   --harness    the program that opens
   --role       work (without a word) or plan
   WORDS        go to the harness as they are, for example a first message
+  status       says where your notes go, and what is not in git or not sent yet
 
 MEMFOR_TEAM, MEMFOR_REPO and MEMFOR_HARNESS mean the same as the options.
 """
@@ -352,7 +356,9 @@ def _say(choice, record, more):
     team = choice.team if mayuse.others(record, settings) else None
     said = [saystart.start_line(record["PROJECT"], record["HARNESS"], team, choice.why,
                                 by=choice.by)]
-    sys.stderr.write("".join(line + "\n" for line in said + list(more)))
+    said += list(more) + [say.saved(situation, **parts)
+                          for situation, parts in kbgit.what_waits(record["MEMORY"])]
+    sys.stderr.write("".join(line + "\n" for line in said))
 
 
 # --- the harness ---------------------------------------------------------------------

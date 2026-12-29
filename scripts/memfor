@@ -23,7 +23,7 @@ if _SCRIPTS_DIR not in sys.path:
 import agentware_lib.ops.startcmd as startcmd  # noqa: E402
 
 #: Word -> the module whose main(argv) does it; it is loaded only for its word.
-COMMANDS = {}
+COMMANDS = {"status": "agentware_lib.ops.statuscmd"}
 
 
 def main(argv=None):

@@ -427,6 +427,11 @@ def start_line(project, harness, team=None, why=None, **parts):
     return said + "."
 
 
+_FOR_A_WALL = (
+    "For a wall, put this into the settings of Claude Code ({path}) and start again:\n"
+    '  "sandbox": {"enabled": true, "allowUnsandboxedCommands": false}\n'
+    "Then ssh, docker, gh and database programs may fail.")
+
 #: What is no refusal: said below the start line, or by a status.
 _TOLD = {
     # Once for each project, because Codex may change nothing in such a folder.
@@ -434,6 +439,26 @@ _TOLD = {
               "To allow it:  {git_init}",
     "lock missing": "since this chat was opened, another memory has come to this computer. "
                     "This chat is not locked to {team} yet. " + _AGAIN,
+    # --- memfor status
+    "no chat": "this terminal belongs to no chat. {line} opens the one above.",
+    "no chat, no start": "this terminal belongs to no chat, and none can be opened here "
+                         "yet.",
+    "place": "notes go to {memory}, written by {me}.",
+    "place, nobody": "notes go to {memory}.",
+    "place, several": 'notes go to {memory}, written by {me}, repository "{repository}".',
+    "wall": "other memories are closed to {chat} by a wall.",
+    "guard, shell": "other memories are closed to {chat} by a guard only: the file tools "
+                    "cannot open them, but a command that hides the name can still read "
+                    "them. " + _FOR_A_WALL,
+    "guard, reason": "other memories are closed to {chat} by a guard only: the file tools "
+                     "cannot open them, but a command that hides the name may still read "
+                     "them. The sandbox of Claude Code is on, and {reason}.",
+    "guard, Windows": "other memories are closed to {chat} by a guard only, not by "
+                      "Windows: not in this version.",
+    "guard, own sandbox": "other memories are closed to {chat} by a guard only, because "
+                          "you have chosen a sandbox of your own for Codex. The folder of "
+                          "memfor itself is not protected either.",
+    "guard, unknown": "other memories are closed to {chat} by a guard only.",
 }
 
 

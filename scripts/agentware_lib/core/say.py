@@ -199,6 +199,9 @@ _SAVED = {
     "waiting": ("saved", "Not sent yet: {reason}. The next save sends it.\n"
                 "What was saved once goes along, also if you change it. To send only "
                 "the last state:\n  {as_one}"),
+    "unsent": (
+        None, "{n} [file is|files are] in git here and not on the server yet: {file}. "
+        "The next save sends [it|them]."),
     "too slow": ("saved", "Not sent yet: no answer within {n} [second|seconds]. This "
                  "one waits as long as it takes:  {push}"),
     "not sent, other branch": ("saved", "Not sent yet: " + _KEPT_ELSEWHERE

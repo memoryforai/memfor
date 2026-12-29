@@ -10,6 +10,7 @@ import os
 import shlex
 import stat
 import unittest
+from unittest import mock
 
 import agentware_lib.core.saystart as saystart
 import agentware_lib.core.startrecord as startrecord
@@ -44,7 +45,7 @@ class ClaudeTest(OptionsTestCase):
         path = self.made.beside(".claude.json")
         self.assertEqual(done.argv, ["--settings", path, "--agent", "agentware-execution",
                                      "-p", "hi", "--resume", "x"])
-        self.assertEqual((done.files, done.says), ([path], []))
+        self.assertEqual((done.files, done.says), ([path, self.made.beside(".lock.json")], []))
         self.assertEqual(done.environ, dict(startrecord.handover(self.made),
                                             AGENTWARE_INVOKED_FROM=self.shop))
         if os.name != "nt":
@@ -116,6 +117,21 @@ class ClaudeTest(OptionsTestCase):
                                ("{", False), ('{"disableAllHooks": false}', False)):
                 self.write(path, text)
                 self.assertEqual(self.file().get("disableAllHooks"), want, (path, text))
+
+    def test_a_sandbox_that_the_person_has_chosen_holds(self):
+        """memfor never switches it on. If it is a wall, the chat cannot take it off."""
+        own = "Edit(%s)" % harnessopts.claude_path(harnessopts.shelllock.own_file())
+        with mock.patch.object(harnessopts.shelllock, "look", lambda _: ("wall", {})):
+            self.assertNotIn("enabled", self.file()["sandbox"])
+            self.more_memories()
+            data = self.file()
+        self.assertEqual([data["sandbox"][n] for n in (
+            "enabled", "allowUnsandboxedCommands", "failIfUnavailable")], [True, False, True])
+        self.assertIn(own, data["permissions"]["deny"])
+        with mock.patch.object(harnessopts.shelllock, "look", lambda _: ("guard, shell", {})):
+            data = self.file()
+        self.assertNotIn("enabled", data["sandbox"])
+        self.assertNotIn(own, data["permissions"]["deny"])
 
     def test_words_that_are_not_passed_on(self):
         for word in ("--settings", "--settings=x.json", "--bare", "--safe-mode",

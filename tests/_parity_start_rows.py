@@ -96,6 +96,13 @@ START_ROWS = (
      LOCAL, 22, "tests.unit.ops.test_namedplaces",
      "look only at the full path: a relative path and a link lead into the other "
      "memory"),
+    ("kb:the-status-says-wall-or-guard", "kb_integrity",
+     "`memfor status` (`ops.statuscmd`): the team, the memory, what is not in git or not "
+     "sent and why, and what closes the other memories to this chat; it says \"wall\" "
+     "only if nothing is known that leads out",
+     LOCAL, 22, "tests.unit.ops.test_statuscmd",
+     "call a chat that was opened before the sandbox was on closed by a wall: the person "
+     "trusts a lock that is not there"),
     ("kb:a-harness-is-opened-locked", "kb_integrity",
      "The options, variables and files of one start (`ops.harnessopts`): the "
      "hand-over, the closed places, no memory of the harness's own; no file of the "
@@ -196,6 +203,12 @@ START_PROBES = {
         "path": "scripts/agentware_lib/ops/namedplaces.py",
         "find": "        if any(_below(real, place) for place in lock.closed):",
         "replace": "        if False:"
+    },
+    "kb:the-status-says-wall-or-guard": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/harnessopts.py",
+        "find": "    if now == \"wall\" and lock != \"wall\":",
+        "replace": "    if False:"
     },
     "kb:a-harness-is-opened-locked": {
         "kind": "replace",
