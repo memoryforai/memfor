@@ -175,6 +175,34 @@
       "decided": 1500,
       "winner": "local",
       "rationale": "Plan decision, 'Seven unions that are logically impossible': 1500, preserving the committed R-RET-03 / R-RET-04 retrieval ladder including the stage-2 escalation to 3000 that the donor's 10000 default collapses -- one budget that large makes stage 1 and stage 2 indistinguishable and silently retires the escalation."
+    },
+    {
+      "node": [
+        "team",
+        "create"
+      ],
+      "dest": "name",
+      "option_strings": [
+        "--name"
+      ],
+      "field": "required",
+      "decided": false,
+      "winner": "later",
+      "rationale": "Decided after the adoption: both trees ask for --name, and the name may now stand there without it. It is additive, every line that was accepted still is; a line without any name still ends in the usage."
+    },
+    {
+      "node": [
+        "team",
+        "register"
+      ],
+      "dest": "name",
+      "option_strings": [
+        "--name"
+      ],
+      "field": "required",
+      "decided": false,
+      "winner": "later",
+      "rationale": "Decided after the adoption: both trees ask for --name, and the name may now stand there without it. It is additive, every line that was accepted still is; a line without any name still ends in the usage."
     }
   ],
   "exclusions": [
@@ -8506,7 +8534,7 @@
           "option_strings": [
             "--name"
           ],
-          "required": true,
+          "required": false,
           "nargs": null,
           "default": null,
           "choices": null,
@@ -8606,7 +8634,7 @@
           "option_strings": [
             "--name"
           ],
-          "required": true,
+          "required": false,
           "nargs": null,
           "default": null,
           "choices": null,

@@ -85,8 +85,8 @@ class Answer:
 class _Job:
     """One save at work."""
 
-    def __init__(self, clone, team, area, title):
-        self.team, self.title = team, title
+    def __init__(self, clone, team, area, title, beside=()):
+        self.team, self.title, self.beside = team, title, beside
         # Not only a part of the team's folder, nor all teams at once.
         self.whole = area is None and bool(team or clone.flat)
         self.area = (clone.folder(team) if self.whole
@@ -262,7 +262,7 @@ def _staged(clone, job, known):
     -> (go, no, the title of the commit, the Look).
     """
     for _ in range(LOOKS):
-        go, no = savelist.listed(clone, job.area, known)
+        go, no = savelist.listed(clone, job.area, known, job.beside)
         look = savekeys.look(clone, go)
         no += [(f, savekeys.WHY) for f in look.keys]
         go = [f for f in go if f not in look.keys]
@@ -429,7 +429,7 @@ def _plain_title(team):
     return lambda files: "chore(%s): save" % (team or "memory")
 
 
-def save(folder, team, wrote=None, area=None, title=None, limit=WAIT):
+def save(folder, team, wrote=None, area=None, title=None, limit=WAIT, beside=()):
     """Commit what was written in this memory -> Answer.
 
     folder  the folder of the memory: the one that holds `teams/`, or a flat memory
@@ -439,6 +439,7 @@ def save(folder, team, wrote=None, area=None, title=None, limit=WAIT):
             changed since
     area    only this part of the memory, for instance `teams/ui/fleet`
     title   title(files) -> the first line of the commit; it may raise Refused
+    beside  files of no team that go along, as git names them: see savelist.listed
     """
     if team and not os.path.isdir(os.path.join(folder, "teams", team)):
         raise FileNotFoundError("no team folder %s" % team)
@@ -449,7 +450,8 @@ def save(folder, team, wrote=None, area=None, title=None, limit=WAIT):
         return Answer("here")
     if is_engine(clone):
         return Answer("refused", failed=True)
-    began, job = time.time_ns(), _Job(clone, team, area, title or _plain_title(team))
+    began = time.time_ns()
+    job = _Job(clone, team, area, title or _plain_title(team), beside)
     answer = _saved(clone, job, wrote, limit)
     answer.wrote, answer.out, answer.stays = job.wrote, job.out, job.stays
     answer.began, answer.aside, answer.came = began, _lies(clone, team), job.came

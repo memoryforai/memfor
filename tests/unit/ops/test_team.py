@@ -30,6 +30,8 @@ What is asserted here is the module's PROMISE, not its shape:
     empty shape rather than raising — the read-only contract (INV-2) — and the
     scaffolder is never reached through it.
 
+Which names are refused, the ids, and the save and the send: `test_team_made.py`.
+
 Hermetic: every org root is a fresh mkdtemp; no live KB, no config writes (the
 config setter is captured, never called for real), no git.
 """
@@ -301,7 +303,8 @@ class TeamJoinTest(_TeamCase):
 
     def test_create_scaffolds_a_team_that_does_not_exist(self):
         rc, out, err = self.run_cmd(team_cmd="create", name="platform")
-        self.assertEqual((rc, err), (0, ""))
+        self.assertEqual((rc, err), (
+            0, "memfor: saved: teams/platform/MAIN.md and 3 more.\n"))
         self.assertIn("team create: alice -> platform", out)
         self.assertTrue(os.path.isfile(
             os.path.join(self.org, "teams", "platform", "MAIN.md")))

@@ -104,12 +104,13 @@ def twins(clone, known):
 
 
 # --- all of them -------------------------------------------------------------
-def _pending(clone, area):
-    """What git status names below `area`, but not what is staged as deleted and
-    still lies there: somebody takes it out of git at this moment.
+def _pending(clone, area, beside=()):
+    """What git status names below `area` and of `beside`, but not what is staged as
+    deleted and still lies there: somebody takes it out of git at this moment.
     """
     rows = gitenv.names(clone.top, LITERAL, "status", "--porcelain", "-z",
-                        "--no-renames", "--untracked-files=all", "--", area or ".")
+                        "--no-renames", "--untracked-files=all", "--", area or ".",
+                        *beside)
     return [row[3:] for row in rows
             if row[:2] != "D " or not os.path.lexists(clone.on_disk(row[3:]))]
 
@@ -120,15 +121,16 @@ def _may_go(clone, path):
     return bool(inner) and not notenames.local(inner) and not wholefile.is_side_file(path)
 
 
-def listed(clone, area, known):
+def listed(clone, area, known, beside=()):
     """(files for the commit, [(file that is left out, why)]).
 
     `area`: the folder that is saved, that of a team or a part of it. `known`: all
-    that git has of the memory.
+    that git has of the memory. `beside`: files that belong to no team and go along,
+    because the command that saves has written them: the member list.
     """
-    found = _pending(clone, area)
+    found = _pending(clone, area, beside)
     files = [f for f, spelled in zip(found, clone.spelled(found, known))
-             if f == spelled and _may_go(clone, f)]
+             if f == spelled and (f in beside or _may_go(clone, f))]
     double = twins(clone, known) if files else {}
     have, go, no = set(known), [], []
     for path in files:
@@ -137,7 +139,7 @@ def listed(clone, area, known):
             why = ("git has a second name for it, %s, that differs only in upper and "
                    "lower case" % double[path])
         elif not why and path not in have and os.path.lexists(clone.on_disk(path)):
-            why = notenames.bad_name(clone.inner(path))
+            why = notenames.bad_name(clone.inner(path) or path)
         if why:
             no.append((path, why))
         else:

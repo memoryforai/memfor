@@ -29,17 +29,20 @@ pending-approval roster is simply not there. Both are best-effort by design and
 NEITHER may ever raise or block the pull: a reconciliation that breaks the sync it
 follows is worse than the staleness it fixes.
 
-Layer deps: DOWNWARD only -- core.config/gitio/kblayout, knowledge.index,
+Layer deps: DOWNWARD only -- core.config/gitio/kblayout/placecheck/sayteam, knowledge.index,
 ops.kbgit, and inside the handler ops.typedword; `features.skillsync` is reached
 FUNCTION-LOCALLY inside the skills reconcile because that module reaches back into
 this surface and a module-scope edge would close the cycle.
 """
 
+import contextlib
 import os
 import subprocess  # noqa: F401 — resolves the by-name-imported gitio._git's LOAD_GLOBAL 'subprocess' (global-resolve gate)
 import sys
 
 import agentware_lib.core.config as config
+import agentware_lib.core.placecheck as placecheck
+import agentware_lib.core.sayteam as sayteam
 from agentware_lib.core.config import require_knowledge_dir
 from agentware_lib.core.gitio import (
     _git, git_is_work_tree)
@@ -181,16 +184,32 @@ def cmd_kb_git_pull(args):
         target = os.path.abspath(os.path.expanduser(override))
     else:
         typedword.folder_again(config.resolve_knowledge_dir())
-        target = require_knowledge_dir()
+        above = _team_to_come()
+        target = above or require_knowledge_dir()
         if not target:
             return 1
     if not _pull_preconditions(target):
         return 0
-    summary, went = typedword.receive(target)
+    with (contextlib.nullcontext() if override or not above
+          else typedword.teams_to_come(target)):
+        summary, went = typedword.receive(target)
+    if not override:  # the folder of the team may have come only now
+        wrong = placecheck.look()
+        target = target if wrong else config.resolve_knowledge_dir()
+        if wrong:
+            sys.stderr.write(sayteam.wrong_place(wrong, None) + "\n")
     if went:  # whether or not an entry came: a skill of an earlier day may still wait
         _skill_reconcile_after_pull(target)
     print("kb-git pull: %s" % summary)
     return 0
+
+
+def _team_to_come():
+    """The folder of the whole memory, if the settings name a team that is not in it:
+    this clone may be older than the team. No folder is made for it here.
+    """
+    wrong = placecheck.look()
+    return wrong.root if wrong and wrong.team is not None else None
 
 
 _EXPORTS = ["git_fetch", "_pull_preconditions",

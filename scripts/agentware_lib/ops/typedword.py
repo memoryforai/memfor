@@ -20,6 +20,7 @@ called failed. What did not go out is said, with the reason.
 """
 
 import collections
+import contextlib
 import json
 import os
 import sys
@@ -128,6 +129,25 @@ def folder_again(kdir):
         clone.mem = [clone.pre + orgkeys.ORG_TEAMS_DIR,
                      clone.pre + orgkeys.ORG_SHARED_DIR]
         _print(_first(clone, os.path.basename(kdir)))
+
+
+@contextlib.contextmanager
+def teams_to_come(root):
+    """This memory has teams, also if nothing of them is in the folder yet: a clone from
+    before the first team would look like a flat memory. An empty folder says so, and it
+    goes again if no team has come.
+    """
+    folder = os.path.join(root, orgkeys.ORG_TEAMS_DIR)
+    new = not os.path.isdir(folder)
+    if new:
+        with contextlib.suppress(OSError):  # then the news cannot come either
+            os.mkdir(folder)
+    try:
+        yield
+    finally:
+        if new:
+            with contextlib.suppress(OSError):  # it is not empty any more
+                os.rmdir(folder)
 
 
 def finish_move(target):
@@ -282,6 +302,7 @@ def what_waits(target):
 _EXPORTS = [
     "bring_back",
     "folder_again",
+    "teams_to_come",
     "finish_move",
     "Word",
     "received",

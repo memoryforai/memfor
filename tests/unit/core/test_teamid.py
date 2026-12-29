@@ -25,6 +25,16 @@ class ReadTest(GitTestCase):
             teamid.read(os.path.join(self.tmp, "ops"))
 
 
+class NewTest(unittest.TestCase):
+
+    def test_every_new_team_gets_another_one(self):
+        ids = {teamid.new() for _ in range(50)}
+        self.assertEqual(len(ids), 50)
+        for number in ids:
+            self.assertRegex(number, r"^[0-9a-f]{20}$")
+            self.assertEqual(len(number), teamid.LENGTH)
+
+
 class CalculateTest(GitTestCase):
 
     def calculated(self, folder, name):

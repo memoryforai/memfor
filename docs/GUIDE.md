@@ -346,12 +346,12 @@ Nothing changes for a single-operator install, because every rule here is off un
 ```bash
 scripts/agentware config --set-org-root ~/org-kb   # the clone
 scripts/agentware config --unset-knowledge-dir     # a personal knowledge dir would win over the team
-scripts/agentware team create --name platform      # makes teams/platform/ and adds you to it
-
-git -C ~/org-kb add teams                          # the first commit is made by hand
-git -C ~/org-kb commit -m "chore(kb): start the team knowledge base"
-git -C ~/org-kb push -u origin HEAD
+scripts/agentware team create platform             # makes teams/platform/, adds you, saves and sends it
 ```
+
+The name of a new team has only `a`-`z`, digits and `-`, begins with a letter and has at
+most 40 characters. If a colleague has just made a team of this name, the command says
+who, and makes nothing.
 
 **Join a team.** Each teammate clones the same repository, then:
 
@@ -359,14 +359,22 @@ git -C ~/org-kb push -u origin HEAD
 scripts/agentware config --set-org-root ~/org-kb
 scripts/agentware config --unset-knowledge-dir
 scripts/agentware team list
-scripts/agentware team register --name platform
+scripts/agentware team register platform
 ```
 
-`team create` and `team register` edit `teams/registry.json`, which sits outside
-every team folder, so the automatic commit leaves it alone. Commit and push that
-file yourself. The first agent session in a team folder runs onboarding; when it
+`team create` and `team register` commit and send the team folder and the member list
+`teams/registry.json` by themselves, also as the first commit of a new repository. Both
+write the id of the team into `teams/platform/.team-id`: a team is known by it, also
+after a new name. If you have copied a team folder, give the copy an id of its own:
+`scripts/agentware team register COPY --new-id`. The team becomes the default of this
+computer only if it has none yet. The first agent session in a team folder runs onboarding; when it
 asks where the knowledge base lives, give it the team folder that
 `scripts/agentware config --knowledge-dir-only` prints.
+
+**A wrong name makes nothing.** If your settings name a team or a folder that is not
+there, no hook writes a log, and every command that needs a memory ends with exit code
+125, the teams that are there, and the line to type. `kb-git pull` still works: your
+clone may be older than the team.
 
 After that, `learn`, `recall` and the loop work as usual, inside the team folder:
 
@@ -1036,6 +1044,9 @@ day-to-day work can never silently alter the orchestrator.
 - **It tries to onboard again / says FIRST_RUN** — the knowledge dir isn't
   configured or its `.initialized` sentinel is missing. Run
   `scripts/agentware config` to check; re-run onboarding if needed.
+- **It says NO_MEMORY, or a command ends with exit code 125** — your settings name a
+  folder or a team that is not on this computer. The line names the setting, and any
+  command names the way out. Do not onboard again: nothing is lost.
 - **An alias "command not found"** — run `source ~/.zshrc` (or your rc) or open a
   new terminal; confirm the block between `# >>> agentware aliases >>>` markers
   exists.

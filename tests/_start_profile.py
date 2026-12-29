@@ -24,10 +24,14 @@ START_MODULES = (
      "Only Windows has permissions that can lock a session out of a folder "
      "without an administrator."),
     ("tests.integration.test_writers_save", SYSTEMS, ""),
+    ("tests.integration.test_wrong_place", SYSTEMS, ""),
     ("tests.unit.core.test_notenames", SYSTEMS, ""),
     ("tests.unit.core.test_personterminal", SYSTEMS, ""),
+    ("tests.unit.core.test_placecheck", SYSTEMS, ""),
     ("tests.unit.core.test_say", SYSTEMS, ""),
+    ("tests.unit.core.test_sayteam", SYSTEMS, ""),
     ("tests.unit.core.test_teamid", SYSTEMS, ""),
+    ("tests.unit.core.test_teamname", SYSTEMS, ""),
     ("tests.unit.core.test_wholefile", SYSTEMS, ""),
     ("tests.unit.features.test_aftercommand", SYSTEMS, ""),
     ("tests.unit.features.test_dreamgit", SYSTEMS, ""),
@@ -57,8 +61,11 @@ START_MODULES = (
     ("tests.unit.ops.test_saverundo", SYSTEMS, ""),
     ("tests.unit.ops.test_savesend", SYSTEMS, ""),
     ("tests.unit.ops.test_saveserver", SYSTEMS, ""),
+    ("tests.unit.ops.test_savewritten", SYSTEMS, ""),
     ("tests.unit.ops.test_shelf", SYSTEMS, ""),
     ("tests.unit.ops.test_shelfcopy", SYSTEMS, ""),
+    ("tests.unit.ops.test_team_made", SYSTEMS, ""),
+    ("tests.unit.ops.test_teamsave", SYSTEMS, ""),
     ("tests.unit.ops.test_typedword", SYSTEMS, ""),
 )
 

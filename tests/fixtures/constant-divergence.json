@@ -8,7 +8,7 @@
  },
  "counts": {
   "legacy": 227,
-  "lib": 723,
+  "lib": 733,
   "legacy_only": 248,
   "shared": 227,
   "divergent": 17
@@ -18,6 +18,10 @@
   "undecided_max": 1
  },
  "multi_literal": {
+  "ASIDE": [
+   0,
+   2
+  ],
   "DREAM_STEP_FUNCS": [
    2,
    1
@@ -48,9 +52,13 @@
   ],
   "_EXPORTS": [
    0,
-   232
+   237
   ],
   "_HELD": [
+   0,
+   2
+  ],
+  "_LINES": [
    0,
    2
   ],
@@ -2059,13 +2067,13 @@
   },
   {
    "name": "_KERNEL_PATH_TOKENS",
-   "literal": "('scripts/agentware', 'scripts/hooks', '.claude', 'steering', 'AGENTS.md', 'CLAUDE.md', 'agentware.sh', 'session-start.sh', 'log-stop.sh', 'log-prompt.sh', 'log-tool.sh', 'log-subagent.sh', 'retrieval-state.sh', 'codex-stream.py', 'render-transcript.py', 'commit-msg', 'python.sh')",
+   "literal": "('scripts/agentware', 'scripts/hooks', '.claude', 'steering', 'AGENTS.md', 'CLAUDE.md', 'agentware.sh', 'session-start.sh', 'log-stop.sh', 'log-prompt.sh', 'log-tool.sh', 'log-subagent.sh', 'retrieval-state.sh', 'codex-stream.py', 'render-transcript.py', 'commit-msg', 'python.sh', 'place.sh')",
    "legacy_sites": [
     "scripts/agentware_legacy.py"
    ],
    "status": "resolved",
    "follow_up": "task 69",
-   "reason": "scripts/hooks/python.sh is new, and every hook runs it, so its bare name is refused too. The monolith's names are unchanged.",
+   "reason": "scripts/hooks/python.sh and place.sh are new, and every hook runs them, so their bare names are refused too. The monolith's names are unchanged.",
    "lib_sites": [
     "scripts/agentware_lib/ops/plangraph.py"
    ]

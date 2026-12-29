@@ -265,6 +265,11 @@
     {
       "layer": "lib",
       "line_cap": 600,
+      "path": "scripts/agentware_lib/core/placecheck.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
       "path": "scripts/agentware_lib/core/projectcontext.py"
     },
     {
@@ -280,7 +285,17 @@
     {
       "layer": "lib",
       "line_cap": 600,
+      "path": "scripts/agentware_lib/core/sayteam.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
       "path": "scripts/agentware_lib/core/teamid.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
+      "path": "scripts/agentware_lib/core/teamname.py"
     },
     {
       "layer": "lib",
@@ -1195,6 +1210,11 @@
     {
       "layer": "lib",
       "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/savewritten.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
       "path": "scripts/agentware_lib/ops/scaffoldcheck.py"
     },
     {
@@ -1291,6 +1311,11 @@
       "layer": "lib",
       "line_cap": 600,
       "path": "scripts/agentware_lib/ops/team.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/teamsave.py"
     },
     {
       "layer": "lib",
@@ -1486,6 +1511,11 @@
       "layer": "hooks",
       "line_cap": 250,
       "path": "scripts/hooks/log-tool.sh"
+    },
+    {
+      "layer": "hooks",
+      "line_cap": 250,
+      "path": "scripts/hooks/place.sh"
     },
     {
       "layer": "hooks",
@@ -2780,6 +2810,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/integration/test_wrong_place.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/__init__.py"
     },
     {
@@ -2845,12 +2880,27 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/core/test_placecheck.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/core/test_say.py"
     },
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/core/test_sayteam.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/core/test_teamid.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/core/test_teamname.py"
     },
     {
       "layer": "tests",
@@ -4060,6 +4110,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/ops/test_savewritten.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/ops/test_scaffoldcheck.py"
     },
     {
@@ -4126,6 +4181,16 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/ops/test_team.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/ops/test_team_made.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/ops/test_teamsave.py"
     },
     {
       "layer": "tests",
@@ -4820,6 +4885,7 @@
   "modules": [
     {
       "anchor_symbols": [
+        "_leads_nowhere",
         "assemble_parser",
         "build_parser",
         "cmd_whereami",
@@ -4832,11 +4898,16 @@
       "dependency_direction": "cli -> core, features, knowledge, ops, retrieval",
       "depends_on": [
         "agentware_lib.core.filelock",
+        "agentware_lib.core.placecheck",
         "agentware_lib.core.projectcontext",
         "agentware_lib.core.say",
+        "agentware_lib.core.sayteam",
         "agentware_lib.core.wholefile",
         "agentware_lib.features.aftercommand",
         "agentware_lib.features.migratecmd",
+        "agentware_lib.ops.kbpull",
+        "agentware_lib.ops.kbsync",
+        "agentware_lib.ops.typedword",
         "agentware_lib.verbs"
       ],
       "layer": "cli",
@@ -4975,7 +5046,9 @@
       "depended_on_by": [],
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [
-        "agentware_lib.core.config.configkeys"
+        "agentware_lib.core.config.configkeys",
+        "agentware_lib.core.placecheck",
+        "agentware_lib.core.sayteam"
       ],
       "layer": "core",
       "name": "agentware_lib.core.config.configresolve",
@@ -5205,6 +5278,7 @@
         "agentware_lib.ops.savemove",
         "agentware_lib.ops.saverundo",
         "agentware_lib.ops.team",
+        "agentware_lib.ops.teamsave",
         "agentware_lib.retrieval.bm25"
       ],
       "dependency_direction": "core -> (nothing above)",
@@ -5385,7 +5459,7 @@
       "depended_on_by": [
         "agentware_lib.core.gitio",
         "agentware_lib.core.notenames",
-        "agentware_lib.features.aftercommand",
+        "agentware_lib.core.placecheck",
         "agentware_lib.features.configcmd.cfgidentity",
         "agentware_lib.features.configcmd.cfgshow",
         "agentware_lib.features.dreamgate",
@@ -5403,6 +5477,7 @@
         "agentware_lib.ops.savelists",
         "agentware_lib.ops.savemove",
         "agentware_lib.ops.saver",
+        "agentware_lib.ops.savewritten",
         "agentware_lib.ops.team",
         "agentware_lib.retrieval.vectorcache"
       ],
@@ -5426,13 +5501,16 @@
         "same_name"
       ],
       "depended_on_by": [
+        "agentware_lib.core.placecheck",
+        "agentware_lib.core.teamname",
         "agentware_lib.features.aftercommand",
         "agentware_lib.ops.gitenv",
         "agentware_lib.ops.savelist",
         "agentware_lib.ops.savemerge",
         "agentware_lib.ops.savemove",
         "agentware_lib.ops.saver",
-        "agentware_lib.ops.shelf"
+        "agentware_lib.ops.shelf",
+        "agentware_lib.ops.teamsave"
       ],
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [
@@ -5493,6 +5571,8 @@
       "depended_on_by": [
         "agentware_lib.core.config.orgresolve",
         "agentware_lib.core.frontmatter",
+        "agentware_lib.core.placecheck",
+        "agentware_lib.core.sayteam",
         "agentware_lib.features.aftercommand",
         "agentware_lib.features.configcmd.cfgorg",
         "agentware_lib.knowledge.readguard",
@@ -5506,6 +5586,7 @@
         "agentware_lib.ops.savemerge",
         "agentware_lib.ops.staging",
         "agentware_lib.ops.team",
+        "agentware_lib.ops.teamsave",
         "agentware_lib.ops.typedword",
         "agentware_lib.retrieval.skillpin"
       ],
@@ -5755,6 +5836,43 @@
     },
     {
       "anchor_symbols": [
+        "Wrong",
+        "_is_team",
+        "_keeps_a_file",
+        "_listed",
+        "_raise",
+        "_said_by_env",
+        "_setting",
+        "holds_something",
+        "line",
+        "look",
+        "teams_here"
+      ],
+      "depended_on_by": [
+        "agentware_lib.cli",
+        "agentware_lib.core.config.configresolve",
+        "agentware_lib.core.sayteam",
+        "agentware_lib.ops.kbpull",
+        "agentware_lib.ops.team"
+      ],
+      "dependency_direction": "core -> (nothing above)",
+      "depends_on": [
+        "agentware_lib.core.kblayout",
+        "agentware_lib.core.notenames",
+        "agentware_lib.core.orgkeys",
+        "agentware_lib.core.wholefile"
+      ],
+      "layer": "core",
+      "name": "agentware_lib.core.placecheck",
+      "not_owns": "which folder the settings name (agentware_lib.core.config); the sentences for a person (agentware_lib.core.sayteam); which commands go on all the same (agentware_lib.cli); who is a member (agentware_lib.ops.team).",
+      "owns": "look(), whether the folder that the settings name is a place where nothing may be written: it is not there, or it is the folder of a team that nobody has made; line(), the same in one line for the start of a chat; teams_here(), the teams of a memory that can be used on this computer.",
+      "path": "scripts/agentware_lib/core/placecheck.py",
+      "test_file": "tests/unit/core/test_placecheck.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
         "VCS_MARKERS",
         "WHEREAMI_KEY_MIRRORS",
         "_canonical_project_key",
@@ -5862,6 +5980,7 @@
       ],
       "depended_on_by": [
         "agentware_lib.cli",
+        "agentware_lib.core.sayteam",
         "agentware_lib.features.aftercommand",
         "agentware_lib.features.dreamsteps.dreamgit",
         "agentware_lib.ops.asideword",
@@ -5872,6 +5991,7 @@
         "agentware_lib.ops.savebranch",
         "agentware_lib.ops.saveserver",
         "agentware_lib.ops.staging",
+        "agentware_lib.ops.teamsave",
         "agentware_lib.ops.typedword"
       ],
       "dependency_direction": "core -> (nothing above)",
@@ -5889,26 +6009,83 @@
     },
     {
       "anchor_symbols": [
+        "_another_team",
+        "_change",
+        "_no_memory",
+        "_no_team",
+        "_whole",
+        "said",
+        "wrong_place"
+      ],
+      "depended_on_by": [
+        "agentware_lib.cli",
+        "agentware_lib.core.config.configresolve",
+        "agentware_lib.ops.kbpull",
+        "agentware_lib.ops.team"
+      ],
+      "dependency_direction": "core -> (nothing above)",
+      "depends_on": [
+        "agentware_lib.core.orgkeys",
+        "agentware_lib.core.placecheck",
+        "agentware_lib.core.say",
+        "agentware_lib.core.teamname"
+      ],
+      "layer": "core",
+      "name": "agentware_lib.core.sayteam",
+      "not_owns": "whether a setting is wrong (agentware_lib.core.placecheck); which name is allowed (agentware_lib.core.teamname); the sentences after a save, and the function that builds a line to type (agentware_lib.core.say).",
+      "owns": "wrong_place(), the refusal of every command whose settings lead to no memory (M3 and M16 of the design); said(), the answers of `team create` and `team register`.",
+      "path": "scripts/agentware_lib/core/sayteam.py",
+      "test_file": "tests/unit/core/test_sayteam.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
         "COMPLETE",
         "FILE",
         "Shallow",
         "calculate",
         "first_line",
+        "new",
         "read"
       ],
       "depended_on_by": [
         "agentware_lib.ops.fetchedlook",
         "agentware_lib.ops.savelist",
-        "agentware_lib.ops.shelf"
+        "agentware_lib.ops.shelf",
+        "agentware_lib.ops.teamsave"
       ],
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [],
       "layer": "core",
       "name": "agentware_lib.core.teamid",
-      "not_owns": "git; the caller asks it for the first commits and says whether the clone is complete. Not the member list, and not the random id of a new team.",
-      "owns": "the file `.team-id` in the folder of a team (FILE, read()) and the id that a team gets that was made before there were ids (calculate()).",
+      "not_owns": "git; the caller asks it for the first commits and says whether the clone is complete. Not the member list, and not when a team gets an id.",
+      "owns": "the file `.team-id` in the folder of a team (FILE, read()), the random id of a new team (new()), and the id of one that was made before there were ids (calculate()).",
       "path": "scripts/agentware_lib/core/teamid.py",
       "test_file": "tests/unit/core/test_teamid.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "LONGEST",
+        "RESERVED",
+        "why_not"
+      ],
+      "depended_on_by": [
+        "agentware_lib.core.sayteam",
+        "agentware_lib.ops.team"
+      ],
+      "dependency_direction": "core -> (nothing above)",
+      "depends_on": [
+        "agentware_lib.core.notenames"
+      ],
+      "layer": "core",
+      "name": "agentware_lib.core.teamname",
+      "not_owns": "names that are there already, they stay valid; the id of a team (agentware_lib.core.teamid); the names of files (agentware_lib.core.notenames).",
+      "owns": "why_not(), the one answer to \"may a new team be called this?\"; RESERVED, the one list of the words that memfor keeps for itself.",
+      "path": "scripts/agentware_lib/core/teamname.py",
+      "test_file": "tests/unit/core/test_teamname.py",
       "test_file_present": true,
       "verbs": []
     },
@@ -5934,6 +6111,7 @@
         "agentware_lib.cli",
         "agentware_lib.core.frontmatter",
         "agentware_lib.core.kblayout",
+        "agentware_lib.core.placecheck",
         "agentware_lib.features.aftercommand",
         "agentware_lib.features.curationcmd",
         "agentware_lib.features.curationwrite",
@@ -5959,8 +6137,10 @@
         "agentware_lib.ops.savelist",
         "agentware_lib.ops.savemove",
         "agentware_lib.ops.saverundo",
+        "agentware_lib.ops.savewritten",
         "agentware_lib.ops.shelf",
         "agentware_lib.ops.team",
+        "agentware_lib.ops.teamsave",
         "agentware_lib.ops.typedword",
         "agentware_lib.retrieval.bench.benchledger",
         "agentware_lib.retrieval.scorecard"
@@ -5982,14 +6162,10 @@
       "anchor_symbols": [
         "ASIDE",
         "NOT_BY_ITSELF",
-        "_Save",
         "_all",
         "_by_team",
-        "_in_git",
         "_inner",
-        "_note_first",
         "_saves",
-        "_title",
         "after",
         "before"
       ],
@@ -5998,7 +6174,6 @@
       ],
       "dependency_direction": "features -> core, knowledge, ops, retrieval",
       "depends_on": [
-        "agentware_lib.core.kblayout",
         "agentware_lib.core.notenames",
         "agentware_lib.core.orgkeys",
         "agentware_lib.core.say",
@@ -6006,15 +6181,15 @@
         "agentware_lib.features.migratecmd",
         "agentware_lib.ops.gitenv",
         "agentware_lib.ops.saveanswer",
-        "agentware_lib.ops.savelists",
         "agentware_lib.ops.saver",
         "agentware_lib.ops.savesend",
+        "agentware_lib.ops.savewritten",
         "agentware_lib.ops.staging",
         "agentware_lib.ops.typedword"
       ],
       "layer": "features",
       "name": "agentware_lib.features.aftercommand",
-      "not_owns": "which commands write (agentware_lib.features.migratecmd); the list of the written files (agentware_lib.core.wholefile); the save, the send and the sentences (agentware_lib.ops.saver, agentware_lib.ops.savesend, agentware_lib.ops.saveanswer).",
+      "not_owns": "which commands write (agentware_lib.features.migratecmd); the list of the written files (agentware_lib.core.wholefile); the save and the send themselves (agentware_lib.ops.savewritten).",
       "owns": "after(), the one save and the one send behind every command that writes into the memory, with what is said and the exit code; before(), which puts a cut move right before such a command reads a note; and NOT_BY_ITSELF, the commands that never do this, with the reason of each.",
       "path": "scripts/agentware_lib/features/aftercommand.py",
       "test_file": "tests/unit/features/test_aftercommand.py",
@@ -9425,14 +9600,17 @@
         "TWO_STARTS",
         "Team",
         "_by_key",
+        "_ids",
         "_is_row_of",
         "_join_fields",
         "_join_rows",
         "_key",
+        "_name_of",
         "_renamed",
         "_rows",
         "_teams_of",
         "_untouched",
+        "_was_a_copy",
         "_word",
         "is_mine",
         "join_registry",
@@ -9446,6 +9624,7 @@
         "agentware_lib.ops.savemerge",
         "agentware_lib.ops.savemove",
         "agentware_lib.ops.savesend",
+        "agentware_lib.ops.teamsave",
         "agentware_lib.ops.typedword"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
@@ -9677,9 +9856,11 @@
         "agentware_lib.ops.saverundo",
         "agentware_lib.ops.savesend",
         "agentware_lib.ops.saveserver",
+        "agentware_lib.ops.savewritten",
         "agentware_lib.ops.shelf",
         "agentware_lib.ops.shelfcopy",
         "agentware_lib.ops.staging",
+        "agentware_lib.ops.teamsave",
         "agentware_lib.ops.typedword"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
@@ -9779,6 +9960,7 @@
         "agentware_lib.ops.shelf",
         "agentware_lib.ops.shelfcopy",
         "agentware_lib.ops.staging",
+        "agentware_lib.ops.teamsave",
         "agentware_lib.ops.typedword"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
@@ -9846,16 +10028,20 @@
         "_pull_preconditions",
         "_rebuild_kb_after_pull",
         "_skill_reconcile_after_pull",
+        "_team_to_come",
         "cmd_kb_git_pull",
         "git_fetch"
       ],
       "depended_on_by": [
+        "agentware_lib.cli",
         "agentware_lib.ops.savelists",
         "agentware_lib.ops.staging"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
         "agentware_lib.core.gitio",
+        "agentware_lib.core.placecheck",
+        "agentware_lib.core.sayteam",
         "agentware_lib.features.skilllock",
         "agentware_lib.features.skillsync",
         "agentware_lib.ops.kbgit",
@@ -9911,6 +10097,7 @@
         "register_kb_git"
       ],
       "depended_on_by": [
+        "agentware_lib.cli",
         "agentware_lib.features.fanoutmq.mqintegrate",
         "agentware_lib.ops.savesend"
       ],
@@ -11507,6 +11694,7 @@
       ],
       "depended_on_by": [
         "agentware_lib.features.aftercommand",
+        "agentware_lib.ops.savewritten",
         "agentware_lib.ops.staging",
         "agentware_lib.ops.typedword"
       ],
@@ -11720,8 +11908,8 @@
         "touched"
       ],
       "depended_on_by": [
-        "agentware_lib.features.aftercommand",
         "agentware_lib.ops.savesend",
+        "agentware_lib.ops.savewritten",
         "agentware_lib.ops.staging",
         "agentware_lib.ops.typedword"
       ],
@@ -11910,7 +12098,9 @@
         "agentware_lib.ops.saveanswer",
         "agentware_lib.ops.savelists",
         "agentware_lib.ops.savesend",
+        "agentware_lib.ops.savewritten",
         "agentware_lib.ops.staging",
+        "agentware_lib.ops.teamsave",
         "agentware_lib.ops.typedword"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
@@ -12008,6 +12198,7 @@
       ],
       "depended_on_by": [
         "agentware_lib.features.aftercommand",
+        "agentware_lib.ops.savewritten",
         "agentware_lib.ops.typedword"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
@@ -12073,6 +12264,38 @@
       "owns": "fetch(), the state of the one branch; branches(), all of them, only to look; push(), one commit to that branch, and what the answer means.",
       "path": "scripts/agentware_lib/ops/saveserver.py",
       "test_file": "tests/unit/ops/test_saveserver.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "ASIDE",
+        "Save",
+        "_title",
+        "files_for_git",
+        "note_first"
+      ],
+      "depended_on_by": [
+        "agentware_lib.features.aftercommand",
+        "agentware_lib.ops.teamsave"
+      ],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [
+        "agentware_lib.core.kblayout",
+        "agentware_lib.core.wholefile",
+        "agentware_lib.ops.gitenv",
+        "agentware_lib.ops.saveanswer",
+        "agentware_lib.ops.savelists",
+        "agentware_lib.ops.saver",
+        "agentware_lib.ops.savesend",
+        "agentware_lib.ops.staging"
+      ],
+      "layer": "ops",
+      "name": "agentware_lib.ops.savewritten",
+      "not_owns": "which commands do this, and which files belong to which team (agentware_lib.features.aftercommand; `team create` and `team register` do it by themselves: agentware_lib.ops.teamsave); the save, the send and the sentences (agentware_lib.ops.saver, agentware_lib.ops.savesend, agentware_lib.ops.saveanswer).",
+      "owns": "files_for_git(), the files that this process has written into a memory, as git names them; Save, the save and the send of one team, with what is said and the exit code; note_first(), the order in which files are named.",
+      "path": "scripts/agentware_lib/ops/savewritten.py",
+      "test_file": "tests/unit/ops/test_savewritten.py",
       "test_file_present": true,
       "verbs": []
     },
@@ -12573,7 +12796,8 @@
         "agentware_lib.ops.savemove",
         "agentware_lib.ops.saver",
         "agentware_lib.ops.savesend",
-        "agentware_lib.ops.shelfcopy"
+        "agentware_lib.ops.shelfcopy",
+        "agentware_lib.ops.teamsave"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
@@ -12705,6 +12929,7 @@
         "agentware_lib.ops.kbsync",
         "agentware_lib.ops.orglint",
         "agentware_lib.ops.savesend",
+        "agentware_lib.ops.savewritten",
         "agentware_lib.ops.typedword"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
@@ -12782,15 +13007,25 @@
     },
     {
       "anchor_symbols": [
+        "_check_registry",
+        "_is_known",
+        "_is_listed",
+        "_must_be_new",
+        "_name_arguments",
+        "_name_the_ids",
         "_registry_add_member",
         "_registry_add_member_locked",
         "_registry_lock",
         "_registry_lock_dir",
         "_scaffold_team_dir",
+        "_set_default",
         "_team_caller_handle",
+        "_team_folder",
         "_team_join",
+        "_team_joined",
         "_team_list",
         "_team_org_root",
+        "_write_team",
         "cmd_team",
         "cmd_team_list",
         "load_registry",
@@ -12808,8 +13043,12 @@
         "agentware_lib.core.filelock",
         "agentware_lib.core.kblayout",
         "agentware_lib.core.orgkeys",
+        "agentware_lib.core.placecheck",
         "agentware_lib.core.routing",
-        "agentware_lib.core.wholefile"
+        "agentware_lib.core.sayteam",
+        "agentware_lib.core.teamname",
+        "agentware_lib.core.wholefile",
+        "agentware_lib.ops.teamsave"
       ],
       "layer": "ops",
       "name": "agentware_lib.ops.team",
@@ -12825,6 +13064,51 @@
           "verb": "team"
         }
       ]
+    },
+    {
+      "anchor_symbols": [
+        "Refused",
+        "_beside",
+        "_calculated",
+        "_sends",
+        "_take_off_the_shelf",
+        "_written",
+        "folder_of",
+        "ids",
+        "maker",
+        "news",
+        "number",
+        "quiet",
+        "send",
+        "write"
+      ],
+      "depended_on_by": [
+        "agentware_lib.ops.team"
+      ],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [
+        "agentware_lib.core.filelock",
+        "agentware_lib.core.notenames",
+        "agentware_lib.core.orgkeys",
+        "agentware_lib.core.say",
+        "agentware_lib.core.teamid",
+        "agentware_lib.core.wholefile",
+        "agentware_lib.ops.fetchedlook",
+        "agentware_lib.ops.gitenv",
+        "agentware_lib.ops.gitobjects",
+        "agentware_lib.ops.saver",
+        "agentware_lib.ops.savewritten",
+        "agentware_lib.ops.shelf",
+        "agentware_lib.ops.typedword"
+      ],
+      "layer": "ops",
+      "name": "agentware_lib.ops.teamsave",
+      "not_owns": "the member list and the two commands (agentware_lib.ops.team); how an id is read or calculated (agentware_lib.core.teamid); the save and the send (agentware_lib.ops.savewritten); the sentences (agentware_lib.core.sayteam).",
+      "owns": "what `team create` and `team register` do besides the member list: news(), the server's state before a name is taken; quiet(), nothing else moves in the memory while they write; number(), the id that a team gets; send(), one save and one send with the member list, and the look whether the team there is the one that was made here.",
+      "path": "scripts/agentware_lib/ops/teamsave.py",
+      "test_file": "tests/unit/ops/test_teamsave.py",
+      "test_file_present": true,
+      "verbs": []
     },
     {
       "anchor_symbols": [
@@ -12922,15 +13206,18 @@
         "pushed",
         "receive",
         "received",
+        "teams_to_come",
         "what_waits"
       ],
       "depended_on_by": [
+        "agentware_lib.cli",
         "agentware_lib.features.aftercommand",
         "agentware_lib.features.dreamsteps.stepkbgit",
         "agentware_lib.features.dreamsteps.stepkbpull",
         "agentware_lib.ops.kbgit",
         "agentware_lib.ops.kbpull",
-        "agentware_lib.ops.kbsync"
+        "agentware_lib.ops.kbsync",
+        "agentware_lib.ops.teamsave"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [

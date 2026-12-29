@@ -472,6 +472,16 @@ class LintOrgTest(OrgLintCase):
         self.assertEqual(from_alpha, from_beta)
         self.assertEqual(from_alpha, from_nowhere)
 
+    def test_what_team_create_writes_is_clean(self):
+        """The id beside the notes, and the one in each row of the member list."""
+        _write(os.path.join(self.alpha, ".team-id"), "0123456789abcdef0123\n")
+        _write(os.path.join(self.teams, "registry.json"), json.dumps({
+            "teams": [{"name": "alpha"}],
+            "members": [{"user": "ana", "team": "alpha",
+                         "team_id": "0123456789abcdef0123"}]}))
+        rep = lint_org(self.alpha, strict=True)
+        self.assertEqual((rep["ok"], rep["errors"]), (True, []))
+
     def test_ok_is_false_iff_there_are_errors_never_warnings(self):
         _write(os.path.join(self.alpha, "templates", "learning-template.md"),
                "---\nid: \ntitle: \ncategory: c\ntags: []\nsummary: \n---\n")

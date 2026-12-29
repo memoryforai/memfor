@@ -52,6 +52,13 @@ fi
 # (plan/worklog/state) live there, NOT in the orchestrator package, so the
 # package stays read-only across projects.
 KDIR="$(scripts/agentware config --knowledge-dir-only 2>/dev/null || true)"
+# The settings lead to no memory: each command would refuse, so the run does not begin.
+if [[ -n "$KDIR" ]]; then
+  _place="$(scripts/agentware whereami 2>&1 >/dev/null)" || [[ $? -ne 125 ]] || {
+    echo "$_place"
+    exit 125
+  }
+fi
 
 # Find the feature's work directory. Preference order:
 #   1. <knowledge-dir>/work/<feature>   (the normal location for project work)

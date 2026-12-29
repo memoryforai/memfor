@@ -14,10 +14,11 @@ scripts/agentware -- a later seam); the fleet telemetry/reporter + org/template 
 the fleet org-root resolver _fleet_org_root (ops.fleet); and fleet provenance emit
 (emit_onboarding_metric -> ops.metrics).
 
-Layer deps: ops.team -> core (config/dates/filelock/kblayout/orgkeys/routing/wholefile) DOWNWARD +
+Layer deps: ops.team -> core (config/dates/filelock/kblayout/orgkeys/placecheck/routing/sayteam/
+teamname/wholefile) DOWNWARD +
 knowledge.index (index_path/save_index/_index_lock/KNOWLEDGE_SUBDIRS) DOWNWARD + the SAME-LAYER
 ops.fleet (imported as _fleet, for _fleet._fleet_org_root -- acyclic: fleet does NOT
-import team). Nothing above ops imports team.
+import team) and ops.teamsave (the id, the save and the send of the two commands). Nothing above ops imports team.
 
 Determinism: read-only parse (INV-2 tolerant) for the readers; _registry_add_member is
 an idempotent JSON mutation of teams/registry.json (deterministic, sort_keys writes);
@@ -42,10 +43,14 @@ import agentware_lib.core.dates as dates
 import agentware_lib.core.filelock as filelock
 import agentware_lib.core.kblayout as kblayout
 import agentware_lib.core.orgkeys as orgkeys
+import agentware_lib.core.placecheck as placecheck
 import agentware_lib.core.routing as routing
+import agentware_lib.core.sayteam as sayteam
+import agentware_lib.core.teamname as teamname
 import agentware_lib.core.wholefile as wholefile
 import agentware_lib.knowledge.index as index
 import agentware_lib.ops.fleet as _fleet
+import agentware_lib.ops.teamsave as teamsave
 
 
 def registry_path(org_root):
@@ -139,16 +144,21 @@ def _registry_add_member_locked(org_root, user, team, max_retries):
     RNG)."""
     for attempt in range(max_retries):
         reg = load_registry(org_root)
+        as_it_was = json.dumps(reg, sort_keys=True)
         # Ensure the team is listed.
         if not any(t.get("name") == team for t in reg["teams"]):
             reg["teams"].append({"name": team,
                                  "path": "%s/%s" % (orgkeys.ORG_TEAMS_DIR, team),
                                  "created": dates._today()})
         # Idempotent membership.
-        if any(m.get("user") == user and m.get("team") == team
-               for m in reg["members"]):
-            return True, "already a member"
-        reg["members"].append({"user": user, "team": team})
+        known = any(m.get("user") == user and m.get("team") == team
+                    for m in reg["members"])
+        note = "already a member" if known else "registered"
+        if not known:
+            reg["members"].append({"user": user, "team": team})
+        _name_the_ids(org_root, reg)
+        if json.dumps(reg, sort_keys=True) == as_it_was:
+            return True, note
         errs = registry_membership_errors(reg)
         if errs:
             return False, "; ".join(errs)
@@ -157,12 +167,20 @@ def _registry_add_member_locked(org_root, user, team, max_retries):
         try:
             # Whole or not at all, so a concurrent reader never sees half a list.
             wholefile.write_whole(p, json.dumps(reg, indent=2, sort_keys=True) + "\n")
-            return True, "registered"
+            return True, note
         except OSError as e:
             # Backoff + deterministic jitter (attempt-derived), then retry.
             time.sleep(min(0.05 * (2 ** attempt) + 0.01 * attempt, 1.0))
             last = str(e)
     return False, "registry write failed after %d attempts: %s" % (max_retries, last)
+
+
+def _name_the_ids(org_root, reg):
+    """Every member row says which team it means: a name can go to another team."""
+    ids = teamsave.ids(org_root)
+    for row in reg["members"]:
+        if isinstance(row, dict) and row.get("team") in ids:
+            row["team_id"] = ids[row["team"]]
 
 
 def _scaffold_team_dir(org_root, team):
@@ -198,8 +216,12 @@ def _team_org_root():
 
     Two sources in one fixed order: the explicit org key first, then the
     fleet resolver walking UP from the caller's knowledge dir — so an operator
-    already standing inside a shard does not have to re-export the root.
+    already standing inside a shard does not have to re-export the root. A setting that
+    names a team which is not there still names the memory.
     """
+    wrong = placecheck.look()
+    if wrong and wrong.root:
+        return wrong.root
     return config.resolve_org_root() or _fleet._fleet_org_root(
         config.require_knowledge_dir() or "")
 
@@ -237,16 +259,92 @@ def _team_list(reg, as_json):
     return 0
 
 
+def _is_listed(org_root, team):
+    return any(isinstance(t, dict) and t.get("name") == team
+               for t in load_registry(org_root)["teams"])
+
+
+def _is_known(org_root, team):
+    return _is_listed(org_root, team) or team in placecheck.teams_here(org_root)
+
+
+def _check_registry(org_root):
+    """A list that cannot be read is never written anew: every row in it would go."""
+    path = registry_path(org_root)
+    if os.path.exists(path):
+        try:
+            with filelock.retry_busy(open, path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if not isinstance(data, dict) or not all(
+                    isinstance(data.get(k, []), list) for k in ("teams", "members")):
+                raise ValueError("it is no list of teams")
+        except (OSError, ValueError) as exc:
+            raise teamsave.Refused("unreadable", root=org_root, why=exc) from exc
+
+
+def _must_be_new(org_root, team, handle):
+    """Nobody has a team of this name in the server's state, or it is the caller's."""
+    members = [m.get("user") for m in load_registry(org_root)["members"]
+               if isinstance(m, dict) and m.get("team") == team]
+    if handle not in members:
+        raise teamsave.Refused("taken", team=team, who=(members or ["somebody else"])[0])
+
+
+def _write_team(args, sub, org_root, team, handle, new):
+    """All that the two commands write, under the locks -> (the id of a team that is
+    made now or None, what became of the member row), or None: there is no such team.
+    """
+    # The folder too stands under the lock: a refusal leaves none behind.
+    with _registry_lock(org_root), teamsave.quiet(org_root):
+        _check_registry(org_root)
+        if new and _is_known(org_root, team):  # it has just come from the server
+            _must_be_new(org_root, team, handle)
+        copy = getattr(args, "new_id", False) and team in placecheck.teams_here(org_root)
+        if sub == "register" and not copy and not _is_listed(org_root, team):
+            return None
+        made = _team_folder(args, sub, org_root, team)
+        return made, _registry_add_member(org_root, handle, team)
+
+
+def _team_folder(args, sub, org_root, team):
+    """The folder and the id of the team, before the member list names it
+    -> the id of a team that `create` puts into the member list, or None.
+    """
+    listed = _is_listed(org_root, team)
+    here = team in placecheck.teams_here(org_root)
+    made = not listed and not here
+    if not made and not here:
+        raise teamsave.Refused("no folder", team=team, root=org_root)
+    another = getattr(args, "new_id", False)
+    id_ = teamsave.number(org_root, team, made, another)
+    creates = sub == "create" and not listed
+    if creates:
+        _scaffold_team_dir(org_root, team)
+    if id_:
+        teamsave.write(org_root, team, id_)
+    return teamsave.ids(org_root).get(team) if creates else None
+
+
+def _set_default(org_root, team):
+    """Persist the team to the machine-local config so the resolver points here; only if
+    this computer has none yet, neither a team nor a folder that is named directly.
+    """
+    if not (config.resolve_team()
+            or config._resolve_key_env_then_config(config.CONFIG_KEY)):
+        config._set_config_value(orgkeys.ORG_TEAM_KEY, team)
+        config._set_config_value(orgkeys.ORG_ROOT_KEY, org_root)
+
+
 def _team_join(args, sub, org_root, handle, as_json):
-    """The shared `create`/`register` arm: guards, the registry mutation, the
-    config persist and the two-mode emit. Returns the exit code.
+    """The shared `create`/`register` arm: guards, the registry mutation, the save and
+    the send, the config persist and the two-mode emit. Returns the exit code.
 
     `create` and `register` are ONE body because they differ in exactly one
     decision — whether a team that does not exist yet is scaffolded or refused —
     and every other step (the member add, the config persist, the emit) is
     identical. Splitting them would duplicate four steps to avoid one branch.
     """
-    team = getattr(args, "name", None)
+    team = getattr(args, "name", None) or getattr(args, "team_name", None)
     if not team:
         sys.stderr.write("agentware team %s: --name required\n" % sub)
         return 1
@@ -254,30 +352,46 @@ def _team_join(args, sub, org_root, handle, as_json):
         sys.stderr.write("agentware team %s: no handle (pass --handle or set "
                          "AGENTWARE_USER_HANDLE)\n" % sub)
         return 1
-    reg = load_registry(org_root)
-    exists = any(t.get("name") == team for t in reg["teams"])
-    if sub == "register" and not exists:
+    try:
+        return _team_joined(args, sub, org_root, handle, as_json, team)
+    except teamsave.Refused as refused:
+        sys.stderr.write("\n".join(refused.more + [
+            sayteam.said(refused.situation, **refused.parts)]) + "\n")
+        return 125
+
+
+def _team_joined(args, sub, org_root, handle, as_json, team):
+    """_team_join behind its guards; teamsave.Refused if nothing may be made."""
+    _check_registry(org_root)
+    new = sub == "create" and not _is_known(org_root, team)
+    if new and teamname.why_not(team):
+        raise teamsave.Refused("bad name", team=team, why=teamname.why_not(team))
+    lines = teamsave.news(org_root)
+    written = _write_team(args, sub, org_root, team, handle, new)
+    if written is None:
         sys.stderr.write("agentware team register: team %r does not exist "
                          "(use `team create`)\n" % team)
         return 1
-    with _registry_lock(org_root):   # the folder too: a refusal leaves none behind
-        if sub == "create" and not exists:
-            _scaffold_team_dir(org_root, team)
-        ok, note = _registry_add_member(org_root, handle, team)
+    made, (ok, note) = written
     if not ok:
         sys.stderr.write("agentware team %s: %s\n" % (sub, note))
         return 1
-    # Persist AGENTWARE_TEAM to machine-local config so the resolver points here.
+    more, code = teamsave.send(org_root, team, handle,
+                               "chore(%s): team %s" % (team, sub), made)
+    lines += more
+    if made and len(load_registry(org_root)["teams"]) > 1:
+        lines.append(sayteam.said("one more"))
     if getattr(args, "set_default", True):
-        config._set_config_value(orgkeys.ORG_TEAM_KEY, team)
-        config._set_config_value(orgkeys.ORG_ROOT_KEY, org_root)
+        _set_default(org_root, team)
+    if lines:
+        sys.stderr.write("\n".join(dict.fromkeys(lines)) + "\n")
     if as_json:
         json.dump({"team": team, "handle": handle, "action": sub, "note": note},
                   sys.stdout)
         sys.stdout.write("\n")
     else:
         print("team %s: %s -> %s (%s)" % (sub, handle, team, note))
-    return 0
+    return code
 
 
 def cmd_team_list(args):
@@ -299,6 +413,7 @@ def cmd_team(args):
 
     create   — scaffold teams/<name>/ + append a registry row + persist AGENTWARE_TEAM.
     register — add the caller (handle) to an EXISTING team (JOIN); never re-scaffolds.
+    Both give the team its id, and save and send it with the member list.
 
     A DISPATCH and nothing else: it resolves the org root every subcommand needs,
     picks the arm, and returns what the arm returns.
@@ -327,6 +442,13 @@ __verbs__ = (
 )
 
 
+def _name_arguments(parser, text):
+    """NAME, or --name NAME as in older scripts."""
+    one = parser.add_mutually_exclusive_group(required=True)
+    one.add_argument("team_name", nargs="?", metavar="NAME", help=text)
+    one.add_argument("--name", help="the same as NAME")
+
+
 def register_team(sub, fmt_parent):
     # team -------------------------------------------------------------------
     # Org team onboarding: list/create/register against the
@@ -340,7 +462,7 @@ def register_team(sub, fmt_parent):
     p_team_list.set_defaults(func=cmd_team_list)
     p_team_create = team_sub.add_parser("create", parents=[fmt_parent],
                                         help="scaffold a NEW team folder + register the caller")
-    p_team_create.add_argument("--name", required=True, help="team folder name")
+    _name_arguments(p_team_create, "the name of the new team")
     p_team_create.add_argument("--handle", default=None, help="caller handle (default: resolved)")
     p_team_create.add_argument("--no-set-default", dest="set_default",
                                action="store_false", default=True,
@@ -348,7 +470,10 @@ def register_team(sub, fmt_parent):
     p_team_create.set_defaults(func=cmd_team)
     p_team_register = team_sub.add_parser("register", parents=[fmt_parent],
                                           help="JOIN an existing team (adds the caller)")
-    p_team_register.add_argument("--name", required=True, help="existing team name")
+    _name_arguments(p_team_register, "the name of an existing team")
+    p_team_register.add_argument("--new-id", action="store_true", dest="new_id",
+                                 help="this team's folder is a copy of another one in "
+                                      "the same repository: give it an id of its own")
     p_team_register.add_argument("--handle", default=None, help="caller handle")
     p_team_register.add_argument("--no-set-default", dest="set_default",
                                  action="store_false", default=True,

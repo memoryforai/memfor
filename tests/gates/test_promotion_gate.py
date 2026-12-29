@@ -228,11 +228,11 @@ class ValuesNotNamesTests(unittest.TestCase):
         self.assertTrue(any("default" in v for v in violations), violations)
 
     def test_dropping_REQUIREDNESS_reddens(self):
-        lib = _lib()
-        act = _action(_node(lib, ["team", "create"]), "name")
+        cli = _cli()
+        act = _action(_node(cli, ["learn"]), "topic")
         self.assertTrue(act["required"])
         act["required"] = False
-        violations = pg.promotion_violations("team", lib, UNION["nodes"])
+        violations = pg.promotion_violations("learn", cli, UNION["nodes"])
         self.assertTrue(any("required" in v for v in violations), violations)
 
     def test_changing_the_ACTION_KIND_reddens(self):

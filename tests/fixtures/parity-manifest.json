@@ -34,15 +34,15 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 611,
+    "rows": 618,
     "by_dimension": {
       "assets": 20,
-      "cli_surface": 130,
+      "cli_surface": 132,
       "docs_templates": 14,
       "dream_maintenance": 7,
       "env_config": 82,
       "evaluation_quality": 4,
-      "kb_integrity": 49,
+      "kb_integrity": 54,
       "loop_orchestration": 7,
       "modularity": 21,
       "org_team": 7,
@@ -51,18 +51,18 @@
       "test_corpus": 256
     },
     "by_status": {
-      "required": 602,
+      "required": 607,
       "excluded": 5,
-      "superseded": 4
+      "superseded": 6
     },
     "by_verification": {
-      "generated": 482,
-      "curated": 124,
+      "generated": 484,
+      "curated": 129,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
       "assets": 19,
-      "cli_surface": 82,
+      "cli_surface": 84,
       "docs_templates": 4,
       "dream_maintenance": 3,
       "env_config": 52,
@@ -537,6 +537,28 @@
       "status": "superseded",
       "verification": "generated",
       "superseded_by": "surface:recall"
+    },
+    {
+      "id": "surface-adjudication:team.create:--name:required",
+      "dimension": "cli_surface",
+      "capability": "the donor tree's required for `--name` on `agentware team create`, superseded by the decided value false",
+      "sides": [
+        "donor"
+      ],
+      "status": "superseded",
+      "verification": "generated",
+      "superseded_by": "surface:team.create"
+    },
+    {
+      "id": "surface-adjudication:team.register:--name:required",
+      "dimension": "cli_surface",
+      "capability": "the donor tree's required for `--name` on `agentware team register`, superseded by the decided value false",
+      "sides": [
+        "donor"
+      ],
+      "status": "superseded",
+      "verification": "generated",
+      "superseded_by": "surface:team.register"
     },
     {
       "id": "surface-flag:recall:--all-teams",
@@ -3575,6 +3597,27 @@
       }
     },
     {
+      "id": "kb:a-new-team-has-a-name-for-every-system",
+      "dimension": "kb_integrity",
+      "capability": "The name of a new team (`core.teamname`) is a plain word, no name that Windows keeps for itself and no word of memfor; a name that is there stays valid",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.core.test_teamname",
+        "mutation": "forget the words of memfor: a team called `setup` can never be started",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/teamname.py",
+          "find": "    if name in RESERVED:",
+          "replace": "    if False:"
+        }
+      }
+    },
+    {
       "id": "kb:a-note-is-saved-and-sent-by-itself",
       "dimension": "kb_integrity",
       "capability": "One place (`features.aftercommand`, called by `cli.main`) saves and sends what a command has written, once, whatever command it was; the commands that never do this stand in one constant with their reasons",
@@ -3638,6 +3681,27 @@
       }
     },
     {
+      "id": "kb:a-refused-name-is-followed-by-the-line-that-helps",
+      "dimension": "kb_integrity",
+      "capability": "The refusal (`core.sayteam`) names the nearest team, and its line changes the very setting that is wrong",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.core.test_sayteam",
+        "mutation": "always name the option of `config`: the variable of the terminal goes on winning",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/sayteam.py",
+          "find": "    if wrong.by_env:",
+          "replace": "    if False:"
+        }
+      }
+    },
+    {
       "id": "kb:a-save-takes-one-team-and-stops-for-no-file",
       "dimension": "kb_integrity",
       "capability": "`save()` (`ops.saver`) commits what one team has written, on the one branch, beside whatever the person has staged; a file that a hook refuses is left out and named, the others go",
@@ -3695,8 +3759,8 @@
         "probe": {
           "kind": "replace",
           "path": "scripts/agentware_lib/ops/fetchedlook.py",
-          "find": "        if (team.name, team.id) not in same and not new:",
-          "replace": "        if (team.name, team.id) not in same:"
+          "find": "        if not (new and now is None and base is not None):",
+          "replace": "        if True:"
         }
       }
     },
@@ -3718,6 +3782,27 @@
           "path": "scripts/agentware_lib/ops/shelf.py",
           "find": "    if not _PLAIN_ID.fullmatch(number) or notenames.bad_name(number):",
           "replace": "    if False:"
+        }
+      }
+    },
+    {
+      "id": "kb:a-wrong-name-makes-nothing",
+      "dimension": "kb_integrity",
+      "capability": "If the settings lead to no folder, or to a team without a row and without a file for git (`core.placecheck`), no command and no hook writes there",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.core.test_placecheck",
+        "mutation": "count a log as a note: the hook of a misspelled name makes a team, and the next push sends it",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/placecheck.py",
+          "find": "                    and not notenames.local(front + name)):",
+          "replace": "                    ):"
         }
       }
     },
@@ -4229,6 +4314,27 @@
       }
     },
     {
+      "id": "kb:the-member-list-goes-along",
+      "dimension": "kb_integrity",
+      "capability": "One save and one send behind a command (`ops.savewritten`), also for a file that belongs to no team, as the member list",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_savewritten",
+        "mutation": "leave out the file beside the teams: the colleague's list never names the team",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/savewritten.py",
+          "find": "title=self.title or _title(clone), beside=self.beside)",
+          "replace": "title=self.title or _title(clone))"
+        }
+      }
+    },
+    {
       "id": "kb:the-night-goes-through-the-saver",
       "dimension": "kb_integrity",
       "capability": "The dream steps receive, save and send like everybody else, wait while a person has work open, and call nothing sent that the server does not have",
@@ -4288,6 +4394,27 @@
           "path": "scripts/agentware_lib/ops/branchword.py",
           "find": "    if not holds_all(clone, old, branch):\n",
           "replace": "    if False:\n"
+        }
+      }
+    },
+    {
+      "id": "kb:two-teams-of-one-name-never-share-a-folder",
+      "dimension": "kb_integrity",
+      "capability": "`team create` (`ops.teamsave`) looks at the server after the send: whoever was first has the name, and the other one is told who it is",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_teamsave",
+        "mutation": "do not look: two people believe that they have made the same team",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/teamsave.py",
+          "find": "        if ids_there.get(team, made) != made:",
+          "replace": "        if False:"
         }
       }
     },
