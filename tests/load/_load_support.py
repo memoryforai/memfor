@@ -147,6 +147,20 @@ def learn(env, mark, team_id):
                  "--content", "meant for %s %s" % (team_id, mark))
 
 
+def gits_left(folder, seconds=60):
+    """The gits that still run in `folder` after so many seconds. One whose save was
+    killed may go on to its end; one that never ends holds up every later save."""
+    end = time.monotonic() + seconds
+    while True:
+        rows = subprocess.run(["ps", "-Ao", "pid=,args="], stdin=subprocess.DEVNULL,
+                              stdout=subprocess.PIPE, check=True).stdout.splitlines()
+        left = [os.fsdecode(r) for r in rows if os.fsencode(folder) in r
+                and re.match(rb"\s*\d+ (\S*/)?git ", r)]
+        if not left or time.monotonic() > end:
+            return left
+        time.sleep(0.2)
+
+
 def last_saves(places):
     """Everybody saves and sends once more, twice round, so that the last one's news
     arrive too -> what is wrong. `places`: [environment with a clone and a team]."""

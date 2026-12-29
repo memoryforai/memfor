@@ -19,12 +19,14 @@ say "sent". What the login needs is on the short list; ops.gitlogin finds out if
 person's login needs more.
 """
 
+import contextlib
 import os
 import re
 import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 import agentware_lib.core.filelock as filelock
@@ -162,16 +164,21 @@ def git(folder, *words, inp=None, ok=True, limit=None, index=None, env=None):
 
 def _run(command, env, given, out, err, limit):
     """Start it, wait for it, and leave nothing behind that we were to end."""
-    windows = os.name == "nt"
-    job = _Job() if windows else None
+    if os.name != "nt":
+        return _started(command, env, given, out, err, limit, None)
+    with _none_outlives_us():
+        return _started(command, env, given, out, err, limit, _Job())
+
+
+def _started(command, env, given, out, err, limit, job):
     try:
         try:
             # close_fds: no lock of ours is handed on. Windows starts it standing
             # still, so that it can start nothing before it is in the job.
             child = subprocess.Popen(
                 command, stdin=given, stdout=out, stderr=err, env=env,
-                close_fds=True, start_new_session=bool(limit) and not windows,
-                creationflags=_SUSPENDED if windows else 0)
+                close_fds=True, start_new_session=bool(limit) and not job,
+                creationflags=_SUSPENDED if job else 0)
         except OSError as exc:
             raise GitError("git cannot be started: %s" % (exc.strerror or exc))
         try:
@@ -204,6 +211,36 @@ def _end(child, job, group):
     child.wait()
 
 
+#: Windows: the job in which this process itself lies, and how many gits run in it.
+_ours, _running, _change = None, 0, threading.Lock()
+
+
+@contextlib.contextmanager
+def _none_outlives_us():
+    """Whatever is started in here ends when this process is killed, from its first moment.
+
+    The job of a git is not enough: it takes the git only after that has been made. A kill
+    in between left one behind that stood still for ever, in no job, and each later save
+    saw a git at work. What a job holds, its new programs lie in at once, so this process
+    goes into one too. Outside of here that job ends nothing.
+    """
+    global _ours, _running
+    with _change:
+        if _ours is None:
+            _ours = _Job(_Job.MAY_LEAVE)
+            with contextlib.suppress(GitError):  # a job around us forbids it: as before
+                _ours.take_us()
+        _running += 1
+        _ours.set(_Job.END_ALL | _Job.MAY_LEAVE)
+    try:
+        yield
+    finally:
+        with _change:
+            _running -= 1
+            if not _running:
+                _ours.set(_Job.MAY_LEAVE)
+
+
 class _Job:
     """Windows: a git that ends with its parent.
 
@@ -213,9 +250,10 @@ class _Job:
     """
 
     END_ALL = 0x2000    # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+    MAY_LEAVE = 0x800   # JOB_OBJECT_LIMIT_BREAKAWAY_OK: a harness may take its own out
     LIMITS = 9          # JobObjectExtendedLimitInformation
 
-    def __init__(self):
+    def __init__(self, flags=END_ALL):
         import ctypes  # only Windows needs it
         from ctypes import wintypes as w
         size = ctypes.c_size_t
@@ -235,13 +273,14 @@ class _Job:
                 (kernel, "SetInformationJobObject", w.BOOL,
                  [w.HANDLE, ctypes.c_int, ctypes.c_void_p, w.DWORD]),
                 (kernel, "AssignProcessToJobObject", w.BOOL, [w.HANDLE, w.HANDLE]),
+                (kernel, "GetCurrentProcess", w.HANDLE, []),
                 (kernel, "TerminateJobObject", w.BOOL, [w.HANDLE, w.UINT]),
                 (kernel, "CloseHandle", w.BOOL, [w.HANDLE]),
                 (self._nt, "NtResumeProcess", ctypes.c_long, [w.HANDLE])):
             function = getattr(dll, name)
             function.restype, function.argtypes = result, arguments
         self._handle = self._sure(kernel.CreateJobObjectW(None, None))
-        self._set(self.END_ALL)
+        self.set(flags)
 
     def _sure(self, answer):
         if not answer:
@@ -249,7 +288,7 @@ class _Job:
                            % self._ctypes.WinError(self._ctypes.get_last_error()))
         return answer
 
-    def _set(self, flags):
+    def set(self, flags):
         limits = self._limits(flags=flags)
         self._sure(self._kernel.SetInformationJobObject(
             self._handle, self.LIMITS, self._ctypes.byref(limits),
@@ -261,6 +300,11 @@ class _Job:
         self._sure(self._kernel.AssignProcessToJobObject(self._handle, handle))
         self._sure(self._nt.NtResumeProcess(handle) == 0)
 
+    def take_us(self):
+        """Put this process into the job, for as long as it lives."""
+        self._sure(self._kernel.AssignProcessToJobObject(
+            self._handle, self._kernel.GetCurrentProcess()))
+
     def end(self):
         """End everything in the job now."""
         self._kernel.TerminateJobObject(self._handle, 1)
@@ -268,7 +312,7 @@ class _Job:
     def close(self):
         """git has ended: what a hook has left running on purpose may go on."""
         try:
-            self._set(0)
+            self.set(0)
         finally:
             self._kernel.CloseHandle(self._handle)
 

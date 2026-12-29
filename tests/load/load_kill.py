@@ -6,7 +6,7 @@ One of them is killed with `kill -9`, alone or with every git that it has starte
 while the folder moves; sometimes all three are. Then somebody writes on.
 
 The minimum: no note is lost, no file is half or old anywhere, no commit mixes two
-teams, no save is stuck, and at least 50 of the kills have hit a save while it moved
+teams, no save is stuck, no git is left behind, and at least 50 of the kills have hit a save while it moved
 the folder.
 """
 
@@ -19,7 +19,7 @@ from concurrent.futures import ProcessPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 from _load_support import (  # noqa: E402
-    REFUSED, Server, answer, environment, git, last_saves, learn, main, put, read,
+    REFUSED, Server, answer, environment, git, gits_left, last_saves, learn, main, put, read,
     start)
 
 TEAMS = ("ops", "ui")
@@ -126,6 +126,8 @@ class Series:
                              answer(self.write(after, self.notes[marks[0]][0])))
         self.faults += ["day %d: %s" % (day, x) for x in last_saves(self.places.values())]
         self.look(day, self.server.files())
+        self.faults += ["day %d: this git is left behind: %s" % (day, x)
+                        for x in gits_left(self.ana)]
         # Nobody has changed what another one has: a text on the shelf is a half file
         # that a save took for the person's own.
         for env in self.places.values():

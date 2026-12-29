@@ -80,6 +80,9 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
   nothing goes into it. A skill with a junction in it is refused, like one with a link.
 - **`work stamp` changes nothing outside your `work/` folder.** It used to write its
   header into the file or folder that a link in there leads to.
+- **A save that is killed on Windows leaves no git behind.** In one short moment the git
+  that it had just made stood still for ever, and each later save said that another git
+  command is running, until somebody ended it by hand.
 - **The night saves, receives and sends like everybody else.** `dream` used to rebase the
   open folder and to call a backup sent that had not left the computer. Now it goes
   through the same save as every command, waits while you have a rebase or a merge open,
