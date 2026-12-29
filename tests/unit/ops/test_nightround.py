@@ -46,9 +46,12 @@ class NightRoundTest(WorldTestCase):
                                      stdout=b'{"in": "%s"}\n' % name.encode(), stderr=b"")
 
     def go(self, command="dream", format="json", **given):
-        """(exit code, what it said, what it said was wrong)."""
+        """(exit code, what it said, what it said was wrong). Only the night's own call
+        goes to visited(): a start record asks `ps` for the processes on macOS and Windows."""
         out, err = io.StringIO(), io.StringIO()
-        with mock.patch.object(subprocess, "run", self.visited), \
+        mine = mock.Mock(wraps=subprocess, run=self.visited,
+                         DEVNULL=subprocess.DEVNULL, PIPE=subprocess.PIPE)
+        with mock.patch.object(nightround, "subprocess", mine), \
                 contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             code = nightround.go(argparse.Namespace(command=command, format=format, **given))
         return code, out.getvalue(), err.getvalue()
