@@ -222,7 +222,8 @@ class SelfHealGateLoopTest(unittest.TestCase):
 
     def _run(self, env, cwd=None):
         if cwd:     # a test with a checkout of its own: git answers for that one
-            env = {k: v for k, v in env.items() if k not in self.clean_checkout}
+            env = {k: v for k, v in env.items()
+                   if k not in ("GIT_DIR", "GIT_WORK_TREE")}
         return subprocess.run(
             ["bash", AGENTWARE_SH, FEATURE], cwd=cwd or REPO_ROOT, env=env,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
