@@ -9844,6 +9844,7 @@
         "_handed_over",
         "_has_git",
         "_instructions",
+        "_is_code",
         "_is_of_project",
         "_is_our_server",
         "_lock",
