@@ -34,9 +34,11 @@ HARNESSES = {"claude": "Claude Code", "codex": "Codex"}
 #: What a command does, and so how its refusal ends.
 #: ASK is the hook that stops a prompt, TOOL the one that stops a tool.
 START, RUN, READ, SAVE, ASK, TOOL = "start", "run", "read", "save", "ask", "tool"
+SETUP = "setup"
 _ENDS = {START: "Nothing was started.", RUN: "Nothing was started.",
          READ: "Nothing was read.", SAVE: "Nothing was saved.",
-         ASK: "The model was not asked.", TOOL: "The tool did not run."}
+         ASK: "The model was not asked.", TOOL: "The tool did not run.",
+         SETUP: "Nothing was changed."}
 
 #: Lines that do not come from what was typed. `{value}` is one value of the part.
 _LINES = {
@@ -56,6 +58,7 @@ _LINES = {
     "unlock": ("agentware", "memory", "unlock"),
     "free_skill": ("agentware", "skill", "sync", "--uninstall", "{word}"),
     "git_init": ("git", "init"),
+    "setup_codex": ("memfor", "setup", "harness", "codex"),
     "own_history": ("git", "-C", "{memory}", "log", "-p", "--", "NOTE.md"),
     "status": ("memfor", "status"),
     "tmux": ("tmux", "set-environment", "-gu", "MEMFOR_START"),
@@ -372,7 +375,7 @@ def locked_to(team, harness=None):
 def refused(situation, command, line=("memfor",), alone=False, **parts):
     """The refusal, ready to be printed to the error output.
 
-    `command` is START, RUN, READ, SAVE, ASK or TOOL; `line` the words as they were typed, the
+    `command` is START, RUN, READ, SAVE, ASK, TOOL or SETUP; `line` the words as they were typed, the
     program first, as it was called. A part that the sentence needs and nobody gave
     raises KeyError here, never a sentence with a hole; a row without a value is left
     out. `by` is the name of the variable that said the wrong word. `alone`: a person
@@ -445,6 +448,7 @@ _TOLD = {
     # Once for each project, because Codex may change nothing in such a folder.
     "no git": "Codex cannot change files here because this folder has no git.\n"
               "To allow it:  {git_init}",
+    "Codex asks": "Codex will ask before each save. To stop that:  {setup_codex}",
     "lock missing": "since this chat was opened, another memory has come to this computer. "
                     "This chat is not locked to {team} yet. " + _AGAIN,
     # --- memfor status
@@ -500,6 +504,7 @@ _EXPORTS = [
     "SAVE",
     "ASK",
     "TOOL",
+    "SETUP",
     "REASONS",
     "told",
     "retyped",

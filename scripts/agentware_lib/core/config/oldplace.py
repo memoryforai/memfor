@@ -1,7 +1,7 @@
 """agentware_lib.core.config.oldplace — where the names of before lead (layer: core).
 
 Owns: find(), the folder that today's variables and config.env name, with the one
-name that says it; and what tells a mistyped folder from a memory: holds_notes(),
+name that says it; every(), all of them, for `memfor setup`; and what tells a mistyped folder from a memory: holds_notes(),
 repository_around(), team_names().
 Does NOT own: the lookup that the commands of today use (agentware_lib.core.config.
 configresolve; a test holds the two together); what follows from the answer
@@ -61,6 +61,23 @@ def find():
     by = next((name for _word, name, is_set in reversed(said) if is_set), said[1][1])
     return OldPlace(os.path.abspath(os.path.join(_full(root), orgkeys.ORG_TEAMS_DIR, team)),
                     by, any(is_set for _word, _name, is_set in said))
+
+
+def every():
+    """[(folder, is it a repository)]: all that the variables and each config.env name,
+    also what another name hides; the one of find() is among them. The file in the home
+    is read too if AGENTWARE_CONFIG_HOME names another one.
+    """
+    files = list(config.CONFIG_PATHS)
+    usual = os.path.join(os.path.expanduser("~"), ".agentware", "config.env")
+    if usual not in files:
+        files.append(usual)
+    out = []
+    for key, is_root in ((config.CONFIG_KEY, False), (orgkeys.ORG_ROOT_KEY, True)):
+        for folder in [_said(key)] + [w for name in files for w in _lines_of(name, key)]:
+            if folder and (_full(folder), is_root) not in out:
+                out.append((_full(folder), is_root))
+    return out
 
 
 def _full(folder):
@@ -125,6 +142,7 @@ def team_names(root):
 _EXPORTS = [
     "OldPlace",
     "find",
+    "every",
     "holds_notes",
     "repository_around",
     "team_names",

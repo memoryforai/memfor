@@ -434,7 +434,8 @@ class CodexTest(HarnessTestCase):
         self.open([("shell", "echo x > " + quoted(bare + "/a"))], "exec", "--json", "hi",
                   project=bare)
         self.assertFalse(os.path.exists(bare + "/a"))
-        self.assertEqual(self.started.says, [saystart.told("no git")] if WALL else [])
+        self.assertEqual(self.started.says, ([saystart.told("no git")] if WALL else [])
+                         + [saystart.told("Codex asks")])
 
     def test_what_the_chat_gets(self):
         """The hand-over in every command, the texts of the person in front of ours,

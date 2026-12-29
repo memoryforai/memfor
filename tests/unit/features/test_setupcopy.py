@@ -1,0 +1,283 @@
+"""Tests of `agentware_lib.features.setupcopy`: one empty place gets one branch, and
+nobody gets a note who should not read it."""
+
+from tests.unit.features._setup_support import SetupTestCase, gitenv
+
+import contextlib
+import functools
+import http.server
+import os
+import threading
+import unittest
+from unittest import mock
+
+import agentware_lib.features.setupcopy as setupcopy
+import agentware_lib.ops.branchword as branchword
+import agentware_lib.ops.gitlogin as gitlogin
+import agentware_lib.ops.savebranch as savebranch
+import agentware_lib.ops.saver as saver
+
+
+class _Quiet(http.server.SimpleHTTPRequestHandler):
+    """Answers everybody, or asks everybody for a login."""
+
+    def log_message(self, *_):
+        pass
+
+    def do_GET(self):
+        if not self.server.locked:
+            return super().do_GET()
+        self.send_response(401)
+        self.send_header("WWW-Authenticate", 'Basic realm="x"')
+        self.end_headers()
+
+
+class CopyTestCase(SetupTestCase):
+
+    def there(self, hub, *words):
+        return self.git(self.tmp, "--git-dir", hub, *words)
+
+    def branches(self, hub):
+        return self.there(hub, "for-each-ref", "--format=%(refname:short)")
+
+    def files(self, hub, branch="main"):
+        return self.there(hub, "ls-tree", "-r", "--name-only", branch).split("\n")
+
+    def kept(self, root):
+        return savebranch.home(gitenv.Clone(root))
+
+
+class FolderTest(CopyTestCase):
+
+    def test_an_empty_folder_is_made_ready(self):
+        self.done("--yes")
+        stick = self.folder("stick", "my notes")
+        said = self.done("repo", "personal", "--address", stick)
+        self.assertIn("your memory is on", said)
+        self.assertNotIn("exists only on this computer", said)
+        self.assertEqual(self.branches(stick), "main")
+        self.assertIn("teams/personal/.team-id", self.files(stick))
+        self.assertEqual(self.there(stick, "symbolic-ref", "HEAD"), "refs/heads/main")
+        self.assertEqual(self.data()["repositories"]["personal"]["address"],
+                         stick.replace(os.sep, "/"))
+        self.assertEqual(os.listdir(os.path.join(stick, "hooks"))
+                         if os.path.isdir(stick + "/hooks") else [], [])
+        before = self.everything()
+        self.done("repo", "personal", "--address", stick)
+        self.done("--yes")
+        self.assertEqual(self.changed(before), [])
+        clone = os.path.join(self.tmp, "clone")
+        gitenv.git(self.tmp, "clone", "-q", stick, clone)
+        self.assertTrue(os.path.isfile(clone + "/teams/personal/.initialized"))
+
+    def test_folders_that_get_nothing(self):
+        self.done("--yes")
+        used = self.folder("used")
+        self.write(used + "/a.txt", "a\n")
+        work = self.memory()
+        for place, part in ((self.tmp + "/nowhere", "there is no folder"),
+                            (used, "is not empty"), (work, "is not empty"),
+                            (self.place, "lie in each other"),
+                            (os.path.join(self.place, "teams"), "lie in each other"),
+                            (os.path.dirname(self.place), "lie in each other")):
+            with self.subTest(place=place):
+                said = self.refused("repo", "personal", "--address", place)
+                self.assertIn(part, said)
+                self.assertIn("Nothing was sent.", said)
+
+    def test_a_folder_that_was_begun(self):
+        self.done("--yes")
+        stick = self.folder("stick")
+        gitenv.git(stick, "init", "-q", "--bare")
+        os.unlink(os.path.join(stick, "HEAD"))
+        self.done("repo", "personal", "--address", stick)
+        self.assertEqual(self.branches(stick), "main")
+
+
+class LostServerTest(CopyTestCase):
+    """The server is gone, and a person has made a new one."""
+
+    def setUp(self):
+        super().setUp()
+        self.root = self.memory()
+        self.done("repo", "work", self.root)
+        self.old, self.new = self.hub, self.server("new.git")
+        os.rename(self.old, self.old + "-gone")
+
+    def fill(self):
+        return self.done("repo", "work", "--address", self.new)
+
+    def test_the_next_save_arrives(self):
+        self.fill()
+        kept = self.kept(self.root)
+        self.assertEqual((kept["place"], kept["branch"]), (self.new, "refs/heads/main"))
+        self.write(self.root + "/teams/ops/two.md", "2\n")
+        saver.save(self.root, "ops")
+        self.done("repo", "work")
+        self.assertIn("teams/ops/two.md", self.files(self.new))
+
+    def test_only_the_noted_branch_goes(self):
+        self.git(self.root, "switch", "-q", "-c", "side")
+        self.write(self.root + "/teams/ops/side.md", "s\n")
+        self.by_hand(self.root)
+        self.fill()
+        self.assertEqual(self.branches(self.new), "main")
+        self.assertNotIn("teams/ops/side.md", self.files(self.new))
+        self.assertEqual(self.git(self.root, "symbolic-ref", "--short", "HEAD"), "side")
+        self.assertEqual(self.kept(self.root)["branch"], "refs/heads/main")
+
+    def test_the_old_address_is_not_lost(self):
+        self.fill()
+        self.assertEqual(self.git(self.root, "remote", "get-url", "origin"), self.old)
+        self.assertEqual(self.git(self.root, "config", "branch.main.remote"), "memory")
+        self.assertIsNone(branchword.another(gitenv.Clone(self.root), self.kept(self.root)))
+
+    def test_the_same_address_made_anew(self):
+        gitenv.git(self.tmp, "init", "-q", "--bare", "-b", "main", self.old)
+        self.done("repo", "work", "--address", self.old)
+        self.assertIn("teams/ops/.team-id", self.files(self.old))
+        self.assertEqual(self.git(self.root, "remote"), "origin")
+
+    def test_an_address_with_other_commits(self):
+        other = self.memory("other", teams=("own",))
+        there = self.branches(self.hub), self.git(other, "rev-parse", "HEAD")
+        said = self.refused("repo", "work", "--address", self.hub)
+        self.assertIn("is not empty and holds no copy", said)
+        self.assertEqual((self.branches(self.hub),
+                          self.there(self.hub, "rev-parse", "main")), there)
+
+    def test_an_address_with_another_branch_beside_it(self):
+        self.git(self.root, "push", "-q", self.new, "main", "main:more")
+        self.assertIn("is not empty", self.refused("repo", "work", "--address", self.new))
+
+    def test_an_address_that_holds_an_older_state_of_mine(self):
+        self.git(self.root, "push", "-q", self.new, "main~1:refs/heads/main")
+        self.fill()
+        self.done("repo", "work")
+        self.assertIn("teams/ops/.team-id", self.files(self.new))
+
+    def test_somebody_is_faster(self):
+        real = gitenv.git
+        def git(folder, *words, **how):
+            if "push" in words:
+                real(self.root, "push", "-q", self.new, "main~1:refs/heads/main")
+            return real(folder, *words, **how)
+        with mock.patch.object(gitenv, "git", git):
+            code, said = self.setup("repo", "work", "--address", self.new)
+        self.assertEqual(code, 125, said)
+        self.assertIn("does not take the memory", said)
+        self.assertEqual(self.kept(self.root)["place"], self.old)
+
+    def test_the_server_says_why(self):
+        path = self.write(self.new + "/hooks/pre-receive", "#!/bin/sh\necho too big >&2\nexit 1\n")
+        os.chmod(path, 0o755)
+        code, said = self.setup("repo", "work", "--address", self.new)
+        self.assertEqual(code, 125)
+        self.assertIn("does not take the memory: too big.", said)
+
+    def test_no_word_on_the_branch(self):
+        os.unlink(self.root + "/.git/memfor/branch")
+        self.git(self.root, "branch", "more")
+        self.git(self.root, "config", "--unset", "branch.main.remote")
+        code, said = self.setup("repo", "work", "--address", self.new)
+        self.assertEqual(code, 125)
+        self.assertIn("kb-git branch NAME", said.replace(".cmd", ""))
+        self.assertIn("first it has to be clear", said)
+        self.assertEqual(self.branches(self.new), "")
+
+    def test_a_login_that_memfor_does_not_have(self):
+        with mock.patch.object(gitlogin, "can_reach", return_value=gitlogin.Reach(
+                False, "no", True, ["MY_TOKEN"])):
+            self.assertIn("MY_TOKEN", self.refused(
+                "repo", "work", "--address", "file://%s-nowhere" % self.new))
+
+    def test_other_work_and_no_git(self):
+        self.write(self.root + "/src/app.py", "x\n")
+        self.by_hand(self.root)
+        self.assertIn("sends nothing from there", self.refused(
+            "repo", "work", "--address", self.new))
+        plain = self.folder("home", "plain")
+        self.registry(plain, [("own", "ana")])
+        self.team(plain, "own")
+        code, said = self.setup("repo", "home", plain, "--address", self.new)
+        self.assertEqual(code, 125)
+        self.assertIn("there is no git repository in", said)
+
+
+class PublicTest(CopyTestCase):
+
+    def setUp(self):
+        super().setUp()
+        self.done("--yes")
+        self.hub = self.server("pages/notes.git")
+        gitenv.git(self.hub, "update-server-info")
+
+    @contextlib.contextmanager
+    def web(self, locked=False):
+        handler = functools.partial(_Quiet, directory=os.path.join(self.tmp, "pages"))
+        with http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
+            server.locked = locked
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                yield "http://127.0.0.1:%d/notes.git" % server.server_port
+            finally:
+                server.shutdown()
+
+    def test_a_server_that_answers_everybody_gets_nothing(self):
+        with self.web() as address:
+            before = self.git(self.place, "remote")
+            said = self.refused("repo", "personal", "--address", address)
+            self.assertIn("everybody can read " + address + " without a login", said)
+            self.assertIn("--address %s --public" % address, said)
+            self.assertEqual(self.git(self.place, "remote"), before)
+            # With the word it is tried: this little server cannot take anything.
+            code, said = self.setup("repo", "personal", "--address", address, "--public")
+            self.assertIn("does not take the memory", said)
+
+    def test_asked_without_what_the_person_has_stored(self):
+        """The person's own login opens it; asked is as somebody who has none."""
+        with self.web(locked=True) as address:
+            self.person('[http]\n\textraHeader = "X-Key: 1"\n[credential]\n\thelper = '
+                        '"!f() { echo username=ana; echo password=x; }; f"\n')
+            self.assertRegex(setupcopy._without_login(address), "could not read Username")
+            clone = gitenv.Clone(self.place)
+            self.assertIsNone(setupcopy._nobody_else_reads(clone, "personal", address))
+        self.assertIsNotNone(setupcopy._without_login(address, 5))
+
+    def test_what_cannot_be_seen_is_said(self):
+        clone = gitenv.Clone(self.place)
+        with mock.patch.object(setupcopy, "_without_login", return_value="no route."):
+            with self.assertRaises(setupcopy.Stop) as stop:
+                setupcopy._nobody_else_reads(clone, "personal", "https://x.invalid/a.git")
+        self.assertIn("cannot see whether everybody can read https://x.invalid/a.git: no "
+                      "route.", str(stop.exception))
+
+    def test_a_place_behind_ssh_is_looked_at_on_its_page(self):
+        clone, asked = gitenv.Clone(self.place), []
+
+        def answers(address, limit=0):
+            asked.append(address)
+            return None if "open" in address else "could not connect"
+
+        with mock.patch.object(setupcopy, "_without_login", answers):
+            setupcopy._nobody_else_reads(clone, "personal", "git@host.invalid:ana/notes.git")
+            setupcopy._nobody_else_reads(
+                clone, "personal", "ssh://git@host.invalid:22/ana/notes.git")
+            self.assertEqual(set(asked), {"https://host.invalid/ana/notes.git"})
+            with self.assertRaises(setupcopy.Stop) as stop:
+                setupcopy._nobody_else_reads(clone, "personal", "git@host.invalid:ana/open")
+        self.assertEqual(stop.exception.situation, "copy is public")
+
+
+class AddressTest(unittest.TestCase):
+
+    def test_what_is_a_folder(self):
+        for word, is_folder in (("/Volumes/stick", True), ("~/copy", True), ("copy", True),
+                                ("./a:b", True), ("git@host:a/b.git", False),
+                                ("host:a", False), ("https://host/a", False),
+                                ("file:///a", False), ("C:/copy", os.name == "nt")):
+            self.assertEqual(setupcopy._is_folder(word), is_folder, word)
+
+
+if __name__ == "__main__":
+    unittest.main()

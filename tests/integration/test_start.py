@@ -25,6 +25,8 @@ from unittest import mock
 import agentware_lib.ops.startcmd as startcmd  # noqa: E402
 
 #: What PowerShell and a `.cmd` file change or cut off.
+#: What Codex is opened with where `memfor setup harness codex` was never typed.
+ASKS = r"memfor: Codex will ask before each save\. To stop that:  .*memfor setup harness codex"
 TEXT = 'one "two"\nthree %PATH% & \'four\' ^ | > `five` $HOME\n\u00fcber \u4e2d\\'
 
 #: A command of a session, as one program: it decides, then asks for the place.
@@ -279,7 +281,8 @@ class MemforTest(StartTestCase):
                  "KEPT": "a \u00fc\nb", "PWD": self.shop, "ANTHROPIC_MODEL": "m"}
         words = ["--", self.got, "a b", 'c"d', "\u00fc", "--team", "--", ""]
         got, said = self.memfor("--team", "ops", *words, **outer)
-        self.assertEqual(said, "memfor: shop, Codex, team ops (you typed it).\n")
+        self.assertRegex(said, "^%s\\n%s\n$" % (re.escape(
+            "memfor: shop, Codex, team ops (you typed it)."), ASKS))
         # Before the bare `--` stand the options of Codex, behind the words of the person.
         end = got["words"].index("--")
         self.assertEqual(got["words"][:4] + got["words"][end:], words[2:])
@@ -341,7 +344,8 @@ class MemforTest(StartTestCase):
         self.build("memories", "work", harness="codex")
         folder = self.folder("code", "shop", "ui")      # in the git folder of the shop
         got, said = self.memfor("./ui", "--", self.got)
-        self.assertEqual(said, "memfor: ui, Codex, team personal (your default).\n")
+        self.assertRegex(said, "^%s\\n%s\n$" % (re.escape(
+            "memfor: ui, Codex, team personal (your default)."), ASKS))
         self.assertEqual(got["env"]["AGENTWARE_INVOKED_FROM"], folder)
 
     def test_a_program_that_lies_in_the_project_is_not_run(self):

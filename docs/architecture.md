@@ -82,48 +82,49 @@ modules import it, i.e. what a change here ripples into).
 
 <!-- BEGIN GENERATED: module-map (python3 tests/_doc_sync.py --write) -->
 
-_250 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in the [router table](../scripts/agentware_lib/README.md) beside it._
+_259 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in the [router table](../scripts/agentware_lib/README.md) beside it._
 
-#### `core/` — 36 modules
+#### `core/` — 37 modules
 
 | Module | Owning test | Fan-in |
 |--------|-------------|--------|
 | `agentware_lib.core.capture` | `tests/unit/core/test_capture.py` | 10 |
-| `agentware_lib.core.cmdline` | `tests/unit/core/test_cmdline.py` | 2 |
+| `agentware_lib.core.cmdline` | `tests/unit/core/test_cmdline.py` | 3 |
 | `agentware_lib.core.config.configkeys` | `tests/unit/core/test_configkeys.py` | 3 |
 | `agentware_lib.core.config.configresolve` | `tests/unit/core/test_configresolve.py` | 0 |
 | `agentware_lib.core.config.configvalidate` | `tests/unit/core/test_configvalidate.py` | 1 |
 | `agentware_lib.core.config.configwrite` | `tests/unit/core/test_configwrite.py` | 0 |
-| `agentware_lib.core.config.mysettings` | `tests/unit/core/test_mysettings.py` | 13 |
-| `agentware_lib.core.config.oldplace` | `tests/unit/core/test_oldplace.py` | 1 |
+| `agentware_lib.core.config.mysettings` | `tests/unit/core/test_mysettings.py` | 17 |
+| `agentware_lib.core.config.oldplace` | `tests/unit/core/test_oldplace.py` | 3 |
 | `agentware_lib.core.config.orgresolve` | `tests/unit/core/test_orgresolve.py` | 0 |
-| `agentware_lib.core.config.sessionplace` | `tests/unit/core/test_sessionplace.py` | 13 |
-| `agentware_lib.core.config.whichteam` | `tests/unit/core/test_whichteam.py` | 4 |
-| `agentware_lib.core.dates` | `tests/unit/core/test_dates.py` | 55 |
+| `agentware_lib.core.config.sessionplace` | `tests/unit/core/test_sessionplace.py` | 15 |
+| `agentware_lib.core.config.whichteam` | `tests/unit/core/test_whichteam.py` | 6 |
+| `agentware_lib.core.dates` | `tests/unit/core/test_dates.py` | 56 |
 | `agentware_lib.core.embedderapi` | `tests/unit/core/test_embedderapi.py` | 1 |
 | `agentware_lib.core.filelock` | `tests/unit/core/test_filelock.py` | 21 |
 | `agentware_lib.core.frontmatter` | `tests/unit/core/test_frontmatter.py` | 33 |
 | `agentware_lib.core.gitio` | `tests/unit/core/test_gitio.py` | 28 |
-| `agentware_lib.core.jobrecord` | `tests/unit/core/test_jobrecord.py` | 9 |
-| `agentware_lib.core.kblayout` | `tests/unit/core/test_kblayout.py` | 42 |
+| `agentware_lib.core.jobrecord` | `tests/unit/core/test_jobrecord.py` | 10 |
+| `agentware_lib.core.kblayout` | `tests/unit/core/test_kblayout.py` | 44 |
 | `agentware_lib.core.livingprocs` | `tests/unit/core/test_livingprocs.py` | 2 |
-| `agentware_lib.core.mayuse` | `tests/unit/core/test_mayuse.py` | 9 |
+| `agentware_lib.core.mayuse` | `tests/unit/core/test_mayuse.py` | 10 |
 | `agentware_lib.core.notenames` | `tests/unit/core/test_notenames.py` | 6 |
 | `agentware_lib.core.orgidentity` | `tests/unit/core/test_orgidentity.py` | 2 |
-| `agentware_lib.core.orgkeys` | `tests/unit/core/test_orgkeys.py` | 20 |
-| `agentware_lib.core.paths` | `tests/unit/core/test_paths.py` | 52 |
+| `agentware_lib.core.orgkeys` | `tests/unit/core/test_orgkeys.py` | 22 |
+| `agentware_lib.core.paths` | `tests/unit/core/test_paths.py` | 56 |
 | `agentware_lib.core.pkgchannel` | `tests/unit/core/test_pkgchannel.py` | 6 |
 | `agentware_lib.core.pkghome` | `tests/unit/core/test_pkghome.py` | 10 |
 | `agentware_lib.core.pkgstate` | `tests/unit/core/test_pkgstate.py` | 6 |
 | `agentware_lib.core.pkgtrust` | `tests/unit/core/test_pkgtrust.py` | 6 |
 | `agentware_lib.core.placewords` | `tests/unit/core/test_placewords.py` | 1 |
 | `agentware_lib.core.projectcontext` | `tests/unit/core/test_projectcontext.py` | 7 |
-| `agentware_lib.core.routing` | `tests/unit/core/test_routing.py` | 25 |
-| `agentware_lib.core.say` | `tests/unit/core/test_say.py` | 12 |
-| `agentware_lib.core.saystart` | `tests/unit/core/test_saystart.py` | 13 |
-| `agentware_lib.core.startrecord` | `tests/unit/core/test_startrecord.py` | 16 |
-| `agentware_lib.core.teamid` | `tests/unit/core/test_teamid.py` | 9 |
-| `agentware_lib.core.wholefile` | `tests/unit/core/test_wholefile.py` | 26 |
+| `agentware_lib.core.routing` | `tests/unit/core/test_routing.py` | 26 |
+| `agentware_lib.core.say` | `tests/unit/core/test_say.py` | 18 |
+| `agentware_lib.core.saysetup` | `tests/unit/core/test_saysetup.py` | 5 |
+| `agentware_lib.core.saystart` | `tests/unit/core/test_saystart.py` | 15 |
+| `agentware_lib.core.startrecord` | `tests/unit/core/test_startrecord.py` | 18 |
+| `agentware_lib.core.teamid` | `tests/unit/core/test_teamid.py` | 11 |
+| `agentware_lib.core.wholefile` | `tests/unit/core/test_wholefile.py` | 29 |
 
 #### `knowledge/` — 17 modules
 
@@ -174,22 +175,24 @@ _250 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.retrieval.vectorcache` | `tests/unit/retrieval/test_vectorcache.py` | 6 |
 | `agentware_lib.retrieval.workcorpus` | `tests/unit/retrieval/test_workcorpus.py` | 1 |
 
-#### `ops/` — 101 modules
+#### `ops/` — 104 modules
 
 | Module | Owning test | Fan-in |
 |--------|-------------|--------|
 | `agentware_lib.ops.agentactivity` | `tests/unit/ops/test_agentactivity.py` | 1 |
 | `agentware_lib.ops.alerts` | `tests/unit/ops/test_alerts.py` | 1 |
 | `agentware_lib.ops.asideword` | `tests/unit/ops/test_asideword.py` | 1 |
+| `agentware_lib.ops.asking` | `tests/unit/ops/test_asking.py` | 2 |
 | `agentware_lib.ops.audit` | `tests/unit/ops/test_audit.py` | 2 |
-| `agentware_lib.ops.branchword` | `tests/unit/ops/test_branchword.py` | 1 |
+| `agentware_lib.ops.branchword` | `tests/unit/ops/test_branchword.py` | 2 |
 | `agentware_lib.ops.checkupcmd` | `tests/unit/ops/test_checkupcmd.py` | 1 |
 | `agentware_lib.ops.checkupconfig` | `tests/unit/ops/test_checkupconfig.py` | 6 |
 | `agentware_lib.ops.checkupemit` | `tests/unit/ops/test_checkupemit.py` | 1 |
 | `agentware_lib.ops.checkuphealth` | `tests/unit/ops/test_checkuphealth.py` | 2 |
 | `agentware_lib.ops.checkupprobes` | `tests/unit/ops/test_checkupprobes.py` | 2 |
-| `agentware_lib.ops.closedplaces` | `tests/unit/ops/test_closedplaces.py` | 4 |
+| `agentware_lib.ops.closedplaces` | `tests/unit/ops/test_closedplaces.py` | 5 |
 | `agentware_lib.ops.codexopts` | `tests/unit/ops/test_codexopts.py` | 1 |
+| `agentware_lib.ops.codexrules` | `tests/unit/ops/test_codexrules.py` | 3 |
 | `agentware_lib.ops.derive` | `tests/unit/ops/test_derive.py` | 6 |
 | `agentware_lib.ops.deriveretrieval` | `tests/unit/ops/test_deriveretrieval.py` | 2 |
 | `agentware_lib.ops.failureladder` | `tests/unit/ops/test_failureladder.py` | 0 |
@@ -200,19 +203,20 @@ _250 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.ops.fleet.fleettemplates` | `tests/unit/ops/test_fleettemplates.py` | 0 |
 | `agentware_lib.ops.freshness` | `tests/unit/ops/test_freshness.py` | 5 |
 | `agentware_lib.ops.gate` | `tests/unit/ops/test_gate.py` | 0 |
-| `agentware_lib.ops.gitenv` | `tests/unit/ops/test_gitenv.py` | 15 |
+| `agentware_lib.ops.gitenv` | `tests/unit/ops/test_gitenv.py` | 20 |
 | `agentware_lib.ops.gitguards` | `tests/unit/ops/test_gitguards.py` | 1 |
-| `agentware_lib.ops.gitlogin` | `tests/unit/ops/test_gitlogin.py` | 0 |
+| `agentware_lib.ops.gitlogin` | `tests/unit/ops/test_gitlogin.py` | 2 |
 | `agentware_lib.ops.gitobjects` | `tests/unit/ops/test_gitobjects.py` | 8 |
-| `agentware_lib.ops.harnessopts` | `tests/unit/ops/test_harnessopts.py` | 2 |
+| `agentware_lib.ops.harnessopts` | `tests/unit/ops/test_harnessopts.py` | 3 |
 | `agentware_lib.ops.kbgit` | `tests/unit/ops/test_kbgit.py` | 14 |
 | `agentware_lib.ops.kbpull` | `tests/unit/ops/test_kbpull.py` | 1 |
 | `agentware_lib.ops.kbstage` | `tests/unit/ops/test_kbstage.py` | 2 |
-| `agentware_lib.ops.kbsync` | `tests/unit/ops/test_kbsync.py` | 2 |
+| `agentware_lib.ops.kbsync` | `tests/unit/ops/test_kbsync.py` | 3 |
 | `agentware_lib.ops.keyscan` | `tests/unit/ops/test_keyscan.py` | 1 |
 | `agentware_lib.ops.loopanalytics` | `tests/unit/ops/test_loopanalytics.py` | 3 |
 | `agentware_lib.ops.loophealth` | `tests/unit/ops/test_loophealth.py` | 1 |
 | `agentware_lib.ops.looptrace` | `tests/unit/ops/test_looptrace.py` | 2 |
+| `agentware_lib.ops.memorymake` | `tests/unit/ops/test_memorymake.py` | 3 |
 | `agentware_lib.ops.metrics.metricsaggregate` | `tests/unit/ops/test_metricsaggregate.py` | 0 |
 | `agentware_lib.ops.metrics.metricsemit` | `tests/unit/ops/test_metricsemit.py` | 3 |
 | `agentware_lib.ops.metrics.metricspricing` | `tests/unit/ops/test_metricspricing.py` | 0 |
@@ -249,11 +253,11 @@ _250 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.ops.reviewremediate` | `tests/unit/ops/test_reviewremediate.py` | 0 |
 | `agentware_lib.ops.reviewreport` | `tests/unit/ops/test_reviewreport.py` | 0 |
 | `agentware_lib.ops.reviewschema` | `tests/unit/ops/test_reviewschema.py` | 5 |
-| `agentware_lib.ops.savebranch` | `tests/unit/ops/test_savebranch.py` | 5 |
+| `agentware_lib.ops.savebranch` | `tests/unit/ops/test_savebranch.py` | 9 |
 | `agentware_lib.ops.savecopy` | `tests/unit/ops/test_savecopy.py` | 1 |
 | `agentware_lib.ops.savekeys` | `tests/unit/ops/test_savekeys.py` | 1 |
 | `agentware_lib.ops.savelist` | `tests/unit/ops/test_savelist.py` | 5 |
-| `agentware_lib.ops.saver` | `tests/unit/ops/test_saver.py` | 2 |
+| `agentware_lib.ops.saver` | `tests/unit/ops/test_saver.py` | 3 |
 | `agentware_lib.ops.saverundo` | `tests/unit/ops/test_saverundo.py` | 4 |
 | `agentware_lib.ops.scaffoldcheck` | `tests/unit/ops/test_scaffoldcheck.py` | 1 |
 | `agentware_lib.ops.scaffoldcmd` | `tests/unit/ops/test_scaffoldcmd.py` | 0 |
@@ -273,14 +277,14 @@ _250 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.ops.shelllock` | `tests/unit/ops/test_shelllock.py` | 1 |
 | `agentware_lib.ops.skillcluster` | `tests/unit/ops/test_skillcluster.py` | 2 |
 | `agentware_lib.ops.staging` | `tests/unit/ops/test_staging.py` | 11 |
-| `agentware_lib.ops.startcmd` | `tests/unit/ops/test_startcmd.py` | 1 |
+| `agentware_lib.ops.startcmd` | `tests/unit/ops/test_startcmd.py` | 2 |
 | `agentware_lib.ops.statuscmd` | `tests/unit/ops/test_statuscmd.py` | 0 |
 | `agentware_lib.ops.steering` | `tests/unit/ops/test_steering.py` | 2 |
-| `agentware_lib.ops.team` | `tests/unit/ops/test_team.py` | 2 |
-| `agentware_lib.ops.templaterefresh` | `tests/unit/ops/test_templaterefresh.py` | 1 |
+| `agentware_lib.ops.team` | `tests/unit/ops/test_team.py` | 3 |
+| `agentware_lib.ops.templaterefresh` | `tests/unit/ops/test_templaterefresh.py` | 2 |
 | `agentware_lib.ops.tickcmd` | `tests/unit/ops/test_tickcmd.py` | 0 |
 
-#### `features/` — 71 modules
+#### `features/` — 76 modules
 
 | Module | Owning test | Fan-in |
 |--------|-------------|--------|
@@ -298,9 +302,9 @@ _250 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.features.curationcmd` | `tests/unit/features/test_curationcmd.py` | 1 |
 | `agentware_lib.features.curationwrite` | `tests/unit/features/test_curationwrite.py` | 1 |
 | `agentware_lib.features.dream` | `tests/unit/features/test_dream.py` | 4 |
-| `agentware_lib.features.dreamgate` | `tests/unit/features/test_dreamgate.py` | 5 |
+| `agentware_lib.features.dreamgate` | `tests/unit/features/test_dreamgate.py` | 6 |
 | `agentware_lib.features.dreamjournal` | `tests/unit/features/test_dreamjournal.py` | 2 |
-| `agentware_lib.features.dreamsched` | `tests/unit/features/test_dreamsched.py` | 3 |
+| `agentware_lib.features.dreamsched` | `tests/unit/features/test_dreamsched.py` | 4 |
 | `agentware_lib.features.dreamsteps.dreamcapture` | `tests/unit/features/test_dreamcapture.py` | 7 |
 | `agentware_lib.features.dreamsteps.dreamgit` | `tests/unit/features/test_dreamgit.py` | 1 |
 | `agentware_lib.features.dreamsteps.registry` | `tests/unit/features/test_registry.py` | 0 |
@@ -334,10 +338,11 @@ _250 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.features.graphdag.graphtopo` | `tests/unit/features/test_graphtopo.py` | 3 |
 | `agentware_lib.features.indexcmd` | `tests/unit/features/test_indexcmd.py` | 1 |
 | `agentware_lib.features.mcp` | `tests/unit/features/test_mcp.py` | 0 |
-| `agentware_lib.features.migratecmd` | `tests/unit/features/test_migratecmd.py` | 3 |
+| `agentware_lib.features.migratecmd` | `tests/unit/features/test_migratecmd.py` | 4 |
 | `agentware_lib.features.pkgapply` | `tests/unit/features/test_pkgapply.py` | 5 |
 | `agentware_lib.features.pkgreconcile` | `tests/unit/features/test_pkgreconcile.py` | 2 |
 | `agentware_lib.features.pkgupdater` | `tests/unit/features/test_pkgupdater.py` | 7 |
+| `agentware_lib.features.placesetup` | `tests/unit/features/test_placesetup.py` | 0 |
 | `agentware_lib.features.planbackfill` | `tests/unit/features/test_planbackfill.py` | 1 |
 | `agentware_lib.features.proposals.proposalpromote` | `tests/unit/features/test_proposalpromote.py` | 0 |
 | `agentware_lib.features.proposals.proposalreport` | `tests/unit/features/test_proposalreport.py` | 1 |
@@ -345,8 +350,12 @@ _250 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.features.reviewagent` | `tests/unit/features/test_reviewagent.py` | 3 |
 | `agentware_lib.features.reviewoutput` | `tests/unit/features/test_reviewoutput.py` | 7 |
 | `agentware_lib.features.setupcmd` | `tests/unit/features/test_setupcmd.py` | 0 |
+| `agentware_lib.features.setupcopy` | `tests/unit/features/test_setupcopy.py` | 1 |
+| `agentware_lib.features.setupfound` | `tests/unit/features/test_setupfound.py` | 1 |
+| `agentware_lib.features.setupharness` | `tests/unit/features/test_setupharness.py` | 1 |
+| `agentware_lib.features.setuprepo` | `tests/unit/features/test_setuprepo.py` | 1 |
 | `agentware_lib.features.skillcandidate` | `tests/unit/features/test_skillcandidate.py` | 1 |
-| `agentware_lib.features.skilllock` | `tests/unit/features/test_skilllock.py` | 5 |
+| `agentware_lib.features.skilllock` | `tests/unit/features/test_skilllock.py` | 6 |
 | `agentware_lib.features.skillmanifest` | `tests/unit/features/test_skillmanifest.py` | 1 |
 | `agentware_lib.features.skillowner` | `tests/unit/features/test_skillowner.py` | 3 |
 | `agentware_lib.features.skillpropose` | `tests/unit/features/test_skillpropose.py` | 2 |

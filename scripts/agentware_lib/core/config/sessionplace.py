@@ -4,6 +4,7 @@ Owns: place(), what every lookup of the engine asks before it looks where it loo
 before: the memory, repository, team and name of the session, or those that hold in a
 plain terminal; and Command, which says for the time of one command what it is, so that
 one command gets one answer and a refusal that nobody handled is still a refusal;
+meaning(), for a part that says itself which memory it means;
 may_write(), asked under the lock of a memory; may_read() and may_open(), for a place that
 a line, the index or a link names; for_shell(), for `scripts/aw-knowledge-dir`.
 Does NOT own: the order that decides (agentware_lib.core.config.whichteam); the checks
@@ -54,16 +55,21 @@ _NAMES = (startrecord.VARIABLE, "MEMFOR_HARNESS", "HOME", "USERPROFILE", config.
 _NONE_YET = ("nothing set up", "nothing set up, no terminal", "which team", "default gone")
 
 
+_ASKED = object()
+
+
 class Command:
     """What this process is doing, for the time of a `with` block. `line`: the words as
     typed, for the suggestions. `makes`: it may go on where there is no memory yet.
     `writes`: it writes into the memory, so the lock of the memory asks for that.
+    `means`: see meaning().
     """
 
     now = None
 
-    def __init__(self, line=("agentware",), makes=False, writes=True):
+    def __init__(self, line=("agentware",), makes=False, writes=True, means=_ASKED):
         self.line, self.makes, self.writes = tuple(line), makes, writes
+        self.means = means
         self.refused = None    # the last refusal of place()
         self._known = {}
 
@@ -75,6 +81,8 @@ class Command:
         Command.now = self._before
 
     def place(self):
+        if self.means is not _ASKED:
+            return self.means
         key = _state()
         said, at = self._known.get(key, (None, None))
         if at is not None and time.monotonic() - at < KEEP_SECONDS:
@@ -92,6 +100,14 @@ class Command:
         if self.writes and refused.doing == saystart.READ:
             refused.doing = saystart.SAVE
         return refused
+
+
+def meaning(place_):
+    """A `with` block in which every lookup answers `place_`, whatever the session, the
+    variables and the settings say; None: as before there were settings. For `memfor setup`,
+    which has to work where they name nothing or something that is gone, and for whoever
+    makes a memory: the old answer would lead into another one."""
+    return Command(means=place_)
 
 
 def _said(name):
@@ -202,6 +218,7 @@ def for_shell(logs=False):
 _EXPORTS = [
     "Place",
     "Command",
+    "meaning",
     "place",
     "may_write",
     "may_read",

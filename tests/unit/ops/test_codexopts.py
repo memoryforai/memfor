@@ -15,6 +15,7 @@ import agentware_lib.core.saystart as saystart
 import agentware_lib.core.startrecord as startrecord
 import agentware_lib.ops.closedplaces as closedplaces
 import agentware_lib.ops.codexopts as codexopts
+import agentware_lib.ops.codexrules as codexrules
 import agentware_lib.ops.harnessopts as harnessopts
 
 CHAT = "01a2beb1-5078-7703-b5ec-4ff06175460a"
@@ -41,6 +42,7 @@ class CodexTestCase(StartTestCase):
         for name in ("CODEX_HOME", "CLAUDE_CONFIG_DIR"):
             os.environ.pop(name, None)
         self.folder("shop", ".git")
+        self.write(codexrules.path(), codexrules.text(harnessopts.SAVING_WORDS))
         # The profile is the same everywhere. When Windows gets one: its own test below.
         change = mock.patch.object(codexopts, "WINDOWS", False)
         change.start()
@@ -129,6 +131,22 @@ class HandOverTest(CodexTestCase):
         self.assertNotIn(theirs, text)
         self.assertIn("agentware-planner.md", self.config(role="plan")[
             "developer_instructions"])
+
+
+class RulesTest(CodexTestCase):
+
+    def test_a_missing_or_an_old_rule_file_is_said(self):
+        said = saystart.told("Codex asks")
+        self.assertIn("Codex will ask before each save. To stop that:", said)
+        self.assertIn("setup harness codex", said)
+        self.options()
+        self.assertEqual(self.done.says, [])
+        for change in (lambda: self.write(codexrules.path(), "# old\n"),
+                       lambda: os.unlink(codexrules.path())):
+            change()
+            for role in ("work", "plan"):
+                self.options(role=role)
+                self.assertEqual(self.done.says, [said])
 
 
 class PermissionTest(CodexTestCase):

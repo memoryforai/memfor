@@ -25,6 +25,7 @@ from tests._org_writers import (  # noqa: F401  (re-export)
     COMMIT, LOCAL, Ctx, Writer, no_setup)
 
 import json
+import os
 
 #: A plan that satisfies `plan claim`'s readiness lint. A raw `plan new`
 #: skeleton does NOT: claim refuses an unfilled placeholder, which is the right
@@ -109,6 +110,13 @@ def s_queue(ctx):
 
 def s_captured_pref(ctx):
     ctx.must(["prefer", "capture", PREF_TEXT, "--global"])
+
+
+def s_older_team(ctx):
+    """`team create` brings a new team into today's form at once. This one was made
+    before that, so `migrate` still has something to write."""
+    os.unlink(ctx.path(".schema"))
+    os.unlink(ctx.path("logs/migrations.jsonl"))
 
 
 def s_two_entries(ctx):
@@ -198,7 +206,7 @@ def _w(node, argv, setup, writes, commits=COMMIT):
 WRITERS = (
     _w("checkup", ["checkup"], s_second_operator,
        ["logs/checkup/checkup-latest.md"]),
-    _w("migrate", ["migrate", "--apply"], no_setup,
+    _w("migrate", ["migrate", "--apply"], s_older_team,
        [".schema", "logs/migrations.jsonl"]),
     _w("relate", ["relate", "learn-alpha-thing", "--supersedes",
                   "learn-beta-thing"], s_two_entries,

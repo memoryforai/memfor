@@ -1,0 +1,259 @@
+"""Tests of `agentware_lib.ops.memorymake`: a memory is made whole, whoever cuts it.
+
+The first chat is the real hook of a session, run as the harness runs it: it has to hear
+that the memory is ready, and nothing of an onboarding.
+"""
+
+from tests._paths import REPO_ROOT
+from tests.unit.ops._cut_support import cuts
+from tests.unit.ops._gitenv_support import GitTestCase, gitenv
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import unittest
+from unittest import mock
+
+import agentware_lib.core.config as config
+import agentware_lib.core.kblayout as kblayout
+import agentware_lib.core.teamid as teamid
+import agentware_lib.core.wholefile as wholefile
+import agentware_lib.features.dreamsteps.stephealthgate as stephealthgate
+import agentware_lib.features.migratecmd as migratecmd
+import agentware_lib.ops.memorymake as memorymake
+import agentware_lib.ops.savebranch as savebranch
+import agentware_lib.ops.saver as saver
+import agentware_lib.ops.team as team
+from agentware_lib.core.gitio import git_bash
+
+BASH = git_bash() if os.name == "nt" else "bash"
+HOOK = os.path.join(REPO_ROOT, "scripts", "hooks", "session-start.sh")
+
+
+class MakeTestCase(GitTestCase):
+
+    def setUp(self):
+        super().setUp()
+        self.place = os.path.join(self.tmp, "memfor", "personal")
+        patch = mock.patch.object(config, "CONFIG_PATHS",
+                                  (os.path.join(self.home, ".agentware", "config.env"),))
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def git(self, *words, folder=None):
+        return gitenv.line(folder or self.place, *words)
+
+    def in_git(self, folder=None):
+        return gitenv.names(folder or self.place, "ls-tree", "-r", "-z", "--name-only", "HEAD")
+
+    def files(self, folder):
+        """{name: text} below `folder`, without git's own and what no two runs share."""
+        out = {}
+        for here, folders, names in os.walk(folder):
+            folders[:] = [f for f in folders if f != ".git"]
+            for name in names:
+                path = os.path.join(here, name)
+                with open(path, encoding="utf-8") as f:
+                    text = f.read()
+                if name in (".team-id", ".initialized"):
+                    text = "%d lines" % len(text.splitlines())
+                elif name == "migrations.jsonl":  # a log of this computer, one line a step
+                    text = ""
+                out[os.path.relpath(path, folder).replace(os.sep, "/")] = text
+        return out
+
+    def hears(self, folder, name):
+        """What the first chat in this team hears of its state."""
+        env = dict(os.environ, AGENTWARE_ORG_ROOT=folder, AGENTWARE_TEAM=name,
+                   AGENTWARE_USER_HANDLE="ana")
+        done = subprocess.run(
+            [BASH, HOOK], input=b'{"session_id":"s1","source":"startup",'
+            b'"hook_event_name":"SessionStart"}', env=env, stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE)
+        said = json.loads(done.stdout.decode("utf-8"))["hookSpecificOutput"]
+        return said["additionalContext"].splitlines()[0].split(" (")[0].split(" \u2014")[0]
+
+
+class RepositoryTest(MakeTestCase):
+
+    def test_a_new_one_is_ready_for_its_first_chat(self):
+        folder = memorymake.repository(self.place, "personal", "ana")
+        self.assertEqual(folder, os.path.join(self.place, "teams", "personal"))
+        self.assertEqual(self.hears(self.place, "personal"), "AGENTWARE_STATUS: initialized")
+        self.assertEqual(kblayout._kb_schema_read(folder), migratecmd.KB_SCHEMA_VERSION)
+        self.assertEqual(sorted(os.listdir(os.path.join(folder, "templates"))),
+                         sorted(os.listdir(os.path.join(REPO_ROOT, "templates"))))
+        self.assertEqual(len(teamid.read(folder)), teamid.LENGTH)
+        found = []
+        stephealthgate._dream_hg_check_sentinel(folder, found)
+        self.assertEqual(found, [])
+        rows = team.load_registry(self.place)
+        self.assertEqual(rows["members"], [{"user": "ana", "team": "personal"}])
+        self.assertEqual([t["name"] for t in rows["teams"]], ["personal"])
+
+    def test_it_is_in_git_with_one_commit_and_its_branch_is_noted(self):
+        memorymake.repository(self.place, "personal", "ana")
+        self.assertEqual(self.git("rev-list", "--count", "HEAD"), "1")
+        self.assertEqual(self.git("status", "--porcelain"), "")
+        for name in ("registry.json", "personal/.team-id", "personal/.initialized",
+                     "personal/.schema", "personal/MAIN.md"):
+            self.assertIn("teams/" + name, self.in_git())
+        self.assertNotIn("teams/personal/index.json", self.in_git())
+        clone = gitenv.Clone(self.place)
+        self.assertEqual(savebranch.written(clone)["branch"], "refs/heads/main")
+        self.assertEqual(self.git("config", "--local", "core.symlinks"), "false")
+
+    def test_the_next_save_goes_into_it(self):
+        folder = memorymake.repository(self.place, "personal", "ana")
+        with open(os.path.join(folder, "note.md"), "w", encoding="utf-8") as f:
+            f.write("a note\n")
+        answer = saver.save(self.place, "personal")
+        self.assertEqual((answer.state, answer.notes), ("here", []))
+        self.assertIn("teams/personal/note.md", self.in_git())
+
+    def test_what_the_person_has_set_for_all_clones_does_not_stop_it(self):
+        hooks = os.path.join(self.tmp, "hooks")
+        self.hook(hooks, "pre-commit", "exit 1\n")
+        self.hook(os.path.join(self.tmp, "template", "hooks"), "pre-commit", "exit 1\n")
+        self.person("[core]\n\thooksPath = %s\n[commit]\n\tgpgSign = true\n"
+                    "[init]\n\ttemplateDir = %s\n\tdefaultBranch = notes\n" % (
+                        self.slashes(hooks), self.slashes(self.tmp + "/template")))
+        memorymake.repository(self.place, "personal", "ana")
+        self.assertEqual(self.git("symbolic-ref", "HEAD"), "refs/heads/notes")
+        self.assertFalse(os.path.exists(os.path.join(self.place, ".git", "hooks")))
+
+    def test_variables_that_lead_elsewhere_change_nothing_there(self):
+        other = self.folder("other")
+        os.environ.update(AGENTWARE_ORG_ROOT=other, AGENTWARE_TEAM="ops")
+        memorymake.repository(self.place, "personal", "ana")
+        self.assertEqual(os.listdir(other), [])
+        self.assertEqual((os.environ["AGENTWARE_ORG_ROOT"], os.environ["AGENTWARE_TEAM"]),
+                         (other, "ops"))
+        self.assertNotIn("AGENTWARE_KNOWLEDGE_DIR", os.environ)
+
+    def test_cut_at_any_step_the_next_call_finishes_it(self):
+        memorymake.repository(self.place, "personal", "ana")
+        whole = self.files(self.place)
+        steps = 0
+        for step in cuts(lambda: memorymake.repository(self.place, "personal", "ana"),
+                         lambda: shutil.rmtree(self.place)):
+            memorymake.repository(self.place, "personal", "ana")
+            with self.subTest(step=step):
+                self.assertEqual(self.files(self.place), whole)
+                self.assertEqual(self.git("status", "--porcelain"), "")
+                self.assertEqual(self.git("rev-list", "--count", "HEAD"), "1")
+                self.assertEqual(savebranch.written(gitenv.Clone(self.place))["branch"],
+                                 "refs/heads/main")
+            steps += 1
+        self.assertGreater(steps, 60)
+
+    def test_the_second_call_may_name_another_person(self):
+        memorymake.repository(self.place, "personal", "ana")
+        memorymake.repository(self.place, "personal", "bo")
+        self.assertEqual(team.load_registry(self.place)["members"],
+                         [{"user": "bo", "team": "personal"}])
+
+    def test_it_is_marked_until_it_is_entered(self):
+        memorymake.repository(self.place, "personal", "ana")
+        self.assertTrue(memorymake.being_made(self.place))
+        memorymake.entered(self.place)
+        memorymake.entered(self.place)
+        self.assertFalse(memorymake.being_made(self.place))
+        with self.assertRaises(memorymake.NotMade) as got:
+            memorymake.repository(self.place, "personal", "ana")
+        self.assertEqual(got.exception.situation, "not empty")
+
+
+class NotMadeTest(MakeTestCase):
+
+    def refused(self, situation, folder):
+        before = self.files(self.tmp)
+        with self.assertRaises(memorymake.NotMade) as got:
+            memorymake.repository(folder, "personal", "ana")
+        self.assertEqual(got.exception.situation, situation)
+        self.assertEqual(self.files(self.tmp), before)
+
+    def test_a_folder_that_is_not_empty(self):
+        os.makedirs(self.place)
+        self.write(os.path.join(self.place, "mine.txt"), "x")
+        self.refused("not empty", self.place)
+
+    def test_a_repository_of_the_person_without_a_commit(self):
+        os.makedirs(self.place)
+        gitenv.git(self.place, "init", "-q")
+        self.refused("not empty", self.place)
+
+    def test_a_file_of_that_name(self):
+        os.makedirs(os.path.dirname(self.place))
+        self.write(self.place, "x")
+        self.refused("not empty", self.place)
+
+    def test_an_empty_folder_is_taken(self):
+        os.makedirs(self.place)
+        memorymake.repository(self.place, "personal", "ana")
+
+    def test_inside_another_repository(self):
+        self.refused("inside git", os.path.join(self.repo, "deep", "personal"))
+
+    def test_without_git(self):
+        with mock.patch.dict(os.environ, PATH=self.tmp):
+            self.refused("no git", self.place)
+
+
+class TeamFolderTest(MakeTestCase):
+
+    def test_what_is_there_already_stays(self):
+        folder = memorymake.team_folder(self.repo, "ops", "ana")
+        for name, text in ((".team-id", "an id\n"), ("MAIN.md", "mine\n"),
+                           ("templates/skill-template.md", "---\nmine\n"),
+                           (".initialized", "Handle: bo\n")):
+            self.write(os.path.join(folder, name), text)
+        before = self.files(folder)
+        memorymake.team_folder(self.repo, "ops", "ana")
+        after = self.files(folder)
+        self.assertEqual(after, before)
+        self.assertEqual(teamid.read(folder), "an id")
+
+    def test_team_create_makes_the_same(self):
+        env = dict(os.environ, AGENTWARE_ORG_ROOT=self.repo)
+        done = subprocess.run(
+            [sys.executable, os.path.join(REPO_ROOT, "scripts", "agentware"), "team",
+             "create", "--name", "ops", "--handle", "ana", "--no-set-default"],
+            env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.assertEqual((done.returncode, done.stderr), (0, b""))
+        memorymake.repository(self.place, "ops", "ana")
+        made = self.files(os.path.join(self.repo, "teams", "ops"))
+        self.assertEqual(made, self.files(os.path.join(self.place, "teams", "ops")))
+        self.assertEqual(self.hears(self.repo, "ops"), "AGENTWARE_STATUS: initialized")
+
+    def test_team_create_that_was_cut_is_finished_by_the_next(self):
+        for step in range(6):
+            root = self.folder("org%d" % step)
+            with mock.patch.object(wholefile, "write_whole", self.failing(step)):
+                self.assertRaises(KeyboardInterrupt, self.join, root)
+            self.assertEqual(team.load_registry(root)["teams"], [])
+            self.join(root)
+            self.assertEqual(self.hears(root, "ops"), "AGENTWARE_STATUS: initialized")
+
+    def join(self, root):
+        given = mock.Mock(spec=["name", "set_default"])
+        given.name, given.set_default = "ops", False
+        with mock.patch("sys.stdout"):
+            return team._team_join(given, "create", root, "ana", False)
+
+    def failing(self, step, write=wholefile.write_whole):
+        """write_whole that is cut behind its call number `step`."""
+        calls = []
+
+        def once(*words, **how):
+            if len(calls) == step:
+                raise KeyboardInterrupt()
+            calls.append(words)
+            return write(*words, **how)
+        return once
+
+
+if __name__ == "__main__":
+    unittest.main()

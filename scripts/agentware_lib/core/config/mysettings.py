@@ -202,9 +202,14 @@ def real_folder(folder):
         os.chdir(back)
 
 
+def may_name(name):
+    """Can a repository have this name? It stands before the slash in `work/ui`."""
+    return name.isprintable() and re.match(r"[^-./\\\s][^/\\]*\Z", name) is not None
+
+
 def enter_repository(data, name, folder, me, address=None):
     """A repository of mine, or the new folder of a known one. Its teams stay."""
-    if not name.isprintable() or not re.match(r"[^-./\\\s][^/\\]*\Z", name):
+    if not may_name(name):
         raise ValueError("a repository cannot be called %r" % name)
     row = data.setdefault("repositories", {}).setdefault(name, {})
     row.update(folder=folder, me=me)
@@ -465,6 +470,7 @@ _EXPORTS = [
     "change",
     "proposed_name",
     "real_folder",
+    "may_name",
     "enter_repository",
     "enter_team",
     "enter_harness",
