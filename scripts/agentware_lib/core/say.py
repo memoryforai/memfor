@@ -379,6 +379,10 @@ _SAVED = {
     "lost a conflict": (
         None, "{file}: somebody changed the same line. Their line stands. Your whole "
         "text is kept:\n  {shelf}\n" + _PUT_BACK),
+    "cut move, kept": (
+        None, "{file}: a move of this folder was cut, and nobody can tell whether this "
+        "text is yours or only half of the new one. The text of git stands. The other "
+        "one is kept whole:\n  {shelf}\n" + _PUT_BACK),
     "no text": (
         None, "{file}: somebody changed it too, and git cannot join it line by line. "
         "Theirs stands. " + _KEPT_WHOLE + _PUT_BACK),

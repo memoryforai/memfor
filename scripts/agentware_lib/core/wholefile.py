@@ -44,11 +44,14 @@ _SIDE_FILE_RE = re.compile(
 
 #: {full path: the bytes that this process gave the file, None: it has removed it}.
 _WRITTEN = {}
+#: Those of them that were not there before this process wrote them.
+_FRESH = set()
 
 
 def begin():
     """A command begins: nothing is written yet."""
     _WRITTEN.clear()
+    _FRESH.clear()
 
 
 def written():
@@ -58,6 +61,17 @@ def written():
     compares with this text, not with what lies there now.
     """
     return dict(_WRITTEN)
+
+
+def is_fresh(path):
+    """Has this process made this file, where none was?"""
+    return _real(path) in _FRESH
+
+
+def _real(path):
+    """The same for each way that leads to its folder. The file itself can be a link."""
+    folder, name = os.path.split(os.path.abspath(path))
+    return os.path.join(os.path.realpath(folder), name)
 
 
 def _note(path, data):
@@ -133,6 +147,7 @@ def write_whole(path, text, mode=None):
             f.write(data)
             f.flush()
             _flush(f.fileno())
+        fresh = not os.path.lexists(path)
         bits = _mode_of(path) if mode is None else mode
         if bits is not None:
             os.chmod(side, bits)
@@ -144,6 +159,8 @@ def write_whole(path, text, mode=None):
         except OSError:
             pass
         raise
+    if fresh:
+        _FRESH.add(_real(path))
     _note(path, data)
 
 
@@ -189,6 +206,7 @@ _EXPORTS = [
     "append",
     "begin",
     "copy",
+    "is_fresh",
     "is_side_file",
     "move_tree",
     "remove",

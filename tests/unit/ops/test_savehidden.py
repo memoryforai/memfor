@@ -11,8 +11,10 @@ import unittest
 from tests.unit.ops._saver_support import At, SaverTestCase
 from tests.unit.ops._send_support import SendTestCase
 
+import agentware_lib.core.wholefile as wholefile  # noqa: E402
 import agentware_lib.ops.savehidden as savehidden  # noqa: E402
 import agentware_lib.ops.saver as saver  # noqa: E402
+import agentware_lib.ops.typedword as typedword  # noqa: E402
 
 PAY, IGNORE = "teams/ops/private/pay.md", "teams/ops/.gitignore"
 
@@ -53,16 +55,48 @@ class HereTest(SaverTestCase):
         self.save("ops")
         self.assertIn(PAY, self.files())
         self.assertNotIn("teams/ops/private/new.md", self.files())  # its word was not given
-        self.assertEqual(self.note_of_it()["released"], [])
 
     def test_his_word_outlives_the_save_of_another_team(self):
-        """That save takes back what lies staged."""
+        """That save leaves staged what waits for a word, so he can also take it back."""
         self.by_a_hand()
         self.save("ops")
+        self.git("add", "-A")
+        other = self.note("ui", "n.md")
+        self.save("ui", other)
+        self.assertEqual(self.files("HEAD") - self.files("HEAD~1"), {other})
+        self.assertEqual(self.git("diff", "--cached", "--name-only"), PAY)
+        self.git("reset", "-q")
+        self.assertIn("left out: " + PAY, self.told(self.save("ops")))
         self.git("add", PAY)
-        self.save("ui", self.note("ui", "n.md"))
-        self.assertEqual(self.git("diff", "--cached", "--name-only"), "")
+        self.save("ui", self.note("ui", "m.md"))
         self.assertSaved(self.save("ops"), PAY)
+
+    def test_his_word_is_for_the_text_that_he_has_added(self):
+        self.by_a_hand()
+        self.git("add", PAY)
+        self.put(PAY, "2000\n")
+        self.assertIn("left out: " + PAY, self.told(self.save("ops")))
+        self.assertIsNone(self.text(PAY))
+        self.git("add", PAY)
+        self.assertSaved(self.save("ops"), PAY)
+
+    def test_his_word_ends_when_the_file_is_in_git(self):
+        """Later the file is to be private again, and the line of a filter is gone too."""
+        self.put("teams/ops/.gitattributes", "pot.md filter=vault\n")
+        self.save("ops")
+        self.put("teams/ops/.gitattributes", "x text\n")
+        self.put(IGNORE, "x\n")
+        self.git("commit", "-q", "-m", "x", "--", IGNORE, "teams/ops/.gitattributes")
+        self.git("add", PAY)
+        self.assertSaved(self.save("ops"), PAY)
+        self.git("rm", "-q", "--cached", PAY)
+        self.put(IGNORE, "x\nprivate/\n")
+        self.git("commit", "-q", "-a", "-m", "mine only")
+        self.save("ops")
+        self.by_a_hand("x\n")
+        self.put(PAY, "2000\n")
+        self.assertIn("left out: " + PAY, self.told(self.save("ops")))
+        self.assertIsNone(self.text(PAY))
 
     def test_whoever_takes_out_the_line_here_means_it(self):
         self.put(IGNORE, "\n")
@@ -79,6 +113,74 @@ class HereTest(SaverTestCase):
         self.assertIn("left out: " + PAY, self.told(self.save("ops")))
         self.put(IGNORE, "a\n!private/\n")
         self.assertSaved(self.save("ops"), PAY)
+
+    def test_a_text_that_git_knows_is_no_wish(self):
+        """git has put it here: from another branch, from the last commit, or staged."""
+        self.by_a_hand("a\n")
+        self.git("branch", "-q", "other")
+        self.git("reset", "-q", "--hard", "HEAD~1")
+        os.unlink(self.clone.own + savehidden._NOTE)
+        self.save("ops")
+        for how in ("restore", "checkout"):
+            self.git(how, *(["--source=other"] if how == "restore" else ["other"]), "--",
+                     IGNORE)
+            with self.subTest(how):
+                self.assertIn("left out: " + PAY, self.told(self.save("ops")))
+        self.assertIsNone(self.text(PAY))
+
+    def test_an_open_line_that_goes_into_the_stash(self):
+        self.put(".gitignore", "/teams/*/logs/\nsalary.md\n")
+        mine = self.note("ops", "salary.md", "1000\n")
+        self.save("ops")
+        self.git("stash", "-q")
+        answer = self.save("ops", self.note("ops", "n.md"))
+        self.assertIn("left out: " + mine, self.told(answer))
+        self.put(".gitignore", "/teams/*/logs/\nother\n")  # and he writes on in it
+        self.assertIn("left out: " + mine, self.told(self.save("ops")))
+
+    def test_an_exception_does_not_end_an_older_list(self):
+        """The attack of task 16, round 36: the old lines stood in front of those of today,
+        and in git the last one counts.
+        """
+        name = "teams/ops/salary.md"
+        for old, new in (("salary.md\n", "!salary.md\n"),
+                         ("!*.md\nsalary.md\n", "!*.md\n"),
+                         ("salary.md\n", "x\n!salary.md\n"),
+                         ("!salary.md\nsalary.md\n", "salary.md\n!salary.md\n")):
+            self.put(IGNORE, old)
+            self.put(name, "1000\n")
+            self.save("ops")
+            self.by_a_hand(new)
+            with self.subTest(old=old, new=new):
+                for _ in range(2):
+                    told = self.told(self.save("ops"))
+                    self.assertIn("left out: " + name, told)
+                    self.assertIsNone(self.text(name))
+
+    def test_a_pull_in_the_middle_of_a_save(self):
+        """The lists and the files belong to one moment, whenever the other one comes."""
+        text = "a\n"
+        for word in ("status", "ls-files", "check-ignore", "config", "add"):
+            text += "a\n"
+            self.put(IGNORE, "private/\n" + text)
+            self.git("commit", "-q", "-m", "x", "--", IGNORE)
+            self.save("ops")
+            self.note("ops", "n.md", text)
+            with self.subTest(before=word):
+                with At(lambda text=text: self.by_a_hand(text),
+                        before=lambda words, word=word: word in words) as at:
+                    self.save("ops")
+                self.assertTrue(at.done)
+                self.assertIsNone(self.text(PAY))
+                self.assertIn("left out: " + PAY, self.told(self.save("ops")))
+                self.assertEqual(self.text("teams/ops/n.md"), text.encode())
+
+    def test_the_line_went_before_the_first_save(self):
+        """A `git pull` of an older day: git's own log knows what was open here."""
+        os.unlink(self.clone.own + savehidden._NOTE)
+        self.by_a_hand()
+        self.assertIn("left out: " + PAY, self.told(self.save("ops")))
+        self.assertIsNone(self.text(PAY))
 
     def test_a_file_of_lines_that_is_missing_as_a_whole_is_no_wish(self):
         os.unlink(self.path(IGNORE))
@@ -127,10 +229,10 @@ class HereTest(SaverTestCase):
         """And whoever takes it out then means it."""
         self.by_a_hand()
         self.save("ops")
-        self.assertTrue(self.note_of_it()["kept"][".gitignore"])
+        self.assertTrue(self.note_of_it()["then"][".gitignore"])
         self.put(IGNORE, "private/\n")
         self.assertEqual(self.told(self.save("ops")), "")
-        self.assertEqual(self.note_of_it()["kept"][".gitignore"], {})
+        self.assertEqual(self.note_of_it()["then"][".gitignore"], [])
         self.put(IGNORE, "x\n")
         self.assertSaved(self.save("ops"), PAY)
 
@@ -166,15 +268,30 @@ class HereTest(SaverTestCase):
         self.assertNotIn(mine, self.files())
 
     def test_a_note_that_is_written_anew_is_no_such_file(self):
-        """Deleted by a save of memfor, or by a commit of somebody else."""
+        """Deleted by a save of memfor, or by hand, and a command makes a new one."""
         again = self.note("ops", "again.md")
         self.save("ops")
         os.unlink(self.path(again))
         self.save("ops")
         self.assertSaved(self.save("ops", self.note("ops", "again.md")), again)
-        os.unlink(self.path(again))
-        self.git("-c", "user.email=ben@example.invalid", "commit", "-q", "-m", "x", "--", again)
-        self.assertSaved(self.save("ops", self.note("ops", "again.md")), again)
+        self.git("rm", "-q", again)
+        self.git("commit", "-q", "-m", "outdated")
+        self.addCleanup(wholefile.begin)
+        wholefile.write_whole(self.path(again), "new\n")
+        self.assertSaved(self.save("ops", again), again)
+
+    def test_a_commit_by_hand_is_known_without_a_name(self):
+        """The attack of task 16: his e-mail stood where memfor does not look. Without a log
+        of git the file stays here too.
+        """
+        for more in ((), ("-c", "core.logAllRefUpdates=false")):
+            mine = self.note("ops", "mine%d.md" % len(more))
+            self.save("ops")
+            self.git("rm", "-q", "--cached", mine)
+            self.git("-c", "user.email=ana@elsewhere.invalid", *more, "commit", "-q", "-m", "x")
+            with self.subTest(more):
+                self.assertIn("you have taken it out of git", self.told(self.save("ops")))
+                self.assertNotIn(mine, self.files())
 
     def test_a_list_that_git_leaves_out_of_the_folder_counts(self):
         self.git("sparse-checkout", "init", "--no-cone")
@@ -182,7 +299,7 @@ class HereTest(SaverTestCase):
         self.assertFalse(os.path.exists(self.path(IGNORE)))
         self.save("ops", self.note("ops", "n.md"))
         self.assertNotIn(PAY, self.files())
-        self.assertEqual(self.note_of_it()["kept"][".gitignore"], {})
+        self.assertEqual(self.note_of_it()["then"][".gitignore"], [])
 
     def test_nobody_is_told_of_it_as_waiting(self):
         self.by_a_hand()
@@ -196,13 +313,18 @@ class HereTest(SaverTestCase):
         self.assertIn("left out: " + PAY, self.told(self.save("ops")))
 
     def test_a_note_that_cannot_be_read_is_none(self):
-        for text in ("{", "3", '{"at": 3, "kept": [4], "ignored": 3, "released": [4]}',
-                     '{"at": "%s", "kept": {".gitignore": 3}}' % ("0" * 40)):
+        """Then git's own log says what was open here."""
+        good = self.note_of_it()
+        self.by_a_hand()
+        for text in ("{", "3", "", "[]", '{"at": 3}', *(
+                json.dumps(dict(good, **{key: {".gitignore": 3} if key != "at" else [3]}))
+                for key in good)):
             with open(self.clone.own + savehidden._NOTE, "w") as f:
                 f.write(text)
             with self.subTest(text=text):
-                self.assertEqual(self.held(PAY), {})
+                self.assertEqual(list(self.held(PAY)), [PAY])
                 self.save("ops", self.note("ops", "n.md", text))
+                self.assertIsNone(self.text(PAY))
 
     def test_nothing_is_written_as_long_as_nothing_changes(self):
         self.save("ops")
@@ -229,6 +351,24 @@ class HereTest(SaverTestCase):
         self.assertSaved(self.save("ops"), pot)
         self.put(pot, "three words\n")  # it is in git as plain text now
         self.assertSaved(self.save("ops"), pot)
+        self.put(rules, "pot.md filter=vault\n")  # and from here on it is not
+        self.save("ops")
+        self.put(rules, "x -text\n")
+        self.git("commit", "-q", "-m", "x", "--", rules)
+        self.put(pot, "four words\n")
+        self.assertIn("left out: " + pot, self.told(self.save("ops")))
+
+    def test_a_line_against_the_filter_does_not_end_an_older_list(self):
+        """The attack of task 16, round 36, the same with .gitattributes."""
+        self.git("config", "filter.vault.clean", "tr a-z n-za-m")
+        rules, pot = "teams/ops/.gitattributes", self.note("ops", "pot.md", "a word\n")
+        self.put(rules, "*.md -filter\npot.md filter=vault\n")
+        self.save("ops")
+        self.put(rules, "*.md -filter\n")
+        self.git("commit", "-q", "-m", "x", "--", rules)
+        self.put(pot, "two words\n")
+        self.assertIn("left out: " + pot, self.told(self.save("ops")))
+        self.assertEqual(self.text(pot), b"n jbeq\n")
 
 
 class NewsTest(SendTestCase):
@@ -313,9 +453,32 @@ class NewsTest(SendTestCase):
         self.assertEqual([line for line in savehidden.Rules(self.clone).here[IGNORE[10:]]
                           if "n.md" in line], [])
 
-    def test_an_open_line_that_she_takes_out_again(self):
+    def test_an_open_line_that_is_gone_again(self):
+        """She can have taken it out, or git, into a stash: memfor cannot know."""
         self.open_line("drafts/\nprivate/\n")
         self.put(IGNORE, "drafts/\n")
+        self.never_sent()
+        self.git("add", PAY)
+        self.saves("ops")
+        self.assertEqual(self.there(PAY), b"1000\n")
+
+    def test_a_note_that_somebody_else_has_deleted(self):
+        """And that is written anew here: nobody has taken that one out of git."""
+        again = self.note("ops", "again.md")
+        self.assertSent(self.saves("ops", again))
+        self.he({again: None})
+        self.git("pull", "-q", "--ff-only")
+        self.assertFalse(os.path.exists(self.path(again)))
+        self.assertSent(self.saves("ops", self.note("ops", "again.md", "new\n")), again)
+
+    def test_his_word_outlives_a_typed_word(self):
+        """The answer says `git add`; `kb-git push` and `pull` take nothing of it back."""
+        self.private_here()
+        self.he({IGNORE: "\n"})
+        self.send()
+        self.git("add", PAY)
+        typedword._first(self.clone, "ops")
+        self.assertEqual(self.git("diff", "--cached", "--name-only"), PAY)
         self.saves("ops")
         self.assertEqual(self.there(PAY), b"1000\n")
 

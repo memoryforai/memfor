@@ -11,6 +11,7 @@ import os
 import unittest
 
 from tests.unit.ops._gitenv_support import gitenv
+from tests.unit.ops._saver_support import At
 from tests.unit.ops._send_support import SendTestCase
 
 OPS, NEW = "teams/ops/", "teams/platform/"
@@ -200,6 +201,41 @@ class PrivateStaysTest(SendTestCase):
         self.put("teams/ui/.gitignore", "!keep.log\n")
         self.line_goes()
 
+    def an_opposite_line_beside(self):
+        """It stands above the line, so it says nothing as long as that one is there."""
+        front = FIRST + self.shield.against + "\n"
+        self.he_changes(front + self.shield.line + "\n")
+        self.look("between.md")
+        self.he_changes(front)
+
+    def filter_without_a_name(self):
+        """`filter=` switches it off, and git answers with an empty word."""
+        self.he_changes(FIRST + self.shield.line.replace("=vault", "=") + "\n")
+
+    def pulled_in_the_middle(self):
+        """The person types it while a save lists the files."""
+        self.he_changes(FIRST, pull=False)
+        note = self.note("ops", "meanwhile.md")
+        with At(lambda: self.git("pull", "-q", "--no-rebase", "--ff-only"),
+                before=lambda words: "--untracked-files=all" in words) as at:
+            self.saves("ops", note)
+        self.assertTrue(at.done)
+        self.assertEqual(self.on_the_server(), [], self.told(self.saved))
+        self.assertEqual(self.there(note), b"n\n", self.words(self.sent))
+
+    def an_open_line_in_the_stash(self):
+        self.line_goes()
+        self.lines(FIRST + self.shield.line + "\n")
+        self.saves("ui", self.note("ui", "beside.md"))
+        self.git("stash", "-q", "--", self.shield.path)
+
+    def a_word_taken_back(self):
+        """`git add`, a save of another team, `git reset`."""
+        self.line_goes()
+        self.git("add", OPS + "private/pay.md")
+        self.saves("ui", self.note("ui", "beside.md"))
+        self.git("reset", "-q", "--", OPS + "private/pay.md")
+
     def theirs_for_an_open_line(self):
         """The line stands only in the open folder. git takes no news over that, so the
         person has to put the file back first.
@@ -227,6 +263,13 @@ ACTS = {
     "both have changed it": (PrivateStaysTest.a_clash, {HIS_ALONE: OWN}),
     "an own change beside it": (PrivateStaysTest.own_line_beside, {HIS_ALONE: OWN}),
     "theirs for an open line": (PrivateStaysTest.theirs_for_an_open_line, {HIS_ALONE: OWN}),
+    "an opposite line beside it": (PrivateStaysTest.an_opposite_line_beside, {HIS_ALONE: OWN}),
+    "a filter without a name": (PrivateStaysTest.filter_without_a_name, {
+        "only a filter has a name": {how for how, x in SHIELDS.items() if not x.filtered}}),
+    "pulled in the middle": (PrivateStaysTest.pulled_in_the_middle, {HIS_ALONE: OWN}),
+    "an open line in the stash": (PrivateStaysTest.an_open_line_in_the_stash, {
+        HIS_ALONE: OWN}),
+    "a word taken back": (PrivateStaysTest.a_word_taken_back, {HIS_ALONE: OWN}),
 }
 
 

@@ -18,9 +18,11 @@ from tests.unit.ops._shelf_support import ShelfTestCase
 import agentware_lib.core.say as say  # noqa: E402
 import agentware_lib.ops.fetchedlook as fetchedlook  # noqa: E402
 import agentware_lib.ops.savemerge as savemerge  # noqa: E402
+import agentware_lib.ops.savemove as savemove  # noqa: E402
 
 LIST = "teams/ops/list.md"
 UI_LIST = "teams/ui/list.md"
+NEW = "teams/ops/his.md"
 
 
 def tag(**words):
@@ -156,3 +158,34 @@ class MergeTestCase(ShelfTestCase):
         for name in files:
             self.assertEqual(len(self.kept(name)), 1, name)
         self.assertEqual(self.folders()[-1], found[0]["shelf"])
+
+
+class MoveTestCase(MergeTestCase):
+
+    def move(self, to=None, team="ops", stays=None):
+        """Why the news wait, as a person reads it; None if the folder is there."""
+        self.notes = []
+        out = savemove.move(self.clone, to or self.up, team,
+                            lambda s, **p: self.notes.append((s, p)), stays)
+        self.told_aside = "\n".join(say.saved(s, **p) for s, p in self.notes)
+        return out if out in (None, savemove.AGAIN) else say.saved(out[0], **out[1])
+
+    def assertThere(self, *files):
+        """The branch and the folder are at the server's state, with nothing open."""
+        self.assertEqual(self.git("rev-parse", "main"), self.up)
+        self.assertEqual(self.git("diff", "--name-only", "HEAD"), "")
+        self.assertFalse(os.path.exists(self.clone.moving))
+        for name in files:
+            self.assertEqual(self.read(name), self.text(name, self.up), name)
+
+    def assertWaits(self, said, *words):
+        """Nothing was written at all, and the answer has these words."""
+        for word in words:
+            self.assertIn(word, said or "the news are there")
+        self.assertEqual(self.git("rev-parse", "main"), self.start_of_move)
+        self.assertFalse(os.path.exists(self.clone.moving))
+
+    def news(self, files=(), **how):
+        """The server has these, and one more note."""
+        self.there(dict({NEW: b"his\n"}, **dict(files)), **how)
+        self.start_of_move = self.git("rev-parse", "main")

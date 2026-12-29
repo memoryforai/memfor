@@ -354,7 +354,15 @@ def asked(folder, *words):
 
 def names(folder, *words, **how):
     """The answer of a command with -z: a list of names, as they are on the disk."""
-    return [os.fsdecode(n) for n in git(folder, *words, **how).stdout.split(b"\0") if n]
+    return [name for name in in_groups(git(folder, *words, **how).stdout) if name]
+
+
+def in_groups(said):
+    """The words of an answer with -z that come in twos, threes or fours. An empty one
+    counts: the value of `filter=` is one, and without it all that follow would belong
+    to the wrong file.
+    """
+    return [os.fsdecode(word) for word in said.split(b"\0")[:-1]]
 
 
 def feed(files, front=b""):
@@ -582,6 +590,7 @@ _EXPORTS = [
     "line",
     "asked",
     "names",
+    "in_groups",
     "feed",
     "too_old",
     "Lock",

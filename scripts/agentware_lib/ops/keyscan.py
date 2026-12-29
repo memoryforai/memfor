@@ -65,7 +65,8 @@ _PIECE, _LAP = 500, 100
 _ESCAPE = re.compile(
     r"\\u([0-9A-Fa-f]{4})|\\x([0-9A-Fa-f]{2})|\\([0-3][0-7]{2})|[%=]([0-9A-Fa-f]{2})"
     r"|\\([^A-Za-z0-9\s])|(&(?:#[0-9]{1,7}|#[xX][0-9A-Fa-f]{1,6}|[A-Za-z]{2,31});)")
-_NO_WIDTH = re.compile("[\u00ad\u200b-\u200f\u2060-\u2064\ufeff]")
+_NO_WIDTH = re.compile("[\u00ad\u034f\u200b-\u200f\u202a-\u202e\u2060-\u2064"
+                       "\u2066-\u2069\ufe00-\ufe0f\ufeff]")
 
 
 def plain(data):

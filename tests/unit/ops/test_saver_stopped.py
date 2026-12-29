@@ -174,7 +174,8 @@ class CutMoveTest(SendTestCase):
 
     def test_a_typed_pull_puts_it_right(self):
         sent = savesend.pull(self.repo)
-        self.assertEqual((self.words(sent), sent.state), ("", "here"))
+        # Half a text can also be one that a person has shortened since.
+        self.assertEqual(([s for s, _ in sent.notes], sent.state), (["cut move, kept"], "here"))
         self.assertAllThere()
 
     def test_what_was_written_since_arrives(self):

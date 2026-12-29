@@ -68,7 +68,8 @@ class ListedTest(SaverTestCase):
         self.git("config", "filter.vault.clean", "")
         self.assertEqual(self.listed(), ([], [(name, why)]))
         self.git("config", "filter.vault.clean", "tr a-z A-Z")
-        self.assertEqual(savelist.filters(self.clone), ["vault"])
+        # Some computers have `lfs` for everybody, in git's settings of the system.
+        self.assertEqual([x for x in savelist.filters(self.clone) if x != "lfs"], ["vault"])
         self.assertEqual(self.listed(), ([name], []))
         self.save("ops")
         self.assertEqual(self.text(name), b"N\n")
@@ -78,6 +79,23 @@ class ListedTest(SaverTestCase):
         answer = self.save("ops", other)
         self.assertIn("left out: " + name, self.told(answer))
         self.assertEqual((self.text(name), self.text(other)), (b"N\n", b"n\n"))
+
+    def test_a_line_without_a_name_for_its_filter(self):
+        """The attack of task 16: `filter=` answers with an empty word, and the names of
+        all files behind it were read as filters.
+        """
+        plain, secret = self.note("ops", "a.md"), self.note("ops", "b.md")
+        self.put(".gitattributes", "a.md filter= diff= text\nb.md filter=vault\n")
+        self.assertEqual(self.listed(), ([plain], [(
+            secret, "its filter `vault` is not set up on this computer")]))
+
+    def test_git_is_told_not_to_look(self):
+        for word in ("skip-worktree", "assume-unchanged"):
+            with self.subTest(word):
+                self.git("update-index", "--" + word, OPS + "list.md")
+                self.assertIn("git update-index", savelist.flagged(self.clone, OPS + "list.md"))
+                self.git("update-index", "--no-" + word, OPS + "list.md")
+                self.assertIsNone(savelist.flagged(self.clone, OPS + "list.md"))
 
     def test_an_id_that_git_has_left_out_is_not_lost(self):
         """`git sparse-checkout` deletes nothing."""

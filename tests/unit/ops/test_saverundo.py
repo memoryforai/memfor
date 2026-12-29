@@ -119,14 +119,14 @@ class LockFileTest(SaverTestCase):
 
     def test_the_lock_file_of_a_dead_git_goes(self):
         self.write(self.lock, "")
-        with mock.patch.object(saverundo, "living", lambda clone: False), \
+        with mock.patch.object(saverundo, "living", lambda clone: set()), \
                 mock.patch.object(saverundo, "LEFT_OVER", 0):
             self.assertEqual(self.add().returncode, 0)
         self.assertFalse(os.path.exists(self.lock))
 
     def test_the_lock_file_of_a_git_at_work_stays(self):
         self.write(self.lock, "")
-        with mock.patch.object(saverundo, "living", lambda clone: True), \
+        with mock.patch.object(saverundo, "living", lambda clone: {"1"}), \
                 mock.patch.object(saverundo, "WAIT", 0.3), \
                 mock.patch.object(saverundo, "LEFT_OVER", 0):
             done = self.add()
@@ -138,8 +138,9 @@ class LockFileTest(SaverTestCase):
         self.write(self.lock, "")
 
         def alive(clone):
-            os.unlink(self.lock)
-            return True
+            if os.path.exists(self.lock):
+                os.unlink(self.lock)
+            return {"1"}
         with mock.patch.object(saverundo, "living", alive), \
                 mock.patch.object(saverundo, "LEFT_OVER", 0):
             self.assertEqual(self.add().returncode, 0)
@@ -149,7 +150,8 @@ class LockFileTest(SaverTestCase):
                                  cwd=self.path("teams/ops"), stdin=subprocess.PIPE,
                                  stdout=subprocess.DEVNULL)
         try:
-            self.assertTrue(saverundo.living(self.clone))
+            here = saverundo.living(self.clone)
+            self.assertTrue(here if os.name == "nt" else here == {str(child.pid)}, here)
         finally:
             child.communicate()
         if os.name != "nt":  # there every git.exe of the computer counts
@@ -199,12 +201,21 @@ class CutTest(MergeTestCase):
             saverundo.cut(self.clone)
 
     def test_a_git_that_has_outlived_its_save_is_waited_for(self):
-        answers = [True, True, False]
+        answers = [{"1", "2"}, {"1", "2"}, {"2", "3"}, {"3"}]  # 3 belongs to no killed save
         with mock.patch.object(saverundo, "living", lambda clone: answers.pop(0)):
             saverundo.wait_for_git(self.clone)
         self.assertEqual(answers, [])
-        with mock.patch.object(saverundo, "living", lambda clone: True), \
+
+    def test_a_git_that_does_not_end(self):
+        """On Windows it cannot be one of memfor, and nobody knows its folder: one that
+        watches another folder for ever must not stop every save after a kill.
+        """
+        with mock.patch.object(saverundo, "living", lambda clone: {"1"}), \
+                mock.patch.object(saverundo, "LEFT_OVER", 0.1), \
                 mock.patch.object(saverundo, "WAIT", 0.2):
+            if os.name == "nt":
+                saverundo.wait_for_git(self.clone)
+                return
             with self.assertRaises(gitenv.NotYet) as said:
                 saverundo.wait_for_git(self.clone)
         self.assertIn(saverundo.BUSY, str(said.exception))
@@ -377,7 +388,7 @@ class PutBackTest(MergeTestCase):
         self.cut_short({UI_LIST: None})
         lock = self.clone.own + "/index.lock"
         self.write(lock, "")
-        with mock.patch.object(saverundo, "living", lambda clone: True), \
+        with mock.patch.object(saverundo, "living", lambda clone: {"1"}), \
                 mock.patch.object(saverundo, "WAIT", 0.2):
             with self.assertRaises(gitenv.NotYet) as said:
                 self.put_back_now()

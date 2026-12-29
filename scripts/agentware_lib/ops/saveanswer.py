@@ -34,8 +34,8 @@ import agentware_lib.ops.saver as saver
 #: Only on this computer: `logs/` below a team never goes into git.
 LOG_REL = "logs/memfor-errors.log"
 #: The server's text stands, and mine lies on the shelf.
-_ASIDE = ("lost a conflict", "no text", "name taken", "team gone", "plan held",
-          "plan changed")
+_ASIDE = ("lost a conflict", "cut move, kept", "no text", "name taken", "team gone",
+          "plan held", "plan changed")
 
 
 def me():

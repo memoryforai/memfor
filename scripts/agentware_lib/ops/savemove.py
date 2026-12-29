@@ -57,6 +57,7 @@ def news(clone, team, path, how, stays):
     why = stays.get(path) or savelist.left_out(clone, path)
     if not why and gitenv.asked(clone.top, "check-ignore", "--", path) is not None:
         why = savelist.IGNORED
+    why = why or savelist.flagged(clone, path)
     owner, parts = clone.team_of(path), dict(file=path, how=how)
     if why:
         return "news, for good", dict(parts, why=why)
@@ -195,23 +196,34 @@ def settle(clone, say):
     came = gitobjects.changed(clone.top, found.before, found.to)
     try:
         with _writers_wait(clone, came):
-            return list(came) if _put_right(clone, found, came, say) else []
+            return list(came) if _put_right(clone, found, came, say, True) else []
     except filelock.NoLock as exc:
         raise gitenv.NotYet("not in git", reason=(
             "a move of this folder was cut, and somebody is writing there now"
             if exc.situation == "held" else str(exc))) from None
 
 
-def _put_right(clone, found, came, say):
+def _put_right(clone, found, came, say, later=False):
     """-> True if the branch is at the new commit: then only the last part of the move
-    is made up. Else what git has written goes back, and False.
+    is made up. Else what git has written goes back, and False. `later`: since the cut a
+    person can have written here.
     """
+    def lay(texts):
+        for team in sorted({clone.team_of(path) or "" for path in texts}):
+            files, folder = [f for f in texts if (clone.team_of(f) or "") == team], None
+            for path in files:
+                try:
+                    folder = shelf.lay(clone, path, texts[path], found.before, folder)
+                except gitenv.GitError as exc:  # nothing is written over without a copy
+                    raise gitenv.NotYet("not in git", reason=str(exc)) from None
+            say("cut move, kept", file=files, shelf=folder, number=os.path.basename(folder))
+
     head = clone.head()
     there = bool(head) and gitobjects.contains(clone.top, head, found.to)
     if there:
         follow(clone, found.before, found.to, say)
     else:
-        saverundo.put_back(clone, found, came, head)
+        saverundo.put_back(clone, found, came, head, lay if later else None)
     os.unlink(clone.moving)
     return there
 
@@ -274,6 +286,11 @@ class _Following:
 
     def go(self, say):
         clone = self.clone
+        # What a person has added, and what waits for that, is no new file for git: it
+        # goes along as one. His word was for the file in the old place.
+        saverundo.unstage(clone, gitenv.names(
+            clone.top, LITERAL, "diff", "--cached", "-z", "--name-only", "--no-renames",
+            "HEAD", "--", self.folder))
         known = gitenv.names(clone.top, LITERAL, "diff", "-z", "--name-only",
                              "--no-renames", "--", self.folder)
         files = known + [path for path in self._new("--exclude-standard")

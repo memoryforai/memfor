@@ -142,9 +142,9 @@ SAVING_ROWS = (
      "forget them: a file that the person's git ignores in every folder goes to all "
      "colleagues"),
     ("kb:a-private-file-stays-private-when-the-news-come", "kb_integrity",
-     "The lines that have kept a file here or encrypted it (`ops.savehidden`) count on "
-     "when the news take them away: the file is left out and named, also a new one, until "
-     "a person adds it with git or changes the line himself",
+     "The lists that have kept a file here or encrypted it (`ops.savehidden`) count on, "
+     "each whole and in its own order, when the news change them: the file is left out and "
+     "named, also a new one, until a person adds it with git or takes the line out himself",
      LOCAL, 22, "tests.unit.ops.test_savehidden",
      "ask git only what it ignores now: the news of a colleague publish a private file "
      "of this computer"),
@@ -155,6 +155,13 @@ SAVING_ROWS = (
      LOCAL, 22, "tests.unit.ops.test_gitrules",
      "take each line as if it stood at the top: `private/` of a team's folder then covers "
      "only a folder at one place, and a private file below it goes out"),
+    ("kb:a-list-of-git-keeps-its-order", "kb_integrity",
+     "All lines of the `.gitignore` and `.gitattributes` files of a memory are read as one "
+     "list in git's own order (`ops.savelines`), and what the news did to it between two "
+     "commits is seen, whoever has brought it",
+     LOCAL, 22, "tests.unit.ops.test_savelines",
+     "take the lines in any order: one with `!` that stood above the private file's own "
+     "line then ends it, and the file goes out"),
     ("kb:a-hook-adds-nothing-that-nobody-has-seen", "kb_integrity",
      "What a hook has added to the commits of a save (`ops.saveadded`) leaves them again "
      "if it may not stay, also after a kill in between; words, author and the commits of "
@@ -371,7 +378,7 @@ SAVING_PROBES = {
     "kb:open-work-of-a-person-is-never-ended": {
         "kind": "replace",
         "path": "scripts/agentware_lib/ops/saverundo.py",
-        "find": "        if time.monotonic() - start > LEFT_OVER and not living(clone):",
+        "find": "        if time.monotonic() - start > LEFT_OVER and not (there and there & living(clone)):",
         "replace": "        if time.monotonic() - start > LEFT_OVER:"
     },
     "kb:a-cut-move-is-put-right-before-anything-is-saved": {
@@ -425,16 +432,20 @@ SAVING_PROBES = {
     "kb:a-private-file-stays-private-when-the-news-come": {
         "kind": "replace",
         "path": "scripts/agentware_lib/ops/savehidden.py",
-        "find": "        if not files or not kept and not against:\n            return {}\n        "
-                "rules = [x for x in (*self._own(kind), *kept, *self.here[kind]) "
-                "if x not in against]\n        found",
-        "replace": "        if True:\n            return {}\n        found"
+        "find": "        lists = [*self.then[kind], self.here[kind]]",
+        "replace": "        lists = [self.here[kind]]"
     },
     "kb:a-line-of-git-means-the-same-from-the-top": {
         "kind": "replace",
         "path": "scripts/agentware_lib/ops/gitrules.py",
         "find": "pattern if fixed else \"**/\" + pattern)",
         "replace": "pattern)"
+    },
+    "kb:a-list-of-git-keeps-its-order": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/savelines.py",
+        "find": "    return row[2].count(\"/\"), row[2]",
+        "replace": "    return -row[2].count(\"/\"), row[2]"
     },
     "kb:a-hook-adds-nothing-that-nobody-has-seen": {
         "kind": "replace",

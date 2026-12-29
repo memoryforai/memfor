@@ -56,15 +56,15 @@ _CUT = "a move of this folder was cut, and "
 
 # --- the lock file of a dead git ---------------------------------------------
 def living(clone):
-    """Does a git process run in this clone? If nobody can say, then yes.
+    """The numbers of the git processes that run in this clone; {None} if nobody can say.
 
     Linux: /proc. macOS: lsof. Windows cannot read the folder of another process,
     so every git.exe counts there.
     """
     root = os.path.realpath(clone.top) + os.sep
     if os.path.isdir("/proc/self"):
-        return any(_works_in(number, root)
-                   for number in os.listdir("/proc") if number.isdigit())
+        return {number for number in os.listdir("/proc")
+                if number.isdigit() and _works_in(number, root)}
     command = (["tasklist", "/FI", "IMAGENAME eq git.exe", "/FO", "CSV", "/NH"]
                if os.name == "nt" else
                ["lsof", "-w", "-a", "-c", "git", "-d", "cwd", "-Fn"])
@@ -72,12 +72,18 @@ def living(clone):
         done = subprocess.run(command, stdin=subprocess.DEVNULL,
                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     except OSError:
-        return True
-    if os.name == "nt":
-        return done.returncode != 0 or b"git.exe" in done.stdout.lower()
-    return done.returncode not in (0, 1) or any(
-        (os.fsdecode(row[1:]) + os.sep).startswith(root)
-        for row in done.stdout.splitlines() if row[:1] == b"n")
+        return {None}
+    if done.returncode not in ((0,) if os.name == "nt" else (0, 1)):
+        return {None}
+    if os.name == "nt":  # "git.exe","4711","Console","1","9,120 K"
+        return set(re.findall(r'"git\.exe","(\d+)"', os.fsdecode(done.stdout), re.I))
+    out, number = set(), None
+    for row in map(os.fsdecode, done.stdout.splitlines()):
+        if row[:1] == "p":
+            number = row[1:]
+        elif row[:1] == "n" and (row[1:] + os.sep).startswith(root):
+            out.add(number)
+    return out
 
 
 def _works_in(number, root):
@@ -103,13 +109,15 @@ def _clear(clone, lock):
     """True if git's lock file is out of the way.
 
     While a git lives in this clone it is waited for. Without one, a file that
-    stays the same is what a dead git has left behind, and goes.
+    stays the same is what a dead git has left behind, and goes. Only those count that
+    live at the beginning: whoever has made the file does. On Windows a git of any other
+    folder counts too, and there may always be a new one.
     """
-    first, start = _identity(lock), time.monotonic()
+    first, start, there = _identity(lock), time.monotonic(), living(clone)
     while time.monotonic() - start < WAIT:
         if _identity(lock) != first:
             return True  # gone, or already another one: just try again
-        if time.monotonic() - start > LEFT_OVER and not living(clone):
+        if time.monotonic() - start > LEFT_OVER and not (there and there & living(clone)):
             try:
                 if _identity(lock) == first:
                     os.unlink(lock)
@@ -259,10 +267,18 @@ def cut(clone):
 
 
 def wait_for_git(clone):
-    """A git that has outlived its save still writes: wait for it, else NotYet."""
-    end = time.monotonic() + WAIT
-    while living(clone):
-        if time.monotonic() > end:
+    """A git that has outlived its save still writes: wait for it, else NotYet.
+
+    It lives already, so a new one is not meant. On Windows none outlives its save (see
+    gitenv._none_outlives_us): it only needs a moment to end, and the others there may
+    belong to any folder of the computer, for instance one that watches a folder for ever.
+    """
+    start, there = time.monotonic(), living(clone)
+    while there & living(clone):
+        gone_by = time.monotonic() - start
+        if os.name == "nt" and gone_by > LEFT_OVER:
+            return
+        if gone_by > WAIT:
             raise gitenv.NotYet("not in git", reason=BUSY)
         time.sleep(0.1)
 
@@ -283,7 +299,17 @@ def _of_the_move(text, new):
     return new.startswith(text) or text[-1:] == b"\r" and new.startswith(text[:-1])
 
 
-def put_back(clone, found, came, head):
+def _half(clone, files, old, new):
+    """{file: its text} of those that hold the beginning of the new text, and neither the
+    whole new one nor the old one: git was killed there, or a person has shortened the
+    text since. Nobody can tell.
+    """
+    out = {path: _text(clone, path) for path in files}
+    return {path: text for path, text in out.items() if _of_the_move(text, new[path])
+            and gitobjects.same(text) not in map(gitobjects.same, (old[path], new[path]))}
+
+
+def put_back(clone, found, came, head, lay=None):
     """git was stopped while it moved the folder: a file of the move that is missing,
     or holds the new text or its beginning, gets the text of the branch again.
 
@@ -292,6 +318,9 @@ def put_back(clone, found, came, head):
     else meanwhile. None of the files was open before. What somebody has written since
     is joined, or stays as it is. NotYet if a file cannot be written back whole: the
     next save would take a missing one for deleted, and send half a text to everybody.
+
+    lay({file: text}) keeps a copy of each text that is written over and that may be a
+    person's. None: git was stopped just now, so nobody has had the time.
     """
     files = [path for path in came if path not in set(found.here)]
     if not files:
@@ -301,6 +330,9 @@ def put_back(clone, found, came, head):
     done = run(clone, LITERAL, "reset", "-q", *gitenv.FED, inp=gitenv.feed(files))
     if done.returncode:
         raise gitenv.NotYet("not in git", reason=gitenv.why(done))
+    half = _half(clone, files, old, new) if lay else None
+    if half:
+        lay(half)
     # New names first: one of them may lie where a folder was, or be the same file
     # as an old one that differs only in case.
     for path in [path for path in files if old[path] is None]:

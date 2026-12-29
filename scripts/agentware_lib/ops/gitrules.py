@@ -2,8 +2,8 @@
 
 Owns: ignoring() and giving(), the lines of such a file, each written so that it says the
 same from the top of the repository; literal(), a line for one name; renamed(), the same
-line for a folder with another name; and deciding(), ignored() and filtered(), what git
-says of files when only given lines count.
+line for a folder with another name; deciding(), ignored() and filtered(), what git says
+of files when only given lines count; and filters_now(), which filter each file has here.
 Does NOT own: which lines count, and for how long (agentware_lib.ops.savehidden).
 Layer deps: ops -> ops (gitenv).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
@@ -64,7 +64,8 @@ def giving(text, folder):
     for line in _lines(text):
         line = line.lstrip()
         if line[0] == "#" or line.startswith(_MACRO):
-            out.update({} if line[0] == "#" else {line: line})
+            # git takes such a word only from the list at the top.
+            out.update({} if line[0] == "#" or folder else {line: line})
             continue
         quoted = _QUOTED.fullmatch(line)
         name, rest = (quoted.groups() if quoted else
@@ -100,52 +101,69 @@ def renamed(line, folders):
 
 
 # --- what git says of them ----------------------------------------------------
-def _said(clone, name, lines, files, *words):
-    """git's answers if these lines stand in the one file `name` that there is. It goes
-    before the lists of the person and of the clone, as each such file does.
+def _said(clone, name, sets, files, *words):
+    """git's answers if there are only these files called `name`: one for each of the
+    `sets` of lines, {its folder: its lines}. They go before the lists of the person and
+    of the clone, as each such file does.
     """
     with tempfile.TemporaryDirectory(prefix="memfor-") as folder:
         tree = os.path.join(folder, "tree")
         os.mkdir(tree)
-        with open(os.path.join(tree, name), "wb") as f:
-            f.write(os.fsencode("".join(line + "\n" for line in lines)))
+        for place, lines in sets.items():
+            os.makedirs(os.path.join(tree, place), exist_ok=True)
+            with open(os.path.join(tree, place, name), "wb") as f:
+                f.write(os.fsencode("".join(line + "\n" for line in lines)))
         done = gitenv.git(
             tree, "--git-dir=" + clone.own, "--work-tree=" + tree, *words, "-z",
             "--stdin", ok=False, inp=gitenv.feed(files),
             index=os.path.join(folder, "none"))
     if done.returncode not in (0, 1):  # no answer is no "no"
         raise gitenv.GitError(gitenv.why(done))
-    return [os.fsdecode(word) for word in done.stdout.split(b"\0") if word]
+    return gitenv.in_groups(done.stdout)
 
 
-def deciding(clone, lines, files):
-    """{file: the line that decides}, those of `files` that git would ignore with these
-    lines. None as the line: a list of the person or of the clone does it.
+def deciding(clone, sets, files):
+    """For each list of lines in `sets`: {file: the number of the line that decides}, those
+    of `files` that git would ignore if only this list counted. None as the number: a list
+    of the person or of the clone does it. git is asked once for all of them.
     """
-    files, lines = list(files), list(lines)
-    said = _said(clone, IGNORE, lines, files, "check-ignore", "--no-index",
-                 "-v") if files and lines else []
-    return {path: lines[int(number) - 1] if where == IGNORE else None
-            for where, number, line, path in zip(*[iter(said)] * 4) if line[0] != "!"}
+    files, sets = list(files), [list(lines) for lines in sets]
+    out = [{} for _ in sets]
+    asked = {str(at): lines for at, lines in enumerate(sets) if lines}
+    said = _said(clone, IGNORE, asked, ["%s/%s" % (at, path) for at in asked
+                                        for path in files],
+                 "check-ignore", "--no-index", "-v") if files and asked else []
+    for where, number, line, name in zip(*[iter(said)] * 4):
+        at, _, path = name.partition("/")
+        if line[0] != "!":
+            out[int(at)][path] = (int(number) - 1 if where == "%s/%s" % (at, IGNORE)
+                                  else None)
+    return out
 
 
 def ignored(clone, lines, files):
-    """Only which files it is."""
-    return deciding(clone, lines, files).keys()
+    """Only which files it is, for one list."""
+    return deciding(clone, [lines], files)[0].keys()
 
 
 def filtered(clone, lines, files):
     """{file: the name of its filter} with these lines, only of files that have one."""
     files, lines = list(files), list(lines)
-    said = _said(clone, ATTRIBUTES, lines, files, "check-attr", "--stdin",
-                 "filter") if files and lines else []
-    return named(said)
+    return _named(_said(clone, ATTRIBUTES, {"": lines}, files, "check-attr", "--stdin",
+                        "filter") if files and lines else [])
 
 
-def named(said):
+def filters_now(clone, files):
+    """The same as it is in the folder of this clone."""
+    return _named(gitenv.in_groups(gitenv.git(
+        clone.top, "check-attr", "-z", "--stdin", "filter",
+        inp=gitenv.feed(files)).stdout) if files else [])
+
+
+def _named(said):
     """{file: the name of its filter}, from the words of `git check-attr -z filter`."""
     return {path: name for path, name in zip(said[0::3], said[2::3])
-            if name not in ("unspecified", "unset", "set")}
+            if name not in ("unspecified", "unset", "set", "")}
 
 
 _EXPORTS = [
@@ -158,7 +176,7 @@ _EXPORTS = [
     "deciding",
     "ignored",
     "filtered",
-    "named",
+    "filters_now",
 ]
 
 __all__ = list(_EXPORTS)

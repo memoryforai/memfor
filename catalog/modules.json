@@ -1190,6 +1190,11 @@
     {
       "layer": "lib",
       "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/savelines.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
       "path": "scripts/agentware_lib/ops/savelist.py"
     },
     {
@@ -4150,6 +4155,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/ops/test_savelines.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/ops/test_savelist.py"
     },
     {
@@ -4171,6 +4181,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/ops/test_savemove.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/ops/test_savemove_teams.py"
     },
     {
       "layer": "tests",
@@ -6167,7 +6182,7 @@
       ],
       "depended_on_by": [
         "agentware_lib.ops.fetchedlook",
-        "agentware_lib.ops.savehidden",
+        "agentware_lib.ops.savelines",
         "agentware_lib.ops.savelist",
         "agentware_lib.ops.shelf",
         "agentware_lib.ops.teamsave"
@@ -6213,9 +6228,11 @@
         "_mode_of",
         "_note",
         "_note_as_it_is",
+        "_real",
         "append",
         "begin",
         "copy",
+        "is_fresh",
         "is_side_file",
         "move_tree",
         "remove",
@@ -9744,7 +9761,7 @@
       ],
       "depended_on_by": [
         "agentware_lib.ops.saveanswer",
-        "agentware_lib.ops.savehidden",
+        "agentware_lib.ops.savelines",
         "agentware_lib.ops.savemerge",
         "agentware_lib.ops.savemove",
         "agentware_lib.ops.savesend",
@@ -9957,6 +9974,7 @@
         "feed",
         "find_git",
         "git",
+        "in_groups",
         "line",
         "names",
         "too_old",
@@ -9979,6 +9997,7 @@
         "agentware_lib.ops.savecopy",
         "agentware_lib.ops.savehidden",
         "agentware_lib.ops.savekeys",
+        "agentware_lib.ops.savelines",
         "agentware_lib.ops.savelist",
         "agentware_lib.ops.savelook",
         "agentware_lib.ops.savemerge",
@@ -10104,6 +10123,7 @@
         "agentware_lib.ops.savecopy",
         "agentware_lib.ops.savehidden",
         "agentware_lib.ops.savekeys",
+        "agentware_lib.ops.savelines",
         "agentware_lib.ops.savelist",
         "agentware_lib.ops.savelook",
         "agentware_lib.ops.savemerge",
@@ -10138,19 +10158,22 @@
         "_from_the_top",
         "_from_the_top_quoted",
         "_lines",
+        "_named",
         "_quote",
         "_said",
         "deciding",
         "filtered",
+        "filters_now",
         "giving",
         "ignored",
         "ignoring",
         "literal",
-        "named",
         "renamed"
       ],
       "depended_on_by": [
-        "agentware_lib.ops.savehidden"
+        "agentware_lib.ops.savehidden",
+        "agentware_lib.ops.savelines",
+        "agentware_lib.ops.savelist"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
@@ -10159,7 +10182,7 @@
       "layer": "ops",
       "name": "agentware_lib.ops.gitrules",
       "not_owns": "which lines count, and for how long (agentware_lib.ops.savehidden).",
-      "owns": "ignoring() and giving(), the lines of such a file, each written so that it says the same from the top of the repository; literal(), a line for one name; renamed(), the same line for a folder with another name; and deciding(), ignored() and filtered(), what git says of files when only given lines count.",
+      "owns": "ignoring() and giving(), the lines of such a file, each written so that it says the same from the top of the repository; literal(), a line for one name; renamed(), the same line for a folder with another name; deciding(), ignored() and filtered(), what git says of files when only given lines count; and filters_now(), which filter each file has here.",
       "path": "scripts/agentware_lib/ops/gitrules.py",
       "test_file": "tests/unit/ops/test_gitrules.py",
       "test_file_present": true,
@@ -12047,12 +12070,10 @@
     {
       "anchor_symbols": [
         "Rules",
-        "_News",
-        "_gather",
+        "_keys",
         "_opens",
         "_read",
-        "_table",
-        "_where",
+        "_rows",
         "leaving",
         "taken_out"
       ],
@@ -12064,18 +12085,17 @@
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
         "agentware_lib.core.notenames",
-        "agentware_lib.core.teamid",
         "agentware_lib.core.wholefile",
-        "agentware_lib.ops.fetchedlook",
         "agentware_lib.ops.gitenv",
         "agentware_lib.ops.gitobjects",
         "agentware_lib.ops.gitrules",
+        "agentware_lib.ops.savelines",
         "agentware_lib.ops.savelist"
       ],
       "layer": "ops",
       "name": "agentware_lib.ops.savehidden",
-      "not_owns": "what a line means (agentware_lib.ops.gitrules); which files go into git otherwise (agentware_lib.ops.savelist); the commit (agentware_lib.ops.saver); the move of the folder (agentware_lib.ops.savemove).",
-      "owns": "taken_out() and leaving(), which files a person has taken out of git by hand, and which only half; and Rules, the lines of .gitignore and .gitattributes that others have taken away and that still count here: hold(), the files that they keep, and note().",
+      "not_owns": "the lines as one list and what the news did to them (agentware_lib.ops.savelines), and what one means (agentware_lib.ops.gitrules); which files go into git otherwise (agentware_lib.ops.savelist); the commit (agentware_lib.ops.saver); the move of the folder (agentware_lib.ops.savemove).",
+      "owns": "taken_out() and leaving(), which files a person has taken out of git by hand, and which only half; and Rules, the older lists of .gitignore and .gitattributes that still count here: hold(), the files that they keep, and note().",
       "path": "scripts/agentware_lib/ops/savehidden.py",
       "test_file": "tests/unit/ops/test_savehidden.py",
       "test_file_present": true,
@@ -12124,6 +12144,39 @@
     },
     {
       "anchor_symbols": [
+        "News",
+        "READ",
+        "_log",
+        "_of_one",
+        "_place",
+        "oldest",
+        "renamed",
+        "rows",
+        "where",
+        "with_text"
+      ],
+      "depended_on_by": [
+        "agentware_lib.ops.savehidden"
+      ],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [
+        "agentware_lib.core.teamid",
+        "agentware_lib.ops.fetchedlook",
+        "agentware_lib.ops.gitenv",
+        "agentware_lib.ops.gitobjects",
+        "agentware_lib.ops.gitrules"
+      ],
+      "layer": "ops",
+      "name": "agentware_lib.ops.savelines",
+      "not_owns": "what a line means (agentware_lib.ops.gitrules); which of the old lists still count here (agentware_lib.ops.savehidden).",
+      "owns": "rows(), all lines of the files .gitignore and .gitattributes of a folder in the order in which git reads them; with_text(), the same list if one of the files had another text; renamed(), if a team had another name too; and News, what has happened to these files between two commits, and what a person has taken out of git there by hand.",
+      "path": "scripts/agentware_lib/ops/savelines.py",
+      "test_file": "tests/unit/ops/test_savelines.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
         "HALF_OUT",
         "IGNORED",
         "LITERAL",
@@ -12141,6 +12194,7 @@
         "_waiting_list",
         "emptied",
         "filters",
+        "flagged",
         "hidden",
         "is_file",
         "left_out",
@@ -12174,6 +12228,7 @@
         "agentware_lib.core.wholefile",
         "agentware_lib.ops.gitenv",
         "agentware_lib.ops.gitobjects",
+        "agentware_lib.ops.gitrules",
         "agentware_lib.ops.kbstage"
       ],
       "layer": "ops",
@@ -12422,6 +12477,7 @@
         "Cut",
         "Opened",
         "_clear",
+        "_half",
         "_identity",
         "_needs_git",
         "_of_the_move",

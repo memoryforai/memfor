@@ -9,7 +9,7 @@ Does NOT own: types, sizes and sinks (agentware_lib.ops.kbstage, asked here); na
 (agentware_lib.core.notenames); the commit (agentware_lib.ops.saver). It only looks,
 and writes nothing but the list of the deletions that wait.
 Layer deps: ops -> core (linkedpath, notenames, teamid, wholefile) and ops (gitenv,
-gitobjects, kbstage).
+gitobjects, gitrules, kbstage).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 One file never stops the others: what cannot go is left out and named. And a note
@@ -26,6 +26,7 @@ import agentware_lib.core.teamid as teamid
 import agentware_lib.core.wholefile as wholefile
 import agentware_lib.ops.gitenv as gitenv
 import agentware_lib.ops.gitobjects as gitobjects
+import agentware_lib.ops.gitrules as gitrules
 import agentware_lib.ops.kbstage as kbstage
 
 LITERAL = "--literal-pathspecs"  # a name with a star is a name, no pattern
@@ -133,11 +134,9 @@ def must_work(names):
 
 def _unfiltered(clone, files, names):
     """{file: why}, those that .gitattributes gives a filter that is not set up here."""
-    said = gitenv.names(clone.top, "check-attr", "-z", "--stdin", "filter",
-                        inp=gitenv.feed(files)) if files else []
     return {path: "its filter `%s` is not set up on this computer" % name
-            for path, name in zip(said[0::3], said[2::3])
-            if name not in ("unspecified", "unset", "set", *names)}
+            for path, name in gitrules.filters_now(clone, files).items()
+            if name not in names}
 
 
 # --- all of them -------------------------------------------------------------
@@ -228,9 +227,14 @@ def not_taken(clone, path, text):
         return "it has gone from the folder"
     if gitobjects.same(here) != gitobjects.same(text):
         return "somebody has written another text there since"
-    flag = "".join(gitenv.names(clone.top, "ls-files", "-v", "-z", "--", path))[:1]
+    return flagged(clone, path) or "git has not taken it along"
+
+
+def flagged(clone, path):
+    """Is git told not to look at this file? Then no save ever takes it along."""
+    flag = "".join(gitenv.names(clone.top, LITERAL, "ls-files", "-v", "-z", "--", path))[:1]
     return ("git is told not to look at this file, see  git update-index"
-            if flag == "S" or flag.islower() else "git has not taken it along")
+            if flag == "S" or flag.islower() else None)
 
 
 def missing(clone, files):
@@ -400,6 +404,7 @@ _EXPORTS = [
     "listed",
     "is_file",
     "not_taken",
+    "flagged",
     "missing",
     "only_renamed",
     "named_badly",

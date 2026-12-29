@@ -83,6 +83,12 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
 - **A save that is killed on Windows leaves no git behind.** In one short moment the git
   that it had just made stood still for ever, and each later save said that another git
   command is running, until somebody ended it by hand.
+- **After a killed save on Windows the next one does not wait for a git of another
+  folder.** Each `git.exe` of the computer counted as one that still writes here.
+- **What you write after a killed save is never written over without a copy.** If the save
+  was cut while it brought the news of the others, and you then shortened a note, the next
+  command took your text for half a file of git and wrote the old text over it. Now a copy
+  goes to the shelf, and the answer names it.
 - **A git hook cannot add files to a save.** Many a pre-commit hook formats and then
   runs `git add -A`. The commit then took along what memfor had just named as left out:
   a `.har`, a large file, the open note of another team. The commit holds only the files
@@ -111,10 +117,13 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
 - **A private file stays private when the news of the others come.** If a colleague takes
   a line out of `.gitignore`, sends one with `!`, or gives the team another name, a file
   that git ignored on your computer was suddenly a new note, and the next save sent it.
-  The same if you fetch the news yourself with `git pull`. memfor remembers the line now,
-  so new files in such a folder stay here too, also if your line was not saved yet. It names the file and the line, until you
-  type `git add` for the file or change the line in your folder yourself. If two people
-  each add a line to `.gitignore` or `.gitattributes`, both lines stay.
+  The same if you fetch the news yourself with `git pull`. memfor remembers the whole
+  list now, in its own order, so new files in such a folder stay here too, also if your
+  line was not saved yet, went into a stash, or the news come in the middle of a save. It
+  names the file and the line, until you type `git add` for the file or take the line out
+  of your folder yourself. Your `git add` counts for the text that you have added, and
+  `git reset` takes it back. If two people each add a line to `.gitignore` or
+  `.gitattributes`, both lines stay.
 - **A file that a git filter encrypts does not go out in plain text** when its line in
   `.gitattributes` is gone, changed or loses a conflict. It is left out and named too.
 - **Your own list of ignored files counts wherever your shell keeps it**, with

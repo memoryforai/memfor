@@ -57,9 +57,7 @@ class LineTest(GitTestCase):
             for text in lines:
                 with self.subTest(folder=folder, text=text):
                     self.rules(gitrules.ATTRIBUTES, folder, text + "\n")
-                    want = gitrules.named(gitenv.names(
-                        self.repo, "check-attr", "-z", "--stdin", "filter",
-                        inp=gitenv.feed(files)))
+                    want = gitrules.filters_now(self.clone, files)
                     given = gitrules.giving((text + "\n").encode(), folder)
                     self.assertEqual(gitrules.filtered(self.clone, given, files), want, given)
             self.rules(gitrules.ATTRIBUTES, folder, "")
@@ -68,9 +66,31 @@ class LineTest(GitTestCase):
         given = gitrules.giving(b"[attr]secret filter=vault\n*.md secret\n", "")
         self.assertEqual(gitrules.filtered(self.clone, given, ["x/a.md", "b"]),
                          {"x/a.md": "vault"})
+        # git takes such a word only from the list at the top.
+        self.assertEqual(list(gitrules.giving(b"[attr]secret filter=vault\n", "x/")), [])
+
+    def test_an_empty_name_of_a_filter_is_none(self):
+        """And it does not move the answers for the files behind it."""
+        lines = ["a.md filter=", "b.md filter=vault"]
+        self.assertEqual(gitrules.filtered(self.clone, lines, ["a.md", "b.md", "c.md"]),
+                         {"b.md": "vault"})
+        self.rules(gitrules.ATTRIBUTES, "", "\n".join(lines) + "\n")
+        self.assertEqual(gitrules.filters_now(self.clone, ["a.md", "b.md", "c.md"]),
+                         {"b.md": "vault"})
+
+    def test_several_lists_in_one_question(self):
+        """Each one alone and in its own order: no line of one ends a line of another."""
+        with open(self.clone.common + "/info/exclude", "w") as f:
+            f.write("own.md\n")
+        lists = [["/a.md", "!/a.md"], ["!/a.md", "/a.md"], [], ["/**/b/"], ["!/own.md"]]
+        self.assertEqual(gitrules.deciding(self.clone, lists, ["a.md", "x/b/c", "own.md"]), [
+            {"own.md": None}, {"a.md": 1, "own.md": None}, {}, {"x/b/c": 0, "own.md": None},
+            {}])
 
     def test_a_name_means_only_this_name(self):
-        for name in ("a.md", "x/[a]*.md", "x/a b ", "x/a\\b", "!a", "#a", "a\nb"):
+        # On Windows `\` stands between two folders, so no name holds one.
+        for name in ("a.md", "x/[a]*.md", "x/a b ", "!a", "#a", "a\nb") + (
+                () if os.name == "nt" else ("x/a\\b",)):
             with self.subTest(name=name):
                 line = "/" + gitrules.literal(name)
                 self.assertEqual(gitrules.ignored(

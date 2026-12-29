@@ -191,12 +191,13 @@ def _tidy(clone, job):
                         *clone.mem)
     staged = rows[1::2]
     job.rules = savehidden.Rules(clone, head)
-    job.rules.release([f for kind, f in zip(rows[0::2], staged) if kind != "D"])
+    # What waits for a person's word stays staged: that is his word, and he can take it
+    # back. Nothing goes along with it, for each commit names its files.
+    his = job.rules.hold([f for kind, f in zip(rows[0::2], staged) if kind != "D"],
+                         word=False)
     by_hand, half = savehidden.taken_out(
         clone, [f for kind, f in zip(rows[0::2], staged) if kind == "D"])
-    tracked = gitenv.names(clone.top, "ls-tree", "-r", "-z", "--full-tree",
-                           "--name-only", head) if head else []
-    local = [f for f in tracked if notenames.local(clone.inner(f))]
+    local = sorted(f for f in job.rules.tracked() if notenames.local(clone.inner(f)))
     old = local + by_hand
     if old:
         commit = gitobjects.make(clone, head, dict.fromkeys(old), [head],
@@ -205,7 +206,7 @@ def _tidy(clone, job):
         job.new = True
     if by_hand:
         job.say("out of git", file=by_hand)
-    saverundo.unstage(clone, [f for f in staged if f not in half] + old)
+    saverundo.unstage(clone, [f for f in staged if f not in half and f not in his] + old)
     mine = clone.folder(job.team) if job.team or clone.flat else job.area
     if any(f.startswith(mine) for f in local):  # else each git status shows them
         kblayout._ensure_kb_gitignore(clone.on_disk(mine))
@@ -248,10 +249,13 @@ def _ready(clone, job):
 
 
 def _staged(clone, job, known, names):
-    """List the files, look for keys in them and add them -> (go, no, the Look)."""
+    """List the files, look for keys in them and add them -> (go, no, the Look, the last
+    commit before them). The lists that keep a file here and the files belong to one
+    moment: if a person pulls in between, the look begins again.
+    """
     for _ in range(LOOKS):
         go, no = savelist.listed(clone, job.area, known, job.beside, names)
-        shut = job.rules.hold(go, known)
+        shut = job.rules.hold(go)
         look = savekeys.look(clone, [f for f in go if f not in shut])
         no += [*shut.items()] + [(f, savekeys.WHY) for f in look.keys]
         go = [f for f in go if f not in look.keys and f not in shut]
@@ -259,8 +263,13 @@ def _staged(clone, job, known, names):
             job.title(sorted(go))  # it may say that this save must not be made
         try:
             no += sift(go, lambda part: _stage(clone, part, savelist.must_work(names)))
-            job.rules.note()
-            return go, no, look
+            was = _tip(clone, job)  # HEAD can be another branch by now
+            if was == job.rules.at:
+                job.rules.note()
+                return go, no, look, was
+            # Not what a person has added: that it is staged is his word.
+            saverundo.unstage(clone, [f for f in go if f not in job.rules.yes()])
+            job.rules = savehidden.Rules(clone)
         except _GoneAgain:
             pass  # look again
     raise NotYet("not in git", reason="files come and go in %s" % (job.area or "."))
@@ -330,9 +339,8 @@ def _commit(clone, job):
     """All that this team has changed goes into git. The save lock is held."""
     _ready(clone, job)
     known = _tidy(clone, job)
-    was = _tip(clone, job)  # HEAD can be another branch by now
     names = savelist.filters(clone)
-    go, no, look = _staged(clone, job, known, names)
+    go, no, look, was = _staged(clone, job, known, names)
     held, empty = _waiting_deletions(clone, job, go, no, known)
     go = [f for f in go if f not in held and f not in empty]
     no += [(f, savelist.IGNORED) for f in savelist.hidden(
@@ -520,9 +528,10 @@ def lies(folder, team):
     return _lies(clone, team) if clone.known else None
 
 
-def _would_go(clone, job, known):
+def _would_go(clone, job):
+    known = gitenv.names(clone.top, "ls-files", "-z", "--", *clone.mem)
     files = savelist.listed(clone, job.area, known)[0]
-    shut = savehidden.Rules(clone).hold(files, known)
+    shut = savehidden.Rules(clone).hold(files)
     return [f for f in files if f not in shut]
 
 
@@ -539,9 +548,7 @@ def waiting(folder, team, area=None):
         bad = _stands_in_the_way(clone)
         if bad is None:
             return None
-        job = _Job(clone, team, area, None)
-        known = gitenv.names(clone.top, "ls-files", "-z", "--", *clone.mem)
-        files = _would_go(clone, job, known)
+        files = _would_go(clone, _Job(clone, team, area, None))
         return (bad, files) if files else None
     except (gitenv.GitError, OSError) as exc:
         return NotYet("not in git", reason=reason_of(exc)), []
@@ -555,8 +562,7 @@ def keys_waiting(folder, team, area=None):
     if not clone.known:
         return []
     try:
-        known = gitenv.names(clone.top, "ls-files", "-z", "--", *clone.mem)
-        files = _would_go(clone, _Job(clone, team, area, None), known)
+        files = _would_go(clone, _Job(clone, team, area, None))
         return savekeys.look(clone, files).key_notes()
     except (gitenv.GitError, OSError):  # waiting() has told the reason
         return []
