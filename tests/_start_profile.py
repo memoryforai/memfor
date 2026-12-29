@@ -1,8 +1,8 @@
 """The profile `start`: which test modules must hold on macOS, Linux and Windows.
 
 `tests/_ci_gate.py` makes one stage of each module here, and `start.yml` runs them in
-one job per system, on Windows in two (START_PARTS). The table grows with every new test module, the runner does not:
-so it is a file of its own. `_ci_gate` hands all these names on.
+one job per system, on Windows in three (START_PARTS). The table grows with every new test
+module, the runner does not: so it is a file of its own. `_ci_gate` hands all these names on.
 """
 
 import sys
@@ -178,24 +178,79 @@ def leave_to_start_yml(loader, tests, pattern):
     return tests if pattern is None else loader.suiteClass()
 
 
-#: THE PARTS OF THE PROFILE `start`. Together they would go over the limit of the job on
-#: Windows, where one git takes a tenth of a second: there each has a job of its own.
-#: What opens the real programs runs alone, one after the other. On Windows all of it takes
-#: longer than all the others together, so the job of these begins with a few of it.
-START_PARTS = ("programs", "modules")
+#: THE PARTS OF THE PROFILE `start`: on Windows, where one git takes a tenth of a second,
+#: each is a job of its own, or the job goes over its limit. A module that nobody has
+#: placed stands in `programs` if it opens the real programs, else in `modules`. So a part
+#: that gets too long hands some of its modules over, here.
+#: Minutes on a slow Windows of GitHub, of commit 6d79ba2 on 29 December 2026: 24, 24, 26.
+START_PARTS = ("programs", "modules", "saver")
+
+#: `saver`: what writes, saves and sends, with all that has to run alone for it, and the
+#: two that type every command.
+_SAVING = (
+    "tests.integration.test_lock_matrix",
+    "tests.integration.test_lock_reading",
+    "tests.integration.test_no_lock_no_write",
+    "tests.integration.test_session_save",
+    "tests.integration.test_writers_save",
+    "tests.unit.features.test_dreamgit",
+    "tests.unit.features.test_stepkbgit",
+    "tests.unit.features.test_stepkbpull",
+    "tests.unit.ops.test_asideword",
+    "tests.unit.ops.test_branchword",
+    "tests.unit.ops.test_fetchedlook",
+    "tests.unit.ops.test_gitenv",
+    "tests.unit.ops.test_gitlogin",
+    "tests.unit.ops.test_gitobjects",
+    "tests.unit.ops.test_keyscan",
+    "tests.unit.ops.test_memorymake",
+    "tests.unit.ops.test_saveagain",
+    "tests.unit.ops.test_saveanswer",
+    "tests.unit.ops.test_savebranch",
+    "tests.unit.ops.test_savecopy",
+    "tests.unit.ops.test_savekeys",
+    "tests.unit.ops.test_savelist",
+    "tests.unit.ops.test_savelists",
+    "tests.unit.ops.test_savelook",
+    "tests.unit.ops.test_savemerge",
+    "tests.unit.ops.test_saver",
+    "tests.unit.ops.test_saverundo",
+    "tests.unit.ops.test_savesend",
+    "tests.unit.ops.test_saveserver",
+    "tests.unit.ops.test_savewritten",
+    "tests.unit.ops.test_shelf",
+    "tests.unit.ops.test_shelfcopy",
+    "tests.unit.ops.test_team_made",
+    "tests.unit.ops.test_teamsave",
+)
+#: What opens the real programs runs alone, one after the other, and all of it is too long
+#: for one job: these begin the job of the others.
 _BEFORE_THE_MODULES = (
     "tests.e2e.test_read_wall",
-    "tests.integration.test_setup_harness",
-    "tests.integration.test_start_real",
-    "tests.integration.test_start_status",
+    "tests.integration.test_start_gate",
     "tests.integration.test_start_ways",
     "tests.integration.test_start_windows",
 )
+PLACED = {"saver": ALONE_ON_WINDOWS + _SAVING, "modules": _BEFORE_THE_MODULES}
 
 
 def part_of(module):
-    """The part of the profile `start` in which this module stands."""
-    return START_PARTS[module not in NEEDS_REAL_PROGRAMS or module in _BEFORE_THE_MODULES]
+    """The part of the profile `start` in which this module stands: always one."""
+    for part, modules in PLACED.items():
+        if module in modules:
+            return part
+    return START_PARTS[module not in NEEDS_REAL_PROGRAMS]
+
+
+def start_part_errors():
+    """What is wrong with PLACED: a module in two places, or a name that is none."""
+    names = [module for modules in PLACED.values() for module in modules]
+    known = {module for module, _systems, _why in START_MODULES}
+    return (["%s is placed %d times" % (name, names.count(name))
+             for name in sorted(set(names)) if names.count(name) > 1]
+            + ["%s is placed, but is no module of the profile" % name
+               for name in sorted(set(names) - known)]
+            + ["no part is called " + part for part in PLACED if part not in START_PARTS])
 
 
 def runs_beside(module, system):

@@ -182,6 +182,10 @@ there. The modules stand in ONE constant, `START_MODULES` in `tests/_start_profi
 Nothing in it may skip: a skipped test ends the job. A module that means something
 on some systems only names them there, with the reason.
 
+On Windows three jobs share the profile: `--part programs`, `--part modules` and
+`--part saver` (`START_PARTS`). A new module stands in one of the first two by itself.
+When a job gets too long, `PLACED` in the same file moves modules to another one.
+
 A module that opens the real programs also stands in `NEEDS_REAL_PROGRAMS` and
 has the line `from _ci_gate import leave_to_start_yml as load_tests`. A run by
 folder leaves it out, `ci.yml` prints its name, and naming the module runs it.

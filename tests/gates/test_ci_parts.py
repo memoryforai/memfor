@@ -10,8 +10,11 @@ import contextlib
 import io
 import json
 import unittest
+from unittest import mock
 
 from tests.gates._ci_workflow_support import cg
+
+import _start_profile as table
 
 
 class PartsTest(unittest.TestCase):
@@ -59,17 +62,54 @@ class PartsTest(unittest.TestCase):
         for part, ids in parts.items():
             self.assertEqual(ids, sorted(cg.PARTS[part]))
 
-    def test_start_both_parts_are_together_the_whole_profile(self):
-        ran = {part: self.main("--profile", cg.START, "--part", part)[2]
-               for part in cg.START_PARTS}
-        self.assertEqual(sorted(sum(ran.values(), [])),
-                         sorted(s["id"] for s in cg.stages_for(cg.START)))
-        self.assertIn("start-run_record", ran["programs"])
-        self.assertIn("start-setup", ran["modules"])
-        # A few that open the real programs begin the other job, still one after the other.
-        self.assertIn("start-read_wall", ran["modules"])
+    def start_parts(self):
+        """{part of the profile `start`: the stages that this part would run}"""
+        return {part: self.main("--profile", cg.START, "--part", part)[2]
+                for part in cg.START_PARTS}
+
+    def test_start_the_parts_are_together_the_whole_profile(self):
+        self.assertEqual(cg.start_part_errors(), [])
+        for system in cg.SYSTEMS:       # Windows is the one that has the parts
+            with self.subTest(system), mock.patch.object(cg, "system_name", lambda: system):
+                ran = self.start_parts()
+                self.assertEqual(sorted(sum(ran.values(), [])),
+                                 sorted(cg._start_id(module) for module, systems, _why
+                                        in cg.START_MODULES if system in systems))
+                self.assertTrue(all(ran.values()), "a job without a stage")
+        for part, stage in (("programs", "run_record"), ("modules", "setup"),
+                            ("modules", "read_wall"), ("saver", "two_clones")):
+            self.assertIn("start-" + stage, ran[part])
+        # Those that open the real programs run one after the other in whatever part.
         self.assertFalse(any(cg.runs_beside(module, "windows")
                              for module in cg.NEEDS_REAL_PROGRAMS))
+
+    def test_start_a_new_module_stands_in_a_part_by_itself(self):
+        for new, real, want in (("tests.unit.ops.test_brand_new", (), "modules"),
+                                ("tests.e2e.test_brand_new", ("tests.e2e.test_brand_new",),
+                                 "programs")):
+            rows = cg.START_MODULES + ((new, cg.SYSTEMS, ""),)
+            stage = cg._stage("start-brand_new", "t", ("true",), (cg.START,), "w")
+            with mock.patch.object(cg, "START_MODULES", rows), \
+                    mock.patch.object(table, "START_MODULES", rows), \
+                    mock.patch.object(cg, "STAGES", cg.STAGES + (stage,)), \
+                    mock.patch.object(table, "NEEDS_REAL_PROGRAMS",
+                                      cg.NEEDS_REAL_PROGRAMS + real):
+                ran = self.start_parts()
+            self.assertEqual([p for p in ran if "start-brand_new" in ran[p]], [want])
+
+    def test_start_a_wrong_place_is_named_and_nothing_runs(self):
+        for change, said in (
+                ({"modules": table.PLACED["modules"] + ("tests.unit.ops.test_saver",)},
+                 "tests.unit.ops.test_saver is placed 2 times"),
+                ({"saver": table.PLACED["saver"] + ("tests.unit.ops.test_savre",)},
+                 "tests.unit.ops.test_savre is placed, but is no module of the profile"),
+                ({"savre": ()}, "no part is called savre")):
+            with self.subTest(said), \
+                    mock.patch.object(table, "PLACED", dict(table.PLACED, **change)):
+                self.assertEqual(cg.start_part_errors(), [said])
+                code, told, ran = self.main("--profile", cg.START, "--part", "modules")
+                self.assertEqual((code, ran), (2, []))
+                self.assertIn(said, told)
 
     def test_ciwf_an_incomplete_table_or_a_mixed_call_runs_nothing(self):
         for argv in (("--part", "none"), ("--part", "unit", "--stage", "parity"),

@@ -347,6 +347,16 @@ class StartWorkflowTest(unittest.TestCase):
         "linux": LINUX + (PROGRAMS, VERSIONS, PYTHON),
         "windows": (PROGRAMS, VERSIONS, PYTHON + " --part modules"),
         "windows-programs": (PROGRAMS, VERSIONS, PYTHON + " --part programs"),
+        "windows-saver": (PROGRAMS, VERSIONS, PYTHON + " --part saver"),
+    }
+    #: GitHub requires a check by its name. With another one here, every pull request
+    #: waits for a job that never comes.
+    NAMES = {
+        "macos": "start (macos)",
+        "linux": "start (linux)",
+        "windows": "start (windows)",
+        "windows-programs": "start (windows, the real programs)",
+        "windows-saver": "start (windows, the saver)",
     }
 
     def setUp(self):
@@ -370,12 +380,14 @@ class StartWorkflowTest(unittest.TestCase):
             bad.append("permissions: %s" % rights)
         return bad
 
-    def test_start_a_job_for_each_system_and_two_for_windows(self):
+    def test_start_a_job_for_each_system_and_three_for_windows(self):
         self.assertEqual(sorted(self.jobs()), sorted(self.LINES))
+        self.assertEqual({job: re.findall(r"(?m)^    name: (.+)$", body)
+                          for job, body in self.jobs().items()},
+                         {job: [name] for job, name in self.NAMES.items()})
         self.assertEqual({job.split("-")[0] for job in self.jobs()}, set(cg.SYSTEMS))
         for job, body in self.jobs().items():
             system = job.split("-")[0]
-            self.assertRegex(body, r"(?m)^    name: start \(%s[,)]" % system)
             self.assertRegex(body, r"(?m)^    timeout-minutes: \d+$")
             self.assertRegex(body, r"(?m)^    runs-on: %s-" % {
                 "linux": "ubuntu"}.get(system, system))
@@ -385,6 +397,15 @@ class StartWorkflowTest(unittest.TestCase):
     def test_start_runs_after_a_push_and_for_a_pull_request(self):
         for event in ("push", "pull_request"):
             self.assertIn(event, trigger_events(self.text))
+
+    def test_start_each_part_has_one_job_on_windows(self):
+        """A part without a job would be a stage that never runs there."""
+        parts = [re.findall(r"--part (\S+)", line) for job, body in self.jobs().items()
+                 for line in run_lines(body) if job.startswith("windows")
+                 and "_ci_gate.py" in line]
+        self.assertEqual(sorted(parts), sorted([part] for part in cg.START_PARTS))
+        for job in ("macos", "linux"):
+            self.assertNotIn("--part", _uncommented(self.jobs()[job]))
 
     def test_start_runs_exactly_these_lines_and_nothing_else(self):
         self.assertEqual(self.problems(self.text), [])

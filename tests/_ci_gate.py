@@ -73,7 +73,7 @@ if HERE not in sys.path:
 from _stage_run import in_time, tail_of  # noqa: E402
 from _start_profile import (  # noqa: E402,F401  (handed on)
     ALONE_ON_WINDOWS, NEEDS_REAL_PROGRAMS, START_MODULES, START_PARTS, SYSTEMS,
-    leave_to_start_yml, part_of, runs_beside, system_name)
+    leave_to_start_yml, part_of, runs_beside, start_part_errors, system_name)
 
 #: The profiles a stage can belong to. `full` is what CI and a contributor run;
 #: `bootstrap` is the fast subset that answers only "is this clone WORKING?" and
@@ -83,7 +83,7 @@ from _start_profile import (  # noqa: E402,F401  (handed on)
 FULL = "full"
 BOOTSTRAP = "bootstrap"
 #: What must hold on macOS, Linux AND Windows, with the real harness programs:
-#: `.github/workflows/start.yml` runs it in one job per system, on Windows in two.
+#: `.github/workflows/start.yml` runs it in one job per system, on Windows in three.
 START = "start"
 PROFILES = (FULL, BOOTSTRAP, START)
 
@@ -362,7 +362,7 @@ def verdict(needs):
 def _ids_of(profile, only, part):
     """The ids of the stages in a part. ValueError if the call does not fit together."""
     names = {FULL: tuple(PARTS), START: START_PARTS}.get(profile, ())
-    wrong = part_errors() if profile == FULL else []
+    wrong = part_errors() if profile == FULL else start_part_errors()
     if only:
         wrong.append("--part goes with no --stage")
     if part not in names:
