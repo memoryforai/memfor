@@ -9179,6 +9179,7 @@
       "anchor_symbols": [
         "_do_add",
         "_entry_key",
+        "_no_entry_file",
         "add_tags_to_map",
         "insert_entry_sorted",
         "remove_tags_from_map",

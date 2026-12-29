@@ -313,7 +313,7 @@ class LockTest(StatusTestCase):
         with mock.patch.object(harnessopts.codexopts, "WINDOWS", True):
             for role in ("work", "plan"):
                 self.enter(HARNESS="codex", ROLE=role, role=role)
-                self.closed("guard", "not by Windows")
+                self.closed("guard", "Codex has no sandbox here", "not protected either")
 
     def test_windows(self):
         self.more_memories()

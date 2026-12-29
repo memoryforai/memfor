@@ -86,7 +86,7 @@ def lock_of(record):
 
 
 def _lock(chosen, weak):
-    return "guard, own sandbox" if chosen else "guard, Windows" if weak else "wall"
+    return "guard, own sandbox" if chosen else "guard, Codex on Windows" if weak else "wall"
 
 
 # --- values ------------------------------------------------------------------------

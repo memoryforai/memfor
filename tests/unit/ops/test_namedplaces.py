@@ -259,7 +259,7 @@ class WindowsTest(PlacesTestCase):
     def test_this_computer_by_its_network_name(self):
         for path in ("\\\\localhost\\c$\\x", "//localhost/c$/x", "\\\\127.0.0.1\\c$\\x",
                      "\\\\?\\UNC\\localhost\\c$\\x", "\\\\LOCALHOST@80\\c$\\x",
-                     "\\\\%s\\c$\\x" % namedplaces.socket.gethostname()):
+                     "\\\\%s\\c$\\x" % namedplaces.platform.node()):
             self.assertEqual(self.ask("Read", {"file_path": path}), "network path", path)
             self.refused("type \"%s\"" % path, "type " + path, why="network path")
         for path in ("\\\\wsl.localhost\\Ubuntu\\x", "\\\\server\\share\\x"):

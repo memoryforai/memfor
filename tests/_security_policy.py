@@ -172,7 +172,7 @@ POLICIES = (
         "`test_*.py`, so widening this class cannot quietly swallow a test."),
     Policy(
         "test-loopback-client", tuple("tests/%s.py" % n for n in (
-            "unit/ops/test_gitlogin", "integration/test_harness_present",
+            "e2e/fake_model", "unit/ops/test_gitlogin", "integration/test_harness_present",
             "integration/test_dashboard", "integration/test_dashboard_api")), True, False,
         "tests that talk only to a loopback port they just bound."),
     Policy(

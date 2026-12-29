@@ -104,6 +104,18 @@ def remove_tags_from_map(tags_map, entry_id):
                 del tags_map[t]
 
 
+def _no_entry_file(kdir, path):
+    """Why this path cannot be an entry, or None.
+
+    The caller puts the row into the file as its beginning, and `index add` runs outside
+    of the sandbox of a harness: any other file could be changed that way.
+    """
+    root, real = os.path.realpath(kdir), os.path.realpath(os.path.join(kdir, path))
+    if not real.startswith(os.path.join(root, "")):
+        return "lies outside of the knowledge dir"
+    return None if os.path.exists(real) else "does not exist (relative to knowledge dir)"
+
+
 def _do_add(kdir, data, eid, title, category, path, tag_list, summary,
             created=None, last_verified=None):
     """Shared add core. Validates BEFORE mutating; returns (entry, error)."""
@@ -113,13 +125,9 @@ def _do_add(kdir, data, eid, title, category, path, tag_list, summary,
     if category not in indexread.CATEGORIES:
         return None, "invalid category '%s' (allowed: %s)" % (
             category, ", ".join(indexread.CATEGORIES))
-    # The caller puts the row into this file as its beginning, and `index add` runs outside
-    # of the sandbox of a harness: any other file could be changed that way.
-    root, real = os.path.realpath(kdir), os.path.realpath(os.path.join(kdir, path))
-    if not real.startswith(os.path.join(root, "")):
-        return None, "path lies outside of the knowledge dir: %s" % path
-    if not os.path.exists(real):
-        return None, "path does not exist (relative to knowledge dir): %s" % path
+    wrong = _no_entry_file(kdir, path)
+    if wrong:
+        return None, "path %s: %s" % (wrong, path)
     if any(e.get("id") == eid for e in entries):
         return None, "duplicate id '%s'" % eid
     if any(e.get("path") == path for e in entries):

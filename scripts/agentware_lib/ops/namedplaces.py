@@ -22,8 +22,8 @@ import collections
 import fnmatch
 import functools
 import os
+import platform
 import re
-import socket
 import sys
 
 import agentware_lib.core.config.mysettings as mysettings
@@ -404,7 +404,7 @@ def _parts(word):
 
 @functools.lru_cache(maxsize=None)
 def _own_names():
-    name = socket.gethostname().lower()
+    name = platform.node().lower()
     return {"localhost", "127.0.0.1", "::1", "[::1]", "0--1.ipv6-literal.net", name,
             name.split(".")[0]}
 

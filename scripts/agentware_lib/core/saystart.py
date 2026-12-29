@@ -457,6 +457,9 @@ _TOLD = {
                      "them. The sandbox of Claude Code is on, and {reason}.",
     "guard, Windows": "other memories are closed to {chat} by a guard only, not by "
                       "Windows: not in this version.",
+    "guard, Codex on Windows": "other memories are closed to {chat} by a guard only: Codex "
+                               "has no sandbox here that can close a folder for reading. "
+                               "The folder of memfor itself is not protected either.",
     "guard, own sandbox": "other memories are closed to {chat} by a guard only, because "
                           "you have chosen a sandbox of your own for Codex. The folder of "
                           "memfor itself is not protected either.",
