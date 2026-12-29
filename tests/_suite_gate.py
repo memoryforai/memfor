@@ -60,6 +60,7 @@ Read-only. No network. Standard library only.
 """
 
 import argparse
+import faulthandler
 import json
 import os
 import re
@@ -113,6 +114,12 @@ def schema_errors(data):
     return errors
 
 
+#: After so many seconds a module of the profile `start` prints where each thread
+#: stands. Its stage is ended a little later (`_ci_gate.STAGE_SECONDS`), and the name of
+#: the test that hangs is in the log.
+MODULE_SECONDS = 1140
+
+
 def run_in_process(tier, module, emit_path):
     """CHILD ENTRY POINT. Run one tier or module here, write the result as JSON.
 
@@ -129,8 +136,11 @@ def run_in_process(tier, module, emit_path):
     else:
         suite = loader.discover(start_dir=os.path.join("tests", tier),
                                 top_level_dir=".")
+    if module:
+        faulthandler.dump_traceback_later(MODULE_SECONDS, file=sys.stderr)
     runner = _ut.TextTestRunner(stream=sys.stderr, verbosity=1)
     result = runner.run(suite)
+    faulthandler.cancel_dump_traceback_later()
     payload = {
         "ran": result.testsRun,
         "skipped": len(result.skipped),

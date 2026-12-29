@@ -70,9 +70,10 @@ REPO_ROOT = os.path.dirname(HERE)
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
+from _stage_run import in_time, tail_of  # noqa: E402
 from _start_profile import (  # noqa: E402,F401  (handed on)
-    ALONE_ON_WINDOWS, NEEDS_REAL_PROGRAMS, START_MODULES, SYSTEMS, leave_to_start_yml,
-    runs_beside, system_name)
+    ALONE_ON_WINDOWS, NEEDS_REAL_PROGRAMS, START_MODULES, START_PARTS, SYSTEMS,
+    leave_to_start_yml, part_of, runs_beside, system_name)
 
 #: The profiles a stage can belong to. `full` is what CI and a contributor run;
 #: `bootstrap` is the fast subset that answers only "is this clone WORKING?" and
@@ -82,13 +83,18 @@ from _start_profile import (  # noqa: E402,F401  (handed on)
 FULL = "full"
 BOOTSTRAP = "bootstrap"
 #: What must hold on macOS, Linux AND Windows, with the real harness programs:
-#: `.github/workflows/start.yml` runs it in one job per system.
+#: `.github/workflows/start.yml` runs it in one job per system, on Windows in two.
 START = "start"
 PROFILES = (FULL, BOOTSTRAP, START)
 
 #: So many long stages run side by side at most. GitHub's computers have three or
 #: four cores, and one after the other they went over the time limit of the job.
 LANES = 4
+
+#: So long may a stage of `start` take, in seconds. One that hangs is ended with all that
+#: it has started, names itself, and the others still run. Before that
+#: `_suite_gate.MODULE_SECONDS` prints where the test stood.
+STAGE_SECONDS = 1200
 
 #: The tiers of the test corpus, in the order CI runs them: cheapest and most
 #: localising first, so a broken build fails in two minutes rather than ten.
@@ -112,28 +118,35 @@ PARTS = {
 
 
 def _stage(sid, title, argv, profiles, why, systems=SYSTEMS, show=False,
-           beside=False):
+           beside=False, limit=None, tail=25):
     """One CI stage. `argv` is the command an operator would type, verbatim.
 
     `show`: print the output while it comes, also when it is green, because it is
     a measurement and a job that is cut off at its time limit must not lose it.
     `beside`: a long one. It runs beside others, in a home of its own.
+    `limit`: after so many seconds it is ended. `tail`: so many lines of a red one are
+    printed; more of them where nobody can run it again at home.
     """
     return {"id": sid, "title": title, "argv": list(argv),
             "profiles": tuple(profiles), "why": why,
-            "systems": tuple(systems), "show": show, "beside": beside}
+            "systems": tuple(systems), "show": show, "beside": beside,
+            "limit": limit, "tail": tail}
+
+
+def _start_id(module):
+    return "start-" + module.rsplit(".", 1)[1][len("test_"):]
 
 
 def _start_stages():
     """One stage per module, so a red one is named and timed by itself."""
     return [
-        _stage("start-" + module.rsplit(".", 1)[1][len("test_"):],
+        _stage(_start_id(module),
                "start profile: %s" % module,
                ("python3", "tests/_suite_gate.py", "--module", module), (START,),
                "%s must hold on %s; a red, a skipped or a missing test ends the "
                "job. %s" % (module, ", ".join(systems), reason),
                systems, module in NEEDS_REAL_PROGRAMS,
-               runs_beside(module, system_name()))
+               runs_beside(module, system_name()), STAGE_SECONDS, 400)
         for module, systems, reason in START_MODULES
     ]
 
@@ -346,16 +359,27 @@ def verdict(needs):
     return 0 if ok else 1
 
 
+def _ids_of(profile, only, part):
+    """The ids of the stages in a part. ValueError if the call does not fit together."""
+    names = {FULL: tuple(PARTS), START: START_PARTS}.get(profile, ())
+    wrong = part_errors() if profile == FULL else []
+    if only:
+        wrong.append("--part goes with no --stage")
+    if part not in names:
+        wrong.append("the profile %s has no part %s" % (profile, part))
+    if wrong:
+        raise ValueError("nothing was run: " + "; ".join(wrong))
+    if profile == FULL:
+        return PARTS[part]
+    return [_start_id(m) for m, _systems, _why in START_MODULES if part_of(m) == part]
+
+
 def stages_for(profile=FULL, only=(), part=None):
     """The stages to run, in table order, for a profile, a part or some ids."""
-    if part is not None:
-        wrong = part_errors() + (["--part divides the profile full, it goes with no "
-                                  "--stage"] if only or profile != FULL else [])
-        if wrong:
-            raise ValueError("nothing was run: " + "; ".join(wrong))
+    of_it = None if part is None else _ids_of(profile, only, part)
     chosen = [s for s in STAGES if profile in s["profiles"]
               and system_name() in s["systems"]
-              and (part is None or s["id"] in PARTS[part])]
+              and (part is None or s["id"] in of_it)]
     if only:
         wanted = set(only)
         unknown = sorted(wanted - set(s["id"] for s in STAGES))
@@ -413,14 +437,10 @@ def run_stage(stage, root=None, env=None, echo=True):
         argv, env = own_home(argv, env)
     started, live = time.monotonic(), echo and stage["show"]
     sys.stdout.flush()
-    proc = subprocess.run(argv, cwd=root, env=env, stdin=subprocess.DEVNULL,
-                          stdout=None if live else subprocess.PIPE,
-                          stderr=subprocess.STDOUT,
-                          text=True, encoding="utf-8", errors="replace")
-    output = proc.stdout or ""
+    code, output = in_time(argv, root, env, live, stage["limit"])
     result = {"id": stage["id"], "title": stage["title"],
-              "command": " ".join(stage["argv"]), "returncode": proc.returncode,
-              "ok": proc.returncode == 0,
+              "command": " ".join(stage["argv"]), "returncode": code,
+              "ok": code == 0,
               "seconds": round(time.monotonic() - started, 1),
               "output": output}
     if echo:
@@ -428,15 +448,9 @@ def run_stage(stage, root=None, env=None, echo=True):
         sys.stdout.write("%s %-34s %6.1fs  %s\n%s"
                          % ("PASS" if result["ok"] else "FAIL", stage["id"],
                             result["seconds"], result["command"],
-                            "" if result["ok"] else _tail(output)))
+                            "" if result["ok"] else tail_of(output, stage["tail"])))
         sys.stdout.flush()
     return result
-
-
-def _tail(output, lines=25):
-    """The last few lines of a failed stage, indented, so CI logs stay readable."""
-    kept = [ln for ln in output.splitlines() if ln.strip()][-lines:]
-    return "".join("     | %s\n" % ln for ln in kept)
 
 
 def run(profile=FULL, only=(), fail_fast=False, echo=True, part=None):
@@ -519,8 +533,9 @@ def main(argv=None):
                     help="which set of stages to run (default: full)")
     ap.add_argument("--stage", action="append", default=[], metavar="ID",
                     help="run only this stage (repeatable)")
-    ap.add_argument("--part", choices=tuple(PARTS),
-                    help="run only this part of the profile full")
+    ap.add_argument("--part", choices=tuple(PARTS) + START_PARTS,
+                    help="run only this part of the profile full (%s) or start (%s)"
+                         % (", ".join(PARTS), ", ".join(START_PARTS)))
     ap.add_argument("--verdict", metavar="JSON",
                     help="run nothing: 0 only if each part ended with success in "
                          "GitHub's `needs` (the last job of ci.yml)")

@@ -345,7 +345,8 @@ class StartWorkflowTest(unittest.TestCase):
     LINES = {
         "macos": (PROGRAMS, VERSIONS, PYTHON),
         "linux": LINUX + (PROGRAMS, VERSIONS, PYTHON),
-        "windows": (PROGRAMS, VERSIONS, PYTHON),
+        "windows": (PROGRAMS, VERSIONS, PYTHON + " --part modules"),
+        "windows-programs": (PROGRAMS, VERSIONS, PYTHON + " --part programs"),
     }
 
     def setUp(self):
@@ -369,13 +370,15 @@ class StartWorkflowTest(unittest.TestCase):
             bad.append("permissions: %s" % rights)
         return bad
 
-    def test_start_three_jobs_one_per_system(self):
-        self.assertEqual(sorted(self.jobs()), sorted(cg.SYSTEMS))
+    def test_start_a_job_for_each_system_and_two_for_windows(self):
+        self.assertEqual(sorted(self.jobs()), sorted(self.LINES))
+        self.assertEqual({job.split("-")[0] for job in self.jobs()}, set(cg.SYSTEMS))
         for job, body in self.jobs().items():
-            self.assertRegex(body, r"(?m)^    name: start \(%s\)$" % job)
+            system = job.split("-")[0]
+            self.assertRegex(body, r"(?m)^    name: start \(%s[,)]" % system)
             self.assertRegex(body, r"(?m)^    timeout-minutes: \d+$")
             self.assertRegex(body, r"(?m)^    runs-on: %s-" % {
-                "linux": "ubuntu"}.get(job, job))
+                "linux": "ubuntu"}.get(system, system))
             self.assertRegex(body, r"python-version: '3\.13'")
             self.assertRegex(body, r"fetch-depth: 0\b")
 
@@ -391,6 +394,7 @@ class StartWorkflowTest(unittest.TestCase):
                 ("codex@0.180.0", "codex@latest"),
                 ("codex@0.180.0", "codex@0.180.0 left-pad@1.3.0"),
                 ("--profile start", "--profile bootstrap"),
+                ("--part modules", "--part programs"),
                 ("actions/setup-python@v5", "someone/setup-python@v5"),
                 ("actions/checkout@v4", "actions/checkout@main"),
                 ("contents: read", "contents: write"),

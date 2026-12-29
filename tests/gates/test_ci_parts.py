@@ -59,9 +59,18 @@ class PartsTest(unittest.TestCase):
         for part, ids in parts.items():
             self.assertEqual(ids, sorted(cg.PARTS[part]))
 
+    def test_start_both_parts_are_together_the_whole_profile(self):
+        ran = {part: self.main("--profile", cg.START, "--part", part)[2]
+               for part in cg.START_PARTS}
+        self.assertEqual(sorted(sum(ran.values(), [])),
+                         sorted(s["id"] for s in cg.stages_for(cg.START)))
+        self.assertIn("start-read_wall", ran["programs"])
+        self.assertIn("start-setup", ran["modules"])
+
     def test_ciwf_an_incomplete_table_or_a_mixed_call_runs_nothing(self):
         for argv in (("--part", "none"), ("--part", "unit", "--stage", "parity"),
-                     ("--part", "unit", "--profile", cg.START)):
+                     ("--part", "unit", "--profile", cg.START), ("--part", "programs"),
+                     ("--part", "programs", "--profile", cg.START, "--stage", "parity")):
             self.assertEqual(self.main(*argv)[::2], (2, []), argv)
         saved, cg.PARTS = cg.PARTS, dict(cg.PARTS, wide=("suite-gates",))
         try:

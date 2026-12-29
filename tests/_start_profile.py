@@ -1,7 +1,7 @@
 """The profile `start`: which test modules must hold on macOS, Linux and Windows.
 
 `tests/_ci_gate.py` makes one stage of each module here, and `start.yml` runs them in
-one job per system. The table grows with every new test module, the runner does not:
+one job per system, on Windows in two (START_PARTS). The table grows with every new test module, the runner does not:
 so it is a file of its own. `_ci_gate` hands all these names on.
 """
 
@@ -17,6 +17,7 @@ START_MODULES = (
     ("tests.gates.test_ci_parts", SYSTEMS, ""),
     ("tests.gates.test_clean_wrapper", SYSTEMS, ""),
     ("tests.gates.test_one_git_writer", SYSTEMS, ""),
+    ("tests.gates.test_stage_limit", SYSTEMS, ""),
     ("tests.integration.test_harness_present", SYSTEMS, ""),
     ("tests.integration.test_lock_matrix", SYSTEMS, ""),
     ("tests.integration.test_lock_reading", SYSTEMS, ""),
@@ -158,6 +159,17 @@ def leave_to_start_yml(loader, tests, pattern):
     leaves the module out, and naming it always runs it.
     """
     return tests if pattern is None else loader.suiteClass()
+
+
+#: THE PARTS OF THE PROFILE `start`. Together they would go over the limit of the job on
+#: Windows, where one git takes a tenth of a second: there each has a job of its own.
+#: What opens the real programs runs alone, one after the other (28 minutes on Windows).
+START_PARTS = ("programs", "modules")
+
+
+def part_of(module):
+    """The part of the profile `start` in which this module stands."""
+    return START_PARTS[module not in NEEDS_REAL_PROGRAMS]
 
 
 def runs_beside(module, system):
