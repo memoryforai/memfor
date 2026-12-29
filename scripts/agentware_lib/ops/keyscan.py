@@ -12,6 +12,7 @@ Pure: text in, line numbers and kinds out. What is found is never handed back, n
 even a part of it, so no message and no log can hold it.
 """
 
+import html
 import re
 
 from agentware_lib.ops.sessionparse.minerextract import _transcript_redact_secrets
@@ -27,15 +28,17 @@ _BEGINS = (r"(?:(?<![A-Za-z0-9])|(?<=\\[abefnrtv0])|(?<=\\x[0-9A-Fa-f]{2})"
 _ENDS = r"(?![0-9A-Za-z])"
 _EXACT = tuple((kind, re.compile(form.replace("!", _ENDS).replace("~", _BEGINS), re.ASCII))
                for kind, form in (
-    ("a private key", r"-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----"),
-    ("an AWS key", r"~A[KS]IA[0-9A-Z]{16}!"),
+    ("a private key", r"-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----"
+     r"|PuTTY-User-Key-File-[0-9]:"),
+    ("an AWS key", r"~A[KS]IA[0-9A-Z]{16}!|~ABSK[A-Za-z0-9+/]{60,}"),
     ("a GitHub token", r"gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{50,}"),
     ("an OpenAI or Anthropic key",
      r"~sk-(?=[A-Za-z0-9_-]{32})(?:[A-Za-z0-9_-]*[A-Za-z0-9]{20}"
      r"|(?=[a-z0-9_-]*[A-Z])(?=[A-Za-z_-]*[0-9])[A-Za-z0-9_-]{32})"),
-    ("a Slack token", r"(?:xox[abeoprs]|xapp)-[A-Za-z0-9-]{20,}"),
-    ("a Google key", r"~AIza[0-9A-Za-z_-]{35}!"),
-    ("a Stripe key", r"~[sr]k_live_[0-9A-Za-z]{20,}"),
+    ("a Slack token", r"(?:xox[a-z]|xapp)-[A-Za-z0-9%+/=-]{20,}"),
+    ("a Google key", r"~AIza[0-9A-Za-z_-]{35}!|~GOCSPX-[A-Za-z0-9_-]{28}!"
+     r"|~ya29\.[A-Za-z0-9_-]{40,}"),
+    ("a Stripe key", r"~[sr]k_live_[0-9A-Za-z]{20,}|~whsec_[A-Za-z0-9+/]{32,}"),
     ("an npm token", r"~npm_[A-Za-z0-9]{36}!"),
 ))
 #: In a private key block each line of the key itself counts, not only the first one:
@@ -57,11 +60,38 @@ _SETTING = re.compile(
 #: its letters, so at one of 250,000 it would work for minutes.
 _ENDLESS = re.compile(r"\S{600,}")
 _PIECE, _LAP = 500, 100
+#: How a sign is written where it would mean something else, or cannot stand: `\u005f`,
+#: `\x5f`, `\137`, `%5F` and `=5F`, `\_`, `&#95;` and `&lowbar;`.
+_ESCAPE = re.compile(
+    r"\\u([0-9A-Fa-f]{4})|\\x([0-9A-Fa-f]{2})|\\([0-3][0-7]{2})|[%=]([0-9A-Fa-f]{2})"
+    r"|\\([^A-Za-z0-9\s])|(&(?:#[0-9]{1,7}|#[xX][0-9A-Fa-f]{1,6}|[A-Za-z]{2,31});)")
+_NO_WIDTH = re.compile("[\u00ad\u200b-\u200f\u2060-\u2064\ufeff]")
 
 
 def plain(data):
     """The text in these bytes, also in UTF-16: whatever cannot be read is replaced."""
     return data.decode("utf-8", "replace").replace("\0", "")
+
+
+def _sign(found):
+    """The one sign that this escape stands for. No line ends by it."""
+    four, two, octal, web, mark, name = found.groups()
+    if mark:
+        return mark
+    text = html.unescape(name) if name else chr(
+        int(octal, 8) if octal else int(four or two or web, 16))
+    return "".join(sign if sign.isprintable() else " " for sign in text)
+
+
+def _bare(text):
+    """The text as somebody reads it who sees the page: without the escapes of Markdown,
+    JSON, links, mails and HTML, and without signs that have no width.
+    """
+    for _ in range(3):  # an escape can itself be escaped
+        before, text = text, _ESCAPE.sub(_sign, _NO_WIDTH.sub("", text))
+        if text == before:
+            break
+    return text
 
 
 def _exact(line):
@@ -70,14 +100,14 @@ def _exact(line):
 
 def in_name(path):
     """The kind of key that this file's name is, or None."""
-    return _exact(path)
+    return _exact(path) or _exact(_bare(path))
 
 
 def without(path):
     """A name that can be told to a person, without the key in it."""
     for _, form in _EXACT:
         path = form.sub("[...]", path)
-    return path
+    return "/".join("[...]" if _exact(_bare(part)) else part for part in path.split("/"))
 
 
 def _in_pieces(text):
@@ -118,17 +148,19 @@ def scan(data):
     of them at most.
     """
     text = plain(data)
-    sure = any(form.search(text) for _, form in _EXACT)
-    pieces = _in_pieces(_alone(text))
-    if not sure and _transcript_redact_secrets(pieces) == pieces:
+    views = list(dict.fromkeys((text, _bare(text))))  # both have the same lines
+    sure = any(form.search(view) for view in views for _, form in _EXACT)
+    pieces = [_in_pieces(_alone(view)) for view in views]
+    if not sure and all(_transcript_redact_secrets(view) == view for view in pieces):
         return [], []  # as with nearly every note
-    exact, maybe, lines = [], [], text.split("\n")
-    blocks = _in_blocks(lines) if sure else ()
-    for number, line in enumerate(lines, 1):
-        kind = _BLOCK[0] if number in blocks else _exact(line) if sure else None
+    exact, maybe, views = [], [], [view.split("\n") for view in views]
+    blocks = set().union(*map(_in_blocks, views)) if sure else ()
+    for number, lines in enumerate(zip(*views), 1):
+        kind = _BLOCK[0] if number in blocks else next(
+            filter(None, map(_exact, lines)), None) if sure else None
         if kind:
             exact.append((number, kind))
-        elif _maybe(line):
+        elif any(map(_maybe, dict.fromkeys(lines))):
             maybe.append((number, PASSWORD))
     return exact, maybe
 

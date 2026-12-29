@@ -38,18 +38,37 @@ class Commits:
     branch  the branch that is open, by its full name
     area    the folder that is saved, `files` what the save has listed in it
     word    stands in git's log beside each of these commits, and beside no other
+    part    the files that the last commit was asked for, all or a part of the list
+    parts   {commit: its files}, of those that were asked for only a part
+    stays   files that are to stay out, whatever a hook says
     """
 
-    def __init__(self, clone, was, branch, area, files, word=None):
+    def __init__(self, clone, was, branch, area, files, word=None, part=None, parts=()):
         self.clone, self.was, self.branch, self.area = clone, was, branch, area
         self.files, self.word = files, word or os.urandom(8).hex()
-        self.made = 0
+        self.part, self.parts = part or files, dict(parts)
+        self.made, self.late, self.stays = 0, set(), ()
 
-    def begin(self):
-        """Before the first commit: from now on a kill leaves this note."""
+    def begin(self, part=None):
+        """Before the first commit, and before each one with only a part of the list: from
+        now on a kill leaves this note.
+        """
+        self.part = part or self.files
         wholefile.write_whole(self.clone.own + _NOTE, json.dumps(dict(
             was=self.was, branch=self.branch, area=self.area, files=self.files,
-            word=self.word)))
+            word=self.word, part=self.part, parts=self.parts)))
+
+    def one_more(self, look):
+        """A commit is made. If it was asked for only a part of the list, it is looked at
+        now: a hook can have added a file to it that it has refused, or will refuse.
+        """
+        self.made += 1
+        if len(self.part) < len(self.files):
+            self.parts[self._now()] = self.part
+            self.look_back(look, self.stays)
+
+    def _now(self):
+        return gitenv.asked(self.clone.top, "rev-parse", "-q", "--verify", self.branch)
 
     def end(self):
         os.unlink(self.clone.own + _NOTE)
@@ -68,11 +87,12 @@ class Commits:
         whatever a hook says.
         """
         for _ in range(_TRIES):
-            now = gitenv.asked(self.clone.top, "rev-parse", "-q", "--verify", self.branch)
+            now = self._now()
             if now == self.was or not gitobjects.contains(self.clone.top, now, self.was):
-                return [], False  # the other one: a person has just taken something back
+                # the other one: a person has just taken something back
+                return sorted(self.late), False
             if self.made == 1 and not self._suspicious(look, now):
-                return [], False
+                return sorted(self.late), False
             commits = self._chain(now)
             leaving = savehidden.leaving(self.clone, self.was)
             out, late, others = self._judge(look, commits, leaving.union(stays))
@@ -84,23 +104,24 @@ class Commits:
             if (others or late) and self.clone.branch() == self.branch:
                 # git writes what a hook adds into the commit only, not into the index.
                 saverundo.unstage(self.clone, sorted(others.union(late) - leaving))
-            return late, new != now
+            self.late.update(late)
+            return sorted(self.late), new != now
         raise gitenv.NotYet("not in git", reason=saverundo.BUSY)
 
     def _suspicious(self, look, now):
         """One commit, as nearly always: is anything in it that was not looked at?"""
         rows = gitobjects.changed(self.clone.top, self.was, now)
-        return self._others(rows) or look.unseen(rows)
+        return self._others(rows, self.part) or look.unseen(rows)
 
-    def _others(self, rows):
-        """The files that are not of the list. git's spelling counts. A file that has
-        gone because one of the list lies in a folder of its name belongs to that one.
+    def _others(self, rows, files):
+        """The files that are not among `files`. git's spelling counts. A file that has
+        gone because one of them lies in a folder of its name belongs to that one.
         """
-        folders = {f[:at] for f in self.files for at, sign in enumerate(f) if sign == "/"}
-        more = sorted(f for f in set(rows).difference(self.files)
+        folders = {f[:at] for f in files for at, sign in enumerate(f) if sign == "/"}
+        more = sorted(f for f in set(rows).difference(files)
                       if rows[f][1] or f not in folders)
-        return {f for f, spelled in zip(more, self.clone.spelled(more, self.files))
-                if spelled not in self.files}
+        return {f for f, spelled in zip(more, self.clone.spelled(more, files))
+                if spelled not in files}
 
     def _chain(self, now):
         """[(commit, its parents, is it one of these)], the oldest first."""
@@ -114,7 +135,8 @@ class Commits:
 
     def _judge(self, look, commits, stays):
         """-> ({(file, its entry)} that has to go, the files with a key among those of the
-        list, all files that a hook has added).
+        list, all files of no list that a hook has added). A file of the list that comes
+        in the commit of another part goes too: it has, or gets, a commit of its own.
         """
         top, out, others, late = self.clone.top, set(), set(), set()
         gone = set()  # also what a later one of these commits has written into them
@@ -122,16 +144,16 @@ class Commits:
             if not ours:
                 continue
             rows = gitobjects.changed(top, parents[0] if parents else None, commit)
-            more = self._others(rows)
+            more = self._others(rows, self.parts.get(commit, self.part))
             keys = look.again([(f, *rows[f]) for f in rows])
             stay = savelist.may_stay(self.clone, self.area, {
-                f: rows[f] for f in more - stays - keys})
-            stay -= set(savehidden.held(self.clone, sorted(stay), [
-                f for f in stay if rows[f][0]]))
+                f: rows[f] for f in more - stays - keys - set(self.files)})
+            stay -= savehidden.Rules(self.clone).hold(sorted(stay), [
+                f for f in stay if rows[f][0]]).keys()
             gone |= keys | more - stay
             out |= {(f, rows[f][1]) for f in gone.intersection(rows)}
             late |= keys - more
-            others |= more
+            others |= more.difference(self.files)
         return out, sorted(late), others
 
     def _anew(self, commits, out):
@@ -162,7 +184,7 @@ def settle(clone):
     try:
         data = json.loads(savelist.read(clone.own + _NOTE) or b"null")
         made = Commits(clone, data["was"], data["branch"], data["area"], data["files"],
-                       data["word"])
+                       data["word"], data["part"], data["parts"])
     except (ValueError, TypeError, KeyError):  # none, or the disk has lost its text
         return
     saverundo.wait_for_git(clone)

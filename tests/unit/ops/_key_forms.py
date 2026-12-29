@@ -15,7 +15,8 @@ def _block(words):
 FORMS = {
     "a private key": [_block("PRIVATE" + " KEY"), _block("RSA PRIVATE" + " KEY"),
                       _block("PGP PRIVATE" + " KEY BLOCK")],
-    "an AWS key": ["AK" + "IA" + _of(16).upper(), "AS" + "IA" + _of(16).upper()],
+    "an AWS key": ["AK" + "IA" + _of(16).upper(), "AS" + "IA" + _of(16).upper(),
+                   "AB" + "SK" + _of(90)],
     "a GitHub token": [front + "_" + _of(36) for front in
                        ("gh" + "p", "gh" + "o", "gh" + "u", "gh" + "s", "gh" + "r")]
     + ["github" + "_pat_" + _of(60)],
@@ -23,10 +24,12 @@ FORMS = {
         "sk" + "-" + _of(48), "sk" + "-proj-" + _of(48),
         "sk" + "-ant-api03-" + "-".join([_of(12)] * 4),
         "sk" + "-" + "abcdefgh" * 4],
-    "a Slack token": ["xo" + "x" + kind + "-" + _of(24) for kind in "abeoprs"]
+    "a Slack token": ["xo" + "x" + kind + "-" + _of(24) for kind in "abcdeoprs"]
     + ["xa" + "pp-1-" + _of(11) + "-" + _of(24)],
-    "a Google key": ["AI" + "za" + _of(35), "AI" + "za" + _of(34) + "-"],
-    "a Stripe key": ["sk" + "_live_" + _of(24), "rk" + "_live_" + _of(24)],
+    "a Google key": ["AI" + "za" + _of(35), "AI" + "za" + _of(34) + "-",
+                     "GOC" + "SPX-" + _of(28), "ya" + "29." + _of(60)],
+    "a Stripe key": ["sk" + "_live_" + _of(24), "rk" + "_live_" + _of(24),
+                     "wh" + "sec_" + _of(32)],
     "an npm token": ["np" + "m_" + _of(36)],
 }
 

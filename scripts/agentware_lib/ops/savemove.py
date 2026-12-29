@@ -163,7 +163,7 @@ def _moved(clone, now, to, came, say, waits):
     in_the_way = [path for path, (old, _) in came.items() if not old and here(path)]
     if in_the_way and not now:  # there git would write over an ignored file
         return waits(in_the_way[0], IN_THE_WAY)
-    savehidden.note(clone)  # the news can end that git ignores a file here
+    savehidden.Rules(clone, now).note()  # the news can end that git ignores a file here
     wholefile.write_whole(clone.moving, json.dumps(
         {"from": now, "to": to, "here": in_the_way}))
     done = _git_moves(clone, to)
@@ -284,7 +284,6 @@ class _Following:
         for path in ignored:
             # The lists are made anew in each folder, and the lock is ours just now.
             if clone.inner(path) not in _MADE_HERE and not path.endswith("/"):
-                savehidden.gone_to(clone, self._there(path))
                 self._rename(path)
         self._lay_aside(say)
         back = [path for path in known if path in self.gone]

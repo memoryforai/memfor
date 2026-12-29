@@ -925,6 +925,11 @@
     {
       "layer": "lib",
       "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/gitrules.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
       "path": "scripts/agentware_lib/ops/kbgit.py"
     },
     {
@@ -2760,6 +2765,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/integration/test_private_stays.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/integration/test_provenance_logging.py"
     },
     {
@@ -3761,6 +3771,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/ops/test_gitobjects.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/ops/test_gitrules.py"
     },
     {
       "layer": "tests",
@@ -6152,6 +6167,7 @@
       ],
       "depended_on_by": [
         "agentware_lib.ops.fetchedlook",
+        "agentware_lib.ops.savehidden",
         "agentware_lib.ops.savelist",
         "agentware_lib.ops.shelf",
         "agentware_lib.ops.teamsave"
@@ -9728,6 +9744,7 @@
       ],
       "depended_on_by": [
         "agentware_lib.ops.saveanswer",
+        "agentware_lib.ops.savehidden",
         "agentware_lib.ops.savemerge",
         "agentware_lib.ops.savemove",
         "agentware_lib.ops.savesend",
@@ -9953,6 +9970,7 @@
         "agentware_lib.ops.fetchedlook",
         "agentware_lib.ops.gitlogin",
         "agentware_lib.ops.gitobjects",
+        "agentware_lib.ops.gitrules",
         "agentware_lib.ops.kbgit",
         "agentware_lib.ops.saveadded",
         "agentware_lib.ops.saveagain",
@@ -10115,6 +10133,40 @@
     },
     {
       "anchor_symbols": [
+        "ATTRIBUTES",
+        "IGNORE",
+        "_from_the_top",
+        "_from_the_top_quoted",
+        "_lines",
+        "_quote",
+        "_said",
+        "deciding",
+        "filtered",
+        "giving",
+        "ignored",
+        "ignoring",
+        "literal",
+        "named",
+        "renamed"
+      ],
+      "depended_on_by": [
+        "agentware_lib.ops.savehidden"
+      ],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [
+        "agentware_lib.ops.gitenv"
+      ],
+      "layer": "ops",
+      "name": "agentware_lib.ops.gitrules",
+      "not_owns": "which lines count, and for how long (agentware_lib.ops.savehidden).",
+      "owns": "ignoring() and giving(), the lines of such a file, each written so that it says the same from the top of the repository; literal(), a line for one name; renamed(), the same line for a folder with another name; and deciding(), ignored() and filtered(), what git says of files when only given lines count.",
+      "path": "scripts/agentware_lib/ops/gitrules.py",
+      "test_file": "tests/unit/ops/test_gitrules.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
         "_refusal",
         "_sanitize_commit_tag",
         "_say_what_waits",
@@ -10268,10 +10320,12 @@
       "anchor_symbols": [
         "PASSWORD",
         "_alone",
+        "_bare",
         "_exact",
         "_in_blocks",
         "_in_pieces",
         "_maybe",
+        "_sign",
         "in_name",
         "new_lines",
         "plain",
@@ -10280,6 +10334,7 @@
       ],
       "depended_on_by": [
         "agentware_lib.ops.savekeys",
+        "agentware_lib.ops.saver",
         "agentware_lib.ops.staging"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
@@ -11991,16 +12046,13 @@
     },
     {
       "anchor_symbols": [
-        "WHY",
-        "_ignored",
-        "_in",
-        "_opened_here",
+        "Rules",
+        "_News",
+        "_gather",
+        "_opens",
         "_read",
-        "_write",
-        "gone_to",
-        "held",
+        "_where",
         "leaving",
-        "note",
         "taken_out"
       ],
       "depended_on_by": [
@@ -12011,16 +12063,18 @@
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
         "agentware_lib.core.notenames",
+        "agentware_lib.core.teamid",
         "agentware_lib.core.wholefile",
+        "agentware_lib.ops.fetchedlook",
         "agentware_lib.ops.gitenv",
         "agentware_lib.ops.gitobjects",
-        "agentware_lib.ops.savelist",
-        "agentware_lib.ops.savemerge"
+        "agentware_lib.ops.gitrules",
+        "agentware_lib.ops.savelist"
       ],
       "layer": "ops",
       "name": "agentware_lib.ops.savehidden",
-      "not_owns": "which files go into git otherwise (agentware_lib.ops.savelist); the commit (agentware_lib.ops.saver); the move of the folder (agentware_lib.ops.savemove).",
-      "owns": "taken_out() and leaving(), which files a person has taken out of git by hand, and which only half; the note of what git ignores here (note, gone_to); and held(), the files that git ignored until now and that no person has released.",
+      "not_owns": "what a line means (agentware_lib.ops.gitrules); which files go into git otherwise (agentware_lib.ops.savelist); the commit (agentware_lib.ops.saver); the move of the folder (agentware_lib.ops.savemove).",
+      "owns": "taken_out() and leaving(), which files a person has taken out of git by hand, and which only half; and Rules, the lines of .gitignore and .gitattributes that others have taken away and that still count here: hold(), the files that they keep, and note().",
       "path": "scripts/agentware_lib/ops/savehidden.py",
       "test_file": "tests/unit/ops/test_savehidden.py",
       "test_file_present": true,
@@ -12211,7 +12265,6 @@
         "only_added"
       ],
       "depended_on_by": [
-        "agentware_lib.ops.savehidden",
         "agentware_lib.ops.savemove",
         "agentware_lib.ops.saverundo",
         "agentware_lib.ops.savesend"
@@ -12341,6 +12394,7 @@
         "agentware_lib.core.paths",
         "agentware_lib.ops.gitenv",
         "agentware_lib.ops.gitobjects",
+        "agentware_lib.ops.keyscan",
         "agentware_lib.ops.saveadded",
         "agentware_lib.ops.savebranch",
         "agentware_lib.ops.savecopy",

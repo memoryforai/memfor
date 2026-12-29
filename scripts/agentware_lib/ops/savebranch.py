@@ -97,7 +97,7 @@ def larger(clone):
     The open branch may be a side branch of a memory's own repository: then the
     memory is noted, obvious or alone on another one, and this is None.
     """
-    more = beside(clone, "HEAD") if clone.head() else None
+    more = beside(clone, "HEAD")  # None too before the first commit
     if not more or not clone.branch():
         return more
     kept = home(clone).get("branch")

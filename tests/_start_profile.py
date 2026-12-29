@@ -21,6 +21,7 @@ START_MODULES = (
     ("tests.integration.test_no_lock_no_write", SYSTEMS, ""),
     ("tests.integration.test_older_engine", SYSTEMS, ""),
     ("tests.integration.test_printed_lines", SYSTEMS, ""),
+    ("tests.integration.test_private_stays", SYSTEMS, ""),
     ("tests.integration.test_two_clones", SYSTEMS, ""),
     ("tests.integration.test_wall_trial", ("windows",),
      "Only Windows has permissions that can lock a session out of a folder "
@@ -50,6 +51,7 @@ START_MODULES = (
     ("tests.unit.ops.test_gitlists", SYSTEMS, ""),
     ("tests.unit.ops.test_gitlogin", SYSTEMS, ""),
     ("tests.unit.ops.test_gitobjects", SYSTEMS, ""),
+    ("tests.unit.ops.test_gitrules", SYSTEMS, ""),
     ("tests.unit.ops.test_keyscan", SYSTEMS, ""),
     ("tests.unit.ops.test_saveadded", SYSTEMS, ""),
     ("tests.unit.ops.test_saveagain", SYSTEMS, ""),

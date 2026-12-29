@@ -136,18 +136,25 @@ SAVING_ROWS = (
      "goes into git"),
     ("kb:what-the-person-ignores-everywhere-stays-here", "kb_integrity",
      "The person's own lists for git (`ops.gitlists`), of ignored files and of "
-     "attributes, count for memfor too when `XDG_CONFIG_HOME` leads to them; no other "
-     "setting is taken from there",
+     "attributes, count for memfor too when a variable of the shell leads to them, like "
+     "`XDG_CONFIG_HOME`; no other setting is taken from there",
      LOCAL, 22, "tests.unit.ops.test_gitlists",
      "forget them: a file that the person's git ignores in every folder goes to all "
      "colleagues"),
     ("kb:a-private-file-stays-private-when-the-news-come", "kb_integrity",
-     "What git has ignored here until now (`ops.savehidden`) is left out and named, "
-     "also when a colleague takes the line out of `.gitignore` or renames the team, "
-     "until a person releases it",
+     "The lines that have kept a file here or encrypted it (`ops.savehidden`) count on "
+     "when the news take them away: the file is left out and named, also a new one, until "
+     "a person adds it with git or changes the line himself",
      LOCAL, 22, "tests.unit.ops.test_savehidden",
      "ask git only what it ignores now: the news of a colleague publish a private file "
      "of this computer"),
+    ("kb:a-line-of-git-means-the-same-from-the-top", "kb_integrity",
+     "A line of `.gitignore` or `.gitattributes` (`ops.gitrules`) is written so that it "
+     "says the same from the top of the repository, also under the new name of a folder; "
+     "whether it covers a file is asked of git",
+     LOCAL, 22, "tests.unit.ops.test_gitrules",
+     "take each line as if it stood at the top: `private/` of a team's folder then covers "
+     "only a folder at one place, and a private file below it goes out"),
     ("kb:a-hook-adds-nothing-that-nobody-has-seen", "kb_integrity",
      "What a hook has added to the commits of a save (`ops.saveadded`) leaves them again "
      "if it may not stay, also after a kill in between; words, author and the commits of "
@@ -412,14 +419,22 @@ SAVING_PROBES = {
     "kb:what-the-person-ignores-everywhere-stays-here": {
         "kind": "replace",
         "path": "scripts/agentware_lib/ops/gitlists.py",
-        "find": "    if not os.path.isabs(own) or not os.path.isdir(os.path.join(own, \"git\")):",
+        "find": "    if not own and not more:",
         "replace": "    if True:"
     },
     "kb:a-private-file-stays-private-when-the-news-come": {
         "kind": "replace",
         "path": "scripts/agentware_lib/ops/savehidden.py",
-        "find": "    if not ignored and not waiting:",
-        "replace": "    if True:"
+        "find": "        if not files or not kept and not against:\n            return {}\n        "
+                "rules = [x for x in (*self._own(kind), *kept, *self.here[kind]) "
+                "if x not in against]\n        found",
+        "replace": "        if True:\n            return {}\n        found"
+    },
+    "kb:a-line-of-git-means-the-same-from-the-top": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/gitrules.py",
+        "find": "pattern if fixed else \"**/\" + pattern)",
+        "replace": "pattern)"
     },
     "kb:a-hook-adds-nothing-that-nobody-has-seen": {
         "kind": "replace",

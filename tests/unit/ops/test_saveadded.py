@@ -73,6 +73,30 @@ class LookBackTest(HookTestCase):
                 self.assertEqual(self.new(before), {note})
                 os.unlink(self.path(name))
 
+    def test_a_hook_that_refuses_a_text_and_adds_all_the_same(self):
+        """The attack of task 16: it checks the notes, formats them and stages all that is
+        there. The refused note came in with another one, and nobody was told.
+        """
+        for adds in ("git add -u", "git add -A"):
+            for names in (("a.md", "z.md"), ("z.md", "a.md"), ("m.md", "a.md", "k.md", "z.md")):
+                bad, *good = (self.note("ops", name) for name in names)
+                self.by_hand()
+                self.put(bad, "a private word\n")
+                for name in good:
+                    self.put(name, "%s %s\n" % (adds, names))
+                self.hook(self.clone.common + "/hooks", "pre-commit", (
+                    "git diff --cached | grep -q '^+a private word' && "
+                    "{ echo no; exit 1; }\n%s\nexit 0\n" % adds))
+                with self.subTest(adds=adds, names=names):
+                    answer = self.save("ops", good[0])
+                    self.assertIn(bad, self.told(answer))
+                    self.assertNotIn("private", self.git("log", "-p", "--format="))
+                    for name in good:
+                        self.assertEqual(self.text(name), self.read(name))
+                    self.assertFalse(self.note_is_there())
+                self.hook(self.clone.common + "/hooks", "pre-commit", "exit 0\n")
+                self.put(bad)
+
     def test_a_note_that_is_half_out_of_git_does_not_come_back(self):
         """`git rm --cached` was typed, the line in .gitignore not yet, and a hook adds
         everything."""

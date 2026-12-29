@@ -109,13 +109,18 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
   create a team of one name, the first one on the server stands and the notes of the
   other one go to the shelf. `kb-git aside` did not find them there.
 - **A private file stays private when the news of the others come.** If a colleague takes
-  a line out of `.gitignore`, or gives the team another name, a file that git ignored on
-  your computer was suddenly a new note, and the next save sent it. memfor leaves it out
-  now and names it, until you type `git add` for it or take the line out yourself. If two
-  people each add a line to `.gitignore` or `.gitattributes`, both lines stay.
-- **Your own list of ignored files counts with `XDG_CONFIG_HOME` too.** memfor's git did
-  not know the lists in that folder, so a file that you ignore everywhere went out. Only
-  the two lists are read there, of ignored files and of attributes, no other setting.
+  a line out of `.gitignore`, sends one with `!`, or gives the team another name, a file
+  that git ignored on your computer was suddenly a new note, and the next save sent it.
+  The same if you fetch the news yourself with `git pull`. memfor remembers the line now,
+  so new files in such a folder stay here too. It names the file and the line, until you
+  type `git add` for the file or change the line in your folder yourself. If two people
+  each add a line to `.gitignore` or `.gitattributes`, both lines stay.
+- **A file that a git filter encrypts does not go out in plain text** when its line in
+  `.gitattributes` is gone, changed or loses a conflict. It is left out and named too.
+- **Your own list of ignored files counts wherever your shell keeps it**, with
+  `XDG_CONFIG_HOME`, `GIT_CONFIG_GLOBAL` and `GIT_CONFIG_COUNT` too. memfor's git did not
+  know such a list, so a file that you ignore everywhere went out. Only the two lists are
+  read there, of ignored files and of attributes, no other setting.
 - **A file whose git filter does not work here is left out and named.** If a memory
   encrypts its files with a filter and this computer lacks it, git takes the plain text
   without a word.
@@ -126,15 +131,21 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
 - **Nothing is sent if git's settings lead a push somewhere else**: a second address, a
   `pushRemote`, a `pushDefault` or a `push` line for another branch. memfor names the
   settings and waits, where it used to send to an address that nobody had looked at.
+- **A hook that refuses a note and stages files itself lets nothing slip in.** The refused
+  note went along in the commit of another one, and nobody was told.
 - **More keys are recognised**: beside an underscore, a letter or a line of code, in
-  quotes and in a table, encoded in a link, in the name of a file, and in the message of
-  a commit that waits.
+  quotes and in a table, in the name of a file, in the message of a commit that waits and
+  in a commit that `git replace` has covered. Whichever way a sign is written, by
+  Markdown (`\_`), in a link, a mail, JSON or HTML, the key is read as the page shows it.
+- **A key in an old file name no longer stops the sending of everybody.** memfor wrote the
+  name into the title of its own commit, and then refused to send that.
 - **A key that is written in the same moment as the look stays out of git.** memfor
   compares the texts now, not the times of the files.
 - **A note that you are taking out of git is not put back.** After `git rm --cached` and
-  before the line in `.gitignore`, a save of an agent added the note again, and what you
-  wrote into it later went to everybody. memfor leaves it alone now and says what is
-  missing: the line in `.gitignore`, or `git add` if it is to stay in git after all.
+  before the line in `.gitignore`, also after a `git commit`, a save of an agent added the
+  note again, and what you wrote into it later went to everybody. memfor leaves it alone
+  now and says what is missing: the line in `.gitignore`, or `git add` if it is to stay in
+  git after all.
 - **"Saved and sent" is not said of a note that has just left git.** And if a text was not
   saved because somebody has written over it, the answer says so. It used to say that the
   file has gone.

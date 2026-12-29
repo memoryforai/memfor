@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 622,
+    "rows": 623,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 132,
@@ -42,7 +42,7 @@
       "dream_maintenance": 7,
       "env_config": 83,
       "evaluation_quality": 4,
-      "kb_integrity": 57,
+      "kb_integrity": 58,
       "loop_orchestration": 7,
       "modularity": 21,
       "org_team": 7,
@@ -51,13 +51,13 @@
       "test_corpus": 256
     },
     "by_status": {
-      "required": 611,
+      "required": 612,
       "excluded": 5,
       "superseded": 6
     },
     "by_verification": {
       "generated": 485,
-      "curated": 132,
+      "curated": 133,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -3502,6 +3502,27 @@
       }
     },
     {
+      "id": "kb:a-line-of-git-means-the-same-from-the-top",
+      "dimension": "kb_integrity",
+      "capability": "A line of `.gitignore` or `.gitattributes` (`ops.gitrules`) is written so that it says the same from the top of the repository, also under the new name of a folder; whether it covers a file is asked of git",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_gitrules",
+        "mutation": "take each line as if it stood at the top: `private/` of a team's folder then covers only a folder at one place, and a private file below it goes out",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/gitrules.py",
+          "find": "pattern if fixed else \"**/\" + pattern)",
+          "replace": "pattern)"
+        }
+      }
+    },
+    {
       "id": "kb:a-local-file-never-goes-out",
       "dimension": "kb_integrity",
       "capability": "One place says what a file name means (`core.notenames`): files that stay on this computer, names that another system cannot hold, two names that are one file on a Mac or on Windows",
@@ -3714,7 +3735,7 @@
     {
       "id": "kb:a-private-file-stays-private-when-the-news-come",
       "dimension": "kb_integrity",
-      "capability": "What git has ignored here until now (`ops.savehidden`) is left out and named, also when a colleague takes the line out of `.gitignore` or renames the team, until a person releases it",
+      "capability": "The lines that have kept a file here or encrypted it (`ops.savehidden`) count on when the news take them away: the file is left out and named, also a new one, until a person adds it with git or changes the line himself",
       "sides": [
         "local"
       ],
@@ -3727,8 +3748,8 @@
         "probe": {
           "kind": "replace",
           "path": "scripts/agentware_lib/ops/savehidden.py",
-          "find": "    if not ignored and not waiting:",
-          "replace": "    if True:"
+          "find": "        if not files or not kept and not against:\n            return {}\n        rules = [x for x in (*self._own(kind), *kept, *self.here[kind]) if x not in against]\n        found",
+          "replace": "        if True:\n            return {}\n        found"
         }
       }
     },
@@ -4511,7 +4532,7 @@
     {
       "id": "kb:what-the-person-ignores-everywhere-stays-here",
       "dimension": "kb_integrity",
-      "capability": "The person's own lists for git (`ops.gitlists`), of ignored files and of attributes, count for memfor too when `XDG_CONFIG_HOME` leads to them; no other setting is taken from there",
+      "capability": "The person's own lists for git (`ops.gitlists`), of ignored files and of attributes, count for memfor too when a variable of the shell leads to them, like `XDG_CONFIG_HOME`; no other setting is taken from there",
       "sides": [
         "local"
       ],
@@ -4524,7 +4545,7 @@
         "probe": {
           "kind": "replace",
           "path": "scripts/agentware_lib/ops/gitlists.py",
-          "find": "    if not os.path.isabs(own) or not os.path.isdir(os.path.join(own, \"git\")):",
+          "find": "    if not own and not more:",
           "replace": "    if True:"
         }
       }

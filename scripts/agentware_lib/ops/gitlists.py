@@ -7,10 +7,10 @@ this for each git); which files a save takes along (agentware_lib.ops.savelist).
 Layer deps: ops -> none.
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
-Without $XDG_CONFIG_HOME git finds both lists by itself. With it they lie in a folder of
-which memfor's git knows nothing, and what the person's git ignores would go to
-everybody. Only the two lists are taken from there, no other setting: those of the
-server and of the login stay as they are in every other call.
+As a rule git finds both lists by itself. But with $XDG_CONFIG_HOME, or a variable like
+$GIT_CONFIG_GLOBAL, they stand in a place of which memfor's git knows nothing, and what
+the person's git ignores would go to everybody. Only the two lists are taken from there,
+no other setting: those of the server and of the login stay as they are in every call.
 """
 
 import os
@@ -18,7 +18,7 @@ import os
 _LISTS = (("core.excludesfile", "ignore"), ("core.attributesfile", "attributes"))
 
 
-#: What was found out in this process: {(folder, the person's folder, home): the words}.
+#: What was found out in this process: {(folder, home, the variables): the words}.
 _KNOWN = {}
 
 
@@ -29,16 +29,21 @@ def front(folder, env, ask):
     once in each folder, for a setting of the clone goes before one of the person.
     """
     own = os.environ.get("XDG_CONFIG_HOME") or ""
-    if not os.path.isabs(own) or not os.path.isdir(os.path.join(own, "git")):
+    own = own if os.path.isabs(own) and os.path.isdir(os.path.join(own, "git")) else ""
+    more = {name: value for name, value in os.environ.items()
+            if name.upper().startswith("GIT_CONFIG")}
+    if not own and not more:
         return ()
-    key = folder, own, env.get("HOME")
+    if own:
+        more["XDG_CONFIG_HOME"] = own
+    key = folder, env.get("HOME"), tuple(sorted(more.items()))
     if key not in _KNOWN:
         said = dict(row.split("\n", 1) for row in os.fsdecode(ask(
             ("config", "-z", "--type=path", "--get-regexp",
              r"^core\.(excludesfile|attributesfile)$"),
-            dict(env, XDG_CONFIG_HOME=own))).split("\0") if "\n" in row)
+            dict(env, **more))).split("\0") if "\n" in row)
         _KNOWN[key] = tuple(word for setting, name in _LISTS for word in _named(
-            setting, said.get(setting), os.path.join(own, "git", name)))
+            setting, said.get(setting), own and os.path.join(own, "git", name)))
     return _KNOWN[key]
 
 

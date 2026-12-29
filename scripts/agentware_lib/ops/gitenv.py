@@ -46,8 +46,9 @@ PASSED = ("HOME", "USER", "LANG", "TMPDIR", "PATH", "SSH_AUTH_SOCK",
 #: These two lead to the password store of the desktop, where a login may lie.
 PASSED_LINUX = ("DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR")
 PASSED_WINDOWS = ("USERPROFILE", "APPDATA", "LOCALAPPDATA", "SystemRoot")
-#: Always the same: git's words can be read, and it never asks for a password.
-FIXED = {"LC_ALL": "C", "GIT_TERMINAL_PROMPT": "0"}
+#: Always the same: git's words can be read, it never asks for a password, and it shows
+#: the commits that a push would send, not those that `git replace` has put before them.
+FIXED = {"LC_ALL": "C", "GIT_TERMINAL_PROMPT": "0", "GIT_NO_REPLACE_OBJECTS": "1"}
 
 #: In front of every call. No program of git's own lives on after the call, a git
 #: that asks its file watcher can wait for ever, and a pushed link becomes a text.
@@ -521,23 +522,26 @@ class Clone:
     def who(self):
         """In front of a commit: the name or e-mail that git lacks here."""
         me = os.environ.get("USER") or os.environ.get("USERNAME") or "memfor"
+        have = dict(row.partition("\n")[::2] for row in (asked(
+            self.top, "config", "-z", "--get-regexp",
+            r"^user\.(name|email)$") or "").split("\0"))  # the last one counts
         return tuple(word for key, value in (("user.name", me),
                                              ("user.email", me + "@memfor.invalid"))
-                     if not asked(self.top, "config", key)
-                     for word in ("-c", "%s=%s" % (key, value)))
+                     if not have.get(key) for word in ("-c", "%s=%s" % (key, value)))
 
-    def own_setting(self, name):
-        """A setting of this clone itself, not the person's for all clones."""
+    def own_settings(self, *names):
+        """Settings of this clone itself, not the person's for all clones; None: unset."""
         scopes = ["--local"]
         if os.path.exists(self.own + "/config.worktree") and asked(
                 self.top, "config", "--type=bool", "--get",
                 "extensions.worktreeConfig") == "true":
             scopes.insert(0, "--worktree")
-        for scope in scopes:
-            value = asked(self.top, "config", scope, "--includes", "--get", name)
-            if value is not None:
-                return value
-        return None
+        have = {}
+        for scope in reversed(scopes):
+            have.update(row.partition("\n")[::2] for row in (asked(
+                self.top, "config", scope, "--includes", "-z", "--get-regexp",
+                "^(%s)$" % "|".join(names).lower().replace(".", "[.]")) or "").split("\0"))
+        return [have.get(name.lower()) for name in names]
 
     def without_hooks(self):
         """In front of a merge, a move and a commit that is made again.
@@ -560,10 +564,9 @@ class Clone:
             return ()
         if said == "false":
             return self.without_hooks()
-        return ("-c", "core.hooksPath=" + (self.own_setting("core.hooksPath")
-                                           or self.common + "/hooks"),
-                "-c", "commit.gpgSign=" + (self.own_setting("commit.gpgSign")
-                                           or "false"))
+        hooks, sign = self.own_settings("core.hooksPath", "commit.gpgSign")
+        return ("-c", "core.hooksPath=" + (hooks or self.common + "/hooks"),
+                "-c", "commit.gpgSign=" + (sign or "false"))
 
 
 _EXPORTS = [

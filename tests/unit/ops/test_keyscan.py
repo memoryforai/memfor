@@ -74,6 +74,39 @@ class ExactTest(unittest.TestCase):
                         self.assertEqual(keyscan.scan(('{"a": "%s%s"}' % (front, form)).encode()),
                                          ([(1, kind)], []))
 
+    def test_no_way_of_writing_hides_a_key(self):
+        """The attack of task 16: Markdown writes `_` as `\\_`, and the page shows the key.
+        Each form, with each sign that is no letter written in another way.
+        """
+        ways = {"Markdown": "\\%s", "a link": "%%%02X", "a link twice": "%%25%02X",
+                "a mail": "=%02X", "JSON": "\\u%04x", "a program": "\\x%02x",
+                "a shell": "\\%03o", "HTML": "&#%d;", "HTML, short": "&#x%X;",
+                "no width": "%s\u200b"}
+        for kind, forms in FORMS.items():
+            for form in forms:
+                for way, write in ways.items():
+                    text = "".join(sign if sign.isalnum() or sign in " +/" else write % (
+                        sign if write[-2:] == "%s" or "%s" in write else ord(sign))
+                        for sign in form)
+                    with self.subTest(kind=kind, way=way, begins=form[:4]):
+                        self.assertEqual(keyscan.scan(("a\nuse %s here\n" % text).encode()),
+                                         ([(2, kind)], []))
+                        self.assertEqual(keyscan.in_name(text), kind)
+                        self.assertNotIn(form[-12:], keyscan.without("a/%s.md" % text))
+        self.assertEqual(keyscan.scan(b"DB\\_PASSWORD=hunter2hunter2\n"),
+                         ([], [(1, keyscan.PASSWORD)]))
+
+    def test_the_lines_stay_where_they_are(self):
+        """No escape makes a new line, or the wrong one would be named."""
+        key = FORMS["a GitHub token"][0]
+        text = "a &#10;&NewLine;\\u000a %%0A =0A \\012\n%s\n" % key
+        self.assertEqual(keyscan.scan(text.encode()), ([(2, "a GitHub token")], []))
+
+    def test_a_key_file_of_putty(self):
+        text = "\n".join(["PuTTY-User-" + "Key-File-3: ssh-ed25519", "Encryption: none",
+                          "Private-Lines: 1", "Ab3+" * 11])
+        self.assertEqual([n for n, _ in keyscan.scan(text.encode())[0]], [1, 4])
+
     def test_bold_and_italics(self):
         """The attack of task 16: an underscore is a part of a word for `\\b`."""
         for kind, forms in FORMS.items():

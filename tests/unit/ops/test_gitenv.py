@@ -393,8 +393,8 @@ class WhoseHooksTest(GitTestCase):
         gitenv.git(self.repo, "worktree", "add", "-q", "-b", "side", other)
         self.set("extensions.worktreeConfig", "true")
         self.set("core.hooksPath", "x", "--worktree")
-        self.assertEqual(self.clone.own_setting("core.hooksPath"), "x")
-        self.assertIsNone(gitenv.Clone(other).own_setting("core.hooksPath"))
+        self.assertEqual(self.clone.own_settings("core.hooksPath", "a.b"), ["x", None])
+        self.assertEqual(gitenv.Clone(other).own_settings("core.hooksPath"), [None])
 
 
 class PlacesTest(GitTestCase):
