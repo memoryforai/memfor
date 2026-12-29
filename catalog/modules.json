@@ -9848,6 +9848,7 @@
         "_is_of_project",
         "_is_our_server",
         "_lock",
+        "_may_be_written",
         "_open",
         "_opens_here",
         "_opens_nothing",

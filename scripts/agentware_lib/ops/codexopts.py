@@ -176,9 +176,7 @@ def _permission(record, project, role, words, own, closed):
         return ["--sandbox", "read-only"], words, [], lock
     if chosen or weak:
         return (["--add-dir", project] if project else []), words, [], lock
-    writes, says = role == "work" and _has_git(project), []
-    if writes and _is_code(project):
-        raise startrecord.Refused("sign in a path", sign=_CODE, path=project)
+    writes, says = role == "work" and _may_be_written(project), []
     if role == "work" and project and not writes and not _said_before(record):
         says = [saystart.told("no git")]
     return _set("default_permissions", "memfor") + _set("permissions.memfor", _profile(
@@ -247,6 +245,13 @@ def _profile(record, project, writes, closed):
     whole = {".": "write" if writes and sign else "read"}
     return dict(profile, workspace_roots={path: True for path in roots},
                 filesystem=dict({":workspace_roots": whole}, **files))
+
+
+def _may_be_written(project):
+    """Codex itself opens no folder for writing that is in no git repository."""
+    if _has_git(project) and _is_code(project):
+        raise startrecord.Refused("sign in a path", sign=_CODE, path=project)
+    return _has_git(project)
 
 
 def _is_code(path):
