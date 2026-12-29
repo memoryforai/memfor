@@ -23,7 +23,7 @@ What is asserted here is the module's PROMISE, not its shape:
 Hermetic: every artifact is written into a fresh mkdtemp; no live KB, no git.
 """
 
-from tests._paths import TESTS_DIR
+from tests._paths import TESTS_DIR, link_folder
 
 import json
 import os
@@ -68,6 +68,16 @@ class StampWorkTreeTest(unittest.TestCase):
         # swapped, and the first draft of this one had stamped == fm.
         self.assertEqual((scanned, stamped, fm), (5, 4, 3))
         self.assertEqual(len({scanned, stamped, fm}), 3)
+
+    def test_what_a_link_leads_to_is_not_stamped(self):
+        """A folder of another team, and one file of it."""
+        away = os.path.join(self.root, "away")
+        theirs = _write(os.path.join(away, "x", "plan.md"), "# Theirs\n")
+        link_folder(away, os.path.join(self.work, "linked"))
+        if os.name != "nt":
+            os.symlink(theirs, os.path.join(self.work, "linked.md"))
+        self.assertEqual(workstamp._stamp_work_tree(self.work, TEAM, "auth", True), (5, 4, 3))
+        self.assertEqual(_read(theirs), "# Theirs\n")
 
     def test_a_derived_roster_is_skipped_by_content(self):
         workstamp._stamp_work_tree(self.work, TEAM, "auth", False)

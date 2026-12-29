@@ -164,9 +164,9 @@ class Entry:
         found = []
         for area in (orgkeys.ORG_TEAMS_DIR, orgkeys.ORG_SHARED_DIR):
             for here, folders, files in os.walk(os.path.join(self.folder, area)):
-                found += [os.path.relpath(os.path.join(here, n), self.folder)
-                          for n in folders + files
-                          if os.path.islink(os.path.join(here, n))]
+                links = [n for n in folders + files if _is_link(os.path.join(here, n))]
+                folders[:] = [n for n in folders if n not in links]
+                found += [os.path.relpath(os.path.join(here, n), self.folder) for n in links]
         if found:
             more = ["and %d more" % (len(found) - _MANY)] if len(found) > _MANY else []
             self.tell("links", path=self.folder, files=sorted(found)[:_MANY] + more)
@@ -241,6 +241,11 @@ def _waits(clone, kept):
 
 
 # --- the look -------------------------------------------------------------------------
+def _is_link(path):
+    """Python says of a junction of Windows that it is no link, and walks into it."""
+    return os.path.islink(path) or getattr(os.path, "isjunction", os.path.islink)(path)
+
+
 def _registry(folder):
     path = os.path.join(folder, *orgkeys.ORG_REGISTRY_REL.split("/"))
     if not os.path.isfile(path):
