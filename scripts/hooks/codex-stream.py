@@ -77,12 +77,12 @@ def _resolve_log_dir(arg_log_dir):
         return arg_log_dir
     # Mirror the hooks' resolution: aw-knowledge-dir, else a repo-local fallback
     # (pre-onboarding). "" if this session may use no memory: then nothing is kept.
-    kdir = ""
+    logs = ""
     try:
         import subprocess
         here = os.path.dirname(os.path.abspath(__file__))
         repo = os.path.dirname(os.path.dirname(here))
-        resolver = [os.path.join(repo, "scripts", "aw-knowledge-dir")]
+        resolver = [os.path.join(repo, "scripts", "aw-knowledge-dir"), "logs"]
         if os.name == "nt":  # a script cannot be started by its #! line there
             sys.path.append(os.path.join(repo, "scripts"))
             from agentware_lib.core.gitio import git_bash
@@ -92,11 +92,11 @@ def _resolve_log_dir(arg_log_dir):
             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10)
         if said.returncode == 125:
             return ""
-        kdir = said.stdout.strip()
+        logs = said.stdout.partition("\n")[2].strip()
     except Exception:
         pass
-    if kdir:
-        return os.path.join(os.path.normpath(kdir), "logs")
+    if logs:
+        return os.path.normpath(logs)
     here = os.path.dirname(os.path.abspath(__file__))
     repo = os.path.dirname(os.path.dirname(here))
     return os.path.join(repo, ".agentware-logs")

@@ -73,6 +73,17 @@ START_ROWS = (
      "folder or the same refusal, with exit code 125 and no file written",
      LOCAL, 24, "tests.integration.test_session_lookup",
      "let bash go on after a refusal: the hooks then log where the chat may not read"),
+    ("kb:the-logs-of-a-session-are-private", "kb_integrity",
+     "Prompts, chat texts, the tool log and the metrics of a session go to the private "
+     "files of its team (`core.kblayout.logs_dir`, `scripts/aw-knowledge-dir logs`), "
+     "never into the memory, which others can read",
+     LOCAL, 25, "tests.unit.core.test_kblayout",
+     "ask only for the memory: a pushed link publishes what was typed in the chat"),
+    ("kb:every-report-reads-the-old-logs-and-the-new", "kb_integrity",
+     "Usage, retrieval, loop and night reports, the dashboard, the miner and the queue "
+     "of preferences read the private logs and those of before below the memory",
+     LOCAL, 25, "tests.integration.test_private_logs",
+     "read only the first place: after the switch every number stands still"),
     ("kb:a-refusal-names-the-way-out", "kb_integrity",
      "One table for every reason why a command, a session or a start does not go on "
      "(`core.saystart`): the typed line again, only the wrong word changed, and what did "
@@ -252,6 +263,18 @@ START_PROBES = {
         "path": "scripts/aw-knowledge-dir",
         "find": "    125) exit 125 ;;",
         "replace": "    125) ;;"
+    },
+    "kb:the-logs-of-a-session-are-private": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/core/kblayout.py",
+        "find": "    if place is not None and place.team_id \\\n",
+        "replace": "    if False and place.team_id \\\n"
+    },
+    "kb:every-report-reads-the-old-logs-and-the-new": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/core/kblayout.py",
+        "find": "        found.append(private)\n",
+        "replace": "        pass\n"
     },
     "kb:the-status-says-wall-or-guard": {
         "kind": "replace",

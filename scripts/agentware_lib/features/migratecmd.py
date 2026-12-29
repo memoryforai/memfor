@@ -170,8 +170,7 @@ def _kb_pending_migrations(kdir):
 def _kb_journal_migration(kdir, record):
     """Append one JSON line to <kdir>/logs/migrations.jsonl (best-effort audit)."""
     try:
-        path = os.path.join(kdir, _KB_MIGRATION_JOURNAL_REL)
-        os.makedirs(os.path.dirname(path), exist_ok=True)
+        path = kblayout.log_file(kdir, _KB_MIGRATION_JOURNAL_REL)
         with open(path, "a", encoding="utf-8", newline="\n") as f:
             f.write(json.dumps(record, ensure_ascii=False) + "\n")
     except OSError as exc:

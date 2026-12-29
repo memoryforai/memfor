@@ -289,7 +289,8 @@ DIMENSIONS = [
         # and it is the write path that has to refuse it.
         # 27 and 28 too: a word that a shell has cut off, or a chat that was opened for
         # another team, is a note that is wrong in the memory.
-        "plan_tasks": [15, 22, 23, 24, 27, 28, 53, 57, 91],
+        # 25: a log in the memory is read by everybody who can read the memory.
+        "plan_tasks": [15, 22, 23, 24, 25, 27, 28, 53, 57, 91],
     },
     {
         "name": "loop_orchestration",

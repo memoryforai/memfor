@@ -13,7 +13,7 @@
 # This lib runs at SOURCE time (it exits on a bad invocation) rather than
 # defining functions, so it must be sourced after usage.sh and before routing.sh.
 #
-# Sets: FEATURE, KDIR, DOCS_DIR, STATE_DIR, MAX_ITERATIONS, MAX_PROMOTE_RETRIES,
+# Sets: FEATURE, KDIR, LOGS_DIR, DOCS_DIR, STATE_DIR, MAX_ITERATIONS, MAX_PROMOTE_RETRIES,
 #       AGENT, SKIP_PRE, SKIP_POST, DRY_RUN, VALIDATE, NO_STREAM,
 #       EXTRA_{PRE,MAIN,POST}_PROMPT; AW_PYTHON (from hooks/python.sh, for spawn.sh).
 
@@ -58,6 +58,9 @@ if [[ $aw_kdir_code -eq 125 ]]; then
   scripts/agentware config --knowledge-dir-only
   exit 125
 fi
+# Where the hooks log too: the second line. Empty without a knowledge dir.
+LOGS_DIR=""
+[[ -z "$KDIR" ]] || LOGS_DIR="$(scripts/aw-knowledge-dir logs 2>/dev/null | sed -n 2p || true)"
 
 # Find the feature's work directory. Preference order:
 #   1. <knowledge-dir>/work/<feature>   (the normal location for project work)

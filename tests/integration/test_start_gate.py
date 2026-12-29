@@ -128,9 +128,12 @@ class WhoseChatTest(GateTestCase):
     def test_a_prompt_is_stored_once(self):
         """The gate stores nothing, the hook of the engine does. H2."""
         self.chat([], "-p", "a marker prompt")
-        found = [os.path.join(folder, name) for folder, _, names in os.walk(self.ops + "/logs")
-                 for name in names if name == "prompts.log"]
+        private = os.path.join(startrecord.home(), "private")
+        found = [os.path.join(folder, name) for top in (self.ops, private)
+                 for folder, _, names in os.walk(top) for name in names
+                 if name == "prompts.log"]
         self.assertEqual([self.read(path).count("a marker prompt") for path in found], [1])
+        self.assertTrue(found[0].startswith(private), "never where others can read it")
 
     def test_a_changed_folder_keeps_the_record(self):
         self.others()

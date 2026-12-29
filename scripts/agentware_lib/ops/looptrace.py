@@ -278,18 +278,11 @@ def _trace_steps_for_session_uncached(sdir):
 def _trace_session_dirs(kdir, session=None, feature=None):
     """Resolve the session dirs in scope (read-only): a single `session` id, or
     every session whose transcript references `feature`. Sorted by session id."""
-    root = _sessionparse.logs_sessions_dir(kdir)
     out = []
-    if not os.path.isdir(root):
-        return out
-    if session is not None:
-        sdir = os.path.join(root, session)
-        if os.path.isdir(sdir):
-            out.append((session, sdir))
-        return out
-    for name in sorted(os.listdir(root)):
-        sdir = os.path.join(root, name)
-        if not os.path.isdir(sdir):
+    for name, sdir in _sessionparse.session_dirs(kdir):
+        if session is not None:
+            if name == session:
+                out.append((name, sdir))
             continue
         if feature is not None and not _sessionparse._session_feature_match(sdir, feature):
             continue

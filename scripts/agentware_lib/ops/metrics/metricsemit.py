@@ -37,10 +37,10 @@ Neither is monkeypatched by any test (grep-verified), so the by-name re-export i
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 """
 import json
-import os
 
 import agentware_lib.ops.sessionparse as _sessionparse
 import agentware_lib.core.dates as dates
+import agentware_lib.core.kblayout as kblayout
 
 
 # --- loop-emission channel reader (co-moved wave-4 seam 4) -------------------
@@ -50,6 +50,24 @@ import agentware_lib.core.dates as dates
 # DOWN into the single-instance read cache via _sessionparse._cached_by_key/
 # _file_key. Imported BY NAME onto the facade so the resident deferred derive_loop_*
 # and loopanalytics/trace (_metrics._read_metrics_jsonl) reach it.
+METRICS_REL = "logs/metrics.jsonl"
+
+
+def _in_time(logs):
+    """The events of several logs in the order in which they happened. One log stays as
+    it is; an event without a time stays behind the one that stood before it."""
+    logs = [events for events in logs if events]
+    if len(logs) < 2:
+        return logs[0] if logs else []
+    timed = []
+    for events in logs:
+        last = ""
+        for event in events:
+            last = str(event.get("ts") or last)
+            timed.append((last, event))
+    return [event for _, event in sorted(timed, key=lambda pair: pair[0])]
+
+
 def _read_metrics_jsonl(kdir, feature=None):
     """Read the append-only loop-emission channel logs/metrics.jsonl (Task 6/7).
 
@@ -58,9 +76,7 @@ def _read_metrics_jsonl(kdir, feature=None):
     channel does not exist until the Task 6/7 shell emitter lands; until then this
     returns [] so the derivations are forward-compatible (empty, never crashing).
     """
-    path = os.path.join(kdir, "logs", "metrics.jsonl")
-
-    def _compute_all():
+    def _compute_all(path):
         out = []
         try:
             with open(path, "r", encoding="utf-8", errors="replace") as f:
@@ -82,8 +98,10 @@ def _read_metrics_jsonl(kdir, feature=None):
     # Parse the whole channel ONCE (mtime/size-keyed), then filter in memory.
     # Previously each of the 37 per-feature calls re-read+re-parsed the entire
     # file; now repeated calls within a request (and across polls) are O(events).
-    all_events = _sessionparse._cached_by_key(("metrics_jsonl", path), _sessionparse._file_key(path),
-                                _compute_all)
+    all_events = _in_time([
+        _sessionparse._cached_by_key(("metrics_jsonl", path), _sessionparse._file_key(path),
+                                     lambda path=path: _compute_all(path))
+        for path in kblayout.log_files(kdir, METRICS_REL)])
     if feature is None:
         return list(all_events)
     return [e for e in all_events if e.get("feature") == feature]
@@ -100,9 +118,7 @@ def emit_onboarding_metric(kdir, mode, user_handle=None, ts=None):
     try:
         rec = {"event": "onboarding", "mode": mode,
                "user_handle": user_handle, "ts": ts or dates.utc_now_iso()}
-        logs = os.path.join(kdir, "logs")
-        os.makedirs(logs, exist_ok=True)
-        with open(os.path.join(logs, "metrics.jsonl"), "a",
+        with open(kblayout.log_file(kdir, METRICS_REL), "a",
                   encoding="utf-8", newline="\n") as f:
             f.write(json.dumps(rec, ensure_ascii=False, sort_keys=True) + "\n")
         return True

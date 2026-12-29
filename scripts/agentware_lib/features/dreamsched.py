@@ -27,6 +27,7 @@ import subprocess
 import sys
 
 import agentware_lib.core.config as config
+import agentware_lib.core.kblayout as kblayout
 import agentware_lib.core.paths as paths
 import agentware_lib.core.routing as routing
 
@@ -53,8 +54,9 @@ def _dream_scheduler_log_path():
     `~/.agentware/logs/` only when the knowledge dir is unconfigured, so the
     generators are always deterministic and never emit a relative path."""
     kdir = config.resolve_knowledge_dir()
-    base = kdir if kdir else os.path.join(os.path.expanduser("~"), ".agentware")
-    return os.path.join(base, "logs", "dream-scheduler.log")
+    folder = kblayout.logs_dir(kdir) if kdir else os.path.join(
+        os.path.expanduser("~"), ".agentware", "logs")
+    return os.path.join(folder, "dream-scheduler.log")
 
 
 def _dream_schedule_hm(schedule):

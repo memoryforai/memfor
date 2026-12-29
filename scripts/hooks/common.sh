@@ -179,7 +179,9 @@ aw_json_compact() {
 aw_look_up() {
   if [ -z "${AW_KDIR_RESOLVED:-}" ]; then
     AW_KDIR_RESOLVED=0
-    AW_KDIR="$("$AW_REPO_ROOT/scripts/aw-knowledge-dir" 2>/dev/null)" || AW_KDIR_RESOLVED=$?
+    AW_KDIR="$("$AW_REPO_ROOT/scripts/aw-knowledge-dir" logs 2>/dev/null)" || AW_KDIR_RESOLVED=$?
+    AW_LOGS="${AW_KDIR#*$'\n'}"
+    AW_KDIR="${AW_KDIR%%$'\n'*}"
   fi
 }
 aw_knowledge_dir() { aw_look_up; printf '%s' "${AW_KDIR:-}"; }
@@ -188,11 +190,24 @@ aw_knowledge_dir() { aw_look_up; printf '%s' "${AW_KDIR:-}"; }
 # hook writes nothing anywhere, and nobody is asked to set up a memory.
 aw_refused() { aw_look_up; [ "$AW_KDIR_RESOLVED" = 125 ]; }
 
-# aw_log_dir — the external knowledge base's logs/ when one is configured, else
-# a repo-local fallback that exists ONLY pre-onboarding. Empty after a refusal.
+# aw_go_on_with <session id> — a chat from before that goes on in a session of memfor:
+# its older part lies below the memory. It is copied once, before the chat writes its
+# first line, so that one folder holds the whole chat; nothing is moved or deleted.
+aw_go_on_with() {
+  local old new
+  aw_look_up
+  old="$AW_KDIR/logs/sessions/$1" new="$AW_LOGS/sessions/$1"
+  if [ -z "$AW_KDIR" ] || [ "$AW_LOGS" = "$AW_KDIR/logs" ] || [ ! -d "$old" ]; then return 0; fi
+  mkdir -p "$AW_LOGS/sessions" && mkdir "$new" 2>/dev/null && cp -RP "$old/." "$new/"
+  return 0
+}
+
+# aw_log_dir — where the logs of the external knowledge base go when one is configured
+# (in a session the private files of its team, else its logs/), else a repo-local
+# fallback that exists ONLY pre-onboarding. Empty after a refusal.
 aw_log_dir() {
   aw_look_up
-  if [ -n "$AW_KDIR" ]; then printf '%s' "$AW_KDIR/logs"
+  if [ -n "$AW_KDIR" ]; then printf '%s' "$AW_LOGS"
   elif ! aw_refused; then printf '%s' "$AW_REPO_ROOT/.agentware-logs"; fi
 }
 

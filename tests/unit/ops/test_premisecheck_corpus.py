@@ -134,7 +134,7 @@ class CorpusMetricFoldsTest(_KBCase):
                         [{"status": "ERR"}, {"status": "ok"}])
         self._seed_live(self.kdir, "s-b", [{"status": "ERR"}])
         self.assertEqual(
-            PC._corpus_metric_error_records(self.kdir, self._logs(self.kdir)),
+            PC._corpus_metric_error_records(self.kdir),
             2)
 
     def test_no_live_jsonl_anywhere_is_none_and_an_empty_one_is_zero(self):
@@ -143,10 +143,10 @@ class CorpusMetricFoldsTest(_KBCase):
         os.makedirs(os.path.join(self.kdir, "logs", "sessions", "s-a"),
                     exist_ok=True)
         self.assertIsNone(
-            PC._corpus_metric_error_records(self.kdir, self._logs(self.kdir)))
+            PC._corpus_metric_error_records(self.kdir))
         self._seed_live(self.kdir, "s-a", [{"status": "ok"}])
         self.assertEqual(
-            PC._corpus_metric_error_records(self.kdir, self._logs(self.kdir)),
+            PC._corpus_metric_error_records(self.kdir),
             0)
 
     def test_a_non_dict_record_does_not_raise(self):
@@ -155,7 +155,7 @@ class CorpusMetricFoldsTest(_KBCase):
                json.dumps(["not", "a", "dict"]) + "\n"
                + json.dumps({"status": "ERR"}) + "\n")
         self.assertEqual(
-            PC._corpus_metric_error_records(self.kdir, self._logs(self.kdir)),
+            PC._corpus_metric_error_records(self.kdir),
             1)
 
 
@@ -166,7 +166,7 @@ class CorpusMetricDispatchTest(_KBCase):
         saved = (PC._corpus_metric_recurrence_keys,
                  PC._corpus_metric_error_records)
         PC._corpus_metric_recurrence_keys = lambda logs: seen.append("rec") or 1
-        PC._corpus_metric_error_records = lambda k, logs: seen.append("err") or 2
+        PC._corpus_metric_error_records = lambda k: seen.append("err") or 2
         os.makedirs(os.path.join(self.kdir, "logs"), exist_ok=True)
         try:
             self.assertEqual(PC._premise_corpus_metric_value(

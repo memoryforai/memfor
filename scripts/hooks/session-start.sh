@@ -24,9 +24,9 @@ fi
 if [[ -n "$KDIR" && ! -d "$KDIR" ]]; then
   _warn="$_warn
 AGENTWARE_WARNING: the configured knowledge dir '$KDIR' does not exist. If the operator has used agentware before, it may have moved or be on a drive that is not connected: ask them before running onboarding."
-elif [[ -n "$KDIR" ]] && ! { mkdir -p "$KDIR/logs" && [[ -w "$KDIR/logs" ]]; } 2>/dev/null; then
+elif [[ -n "$KDIR" ]] && ! { mkdir -p "$(aw_log_dir)" && [[ -w "$(aw_log_dir)" ]]; } 2>/dev/null; then
   _warn="$_warn
-AGENTWARE_WARNING: '$KDIR/logs' is not writable, so this session is not being logged. Tell the operator."
+AGENTWARE_WARNING: '$(aw_log_dir)' is not writable, so this session is not being logged. Tell the operator."
 fi
 
 # Session id (feature 260713, Task 6): used to SEED this session's prefer-queue

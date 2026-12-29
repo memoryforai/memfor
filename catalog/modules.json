@@ -1725,6 +1725,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/_body_adjudication_logs.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/_body_adjudication_loopobs.py"
     },
     {
@@ -2425,6 +2430,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/gates/test_one_logs_dir.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/gates/test_orgidentity_gate.py"
     },
     {
@@ -2745,6 +2755,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/integration/test_private_logs.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/integration/test_provenance_logging.py"
     },
     {
@@ -2931,6 +2946,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/core/test_jobrecord.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/core/test_kblayout.py"
     },
     {
       "layer": "tests",
@@ -5340,6 +5360,7 @@
       "depended_on_by": [
         "agentware_lib.core.cmdline",
         "agentware_lib.core.config.configresolve",
+        "agentware_lib.core.kblayout",
         "agentware_lib.features.migratecmd",
         "agentware_lib.knowledge.index.indexlock"
       ],
@@ -5348,6 +5369,7 @@
         "agentware_lib.core.config.mysettings",
         "agentware_lib.core.config.whichteam",
         "agentware_lib.core.jobrecord",
+        "agentware_lib.core.kblayout",
         "agentware_lib.core.mayuse",
         "agentware_lib.core.orgkeys",
         "agentware_lib.core.saystart",
@@ -5775,47 +5797,83 @@
         "KB_GITIGNORE_MARKER",
         "KB_GITIGNORE_REQUIRED",
         "KB_INDEX_LOCK_REL",
+        "LOGS_REL",
         "MAIN_REL",
         "NON_INDEXED_DIRS",
         "SCHEMA_REL",
         "SENTINEL_REL",
+        "_below",
         "_ensure_kb_gitignore",
         "_gitignore_rule_line",
         "_kb_schema_read",
-        "kb_pointable"
+        "_private_logs",
+        "_teamid",
+        "kb_pointable",
+        "log_file",
+        "log_files",
+        "logs_dir",
+        "logs_dirs",
+        "newest_log",
+        "shown_log"
       ],
       "depended_on_by": [
+        "agentware_lib.core.config.sessionplace",
         "agentware_lib.core.gitio",
         "agentware_lib.core.notenames",
         "agentware_lib.features.configcmd.cfgidentity",
         "agentware_lib.features.configcmd.cfgshow",
+        "agentware_lib.features.dream",
         "agentware_lib.features.dreamgate",
+        "agentware_lib.features.dreamjournal",
+        "agentware_lib.features.dreamsched",
+        "agentware_lib.features.dreamsteps.stepdetectreport",
         "agentware_lib.features.dreamsteps.stephealthgate",
+        "agentware_lib.features.graphdag.graphledger",
         "agentware_lib.features.migratecmd",
+        "agentware_lib.features.pkgupdater",
+        "agentware_lib.features.proposals.proposalreport",
         "agentware_lib.features.setupcmd",
         "agentware_lib.knowledge.attach",
+        "agentware_lib.knowledge.curation.curationingest",
         "agentware_lib.knowledge.index.indexlock",
         "agentware_lib.knowledge.index.indexread",
         "agentware_lib.knowledge.index.indexrebuild",
+        "agentware_lib.ops.audit",
+        "agentware_lib.ops.checkupcmd",
+        "agentware_lib.ops.checkupconfig",
+        "agentware_lib.ops.checkuphealth",
         "agentware_lib.ops.kbgit",
+        "agentware_lib.ops.metrics.metricsemit",
+        "agentware_lib.ops.metricscmd",
         "agentware_lib.ops.orgmigrate",
         "agentware_lib.ops.planlint",
         "agentware_lib.ops.prefercapture",
+        "agentware_lib.ops.preferclassify",
+        "agentware_lib.ops.prefercmd",
+        "agentware_lib.ops.preferqueue",
+        "agentware_lib.ops.premisecheck",
         "agentware_lib.ops.saver",
+        "agentware_lib.ops.sessionparse.minerscan",
+        "agentware_lib.ops.sessionparse.minerstate",
+        "agentware_lib.ops.sessionparse.sessionread",
         "agentware_lib.ops.team",
+        "agentware_lib.ops.tickcmd",
         "agentware_lib.retrieval.vectorcache"
       ],
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [
+        "agentware_lib.core.config.sessionplace",
+        "agentware_lib.core.paths",
+        "agentware_lib.core.teamid",
         "agentware_lib.core.wholefile"
       ],
       "layer": "core",
       "name": "agentware_lib.core.kblayout",
       "not_owns": "config.env values or knowledge-dir resolution (see agentware_lib.core.config), repo-root/CLI anchors (see agentware_lib.core.paths), or the index.json SCHEMA and its readers/writers (see agentware_lib.knowledge.index, which imports INDEX_REL from here so the filename has exactly one definition).",
-      "owns": "the knowledge-dir-relative layout NAMES — the `.initialized` sentinel, the entry document (`MAIN.md`), the derived index (`index.json`), the `.gitignore` rules/content and the non-indexed dir tuple — plus the idempotent `_ensure_kb_gitignore` scaffolder and the read-only `kb_pointable` target guard that answers \"is this directory safe to point the KB pointer at?\".",
+      "owns": "the knowledge-dir-relative layout NAMES — the `.initialized` sentinel, the entry document (`MAIN.md`), the derived index (`index.json`), the `.gitignore` rules/content and the non-indexed dir tuple — plus the idempotent `_ensure_kb_gitignore` scaffolder and the read-only `kb_pointable` target guard that answers \"is this directory safe to point the KB pointer at?\"; and where the logs of a memory lie: logs_dir() to write, logs_dirs() to read, and the same for one file.",
       "path": "scripts/agentware_lib/core/kblayout.py",
       "test_file": "tests/unit/core/test_kblayout.py",
-      "test_file_present": false,
+      "test_file_present": true,
       "verbs": []
     },
     {
@@ -5919,10 +5977,10 @@
       "depended_on_by": [
         "agentware_lib.core.config.oldplace",
         "agentware_lib.core.saystart",
+        "agentware_lib.core.teamid",
         "agentware_lib.ops.gitenv",
         "agentware_lib.ops.savelist",
-        "agentware_lib.ops.saver",
-        "agentware_lib.ops.shelf"
+        "agentware_lib.ops.saver"
       ],
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [
@@ -6026,6 +6084,7 @@
         "agentware_lib.core.config.mysettings",
         "agentware_lib.core.gitio",
         "agentware_lib.core.jobrecord",
+        "agentware_lib.core.kblayout",
         "agentware_lib.core.mayuse",
         "agentware_lib.core.pkgchannel",
         "agentware_lib.core.pkgtrust",
@@ -6508,11 +6567,13 @@
         "Shallow",
         "calculate",
         "first_line",
+        "folder_name",
         "read"
       ],
       "depended_on_by": [
         "agentware_lib.core.config.mysettings",
         "agentware_lib.core.jobrecord",
+        "agentware_lib.core.kblayout",
         "agentware_lib.core.mayuse",
         "agentware_lib.features.skillowner",
         "agentware_lib.ops.closedplaces",
@@ -6521,11 +6582,13 @@
         "agentware_lib.ops.shelf"
       ],
       "dependency_direction": "core -> (nothing above)",
-      "depends_on": [],
+      "depends_on": [
+        "agentware_lib.core.notenames"
+      ],
       "layer": "core",
       "name": "agentware_lib.core.teamid",
       "not_owns": "git; the caller asks it for the first commits and says whether the clone is complete. Not the member list, and not the random id of a new team.",
-      "owns": "the file `.team-id` in the folder of a team (FILE, read()) and the id that a team gets that was made before there were ids (calculate()).",
+      "owns": "the file `.team-id` in the folder of a team (FILE, read()), the id that a team gets that was made before there were ids (calculate()), and folder_name(), what the folder with its private files is called.",
       "path": "scripts/agentware_lib/core/teamid.py",
       "test_file": "tests/unit/core/test_teamid.py",
       "test_file_present": true,
@@ -6951,6 +7014,7 @@
         "_dream_last_cycle",
         "_dream_last_cycle_ts",
         "_dream_min_interval_skip",
+        "_last_cycle_in",
         "cmd_dream",
         "register_dream"
       ],
@@ -6963,6 +7027,7 @@
       "dependency_direction": "features -> core, knowledge, ops, retrieval",
       "depends_on": [
         "agentware_lib.core.dates",
+        "agentware_lib.core.kblayout",
         "agentware_lib.core.routing",
         "agentware_lib.features.dreamgate",
         "agentware_lib.features.dreamjournal",
@@ -7045,6 +7110,7 @@
       "dependency_direction": "features -> core, knowledge, ops, retrieval",
       "depends_on": [
         "agentware_lib.core.dates",
+        "agentware_lib.core.kblayout",
         "agentware_lib.features.dreamsteps.dreamcapture"
       ],
       "layer": "features",
@@ -7081,6 +7147,7 @@
       "dependency_direction": "features -> core, knowledge, ops, retrieval",
       "depends_on": [
         "agentware_lib.core.capture",
+        "agentware_lib.core.kblayout",
         "agentware_lib.core.paths",
         "agentware_lib.core.routing",
         "agentware_lib.features.dream",
@@ -7251,6 +7318,7 @@
       "dependency_direction": "features -> core, knowledge, ops, retrieval",
       "depends_on": [
         "agentware_lib.core.dates",
+        "agentware_lib.core.kblayout",
         "agentware_lib.features.dreamsteps.dreamcapture",
         "agentware_lib.knowledge.freshsignals",
         "agentware_lib.knowledge.worklog",
@@ -7888,6 +7956,7 @@
       "dependency_direction": "features -> core, knowledge, ops, retrieval",
       "depends_on": [
         "agentware_lib.core.filelock",
+        "agentware_lib.core.kblayout",
         "agentware_lib.features.fanout",
         "agentware_lib.features.graphdag.graphconst",
         "agentware_lib.features.graphdag.graphmanifest",
@@ -8324,6 +8393,7 @@
       "depends_on": [
         "agentware_lib.core.dates",
         "agentware_lib.core.gitio",
+        "agentware_lib.core.kblayout",
         "agentware_lib.core.paths",
         "agentware_lib.core.pkgchannel",
         "agentware_lib.core.pkghome",
@@ -8425,6 +8495,7 @@
       ],
       "dependency_direction": "features -> core, knowledge, ops, retrieval",
       "depends_on": [
+        "agentware_lib.core.kblayout",
         "agentware_lib.knowledge.proposals"
       ],
       "layer": "features",
@@ -9018,6 +9089,7 @@
       "depends_on": [
         "agentware_lib.core.dates",
         "agentware_lib.core.frontmatter",
+        "agentware_lib.core.kblayout",
         "agentware_lib.core.wholefile",
         "agentware_lib.knowledge.curation.curationrender"
       ],
@@ -9650,6 +9722,7 @@
         "agentware_lib.core.filelock",
         "agentware_lib.core.frontmatter",
         "agentware_lib.core.jobrecord",
+        "agentware_lib.core.kblayout",
         "agentware_lib.core.paths",
         "agentware_lib.core.routing",
         "agentware_lib.features.dream",
@@ -9734,6 +9807,7 @@
       "depends_on": [
         "agentware_lib.core.capture",
         "agentware_lib.core.dates",
+        "agentware_lib.core.kblayout",
         "agentware_lib.ops.checkupconfig",
         "agentware_lib.ops.checkupemit",
         "agentware_lib.ops.checkuphealth",
@@ -9796,6 +9870,7 @@
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
         "agentware_lib.core.dates",
+        "agentware_lib.core.kblayout",
         "agentware_lib.features.pkgupdater"
       ],
       "layer": "ops",
@@ -9847,6 +9922,7 @@
         "_checkup_drift",
         "_checkup_frozen_metrics",
         "_checkup_heartbeat_stale",
+        "_checkup_parse_cycles",
         "_checkup_parse_journal",
         "_checkup_recall_p50_ms",
         "_checkup_structure_triggers",
@@ -9862,6 +9938,7 @@
         "agentware_lib.core.dates",
         "agentware_lib.core.frontmatter",
         "agentware_lib.core.gitio",
+        "agentware_lib.core.kblayout",
         "agentware_lib.core.pkgchannel",
         "agentware_lib.core.pkghome",
         "agentware_lib.core.pkgstate",
@@ -10067,7 +10144,9 @@
         "agentware_lib.ops.metricscmd"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
-      "depends_on": [],
+      "depends_on": [
+        "agentware_lib.ops.sessionparse.sessionread"
+      ],
       "layer": "ops",
       "name": "agentware_lib.ops.deriveretrieval",
       "not_owns": "the other derive_* reporters (ops.derive); the retrieval ENGINE itself -- ranking, recall, the BM25 index (agentware_lib.retrieval.*); the checkup that consumes this (ops.checkup).",
@@ -10854,6 +10933,7 @@
     },
     {
       "anchor_symbols": [
+        "_in_time",
         "_read_metrics_jsonl",
         "emit_onboarding_metric"
       ],
@@ -10864,7 +10944,8 @@
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
-        "agentware_lib.core.dates"
+        "agentware_lib.core.dates",
+        "agentware_lib.core.kblayout"
       ],
       "layer": "ops",
       "name": "agentware_lib.ops.metrics.metricsemit",
@@ -10927,6 +11008,7 @@
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
         "agentware_lib.core.dates",
+        "agentware_lib.core.kblayout",
         "agentware_lib.core.paths",
         "agentware_lib.ops.derive",
         "agentware_lib.ops.deriveretrieval"
@@ -11654,6 +11736,8 @@
         "_classify_section",
         "_drain_classify_record",
         "_drain_persist",
+        "_drain_queue",
+        "_drain_report",
         "_prefer_classify_drain",
         "_prefer_classify_tier",
         "_prefer_emit_workorder",
@@ -11668,6 +11752,7 @@
       "depends_on": [
         "agentware_lib.core.capture",
         "agentware_lib.core.dates",
+        "agentware_lib.core.kblayout",
         "agentware_lib.core.projectcontext",
         "agentware_lib.ops.planauthor.planedit",
         "agentware_lib.ops.planauthor.plankernelpath",
@@ -11711,6 +11796,7 @@
       "depends_on": [
         "agentware_lib.core.dates",
         "agentware_lib.core.frontmatter",
+        "agentware_lib.core.kblayout",
         "agentware_lib.core.projectcontext",
         "agentware_lib.ops.planauthor.plankernelpath",
         "agentware_lib.ops.preferadmit",
@@ -11846,8 +11932,10 @@
         "_prefer_archive_tail_records",
         "_prefer_cand_fp",
         "_prefer_queue_lock",
+        "_prefer_queue_of",
         "_prefer_queue_records",
         "_prefer_queue_scan",
+        "_prefer_queues",
         "_prefer_scan_queue",
         "_prefer_seed_cursor",
         "_prefer_seed_cursor_cli",
@@ -11869,6 +11957,7 @@
       "depends_on": [
         "agentware_lib.core.dates",
         "agentware_lib.core.filelock",
+        "agentware_lib.core.kblayout",
         "agentware_lib.core.projectcontext",
         "agentware_lib.ops.planauthor.planedit",
         "agentware_lib.ops.preferadmit",
@@ -11901,6 +11990,7 @@
         "_premise_corpus_metric_value",
         "_premise_num_cmp",
         "_premise_path_state",
+        "_text_of",
         "evaluate_premise"
       ],
       "depended_on_by": [
@@ -11911,8 +12001,10 @@
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
+        "agentware_lib.core.kblayout",
         "agentware_lib.ops.planpremises",
-        "agentware_lib.ops.sessionparse.minerfolds"
+        "agentware_lib.ops.sessionparse.minerfolds",
+        "agentware_lib.ops.sessionparse.sessionread"
       ],
       "layer": "ops",
       "name": "agentware_lib.ops.premisecheck",
@@ -12755,7 +12847,9 @@
         "agentware_lib.ops.sessionparse.minerstate"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
-      "depends_on": [],
+      "depends_on": [
+        "agentware_lib.ops.sessionparse.sessionread"
+      ],
       "layer": "ops",
       "name": "agentware_lib.ops.sessionparse.minerfolds",
       "not_owns": "the `prefer` VERB, the candidate ledger, the classify drain or any WRITER over miner state — those are the miner's stateful half and are ported by plan task 45. Nothing here writes: every symbol is a pure function of its inputs plus read-only config resolution, which is exactly why it can land ahead of the verb that mines with it.",
@@ -12782,7 +12876,8 @@
         "agentware_lib.ops.premisecheck",
         "agentware_lib.ops.sessionparse.minererrors",
         "agentware_lib.ops.sessionparse.minerfolds",
-        "agentware_lib.ops.sessionparse.minerstate"
+        "agentware_lib.ops.sessionparse.minerstate",
+        "agentware_lib.ops.sessionparse.sessionread"
       ],
       "layer": "ops",
       "name": "agentware_lib.ops.sessionparse.minerread",
@@ -12813,6 +12908,7 @@
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
         "agentware_lib.core.dates",
+        "agentware_lib.core.kblayout",
         "agentware_lib.core.projectcontext",
         "agentware_lib.ops.planauthor.plankernelpath",
         "agentware_lib.ops.prefergate",
@@ -12851,6 +12947,7 @@
         "_transcript_hook_trunc",
         "_transcript_is_ok_status",
         "_transcript_load_state",
+        "_transcript_logs",
         "_transcript_norm_emitted",
         "_transcript_norm_ts",
         "_transcript_prune_emitted",
@@ -12869,6 +12966,7 @@
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
         "agentware_lib.core.dates",
+        "agentware_lib.core.kblayout",
         "agentware_lib.ops.planauthor.planedit",
         "agentware_lib.ops.sessionparse.minerfolds"
       ],
@@ -12919,11 +13017,18 @@
         "classify_stage",
         "collect_sessions",
         "logs_sessions_dir",
-        "parse_session"
+        "parse_session",
+        "session_dirs"
       ],
-      "depended_on_by": [],
+      "depended_on_by": [
+        "agentware_lib.ops.deriveretrieval",
+        "agentware_lib.ops.premisecheck",
+        "agentware_lib.ops.sessionparse.minerfolds",
+        "agentware_lib.ops.sessionparse.minerread"
+      ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
+        "agentware_lib.core.kblayout",
         "agentware_lib.ops.sessionparse.sessioncache",
         "agentware_lib.ops.sessionparse.sessionusage"
       ],
@@ -13012,7 +13117,6 @@
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
-        "agentware_lib.core.notenames",
         "agentware_lib.core.teamid",
         "agentware_lib.core.wholefile",
         "agentware_lib.ops.gitenv",
@@ -13435,6 +13539,7 @@
       "depended_on_by": [],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
+        "agentware_lib.core.kblayout",
         "agentware_lib.core.paths",
         "agentware_lib.core.routing",
         "agentware_lib.features.dreamsched",

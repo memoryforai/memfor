@@ -5,6 +5,8 @@
 # prints nothing and exits 1 when unconfigured. 125: this session may use none; the
 # reason is on stderr, and NOBODY may look for another memory then. Every hook that
 # sources scripts/hooks/common.sh and scripts/hooks/codex-stream.py come through here.
+# With the word `logs` a second line: the folder for the logs of this program, as
+# kblayout.logs_dir() says it. In a session that is a private one, and it is made here.
 #
 # THIS IS A TWIN, NOT AN APPROXIMATION of agentware_lib.core.config.configresolve.
 # resolve_knowledge_dir. If the two disagree, the loop and the hooks write to DIFFERENT
@@ -21,8 +23,7 @@
 #   2. AGENTWARE_KNOWLEDGE_DIR=... in <config-home>/config.env
 #   3. (legacy) the same line in <repo>/.agentware/config.env
 #   4. AGENTWARE_ORG_ROOT + AGENTWARE_TEAM (env, then config.env) ->
-#      <org-root>/teams/<team>   (org mode; org keys unset => byte-identical to
-#      a flat install, R-ORG-04)
+#      <org-root>/teams/<team>   (unset => as a flat install, R-ORG-04)
 # where <config-home> is $AGENTWARE_CONFIG_HOME when set to a non-blank value, else
 # ~/.agentware, as in configkeys._CONFIG_HOME.
 #
@@ -35,20 +36,16 @@
 #     on the first key hit even when it is blank (`_read_config_key`): a blank
 #     AGENTWARE_ORG_ROOT= line shadows a later good one on both sides.
 #
-# Out of contract, on both sides: `~user` expansion (bash leaves it alone; the two
-# agree for every name that is not a live user on this machine).
+# Out of contract, on both sides: `~user` expansion (bash leaves it alone).
 
 set -e
 
 # Windows (Git Bash): python there is ntpath, so `C:\kb`, `C:/kb` and `\\host\kb` are
 # ABSOLUTE and `\` separates. This side prints `C:/kb`, which bash and native programs
-# both accept. Gated on OSTYPE (`msys`, in newer Git `cygwin`): on POSIX `C:\kb` is a
-# relative name. Drive-relative `C:kb` is out of contract.
-
+# both accept. On POSIX `C:\kb` is a relative name. Drive-relative `C:kb` is out of
+# contract. OSTYPE is `msys`, in newer Git `cygwin`.
 AW_WINDOWS=""
 case "$OSTYPE" in msys*|cygwin*) AW_WINDOWS=1 ;; esac
-
-# --- primitives ---------------------------------------------------------------
 
 # aw_trim <s> — strip leading/trailing whitespace (python str.strip()).
 aw_trim() {
@@ -73,9 +70,7 @@ aw_strip_quotes() {
 aw_slashes() { if [[ -n "$AW_WINDOWS" ]]; then printf '%s' "${1//\\//}"; else printf '%s' "$1"; fi; }
 
 # aw_is_abs <p> — os.path.isabs, for a path already through aw_slashes.
-aw_is_abs() {
-  [[ "$1" == /* ]] || [[ -n "$AW_WINDOWS" && "$1" == [A-Za-z]:/* ]]
-}
+aw_is_abs() { [[ "$1" == /* ]] || [[ -n "$AW_WINDOWS" && "$1" == [A-Za-z]:/* ]]; }
 
 # aw_native <p> — on Windows spell Git Bash's `/c/Users/me` ($HOME, pwd) as
 # `C:/Users/me`, which native python would read as `C:\c\Users\me`; else a no-op.
@@ -97,10 +92,9 @@ aw_expand_tilde() {
   esac
 }
 
-# aw_abspath <p> — os.path.abspath: normpath(join(cwd, p)), purely lexical, like the
-# Python twin: a knowledge dir that does not exist yet still resolves. EXACTLY two
-# leading slashes stay two, three or more collapse to one. `pwd -P` and not `$PWD`:
-# os.getcwd() is the PHYSICAL path (on macOS, /tmp and /var are symlinks).
+# aw_abspath <p> — os.path.abspath: purely lexical, so a folder that does not exist yet
+# still resolves. EXACTLY two leading slashes stay two, three or more collapse to one.
+# `pwd -P`: os.getcwd() is the PHYSICAL path (on macOS, /tmp and /var are symlinks).
 aw_abspath() {
   local p="$1" lead="/" out="" comp
   aw_is_abs "$p" || p="$(aw_native "$(pwd -P)")/$p"
@@ -120,9 +114,8 @@ aw_abspath() {
 
 # --- config.env readers -------------------------------------------------------
 
-# aw_config_kdir <file> — the AGENTWARE_KNOWLEDGE_DIR value from FILE, rc 1 when
-# the file is absent or defines no non-blank value. Mirrors the inner loop of
-# resolve_knowledge_dir: a blank value does NOT stop the scan.
+# aw_config_kdir <file> — the AGENTWARE_KNOWLEDGE_DIR value from FILE, rc 1 without a
+# file or a non-blank value: a blank one does NOT stop the scan.
 aw_config_kdir() {
   local file="$1" line key val
   [[ -f "$file" ]] || return 1
@@ -138,9 +131,8 @@ aw_config_kdir() {
   return 1
 }
 
-# aw_config_key <file> <key> — the FIRST match wins, even when its value is
-# EMPTY (rc 0, empty stdout). Mirrors _read_config_key, which returns
-# unconditionally on the first key hit.
+# aw_config_key <file> <key> — the FIRST match wins, even when its value is EMPTY
+# (rc 0, empty stdout), as in _read_config_key.
 aw_config_key() {
   local file="$1" want="$2" line key
   [[ -f "$file" ]] || return 1
@@ -157,9 +149,7 @@ aw_config_key() {
 }
 
 # aw_lookup_key <key> <env-value> — env (trimmed; blank == unset) then config.env
-# HOME->REPO. Mirrors _resolve_key_env_then_config.
-#
-# The env value is passed IN by the caller as a literal `${KEY:-}`: an eval'd read would
+# HOME->REPO, as _resolve_key_env_then_config. The env value is passed IN by the caller as a literal `${KEY:-}`: an eval'd read would
 # be INVISIBLE to the env/config surface scanner (tests/_env_config_scan.py).
 aw_lookup_key() {
   local key="$1" envval
@@ -170,7 +160,6 @@ aw_lookup_key() {
   return 1
 }
 
-# --- anchors ------------------------------------------------------------------
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 # As configkeys._CONFIG_HOME: a BLANK value is unset.
@@ -178,8 +167,6 @@ CONFIG_HOME="$(aw_trim "${AGENTWARE_CONFIG_HOME:-}")"
 [[ -n "$CONFIG_HOME" ]] || CONFIG_HOME="$HOME/.agentware"
 HOME_CONFIG="$CONFIG_HOME/config.env"
 REPO_CONFIG="$REPO_ROOT/.agentware/config.env"
-
-# --- resolution ---------------------------------------------------------------
 
 aw_resolve() {
   local envval val cfg org team composed
@@ -214,15 +201,35 @@ aw_ask_python() {
   declare -F aw_find_python >/dev/null || . "$SCRIPT_DIR/hooks/python.sh"
   aw_find_python || return 1
   "$AW_PYTHON" -I -B -c 'import sys; sys.path.insert(0, sys.argv[1])
-import agentware_lib.core.config.sessionplace as place; sys.exit(place.for_shell())' \
-    "$SCRIPT_DIR" </dev/null
+import agentware_lib.core.config.sessionplace as place
+sys.exit(place.for_shell(sys.argv[2] == "logs"))' "$SCRIPT_DIR" "$WANT" </dev/null
 }
 
+# aw_say <memory> [folder for the logs]
+aw_say() {
+  printf '%s\n' "$1"
+  if [[ "$WANT" == logs ]]; then printf '%s\n' "${2:-$1/logs}"; fi
+}
+
+# aw_private_logs — into LOGS, for a session. An id of another form: Python knows.
+aw_private_logs() {
+  local id='^[0123456789abcdef]{20}$'
+  if [[ ! "$AW_RECORD_TEAM_ID" =~ $id ]]; then
+    LOGS="$(aw_ask_python)" || return 1
+    LOGS="$(aw_slashes "${LOGS#*$'\n'}")"
+  else
+    LOGS="$(aw_native "$HOME")/.memfor/private/$AW_RECORD_TEAM_ID/logs"
+  fi
+  (umask 077; mkdir -p "$LOGS") 2>/dev/null || :
+}
+
+WANT="${1:-}"
 # shellcheck source=aw-record
 . "$SCRIPT_DIR/aw-record"
 code=0; aw_record || code=$?
 case $code in
-  0) printf '%s\n' "$AW_RECORD_MEMORY"; exit 0 ;;
+  0) LOGS=""; if [[ "$WANT" == logs ]]; then aw_private_logs || exit 125; fi
+     aw_say "$AW_RECORD_MEMORY" "$LOGS"; exit 0 ;;
   125) printf '%s\n' "$AW_RECORD_SAYS" >&2; exit 125 ;;
 esac
 if [[ -n "$(aw_trim "${MEMFOR_START:-}${MEMFOR_TEAM:-}${MEMFOR_REPO:-}")" || -d "$HOME/.memfor/starts" ||
@@ -238,4 +245,4 @@ fi
 
 DIR="$(aw_resolve)" || exit 1
 [[ -z "$DIR" ]] && exit 1
-printf '%s\n' "$DIR"
+aw_say "$DIR"

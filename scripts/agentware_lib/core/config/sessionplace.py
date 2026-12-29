@@ -9,7 +9,7 @@ Does NOT own: the order that decides (agentware_lib.core.config.whichteam); the 
 of a session (agentware_lib.core.mayuse); today's lookup (agentware_lib.core.config.
 configresolve and .orgresolve, which call place()).
 Layer deps: core -> core only (config, config.mysettings, config.whichteam, jobrecord,
-mayuse, orgkeys, saystart, startrecord).
+kblayout, mayuse, orgkeys, saystart, startrecord).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 Where nobody has typed `memfor setup` and no start is involved, place() says None, and
@@ -27,14 +27,16 @@ import agentware_lib.core.config as config
 import agentware_lib.core.config.mysettings as mysettings
 import agentware_lib.core.config.whichteam as whichteam
 import agentware_lib.core.jobrecord as jobrecord
+import agentware_lib.core.kblayout as kblayout
 import agentware_lib.core.mayuse as mayuse
 import agentware_lib.core.orgkeys as orgkeys
 import agentware_lib.core.saystart as saystart
 import agentware_lib.core.startrecord as startrecord
 
 #: Each may be None: a memory of the old kind has no repository and no team, and a
-#: command that makes the first memory has none at all.
-Place = collections.namedtuple("Place", "memory root team me")
+#: command that makes the first memory has none at all. `team_id`: only in a session;
+#: its logs go to the private files of that team.
+Place = collections.namedtuple("Place", "memory root team me team_id", defaults=(None,))
 NOWHERE = Place(None, None, None, None)
 
 #: One command asks up to a hundred times. An answer counts for so many seconds, so
@@ -126,7 +128,7 @@ def _ask(line, makes):
     record = startrecord.may_use(None, False)
     if record is not None:
         return Place(record["MEMORY"], record["REPO"], os.path.basename(record["MEMORY"]),
-                     record["ME"])
+                     record["ME"], record["TEAM_ID"])
     try:
         choice = whichteam.decide(whichteam.READ, line=line, makes=makes)
     except startrecord.Refused as refused:
@@ -148,15 +150,17 @@ def may_write(folder):
         startrecord.may_use(None, writes, source=folder)
 
 
-def for_shell():
-    """The memory for `scripts/aw-knowledge-dir`, on standard output; the exit code is 0,
-    3 if there is none, or that of a refusal, which goes to standard error."""
+def for_shell(logs=False):
+    """The memory for `scripts/aw-knowledge-dir`, on standard output, and with `logs` a
+    second line, where its logs go; the exit code is 0, 3 if there is none, or that of a
+    refusal, which goes to standard error."""
     try:
         memory = config.resolve_knowledge_dir()
+        lines = [memory or ""] + ([kblayout.logs_dir(memory)] if logs and memory else [])
     except startrecord.Refused as refused:
         sys.stderr.buffer.write(("%s\n" % refused).encode("utf-8", "replace"))
         return refused.code
-    sys.stdout.buffer.write(os.fsencode(memory or ""))
+    sys.stdout.buffer.write(os.fsencode("\n".join(lines)))
     return 0 if memory else 3
 
 

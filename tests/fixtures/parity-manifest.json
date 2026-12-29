@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 617,
+    "rows": 619,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 130,
@@ -42,7 +42,7 @@
       "dream_maintenance": 7,
       "env_config": 82,
       "evaluation_quality": 4,
-      "kb_integrity": 55,
+      "kb_integrity": 57,
       "loop_orchestration": 7,
       "modularity": 21,
       "org_team": 7,
@@ -51,13 +51,13 @@
       "test_corpus": 256
     },
     "by_status": {
-      "required": 608,
+      "required": 610,
       "excluded": 5,
       "superseded": 4
     },
     "by_verification": {
       "generated": 482,
-      "curated": 130,
+      "curated": 132,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -166,6 +166,7 @@
         22,
         23,
         24,
+        25,
         27,
         28,
         53,
@@ -3780,9 +3781,9 @@
         "mutation": "take the id of a team as it is written: a colleague's `.team-id` with `../..` leads out of the shelf",
         "probe": {
           "kind": "replace",
-          "path": "scripts/agentware_lib/ops/shelf.py",
-          "find": "    if not _PLAIN_ID.fullmatch(number) or notenames.bad_name(number):",
-          "replace": "    if False:"
+          "path": "scripts/agentware_lib/core/teamid.py",
+          "find": "    if _PLAIN.fullmatch(number) and not notenames.bad_name(number):",
+          "replace": "    if True:"
         }
       }
     },
@@ -3993,6 +3994,27 @@
           "path": "scripts/agentware_lib/ops/closedplaces.py",
           "find": "        if not any(below(k, place) for k in self.keep):",
           "replace": "        if True:"
+        }
+      }
+    },
+    {
+      "id": "kb:every-report-reads-the-old-logs-and-the-new",
+      "dimension": "kb_integrity",
+      "capability": "Usage, retrieval, loop and night reports, the dashboard, the miner and the queue of preferences read the private logs and those of before below the memory",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 25,
+      "evidence": {
+        "test": "tests.integration.test_private_logs",
+        "mutation": "read only the first place: after the switch every number stands still",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/kblayout.py",
+          "find": "        found.append(private)\n",
+          "replace": "        pass\n"
         }
       }
     },
@@ -4353,6 +4375,27 @@
           "path": "scripts/agentware_lib/ops/gate.py",
           "find": "    known = startrecord.chat(number)\n    if not known and case.strict:",
           "replace": "    known = startrecord.chat(number)\n    if False:"
+        }
+      }
+    },
+    {
+      "id": "kb:the-logs-of-a-session-are-private",
+      "dimension": "kb_integrity",
+      "capability": "Prompts, chat texts, the tool log and the metrics of a session go to the private files of its team (`core.kblayout.logs_dir`, `scripts/aw-knowledge-dir logs`), never into the memory, which others can read",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 25,
+      "evidence": {
+        "test": "tests.unit.core.test_kblayout",
+        "mutation": "ask only for the memory: a pushed link publishes what was typed in the chat",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/kblayout.py",
+          "find": "    if place is not None and place.team_id \\\n",
+          "replace": "    if False and place.team_id \\\n"
         }
       }
     },

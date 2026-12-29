@@ -66,8 +66,10 @@
    "donor_sites": [
     "scripts/agentware_lib/ops/audit.py"
    ],
-   "adjudication": "longer-body",
-   "winner_chars": 677
+   "adjudication": "superseded",
+   "winner_chars": 677,
+   "floor_chars": 626,
+   "rationale": "`kblayout.log_file(kdir, rel)` says where the line goes and makes the folder; the body no longer joins the path and calls makedirs itself. The event and the way it is appended are unchanged."
   },
   {
    "name": "_apply_skill_pin",
@@ -835,8 +837,10 @@
    "donor_sites": [
     "scripts/agentware_lib/knowledge/curation.py"
    ],
-   "adjudication": "longer-body",
-   "winner_chars": 602
+   "adjudication": "superseded",
+   "winner_chars": 602,
+   "floor_chars": 551,
+   "rationale": "`kblayout.log_file(kdir, rel)` says where the line goes and makes the folder; the body no longer joins the path and calls makedirs itself. The event and the way it is appended are unchanged."
   },
   {
    "name": "_ingest_extract_body",
@@ -1452,8 +1456,10 @@
    "donor_sites": [
     "scripts/agentware_lib/ops/looptrace.py"
    ],
-   "adjudication": "longer-body",
-   "winner_chars": 663
+   "adjudication": "superseded",
+   "winner_chars": 663,
+   "floor_chars": 472,
+   "rationale": "`sessionread.session_dirs(kdir)` walks the sessions, for every report and in both places, sorted by name as before; the body no longer lists the folder and asks of each name whether it is one. What it does with a session is unchanged."
   },
   {
    "name": "_trace_steps_for_session",
@@ -1798,8 +1804,10 @@
    "donor_sites": [
     "scripts/agentware_lib/ops/metrics.py"
    ],
-   "adjudication": "longer-body",
-   "winner_chars": 1331
+   "adjudication": "superseded",
+   "winner_chars": 1331,
+   "floor_chars": 1143,
+   "rationale": "`sessionread.session_dirs(kdir)` walks the sessions, for every report and in both places, sorted by name as before; the body no longer lists the folder and asks of each name whether it is one. What it does with a session is unchanged."
   },
   {
    "name": "build_stale_report",
@@ -3088,8 +3096,10 @@
    "donor_sites": [
     "scripts/agentware_lib/ops/metrics.py"
    ],
-   "adjudication": "longer-body",
-   "winner_chars": 743
+   "adjudication": "superseded",
+   "winner_chars": 743,
+   "floor_chars": 683,
+   "rationale": "`kblayout.log_file(kdir, rel)` says where the line goes and makes the folder; the body no longer joins the path and calls makedirs itself. The event and the way it is appended are unchanged."
   },
   {
    "name": "evaluate",

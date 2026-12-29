@@ -53,7 +53,7 @@ KDIR="$(aw_knowledge_dir)"
 if [[ -z "$KDIR" ]]; then
   exit 0
 fi
-STATE_DIR="$KDIR/logs/.retrieval-state"
+STATE_DIR="$(aw_log_dir)/.retrieval-state"
 mkdir -p "$STATE_DIR" 2>/dev/null || true
 # Sanitize the session id for use as a filename (defensive; ids are uuid-like).
 SID_SAFE="$(printf '%s' "$SID" | tr -c 'A-Za-z0-9._-' '_')"

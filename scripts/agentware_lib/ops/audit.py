@@ -35,6 +35,7 @@ import agentware_lib.core.jobrecord as jobrecord
 import agentware_lib.core.routing as routing
 import agentware_lib.core.frontmatter as frontmatter
 import agentware_lib.core.dates as dates
+import agentware_lib.core.kblayout as kblayout
 import agentware_lib.knowledge.index as index
 import agentware_lib.knowledge.graph as graph
 import agentware_lib.knowledge.privacy as privacy
@@ -334,9 +335,7 @@ def _append_graph_health_metric(kdir, data, ts=None):
         gh = graph.graph_health(data)
         rec = {"event": "graph_health", "ts": ts or dates.utc_now_iso()}
         rec.update(gh)
-        logs = os.path.join(kdir, "logs")
-        os.makedirs(logs, exist_ok=True)
-        with open(os.path.join(logs, "metrics.jsonl"), "a", encoding="utf-8", newline="\n") as f:
+        with open(kblayout.log_file(kdir, "logs/metrics.jsonl"), "a", encoding="utf-8", newline="\n") as f:
             f.write(json.dumps(rec, ensure_ascii=False, sort_keys=True) + "\n")
     except OSError:
         pass
