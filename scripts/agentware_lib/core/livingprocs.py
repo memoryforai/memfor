@@ -53,6 +53,7 @@ FILE = "machine"
 _LOCK_SECONDS = 10
 _ASK_SECONDS = 10
 _TICKS = 10 ** 12
+_ENDED = object()
 _MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun",
            "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
@@ -239,7 +240,10 @@ def _image(pid):
 
 
 def _from_windows():
-    """A snapshot of all processes, and the start time of each that may be asked."""
+    """A snapshot of all processes, and the start time of each that may be asked. Windows
+    also lists one that has ended, until it is cleared away and as long as somebody holds it, like
+    the terminal in which it ran: that one is left out.
+    """
     import ctypes  # only Windows needs it
     from ctypes import wintypes as w
 
@@ -256,16 +260,22 @@ def _from_windows():
             ("Process32FirstW", w.BOOL, [w.HANDLE, ctypes.POINTER(Entry)]),
             ("Process32NextW", w.BOOL, [w.HANDLE, ctypes.POINTER(Entry)]),
             ("OpenProcess", w.HANDLE, [w.DWORD, w.BOOL, w.DWORD]),
+            ("WaitForSingleObject", w.DWORD, [w.HANDLE, w.DWORD]),
             ("GetProcessTimes", w.BOOL, [w.HANDLE, times, times, times, times]),
             ("CloseHandle", w.BOOL, [w.HANDLE])):
         function = getattr(kernel, name)
         function.restype, function.argtypes = result, arguments
 
     def began(pid):
-        handle = kernel.OpenProcess(0x1000, False, pid)  # only the simplest questions
-        if not handle:
-            return None
+        """ENDED for one that is only listed."""
+        # Only the simplest questions; the first one also asks whether it has ended.
+        handle = kernel.OpenProcess(0x101000, False, pid) or kernel.OpenProcess(
+            0x1000, False, pid)
+        if not handle:      # 87: no such process; else it is not ours to ask
+            return _ENDED if ctypes.get_last_error() == 87 else None
         try:
+            if kernel.WaitForSingleObject(handle, 0) == 0:
+                return _ENDED
             made, *others = (w.FILETIME() for _ in range(4))
             if not kernel.GetProcessTimes(handle, made, *others):
                 return None
@@ -281,7 +291,9 @@ def _from_windows():
         entry = Entry(size=ctypes.sizeof(Entry))
         more = kernel.Process32FirstW(snapshot, entry)
         while more:
-            table[entry.pid] = Process(entry.pid, entry.parent, began(entry.pid))
+            when = began(entry.pid)
+            if when is not _ENDED:
+                table[entry.pid] = Process(entry.pid, entry.parent, when)
             more = kernel.Process32NextW(snapshot, entry)
     finally:
         kernel.CloseHandle(snapshot)

@@ -58,7 +58,7 @@ class WrongPlaceTest(PlaceTestCase):
         said = self.said()
         self.assertEqual(said.split("\n")[0],
                          'memfor: there is no team "persnal" on this computer.')
-        program = os.path.join("/here", "scripts", "agentware")
+        program = "/here/scripts/agentware"     # on Windows too: Git Bash knows no backslash
         self.assertEqual(self.typed(said, "Did you mean:"),
                          [program, "config", "--set-team", "personal"])
         self.assertIn("Your teams:  ops, personal\n", said)

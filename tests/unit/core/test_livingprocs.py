@@ -9,11 +9,13 @@ on every system.
 from tests.unit.core._session_support import HomeTestCase, Session, in_own_process_list
 
 import concurrent.futures
+import ctypes
 import os
 import subprocess
 import sys
 import tempfile
 import time
+import types
 import unittest
 from unittest import mock
 
@@ -46,6 +48,15 @@ class ProcessesTest(unittest.TestCase):
         while session.pid in livingprocs.processes() and time.monotonic() < deadline:
             time.sleep(0.02)
         self.assertNotIn(session.pid, livingprocs.processes())
+
+    def test_whoever_has_ended_is_gone_at_once(self):
+        """Also while its parent still holds it, as this test does here: a session that has
+        ended would bind a terminal else."""
+        for _ in range(10):
+            child = Session(self).process
+            child.kill()
+            child.wait()
+            self.assertNotIn(child.pid, livingprocs.processes())
 
     def test_the_lineage_leads_from_a_grandchild_to_this_process(self):
         said = Session(self).run(
@@ -206,6 +217,44 @@ S    1210    1207    1207         40  ?         197609 20:25:02 /usr/bin/bash
             for trouble in (FileNotFoundError(), subprocess.TimeoutExpired("ps", 1)):
                 ask.side_effect = trouble
                 self.assertEqual(pids(), [50, 40])
+
+
+class WindowsListTest(unittest.TestCase):
+
+    def test_who_is_listed_and_has_ended(self):
+        """What Windows answers, on every system from a stand-in for its library."""
+        # number: (may I ask whether it has ended, may I ask at all, the error if not)
+        asked = {10: (True, True, 0), 20: (True, True, 0), 30: (False, False, 87),
+                 40: (False, False, 5), 50: (False, True, 0)}
+        rows, error = [], [0]
+
+        def following(_snapshot, entry):
+            if rows:
+                entry.pid, entry.parent = rows.pop(0), 1
+                return 1
+            return 0
+
+        def first(snapshot, entry):
+            rows[:] = asked
+            return following(snapshot, entry)
+
+        def open_process(rights, _inherit, pid):
+            whether, at_all, error[0] = asked[pid]
+            return pid if (whether if rights & 0x100000 else at_all) else None
+
+        def times(handle, made, *_others):
+            made.dwLowDateTime = 100 + handle
+            return 1
+
+        library = types.SimpleNamespace(
+            CreateToolhelp32Snapshot=lambda *_: 7, Process32FirstW=first,
+            Process32NextW=following, OpenProcess=open_process, GetProcessTimes=times,
+            WaitForSingleObject=lambda handle, _ms: {20: 0, 50: 0xffffffff}.get(handle, 0x102),
+            CloseHandle=lambda handle: 1)
+        with mock.patch.object(ctypes, "WinDLL", lambda *_, **__: library, create=True), \
+                mock.patch.object(ctypes, "get_last_error", lambda: error[0], create=True):
+            table = livingprocs._from_windows()
+        self.assertEqual({p.pid: p.began for p in table.values()}, {10: 110, 40: None, 50: 150})
 
 
 class LinuxListTest(HomeTestCase):
