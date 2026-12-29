@@ -43,7 +43,7 @@ OTHER = {
     LIB + "ops/fleet/fleetshard.py": {"resolve_steering_sha"},
     LIB + "ops/gitenv.py": {"git"},
     LIB + "ops/metricscmd.py": {"cmd_dashboard"},
-    LIB + "ops/programrun.py": {"run"},           # who calls it stands in these lists too
+    LIB + "ops/programrun.py": {"_run"},          # who calls it stands in these lists too
     LIB + "ops/releasegate.py": {"_gate4_swe_task"},
     LIB + "ops/releasepreflight.py": {"_pkg_preflight_selftest", "g"},
     LIB + "ops/reviewremediate.py": {"_review_subprocess_rc"},

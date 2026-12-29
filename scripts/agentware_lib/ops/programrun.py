@@ -12,10 +12,12 @@ pipes to the end. Has that program started another one, which is how npm puts Cl
 and Codex on a computer, then this one holds the pipe, and the limit never comes.
 """
 
+import contextlib
 import os
 import signal
 import subprocess
 import tempfile
+import threading
 
 _SUSPENDED = 0x4  # CREATE_SUSPENDED, which subprocess does not name
 
@@ -32,16 +34,21 @@ def run(command, env, given, out, err, limit, folder=None):
     With a `limit` in seconds it has no terminal to ask at, and it is ended with all that
     it has started: subprocess.TimeoutExpired. NotStarted: it never ran.
     """
-    windows = os.name == "nt"
-    job = _Job() if windows else None
+    if os.name != "nt":
+        return _run(command, env, given, out, err, limit, folder, None)
+    with _none_outlives_us():
+        return _run(command, env, given, out, err, limit, folder, _Job())
+
+
+def _run(command, env, given, out, err, limit, folder, job):
     try:
         try:
             # close_fds: no lock of ours is handed on. Windows starts it standing
             # still, so that it can start nothing before it is in the job.
             child = subprocess.Popen(
                 command, stdin=given, stdout=out, stderr=err, env=env, cwd=folder,
-                close_fds=True, start_new_session=bool(limit) and not windows,
-                creationflags=_SUSPENDED if windows else 0)
+                close_fds=True, start_new_session=bool(limit) and not job,
+                creationflags=_SUSPENDED if job else 0)
         except OSError as exc:
             raise NotStarted("cannot be started: %s" % (exc.strerror or exc)) from exc
         try:
@@ -72,6 +79,36 @@ def _end(child, job, group):
     child.wait()
 
 
+#: Windows: the job in which this process itself lies, and how many programs run in it.
+_ours, _running, _change = None, 0, threading.Lock()
+
+
+@contextlib.contextmanager
+def _none_outlives_us():
+    """Whatever is started in here ends when this process is killed, from its first moment.
+
+    The job of a program is not enough: it takes the program only after that has been
+    made. A kill in between left a git behind that stood still for ever, in no job, and
+    for the saver there was always a git at work. What a job holds, its new programs lie
+    in at once, so this process goes into one too. Outside of here that job ends nothing.
+    """
+    global _ours, _running
+    with _change:
+        if _ours is None:
+            _ours = _Job(_Job.MAY_LEAVE)
+            with contextlib.suppress(NotStarted):   # a job around us forbids it: as before
+                _ours.take_us()
+        _running += 1
+        _ours.set(_Job.END_ALL | _Job.MAY_LEAVE)
+    try:
+        yield
+    finally:
+        with _change:
+            _running -= 1
+            if not _running:
+                _ours.set(_Job.MAY_LEAVE)
+
+
 class _Job:
     """Windows: a program that ends with its parent.
 
@@ -81,9 +118,10 @@ class _Job:
     """
 
     END_ALL = 0x2000    # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+    MAY_LEAVE = 0x800   # JOB_OBJECT_LIMIT_BREAKAWAY_OK: a harness may take its own out
     LIMITS = 9          # JobObjectExtendedLimitInformation
 
-    def __init__(self):
+    def __init__(self, flags=END_ALL):
         import ctypes  # only Windows needs it
         from ctypes import wintypes as w
         size = ctypes.c_size_t
@@ -103,13 +141,14 @@ class _Job:
                 (kernel, "SetInformationJobObject", w.BOOL,
                  [w.HANDLE, ctypes.c_int, ctypes.c_void_p, w.DWORD]),
                 (kernel, "AssignProcessToJobObject", w.BOOL, [w.HANDLE, w.HANDLE]),
+                (kernel, "GetCurrentProcess", w.HANDLE, []),
                 (kernel, "TerminateJobObject", w.BOOL, [w.HANDLE, w.UINT]),
                 (kernel, "CloseHandle", w.BOOL, [w.HANDLE]),
                 (self._nt, "NtResumeProcess", ctypes.c_long, [w.HANDLE])):
             function = getattr(dll, name)
             function.restype, function.argtypes = result, arguments
         self._handle = self._sure(kernel.CreateJobObjectW(None, None))
-        self._set(self.END_ALL)
+        self.set(flags)
 
     def _sure(self, answer):
         if not answer:
@@ -117,7 +156,7 @@ class _Job:
                              % self._ctypes.WinError(self._ctypes.get_last_error()))
         return answer
 
-    def _set(self, flags):
+    def set(self, flags):
         limits = self._limits(flags=flags)
         self._sure(self._kernel.SetInformationJobObject(
             self._handle, self.LIMITS, self._ctypes.byref(limits),
@@ -129,6 +168,11 @@ class _Job:
         self._sure(self._kernel.AssignProcessToJobObject(self._handle, handle))
         self._sure(self._nt.NtResumeProcess(handle) == 0)
 
+    def take_us(self):
+        """Put this process into the job, for as long as it lives."""
+        self._sure(self._kernel.AssignProcessToJobObject(
+            self._handle, self._kernel.GetCurrentProcess()))
+
     def end(self):
         """End everything in the job now."""
         self._kernel.TerminateJobObject(self._handle, 1)
@@ -136,7 +180,7 @@ class _Job:
     def close(self):
         """It has ended: what it has left running on purpose may go on."""
         try:
-            self._set(0)
+            self.set(0)
         finally:
             self._kernel.CloseHandle(self._handle)
 
