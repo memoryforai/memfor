@@ -242,6 +242,17 @@ START_ROWS = (
      LOCAL, 22, "tests.unit.ops.test_orglint",
      "count the mistakes of every team: the runs of all teams stand still until one of "
      "them has mended its file"),
+    ("cli:the-night-visits-every-memory", "kb_integrity",
+     "`dream` and `tick` of a scheduler go to each of my teams (`ops.nightround`), each with "
+     "a start record of its own (KIND=job), and to a memory of the old kind without one",
+     LOCAL, 22, "tests.unit.ops.test_nightround",
+     "let the default hold at night too: the other teams are never tended"),
+    ("cli:no-update-under-an-open-session", "kb_integrity",
+     "The updater waits while a chat or a run of whatever team is alive "
+     "(`core.startrecord.any_start_alive`)",
+     LOCAL, 22, "tests.unit.core.test_startrecord",
+     "look for runs in one memory only: a chat of another team gets a new engine while it "
+     "works"),
     ("cli:a-text-on-windows-comes-from-a-file", "kb_integrity",
      "scripts/agentware.cmd and scripts/memfor.cmd start our programs from PowerShell and "
      "`cmd`; learn, decide, relate and prefer are refused there without `--args-file`",
@@ -466,6 +477,18 @@ START_PROBES = {
         "path": "scripts/agentware_lib/ops/orglint.py",
         "find": "    if mine in team_names:",
         "replace": "    if False:"
+    },
+    "cli:the-night-visits-every-memory": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/nightround.py",
+        "find": "    if not whichteam.nobody_says():",
+        "replace": "    if True:"
+    },
+    "cli:no-update-under-an-open-session": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/core/startrecord.py",
+        "find": "                 if record[\"KIND\"] != \"job\" and alive(record, sight) != ENDED), None)",
+        "replace": "                 if False), None)"
     },
     "cli:a-text-on-windows-comes-from-a-file": {
         "kind": "replace",

@@ -380,6 +380,15 @@ def alive(record, sight=None):
     return UNKNOWN if any(not now or not began for now, began in here) else ENDED
 
 
+def any_start_alive():
+    """A chat or a run of mine that is still there, in whatever team, or None: what must not
+    get another engine while it works. One of which nobody can say that it has ended
+    counts. A job does not: it is this night itself, and it waits for what it starts."""
+    sight = look()
+    return next((record for record in records()
+                 if record["KIND"] != "job" and alive(record, sight) != ENDED), None)
+
+
 def has_parent():
     """Does this program run below a living session, whatever its variables say?
 

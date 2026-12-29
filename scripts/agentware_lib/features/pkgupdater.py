@@ -44,6 +44,7 @@ from agentware_lib.core.config import (
     _read_config_key,
     resolve_knowledge_dir,
 )
+import agentware_lib.core.config.mysettings as mysettings
 from agentware_lib.core.dates import _now_iso
 import agentware_lib.core.kblayout as kblayout
 from agentware_lib.core.gitio import (
@@ -62,6 +63,7 @@ from agentware_lib.core.pkgstate import (
     _pkg_state_read,
     _pkg_state_update,
 )
+import agentware_lib.core.startrecord as startrecord
 from agentware_lib.features.pkgapply import _pkg_run_update, _pkg_version
 from agentware_lib.features.pkgreconcile import _pkg_reconcile_pending
 import agentware_lib.features.migratecmd as _kbmigrate
@@ -136,6 +138,20 @@ def _pkg_updater_due(kdir, now):
     return (now - last) >= UPDATER_CHECK_INTERVAL_SEC
 
 
+def _pkg_who_is_open():
+    """Who works with this memfor in ANY memory, in words, or None. A run in a memory of the
+    old kind has no start record, so it is looked for in its folder."""
+    record = startrecord.any_start_alive()
+    if record:
+        return "a %s of team %s" % (record["KIND"], record["TEAM"])
+    try:
+        flat = (mysettings.load() or {}).get("flat")
+    except mysettings.Unusable:     # whoever needs a team hears of it
+        return None
+    run = is_session_active(flat) if flat else None
+    return run and "the run %s in %s" % (run, flat)
+
+
 def _pkg_updater_run(kdir, now, target=None):
     """The dedicated-updater tick job. Defers when a loop session is active (never
     lands an apply mid-loop), records last_check_ts on EVERY attempt (anti-thrash),
@@ -146,6 +162,10 @@ def _pkg_updater_run(kdir, now, target=None):
     if is_session_active(kdir):
         return {"status": "deferred",
                 "detail": "loop session active — deferring apply to a later tick"}
+    somebody = _pkg_who_is_open()
+    if somebody:
+        return {"status": "deferred",
+                "detail": "%s is open — deferring apply to a later tick" % somebody}
     now_iso = _now_iso()
     try:
         _pkg_state_update(last_check_ts=now_iso)   # every attempt, even on failure
@@ -258,6 +278,7 @@ _EXPORTS = [
     "resolve_updater",
     "_pkg_iso_to_epoch",
     "_pkg_updater_due",
+    "_pkg_who_is_open",
     "_pkg_updater_run",
     "_pkg_lock_status_word",
     "_pkg_self_heal",

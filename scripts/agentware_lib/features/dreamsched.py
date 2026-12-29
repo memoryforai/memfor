@@ -26,10 +26,9 @@ import shutil
 import subprocess
 import sys
 
-import agentware_lib.core.config as config
-import agentware_lib.core.kblayout as kblayout
 import agentware_lib.core.paths as paths
 import agentware_lib.core.routing as routing
+import agentware_lib.ops.nightround as nightround
 
 
 DREAM_LAUNCHD_LABEL = "com.agentware.dream"
@@ -51,12 +50,10 @@ def _dream_scheduler_log_path():
 
     Defaults to `<knowledge-dir>/logs/dream-scheduler.log` (already gitignored
     via the `logs/` rule in `_ensure_kb_gitignore`). Falls back to
-    `~/.agentware/logs/` only when the knowledge dir is unconfigured, so the
-    generators are always deterministic and never emit a relative path."""
-    kdir = config.resolve_knowledge_dir()
-    folder = kblayout.logs_dir(kdir) if kdir else os.path.join(
-        os.path.expanduser("~"), ".agentware", "logs")
-    return os.path.join(folder, "dream-scheduler.log")
+    `~/.agentware/logs/` when the knowledge dir is unconfigured, or when the line is
+    for several memories (ops.nightround), so the generators are always
+    deterministic and never emit a relative path."""
+    return os.path.join(nightround.log_folder(), "dream-scheduler.log")
 
 
 def _dream_schedule_hm(schedule):
