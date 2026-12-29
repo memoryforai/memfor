@@ -112,8 +112,14 @@ run_post_hooks() {
     return 0
   fi
 
-  # Re-resolve init state — onboarding may have run during the main phase.
-  KDIR="$(scripts/agentware config --knowledge-dir-only 2>/dev/null || true)"
+  # The memory of a run stays the same. One that began before onboarding looks again: that
+  # may have run during the main phase.
+  if [[ "${INITIALIZED:-false}" != true ]]; then
+    KDIR="$(scripts/agentware config --knowledge-dir-only 2>/dev/null || true)"
+  elif [[ ! -f "$KDIR/.initialized" ]]; then
+    echo "Error: [post-hook] the memory of this run is gone: $KDIR"
+    exit 1
+  fi
   if [[ -z "$KDIR" ]] || [[ ! -f "$KDIR/.initialized" ]]; then
     log "[post-hook] workspace still not initialized — skipping knowledge gates."
     return 0

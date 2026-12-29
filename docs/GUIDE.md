@@ -10,8 +10,8 @@ that you own completely, and how everything is tracked deterministically.
 - **A persistent memory layer that is 100% yours.** Your knowledge, learnings,
   project context, agent-created skills, work plans, and a full log of every
   session all live as plain **Markdown + JSON files in a directory you choose**,
-  on your own disk. No service, no account, no fee, nothing phoned home. You can
-  read it, edit it, grep it, back it up, or put it in your own private git repo.
+  on your own disk. 100% private memory, and no fee. You can read it, edit it,
+  grep it, back it up, or put it in your own private git repo.
   If you delete the agentware package tomorrow, your knowledge base still stands
   on its own.
 - **An orchestrator that never changes as you work.** The cloned package is
@@ -68,6 +68,8 @@ of your shell, rename `~/.memfor/settings.json` and delete `~/.codex/rules/memfo
 it is there: with it Codex saves notes without a question. Everything is as before. The files
 `.team-id` in your memory stay; older versions pay no attention to them.
 
+What the words mean, and what lies where in `~/.memfor`: [names.md](names.md).
+
 ---
 
 ## One-time setup
@@ -89,6 +91,13 @@ After that you never run onboarding again.
 
 > Your knowledge dir is pinned in `~/.agentware/config.env` (in your HOME, not the
 > package). Override per-shell anytime with `export AGENTWARE_KNOWLEDGE_DIR=...`.
+
+> **The end of an installation.** `scripts/agentware register-install` checks that
+> git, bash, jq and Claude Code or Codex are there and says "Installation
+> successful." It keeps a small record in `~/.agentware/install.json`: a random id,
+> the day, system, processor, version, Python version, which of the two agents is
+> installed, and how memfor was installed. No name, path or address. Look at it
+> with `scripts/agentware register-install --show`. It stays on your computer.
 
 ---
 
@@ -703,6 +712,14 @@ and run *execute* on a **local model** (`gpt-oss-20b` via LM Studio + Codex).
   (default 3) stalled main iterations; opt-in `AGENTWARE_MAIN_FALLBACK=claude`
   retries a stalled iteration on cloud; pre+post stay cloud; revert with
   `config --set-main-cli claude`.
+- **Per-run model flags, per-task tags, and escalation:** pass `--pre-model`,
+  `--main-model`, or `--post-model` for a single run, tag open tasks directly
+  after their number (`- ⬜ **1** [model: haiku] ...`), and add
+  `--fallback-model M --escalate-after N` (default `2`, capped by
+  `AGENTWARE_NOPROGRESS_LIMIT`) to escalate an incomplete open task to `M` after
+  `N` iterations (resolving CLI + provider together, while passing unrecognised
+  runtime model IDs through unchanged and letting `--main-model` override plan
+  tags). See [docs/loop.md](loop.md#per-phase-routing--the-hybrid-local-executor-profile).
 - **One-time LM Studio PRE-FLIGHT**, **benchmark KB-isolation** (sandbox KB at
   `$HOME/.agentware-bench-sandbox`, never `init`/onboarding, env passed per-command
   only), the **cost/billing-safety invariant** (subscription-only, no API key, no
@@ -807,6 +824,14 @@ needs no re-derivation.
   in-box signal; an operator who wants off-box alerting points **their own**
   monitor at the local artifacts (`logs/metrics.jsonl`, `logs/dream-failures/`).
 
+**Several memories, one line.** After `memfor setup` the one scheduled line goes to
+every team of this computer, one after the other, and to your memory without teams too.
+Each visit is on its own: a memory that is gone or closed is named and stops no other, and
+the exit code is that of the first visit that failed. The line's own output is then in
+`~/.agentware/logs/dream-scheduler.log`; the journal and the report stay with each memory.
+`dream` and `tick`, typed in a terminal without `--team`, do the same; `--team TEAM` visits
+one. Without `memfor setup` nothing of this applies.
+
 **Install the nightly schedule (opt-in).** The portable artifact is the `dream`
 command; the installer is a thin, fully non-interactive wrapper that writes ONLY
 into your `HOME`:
@@ -881,7 +906,8 @@ authorized R-GIT-02 exception), re-smokes to confirm restoration, and
 `logs/tick-scheduler.log`) dispatches a job-agnostic registry. The updater is the
 first job — it due-gates in-band (~6h since last check, wall-clock so a slept
 machine self-corrects), holds a single-writer lock distinct from `dream.lock`, and
-**defers while a loop session is active** so an apply never lands mid-loop. As with
+**defers while a loop session is active** so an apply never lands mid-loop. After
+`memfor setup` it also waits while a chat or a run of any team is open, and says which. As with
 dream, the install needs launchd or `crontab`, so it refuses on Windows for now.
 
 ```bash

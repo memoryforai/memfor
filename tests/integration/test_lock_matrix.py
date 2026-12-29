@@ -351,7 +351,8 @@ class LeadingOutTest(MatrixTestCase):
             self.assertEqual({codes[c] for c in ("query", "config", "whereami")}, {0})
 
     def test_teams_without_notes(self):
-        """Nothing stops `org lint` before it comes to what else it reads there."""
+        """`org lint` looks at the one team of a session, and nothing stops it before it
+        comes to what else it reads there."""
         for target in self.targets.values():
             for name in ("learnings", "projects", "skills", "skills-proposed", "work"):
                 shutil.rmtree(os.path.join(target, name))
@@ -363,7 +364,34 @@ class LeadingOutTest(MatrixTestCase):
         for line, code, said in self.each(
                 ["org lint", "templates lint", "migrate --apply", "fleet issues",
                  "fleet impact", "audit", "team list"], inside):
-            self.assertEqual(code == 125, line == "org lint", said)
+            self.assertNotEqual(code, 125, said)
+            if line == "org lint":
+                self.assertIn("looked at ops only: this session is locked to it", said)
+
+    def test_a_link_that_org_lint_finds(self):
+        """Its report quotes what is wrong in a file, so it opens none of another team:
+        neither behind a link in `shared/` nor behind one in the place of `fleet/`."""
+        target = self.targets["another repository"]
+        self.write(target + "/bad/x.md", "<<<<<<< %s\n" % SECRET)
+        shared = os.path.join(os.path.dirname(os.path.dirname(self.mine)), "shared", "out")
+        os.makedirs(os.path.dirname(shared), exist_ok=True)
+        fleet = os.path.join(self.mine, "fleet")
+        inside = self.session(cases.ALIVE)
+        self.assertNotEqual(self.type(["org", "lint"], inside)[0], 125)
+        for place, there in ((shared, "bad"), (fleet, "fleet")):
+            with self.subTest(place=os.path.basename(place)):
+                if place == fleet:
+                    shutil.rmtree(fleet)
+                if os.name == "nt" or place == fleet:
+                    link(os.path.join(target, there), place)
+                else:       # a walk goes into a junction, and into no other link
+                    os.symlink(os.path.join(target, there, "x.md"), place + ".md")
+                before = self.others()
+                code, said = self.type(["org", "lint"], inside)
+                self.assertEqual(code, 125, said)
+                self.sees_nothing(said, before)
+                if place != fleet:
+                    os.remove(place if os.name == "nt" else place + ".md")
 
 
 class ServersTest(MatrixTestCase):

@@ -29,6 +29,7 @@ ROWS = {
     "skill proposals": "",
     "skill promote": "an-idea --reviewed-by ana",
     "update": "--status-line",
+    "register-install": "--show",
     "query": "--tag a",
     "learn": "--topic t --summary s --tags a --content c",
     "decide": "--topic t --summary s --options a,b --choice a --rationale r --reversible yes",

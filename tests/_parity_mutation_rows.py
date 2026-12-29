@@ -127,8 +127,8 @@ MUTATION_PROBES = {
     "docs:walkthrough-is-executed": {
         "kind": "replace",
         "path": "docs/add-a-feature.md",
-        "find": "-EXPECTED_SURFACES = 130\n+EXPECTED_SURFACES = 131",
-        "replace": "-EXPECTED_SURFACES = 129\n+EXPECTED_SURFACES = 131"
+        "find": "-EXPECTED_SURFACES = 131\n+EXPECTED_SURFACES = 132",
+        "replace": "-EXPECTED_SURFACES = 130\n+EXPECTED_SURFACES = 132"
     },
     "skills:modular-development-procedure": {
         "kind": "delete-path",
@@ -571,6 +571,12 @@ MUTATION_PROBES = {
         "path": "scripts/agentware_lib/ops/agentactivity.py",
         "find": "        r = dict(r)            # never mutate the cached/shared row",
         "replace": "        r = r",
+    },
+    "surface:register-install": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/features/installrecord.py",
+        "find": "known or str(uuid.uuid4())",
+        "replace": "str(uuid.uuid4())",
     },
 }
 

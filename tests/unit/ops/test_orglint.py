@@ -32,7 +32,8 @@ The properties that matter, and why each is a way the split can be wrong:
                and only its T3 arm moves with --strict.
   NEUTRAL    — the report does not depend on WHICH team ran it. `kdir` is unread
                on purpose; if it ever became load-bearing, two teams would get
-               two different answers from the same tree.
+               two different answers from the same tree. Only `mine`, which the
+               command says, makes warnings of the mistakes of the others.
 
 Hermetic: a scratch org tree per test in a tempdir, AGENTWARE_ORG_ROOT scoped and
 restored, stdlib unittest only.
@@ -40,12 +41,16 @@ restored, stdlib unittest only.
 
 from tests._paths import CAN_DENY_READ, TESTS_DIR
 
+import argparse
+import contextlib
+import io
 import json
 import os
 import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = TESTS_DIR
 REPO = os.path.dirname(HERE)
@@ -63,6 +68,7 @@ from agentware_lib.ops.orglint import (                        # noqa: E402
     _lint_shared_root,
     _lint_team_entries,
     _lint_team_templates,
+    cmd_org_lint,
     lint_org,
 )
 
@@ -120,6 +126,16 @@ class OrgLintCase(unittest.TestCase):
 
     def rules(self):
         return [e["rule"] for e in self.errors]
+
+    def _dirty(self):
+        _entry(os.path.join(self.alpha, "learnings", "leak.md"), "learn-leak",
+               team="beta")
+        _write(os.path.join(self.shared, "x.md"), "<<<<<<< HEAD\n")
+        _write(os.path.join(self.alpha, "fleet", "ada.jsonl"), "{ nope\n")
+        _write(os.path.join(self.alpha, "templates", "learning-template.md"),
+               "> legacy\n")
+        _write(os.path.join(self.teams, "registry.json"),
+               json.dumps({"members": [{"nope": True}]}))
 
 
 class TeamEntryScanTest(OrgLintCase):
@@ -436,16 +452,6 @@ class FoldedTemplateContractTest(OrgLintCase):
 class LintOrgTest(OrgLintCase):
     """The parent: engagement, ordering and caller-neutrality."""
 
-    def _dirty(self):
-        _entry(os.path.join(self.alpha, "learnings", "leak.md"), "learn-leak",
-               team="beta")
-        _write(os.path.join(self.shared, "x.md"), "<<<<<<< HEAD\n")
-        _write(os.path.join(self.alpha, "fleet", "ada.jsonl"), "{ nope\n")
-        _write(os.path.join(self.alpha, "templates", "learning-template.md"),
-               "> legacy\n")
-        _write(os.path.join(self.teams, "registry.json"),
-               json.dumps({"members": [{"nope": True}]}))
-
     def test_a_flat_install_is_a_true_noop(self):
         os.environ.pop(ORG_ROOT_KEY, None)
         rep = lint_org(self.alpha)
@@ -513,6 +519,48 @@ class LintOrgTest(OrgLintCase):
         rep = lint_org(self.alpha)
         self.assertTrue(rep["engaged"])
         self.assertEqual(rep["errors"], [])
+
+
+class MyTeamTest(OrgLintCase):
+    """`mine`: my own mistakes stop me, those of my neighbours are told."""
+
+    def split(self, mine):
+        rep = lint_org(None, mine=mine)
+        self.assertEqual(rep["ok"], not rep["errors"])
+        self.assertEqual([w["rule"] for w in rep["warnings"] if not w.get("neighbour")], [])
+        return [e["rule"] for e in rep["errors"]], [w["rule"] for w in rep["warnings"]]
+
+    def test_whose_mistake_it_is(self):
+        self._dirty()       # all of it lies in alpha, shared/ and the member list
+        self.assertEqual(self.split("alpha"), (["O5", "O13", "O6", "O12", "T1"], []))
+        everybody = ["O5", "O13", "O6"]     # a note of beta in the folder of alpha is beta's
+        self.assertEqual(self.split("beta"), (everybody, ["O12", "T1"]))
+        os.makedirs(os.path.join(self.teams, "gamma"))
+        self.assertEqual(self.split("gamma"), (["O5", "O6"], ["O13", "O12", "T1"]))
+        # Nobody is known, or a name that is no team here: everything counts, as ever.
+        for mine in (None, "nobody"):
+            self.assertEqual(lint_org(None, mine=mine), lint_org(None))
+
+    def test_a_number_that_two_folders_use(self):
+        """Theirs says that it belongs to beta. Beta's own note is the right one."""
+        for team in ("alpha", "beta"):
+            _entry(os.path.join(self.teams, team, "learnings", "x.md"), "learn-x", team="beta")
+        errors = lint_org(None, mine="beta")["errors"]
+        self.assertEqual([(e["rule"], e["file"]) for e in errors],
+                         [("O13", "teams/alpha/learnings/x.md")])
+
+    def test_the_line_of_a_person(self):
+        """The same with the command: it names the neighbour's mistakes and ends with 0."""
+        _write(os.path.join(self.alpha, "fleet", "ada.jsonl"), "{ nope\n")
+        said = io.StringIO()
+        with mock.patch.dict(os.environ, {
+                "AGENTWARE_TEAM": "beta", "AGENTWARE_KNOWLEDGE_DIR": self.beta}), \
+                contextlib.redirect_stdout(said):
+            code = cmd_org_lint(argparse.Namespace(strict=False, format="text"))
+        self.assertEqual(code, 0, said.getvalue())
+        self.assertIn("ORG LINT PASSED (0 error(s), 1 warning(s)):\n"
+                      "  warning, not of your team: [O12] teams/alpha/fleet/ada.jsonl:1",
+                      said.getvalue())
 
 
 if __name__ == "__main__":

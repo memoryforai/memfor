@@ -249,7 +249,7 @@ class GitTest(StatusTestCase):
         choice = mock.Mock(team="ops", why="typed", by=None)
         said = io.StringIO()
         with contextlib.redirect_stderr(said):
-            startcmd._say(choice, self.record(), ["memfor: more"])
+            startcmd.say_start(choice, self.record(), ["memfor: more"])
         self.assertRegex(said.getvalue(), r"\Amemfor: shop, Claude Code\.\nmemfor: more\n"
                                           r"memfor: written: teams/ops/a.md\. Not in git yet")
 

@@ -48,10 +48,10 @@ emit_terminal_metric() {
   metrics_emit_enabled || return 0
   local ts open_n done_n tasks_total promise_status
   ts="$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
-  open_n="$(open_markers)"
+  open_n="$(open_markers)" || open_n=""   # its plan is gone: nothing says "done" then
   done_n=$(grep -cE '^[[:space:]]*-[[:space:]]*✅[[:space:]]*\*\*[0-9]' "$DOCS_DIR/plan.md" 2>/dev/null || true)
-  tasks_total=$(( open_n + ${done_n:-0} ))
-  if [[ -f "$STATE_DIR/.done" ]] || [[ "$open_n" -eq 0 ]]; then
+  tasks_total=$(( ${open_n:-0} + ${done_n:-0} ))
+  if [[ -f "$STATE_DIR/.done" ]] || [[ "${open_n:-1}" -eq 0 ]]; then
     promise_status="signalled"
   else
     promise_status="pending"
@@ -80,6 +80,7 @@ emit_terminal_metric() {
 loop_on_exit() {
   [[ -n "${TAIL_PID:-}" ]] && kill "$TAIL_PID" 2>/dev/null || true
   [[ "$LOOP_STARTED" == true ]] && emit_terminal_metric || true
+  if [[ "$LOOP_STARTED" != true ]] && [[ -n "${RUN_RECORD:-}" ]]; then forget_run; fi
   # The COMMITTED org-fleet twin (R-ORG-06), failure paths only. A completed run
   # emits inside run_kb_sync and rides its commit; hit_max_iterations /
   # post_hook_failure / blocked_on_ambiguity / sync_failed all exit 1 BEFORE

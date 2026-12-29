@@ -2,7 +2,8 @@
 
 Owns: main(), the line of `memfor` from its words to the exit code of the harness; what
 a word there means (_Line); the project of a start (project_of); environment(), what the
-harness gets of the calling shell, and the one named list of what it does not get; and
+harness gets of the calling shell, and the one named list of what it does not get;
+open_harness(), which this program becomes, for a run too (ops.runstart); and
 open_child(), the only place that starts a harness on Windows.
 Does NOT own: which team, harness and memory are meant (agentware_lib.core.config.
 whichteam); the record (core.startrecord); may this person open it (core.mayuse); the
@@ -277,7 +278,7 @@ def _start(line):
     typed = whichteam.Typed(*[line.chosen.get(o) for o in ("--team", "--repo", "--harness")])
     project = project_of(line.folder)
     choice = whichteam.decide(whichteam.START, typed, line.typed)
-    _programs_are_there(choice)
+    programs_are_there(choice)
     given = whichteam.for_record(choice, KIND="chat", ROLE=role, PROJECT=project)
     if choice.way == "session":
         given["PARENT"] = startrecord.current()["ID"]
@@ -294,8 +295,8 @@ def _start(line):
     try:
         wanted = harnessopts.options(record, project, role, line.words)
         env = environment(record, project, wanted.environ)
-        _say(choice, record, wanted.says)
-        code = _open([choice.program] + list(wanted.argv), env)
+        say_start(choice, record, wanted.says)
+        code = open_harness([choice.program] + list(wanted.argv), env)
         opened = True
         return code
     except OSError as exc:
@@ -328,7 +329,7 @@ def project_of(folder):
     return "" if any(mysettings.same_folder(real, one) for one in none) else real
 
 
-def _programs_are_there(choice):
+def programs_are_there(choice):
     """The harness of a session was looked for long ago. And jq: without it our hooks
     say nothing and record nothing."""
     if not os.path.isfile(choice.program or ""):
@@ -352,7 +353,7 @@ def _install_line(name):
     return None
 
 
-def _say(choice, record, more):
+def say_start(choice, record, more=()):
     """M1. The team stands there only if there are several memories."""
     try:
         settings = mysettings.load()
@@ -391,7 +392,7 @@ def environment(record, project, more=None, outside=None):
     return env
 
 
-def _open(words, env):
+def open_harness(words, env):
     """Open the harness in the folder of the engine: only there persona, skills and
     rules load. Returns its exit code, on macOS and Linux only if it could not start.
     """
@@ -430,7 +431,10 @@ _EXPORTS = [
     "HELP",
     "main",
     "project_of",
+    "programs_are_there",
+    "say_start",
     "environment",
+    "open_harness",
     "open_child",
 ]
 

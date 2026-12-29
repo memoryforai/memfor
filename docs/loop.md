@@ -34,14 +34,44 @@ updates a worklog as it goes. The runner is `agentware.sh`.
 ./agentware.sh my-feature --max-iterations 30
 ./agentware.sh my-feature --dry-run
 
-# Inject extra prompt fragments.
+# After `memfor setup`: whose memory, and which program (see below).
+./agentware.sh my-feature --team ui --harness codex
+
+# Inject extra prompt fragments or pick phase models / fallback for one run.
 ./agentware.sh my-feature --main-prompt "Use the dev environment, not prod."
+./agentware.sh my-feature --pre-model opus --main-model haiku --fallback-model opus --escalate-after 2
 ```
 
 The loop supports two agent runtimes — **Claude Code** and **OpenAI Codex** —
 chosen at onboarding and overridable per-run with `AGENTWARE_CLI=claude|codex`
 (resolution: env → `config --set-cli` → default `claude`). Set `AGENTWARE_MODEL`
 to override the model for either runtime.
+
+### A run belongs to one memory
+
+On a computer where `memfor setup` was typed, a run gets a **start record** of its own
+before it looks for its plan. The record says the team, the memory folder, the program and
+the person, and every process of the run asks it: the workers, the review, the saving. What
+you change on the computer meanwhile, another default team for example, has no effect on it.
+
+| Option | Variable | Says |
+|---|---|---|
+| `--team TEAM` | `MEMFOR_TEAM` | the team; `work/ui` is team `ui` in repository `work` |
+| `--repo REPO` | `MEMFOR_REPO` | the repository of that team |
+| `--harness claude\|codex` | `MEMFOR_HARNESS` | the program of every phase |
+
+- **Without an option** the team and the program of your settings count. If it is not clear
+  which team you mean, nothing starts, the exit code is 125, and the lines to type stand
+  there. The routing per phase (next sections) goes on; only a typed `--harness` holds for
+  all phases.
+- **Started from a chat**, a run belongs to the memory of that chat. Another one is refused.
+- **The plan must stay there.** A run whose `plan.md` is gone, or whose memory folder is
+  gone, has failed: it says so and ends with exit code 1. It does not count as finished,
+  and it does not go on in another memory.
+- **A mistake in another team's folder** is a warning at the end of a run and stops nobody.
+  A mistake in your own team, in `shared/` or in the registry still does.
+- **Without `memfor setup`**, and for a memory without teams, there is no record, and a run
+  finds its memory as described under "Knowledge is external".
 
 ### Runtime adapter (Claude Code / OpenAI Codex)
 
@@ -94,10 +124,34 @@ profile**. Each phase resolves three axes from its own keys:
   provider) — **byte-identical to today's all-cloud default**. Global
   `AGENTWARE_CLI`/`AGENTWARE_MODEL` still apply to every phase; a phase key only
   *overrides* its own phase.
+- **Per-run phase flags.** `--pre-model M`, `--main-model M`, and `--post-model M`
+  override `PRE_MODEL`, `MAIN_MODEL`, and `POST_MODEL` for a single run without
+  editing `config.env`.
+- **Per-task `[model: <id>]` tags in `plan.md`.** Prefixing an open task directly
+  after its number — e.g. `- ⬜ **1** [model: haiku] ...` — routes that task
+  to `<id>` (supporting spaces, `@` versions, `[1m]` suffixes, and explicit
+  `claude:`, `codex:`, or `codex/<provider>:` prefixes). A malformed tag fails
+  startup; one that is written while the loop runs is logged and that task uses
+  the default model, so it never stops a run. An explicit `--main-model`
+  flag wins over `plan.md` tags for that run.
+- **CLI & provider resolution together.** This applies to a model given for the run
+  (a flag, a tag, `--fallback-model`); a model from the configuration always goes
+  to its configured runtime unchanged. Recognised Claude names (`haiku`,
+  `sonnet`, `opus`, `claude-*`, `*anthropic*`) switch to cloud `claude`, OpenAI
+  cloud names switch to cloud `codex`, and unrecognised names (e.g. `fable`,
+  `opusplan`, Bedrock ARNs, gateway IDs) pass straight through to the configured
+  runtime. Incompatible combinations (such as local providers asked to serve
+  cloud models, or missing target CLIs) fail at startup.
+- **Iteration-based fallback escalation.** `--fallback-model M` and
+  `--escalate-after N` (default `2`) track incomplete iterations spent on the
+  active open task — even when files changed — and upgrade once to `M` after `N`
+  tries, resetting when the loop advances to the next task. When
+  `--fallback-model` is set, `--escalate-after` cannot exceed
+  `AGENTWARE_NOPROGRESS_LIMIT` (default `3`).
 - **Resolved ONCE at run start, immutable mid-loop.** The loop reads every
   phase's axes into bash vars before the first spawn — `run_agent` makes zero
   per-iteration config subprocess calls, and nothing the model emits can re-route
-  the run mid-flight.
+  the run mid-flight, except a `[model: <id>]` tag in `plan.md`.
 - **Codex `--oss` wiring.** When a phase's `LOCAL` knob is set, that phase's
   `codex` spawn appends `--oss --local-provider <PROVIDER>` (always explicit —
   never letting `--oss` silently fall back to Ollama).

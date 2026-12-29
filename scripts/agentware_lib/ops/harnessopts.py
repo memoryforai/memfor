@@ -63,9 +63,10 @@ _CLAUDE_NEVER = {"--settings": _ONE_FILE, "--bare": _NO_HOOKS, "--safe-mode": _N
 _CLAUDE_ELSEWHERE = ("--cloud", "--environment", "--teleport", "--desktop")
 
 
-def options(record, project, role, words=()):
+def options(record, project, role, words=(), persona=None):
     """How to open the harness of `record` for this project (a folder or "") and role
-    (`work` or `plan`), with the `words` that the person typed behind `--`.
+    (`work` or `plan`), with the `words` that the person typed behind `--`. `persona`:
+    the helper that it shall be, if it is not that of the role.
 
     Refused if a word would undo the lock, or if the settings cannot be read: what they
     do not say cannot be closed.
@@ -79,7 +80,7 @@ def options(record, project, role, words=()):
     try:
         make = {"claude": _claude, "codex": _codex}[record["HARNESS"]]
         argv, files, says = make(record, project, role, list(words),
-                                 settings if others else None)
+                                 settings if others else None, persona or PERSONAS[role])
     except startrecord.Refused as refused:
         refused.doing = saystart.START
         refused.parts.setdefault("team", record["TEAM"])
@@ -93,7 +94,7 @@ def _handed(record, project):
 
 
 # --- Claude Code -------------------------------------------------------------------
-def _claude(record, project, role, words, settings):
+def _claude(record, project, _role, words, settings, persona):
     """`settings` is None if there is no other memory."""
     before = words[:words.index("--")] if "--" in words else words
     for word in before:     # behind a bare `--` all is text for the model
@@ -111,12 +112,12 @@ def _claude(record, project, role, words, settings):
     wholefile.write_whole(path, json.dumps(
         _claude_settings(record, project, settings), indent=1) + "\n", 0o600)
     files = [path] + _note_lock(record, settings, shelllock.look(record["ENGINE"])[0])
-    return ["--settings", path, "--agent", PERSONAS[role]] + words, files, []
+    return ["--settings", path, "--agent", persona] + words, files, []
 
 
-def _codex(record, project, role, words, settings):
+def _codex(record, project, role, words, settings, persona):
     argv, says, lock = codexopts.argv(record, project, role, words, settings,
-                                      PERSONAS[role], _handed(record, project))
+                                      persona, _handed(record, project))
     if not codexrules.fits(SAVING_WORDS):
         says = says + [saystart.told("Codex asks")]
     return argv, _note_lock(record, settings, lock), says
@@ -163,7 +164,8 @@ def _claude_settings(record, project, settings):
         "autoMemoryEnabled": False,
         "permissions": {"additionalDirectories": _open_folders(record, project)},
         "sandbox": {"excludedCommands": [word + " *" for word in SAVING_WORDS],
-                    "filesystem": {"denyWrite": [record["ENGINE"]]}}}
+                    "filesystem": {"denyWrite": (
+                        [] if record["KIND"] == "run" else [record["ENGINE"]])}}}
     if settings is not None:
         events.append("PreToolUse")
         skills = closedplaces.foreign_skills(record)
@@ -182,7 +184,7 @@ def _claude_settings(record, project, settings):
             data["sandbox"].update(enabled=True, allowUnsandboxedCommands=False,
                                    failIfUnavailable=True)
             data["permissions"]["deny"].append("Edit(%s)" % claude_path(shelllock.own_file()))
-        if not _hooks_are_off(record):
+        if not hooks_are_off(record):
             # Else a chat could switch the gate off by itself: Claude Code reads the
             # settings of the person again while it runs.
             data["disableAllHooks"] = False
@@ -193,7 +195,7 @@ def _claude_settings(record, project, settings):
     return data
 
 
-def _hooks_are_off(record):
+def hooks_are_off(record):
     """Has the person switched all hooks off before this start? Then it stays so, and
     memfor saves nothing in this chat."""
     for path in (os.path.join(closedplaces.harness_home("claude"), "settings.json"),
@@ -244,6 +246,7 @@ _EXPORTS = [
     "SAVING_WORDS",
     "options",
     "lock_of",
+    "hooks_are_off",
     "claude_path",
 ]
 

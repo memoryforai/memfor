@@ -131,9 +131,9 @@ class TwinLookupTest(LookupTestCase):
 #: that names a place is asked for all the same (tests/unit/core/test_placewords.py). The
 #: memory server starts, and says the refusal to each question.
 NO_MEMORY = {
-    "fanout list", "mcp serve", "release preflight", "remediate", "review", "scaffold check",
-    "skill list", "skill propose", "skill search", "skill validate", "steering lint", "trust",
-    "trust list", "trust pin", "trust rotate", "trust verify",
+    "fanout list", "mcp serve", "register-install", "release preflight", "remediate", "review",
+    "scaffold check", "skill list", "skill propose", "skill search", "skill validate",
+    "steering lint", "trust", "trust list", "trust pin", "trust rotate", "trust verify",
 }
 #: It makes a file in this engine, so it is not run here.
 MAKES_A_FILE = "scaffold new"

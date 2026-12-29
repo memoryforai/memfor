@@ -138,11 +138,10 @@ POLICIES = (
         "hooks run on EVERY agent spawn on the operator's machine; a hook that "
         "needed installing would break the clone-and-go contract."),
     Policy(
-        "dashboard-sidecar", ("scripts/agentware_dashboard/*.py",), True, False,
-        "the read-only HTTP sidecar (a PACKAGE since task 69): a SEPARATE "
-        "process, so http/socket never enter the CLI corpus. It binds loopback "
-        "only and still imports stdlib exclusively.",
-    ),
+        "dashboard-sidecar", ("scripts/agentware_dashboard/*.py",
+                              "scripts/agentware_register.py"), True, False,
+        "SEPARATE processes, so http/socket never enter the CLI corpus; stdlib only. The "
+        "dashboard binds loopback only, the registration has no address as shipped."),
     Policy(
         "embedder-sidecar", ("scripts/agentware_embedder_*.py",), False, False,
         "optional embedding backends, loaded by dotted name and absent by "
@@ -173,7 +172,8 @@ POLICIES = (
     Policy("test-loopback-client", tuple("tests/%s.py" % n for n in (
             "e2e/fake_model", "e2e/test_read_wall", "unit/ops/test_gitlogin", "unit/features/"
             "test_setupcopy", "integration/test_harness_present", "integration/test_lock_matrix",
-            "integration/test_dashboard", "integration/test_dashboard_api")), True, False,
+            "integration/test_dashboard", "integration/test_dashboard_api",
+            "integration/test_register_sender")), True, False,
         "tests that talk only to a loopback port they just bound."),
     Policy(
         "test-optional-backend", ("tests/unit/retrieval/test_embedder_fastembed.py",), False,

@@ -144,9 +144,12 @@ class OldStartTest(WorldTestCase):
     def test_it_goes_on_in_the_memory_that_todays_lookup_finds(self):
         for mark in ({"CLAUDECODE": "1"}, {"CLAUDE_CODE_SESSION_ID": "x"},
                      {"CODEX_THREAD_ID": "x"}, {"AGENTWARE_ORIGIN": "loop-main"}):
-            for line in ("agentware learn x", "agentware recall x", "agentware loop x",
+            for line in ("agentware learn x", "agentware recall x",
                          "agentware --team ops learn x", "agentware --repo work learn x"):
                 self.assertEqual(self.short(self.ask(line, mark)), ("old start", self.ops))
+            # A run that begins in there gets a record, for the team of that chat.
+            for line in ("agentware loop x", "agentware loop x --team ops"):
+                self.assertEqual(self.short(self.ask(line, mark)), "work/ops chat")
         os.remove(mysettings.path())
         self.assertEqual(self.short(self.ask("agentware learn x", {"CLAUDECODE": "1"})),
                          ("old start", self.ops))
@@ -162,13 +165,29 @@ class OldStartTest(WorldTestCase):
     def test_a_start_inside_keeps_team_and_harness(self):
         got = self.ask("memfor", {"CODEX_THREAD_ID": "x"})
         self.assertEqual((self.short(got), got.harness), ("work/ops chat", "codex"))
+        got = self.ask("agentware loop x", {"CODEX_THREAD_ID": "x", "AGENTWARE_CLI": "claude"})
+        self.assertEqual((self.short(got), got.harness), ("work/ops chat", "codex"))
+        self.refusal("agentware loop x --team personal", "locked to ops, Codex",
+                     env={"CODEX_THREAD_ID": "x"})
+
+    def test_the_program_of_before_counts_for_a_run(self):
+        os.remove(self.old_config)
+        cli = {"AGENTWARE_CLI": "codex"}
+        for line, env, wanted in (
+                ("agentware loop x --team ops", cli, "codex"),
+                ("agentware loop x --team ops", dict(cli, MEMFOR_HARNESS="claude"), "claude"),
+                ("memfor --team ops", cli, "claude")):
+            self.assertEqual(self.ask(line, env).harness, wanted, line)
+        self.refusal("agentware loop x --team ops", 'no harness "clawd" (AGENTWARE_CLI)',
+                     env={"AGENTWARE_CLI": "clawd"})
 
     def test_in_a_memory_of_the_old_kind(self):
         notes = self.folder("notes")
         self.write(os.path.join(notes, "MAIN.md"), "x")
         self.write(self.old_config, "AGENTWARE_KNOWLEDGE_DIR=%s\n" % notes)
         chat = {"CLAUDECODE": "1"}
-        self.assertEqual(self.short(self.ask("agentware learn x", chat)), ("old start", notes))
+        for line in ("agentware learn x", "agentware loop x"):
+            self.assertEqual(self.short(self.ask(line, chat)), ("old start", notes))
         self.refusal("memfor", "is of the old kind", env=chat)
         self.refusal("agentware --team ops learn x", "locked to " + notes, env=chat)
 

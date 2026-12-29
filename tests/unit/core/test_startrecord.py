@@ -264,6 +264,19 @@ class AliveTest(RecordTestCase):
         harness.end()
         self.assertEqual(startrecord.alive(record), "ended")
 
+    def test_any_start_alive(self):
+        """The updater asks it: is somebody at work, in whatever team? The job that asks is
+        nobody, and whoever cannot be seen may be there."""
+        self.assertIsNone(startrecord.any_start_alive())
+        startrecord.write(self.given(KIND="job"), pid=os.getpid())
+        self.assertIsNone(startrecord.any_start_alive())
+        harness, record = self.session(TEAM_ID="id-ui", TEAM="ui")
+        self.assertEqual(startrecord.any_start_alive(), record)
+        harness.end()
+        self.assertIsNone(startrecord.any_start_alive())
+        with mock.patch.object(startrecord, "alive", return_value=startrecord.UNKNOWN):
+            self.assertEqual(startrecord.any_start_alive(), record)
+
     def test_the_harness_itself_is_mine(self):
         record = startrecord.write(self.given())
         self.assertEqual(startrecord.alive(record), "mine")

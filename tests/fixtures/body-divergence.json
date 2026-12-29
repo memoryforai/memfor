@@ -456,8 +456,10 @@
    "donor_sites": [
     "scripts/agentware_lib/features/dreamsched.py"
    ],
-   "adjudication": "longer-body",
-   "winner_chars": 535
+   "adjudication": "superseded",
+   "winner_chars": 535,
+   "floor_chars": 490,
+   "rationale": "The folder comes from `ops.nightround.log_folder` now, for this line and for that of `tick`: with the settings of `memfor setup` it is the same whichever memory is visited, so that no visit writes the line anew. The row ratchets against the shorter body; tests/integration/test_night.py and tests/unit/ops/test_nightround.py hold where the log goes."
   },
   {
    "name": "_dream_skip_output",

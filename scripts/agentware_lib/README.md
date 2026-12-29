@@ -330,9 +330,12 @@ NOW (see `planned_layout` in the manifest for the full target map).
 | `agentware_lib.core.sayteam` | core | wrong_place(), the refusal of every command whose settings lead to no memory (M3 and M16 of the design); said(), the answers of `team create` and `team register`. | `tests/unit/core/test_sayteam.py` |
 | `agentware_lib.core.teamname` | core | why_not(), the one answer to "may a new team be called this?"; RESERVED, the one list of the words that memfor keeps for itself. | `tests/unit/core/test_teamname.py` |
 | `agentware_lib.ops.programrun` | ops | run(), which starts a program, waits for it and leaves nothing behind that was to end; answer(), the same for a question with a short answer; and NotStarted. | `tests/unit/ops/test_programrun.py` |
+| `agentware_lib.ops.runstart` | ops | main(), behind `scripts/loop/record.sh`: `begin` decides which team, harness and memory `./agentware.sh` works with, writes the record (KIND=run) and says to bash which variables go and come; `open` and `show`, one harness for one step; `check`, did our hook run in Claude Code; `forget`, for a run that never began. helper(), the line with which a command of the run (the review) opens its harness. | `tests/unit/ops/test_runstart.py` |
+| `agentware_lib.ops.nightround` | ops | goes_round(), whether this command of the night is for all of them; go(), one visit after the other: every team of settings.json with a start record of its own (KIND=job), and a memory of the old kind without one; log_folder(), where the scheduler writes. | `tests/unit/ops/test_nightround.py` |
 | `agentware_lib.core.typedline` | core | a line that a person types, for the shell it goes into: `suggest`, `quote`, `place`, `program` (`core.say` hands them on) | `tests/unit/core/test_typedline.py` |
 | `agentware_lib.core.linkedpath` | core | is_link(), for a link and for a junction of Windows. | `tests/unit/core/test_linkedpath.py` |
 | `agentware_lib.features.aftercommand` | features | the one place where a command that has written a note saves and sends it (`after`, called by `cli.main`), `before`, and `NOT_BY_ITSELF`, the commands that never do, with the reasons | `tests/unit/features/test_aftercommand.py` |
+| `agentware_lib.features.installrecord` | features | the installation record, and the last step that saves and registers it | `tests/unit/features/test_installrecord.py` |
 
 ## Naming disambiguation ("gate"/"lint" fan out — the manifest resolves each to ONE module)
 

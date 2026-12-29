@@ -32,6 +32,7 @@ import os
 import subprocess
 
 import agentware_lib.core.config as config
+import agentware_lib.core.config.mysettings as mysettings
 import agentware_lib.core.kblayout as kblayout
 import agentware_lib.core.paths as paths
 import agentware_lib.core.routing as routing
@@ -70,7 +71,7 @@ def _dream_hg_check_config(fixes, issues):
             if default is not None:
                 config._set_config_value(key, default)
                 fixes.append("config %s missing, set to default '%s'" % (key, default))
-            else:
+            elif not os.path.lexists(mysettings.path()):    # else that file names it
                 issues.append("config missing: %s (%s)" % (key, label))
 
 

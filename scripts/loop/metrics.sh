@@ -57,7 +57,7 @@ emit_metric() {
   # SOLE ⬜|🟡 grep — see the loop<->linter byte-identity contract) + done (a
   # ✅-only count). Deriving total this way keeps emit_metric off that contract.
   done_n=$(grep -cE '^[[:space:]]*-[[:space:]]*✅[[:space:]]*\*\*[0-9]' "$DOCS_DIR/plan.md" 2>/dev/null || true)
-  tasks_total=$(( $(open_markers) + ${done_n:-0} ))
+  tasks_total=$(( $(open_markers || echo 0) + ${done_n:-0} ))
   mkdir -p "$(dirname "$METRICS_LOG")" 2>/dev/null || true
   jq -cn \
     --arg ts "$ts" \

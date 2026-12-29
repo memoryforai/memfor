@@ -221,6 +221,9 @@ _REFUSED = {
     "no hook, run": ("the hook of memfor did not run in Claude Code. No task was "
                      "started.\nLook for \"disableAllHooks\" in your settings, or ask who "
                      "manages this computer.", (), None),
+    "no hook, run ends": ("the hook of memfor did not run in Claude Code. The run ends after "
+                          "this step. No note of it was saved.\nLook for \"disableAllHooks\" in your settings, or ask "
+                          "who manages this computer.", (), None),
     "other engine": ("this command belongs to another copy of memfor. This session uses "
                      "the one in {engine}.", (), ""),
     "other memory": ("{path} belongs to {another}. This session is locked to {team}.",

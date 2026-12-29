@@ -165,12 +165,13 @@ def unchanging(record, project):
     approved skills, and what runs in the engine. A record that is changed opens the lock.
 
     A folder that holds my notes or the project is not named itself, only the rest of it.
+    The engine of a run is open: a plan may be about memfor itself.
     """
     keep = [os.path.realpath(f) for f in (record["MEMORY"], project) if f]
     walk = _Walk(keep, keep)
     engine = os.path.realpath(record["ENGINE"])
-    for folder in (paths.memfor_home(), os.path.join(engine, "scripts"),
-                   os.path.join(engine, ".claude")):
+    runs = [os.path.join(engine, name) for name in ("scripts", ".claude")]
+    for folder in [paths.memfor_home()] + (runs if record["KIND"] != "run" else []):
         walk.close(os.path.realpath(folder))
     return sorted(walk.found | {os.path.realpath(f) for f in (
         configkeys.HOME_CONFIG, _skill_list())})

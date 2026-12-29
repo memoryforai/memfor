@@ -218,6 +218,41 @@ START_ROWS = (
      LOCAL, 22, "tests.unit.ops.test_codexrules",
      "leave out `host_executable`: a program called agentware in a project then runs "
      "outside of the sandbox without a question"),
+    ("cli:a-run-belongs-to-one-memory", "kb_integrity",
+     "`./agentware.sh` (`scripts/loop/record.sh`, `ops.runstart`) decides whose memory it is "
+     "before it makes anything, writes a record of its own (KIND=run) and opens each step "
+     "with the options of a start; a step in the other program has a record of its own",
+     LOCAL, 22, "tests.unit.ops.test_runstart",
+     "use the one record for both programs: a step in Codex then works all its time and "
+     "every save is refused"),
+    ("cli:a-run-ends-without-our-hook", "kb_integrity",
+     "A run whose Claude Code opened without the hook of memfor ends after that step and "
+     "says so (`ops.runstart` check), and so does one whose step was refused",
+     LOCAL, 22, "tests.unit.ops.test_runstart",
+     "do not look for the chat that the hook notes: the run goes on and nothing that it "
+     "finds is saved"),
+    ("cli:a-run-without-its-plan-has-failed", "kb_integrity",
+     "A plan.md that is gone ends a run with an error (`scripts/loop/markers.sh`), and the "
+     "gates at its end ask in the memory with which it began",
+     LOCAL, 22, "tests.integration.test_loop_guards",
+     "answer 0 open tasks for a plan that is not there: the run says that it is complete"),
+    ("cli:org-lint-stops-nobody-for-a-neighbour", "kb_integrity",
+     "What `org lint` finds in the files of another team is a warning for mine, and a "
+     "session looks at its own team only",
+     LOCAL, 22, "tests.unit.ops.test_orglint",
+     "count the mistakes of every team: the runs of all teams stand still until one of "
+     "them has mended its file"),
+    ("cli:the-night-visits-every-memory", "kb_integrity",
+     "`dream` and `tick` of a scheduler go to each of my teams (`ops.nightround`), each with "
+     "a start record of its own (KIND=job), and to a memory of the old kind without one",
+     LOCAL, 22, "tests.unit.ops.test_nightround",
+     "let the default hold at night too: the other teams are never tended"),
+    ("cli:no-update-under-an-open-session", "kb_integrity",
+     "The updater waits while a chat or a run of whatever team is alive "
+     "(`core.startrecord.any_start_alive`)",
+     LOCAL, 22, "tests.unit.core.test_startrecord",
+     "look for runs in one memory only: a chat of another team gets a new engine while it "
+     "works"),
     ("cli:a-text-on-windows-comes-from-a-file", "kb_integrity",
      "scripts/agentware.cmd and scripts/memfor.cmd start our programs from PowerShell and "
      "`cmd`; learn, decide, relate and prefer are refused there without `--args-file`",
@@ -418,6 +453,42 @@ START_PROBES = {
         "path": "scripts/agentware_lib/ops/codexrules.py",
         "find": "        + [\"host_executable(name=%s, paths=[%s])\"",
         "replace": "        + [\"# %s %s\""
+    },
+    "cli:a-run-belongs-to-one-memory": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/runstart.py",
+        "find": "    if harness == record[\"HARNESS\"] and record[\"KIND\"] != \"chat\":",
+        "replace": "    if True:"
+    },
+    "cli:a-run-ends-without-our-hook": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/runstart.py",
+        "find": "    if opened and not _has_a_chat(",
+        "replace": "    if False and not _has_a_chat("
+    },
+    "cli:a-run-without-its-plan-has-failed": {
+        "kind": "replace",
+        "path": "scripts/loop/markers.sh",
+        "find": "  [[ -f \"$DOCS_DIR/plan.md\" ]] || return 1",
+        "replace": "  [[ -f \"$DOCS_DIR/plan.md\" ]] || true"
+    },
+    "cli:org-lint-stops-nobody-for-a-neighbour": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/orglint.py",
+        "find": "    if mine in team_names:",
+        "replace": "    if False:"
+    },
+    "cli:the-night-visits-every-memory": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/nightround.py",
+        "find": "    if not whichteam.nobody_says():",
+        "replace": "    if True:"
+    },
+    "cli:no-update-under-an-open-session": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/core/startrecord.py",
+        "find": "                 if record[\"KIND\"] != \"job\" and alive(record, sight) != ENDED), None)",
+        "replace": "                 if False), None)"
     },
     "cli:a-text-on-windows-comes-from-a-file": {
         "kind": "replace",
