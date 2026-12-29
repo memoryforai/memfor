@@ -26,6 +26,7 @@ START_MODULES = (
      "without an administrator."),
     ("tests.integration.test_writers_save", SYSTEMS, ""),
     ("tests.integration.test_wrong_place", SYSTEMS, ""),
+    ("tests.unit.core.test_linkedpath", SYSTEMS, ""),
     ("tests.unit.core.test_notenames", SYSTEMS, ""),
     ("tests.unit.core.test_personterminal", SYSTEMS, ""),
     ("tests.unit.core.test_placecheck", SYSTEMS, ""),

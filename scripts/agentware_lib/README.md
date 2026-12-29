@@ -300,6 +300,7 @@ NOW (see `planned_layout` in the manifest for the full target map).
 | `agentware_lib.core.placecheck` | core | look(), whether the folder that the settings name is a place where nothing may be written: it is not there, or it is the folder of a team that nobody has made; line(), the same in one line for the start of a chat; teams_here(), the teams of a memory that can be used on this computer. | `tests/unit/core/test_placecheck.py` |
 | `agentware_lib.core.sayteam` | core | wrong_place(), the refusal of every command whose settings lead to no memory (M3 and M16 of the design); said(), the answers of `team create` and `team register`. | `tests/unit/core/test_sayteam.py` |
 | `agentware_lib.core.teamname` | core | why_not(), the one answer to "may a new team be called this?"; RESERVED, the one list of the words that memfor keeps for itself. | `tests/unit/core/test_teamname.py` |
+| `agentware_lib.core.linkedpath` | core | is_link(), for a link and for a junction of Windows; walk(), `os.walk` that goes into neither. | `tests/unit/core/test_linkedpath.py` |
 | `agentware_lib.features.aftercommand` | features | the one place where a command that has written a note saves and sends it (`after`, called by `cli.main`), `before`, and `NOT_BY_ITSELF`, the commands that never do, with the reasons | `tests/unit/features/test_aftercommand.py` |
 
 ## Naming disambiguation ("gate"/"lint" fan out — the manifest resolves each to ONE module)

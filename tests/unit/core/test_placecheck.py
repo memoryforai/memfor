@@ -4,7 +4,7 @@ What the commands and the hooks do with the answer stands in
 `tests/integration/test_wrong_place.py`.
 """
 
-from tests._paths import REPO_ROOT
+from tests._paths import REPO_ROOT, link_folder
 
 import json
 import os
@@ -98,6 +98,11 @@ class LookTest(PlaceTestCase):
             self.assertIsNone(self.team("old"), name)
             os.unlink(path)
             self.assertIsNotNone(self.team("old"), name)
+
+    def test_a_folder_that_leads_away_is_something(self):
+        """Whatever lies there: somebody has made it here."""
+        link_folder(self.folder("empty"), os.path.join(self.folder("teams", "old"), "x"))
+        self.assertTrue(placecheck.holds_something(os.path.join(self.root, "teams", "old")))
 
     def test_an_empty_folder_with_a_row_goes_on(self):
         self.folder("teams", "fresh")

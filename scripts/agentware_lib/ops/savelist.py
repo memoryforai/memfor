@@ -6,7 +6,7 @@ emptied(), lost_id(); hidden(), what git ignores and holds the text of a missing
 Does NOT own: types, sizes and sinks (agentware_lib.ops.kbstage, asked here); names
 (agentware_lib.core.notenames); the commit (agentware_lib.ops.saver). It only looks,
 and writes nothing but the list of the deletions that wait.
-Layer deps: ops -> core (notenames, teamid, wholefile) and ops (gitenv, gitobjects,
+Layer deps: ops -> core (linkedpath, notenames, teamid, wholefile) and ops (gitenv, gitobjects,
 kbstage).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
@@ -18,6 +18,7 @@ long as the text has no other place in git, the deletion of the old name waits.
 import json
 import os
 
+import agentware_lib.core.linkedpath as linkedpath
 import agentware_lib.core.notenames as notenames
 import agentware_lib.core.teamid as teamid
 import agentware_lib.core.wholefile as wholefile
@@ -44,14 +45,18 @@ def read(path):
 
 
 def _link(clone, path):
-    """Is it a link, or does it lie behind one, inside the memory?"""
+    """("a link" or "behind a link", the link itself) inside the memory, or (None, None)."""
     here, end = clone.on_disk(path), len(clone.top) + len(clone.pre)
     up = here
+    found = None
     while len(up) > end:
-        if os.path.islink(up):
-            return "a link" if up == here else "behind a link"
+        if linkedpath.is_link(up):
+            found = up
         up = os.path.dirname(up)
-    return None
+    if not found:
+        return None, None
+    return ("a link" if found == here else "behind a link",
+            path[:len(path) - len(here) + len(found)])
 
 
 def _size(path):
@@ -69,7 +74,7 @@ def left_out(clone, path):
     """Why this file cannot go into git, or None. A deletion always can."""
     if path.endswith("/"):
         return "a git folder of its own"
-    link, here = _link(clone, path), clone.on_disk(path)
+    link, here = _link(clone, path)[0], clone.on_disk(path)
     if link or not os.path.lexists(here):
         return link
     if os.path.isdir(here):
@@ -121,6 +126,16 @@ def _may_go(clone, path):
     return bool(inner) and not notenames.local(inner) and not wholefile.is_side_file(path)
 
 
+def _as_a_link(clone, path):
+    """A new file and why it cannot go into git. git goes into a junction of Windows and
+    names what lies in the other place: then it is the junction that is named.
+    """
+    why = left_out(clone, path)
+    if why == "behind a link":
+        return _link(clone, path)[1], "a link"
+    return path, why
+
+
 def listed(clone, area, known, beside=()):
     """(files for the commit, [(file that is left out, why)]).
 
@@ -134,7 +149,8 @@ def listed(clone, area, known, beside=()):
     double = twins(clone, known) if files else {}
     have, go, no = set(known), [], []
     for path in files:
-        why = left_out(clone, path)
+        path, why = _as_a_link(clone, path) if path not in have else (
+            path, left_out(clone, path))
         if path in double:
             why = ("git has a second name for it, %s, that differs only in upper and "
                    "lower case" % double[path])
@@ -144,7 +160,7 @@ def listed(clone, area, known, beside=()):
             no.append((path, why))
         else:
             go.append(path)
-    return go, no
+    return go, list(dict.fromkeys(no))
 
 
 def missing(clone, files):

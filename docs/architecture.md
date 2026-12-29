@@ -82,9 +82,9 @@ modules import it, i.e. what a change here ripples into).
 
 <!-- BEGIN GENERATED: module-map (python3 tests/_doc_sync.py --write) -->
 
-_246 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in the [router table](../scripts/agentware_lib/README.md) beside it._
+_247 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in the [router table](../scripts/agentware_lib/README.md) beside it._
 
-#### `core/` — 29 modules
+#### `core/` — 30 modules
 
 | Module | Owning test | Fan-in |
 |--------|-------------|--------|
@@ -100,6 +100,7 @@ _246 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.frontmatter` | `tests/unit/core/test_frontmatter.py` | 33 |
 | `agentware_lib.core.gitio` | `tests/unit/core/test_gitio.py` | 27 |
 | `agentware_lib.core.kblayout` | `tests/unit/core/test_kblayout.py` | 23 |
+| `agentware_lib.core.linkedpath` | `tests/unit/core/test_linkedpath.py` | 6 |
 | `agentware_lib.core.notenames` | `tests/unit/core/test_notenames.py` | 10 |
 | `agentware_lib.core.orgidentity` | `tests/unit/core/test_orgidentity.py` | 2 |
 | `agentware_lib.core.orgkeys` | `tests/unit/core/test_orgkeys.py` | 20 |

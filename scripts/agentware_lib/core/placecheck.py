@@ -7,7 +7,7 @@ memory that can be used on this computer.
 Does NOT own: which folder the settings name (agentware_lib.core.config); the sentences
 for a person (agentware_lib.core.sayteam); which commands go on all the same
 (agentware_lib.cli); who is a member (agentware_lib.ops.team).
-Layer deps: core -> core only (config, kblayout, notenames, orgkeys, wholefile).
+Layer deps: core -> core only (config, kblayout, linkedpath, notenames, orgkeys, wholefile).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 A wrong name makes nothing. One misspelled team name used to become a folder with a
@@ -21,6 +21,7 @@ import os
 
 import agentware_lib.core.config as config
 import agentware_lib.core.kblayout as kblayout
+import agentware_lib.core.linkedpath as linkedpath
 import agentware_lib.core.notenames as notenames
 import agentware_lib.core.orgkeys as orgkeys
 import agentware_lib.core.wholefile as wholefile
@@ -69,7 +70,7 @@ def _keeps_a_file(folder):
         inside = os.path.relpath(where, folder).replace(os.sep, "/")
         front = "" if inside == "." else inside + "/"
         folders[:] = [d for d in folders if not notenames.local(front + d + "/x")]
-        links = [d for d in folders if os.path.islink(os.path.join(where, d))]
+        links = [d for d in folders if linkedpath.is_link(os.path.join(where, d))]
         for name in files + links:
             if (name != kblayout.GITIGNORE_REL and not wholefile.is_side_file(name)
                     and not notenames.local(front + name)):

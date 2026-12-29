@@ -7,6 +7,7 @@ drops deleted entries, and never invents or loses ids. Stdlib unittest only.
 
 import json
 import os
+from unittest import mock
 
 try:
     from tests._fixtures import SyntheticKBTestCase, load_cli
@@ -78,6 +79,20 @@ class RebuildTests(SyntheticKBTestCase):
         self.assertEqual(data["tags"]["brandnewtag"], ["ref-bm25-ranking"])
         # Old tags for that entry are gone (derived purely from frontmatter).
         self.assertNotIn("bm25", data["tags"])
+
+    def test_a_folder_that_leads_away_is_not_indexed(self):
+        """A junction of Windows; an ordinary folder stands for it here."""
+        import agentware_lib.core.linkedpath as linkedpath
+        import agentware_lib.knowledge.index as index
+        his = os.path.join(self.kdir, "learnings", "his", "note.md")
+        os.makedirs(os.path.dirname(his))
+        with open(his, "w", encoding="utf-8") as f:
+            f.write("# His\n")
+        found = "learnings/his/note.md"
+        self.assertIn(found, index.scan_entry_files(self.kdir))
+        with mock.patch.object(linkedpath, "is_link", lambda p: p.endswith("his")):
+            self.assertNotIn(found, index.scan_entry_files(self.kdir))
+            self.assertNotIn(found, index.scan_unindexed(self.kdir, self.read_index()))
 
     def test_rebuild_drops_exactly_the_deleted_entry(self):
         before = {e["id"] for e in self.read_index()["entries"]}

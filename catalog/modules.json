@@ -220,6 +220,11 @@
     {
       "layer": "lib",
       "line_cap": 600,
+      "path": "scripts/agentware_lib/core/linkedpath.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
       "path": "scripts/agentware_lib/core/notenames.py"
     },
     {
@@ -2885,6 +2890,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/core/test_linkedpath.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/core/test_notenames.py"
     },
     {
@@ -5526,6 +5536,30 @@
     },
     {
       "anchor_symbols": [
+        "is_link",
+        "walk"
+      ],
+      "depended_on_by": [
+        "agentware_lib.core.placecheck",
+        "agentware_lib.features.skilllock",
+        "agentware_lib.knowledge.curation.curationingest",
+        "agentware_lib.knowledge.index.indexrebuild",
+        "agentware_lib.ops.orglint",
+        "agentware_lib.ops.savelist"
+      ],
+      "dependency_direction": "core -> (nothing above)",
+      "depends_on": [],
+      "layer": "core",
+      "name": "agentware_lib.core.linkedpath",
+      "not_owns": "where it leads, and what is done about it (ops.savelist for a save).",
+      "owns": "is_link(), for a link and for a junction of Windows; walk(), `os.walk` that goes into neither.",
+      "path": "scripts/agentware_lib/core/linkedpath.py",
+      "test_file": "tests/unit/core/test_linkedpath.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
         "bad_name",
         "local",
         "same_name"
@@ -5888,6 +5922,7 @@
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [
         "agentware_lib.core.kblayout",
+        "agentware_lib.core.linkedpath",
         "agentware_lib.core.notenames",
         "agentware_lib.core.orgkeys",
         "agentware_lib.core.wholefile"
@@ -8282,6 +8317,7 @@
       "depends_on": [
         "agentware_lib.core.dates",
         "agentware_lib.core.gitio",
+        "agentware_lib.core.linkedpath",
         "agentware_lib.ops.planauthor.planedit"
       ],
       "layer": "features",
@@ -8622,6 +8658,7 @@
       "depends_on": [
         "agentware_lib.core.dates",
         "agentware_lib.core.frontmatter",
+        "agentware_lib.core.linkedpath",
         "agentware_lib.core.wholefile",
         "agentware_lib.knowledge.curation.curationrender"
       ],
@@ -8845,6 +8882,7 @@
         "agentware_lib.core.dates",
         "agentware_lib.core.frontmatter",
         "agentware_lib.core.kblayout",
+        "agentware_lib.core.linkedpath",
         "agentware_lib.features.skills",
         "agentware_lib.knowledge.index.indexlock",
         "agentware_lib.knowledge.index.indexread",
@@ -10436,6 +10474,7 @@
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
         "agentware_lib.core.frontmatter",
+        "agentware_lib.core.linkedpath",
         "agentware_lib.core.orgkeys",
         "agentware_lib.ops.staging",
         "agentware_lib.ops.team"
@@ -11889,6 +11928,7 @@
       "anchor_symbols": [
         "IGNORED",
         "LITERAL",
+        "_as_a_link",
         "_candidates",
         "_holds",
         "_link",
@@ -11919,6 +11959,7 @@
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
+        "agentware_lib.core.linkedpath",
         "agentware_lib.core.notenames",
         "agentware_lib.core.teamid",
         "agentware_lib.core.wholefile",

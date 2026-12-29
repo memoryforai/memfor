@@ -73,6 +73,13 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
 - **A note is saved where it was written**, also if somebody changes the default team or
   memory while the command runs. It used to stay in the folder without a word, until the
   next save there.
+- **What lies behind a folder junction of Windows is no note of yours.** Everybody may
+  make a junction there, and git goes into one as into an ordinary folder. So the notes
+  of another memory, or private files, could be saved, sent and indexed as notes of
+  your team. A junction is named as "a link" now, like a link on macOS and Linux, and
+  nothing goes into it. A skill with a junction in it is refused, like one with a link.
+- **`work stamp` changes nothing outside your `work/` folder.** It used to write its
+  header into the file or folder that a link in there leads to.
 - **The night saves, receives and sends like everybody else.** `dream` used to rebase the
   open folder and to call a backup sent that had not left the computer. Now it goes
   through the same save as every command, waits while you have a rebase or a merge open,
