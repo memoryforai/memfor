@@ -331,6 +331,7 @@ class TeamsTest(MergeTestCase):
         self.mine({"teams/ops/n.md": b"n\n", LIST: tag(l1=" a"), UI_LIST: tag(l1=" a")})
         merge = self.merge()
         self.assertAside(merge, "team gone", LIST, "teams/ops/n.md")
+        self.assertIn(os.sep + "id-ops" + os.sep, self.folders()[0])
         self.assertEqual([f for f in self.files(self.done) if "/ops/" in f], [])
         self.assertEqual(self.has(UI_LIST), tag(l1=" a"))
 
@@ -341,7 +342,8 @@ class TeamsTest(MergeTestCase):
         self.assertEqual(self.has("teams/new/.team-id"), b"id-b\n")
         self.assertIsNone(self.has("teams/new/mine.md"))
         self.assertEqual(self.kept("teams/new/mine.md"), [b"mine\n"])
-        self.assertIn(os.sep + "id-a" + os.sep, self.folders()[0])
+        # Nobody asks for the id of my team any more: the team that has its name sees it.
+        self.assertIn(os.sep + "id-b" + os.sep, self.folders()[0])
 
     def test_a_new_team_of_mine_stays(self):
         self.there({LIST: tag(l1=" b")})
@@ -442,10 +444,10 @@ class ShelfTest(MergeTestCase):
         self.two_clashes()
         real = shelf.lay
 
-        def lay(clone, path, *rest):
+        def lay(clone, path, *rest, **how):
             if path == UI_LIST:
                 raise gitenv.GitError("%s cannot be laid on the shelf: full" % path)
-            return real(clone, path, *rest)
+            return real(clone, path, *rest, **how)
 
         with mock.patch.object(shelf, "lay", lay), \
                 self.assertRaisesRegex(gitenv.GitError, UI_LIST):

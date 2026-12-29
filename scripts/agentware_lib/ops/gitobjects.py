@@ -157,10 +157,12 @@ def make(clone, rev, new, parents, title):
         gitenv.git(clone.top, *any_name, "read-tree", rev or "--empty", index=index)
         # What goes comes first: it may make room for a new name.
         rows = sorted(new.items(), key=lambda row: row[1] is not None)
+        # As long as the ids of this repository, which can have 64 signs.
+        gone = ("0", "0" * len(nothing(clone.top))) if None in new.values() else None
         if rows:
             gitenv.git(clone.top, *any_name, "update-index", "-z", "--index-info",
                        index=index, inp=b"".join(
-                           os.fsencode("%s %s\t%s\0" % (*(at or ("0", "0" * 40)), path))
+                           os.fsencode("%s %s\t%s\0" % (*(at or gone), path))
                            for path, at in rows))
         tree = gitenv.line(clone.top, "write-tree", index=index)
     return gitenv.line(

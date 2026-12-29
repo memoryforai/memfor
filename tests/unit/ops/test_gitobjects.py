@@ -82,6 +82,18 @@ class MakeTest(SaverTestCase):
         new = gitobjects.make(self.clone, None, {"a.md": ("100644", at)}, [], "t")
         self.assertEqual(gitobjects.entries(self.repo, new), {"a.md": ("100644", at)})
 
+    def test_a_repository_with_long_ids(self):
+        """`git init --object-format=sha256`: its ids have 64 signs."""
+        long = self.folder("long")
+        gitenv.git(long, "init", "-q", "--object-format=sha256")
+        clone = gitenv.Clone(long)
+        at = gitenv.line(long, "hash-object", "-w", "--stdin", inp=b"x")
+        first = gitobjects.make(clone, None, dict.fromkeys(
+            ("a.md", "b.md"), ("100644", at)), [], "t")
+        self.assertEqual(len(first), 64)
+        new = gitobjects.make(clone, first, {"a.md": None}, [first], "t")
+        self.assertEqual(gitobjects.entries(long, new), {"b.md": ("100644", at)})
+
     def test_what_changed_is_remembered_for_commits_only(self):
         """A branch moves, and nobody changes what is remembered."""
         first = self.git("rev-parse", "HEAD")

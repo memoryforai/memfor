@@ -16,7 +16,7 @@ registrar register_kb_git (ops.kbsync, which reads the ids here). Also does NOT 
 git state queries (ops.kbgit) or the git runners (core.gitio, and ops.gitenv for a commit).
 
 Layer deps: ops.staging -> core (config/frontmatter/orgkeys/paths/gitio/say) + knowledge
-(index) + same-layer ops edges to gitenv, kbgit, kbstage, saveanswer, savelists and saver.
+(index) + same-layer ops edges to gitenv, kbgit, kbstage, keyscan, saveanswer, savelists and saver.
 
 Determinism: read-only git introspection + deterministic string ops over the staged diff
 (INV-1). No new dependency (shells `git` only); every helper takes an explicit target dir and degrades gracefully.
@@ -54,6 +54,7 @@ from agentware_lib.ops.kbstage import (   # noqa: F401  (re-export)
 import agentware_lib.knowledge.index as index
 import agentware_lib.ops.gitenv as gitenv
 import agentware_lib.ops.gitobjects as gitobjects
+import agentware_lib.ops.keyscan as keyscan
 import agentware_lib.ops.saveanswer as saveanswer
 import agentware_lib.ops.savelists as savelists
 import agentware_lib.ops.saver as saver
@@ -151,6 +152,10 @@ def _kb_commit_subject(args, changed):
     tag = _sanitize_commit_tag(getattr(args, "tag", None))
     ctype = getattr(args, "type", None) or "chore"
     message = getattr(args, "message", None)
+    if message and keyscan.scan(message.encode("utf-8", "replace"))[0]:
+        sys.stderr.write("kb-git commit: refusing — the message holds what looks like a "
+                         "key, and it would go to everybody. Nothing was committed.\n")
+        return None
     # Name WHAT knowledge changed (deterministic, from the staged diff). Used as
     # the default summary, or appended as a compact suffix to a caller --message.
     topics = kb_changed_knowledge_topics(changed)
