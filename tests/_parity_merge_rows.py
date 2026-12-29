@@ -345,8 +345,8 @@ MERGE_ROWS = [
     _row("sec:push-retry-backoff-jitter", "security_trust",
          "Push retry with backoff and deterministic jitter, required because "
          "this tree has fanout AND graph run --concurrency",
-         DONOR, 53, "tests.integration.test_kb_push",
-         "remove the retry loop: simulated push contention fails the run"),
+         DONOR, 53, "tests.unit.ops.test_savesend",
+         "try once and not again: somebody who pushes in between leaves a note unsent"),
     _row("sec:knowledge-content-injection-scan", "security_trust",
          "Injection and conflict-marker scanning of KNOWLEDGE CONTENT before it "
          "is injected into a session",

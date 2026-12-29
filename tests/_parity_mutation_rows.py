@@ -125,8 +125,8 @@ MUTATION_PROBES = {
     "docs:walkthrough-is-executed": {
         "kind": "replace",
         "path": "docs/add-a-feature.md",
-        "find": "-EXPECTED_SURFACES = 129\n+EXPECTED_SURFACES = 130",
-        "replace": "-EXPECTED_SURFACES = 128\n+EXPECTED_SURFACES = 130"
+        "find": "-EXPECTED_SURFACES = 130\n+EXPECTED_SURFACES = 131",
+        "replace": "-EXPECTED_SURFACES = 129\n+EXPECTED_SURFACES = 131"
     },
     "skills:modular-development-procedure": {
         "kind": "delete-path",
@@ -513,9 +513,9 @@ MUTATION_PROBES = {
     },
     "sec:push-retry-backoff-jitter": {
         "kind": "replace",
-        "path": "scripts/agentware_lib/ops/kbsync.py",
-        "find": "    for attempt in range(1, attempts + 1):",
-        "replace": "    for attempt in range(1, 1):"
+        "path": "scripts/agentware_lib/ops/savesend.py",
+        "find": "        while not self._turn():",
+        "replace": "        if not self._turn():"
     },
     "sec:knowledge-content-injection-scan": {
         "kind": "replace",
