@@ -350,7 +350,8 @@ class StartTest(LineTestCase):
         said = self.opens("--team", "ops", "--harness", "codex", "./shop", "--", "exec", "hi")
         line = self.opened[0]
         self.assertEqual(line[1:3], ["exec", "hi"])
-        self.assertIn(self.record()["MEMORY"], " ".join(line))
+        self.assertIn("shell_environment_policy.set.AGENTWARE_KNOWLEDGE_DIR=" + json.dumps(
+            self.record()["MEMORY"], ensure_ascii=False), line)
         self.assertIn('default_permissions="memfor"', line)
         self.assertIn(saystart.told("no git"), said)
         for role in startcmd.ROLES.values():

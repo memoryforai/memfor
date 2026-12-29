@@ -283,7 +283,8 @@ class MemforTest(StartTestCase):
         # Before the bare `--` stand the options of Codex, behind the words of the person.
         end = got["words"].index("--")
         self.assertEqual(got["words"][:4] + got["words"][end:], words[2:])
-        self.assertIn(got["env"][startrecord.VARIABLE], " ".join(got["words"][4:end]))
+        self.assertIn("shell_environment_policy.set.%s=%s" % (startrecord.VARIABLE, json.dumps(
+            got["env"][startrecord.VARIABLE], ensure_ascii=False)), got["words"][4:end])
         self.assertTrue(os.path.samefile(got["folder"], REPO_ROOT))
         record = startrecord.read(got["env"][startrecord.VARIABLE])
         self.assertEqual((record["TEAM"], record["PROJECT"]), ("ops", self.shop))

@@ -88,8 +88,10 @@ class CodexTest(TypedLineTestCase):
     harness = "codex"
 
     def stand_in(self, model):
+        """Windows: Codex asks the system for the home folder, no variable, so the folder of
+        this test has to be named. The home of a person is the same for both."""
         self.write(self.home + "/.codex/config.toml", model.codex_toml())
-        return {}
+        return {"CODEX_HOME": self.home + "/.codex"} if os.name == "nt" else {}
 
     def test_the_own_memory_and_no_other(self):
         self.write(self.home + "/.codex/rules/memfor.rules", "".join(

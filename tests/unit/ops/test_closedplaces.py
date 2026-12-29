@@ -46,7 +46,7 @@ class ClosedTest(StartTestCase):
         self.assertIn(self.shop, closed)
         self.assertIn(os.path.join(self.ops, "deep"), closed)
         self.assertFalse([p for p in closed if self.ops.startswith(p)], closed)
-        self.assertTrue(inner.startswith(self.ops))
+        self.assertTrue(os.path.normpath(inner).startswith(self.ops))
 
     def test_the_folder_in_which_the_session_works(self):
         self.more_memories()

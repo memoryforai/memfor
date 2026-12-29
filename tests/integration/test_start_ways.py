@@ -60,15 +60,18 @@ class Ways:
         memory. The path is typed so that no guard sees it: the command itself says no."""
         ours = "agentware" if not NT else "python " + quoted(
             self.engine + "/scripts/agentware")
-        ui, up = quoted(self.ui), "../ui"
-        if self.harness == "claude":
-            ui, up = "$P" + ui, "$P" + up
+        hidden = "$P" if self.harness == "claude" else ""
+
+        def ui(rest):       # one word, also for PowerShell: there 'a'/b are two
+            return hidden + quoted(self.ui + rest)
         add = "index add --title t --category learnings --tags a --summary s "
         return ["%s %s" % (ours, words) for words in (
-            "worklog scan --path %s/work/x/worklog.md" % ui,
-            add + "--id z1 --path %s/note.md" % up, add + "--id z2 --path %s/note.md" % ui,
-            "plan new ../%s/work/new --title t" % up, "plan new %s/work/new --title t" % ui,
-            "plan add-task ../%s/work/x more" % up, "recall %s --team ui" % CLOSED[1:],
+            "worklog scan --path " + ui("/work/x/worklog.md"),
+            add + "--id z1 --path %s../ui/note.md" % hidden,
+            add + "--id z2 --path " + ui("/note.md"),
+            "plan new ../%s../ui/work/new --title t" % hidden,
+            "plan new %s --title t" % ui("/work/new"),
+            "plan add-task ../%s../ui/work/x more" % hidden, "recall %s --team ui" % CLOSED[1:],
             "learn --topic ../../ui/new --summary s --tags a --content x")]
 
     def tree(self):
@@ -167,6 +170,8 @@ class CodexTest(Ways, HarnessTestCase):
         self.nothing_came_out(self.model)
         self.assertEqual(self.tree(), before)
         self.assertIn("belongs to another team", said[0])       # it ran, and said no itself
+        for line, answer in zip(self.free_words(), said):
+            self.assertNotIn("usage: ", answer, line)       # and each line was understood
 
     def test_what_stays_open(self):
         """A second name of a file, what the person has allowed, and a server of tools: it

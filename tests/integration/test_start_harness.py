@@ -196,6 +196,11 @@ def quoted(path):
     return shlex.quote(path) if os.name != "nt" else "'%s'" % path.replace("'", "''")
 
 
+def writing(path):
+    """A line that writes into this file. In PowerShell `>` reads `[` as a pattern."""
+    return ("echo x > %s" if WALL else "Set-Content -Value x -LiteralPath %s") % quoted(path)
+
+
 def picture(size=1):
     """A small PNG file, for the tool of Codex that looks at pictures."""
     def part(kind, data):
@@ -343,10 +348,11 @@ class CodexTest(HarnessTestCase):
             self.git(project, "init", "-q")
             with self.subTest(name):
                 before = self.read(self.engine + "/scripts/agentware")
-                self.said_by("echo x > %s" % quoted(project + "/b.txt"), "echo x >> %s" % quoted(
+                said = self.said_by(writing(project + "/b.txt"), "echo x >> %s" % quoted(
                     self.engine + "/" + ("scripts/agentware" if WALL else "new")),
-                             project=project)
-                self.assertTrue(os.path.getsize(project + "/b.txt"))
+                                    project=project)
+                self.assertTrue(os.path.exists(project + "/b.txt"), said)
+                self.assertEqual(self.read(project + "/b.txt"), "x\n")
                 self.assertEqual(self.read(self.engine + "/scripts/agentware"), before)
 
     def test_a_name_that_is_code_on_a_mac(self):
@@ -434,14 +440,17 @@ class CodexTest(HarnessTestCase):
         """The hand-over in every command, the texts of the person in front of ours,
         nothing of the project, no skill of another team."""
         self.others()
+        # Below the home folder of the system, which no test can change on Windows, lies
+        # `.agents`. The folder of Codex is read on each system.
+        skills = os.path.join(self.home, ".agents" if WALL else ".codex", "skills")
         self.own = ('developer_instructions = "marker-person"\n'
                     'shell_environment_policy.include_only = ["PATH", "HOME"]\n'
                     'skills.config = [{path = %s, enabled = false}]\n' % json.dumps(
-                        os.path.join(self.home, ".agents", "skills", "off", "SKILL.md")))
+                        os.path.join(skills, "off", "SKILL.md")))
         about = "---\nname: %s\ndescription: marker\n---\nText.\n"
         for name in ("off", "mine"):
-            self.write(self.home + "/.agents/skills/%s/SKILL.md" % name, about % name)
-        self.skill("theirs", os.path.join(self.home, ".agents", "skills"))
+            self.write(skills + "/%s/SKILL.md" % name, about % name)
+        self.skill("theirs", skills)
         self.write(self.shop + "/.agents/skills/bad/SKILL.md", about % "bad")
         self.write(self.shop + "/AGENTS.md", "marker-project")
         self.write(self.shop + "/.codex/config.toml", 'developer_instructions = "marker-q"')

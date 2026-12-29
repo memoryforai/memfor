@@ -1,6 +1,5 @@
 """Owning test for agentware_lib.ops.gate and scripts/hooks/gate.sh."""
 
-from tests._paths import REPO_ROOT
 from tests.unit.core._record_support import CHAT, Session
 from tests.unit.ops._start_support import StartTestCase
 
@@ -15,8 +14,8 @@ import agentware_lib.core.paths as paths
 import agentware_lib.core.startrecord as startrecord
 from agentware_lib.core.gitio import git_bash
 import agentware_lib.ops.gate as gate
+import agentware_lib.ops.harnessopts as harnessopts
 
-SCRIPT = os.path.join(REPO_ROOT, "scripts", "hooks", "gate.sh")
 BASH = git_bash() if os.name == "nt" else "/bin/bash"      # a Mac has version 3.2
 
 
@@ -234,40 +233,71 @@ class ToolTest(GateTestCase):
 
 
 class ScriptTest(GateTestCase):
+    """The script, by the line that a start writes for it, in a shell as Claude Code opens
+    one: Git Bash on Windows, and in the folder of the project."""
 
-    def call(self, *words, stdin=None, env=None):
-        stdin = json.dumps({"session_id": CHAT, "source": "startup"}) if stdin is None else stdin
-        return subprocess.run([BASH, SCRIPT] + list(words), input=stdin.encode(),
+    def run_line(self, line, stdin, env=None):
+        return subprocess.run([BASH, "-c", line], input=stdin.encode(), cwd=self.shop,
                               env=dict(os.environ, **(env or {})), stdout=subprocess.PIPE,
                               stderr=subprocess.PIPE, timeout=60)
 
+    def call(self, event, mode, stdin=None, env=None):
+        stdin = json.dumps({"session_id": CHAT, "source": "startup"}) if stdin is None else stdin
+        line = harnessopts._hook(self.made, event, mode == "locked")["command"]
+        return self.run_line(line, stdin, env)
+
+    def test_the_lines_of_the_settings_file(self):
+        """On Windows this is the only guard, so each of its answers is asked for here."""
+        self.more_memories()
+        done = harnessopts.options(self.made, self.shop, "work", [])
+        with open(done.files[0], encoding="utf-8") as f:
+            hooks = json.load(f)["hooks"]
+
+        def said(event, **given):
+            (hook,), = [group["hooks"] for group in hooks[event]]
+            ran = self.run_line(hook["command"], json.dumps(dict(
+                {"session_id": CHAT, "cwd": self.shop, "hook_event_name": event}, **given)))
+            self.assertEqual((ran.returncode, ran.stderr), (0, b""), event)
+            return json.loads(ran.stdout or b"null")
+
+        def tool(path):
+            return said(gate.TOOL, tool_name="Bash", tool_input={
+                "command": "cat '%s'" % path.replace(os.sep, "/")})
+        self.blocked(said(gate.PROMPT), "does not know to which team this chat")
+        self.goes_on(said(gate.START, source="startup"), "memfor: notes go to ops.")
+        self.goes_on(said(gate.PROMPT))
+        self.goes_on(tool(self.ops + "/note.md"))
+        no = tool(self.ui + "/note.md")["hookSpecificOutput"]
+        self.assertEqual(no["permissionDecision"], "deny")
+        self.assertIn("belongs to another team", no["permissionDecisionReason"])
+
     def test_the_script(self):
-        done = self.call("SessionStart", "open", self.made.path)
+        done = self.call("SessionStart", "open")
         self.assertEqual((done.returncode, done.stderr), (0, b""))
         self.assertEqual(json.loads(done.stdout)["systemMessage"],
                          "memfor: notes go to your memory.")
-        done = self.call("UserPromptSubmit", "open", self.made.path)
+        done = self.call("UserPromptSubmit", "open")
         self.assertEqual((done.returncode, done.stdout, done.stderr), (0, b"", b""))
 
     def test_a_project_changes_nothing_in_it(self):
         self.write(self.shop + "/json.py", "raise SystemExit(3)\n")
-        done = self.call("SessionStart", "open", self.made.path,
+        done = self.call("SessionStart", "open",
                          env={"PYTHONPATH": self.shop, "PYTHONSTARTUP": self.shop + "/json.py"})
         self.assertIn(b"notes go to", done.stdout)
 
     def test_input_that_is_none(self):
         for mode in ("open", "locked"):
             for stdin in ("", "{", "[]", "null"):
-                done = self.call("UserPromptSubmit", mode, self.made.path, stdin=stdin)
+                done = self.call("UserPromptSubmit", mode, stdin=stdin)
                 self.assertEqual(done.returncode, 0, done.stderr)
                 self.assertEqual(json.loads(done.stdout).get("decision"),
                                  "block" if mode == "locked" else None, (mode, stdin))
-        said = json.loads(self.call("PreToolUse", "locked", self.made.path, stdin="{").stdout)
+        said = json.loads(self.call("PreToolUse", "locked", stdin="{").stdout)
         self.assertEqual(said["hookSpecificOutput"]["permissionDecision"], "deny")
 
     def test_without_python(self):
         for mode, code in (("open", 0), ("locked", 2)):
-            done = self.call("UserPromptSubmit", mode, self.made.path, env={
+            done = self.call("UserPromptSubmit", mode, env={
                 "PATH": self.folder("empty"), "AW_PYTHON": ""})
             self.assertEqual(done.returncode, code)
             self.assertIn(b"needs Python 3", done.stderr)

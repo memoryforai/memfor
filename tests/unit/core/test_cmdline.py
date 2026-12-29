@@ -155,7 +155,7 @@ class ArgsFileTest(WorldTestCase):
             self.assertEqual(os.path.exists(path), stays, code)
         line = cmdline.Line(["--args-file", path])
         line.words()
-        os.rename(self.file(["the next one"], "memfor-args-2.json"), path)
+        os.replace(self.file(["the next one"], "memfor-args-2.json"), path)
         line.done(0)
         self.assertTrue(os.path.exists(path), "another file under the same name")
         self.assertEqual(cmdline.Line(["learn"]).done(0), 0)
@@ -169,14 +169,16 @@ class ArgsFileTest(WorldTestCase):
         self.assertEqual(self.everything(), before, "it is never changed or deleted")
 
     def test_any_other_file_is_refused_and_stays(self):
-        own = "memfor-args-1.json"
+        own, gone = "memfor-args-1.json", os.path.join(self.temporary, "memfor-args-no.json")
+        with self.assertRaises(FileNotFoundError) as missing:
+            os.lstat(gone)      # each system has its own words for it
         for path, want in (
                 (self.file(name="notes.json"), "its name is not"),
                 (self.file(name="memfor-args-1.txt"), "its name is not"),
                 (self.file(folder=self.folder("shop"), name=own), "it does not lie in"),
                 (self.file(folder=self.folder("tmp", "below"), name=own),
                  "it does not lie in"),
-                (os.path.join(self.temporary, "memfor-args-no.json"), "No such file"),
+                (gone, missing.exception.strerror),
                 (self.folder("tmp", "memfor-args-folder.json"), "it is no ordinary file"),
                 ("a\0b", "")):
             with self.subTest(path=path):
