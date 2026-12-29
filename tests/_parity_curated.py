@@ -492,4 +492,8 @@ CURATED_ROWS = MERGE_ROWS + [
          "drop the defensive copy in `_select_agent_sessions` (`r = dict(r)` -> "
          "`r = r`): the rollup then stamps `_identity` and `cost_usd` onto the "
          "CACHED rows, and the no-mutation assertion reddens"),
+    _row("surface:register-install", "cli_surface",
+         "`agentware register-install`: the record of an installation, saved beside config.env, and its registration",
+         LOCAL, 73, "tests.unit.features.test_installrecord",
+         "make a new id on every call: one computer would count as many installations"),
 ]

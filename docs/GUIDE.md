@@ -10,8 +10,8 @@ that you own completely, and how everything is tracked deterministically.
 - **A persistent memory layer that is 100% yours.** Your knowledge, learnings,
   project context, agent-created skills, work plans, and a full log of every
   session all live as plain **Markdown + JSON files in a directory you choose**,
-  on your own disk. No service, no account, no fee, nothing phoned home. You can
-  read it, edit it, grep it, back it up, or put it in your own private git repo.
+  on your own disk. 100% private memory, and no fee. You can read it, edit it,
+  grep it, back it up, or put it in your own private git repo.
   If you delete the agentware package tomorrow, your knowledge base still stands
   on its own.
 - **An orchestrator that never changes as you work.** The cloned package is
@@ -44,6 +44,13 @@ After that you never run onboarding again.
 
 > Your knowledge dir is pinned in `~/.agentware/config.env` (in your HOME, not the
 > package). Override per-shell anytime with `export AGENTWARE_KNOWLEDGE_DIR=...`.
+
+> **The end of an installation.** `scripts/agentware register-install` checks that
+> git, bash, jq and Claude Code or Codex are there and says "Installation
+> successful." It keeps a small record in `~/.agentware/install.json`: a random id,
+> the day, system, processor, version, Python version, which of the two agents is
+> installed, and how memfor was installed. No name, path or address. Look at it
+> with `scripts/agentware register-install --show`. It stays on your computer.
 
 ---
 
@@ -636,6 +643,14 @@ and run *execute* on a **local model** (`gpt-oss-20b` via LM Studio + Codex).
   (default 3) stalled main iterations; opt-in `AGENTWARE_MAIN_FALLBACK=claude`
   retries a stalled iteration on cloud; pre+post stay cloud; revert with
   `config --set-main-cli claude`.
+- **Per-run model flags, per-task tags, and escalation:** pass `--pre-model`,
+  `--main-model`, or `--post-model` for a single run, tag open tasks directly
+  after their number (`- ⬜ **1** [model: haiku] ...`), and add
+  `--fallback-model M --escalate-after N` (default `2`, capped by
+  `AGENTWARE_NOPROGRESS_LIMIT`) to escalate an incomplete open task to `M` after
+  `N` iterations (resolving CLI + provider together, while passing unrecognised
+  runtime model IDs through unchanged and letting `--main-model` override plan
+  tags). See [docs/loop.md](loop.md#per-phase-routing--the-hybrid-local-executor-profile).
 - **One-time LM Studio PRE-FLIGHT**, **benchmark KB-isolation** (sandbox KB at
   `$HOME/.agentware-bench-sandbox`, never `init`/onboarding, env passed per-command
   only), the **cost/billing-safety invariant** (subscription-only, no API key, no
@@ -921,13 +936,66 @@ or rewrites, and never flips the audit exit code.
 
 ```bash
 scripts/agentware metrics [--session <sid> | --feature <name> | --since YYYY-MM-DD] \
-  [--format text|json]
+  [--prices <file.json>] [--format text|json]
 ```
 
 Parses your own session transcripts (`logs/sessions/<sid>/main.jsonl` plus
 `subagents/*.jsonl`) into per-session + aggregate rows: turn count, wall time, token
-usage (input / output / cache-creation / cache-read), tool-call counts by tool, and
-subagent count. Read-only; tolerant of malformed or missing fields.
+usage (input / output / cache-creation / cache-read), estimated cost, tool-call counts
+by tool, and subagent count. Read-only; tolerant of malformed or missing fields.
+
+**What is counted.** A transcript writes one message of the model as several lines, one
+for each part, and repeats the token usage on every line. The report counts each message
+once: `turns` is the number of messages, and its tokens are added once. If a later line
+of the same message has other numbers, the later ones count. Tool calls are read from
+every line. A subagent has its own transcript, which is counted on its own and added to
+its session. Transcripts in subfolders of `subagents/` are not read yet.
+
+**What the cost is.** Tokens times the list price of the model, in dollars. The built-in
+Claude prices were read on 29 December 2026 from
+[Anthropic's price page](https://platform.claude.com/docs/en/about-claude/pricing). They
+tell apart cache writes kept for five minutes and for one hour, and prompts above 100,000
+tokens where a model charges more for them (Haiku 5.5). Fast mode and the prices for
+US-only processing are left out, so such use costs more than the report says. It is an
+estimate, not your bill; with a subscription you do not pay by token.
+
+**Models without a price.** A model that is not in the price table still gets a cost: that
+of an older version if its id matches one, otherwise the default row. `--format json`
+names every such model in `aggregate.unpriced_models`; the list is empty if all have a
+price of their own. The text report does not show it. An id that only adds a word to one
+in the table, such as `gpt-5-nano`, takes that price and is not named.
+
+**Your own prices.** `--prices <file.json>` takes dollars for a million tokens, keyed by
+a part of the model id. If several keys match, the one that reaches furthest into the id
+wins, then the longer one:
+
+```json
+{
+  "claude-opus-5-6": {
+    "input": 4, "output": 20,
+    "cache_creation_input_tokens": 5,
+    "cache_read_input_tokens": 0.2,
+    "cache_creation_1h": 8
+  }
+}
+```
+
+- `cache_creation_input_tokens` is the price of a cache write for five minutes.
+  `cache_creation_1h` is the one for an hour. It is optional: without it, all cache writes
+  have the first price.
+- `long_prompt` is optional too: an object with the same fields, for messages with more
+  than 100,000 prompt tokens (input, cache writes and cache reads together).
+- The file is laid over the built-in table, and your row wins: a row `claude-opus-4` also
+  prices Opus 4.8, which is then named in `unpriced_models`, because the price is that of
+  another version. A file with a row `default` replaces the built-in table completely.
+
+**Which sessions are steps of the loop.** The first message of a session decides, and
+nothing after it: it begins with one of the loop's own prompts, or with the marker
+`AGENTWARE_STAGE=loop-pre`, `loop-main` or `loop-post`. Quoting either later on changes
+nothing. The label is the field `stage` of a session, and `aggregate.phase_costs` adds up
+the cost for each. The loop's review and merge steps are not part of these three and have
+no loop label. Steps run with Codex have none either: their transcript does not hold the
+prompt.
 
 ### Every package update is benchmarked
 

@@ -279,8 +279,8 @@ the scaffold: *a generator that moved its own pin would certify its own change.*
 ```
 
 ```diff path=tests/gates/test_parser_golden.py
--EXPECTED_SURFACES = 128
-+EXPECTED_SURFACES = 129
+-EXPECTED_SURFACES = 129
++EXPECTED_SURFACES = 130
 ```
 
 `EXPECTED_SURFACES` counts `1 root + verbs + sub-verbs`: raise it by one per new

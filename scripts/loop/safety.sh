@@ -51,6 +51,15 @@ progress_signature() {
 # run):  scripts/agentware config --set-main-cli claude
 NOPROGRESS_LIMIT="${AGENTWARE_NOPROGRESS_LIMIT:-3}"
 
+# validate_escalation_args — fail at startup when --fallback-model is set and
+# --escalate-after exceeds NOPROGRESS_LIMIT (so stalls would abort before fallback runs).
+validate_escalation_args() {
+  if [[ -n "${FALLBACK_MODEL:-}" && "${ESCALATE_AFTER:-2}" -gt "$NOPROGRESS_LIMIT" ]]; then
+    echo "Error: --escalate-after ($ESCALATE_AFTER) exceeds AGENTWARE_NOPROGRESS_LIMIT ($NOPROGRESS_LIMIT); escalation would never run before aborting." >&2
+    exit 1
+  fi
+}
+
 # ---- SAFETY: blocker-halt seam (invocation-cwd-context feature) ----
 # When an agent emits AW_BLOCKER_HALT (e.g. because it cannot resolve which
 # checkout to target and is in loop mode), the loop exits cleanly with a
@@ -98,6 +107,42 @@ check_no_progress() {
   else
     noprogress_streak=0   # any real progress resets the consecutive-stall streak
   fi
+}
+
+# check_task_escalation — count incomplete iterations spent on the active open task
+# separately from noprogress_streak, upgrading once to FALLBACK_MODEL at ESCALATE_AFTER.
+# Sets _escalated_now=true when escalation triggers and always returns 0 (set -e safe).
+check_task_escalation() {
+  _escalated_now=false
+  local post_task_id
+  post_task_id="$(current_task_id)"
+  [[ -n "$post_task_id" && "$post_task_id" == "${active_task_id:-}" ]] || return 0
+  task_iterations=$(( ${task_iterations:-0} + 1 ))
+  [[ -n "${FALLBACK_MODEL:-}" && "${task_escalated:-false}" != true ]] || return 0
+  [[ $task_iterations -ge ${ESCALATE_AFTER:-2} ]] || return 0
+
+  local cur_spec="${ACTIVE_MAIN_MODEL:-$MAIN_MODEL}"
+  local cur_axes="" fb_axes=""
+  if declare -F resolve_role_axes >/dev/null 2>&1; then
+    local R_CLI R_MODEL R_LOCAL
+    if resolve_role_axes main 2>/dev/null; then
+      cur_axes="$R_CLI|$R_LOCAL|$R_MODEL"
+    fi
+    if _apply_model_spec "$FALLBACK_MODEL" "$MAIN_CLI" "${MAIN_LOCAL:-}" 2>/dev/null; then
+      fb_axes="$R_CLI|$R_LOCAL|$R_MODEL"
+    fi
+    if [[ -n "$cur_axes" && "$cur_axes" == "$fb_axes" ]]; then
+      return 0
+    fi
+  elif [[ "${cur_spec:-}" == "$FALLBACK_MODEL" ]]; then
+    return 0
+  fi
+
+  log "⚠ Task ${active_task_id:-?} stayed open after $task_iterations iteration(s) on '${cur_spec:-default}' — escalating to fallback model '$FALLBACK_MODEL'."
+  ACTIVE_MAIN_MODEL="$FALLBACK_MODEL"
+  task_escalated=true
+  noprogress_streak=0
+  _escalated_now=true
 }
 
 # ---- REVERSE LOOP-GUARD (feature 260712-scheduler-updater, Task 9;

@@ -34,10 +34,10 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 575,
+    "rows": 576,
     "by_dimension": {
       "assets": 20,
-      "cli_surface": 130,
+      "cli_surface": 131,
       "docs_templates": 14,
       "dream_maintenance": 7,
       "env_config": 82,
@@ -51,13 +51,13 @@
       "test_corpus": 256
     },
     "by_status": {
-      "required": 566,
+      "required": 567,
       "excluded": 5,
       "superseded": 4
     },
     "by_verification": {
       "generated": 482,
-      "curated": 88,
+      "curated": 89,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -1480,6 +1480,27 @@
       "verification": "generated"
     },
     {
+      "id": "surface:register-install",
+      "dimension": "cli_surface",
+      "capability": "`agentware register-install`: the record of an installation, saved beside config.env, and its registration",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 73,
+      "evidence": {
+        "test": "tests.unit.features.test_installrecord",
+        "mutation": "make a new id on every call: one computer would count as many installations",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/features/installrecord.py",
+          "find": "known or str(uuid.uuid4())",
+          "replace": "str(uuid.uuid4())"
+        }
+      }
+    },
+    {
       "id": "surface:relate",
       "dimension": "cli_surface",
       "capability": "parser node `agentware relate` with 6 actions",
@@ -2192,8 +2213,8 @@
         "probe": {
           "kind": "replace",
           "path": "docs/add-a-feature.md",
-          "find": "-EXPECTED_SURFACES = 128\n+EXPECTED_SURFACES = 129",
-          "replace": "-EXPECTED_SURFACES = 127\n+EXPECTED_SURFACES = 129"
+          "find": "-EXPECTED_SURFACES = 129\n+EXPECTED_SURFACES = 130",
+          "replace": "-EXPECTED_SURFACES = 128\n+EXPECTED_SURFACES = 130"
         }
       }
     },

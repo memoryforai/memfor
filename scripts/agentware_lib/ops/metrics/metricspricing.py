@@ -2,7 +2,9 @@
 
 Owns: the deterministic, read-only COST layer over parsed session rows --
   * pricing: the default price table (_DEFAULT_PRICES) + token->component map
-    (_PRICE_COMPONENT), longest-substring model lookup (_price_for), the pure
+    (_PRICE_COMPONENT), longest-substring model lookup (_price_key/_price_for),
+    whether a model has a price of its own (_is_unpriced; the report lists the others
+    as `unpriced_models`), the pure
     usage->cost (_usage_cost), the per-day cost-anomaly tuning
     (_COST_ANOMALY_FACTOR/_COST_ANOMALY_MIN_HISTORY), the rollup builders
     (_cost_record/_finalize_record/_rollup_bucket -- the get-or-create the three
@@ -103,13 +105,101 @@ def _context_window_for_rows(rows):
 # configurable via `metrics --prices <file.json>` (a JSON object of the same
 # shape) so no real cost number is hard-coded into behaviour. The cost math is
 # PURE: cost = sum(tokens_of_type * price_of_type) / 1e6 — no collection added.
+#
+# Two prices are optional in a row. "cache_creation_1h" is for cache writes kept
+# one hour ("cache_creation_input_tokens" is for five minutes, and for both if the
+# row has no other). "long_prompt" holds the prices of a message whose prompt is
+# longer than sessionusage._LONG_PROMPT_TOKENS.
+#
+# Claude prices read 2026-12-29 at
+# https://platform.claude.com/docs/en/about-claude/pricing — without fast mode and
+# US-only prices. A new version needs a row of its own: until it has one it gets
+# the nearest price and is named in `unpriced_models`.
 _DEFAULT_PRICES = {
+    "claude-fable-5-2": {
+        "input": 8.0, "output": 40.0,
+        "cache_creation_input_tokens": 10.0, "cache_read_input_tokens": 0.2,
+        "cache_creation_1h": 16.0},
+    "claude-fable-5-1": {
+        "input": 10.0, "output": 50.0,
+        "cache_creation_input_tokens": 12.5, "cache_read_input_tokens": 0.25,
+        "cache_creation_1h": 20.0},
+    "claude-fable-5": {
+        "input": 10.0, "output": 50.0,
+        "cache_creation_input_tokens": 12.5, "cache_read_input_tokens": 1.0,
+        "cache_creation_1h": 20.0},
+    "claude-opus-5-6": {
+        "input": 4.0, "output": 20.0,
+        "cache_creation_input_tokens": 5.0, "cache_read_input_tokens": 0.2,
+        "cache_creation_1h": 8.0},
+    "claude-opus-5-5": {
+        "input": 4.0, "output": 20.0,
+        "cache_creation_input_tokens": 5.0, "cache_read_input_tokens": 0.2,
+        "cache_creation_1h": 8.0},
+    "claude-opus-5": {
+        "input": 5.0, "output": 25.0,
+        "cache_creation_input_tokens": 6.25, "cache_read_input_tokens": 0.5,
+        "cache_creation_1h": 10.0},
+    "claude-opus-4-8": {
+        "input": 5.0, "output": 25.0,
+        "cache_creation_input_tokens": 6.25, "cache_read_input_tokens": 0.5,
+        "cache_creation_1h": 10.0},
+    "claude-opus-4-7": {
+        "input": 5.0, "output": 25.0,
+        "cache_creation_input_tokens": 6.25, "cache_read_input_tokens": 0.5,
+        "cache_creation_1h": 10.0},
+    "claude-opus-4-6": {
+        "input": 5.0, "output": 25.0,
+        "cache_creation_input_tokens": 6.25, "cache_read_input_tokens": 0.5,
+        "cache_creation_1h": 10.0},
+    "claude-opus-4-5": {
+        "input": 5.0, "output": 25.0,
+        "cache_creation_input_tokens": 6.25, "cache_read_input_tokens": 0.5,
+        "cache_creation_1h": 10.0},
+    "claude-opus-4-1": {
+        "input": 15.0, "output": 75.0,
+        "cache_creation_input_tokens": 18.75, "cache_read_input_tokens": 1.5,
+        "cache_creation_1h": 30.0},
     "claude-opus-4": {
         "input": 15.0, "output": 75.0,
-        "cache_creation_input_tokens": 18.75, "cache_read_input_tokens": 1.5},
+        "cache_creation_input_tokens": 18.75, "cache_read_input_tokens": 1.5,
+        "cache_creation_1h": 30.0},
+    "claude-sonnet-5-6": {
+        "input": 2.0, "output": 10.0,
+        "cache_creation_input_tokens": 2.5, "cache_read_input_tokens": 0.1,
+        "cache_creation_1h": 4.0},
+    "claude-sonnet-5-5": {
+        "input": 2.0, "output": 10.0,
+        "cache_creation_input_tokens": 2.5, "cache_read_input_tokens": 0.1,
+        "cache_creation_1h": 4.0},
+    "claude-sonnet-5": {
+        "input": 2.0, "output": 10.0,
+        "cache_creation_input_tokens": 2.5, "cache_read_input_tokens": 0.2,
+        "cache_creation_1h": 4.0},
+    "claude-sonnet-4-6": {
+        "input": 3.0, "output": 15.0,
+        "cache_creation_input_tokens": 3.75, "cache_read_input_tokens": 0.3,
+        "cache_creation_1h": 6.0},
+    "claude-sonnet-4-5": {
+        "input": 3.0, "output": 15.0,
+        "cache_creation_input_tokens": 3.75, "cache_read_input_tokens": 0.3,
+        "cache_creation_1h": 6.0},
     "claude-sonnet-4": {
         "input": 3.0, "output": 15.0,
-        "cache_creation_input_tokens": 3.75, "cache_read_input_tokens": 0.3},
+        "cache_creation_input_tokens": 3.75, "cache_read_input_tokens": 0.3,
+        "cache_creation_1h": 6.0},
+    "claude-haiku-5-5": {
+        "input": 0.1, "output": 0.5,
+        "cache_creation_input_tokens": 0.125, "cache_read_input_tokens": 0.01,
+        "cache_creation_1h": 0.2,
+        "long_prompt": {
+            "input": 0.5, "output": 2.5,
+            "cache_creation_input_tokens": 0.625,
+            "cache_read_input_tokens": 0.05, "cache_creation_1h": 1.0}},
+    "claude-haiku-4-5": {
+        "input": 1.0, "output": 5.0,
+        "cache_creation_input_tokens": 1.25, "cache_read_input_tokens": 0.1,
+        "cache_creation_1h": 2.0},
     "claude-haiku-4": {
         "input": 1.0, "output": 5.0,
         "cache_creation_input_tokens": 1.25, "cache_read_input_tokens": 0.1},
@@ -137,6 +227,26 @@ _DEFAULT_PRICES = {
 }
 
 
+# These rows win over a SHORTER key of a price file, as they always did: a file that
+# names "gpt-5" does not mean "gpt-5-mini". Every other built-in row gives way to it
+# (see load_price_table), so that a row added here never takes over a model that
+# somebody's file prices already. A new row does not belong in this list.
+_ROWS_KEPT_BESIDE_A_FILE = frozenset((
+    "claude-opus-4", "claude-sonnet-4", "claude-haiku-4", "claude-3-5-haiku",
+    "claude-3-5-sonnet", "gpt-5-codex", "gpt-5-mini", "gpt-5", "default"))
+
+
+# A key that ends in a version number of one or two digits. More digits are (a part
+# of) a date, which a price file may cut anywhere.
+_VERSION_KEY_RE = re.compile(r"(?<!\d)\d{1,2}$")
+
+
+# What stands behind a key that ends in a number when the id is a NEWER version:
+# "-7" or ".1" ("claude-opus-5-7"). A date ("-20250514"), "-0" and the size of the
+# context window ("-1m") are the same one.
+_NEWER_VERSION_RE = re.compile(r"[-.][1-9]\d?(?![\da-z])")
+
+
 # Maps each token-usage key to its price-table component.
 _PRICE_COMPONENT = {
     "input_tokens": "input",
@@ -154,26 +264,87 @@ _COST_ANOMALY_FACTOR = 2.0
 _COST_ANOMALY_MIN_HISTORY = 3
 
 
-def _price_for(model, prices):
-    """Return the price entry for a model id (longest substring match wins)."""
-    best_key, best_len = None, -1
+def _behind_key(key, model):
+    """What follows `key` in a model id, or None if the key does not match.
+
+    A match is a substring, but never one that ends in the middle of a number:
+    "claude-fable-5-2" stands in "claude-fable-5-20261201", which is Fable 5 with a
+    date and not Fable 5.2."""
+    at = model.find(key)
+    if at < 0:
+        return None
+    rest = model[at + len(key):]
+    if rest[:1].isdigit() and _VERSION_KEY_RE.search(key):
+        return None
+    return rest
+
+
+def _price_key(model, prices):
+    """The table key that prices a model id, or None if only the default is left.
+
+    The key that reaches furthest into the id wins, then the longer one. So a file
+    may say "opus-5-7" without the "claude-" in front: it knows more about
+    "claude-opus-5-7" than the longer "claude-opus-5" does."""
+    model = model or ""
+    best_key, best = None, None
     for key in prices:
-        if key == "default":
-            continue
-        if key in (model or "") and len(key) > best_len:
-            best_key, best_len = key, len(key)
-    if best_key is not None:
-        return prices[best_key]
+        rest = None if key == "default" else _behind_key(key, model)
+        if rest is not None and (best is None or (-len(rest), len(key)) > best):
+            best_key, best = key, (-len(rest), len(key))
+    return best_key
+
+
+def _price_for(model, prices):
+    """Return the price entry for a model id: its row, else the default."""
+    key = _price_key(model, prices)
+    if key is not None:
+        return prices[key]
     return prices.get("default", _DEFAULT_PRICES["default"])
 
 
-def _usage_cost(usage, price):
-    """Pure cost ($) for a usage dict under a price entry ($ per 1M tokens)."""
+def _is_unpriced(model, prices):
+    """True if a model id has no price of its own: no row at all, or only the row
+    of an older version (see _NEWER_VERSION_RE). It is still priced, with the
+    default or the nearest row; the report names it so that nobody takes the
+    figure for the real price."""
+    key = _price_key(model, prices)
+    if key is None:
+        return True
+    return key[-1:].isdigit() and bool(
+        _NEWER_VERSION_RE.match(_behind_key(key, model or "")))
+
+
+def _tokens_cost(usage, one_hour, price):
+    """Cost of a usage dict in millionths of a dollar. `one_hour` of its cache
+    writes were kept for one hour; a row without that price has one for both."""
     total = 0.0
     for k in _USAGE_KEYS:
         comp = _PRICE_COMPONENT[k]
         total += usage.get(k, 0) * float(price.get(comp, 0.0))
-    return total / 1_000_000.0
+    if one_hour and "cache_creation_1h" in price:
+        total += one_hour * (
+            float(price["cache_creation_1h"])
+            - float(price.get("cache_creation_input_tokens", 0.0)))
+    return total
+
+
+def _usage_cost(usage, price):
+    """Pure cost ($) for a usage dict under a price entry ($ per 1M tokens).
+
+    `price_split` (written by sessionusage._note_price_split, absent if there is
+    nothing special) says which part was written for one hour and which part belongs
+    to long prompts. Both are part of the four counts, so the long part is taken OUT
+    of the normal one before each is priced."""
+    split = usage.get("price_split") or {}
+    one_hour = split.get("cache_1h", 0)
+    long_price = price.get("long_prompt")
+    if not long_price:
+        return _tokens_cost(usage, one_hour, price) / 1_000_000.0
+    long = {k: split.get("long_" + k, 0) for k in _USAGE_KEYS}
+    long_one_hour = split.get("long_cache_1h", 0)
+    normal = {k: usage.get(k, 0) - long[k] for k in _USAGE_KEYS}
+    return (_tokens_cost(normal, one_hour - long_one_hour, price)
+            + _tokens_cost(long, long_one_hour, long_price)) / 1_000_000.0
 
 
 def _median(values):
@@ -233,7 +404,8 @@ def _price_row_models(row, prices, by_model):
         mcost = _usage_cost(usage, price)
         row_cost += mcost
         priced_models[model] = {
-            "tokens": dict(usage),
+            # The four keys only: `price_split` has done its work above.
+            "tokens": {k: usage.get(k, 0) for k in _USAGE_KEYS},
             "total_tokens": sum(usage.get(k, 0) for k in _USAGE_KEYS),
             "cost_usd": round(mcost, 6),
         }
@@ -272,8 +444,9 @@ def apply_pricing(rows, agg, prices):
     """Derive PURE cost/cache/model/feature/day rollups onto rows + aggregate.
 
     Mutates each row in `rows` (adds per-model cost + row cost_usd) and `agg`
-    (adds cost_usd, cache_read_ratio, by_model, by_day, by_feature and a
-    cost-anomaly flag per day). No collection, no I/O — derived only from the
+    (adds cost_usd, cache_read_ratio, by_model, by_day, by_feature, a cost-anomaly
+    flag per day and `unpriced_models`, the models with tokens but without a price
+    of their own). No collection, no I/O — derived only from the
     already-parsed token usage. Deterministic."""
     by_model = {}
     by_day = {}
@@ -314,10 +487,46 @@ def apply_pricing(rows, agg, prices):
     agg["by_day"] = by_day
     agg["by_feature"] = by_feature
     agg["cost_anomaly_dates"] = anomaly_dates
+    agg["unpriced_models"] = sorted(
+        model for model, rec in by_model.items()
+        if rec["total_tokens"] and _is_unpriced(model, prices))
+
+
+def _price_entry_error(model, entry):
+    """What is wrong with one row of a price file, or None.
+
+    The two optional prices are checked here, because a wrong one would otherwise
+    end the report in the middle, and only for a chat that needs it."""
+    for row in (entry, entry.get("long_prompt", {})):
+        if not isinstance(row, dict):
+            return "long_prompt of price entry %r must be an object" % model
+        one_hour = row.get("cache_creation_1h", 0)
+        if isinstance(one_hour, bool) or not isinstance(one_hour, (int, float)):
+            return "cache_creation_1h of price entry %r must be a number" % model
+    return None
+
+
+def _lay_over_builtin(mine):
+    """The built-in table with the rows of a price file on top.
+
+    A built-in row that is a longer version of a key in the file gives way to it: a
+    file with only "claude-opus-4" goes on pricing Opus 4.8. Where an OLDER built-in
+    row would then take over (a file says "claude-opus", the row of Opus 4 stays, and
+    Opus 4.8 would get its price), the row takes the price of the file."""
+    merged = {
+        key: entry for key, entry in _DEFAULT_PRICES.items()
+        if key in _ROWS_KEPT_BESIDE_A_FILE or _price_key(key, mine) is None}
+    gave_way = [key for key in _DEFAULT_PRICES if key not in merged]
+    merged.update(mine)
+    merged.update({key: mine[_price_key(key, mine)] for key in gave_way
+                   if _price_key(key, merged) not in mine})
+    return merged
 
 
 def load_price_table(path):
-    """Load + validate a JSON price table; returns (prices, error_or_None)."""
+    """Load + validate a JSON price table; returns (prices, error_or_None).
+
+    A table without `default` is laid over the built-in one."""
     try:
         with open(path, "r", encoding="utf-8") as f:
             data = json.load(f)
@@ -328,11 +537,12 @@ def load_price_table(path):
     for model, entry in data.items():
         if not isinstance(entry, dict):
             return None, "price entry for %r must be an object" % model
+        wrong = _price_entry_error(model, entry)
+        if wrong:
+            return None, wrong
     if "default" not in data:
         # merge over defaults so a partial table still prices unknown models
-        merged = dict(_DEFAULT_PRICES)
-        merged.update(data)
-        return merged, None
+        return _lay_over_builtin(data), None
     return data, None
 
 
@@ -343,14 +553,23 @@ _EXPORTS = [
     '_model_context_window',
     '_context_window_for_rows',
     '_DEFAULT_PRICES',
+    '_ROWS_KEPT_BESIDE_A_FILE',
+    '_VERSION_KEY_RE',
+    '_NEWER_VERSION_RE',
     '_PRICE_COMPONENT',
     '_COST_ANOMALY_FACTOR',
     '_COST_ANOMALY_MIN_HISTORY',
+    '_behind_key',
+    '_price_key',
     '_price_for',
+    '_is_unpriced',
+    '_tokens_cost',
     '_usage_cost',
     '_median',
     '_cost_record',
     '_finalize_record',
     'apply_pricing',
+    '_price_entry_error',
+    '_lay_over_builtin',
     'load_price_table',
 ]

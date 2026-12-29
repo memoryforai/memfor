@@ -63,6 +63,15 @@ class TokenAndCountTest(MetricsTestCase):
         self.assertEqual(row["main_turns"], 1)
         self.assertEqual(row["subagent_turns"], 2)
 
+    def test_a_model_without_a_price_is_named_in_the_json(self):
+        line = _assistant("2026-06-24T10:00:00.000Z", usage=_usage(i=100))
+        line["message"]["model"] = "vendor-new-1"
+        self._session("sid-new", [line])
+        code, out, err = self.run_cli(["metrics", "--format", "json"])
+        self.assertEqual(code, 0, err)
+        self.assertEqual(json.loads(out)["aggregate"]["unpriced_models"],
+                         ["vendor-new-1"])
+
     def test_aggregate_sums_across_sessions(self):
         self._session("s1", [
             _assistant("2026-06-24T10:00:00.000Z",

@@ -33,6 +33,10 @@ What is asserted here is the module's PROMISE, not its shape:
     explain an earlier one.
   * THE ANOMALY WALK READS THE ROUNDED DAY COST, because the finalize pass runs
     first — a day is judged by the number the report shows.
+  * ONE-HOUR WRITES AND LONG PROMPTS ARE PARTS, NOT EXTRAS. Both are already in the
+    four token counts; only their price differs, and a row without that price
+    prices them like the rest.
+  * A MODEL WITHOUT A PRICE OF ITS OWN IS NAMED, in `unpriced_models`.
   * A PARTIAL PRICE TABLE MERGES OVER THE DEFAULTS. A table naming one model
     must still price the others, and a table naming `default` outright replaces
     them; those are different answers and the difference is the `default` key.
@@ -127,6 +131,41 @@ class PricingUsageCostTest(unittest.TestCase):
 
     def test_mpricing_a_missing_usage_key_counts_as_zero(self):
         self.assertEqual(pricing._usage_cost({}, {"input": 15.0}), 0.0)
+
+    def test_mpricing_one_hour_writes_have_their_own_price(self):
+        price = pricing._DEFAULT_PRICES["claude-opus-5-6"]
+        usage = _usage(cc=1_000_000)
+        self.assertAlmostEqual(pricing._usage_cost(usage, price), 5.0)
+        usage["price_split"] = {"cache_1h": 1_000_000}
+        self.assertAlmostEqual(pricing._usage_cost(usage, price), 8.0)
+        # A part of the cache writes, not extra tokens: 0.4 at 8 + 0.6 at 5.
+        usage["price_split"] = {"cache_1h": 400_000}
+        self.assertAlmostEqual(pricing._usage_cost(usage, price), 6.2)
+
+    def test_mpricing_a_row_without_the_new_prices_works_as_before(self):
+        price = {"input": 3.0, "output": 15.0,
+                 "cache_creation_input_tokens": 3.75,
+                 "cache_read_input_tokens": 0.3}
+        plain = _usage(i=7, o=11, cc=13, cr=17)
+        split = dict(plain, price_split={
+            "cache_1h": 13, "long_input_tokens": 7, "long_output_tokens": 11,
+            "long_cache_creation_input_tokens": 13,
+            "long_cache_read_input_tokens": 17, "long_cache_1h": 13})
+        self.assertEqual(pricing._usage_cost(split, price),
+                         pricing._usage_cost(plain, price))
+
+    def test_mpricing_only_the_long_prompts_have_the_long_price(self):
+        price = pricing._DEFAULT_PRICES["claude-haiku-5-5"]
+        usage = _usage(i=3_000_000, o=3_000_000, cc=3_000_000, cr=3_000_000)
+        usage["price_split"] = {
+            "cache_1h": 2_000_000, "long_input_tokens": 1_000_000,
+            "long_output_tokens": 1_000_000,
+            "long_cache_creation_input_tokens": 1_000_000,
+            "long_cache_read_input_tokens": 1_000_000,
+            "long_cache_1h": 1_000_000}
+        normal = 2 * 0.10 + 2 * 0.50 + 1 * 0.20 + 1 * 0.125 + 2 * 0.01
+        long = 0.50 + 2.50 + 1.0 + 0.05
+        self.assertAlmostEqual(pricing._usage_cost(usage, price), normal + long)
 
 
 class PricingMedianTest(unittest.TestCase):
@@ -229,6 +268,15 @@ class PricingRowModelsTest(unittest.TestCase):
             _row(models={"claude-opus-4": usage}), self.prices, {})
         priced["claude-opus-4"]["tokens"]["input_tokens"] = 999
         self.assertEqual(usage["input_tokens"], 2)
+
+    def test_mpricing_the_report_tokens_have_only_the_four_keys(self):
+        usage = dict(_usage(i=2, cc=3), price_split={"cache_1h": 3})
+        by_model = {}
+        _cost, priced = pricing._price_row_models(
+            _row(models={"claude-opus-4": usage}), self.prices, by_model)
+        self.assertEqual(priced["claude-opus-4"]["tokens"], _usage(i=2, cc=3))
+        self.assertEqual(priced["claude-opus-4"]["total_tokens"], 5)
+        self.assertEqual(by_model["claude-opus-4"]["tokens"], _usage(i=2, cc=3))
 
     def test_mpricing_two_rows_fold_into_one_by_model_bucket(self):
         by_model = {}
@@ -353,6 +401,7 @@ class PricingApplyPricingTest(unittest.TestCase):
         self.assertEqual(agg["by_day"], {})
         self.assertEqual(agg["by_feature"], {})
         self.assertEqual(agg["cost_anomaly_dates"], [])
+        self.assertEqual(agg["unpriced_models"], [])
         self.assertIn("cache_read_ratio", agg)
 
     def test_mpricing_the_total_is_the_sum_of_the_row_costs(self):
@@ -377,6 +426,23 @@ class PricingApplyPricingTest(unittest.TestCase):
         pricing.apply_pricing(rows, agg, self.prices)
         self.assertGreater(rows[0]["cost_usd"], 0.0)
         self.assertAlmostEqual(rows[0]["cost_usd"], 3.0)   # the default entry
+
+    def test_mpricing_a_model_without_a_price_is_named_once(self):
+        # Named, and still priced: with the nearest row or the default one. A
+        # model without tokens (`<synthetic>`) has nothing to price.
+        rows = [_row(feature="f", tokens=_usage(i=5), total_tokens=5, models={
+                    "zz-vendor": _usage(i=1), "claude-opus-5-7": _usage(i=1),
+                    "claude-opus-5-6": _usage(i=1), "<synthetic>": _usage(),
+                    "claude-opus-4-20250514": _usage(i=1)}),
+                _row(feature="f", tokens=_usage(i=1), total_tokens=1,
+                     models={"zz-vendor": _usage(i=1)})]
+        agg = {"tokens": _usage(i=6)}
+        pricing.apply_pricing(rows, agg, self.prices)
+        self.assertEqual(agg["unpriced_models"],
+                         ["claude-opus-5-7", "zz-vendor"])
+        models = rows[0]["models"]
+        self.assertEqual(models["claude-opus-5-7"]["cost_usd"], 0.000005)
+        self.assertEqual(models["zz-vendor"]["cost_usd"], 0.000003)
 
     def test_mpricing_a_row_with_no_usage_at_all_is_free(self):
         rows = [_row(date="2026-07-01", feature="f")]
