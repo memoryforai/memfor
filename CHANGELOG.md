@@ -33,6 +33,17 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
   east of UTC and merged by the forge in UTC is not "committed before authored".
 - **The loop-index performance guard counts filesystem operations** instead of
   timing them, which had made it fail at random on shared runners.
+- **`metrics` counted the tokens of one message several times.** A transcript repeats
+  the usage on every line of a message, and every line was added, which gave about three
+  times too much. Tokens, turns and the peak now count each message once.
+- **`metrics` priced newer Claude models wrongly.** They took the price of an older model
+  or the default without a word, and cache writes kept for one hour were priced like those
+  for five minutes. Today's models have their own prices, and `--format json` names a
+  model without one in `unpriced_models`. A price file may set `cache_creation_1h` and
+  `long_prompt`; existing files work as before.
+- **`metrics` mixed up steps of the loop and ordinary sessions.** Any session that quoted
+  the loop's marker counted as a step, and most real steps did not. Now only the beginning
+  of the first message decides.
 
 ### Added
 
