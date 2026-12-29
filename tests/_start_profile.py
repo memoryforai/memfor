@@ -16,6 +16,7 @@ START_MODULES = (
     ("tests.gates.test_ci_parts", SYSTEMS, ""),
     ("tests.gates.test_clean_wrapper", SYSTEMS, ""),
     ("tests.gates.test_one_git_writer", SYSTEMS, ""),
+    ("tests.integration.test_day_of_change", SYSTEMS, ""),
     ("tests.integration.test_harness_present", SYSTEMS, ""),
     ("tests.integration.test_no_lock_no_write", SYSTEMS, ""),
     ("tests.integration.test_older_engine", SYSTEMS, ""),

@@ -2630,6 +2630,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/integration/test_day_of_change.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/integration/test_donestamp.py"
     },
     {
