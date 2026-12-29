@@ -1,0 +1,4 @@
+Windows can cut or change a text on a command line, and nobody would see it. So `agentware learn`, `agentware decide`, `agentware relate` and `agentware prefer` take their words from a file here:
+1. Write the words that would follow the command, as one list of texts in JSON and in UTF-8, into a new file memfor-args-NAME.json in the folder for temporary files ($env:TEMP). For `agentware learn` for example: ["--topic", "builds", "--summary", "...", "--tags", "a,b", "--content", "..."]
+2. Type `agentware learn --args-file FILE`, with the full path and with nothing behind it. memfor deletes the file after the save.
+If you may write no file in this chat, you cannot save a note on Windows. Say so, and tell the person what the note was to hold.

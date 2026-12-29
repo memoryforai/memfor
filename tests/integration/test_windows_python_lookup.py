@@ -86,6 +86,15 @@ class TestLookup(_Case):
     def test_a_remembered_python_that_is_gone_is_looked_up_again(self):
         self.assertRuns([self.stubs(python=REAL)], AW_PYTHON="/gone/python")
 
+    def test_one_in_the_open_folder_is_not_run(self):
+        """A PATH with a dot, or with an empty entry, looks into the project."""
+        mark = os.path.join(self.tmp, "ran")
+        self.stubs("here", python="#!/bin/sh\necho x > '%s'\nexec '%s' \"$@\"\n" % (
+            mark, sys.executable.replace("\\", "/")))
+        shutil.copy(os.path.join(self.tmp, "here", "python"), self.tmp)
+        self.assertRuns(["", ".", "here", self.stubs(python=REAL)])
+        self.assertFalse(os.path.exists(mark))
+
     def test_none_works_says_how_to_fix_it(self):
         proc = self.run_bash([HOOKS + "/python.sh", "-c", SHOW],
                              [self.stubs(python3=PLACEHOLDER)])
@@ -186,6 +195,7 @@ class TestCallers(_Case):
         os.makedirs(self.kdir)
         out = self.session_start([self.stubs(python=REAL)])
         self.assertIn("AGENTWARE_STATUS", out)
+        self.assertIn("agentware learn --args-file FILE", out)
         self.assertNotIn("AGENTWARE_WARNING", out)
 
     def test_the_loop_stops_before_it_starts(self):

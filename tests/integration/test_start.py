@@ -262,7 +262,8 @@ class MemforTest(StartTestCase):
 
     def memfor(self, *words, code=7, typed=os.name != "nt", **env):
         """(what the stand-in got, or None; what memfor said). `typed`: started as a
-        person does it, through sh. Windows does that with a file that comes later."""
+        person does it, through sh. On Windows a person starts memfor.cmd, which changes
+        words like these (test_start_windows)."""
         ours = os.path.join(REPO_ROOT, "scripts", "memfor")
         first = [ours] if typed else [sys.executable, ours]
         self.outside = dict(os.environ, **dict({"PATH": self.path}, **env))

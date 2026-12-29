@@ -114,6 +114,13 @@ _REFUSED = {
     "args file": ("{path} cannot be used for --args-file: {reason}.\nNothing in it was "
                   "changed. It has to be a file memfor-args-NAME.json in the folder for "
                   "temporary files, with a list of texts in JSON.", (), ""),
+    "text through cmd": (
+        "agentware {word} takes its words from a file here. PowerShell and cmd can cut or "
+        "change a text on its way to memfor, and nobody would see it.\nWrite the words behind "
+        "{word} into a file memfor-args-NAME.json in the folder for temporary files, as one "
+        "list of texts in JSON and in UTF-8.", (("Then type:", _WORDS, "way"),),
+        "A chat that may write no file cannot save a note on Windows yet. It tells the person "
+        "what the note was to hold."),
     "no option": ("there is no option {option}.", (
         ("Did you mean:", _WORDS, "meant"), ("For the harness:", _WORDS, "passed_on")), ""),
     "no word": ('there is no command "{word}".', (

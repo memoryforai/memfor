@@ -46,8 +46,10 @@ aw_find_python() {
   for name in python3 python; do
     # Every match, not just the first: the placeholder can hide a real install
     # that comes later on PATH.
+    # Only from a folder with its full path: a project must not bring a python.
     while IFS= read -r path; do
-      if [ -n "$path" ] && aw_python_runs "$path"; then
+      case "$path" in /*|[A-Za-z]:[/\\]*) ;; *) continue ;; esac
+      if aw_python_runs "$path"; then
         export AW_PYTHON="$path"
         return 0
       fi

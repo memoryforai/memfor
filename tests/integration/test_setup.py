@@ -25,7 +25,9 @@ BASH = git_bash() if NT else "bash"
 SHELLS = {"bash": [BASH, "-c"]}
 if NT:
     SHELLS.update({"powershell": ["powershell", "-NoProfile", "-Command"],
-                   "cmd": ["cmd", "/d", "/c"]})
+                   "cmd": ["cmd"]})
+#: The shell for which memfor prints its lines.
+PRINTED = "powershell" if NT else "bash"
 #: A folder as a person may call it.
 NAME = "Ana's n\u00f6tes & more"
 
@@ -33,14 +35,18 @@ NAME = "Ana's n\u00f6tes & more"
 class TypedCase(SetupTestCase):
 
     def ours(self, name="memfor", shell="bash"):
-        """The beginning of a line. On Windows by Python: the `.cmd` files come later."""
-        path = os.path.join(REPO_ROOT, "scripts", name).replace(os.sep, "/")
-        line = '"%s"' % path if not NT else '"%s" "%s"' % (
-            sys.executable.replace(os.sep, "/"), path)
+        """The beginning of a line."""
+        line = '"%s%s"' % (os.path.join(REPO_ROOT, "scripts", name).replace(os.sep, "/"),
+                           "" if shell == "bash" else ".cmd")
         return "& " + line if shell == "powershell" else line
 
     def type(self, line, shell="bash", code=0, folder=None, **env):
-        done = subprocess.run(SHELLS[shell] + [line], cwd=folder or self.home,
+        typed = SHELLS[shell] + [line]
+        if shell == "powershell":   # else every failure ends with 1
+            typed[-1] += "; exit $LASTEXITCODE"
+        elif shell == "cmd":        # it reads the line as it stands, not word by word
+            typed = 'cmd /d /s /c "%s"' % line
+        done = subprocess.run(typed, cwd=folder or self.home,
                               env=dict(os.environ, **env), stdin=subprocess.DEVNULL,
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         said = done.stderr.decode("utf-8", "replace")
@@ -86,15 +92,18 @@ class PrintedLinesTest(TypedCase):
         self.assertTrue(found, said)
         return found[-1]
 
+    def type_printed(self, line):
+        return self.type(line, PRINTED)
+
     def test_without_a_terminal(self):
         _, said = self.type(self.ours() + " setup", code=125)
-        self.type(self.line(said, "setup --yes"))
+        self.type_printed(self.line(said, "setup --yes"))
         self.assertTrue(os.path.isdir(self.place))
 
     def test_a_memory_lies_in_the_place(self):
         shutil.move(self.memory(), self.place)
         _, said = self.type(self.ours() + " setup --yes", code=125)
-        self.type(self.line(said, "setup repo NAME").replace("NAME", "work"))
+        self.type_printed(self.line(said, "setup repo NAME").replace("NAME", "work"))
         self.assertEqual(self.data()["repositories"]["work"]["folder"], self.place)
 
     def test_a_folder_with_a_name_full_of_signs(self):
@@ -106,31 +115,31 @@ class PrintedLinesTest(TypedCase):
         self.git(root, "push", "-q")
         shutil.rmtree(clone)
         gitenv.git(self.home, "clone", "-q", "--depth", "1", "file://" + self.hub, clone)
-        quoted = placesetup.say.quote(clone)
-        _, said = self.type("%s setup repo work %s" % (self.ours(), quoted), code=125)
-        self.type(self.line(said, "--unshallow"))
+        line = "%s setup repo work %s" % (self.ours(shell=PRINTED), placesetup.say.quote(clone))
+        _, said = self.type(line, PRINTED, code=125)
+        self.type_printed(self.line(said, "--unshallow"))
         self.person("[commit]\n\tgpgSign = true\n")
-        _, said = self.type("%s setup repo work %s" % (self.ours(), quoted))
-        self.type(self.line(said, "memfor.hooks"))
+        _, said = self.type(line, PRINTED)
+        self.type_printed(self.line(said, "memfor.hooks"))
         self.assertEqual(self.git(clone, "config", "memfor.hooks"), "true")
 
     def test_the_new_folder_and_the_default(self):
         root = self.memory(teams=("ops", "ui"))
         _, said = self.type("%s setup repo work %s" % (self.ours(), root))
-        self.type(self.line(said, "setup default"))
+        self.type_printed(self.line(said, "setup default"))
         self.assertIn("team_id", self.data()["default"])
         os.rename(root, os.path.join(self.home, NAME))
         _, said = self.type(self.ours() + " setup", code=125)
         again = self.line(said, "setup repo work").replace(
             "NEW-FOLDER", placesetup.say.quote(os.path.join(self.home, NAME)))
-        self.type(again)
+        self.type_printed(again)
         self.assertEqual(self.data()["repositories"]["work"]["folder"],
                          os.path.join(self.home, NAME))
 
     def test_no_second_copy(self):
         _, said = self.type(self.ours() + " setup --yes")
         stick = self.folder("stick " + NAME)
-        self.type(self.line(said, "--address").replace(
+        self.type_printed(self.line(said, "--address").replace(
             "ADDRESS-OR-FOLDER", placesetup.say.quote(stick)))
         self.assertIn("teams/personal/.team-id", self.git(
             self.tmp, "--git-dir", stick, "ls-tree", "-r", "--name-only", "main"))

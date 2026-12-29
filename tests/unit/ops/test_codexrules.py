@@ -46,8 +46,12 @@ class RulesTest(StartTestCase):
         self.assertIn('prefix_rule(pattern=["agentware", "index", "add"], decision="allow")',
                       rules)
         for name in ("agentware", "memfor"):
-            self.assertIn('host_executable(name="%s", paths=[%s])' % (name, json.dumps(
-                os.path.join(paths.REPO_ROOT, "scripts", name), ensure_ascii=False)), lines)
+            place = os.path.join(paths.REPO_ROOT, "scripts", name)
+            for endings in (("",), ("", ".cmd")):       # Windows opens the .cmd file
+                with mock.patch.object(codexrules, "_ENDINGS", endings):
+                    self.assertIn('host_executable(name="%s", paths=[%s])' % (name, ", ".join(
+                        json.dumps(place + e, ensure_ascii=False) for e in endings)),
+                        codexrules.text(WORDS).splitlines())
         # No word of ours that sends, asks or changes who may do what.
         for word in ("push", "kb-git", "team", "setup", "loop", "approve", "e2e"):
             self.assertNotIn('"%s"' % word, "".join(rules))

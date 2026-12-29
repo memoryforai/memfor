@@ -425,6 +425,10 @@ class EnvironmentTest(LineTestCase):
         self.assertNotIn("PWD", startcmd.environment(record, "", None, kept))
         if os.name == "nt":
             self.assertNotIn("Git_Dir", startcmd.environment(record, "", None, {"Git_Dir": "x"}))
+        # What our .cmd file has set for itself goes, and what the person has set stays.
+        name = "NODEFAULTCURRENTDIRECTORYINEXEPATH"
+        for value, stays in (("memfor", False), ("1", True)):
+            self.assertEqual(name in startcmd.environment(record, "", None, {name: value}), stays)
 
     def mine(self):
         root = os.path.join(self.tmp, "memories")

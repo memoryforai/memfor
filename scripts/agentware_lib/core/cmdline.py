@@ -14,7 +14,8 @@ Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; re
 
 Why a file with words: on Windows PowerShell hands a line to a `.cmd` file as one raw
 text. After a line break the rest is lost, `%PATH%` is replaced, and the note is still
-reported as saved. A file arrives as it was written.
+reported as saved. A file arrives as it was written. So the four words that save a text
+are refused there without one: what was lost cannot be seen from in here.
 """
 
 import argparse
@@ -35,6 +36,9 @@ import agentware_lib.core.startrecord as startrecord
 ARGS_FILE = "--args-file"
 #: Only a file with such a name is read, and deleted: never one of the person's own.
 _FILE_NAME = re.compile(r"memfor-args-[^/\\]*\.json")
+
+#: The commands that save a text somebody has typed.
+_TEXTS = ("learn", "decide", "relate", "prefer")
 
 #: Commands that can write into a memory and still take no note of one team.
 _NO_NOTE = {
@@ -134,6 +138,8 @@ class Line:
         """The words, those of an args file in its place."""
         end = self.typed.index("--") if "--" in self.typed else len(self.typed)
         places = [i for i, word in enumerate(self.typed[:end]) if _is_args_file(word)]
+        if sys._xoptions.get("memfor") == "cmd":  # so scripts/agentware.cmd starts us
+            self._nothing_lost(places)
         if not places:
             return list(self.typed)
         if len(places) > 1:
@@ -146,6 +152,22 @@ class Line:
         if not path:
             raise _refused("no args file")
         return self.typed[:at] + self._from_file(path) + self.typed[after:]
+
+    def _nothing_lost(self, places):
+        """Refused for a command that saves a text, if it does not come from a file or if
+        something else than its name stands beside the file."""
+        front, names = _apart(self.typed)
+        second = names[1] if len(names) > 1 else None
+        if not names or names[0] not in _TEXTS or second in ("-h", "--help") or (
+                names[0] == "prefer" and second in _ONLY_LOOKS["prefer"][1]):
+            return
+        is_word = names[0] == "prefer" and re.fullmatch("[a-z][a-z-]*", second)
+        names = names[:2 if is_word else 1]
+        at = len(front) + len(names)
+        behind = at + 1 + (ARGS_FILE in self.typed[at:at + 1])  # `… FILE`, or `…=FILE`
+        if places != [at] or len(self.typed) > behind:
+            raise _refused("text through cmd", word=" ".join(names),
+                           way=[self._as_typed(front + names) + [ARGS_FILE, "FILE"]])
 
     def _from_file(self, path):
         try:
@@ -274,6 +296,14 @@ def _typed_words(args):
         if word is not None and not word.strip():
             raise _refused("no name", option=option)
     return typed
+
+
+def _apart(words):
+    """(`--team NAME` and `--repo NAME`, the words from the command on)."""
+    at = 0
+    while at < len(words) and words[at].partition("=")[0] in ("--team", "--repo"):
+        at += 1 if "=" in words[at] else 2
+    return words[:at], words[at:]
 
 
 def _knows_teams():

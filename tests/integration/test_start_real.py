@@ -99,8 +99,8 @@ class CodexTest(TypedLineTestCase):
                 self.engine + "/scripts/agentware")]
             + ['prefix_rule(pattern=%s, decision="allow")\n' % json.dumps(words.split())
                for words in harnessopts.SAVING_WORDS]))
-        # Windows, until its .cmd files are there: no file without an ending is a program,
-        # and without a sandbox Codex asks before each command.
+        # Windows: the way through our .cmd file is in test_start_windows, and without a
+        # sandbox Codex asks before each command.
         nt = os.name == "nt"
         save = "agentware " if not nt else "python '%s/scripts/agentware' " % self.engine
         steps = [("shell", "cat '%s/note.md'" % self.ops), ("shell", save + LEARN),

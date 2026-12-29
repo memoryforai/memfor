@@ -28,6 +28,8 @@ import agentware_lib.ops.closedplaces as closedplaces
 #: The first line. A file of this name without it is not ours, and nobody touches it.
 _HEAD = "# Written by memfor. Its setup for Codex writes it anew."
 _SECONDS = 30
+#: On Windows a bare name opens the `.cmd` file.
+_ENDINGS = ("", ".cmd") if os.name == "nt" else ("",)
 
 
 class NotTried(Exception):
@@ -44,8 +46,8 @@ def text(words):
     return "\n".join(
         [_HEAD, "# These words run outside of the sandbox and without a question, and only",
          "# if they start the programs named here. Delete this file to end that."]
-        + ["host_executable(name=%s, paths=[%s])" % (json.dumps(n), _said(say.place(n)))
-           for n in names]
+        + ["host_executable(name=%s, paths=[%s])" % (json.dumps(n), ", ".join(
+            _said(say.place(n) + ending) for ending in _ENDINGS)) for n in names]
         + ['prefix_rule(pattern=%s, decision="allow")' % json.dumps(word.split())
            for word in words]) + "\n"
 
