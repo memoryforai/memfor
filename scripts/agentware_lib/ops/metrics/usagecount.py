@@ -9,7 +9,7 @@ Does NOT own: whether anything is counted, the folder, its lock and state.json
 siblings metricspricing, metricsaggregate, metricsemit).
 Layer deps: ops -> core (config, dates, filelock) and knowledge.proposals, DOWNWARD;
 ops.planauthor.planedit and the sibling usageswitch, same layer.
-Fan-in: 2 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
+Fan-in: 3 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 What a line may hold: a time, a word from a fixed list, a yes or no, the id of the
 chat, the fingerprint of a plan, and for a crash the place in OUR code and the class
@@ -73,6 +73,20 @@ def _plan_check(args, code):
     return {"plan": args.path, "passed": code == 0}
 
 
+def _loop_start(args, code):
+    """Only the claim of the loop itself.
+
+    The loop sets the live log before it claims its plan, and the stage only afterwards.
+    So a claim typed by hand has no live log of this plan, and one inside a step has a
+    stage. Only the end of the path: Git Bash and Python write the beginning differently.
+    """
+    live_log = os.environ.get("AGENTWARE_LIVE_LOG", "").replace("\\", "/")
+    if (code != 0 or os.environ.get("AGENTWARE_STAGE")
+            or not live_log.endswith("/%s/.loop/live-stream.log" % args.feature)):
+        return None
+    return {"plan": planedit._plan_path(config.resolve_knowledge_dir(), args.feature)}
+
+
 def _skill_proposed(args, code):
     """Only a NEW skill: proposing it again also ends with 0 and adds a line."""
     if code != 0 or getattr(args, "dry_run", False):
@@ -94,6 +108,7 @@ TABLE = {
     ("query", None): ("search", _search),
     ("plan", "new"): ("plan-new", _plan_new),
     ("plan", "lint"): ("plan-check", _plan_check),
+    ("plan", "claim"): ("loop-start", _loop_start),
     ("skill", "propose"): ("skill", _skill_proposed),
     ("skill", "promote"): ("skill", _skill_approved),
 }

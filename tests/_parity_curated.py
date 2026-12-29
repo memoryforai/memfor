@@ -518,4 +518,28 @@ CURATED_ROWS = MERGE_ROWS + [
          "called complete",
          LOCAL, 73, "tests.unit.ops.test_usageday",
          "count the breaks too: a plan left open over lunch would take hours"),
+    _row("mod:unit:usageloops", "modularity",
+         "How the loops of a memory went owns its module "
+         "(`agentware_lib.ops.metrics.usageloops`): each loop that was counted is one "
+         "run with one end, a loop refused before it begins never closes another run, "
+         "and nothing that happened after the day is looked at",
+         LOCAL, 73, "tests.unit.ops.test_usageloops",
+         "let a refused loop end an open run: a loop that went well would be counted "
+         "as refused"),
+    _row("mod:unit:usagechats", "modularity",
+         "Which chat is what owns its module "
+         "(`agentware_lib.ops.metrics.usagechats`): a step of a loop is known by the "
+         "loop's own prompt and the plan named in it, each message counts once with "
+         "the helpers included, and no private name of a model comes out",
+         LOCAL, 73, "tests.unit.ops.test_usagechats",
+         "take a chat for a step of a loop although it names no plan: a person who "
+         "types the same first words would be counted as a loop"),
+    _row("mod:unit:usageplans", "modularity",
+         "What became of the plans owns its module "
+         "(`agentware_lib.ops.metrics.usageplans`): each plan is decided once, on one "
+         "day, by what had happened until then, and its tasks count once however many "
+         "loops worked on it",
+         LOCAL, 73, "tests.unit.ops.test_usageplans",
+         "take the status a plan has today: a plan cancelled later would change a day "
+         "that is over"),
 ]

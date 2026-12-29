@@ -60,6 +60,14 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
   show the options while the main switch is off. The record of an installation has a new
   field `usageMetrics` with your choice: `yes`, `no` or `not-asked`. The whole plan:
   [`docs/plans/261229-usage-counter.md`](docs/plans/261229-usage-counter.md).
+- **The summary of that counter also knows loops, plans and models, still switched off.**
+  For one day: how the loops ended and how long their parts took, how many tasks were
+  finished at the first try, what the review found, what became of the plans, and which
+  tokens each model used for finished tasks, around them and without a result. It reads
+  logs that memfor writes today anyway; the only new thing written is one line for the
+  start of a loop, and only when the counting is on. No name of a plan, task, file or chat
+  is in it. The whole plan:
+  [`docs/plans/261229-loop-numbers.md`](docs/plans/261229-loop-numbers.md).
 - **Team setup is documented.** The README and `docs/GUIDE.md` now cover org mode:
   per-team folders, joining, the curated shared space, and its current limits.
 - **A layered, stdlib-only package.** All domain code moved out of a single

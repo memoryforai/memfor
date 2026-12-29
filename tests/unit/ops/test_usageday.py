@@ -378,6 +378,8 @@ class CompleteTest(DayTestCase):
                      json.dumps(dict(good, e="plan-new", plan="C:\\secret")),
                      json.dumps(dict(good, e="plan-check", plan=ONE)),
                      json.dumps(dict(good, e="plan-check", plan=ONE, passed=1)),
+                     json.dumps(dict(good, e="loop-start")),
+                     json.dumps(dict(good, e="loop-start", plan="C:\\secret")),
                      json.dumps(dict(good, e="skill", what="my-skill")),
                      json.dumps(dict(good, e="crash", place="a b", error="KeyError")),
                      json.dumps(dict(good, e="crash", place="a:b", error="C:\\x"))):
@@ -388,6 +390,10 @@ class CompleteTest(DayTestCase):
                                               "memory": {"searches": 1}})
                 self.write(os.path.join(self.usage, DAY + ".jsonl"),
                            json.dumps(good) + "\n")
+
+    def test_the_start_of_a_loop_is_a_known_line(self):
+        self.lines(("08:00:00", "loop-start", {"plan": ONE}))
+        self.assertTrue(self.complete())
 
     def test_a_damaged_line_of_another_day_does_not_matter(self):
         self.raw("2026-12-28", "{broken")

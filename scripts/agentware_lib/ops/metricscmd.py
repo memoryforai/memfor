@@ -244,7 +244,7 @@ def _print_day(report):
             groups[:0] = [("%s.%s %s" % (name, row["place"], row["error"]),
                            row["count"]) for row in value]
         else:
-            print("  %s: %d" % (name, value))
+            print("  %s: %s" % (name, value))
 
 
 def _report_day(args):

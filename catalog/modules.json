@@ -900,12 +900,27 @@
     {
       "layer": "lib",
       "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/metrics/usagechats.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
       "path": "scripts/agentware_lib/ops/metrics/usagecount.py"
     },
     {
       "layer": "lib",
       "line_cap": 600,
       "path": "scripts/agentware_lib/ops/metrics/usageday.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/metrics/usageloops.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/metrics/usageplans.py"
     },
     {
       "layer": "lib",
@@ -2470,6 +2485,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/integration/test_loop_start_counted.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/integration/test_loop_wiring.py"
     },
     {
@@ -3195,6 +3215,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/ops/_loops_support.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/ops/_metrics_support.py"
     },
     {
@@ -3765,12 +3790,42 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/ops/test_usagechats.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/ops/test_usagecount.py"
     },
     {
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/ops/test_usageday.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/ops/test_usageday_loops.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/ops/test_usageloops.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/ops/test_usageloops_steps.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/ops/test_usageloops_tokens.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/ops/test_usageplans.py"
     },
     {
       "layer": "tests",
@@ -9199,7 +9254,8 @@
       "depended_on_by": [
         "agentware_lib.features.graphdag.graphexec",
         "agentware_lib.features.graphdag.graphledger",
-        "agentware_lib.features.graphdag.graphstate"
+        "agentware_lib.features.graphdag.graphstate",
+        "agentware_lib.ops.metrics.usageloops"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
@@ -9245,7 +9301,10 @@
         "apply_pricing",
         "load_price_table"
       ],
-      "depended_on_by": [],
+      "depended_on_by": [
+        "agentware_lib.ops.metrics.usagechats",
+        "agentware_lib.ops.metrics.usageloops"
+      ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [],
       "layer": "ops",
@@ -9254,6 +9313,42 @@
       "owns": "the deterministic, read-only COST layer over parsed session rows -- * pricing: the default price table (_DEFAULT_PRICES) + token->component map (_PRICE_COMPONENT), longest-substring model lookup (_price_key/_price_for), whether a model has a price of its own (_is_unpriced; the report lists the others as `unpriced_models`), the pure usage->cost (_usage_cost), the per-day cost-anomaly tuning (_COST_ANOMALY_FACTOR/_COST_ANOMALY_MIN_HISTORY), the rollup builders (_cost_record/_finalize_record/_rollup_bucket -- the get-or-create the three rollups share), apply_pricing (derives cost/cache/model/feature/day rollups onto rows + aggregate) with the two folds it walks through (_price_row_models, one row's per-model pricing plus the shared by_model rollup; _flag_cost_anomalies, the chronological trailing-median walk, which runs AFTER the finalize pass so a day is judged by the ROUNDED cost the report shows) and load_price_table, plus the p50 helper _median; * context-window sizing: _model_context_window/_context_window_for_rows + the _DEFAULT_CONTEXT_WINDOW/_CONTEXT_WINDOW_1M/_TRUNCATION_RISK_THRESHOLD constants.",
       "path": "scripts/agentware_lib/ops/metrics/metricspricing.py",
       "test_file": "tests/unit/ops/test_metricspricing.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "Chat",
+        "OTHER",
+        "REVIEW",
+        "_add_up",
+        "_chat",
+        "_kind",
+        "_model_name",
+        "_read",
+        "_review_opening",
+        "_text",
+        "_used",
+        "chats",
+        "log_files",
+        "log_lines"
+      ],
+      "depended_on_by": [
+        "agentware_lib.ops.metrics.usageday",
+        "agentware_lib.ops.metrics.usageloops"
+      ],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [
+        "agentware_lib.ops.metrics.metricspricing",
+        "agentware_lib.ops.reviewprompts",
+        "agentware_lib.ops.sessionparse.sessionusage"
+      ],
+      "layer": "ops",
+      "name": "agentware_lib.ops.metrics.usagechats",
+      "not_owns": "how the prompts of the loop begin and how one message is remembered (ops.sessionparse); the words of the review (ops.reviewprompts); the names of the models (the sibling metricspricing); to which run a chat belongs, and the numbers of a day (the siblings usageloops and usageday).",
+      "owns": "chats(), which reads the logs of the chats of a memory and says of each one: a step of a loop (with its part and the name of the plan), an agent of the review or an ordinary chat; its times, its model, its tokens and the size of its start text; under which names models are counted; log_files() and log_lines(), the walk through the files of one chat.",
+      "path": "scripts/agentware_lib/ops/metrics/usagechats.py",
+      "test_file": "tests/unit/ops/test_usagechats.py",
       "test_file_present": true,
       "verbs": []
     },
@@ -9268,6 +9363,7 @@
         "_fingerprint",
         "_forget_old",
         "_is_crash",
+        "_loop_start",
         "_place",
         "_plan_check",
         "_plan_new",
@@ -9279,7 +9375,8 @@
       ],
       "depended_on_by": [
         "agentware_lib.cli",
-        "agentware_lib.ops.metrics.usageday"
+        "agentware_lib.ops.metrics.usageday",
+        "agentware_lib.ops.metrics.usageloops"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
@@ -9309,11 +9406,13 @@
         "_events_until",
         "_happened",
         "_has",
+        "_loop_numbers",
         "_moment",
         "_notes",
         "_now",
         "_plans",
         "_read",
+        "_runs",
         "_seconds",
         "_times",
         "summary",
@@ -9326,15 +9425,110 @@
       "depends_on": [
         "agentware_lib.core.frontmatter",
         "agentware_lib.core.routing",
+        "agentware_lib.ops.metrics.usagechats",
         "agentware_lib.ops.metrics.usagecount",
+        "agentware_lib.ops.metrics.usageloops",
+        "agentware_lib.ops.metrics.usageplans",
         "agentware_lib.ops.metrics.usageswitch"
       ],
       "layer": "ops",
       "name": "agentware_lib.ops.metrics.usageday",
-      "not_owns": "writing the lines (the sibling usagecount); whether anything is counted, the folder and state.json (the sibling usageswitch); the option `metrics --summary` and its text (the CLI module of the metrics); sending, which does not exist.",
-      "owns": "summary(), which adds up the lines, the notes and the plans of one day into the form of the daily message; which line is damaged; when a day is complete; how long a plan took without the breaks; which notes of a memory a person saved on a day.",
+      "not_owns": "writing the lines (the sibling usagecount); whether anything is counted, the folder and state.json (the sibling usageswitch); the option `metrics --summary` and its text (the CLI module of the metrics); the files of a chat (the sibling usagechats); how a loop went and what a model did (the sibling usageloops); what became of a plan (the sibling usageplans); sending, which does not exist.",
+      "owns": "summary(), which adds up the lines, the notes, the plans, the loops and the models of one day into the form of the daily message; which line is damaged; when a day is complete; how long a plan took without the breaks; which notes of a memory a person saved on a day; how far back the logs of the chats are read.",
       "path": "scripts/agentware_lib/ops/metrics/usageday.py",
       "test_file": "tests/unit/ops/test_usageday.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "GIVEN_UP",
+        "INTERRUPTED",
+        "NO_TOKENS",
+        "REFUSED",
+        "SLEEP_SECONDS",
+        "UNKNOWN",
+        "_awake",
+        "_begun",
+        "_chats",
+        "_ending",
+        "_fingerprints",
+        "_known",
+        "_minutes",
+        "_model",
+        "_names",
+        "_numbers",
+        "_on",
+        "_outcome",
+        "_over",
+        "_part_seconds",
+        "_plan",
+        "_read_log",
+        "_read_review",
+        "_review_files",
+        "_reviewed",
+        "_second",
+        "_step_of",
+        "_tokens",
+        "_with_reviews",
+        "_with_steps",
+        "around",
+        "loops",
+        "models",
+        "reviews",
+        "runs",
+        "start_text",
+        "times",
+        "unfinished",
+        "work"
+      ],
+      "depended_on_by": [
+        "agentware_lib.ops.metrics.usageday",
+        "agentware_lib.ops.metrics.usageplans"
+      ],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [
+        "agentware_lib.ops.metrics.metricsemit",
+        "agentware_lib.ops.metrics.metricspricing",
+        "agentware_lib.ops.metrics.usagechats",
+        "agentware_lib.ops.metrics.usagecount",
+        "agentware_lib.ops.reviewschema"
+      ],
+      "layer": "ops",
+      "name": "agentware_lib.ops.metrics.usageloops",
+      "not_owns": "counting a start (the sibling usagecount) and reading those lines (the sibling usageday); whether anything is counted (the sibling usageswitch); what became of a plan (the sibling usageplans); the words for the end of a loop (ops.fleet) and for a finding (ops.reviewschema); reading the log itself (the sibling metricsemit); which chat is a step or a review, its tokens and the names of the models (the sibling usagechats).",
+      "owns": "runs(), which puts the starts that were counted together with what the loop wrote into logs/metrics.jsonl and with the chats: when each loop began, when it ended and how, its steps, and which chat belongs to which of them; work(), which says what the steps of a run achieved: tasks with their tries, tries without a result, steps around the tasks and empty ones; loops(), times(), models(), around(), unfinished(), start_text() and reviews(), which add them up for one day; which files the review of a run wrote; which start belongs to this memory; and _read_log(), the ONE function that knows the form of the loop's log.",
+      "path": "scripts/agentware_lib/ops/metrics/usageloops.py",
+      "test_file": "tests/unit/ops/test_usageloops.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "QUIET",
+        "_added",
+        "_decided",
+        "_has_done_task",
+        "_status",
+        "_with_loops",
+        "_without_loop",
+        "plans"
+      ],
+      "depended_on_by": [
+        "agentware_lib.ops.metrics.usageday"
+      ],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [
+        "agentware_lib.ops.metrics.usageloops",
+        "agentware_lib.ops.planauthor.planstate",
+        "agentware_lib.ops.planmarkers"
+      ],
+      "layer": "ops",
+      "name": "agentware_lib.ops.metrics.usageplans",
+      "not_owns": "the loops themselves, the form of their log and which plan belongs to this memory (the sibling usageloops); counting a new plan and the time it took (the siblings usagecount and usageday); the form of a plan (ops.planmarkers, ops.planauthor.planstate).",
+      "owns": "plans(), which gives for one day the tasks of the plans whose first loop step was on it, the tasks that were added while a loop ran, and how many plans were decided on it: finished, stopped, dropped, done without a loop or never started; the status a plan had at a moment.",
+      "path": "scripts/agentware_lib/ops/metrics/usageplans.py",
+      "test_file": "tests/unit/ops/test_usageplans.py",
       "test_file_present": true,
       "verbs": []
     },
@@ -9732,6 +9926,7 @@
         "agentware_lib.ops.checkupemit",
         "agentware_lib.ops.checkuphealth",
         "agentware_lib.ops.checkupprobes",
+        "agentware_lib.ops.metrics.usageplans",
         "agentware_lib.ops.planauthor.planedit",
         "agentware_lib.ops.preferclassify",
         "agentware_lib.ops.preferdispose"
@@ -9959,6 +10154,7 @@
         "_posix_ere_to_python"
       ],
       "depended_on_by": [
+        "agentware_lib.ops.metrics.usageplans",
         "agentware_lib.ops.planauthor.plansanitize",
         "agentware_lib.ops.planauthor.planstate",
         "agentware_lib.ops.plangovern",
@@ -10550,6 +10746,7 @@
         "_review_effort_preamble"
       ],
       "depended_on_by": [
+        "agentware_lib.ops.metrics.usagechats",
         "agentware_lib.ops.reviewaudit",
         "agentware_lib.ops.reviewremediate"
       ],
@@ -10679,6 +10876,7 @@
         "_review_normalize_fix"
       ],
       "depended_on_by": [
+        "agentware_lib.ops.metrics.usageloops",
         "agentware_lib.ops.reviewaudit",
         "agentware_lib.ops.reviewconfig",
         "agentware_lib.ops.reviewprompts",
@@ -11152,6 +11350,7 @@
         "aggregate_jsonl"
       ],
       "depended_on_by": [
+        "agentware_lib.ops.metrics.usagechats",
         "agentware_lib.ops.sessionparse.sessionread"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",

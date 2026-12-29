@@ -26,6 +26,7 @@ import agentware_lib.features.pkgapply as pkgapply  # noqa: E402
 import agentware_lib.ops.metrics.usagecount as usagecount  # noqa: E402
 
 CHAT = "CLAUDE_CODE_SESSION_ID"
+LIVE_LOG, STAGE = "AGENTWARE_LIVE_LOG", "AGENTWARE_STAGE"
 MARK = "zebrafish"
 SEARCH = types.SimpleNamespace(command="recall")
 
@@ -37,7 +38,8 @@ class CountTestCase(UsageHomeTestCase):
         self.kdir = os.path.join(self.base, "kb")
         os.makedirs(self.kdir)
         build_synthetic_kb(self.kdir)
-        os.environ.pop(CHAT, None)  # put back by the base class
+        for name in (CHAT, LIVE_LOG, STAGE):  # put back by the base class
+            os.environ.pop(name, None)
         self.both_on()
 
     def run_ok(self, *argv, code=0):
@@ -207,6 +209,70 @@ class TableTest(CountTestCase):
                            env=dict(os.environ, AGENTWARE_KNOWLEDGE_DIR=self.kdir))
         self.assertEqual(self.events(), [{"e": "search"}],
                          "the same command of a person counts, so this means something")
+
+
+class LoopStartTest(CountTestCase):
+    """`plan claim` counts only when the loop itself claims the plan."""
+
+    PLAN = "290101-" + MARK
+    READY = ("# Plan\n\n## Target packages\n\n- ~/somewhere\n\n## Tasks\n\n"
+             "- \u2b1c **1** Build it.\n  *Verify:* `true` exits 0.\n\n"
+             "## Acceptance criteria\n\n- [ ] it is built\n")
+
+    def setUp(self):
+        super().setUp()
+        self.fingerprint = self.ready_plan(self.PLAN)
+
+    def ready_plan(self, name):
+        """A plan that a loop may start; its fingerprint."""
+        self.write(self.new_plan(name), self.READY)
+        return self.lines()[-1]["plan"]
+
+    def claim(self, live_log=None, stage=None, plan=PLAN, code=0):
+        """The events of one claim, made with what the loop has set at that moment."""
+        before = len(self.events())
+        found = {LIVE_LOG: live_log, STAGE: stage}
+        with mock.patch.dict(os.environ, {k: v for k, v in found.items() if v}):
+            self.run_ok("plan", "claim", plan, "--actor", "loop", code=code)
+        return self.events()[before:]
+
+    def live_log(self, plan=PLAN):
+        return "%s/work/%s/.loop/live-stream.log" % (self.kdir, plan)
+
+    def test_the_loop_claims_its_plan(self):
+        start = {"e": "loop-start", "plan": self.fingerprint}
+        self.assertEqual(self.claim(self.live_log()), [start])
+        self.assertEqual(self.claim(self.live_log().replace("/", "\\")), [start],
+                         "the way Python on Windows sees the path")
+        self.assertEqual(self.claim("/c/other/" + self.live_log().partition("/work/")[2]),
+                         [start], "Git Bash writes the beginning differently")
+
+    def test_a_plan_of_the_auto_folder(self):
+        name = "auto/" + MARK
+        fingerprint = self.ready_plan(name)
+        self.assertEqual(self.claim(self.live_log(name), plan=name),
+                         [{"e": "loop-start", "plan": fingerprint}])
+
+    def test_a_claim_typed_by_hand(self):
+        self.assertEqual(self.claim(), [])
+
+    def test_the_live_log_of_another_plan(self):
+        for other in ("290101-other", "x" + self.PLAN, self.PLAN + "x"):
+            self.assertEqual(self.claim(self.live_log(other)), [], other)
+        self.assertEqual(self.claim(self.live_log() + ".old"), [])
+
+    def test_a_claim_inside_a_step(self):
+        for stage in ("loop-pre", "loop-main", "loop-post"):
+            self.assertEqual(self.claim(self.live_log(), stage), [], stage)
+
+    def test_a_claim_that_is_refused(self):
+        path = self.new_plan("290101-not-ready")
+        self.assertIn("TODO", self.read(path))
+        self.assertEqual(self.claim(self.live_log("290101-not-ready"), code=1,
+                                    plan="290101-not-ready"), [])
+        self.run_ok("plan", "set-state", self.PLAN, "cancelled", "--actor", "operator",
+                    "--reason", "x")
+        self.assertEqual(self.claim(self.live_log(), code=1), [])
 
 
 class CrashTest(CountTestCase):

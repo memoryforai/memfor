@@ -53,7 +53,7 @@ _EXPORTS is imported BY NAME onto the scripts/agentware facade so resident calle
 (the derive_* family, cmd_metrics/cmd_dashboard, fleet) resolve these as bare names
 and load_cli tests + the dashboard reach them as CLI.<name>. None is monkeypatched by
 any test (grep-verified), so the by-name re-export is safe.
-Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
+Fan-in: 2 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 """
 import json
 import re

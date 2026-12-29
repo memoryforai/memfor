@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 579,
+    "rows": 582,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 131,
@@ -44,20 +44,20 @@
       "evaluation_quality": 4,
       "kb_integrity": 13,
       "loop_orchestration": 7,
-      "modularity": 24,
+      "modularity": 27,
       "org_team": 7,
       "retrieval_policy": 7,
       "security_trust": 7,
       "test_corpus": 256
     },
     "by_status": {
-      "required": 570,
+      "required": 573,
       "excluded": 5,
       "superseded": 4
     },
     "by_verification": {
       "generated": 482,
-      "curated": 92,
+      "curated": 95,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -4204,6 +4204,27 @@
       }
     },
     {
+      "id": "mod:unit:usagechats",
+      "dimension": "modularity",
+      "capability": "Which chat is what owns its module (`agentware_lib.ops.metrics.usagechats`): a step of a loop is known by the loop's own prompt and the plan named in it, each message counts once with the helpers included, and no private name of a model comes out",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 73,
+      "evidence": {
+        "test": "tests.unit.ops.test_usagechats",
+        "mutation": "take a chat for a step of a loop although it names no plan: a person who types the same first words would be counted as a loop",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/metrics/usagechats.py",
+          "find": "    if label is None or plan is None:",
+          "replace": "    if label is None:"
+        }
+      }
+    },
+    {
       "id": "mod:unit:usagecount",
       "dimension": "modularity",
       "capability": "The counter of memfor's own use owns its module (`agentware_lib.ops.metrics.usagecount`): one line for each command that counts, no word of the person in it, and a command ends the same way whether it was counted or not",
@@ -4242,6 +4263,48 @@
           "path": "scripts/agentware_lib/ops/metrics/usageday.py",
           "find": "for pause in pauses if pause <= BREAK_SECONDS",
           "replace": "for pause in pauses"
+        }
+      }
+    },
+    {
+      "id": "mod:unit:usageloops",
+      "dimension": "modularity",
+      "capability": "How the loops of a memory went owns its module (`agentware_lib.ops.metrics.usageloops`): each loop that was counted is one run with one end, a loop refused before it begins never closes another run, and nothing that happened after the day is looked at",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 73,
+      "evidence": {
+        "test": "tests.unit.ops.test_usageloops",
+        "mutation": "let a refused loop end an open run: a loop that went well would be counted as refused",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/metrics/usageloops.py",
+          "find": "end.plan == plan and end.outcome not in REFUSED",
+          "replace": "end.plan == plan"
+        }
+      }
+    },
+    {
+      "id": "mod:unit:usageplans",
+      "dimension": "modularity",
+      "capability": "What became of the plans owns its module (`agentware_lib.ops.metrics.usageplans`): each plan is decided once, on one day, by what had happened until then, and its tasks count once however many loops worked on it",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 73,
+      "evidence": {
+        "test": "tests.unit.ops.test_usageplans",
+        "mutation": "take the status a plan has today: a plan cancelled later would change a day that is over",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/metrics/usageplans.py",
+          "find": "for at, _old, new in changes if at < moment",
+          "replace": "for at, _old, new in changes"
         }
       }
     },

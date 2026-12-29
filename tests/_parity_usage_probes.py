@@ -25,4 +25,22 @@ USAGE_PROBES = {
         "find": "for pause in pauses if pause <= BREAK_SECONDS",
         "replace": "for pause in pauses",
     },
+    "mod:unit:usageloops": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/metrics/usageloops.py",
+        "find": "end.plan == plan and end.outcome not in REFUSED",
+        "replace": "end.plan == plan",
+    },
+    "mod:unit:usagechats": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/metrics/usagechats.py",
+        "find": "    if label is None or plan is None:",
+        "replace": "    if label is None:",
+    },
+    "mod:unit:usageplans": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/metrics/usageplans.py",
+        "find": "for at, _old, new in changes if at < moment",
+        "replace": "for at, _old, new in changes",
+    },
 }
