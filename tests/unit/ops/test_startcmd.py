@@ -352,8 +352,12 @@ class StartTest(LineTestCase):
         self.assertEqual(line[1:3], ["exec", "hi"])
         self.assertIn("shell_environment_policy.set.AGENTWARE_KNOWLEDGE_DIR=" + json.dumps(
             self.record()["MEMORY"], ensure_ascii=False), line)
-        self.assertIn('default_permissions="memfor"', line)
-        self.assertIn(saystart.told("no git"), said)
+        if os.name == "nt":  # no profile holds there, so none is handed over
+            self.assertFalse([w for w in line if "permissions" in w.partition("=")[0]])
+            self.assertNotIn(saystart.told("no git"), said)
+        else:
+            self.assertIn('default_permissions="memfor"', line)
+            self.assertIn(saystart.told("no git"), said)
         for role in startcmd.ROLES.values():
             self.assertTrue(os.path.isfile(
                 os.path.join(REPO_ROOT, ".claude", "agents", role + ".md")))
