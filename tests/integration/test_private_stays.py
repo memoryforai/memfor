@@ -200,6 +200,17 @@ class PrivateStaysTest(SendTestCase):
         self.put("teams/ui/.gitignore", "!keep.log\n")
         self.line_goes()
 
+    def theirs_for_an_open_line(self):
+        """The line stands only in the open folder. git takes no news over that, so the
+        person has to put the file back first.
+        """
+        self.line_goes()
+        self.lines(FIRST + self.shield.line + "\n")
+        self.saves("ui", self.note("ui", "beside.md"))
+        self.he_changes(FIRST + "x.log\n", pull=False)
+        self.git("checkout", "-q", "--", self.shield.path)
+        self.git("pull", "-q", "--no-rebase")
+
 
 #: {what happens: (the act, {why it cannot be: these shields})}
 OWN = {"the clone's own list", "the person's own list"}
@@ -215,6 +226,7 @@ ACTS = {
     "another branch is merged": (PrivateStaysTest.another_branch, {HIS_ALONE: OWN}),
     "both have changed it": (PrivateStaysTest.a_clash, {HIS_ALONE: OWN}),
     "an own change beside it": (PrivateStaysTest.own_line_beside, {HIS_ALONE: OWN}),
+    "theirs for an open line": (PrivateStaysTest.theirs_for_an_open_line, {HIS_ALONE: OWN}),
 }
 
 

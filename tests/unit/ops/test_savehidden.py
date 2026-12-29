@@ -262,6 +262,71 @@ class NewsTest(SendTestCase):
         self.assertSent(self.saves("ops", self.note("ops", "n.md")))
         self.assertIsNone(self.there("teams/ops/secret/k.md"))
 
+    def open_line(self, text):
+        """Her line is only in the open folder, and another team has been saved since."""
+        self.assertSent(self.saves("ops", self.note("ops", "n.md")))
+        self.put(IGNORE, text)
+        self.put(PAY, "1000\n")
+        self.assertSent(self.saves("ui", self.note("ui", "n.md")))
+
+    def test_an_open_list_that_theirs_replaces(self):
+        """git takes no news over a file of hers: so she has to clear the way for them."""
+        self.open_line("private/\n")
+        self.he({IGNORE: "x\n"})
+        os.unlink(self.path(IGNORE))
+        self.git("pull", "-q", "--ff-only")
+        self.never_sent()
+
+    def test_an_open_line_that_theirs_replaces(self):
+        self.he({IGNORE: "a\n"})
+        self.send()
+        self.open_line("a\nprivate/\n")
+        self.he({IGNORE: "a\nx\n"})
+        self.git("checkout", "-q", "--", IGNORE)
+        self.git("pull", "-q", "--ff-only")
+        self.never_sent()
+
+    def test_an_open_list_that_is_gone(self):
+        self.open_line("private/\n")
+        os.unlink(self.path(IGNORE))
+        self.never_sent()
+
+    def test_a_list_that_ignores_itself_and_that_theirs_replaces(self):
+        """git writes over an ignored file without a word."""
+        mine = "teams/ops/private/.gitignore"
+        self.first_save()
+        self.put(mine, "*\n")
+        self.put(PAY, "1000\n")
+        self.assertSent(self.saves("ui", self.note("ui", "n.md")))
+        self.he({mine: "x\n"})
+        self.git("pull", "-q", "--ff-only")
+        self.assertEqual(self.read(mine), b"x\n")
+        self.never_sent()
+
+    def test_a_list_in_a_folder_that_is_ignored_does_not_count(self):
+        self.put(IGNORE, "private/\n")
+        self.put("teams/ops/private/.gitignore", "n.md\n")
+        self.assertSent(self.saves("ops"))
+        os.unlink(self.path("teams/ops/private/.gitignore"))
+        name = self.note("ops", "n.md")
+        self.assertSent(self.saves("ops", name), name)
+        self.assertEqual([line for line in savehidden.Rules(self.clone).here[IGNORE[10:]]
+                          if "n.md" in line], [])
+
+    def test_an_open_line_that_she_takes_out_again(self):
+        self.open_line("drafts/\nprivate/\n")
+        self.put(IGNORE, "drafts/\n")
+        self.saves("ops")
+        self.assertEqual(self.there(PAY), b"1000\n")
+
+    def test_an_open_list_and_the_command_brings_theirs(self):
+        self.open_line("private/\n")
+        self.he({IGNORE: "x\n"})
+        self.send()
+        self.assertSent(self.saves("ops", self.note("ops", "later.md")))
+        self.assertEqual(self.read(IGNORE), b"private/\nx\n")
+        self.assertIsNone(self.there(PAY))
+
     def test_the_team_gets_another_name(self):
         with open(self.clone.common + "/info/exclude", "a") as f:
             f.write("/teams/ops/private/\n")

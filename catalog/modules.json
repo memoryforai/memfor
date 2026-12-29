@@ -12051,6 +12051,7 @@
         "_gather",
         "_opens",
         "_read",
+        "_table",
         "_where",
         "leaving",
         "taken_out"

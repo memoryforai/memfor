@@ -15,7 +15,8 @@ FILES = ["a.md", "private/a.md", "x/private/b.md", "x/a.md", "x/y/a.md", "#h/a",
          "a b/c.md", "x/deep/private/c.md", "log/a.log", "x/log/k.log", "x/#c.md", "x/ a.md"]
 LINES = ["private/", "/private", "/private/", "a.md", "/a.md", "y/a.md", "y/*", "**/a.md",
          "x/**", "*.log\n!k.log", "\\#h/", "\\!no", "a\\ b/", "a b/", "# a.md", "", "  ",
-         "a.md  ", "*\n!*/\n!*.md", "private/\r", "!a.md", "deep/private/", "[ax].md", "/"]
+         "a.md  ", "*\n!*/\n!*.md", "private/\r", "!a.md", "deep/private/", "[ax].md", "/",
+         "\ufeffprivate/"]
 FOLDERS = ["", "x/", "o*[s] a/q/", "\u00e9/"]
 
 
@@ -29,7 +30,8 @@ class LineTest(GitTestCase):
         return [folder + name for name in FILES]
 
     def rules(self, name, folder, text):
-        with open(os.path.join(self.repo, folder + name), "w", newline="") as f:
+        with open(os.path.join(self.repo, folder + name), "w", newline="",
+                  encoding="utf-8") as f:
             f.write(text)
 
     def test_a_line_of_an_ignore_file(self):
@@ -49,7 +51,7 @@ class LineTest(GitTestCase):
         lines = ["*.md filter=vault", "/a.md filter=vault", "private/** filter=vault",
                  "\"a b/*\" filter=vault", "*.md filter=vault\n*.md -filter",
                  "  a.md\tfilter=vault text", "# a.md filter=vault", "private/a.md !filter",
-                 "*.md filter=vault\r"]
+                 "*.md filter=vault\r", "\ufeff*.md filter=vault"]
         for folder in FOLDERS[:2] + (FOLDERS[2:] if os.name != "nt" else FOLDERS[3:]):
             files = self.files(folder)
             for text in lines:

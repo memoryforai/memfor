@@ -12,6 +12,7 @@ Whether a line covers a file is asked of git, never guessed here: git is started
 empty folder with an empty index, so it finds no other line than those that it is given.
 """
 
+import codecs
 import os
 import re
 import tempfile
@@ -38,7 +39,8 @@ def _from_the_top(pattern, folder):
 
 
 def _lines(text):
-    for line in os.fsdecode(text or b"").split("\n"):
+    text = (text or b"").removeprefix(codecs.BOM_UTF8)  # some editors begin a file with it
+    for line in os.fsdecode(text).split("\n"):
         line = line[:-1] if line.endswith("\r") else line
         if line.strip():
             yield line

@@ -112,7 +112,7 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
   a line out of `.gitignore`, sends one with `!`, or gives the team another name, a file
   that git ignored on your computer was suddenly a new note, and the next save sent it.
   The same if you fetch the news yourself with `git pull`. memfor remembers the line now,
-  so new files in such a folder stay here too. It names the file and the line, until you
+  so new files in such a folder stay here too, also if your line was not saved yet. It names the file and the line, until you
   type `git add` for the file or change the line in your folder yourself. If two people
   each add a line to `.gitignore` or `.gitattributes`, both lines stay.
 - **A file that a git filter encrypts does not go out in plain text** when its line in

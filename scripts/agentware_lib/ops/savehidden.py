@@ -19,7 +19,8 @@ that was away for a day, is as private as the others.
 
 News is whatever lies between the commit of the last look and the one that is open now,
 whoever has brought it. Released is a file that a person adds with git, and a line that
-he changes himself in the open folder.
+he changes himself in the open folder. A line that he has open there, and that goes
+together with its file or when others bring this file, he has not changed himself.
 """
 
 import json
@@ -115,6 +116,13 @@ def _opens(kind, line):
 
 
 # --- what has been written down -----------------------------------------------
+def _table(table, fits):
+    """{kind: {line: what belongs to it}}, without all that does not fit."""
+    table = table if isinstance(table, dict) else {}
+    return {kind: {line: what for line, what in table[kind].items() if fits(what)}
+            if isinstance(table.get(kind), dict) else {} for kind in _READ}
+
+
 def _read(clone):
     """The note of the last look. What is no list or no table in it is empty."""
     try:
@@ -123,10 +131,12 @@ def _read(clone):
         data = {}
     data = data if isinstance(data, dict) else {}
     out = {"at": data.get("at") if isinstance(data.get("at"), str) else None}
-    for key in ("lines", "kept", "against", "less", "more"):
-        table = data.get(key) if isinstance(data.get(key), dict) else {}
-        out[key] = {kind: table[kind] if isinstance(table.get(kind), dict) else {}
-                    for kind in _READ}
+    for key in ("lines", "here"):  # {line: [the line, its file]}
+        out[key] = _table(data.get(key), lambda row: isinstance(row, list) and len(row) == 2)
+    for key in ("kept", "against", "less"):
+        out[key] = _table(data.get(key), lambda why: isinstance(why, str))
+    out["more"] = {kind: {line: row for line, row in out["here"][kind].items()
+                          if line not in out["lines"][kind]} for kind in _READ}
     for key in ("ignored", "released"):
         names = data.get(key) if isinstance(data.get(key), list) else []
         out[key] = {f for f in names if isinstance(f, str)}
@@ -197,14 +207,14 @@ class Rules:
         lines are `lost`.
         """
         top = self.clone.top
-        rows = gitenv.names(top, "ls-files", "-z", "-t", "--", *(
-            ":(top,glob)**/" + name for name in _READ))
+        rows = self._lists()
         saved = gitobjects.texts(top, "HEAD", [row[2:] for row in rows]) if self.at else {}
         disk = {}
         for row in rows:
             text = savelist.read(self.clone.on_disk(row[2:]))
             # "S": git itself has left it out of the folder, and counts it all the same.
             disk[row[2:]] = saved.get(row[2:]) if text is None and row[0] == "S" else text
+        self.there = {path for path, text in disk.items() if text is not None}
         self.lost = _gather({path: text for path, text in saved.items()
                              if text and disk[path] is None})
         self.saved = _gather(saved)
@@ -213,6 +223,17 @@ class Rules:
                             and x not in self.lost[kind]} for kind in _READ}
         self.more = {kind: {x: "" for x in self.here[kind] if x not in self.saved[kind]}
                      for kind in _READ}
+
+    def _lists(self):
+        """Each file of lines that git reads here, with the letter of its state: also one
+        that is not in git, and one that ignores itself, for a pull writes over it without
+        a word. Not one in a folder that is ignored as a whole: there git reads none.
+        """
+        rows = gitenv.names(self.clone.top, "ls-files", "-z", "-t", "-c", "-o", "--", *(
+            ":(top,glob)**/" + name for name in _READ))
+        folders = {row: _where(row[2:])[1][:-1] for row in rows if row[0] == "?"}
+        closed = self._ignored_now(sorted({*folders.values()} - {""}))
+        return [row for row in rows if folders.get(row) not in closed]
 
     def _learn(self, news):
         """The lines that the news have taken away or brought."""
@@ -232,9 +253,12 @@ class Rules:
         stood there last comes last, for a later line goes before an earlier one.
         """
         out = {line: _GONE % row for line, row in self.lost[kind].items()}
-        his = {**self.was["less"][kind], **self.less[kind]}
+        others = {path for texts in news.texts for path in texts}
+        his = {**self.was["less"][kind], **self.less[kind], **{
+            line: "" for line, row in self.was["more"][kind].items()
+            if line in self.here[kind] or row[1] in self.there and row[1] not in others}}
         for lines in [_gather(texts)[kind] for texts in news.texts] + [
-                self.was["lines"][kind]]:
+                self.was["here"][kind], self.was["lines"][kind]]:
             out = {**{line: _GONE % tuple(row) for line, row in lines.items()
                       if line not in self.saved[kind] and line not in his
                       and line not in out}, **out}
@@ -403,8 +427,8 @@ class Rules:
         ignored |= {f for f in gitenv.names(
             self.clone.top, "ls-files", "-z", "-o", "-i", "--exclude-standard",
             "--directory", "--", *self.clone.mem) if self._counts(f)}
-        new = dict(self.now, at=self.at, lines=self.saved, less=self.less, more=self.more, ignored=sorted(ignored),
-                   released=sorted(self.released))
+        new = dict(self.now, at=self.at, lines=self.saved, here=self.here, less=self.less,
+                   ignored=sorted(ignored), released=sorted(self.released))
         text = json.dumps(new).encode()
         if text != savelist.read(self.clone.own + _NOTE):
             wholefile.write_whole(self.clone.own + _NOTE, text)
