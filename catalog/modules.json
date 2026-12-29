@@ -6320,7 +6320,6 @@
         "_from_stat",
         "_from_windows",
         "_image",
-        "_is_child",
         "_mac_number",
         "_made_number",
         "_noted_number",
@@ -6607,6 +6606,7 @@
       ],
       "depended_on_by": [
         "agentware_lib.core.config.whichteam",
+        "agentware_lib.core.typedline",
         "agentware_lib.ops.asideword",
         "agentware_lib.ops.asking",
         "agentware_lib.ops.kbsync"
@@ -7159,6 +7159,7 @@
     {
       "anchor_symbols": [
         "PROGRAMS",
+        "_in_git_bash",
         "_powershell",
         "_quote_powershell",
         "_started",
@@ -7172,7 +7173,8 @@
       ],
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [
-        "agentware_lib.core.paths"
+        "agentware_lib.core.paths",
+        "agentware_lib.core.personterminal"
       ],
       "layer": "core",
       "name": "agentware_lib.core.typedline",
@@ -9521,6 +9523,7 @@
         "_answer",
         "_fits",
         "_id",
+        "_is_link",
         "_registry",
         "_waits",
         "_who",

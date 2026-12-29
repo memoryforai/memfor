@@ -18,7 +18,8 @@ from tests.integration._two_clones_support import BASH, LedTestCase
 import agentware_lib.core.say as say
 
 #: The program stands in quotes on Windows, and wherever its folder has a space.
-LINE = re.compile(r"  ((?:git|'[^'\n]*agentware'|\S*agentware) \S.*?)(?=  |\n|$)")
+LINE = re.compile(
+    r"  ((?:git|(?:& )?'[^'\n]*agentware(?:\.cmd)?'|\S*agentware(?:\.cmd)?) \S.*?)(?=  |\n|$)")
 FOLDER = re.compile(r"in a terminal, in the folder (.+?):(?=  |\n)")
 OPS = "teams/ops/"
 #: Settings of a person that change what `git pull`, `git merge` and `git push` do.
@@ -38,7 +39,7 @@ class PrintedLinesTest(LedTestCase):
 
     def test_each_line_works_as_it_is_printed(self):
         """Every `way_…` of this class; then no git line of the table is left."""
-        self.seen = []
+        self.seen, self.turn = [], 0
         for way in [name for name in dir(self) if name.startswith("way_")]:
             with self.subTest(way=way):
                 self.setUp()
@@ -61,11 +62,12 @@ class PrintedLinesTest(LedTestCase):
         self.seen.append(line)
         line = line.replace("NAME", name) if name else line
         if " kb-git branch " in line:
-            code, said = self.ana.person(*shlex.split(line)[1:])
+            code, said = self.ana.person(*shlex.split(line)[1 + line.startswith("& "):])
             self.assertEqual(code, 0, said)
             return said
         if not line.startswith("git "):
-            return self.ana.typed(line)
+            self.turn += 1          # on Windows in PowerShell and in Git Bash, in turn
+            return self.ana.typed(line, powershell=self.turn % 2 or line.startswith("& "))
         folder = FOLDER.search(text)
         self.assertIsNotNone(folder, text)
         folder = folder[1].strip("'")

@@ -79,7 +79,7 @@ class Shapes:
         ids and the word that a team needs no onboarding are all that may be left."""
         return [p.replace(os.sep, "/") for p in self.changed(before)
                 if ".memfor" not in p and ".git" not in p.split(os.sep)
-                and not p.startswith(("work.git", "home/hooks.log"))
+                and not p.replace(os.sep, "/").startswith(("work.git", "home/hooks.log"))
                 and not p.endswith((".team-id", ".initialized"))]
 
 

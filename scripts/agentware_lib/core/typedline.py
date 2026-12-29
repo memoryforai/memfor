@@ -4,18 +4,23 @@ Owns: suggest(), the one function that builds such a line; quote(), place() and
 program(), its words; and PROGRAMS, the names of our own programs.
 Does NOT own: which line helps; the sentences around it (agentware_lib.core.say, which
 hands these names on, saystart and saysetup).
-Layer deps: core -> core only (paths, for the full path of our own programs).
+Layer deps: core -> core only (paths, for the full path of our own programs;
+personterminal, for the marks of a chat).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 On Windows the shell is PowerShell, elsewhere bash or zsh. A test runs the lines in both.
+A line without quotes is the same for PowerShell and Git Bash. One with quotes is not:
+who has typed the command in Git Bash gets the line for it.
 """
 
 import itertools
 import os
 import re
 import shlex
+import sys
 
 import agentware_lib.core.paths as paths
+import agentware_lib.core.personterminal as personterminal
 
 #: Our own programs. A suggested line names them with the full path, because it
 #: is typed in another terminal, where they need not be on the PATH.
@@ -35,6 +40,15 @@ def _powershell():
     return os.name == "nt" and os.path.isfile(place("agentware") + ".cmd")
 
 
+def _in_git_bash():
+    """Has a person typed this command in Git Bash? scripts/hooks/python.sh says so of
+    itself. A chat and its hooks go through it too, and the person beside them types in
+    another terminal.
+    """
+    return sys._xoptions.get("memfor") == "bash" and not any(
+        os.environ.get(mark) for mark in ("MEMFOR_START", *personterminal.CHAT_MARKS))
+
+
 def program(name):
     """The beginning of a line that starts our program from any terminal."""
     return _started(place(name))
@@ -48,10 +62,12 @@ def _started(word):
     """
     word = word.replace(os.sep, "/")
     folder, _, name = word.rpartition("/")
-    if folder and name in PROGRAMS and _powershell():
+    if not _powershell() or _in_git_bash() and quote(word) != word:
+        return quote(word)
+    if folder and name in PROGRAMS:
         word += ".cmd"
     quoted = quote(word)
-    return "& " + quoted if _powershell() and quoted != word else quoted
+    return quoted if quoted == word else "& " + quoted
 
 
 def _quote_powershell(word):
@@ -75,10 +91,9 @@ def _quote_powershell(word):
 
 
 def quote(word):
-    """One word for the shell into which it is typed (bash and zsh, on Windows
-    PowerShell), a sign that cannot be seen too.
+    """One word for the shell into which it is typed, a sign that cannot be seen too.
     """
-    if _powershell():
+    if _powershell() and not _in_git_bash():
         return _quote_powershell(word)
     if word.isprintable():
         return shlex.quote(word)

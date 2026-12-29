@@ -9,11 +9,20 @@ from tests.unit.core import _whichteam_cases as cases
 from tests.unit.core._settings_support import SCRIPTS, mysettings
 from tests.unit.core._whichteam_support import WorldTestCase
 
+import io
 import os
 import shutil
 import sys
 import unittest
 from unittest import mock
+
+
+class _Input(io.StringIO):
+    """An input that says of itself whether it is a terminal. It has no number of a file."""
+
+    def __init__(self, terminal):
+        super().__init__()
+        self.isatty = lambda: terminal
 
 
 class OldNamesTest(WorldTestCase):
@@ -84,9 +93,9 @@ class OldNamesTest(WorldTestCase):
     def test_nothing_at_all(self):
         self.assertEqual(self.short(self.ask("agentware recall x")), ("today", None))
         self.refusal("agentware --team ops learn x", "nothing is set up")
-        with mock.patch.object(sys, "stdin", mock.Mock(isatty=lambda: False)):
+        with mock.patch.object(sys, "stdin", _Input(False)):
             self.refusal("memfor", "(without a terminal:  ", "setup --yes --me HANDLE)")
-        with mock.patch.object(sys, "stdin", mock.Mock(isatty=lambda: True)):
+        with mock.patch.object(sys, "stdin", _Input(True)):
             self.assertNotIn("without a terminal", self.refusal("memfor"))
 
     def test_new_and_old_names_agree(self):
