@@ -61,6 +61,12 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
 - **`kb-git pull` brings the news beside your own unsent notes**, and sends nothing.
   It used to skip as soon as both sides had something new. `pull` and `push` also bring
   back what is missing in a team folder that has lost its `.team-id`.
+- **A finished run no longer fails because its notes could not be sent.** Without a
+  network, or if two people changed the same line, `./agentware.sh` ends with exit code
+  0, says why, and its last line is `finished, not sent yet` instead of `fully complete`.
+  It no longer starts an agent to merge two texts.
+- **A run that stops before its first ticked task leaves its line in `fleet/` too.** An
+  error in counting lost it, so exactly these runs were missing in the reports.
 
 ### Added
 

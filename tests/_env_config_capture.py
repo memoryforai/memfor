@@ -56,6 +56,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _env_config_scan import (  # noqa: E402
     DYNAMIC_EXPANSIONS, NAMESPACE, capture_tree,
 )
+from _loop_wiring import test_exists  # noqa: E402
 
 SCHEMA_VERSION = 1
 
@@ -82,6 +83,18 @@ NOT_A_SWITCH = ("AGENTWARE_SKIP_ADVERSARIAL_REVIEW_REASON",)
 
 # Values that mean "unset" for a kill switch, i.e. the gate stays ENABLED.
 FAIL_SAFE_DEFAULTS = ("", "0", "off", "no", "false", None)
+
+_OWN_COMMIT = ("The loop no longer makes a git commit of its own: `kb-git commit --only "
+               "fleet` does, and the saver takes the name from git's settings, or the "
+               "handle if git has none.")
+_NAMED = ("tests.unit.ops.test_saver.NameAndHookTest."
+          "test_no_git_name_on_this_computer")
+#: {key that nothing reads any more: (why, the test that takes over)}. The fixture
+#: keeps its row. Without a test that exists the key counts as LOST.
+RETIRED = {
+    "GIT_AUTHOR_EMAIL": (_OWN_COMMIT, _NAMED),
+    "GIT_AUTHOR_NAME": (_OWN_COMMIT, _NAMED),
+}
 
 INCLUSION_RULE = (
     "AGENTWARE_* names read or written through an environment API in either "
@@ -249,19 +262,24 @@ def derive(local_root, donor_root, union_fixture):
 
 # --- gates -------------------------------------------------------------------
 
-def check_destination(fixture, root):
+def check_destination(fixture, root, retired=None):
     """Every key must resolve to >=1 site in the DESTINATION tree.
 
     Keys that do not yet (the donor-only backlog awaiting its port) must be a
     SUBSET of the frozen ``pending_in_destination`` ratchet -- so a key that
     resolves today and stops resolving tomorrow is a regression, while the
-    backlog only ever shrinks.
+    backlog only ever shrinks. A key of ``retired`` (None: the table RETIRED) went on
+    purpose; one that is read again must leave the table.
     """
     live = capture_tree(root)
+    table = RETIRED if retired is None else retired
+    gone = {key for key, (why, test) in table.items() if why and test_exists(test)}
     pending = set(fixture.get("pending_in_destination", []))
     unresolved = sorted(r["key"] for r in fixture["keys"] if r["key"] not in live)
     problems = ["LOST: %s no longer resolves to any read site in %s" % (key, root)
-                for key in unresolved if key not in pending]
+                for key in unresolved if key not in pending | gone]
+    problems.extend("RETIRED: %s is read again -- remove it from the table" % key
+                    for key in sorted(gone) if key in live)
     problems.extend("RATCHET: %s now resolves -- remove it from "
                     "pending_in_destination" % key
                     for key in sorted(pending) if key in live)

@@ -1,18 +1,43 @@
 """Two computers and one server: what a person types, and what then stands on both.
 
 Notes are saved and sent by the real program, the lines that an answer prints are
-typed into a real shell, and which folder is meant decide the settings alone. The
+typed into a real shell, and which folder is meant decide the settings alone. The end
+of a run is the loop's own script, the one of today and the one before it. The
 computers are in `tests/integration/_two_clones_support.py`; the commands that write
 notes have `tests/integration/test_writers_save.py`.
 """
 
+import json
 import os
+import shutil
 import subprocess
 import time
 import unittest
 
+from tests._paths import REPO_ROOT
 from tests.integration._two_clones_support import (
-    AGENTWARE, Computer, LIST, TwoClonesTestCase)
+    AGENTWARE, BASH, Computer, LedTestCase, LIST, TwoClonesTestCase)
+
+#: The last engine whose loop pushed by rebase. A run that it has started keeps its
+#: script in memory, and calls the commands that lie in the folder by then.
+BEFORE = "c8ca279"
+PLAN = "teams/ops/work/260101-pot/"
+TODAY = os.path.join(REPO_ROOT, "scripts", "loop", "kbsync.sh")
+#: What `agentware.sh` has ready when a run ends.
+RUN = """set -e
+cd "$1"
+log() { echo "$1"; }
+run_agent() { echo "AN AGENT WAS STARTED"; }
+MERGE_PROMPT="<FILES>"
+FEATURE=260101-pot; FEATURE_NAME=pot; DOCS_DIR=$3; STATE_DIR=$3/.loop
+LOOP_OUTCOME=$4; LOOP_ITERATIONS_USED=1; MAX_ITERATIONS=1; FLEET_SINK_COMMITTED=false
+. scripts/loop/markers.sh
+. scripts/loop/hooks.sh
+. "$2"
+$5
+echo "LEFT: ${KB_SYNC_LEFT:-}"
+echo "FLEET: $FLEET_SINK_COMMITTED"
+"""
 
 
 class CloneAnewTest(TwoClonesTestCase):
@@ -147,6 +172,155 @@ class KilledTest(TwoClonesTestCase):
                 self.assertEqual(ana.read(name), self.there(name))
             self.assertEqual(ana.read("open.txt"), b"open\n")
             self.assertEqual(ana.git("status", "--porcelain"), "?? open.txt")
+
+
+class LoopTest(LedTestCase):
+    """The end of a run. What cannot be sent now is a line in the log: the work is done,
+    and the next save sends the notes.
+    """
+
+    def further(self):
+        shown = subprocess.run(["git", "show", BEFORE + ":scripts/loop/kbsync.sh"],
+                               cwd=REPO_ROOT, stdout=subprocess.PIPE, check=True).stdout
+        with open(os.path.join(self.tmp, "before.sh"), "wb") as f:
+            f.write(shown.replace(b"\r\n", b"\n"))
+        self.ana.write(PLAN + "plan.md", "# Plan: The pot\n\n- ✅ **1** a\n".encode())
+        self.ana.write(PLAN + "worklog.md", b"done\n")
+        self.assertEqual(self.ana.save(), ("", "pushed"))
+        self.ben.git("pull", "-q", "--ff-only")
+
+    def both(self, check):
+        """Today's script and the older one, each on clones as they were."""
+        for name, path in (("today", TODAY),
+                           ("before", os.path.join(self.tmp, "before.sh"))):
+            with self.subTest(script=name):
+                self.setUp()
+                check(path)
+
+    def ends(self, script, outcome="completed", what="run_kb_sync", **env):
+        """-> (exit code, all that stands in the log)."""
+        words = [REPO_ROOT, script, os.path.join(self.ana.clone, *PLAN.split("/")[:-1])]
+        done = subprocess.run(
+            [BASH, "-c", RUN, "loop", *(w.replace(os.sep, "/") for w in words), outcome,
+             what], cwd=REPO_ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+            env=dict(self.ana.env, AGENTWARE_USER_HANDLE="ana", **env),
+            stderr=subprocess.STDOUT, timeout=300)
+        said = done.stdout.decode("utf-8", "replace").replace("\r\n", "\n")
+        self.assertNotIn("AN AGENT", said)
+        return done.returncode, said
+
+    def events(self, text):
+        return [json.loads(row) for row in (text or b"").splitlines()]
+
+    def test_the_same_line_twice_needs_no_agent(self):
+        """The merge prompt has gone: the server's line stands, the whole text of the
+        run lies aside, all else that it has written is sent, and the news are here.
+        """
+        note = "teams/ops/work/p/list.md"
+
+        def check(script):
+            self.ben.write(note, LIST.replace(b"5\n", b"his\n"))
+            self.ben.write("teams/ops/learnings/his.md", b"his\n")
+            self.ben.git("add", "-A")
+            self.ben.git("commit", "-q", "-m", "his")
+            self.ben.git("push", "-q")
+            self.ana.write(note, LIST.replace(b"5\n", b"mine\n"))
+            self.ana.write(PLAN + "assessment.md", b"good\n")
+            code, said = self.ends(script)
+            self.assertEqual(code, 0, said)
+            self.assertIn(note + ": somebody changed the same line. Their line stands.",
+                          said)
+            self.assertIn("1 text lies aside", said)
+            self.assertNotIn("not sent", said)
+            self.assertIn("LEFT: \nFLEET: true\n", said)
+            self.assertEqual(self.ana.read("teams/ops/learnings/his.md"), b"his\n")
+            self.assertEqual([e["outcome"] for e in self.events(
+                self.there("teams/ops/fleet/ana.jsonl"))], ["completed"])
+            self.assertEqual(self.ana.git("status", "--porcelain"), "")
+            self.assertEqual(self.there(PLAN + "assessment.md"), b"good\n")
+            self.assertEqual(self.there(note), LIST.replace(b"5\n", b"his\n"))
+            self.assertEqual(self.ana.read(note), self.there(note))
+            kept = said.split("Your whole text is kept:\n")[1].split("\n")[0].strip()
+            with open(os.path.join(kept, *note.split("/")), "rb") as f:
+                self.assertEqual(f.read(), LIST.replace(b"5\n", b"mine\n"))
+
+        self.both(check)
+
+    def test_without_a_network_the_run_is_finished(self):
+        def check(script):
+            os.rename(self.hub, self.hub + ".off")
+            self.ana.write(PLAN + "assessment.md", b"good\n")
+            code, said = self.ends(script)
+            self.assertEqual(code, 0, said)
+            self.assertIn("not sent yet: the server could not be read", said)
+            if script == TODAY:
+                self.assertIn("LEFT: not sent yet\n", said)
+            self.assertEqual(self.ana.git("status", "--porcelain"), "")
+            os.rename(self.hub + ".off", self.hub)
+            self.assertEqual(self.ana.save(), ("", "pushed"))
+            self.assertEqual(self.there(PLAN + "assessment.md"), b"good\n")
+
+        self.both(check)
+
+    def test_a_file_that_git_refuses_stops_no_other(self):
+        """The hook of the memory refuses one file. The run is finished, all else is
+        sent, and the last line does not call it complete.
+        """
+        hook = os.path.join(self.ana.clone, ".git", "hooks", "pre-commit")
+        with open(hook, "w", encoding="utf-8", newline="\n") as f:
+            f.write("#!/bin/sh\n! git diff --cached | grep -q '^+refused'\n")
+        os.chmod(hook, 0o755)
+        self.ana.write(PLAN + "assessment.md", b"good\n")
+        self.ana.write(PLAN + "notes.md", b"refused\n")
+        code, said = self.ends(TODAY)
+        self.assertEqual(code, 0, said)
+        self.assertIn("LEFT: not all of its notes are in git yet", said)
+        self.assertIn(PLAN + "notes.md", said)
+        self.assertEqual(self.there(PLAN + "assessment.md"), b"good\n")
+        self.assertIsNone(self.there(PLAN + "notes.md"))
+        self.assertEqual(self.ana.read(PLAN + "notes.md"), b"refused\n")
+
+    def test_the_two_switches(self):
+        head, before = self.ana.git("rev-parse", "HEAD"), self.there(PLAN + "plan.md")
+        self.ana.write(PLAN + "assessment.md", b"good\n")
+        code, said = self.ends(TODAY, AGENTWARE_KB_AUTOCOMMIT="0")
+        self.assertEqual((code, self.ana.git("rev-parse", "HEAD")), (0, head), said)
+        code, said = self.ends(TODAY, AGENTWARE_KB_PUSH="0")
+        self.assertEqual(code, 0, said)
+        self.assertIn("LEFT: \n", said)
+        self.assertEqual(self.ana.git("status", "--porcelain"), "")
+        self.assertIsNone(self.there(PLAN + "assessment.md"))
+        self.assertEqual(self.there(PLAN + "plan.md"), before)
+
+    def test_a_run_that_failed_saves_its_fleet_line_and_nothing_else(self):
+        def check(script):
+            head = self.ana.git("rev-parse", "origin/main")
+            self.ana.write(PLAN + "plan.md", "- ✅ **1** a\n- 🟡 **2** half a".encode())
+            code, said = self.ends(script, "hit_max_iterations", "commit_fleet_sink_only")
+            self.assertEqual(code, 0, said)
+            self.assertIn("FLEET: true\n", said)
+            self.assertEqual(
+                self.ana.git("show", "--name-only", "--format=%s", "HEAD").split("\n\n"),
+                ["chore(fleet): terminal hit_max_iterations for pot",
+                 "teams/ops/fleet/ana.jsonl"])
+            self.assertEqual(self.ana.git("status", "--porcelain"),
+                             "M " + PLAN + "plan.md")
+            self.assertEqual(self.ana.git("rev-parse", "origin/main"), head)
+            self.assertIsNone(self.there("teams/ops/fleet/ana.jsonl"))
+
+        self.both(check)
+
+    def test_a_run_that_stops_before_its_first_ticked_task(self):
+        """Its count of ticked tasks was two lines, and the line of the run was lost."""
+        self.ana.write(PLAN + "plan.md", "- ⬜ **1** a\n- ⬜ **2** b\n".encode())
+        code, said = self.ends(TODAY, "hit_max_iterations", "commit_fleet_sink_only")
+        self.assertEqual(code, 0, said)
+        self.assertNotIn("syntax error", said)
+        event, = self.events(self.ana.read("teams/ops/fleet/ana.jsonl"))
+        self.assertEqual((event["outcome"], event["tasks_total"], event["tasks_done"],
+                          event["promise_status"]),
+                         ("hit_max_iterations", 2, 0, "pending"))
+        self.assertEqual(self.ana.git("status", "--porcelain"), "M " + PLAN + "plan.md")
 
 
 class OddClonesTest(TwoClonesTestCase):

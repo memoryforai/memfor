@@ -261,7 +261,9 @@ class WordsTest(WritersTestCase):
         return (who or self.ana).command("kb-git", *words)
 
     def test_kb_git_words_answer(self):
-        """S12: every word and option of an older loop, with its exit code."""
+        """S12: every word and option of an older loop, with its exit code. That loop's
+        own script runs in `test_two_clones.LoopTest`.
+        """
         self.assertEqual(self.words("commit")[:2], (
             0, "kb-git commit: nothing to commit — work tree clean.\n"))
         before = self.heads()
@@ -287,20 +289,6 @@ class WordsTest(WritersTestCase):
         self.assertEqual(self.words("branch"), (0, "", err))
         self.assertEqual(self.words("aside"), (0, "", "memfor: nothing lies aside.\n"))
         self.assertEqual(self.words("aside", "--done", "7")[0], 125)
-
-    def test_the_loops_own_script_runs_unchanged(self):
-        """`scripts/loop/kbsync.sh`, `kb_sync_push`: its return code decides whether the
-        loop is called failed.
-        """
-        self.ana.write(OPS + "work/p/a.md", b"a\n")
-        self.words("commit")
-        self.his(OPS + "work/p/his.md")
-        script = 'cd "$1"; log() { :; }; . scripts/loop/kbsync.sh; kb_sync_push'
-        done = subprocess.run([BASH, "-c", script, "loop", REPO_ROOT.replace(os.sep, "/")],
-                              env=self.ana.env, cwd=REPO_ROOT, stdin=subprocess.DEVNULL,
-                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=300)
-        self.assertEqual((done.returncode, done.stdout), (0, b""))
-        self.assertEqual(self.there(OPS + "work/p/a.md"), b"a\n")
 
     def test_only_the_fleet_is_committed(self):
         self.ana.write(OPS + "work/p/plan.md", b"open\n")

@@ -25,10 +25,12 @@ three properties below are each a way the wiring can be present and still wrong:
 
 Hermetic: the SHIPPED bash libs are sourced with a stub toolkit for the control-flow
 assertions, and driven against a real scratch org repo with the REAL CLI for the
-end-to-end one. Stdlib unittest + subprocess.
+end-to-end one. `WholeRunTest` starts `agentware.sh` itself, with a stand-in for the
+harness, on a clone whose server is a folder. Stdlib unittest + subprocess.
 """
 
 from tests._paths import REPO_ROOT
+from tests.integration._two_clones_support import BASH, LedTestCase
 
 import json
 import os
@@ -213,6 +215,34 @@ class ExitTrapRoutingTest(FleetSinkHarness):
                         "the fleet line must be staged BEFORE the KB commit it rides")
 
 
+class SendTest(FleetSinkHarness):
+    """What the loop makes of each answer of `kb-git push`. With the real answers it
+    runs in `test_two_clones.LoopTest`."""
+
+    def send(self, said, code):
+        d, _calls = self.stub_toolkit()
+        with open(os.path.join(d, "scripts", "agentware"), "w", encoding="utf-8") as f:
+            f.write("#!/bin/bash\necho 'to a person' >&2\necho '%s'\nexit %d\n"
+                    % (said, code))
+        rc, out = self.run_bash(
+            'set -e\nlog() { echo "LOG $1"; }\nsource "%s"\n'
+            'kb_sync_push\necho "LEFT: $KB_SYNC_LEFT"\n' % KBSYNC, cwd=d)
+        self.assertEqual(rc, 0, out)
+        return out
+
+    def test_each_answer_stands_in_the_log(self):
+        for said, code, left in (
+                ("kb-git push: pushed", 0, ""),
+                ("kb-git push: skipped - why (not sent; not blocking work)", 0,
+                 "not sent yet"),
+                ("Nothing was saved.", 125, "not sent yet")):
+            with self.subTest(said=said):
+                out = self.send(said, code)
+                self.assertTrue(out.startswith("to a person\n%s\n" % said), out)
+                self.assertTrue(out.endswith("LEFT: %s\n" % left), out)
+                self.assertEqual("LOG [kb-sync] not sent yet" in out, bool(left), out)
+
+
 class CommittedSinkEndToEndTest(FleetSinkHarness):
     """The real CLI against a real git org repo — what actually lands on disk."""
 
@@ -304,6 +334,89 @@ class CommittedSinkEndToEndTest(FleetSinkHarness):
                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                              text=True)
         self.assertNotEqual(log.returncode, 0, "a flat KB gained a commit")
+
+
+#: A stand-in for Claude Code: with FAKE_TICKS it ticks one task and writes the worklog.
+FAKE_CLAUDE = """#!/usr/bin/env bash
+if [[ -n "${FAKE_TICKS:-}" ]]; then
+  python3 - "$FAKE_TICKS" <<'PY'
+import sys
+name = sys.argv[1] + "/plan.md"
+with open(name, encoding="utf-8") as f:
+    text = f.read()
+with open(name, "w", encoding="utf-8") as f:
+    f.write(text.replace("\u2b1c", "\u2705", 1))
+with open(sys.argv[1] + "/worklog.md", "a", encoding="utf-8") as f:
+    f.write("- did the task\\n")
+PY
+fi
+echo "<promise>TASK_COMPLETE</promise>"
+"""
+WORK = "teams/ops/work/260101-pot/"
+
+
+class WholeRunTest(LedTestCase):
+    """`./agentware.sh` from the first line to the last one."""
+
+    def further(self):
+        self.ana.write("bin/claude", FAKE_CLAUDE.encode(), folder=self.ana.home)
+        os.chmod(os.path.join(self.ana.home, "bin", "claude"), 0o755)
+        self.ana.write(WORK + "plan.md", (
+            "# Plan: The pot\n\n> Status: ready\n\n## Target packages\n\n- ~/pot\n\n"
+            "## Tasks\n\n- \u2b1c **1** [e2e] [kb] Buy a pot, note it with `learn`.\n"
+            "  *Verify:* `true` ends with 0\n\n## Acceptance criteria\n\n"
+            "- [ ] there is a pot\n\n<promise>TASK_COMPLETE</promise>\n").encode())
+        self.assertEqual(self.ana.save(), ("", "pushed"))
+
+    def run_loop(self, **more):
+        """-> (exit code, the log of the run)."""
+        env = dict(
+            self.ana.env, AGENTWARE_CLI="claude", AGENTWARE_NO_STREAM="1",
+            AGENTWARE_METRICS_EMIT="0", AGENTWARE_DISABLE_ORG_LINT="1",
+            AGENTWARE_DISABLE_RELEASE_GATE="1", AGENTWARE_DISABLE_TARGET_GATE="1",
+            AGENTWARE_USER_HANDLE="ana", **more)
+        env["PATH"] = os.path.join(self.ana.home, "bin") + os.pathsep + env["PATH"]
+        done = subprocess.run(
+            [BASH, "agentware.sh", "260101-pot", "--skip-pre", "--skip-post",
+             "--max-iterations", "1"], cwd=REPO_ROOT, env=env, stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=300)
+        return done.returncode, done.stdout.decode("utf-8", "replace")
+
+    def ticks(self):
+        return os.path.join(self.ana.clone, *WORK.split("/")[:-1])
+
+    def fleet(self):
+        """The lines of the run that are in git here."""
+        return [json.loads(row) for row in self.ana.git(
+            "show", "HEAD:teams/ops/fleet/ana.jsonl").splitlines()]
+
+    def test_a_finished_run_is_complete_and_on_the_server(self):
+        code, said = self.run_loop(FAKE_TICKS=self.ticks())
+        self.assertEqual(code, 0, said)
+        self.assertIn("fully complete", said)
+        self.assertIn(b"did the task", self.there(WORK + "worklog.md"))
+        self.assertEqual([e["outcome"] for e in self.fleet()], ["completed"])
+
+    def test_without_a_network_a_run_ends_as_done(self):
+        os.rename(self.hub, self.hub + ".off")
+        code, said = self.run_loop(FAKE_TICKS=self.ticks())
+        self.assertEqual(code, 0, said)
+        self.assertIn("not sent yet: the server could not be read", said)
+        self.assertRegex(said.strip().split("\n")[-1], "finished, not sent yet: the "
+                         "reason stands above$")
+        self.assertNotIn("fully complete", said)
+        self.assertIn(b"> Status: done", self.ana.read(WORK + "plan.md"))
+        self.assertEqual([e["outcome"] for e in self.fleet()], ["completed"])
+        os.rename(self.hub + ".off", self.hub)
+        self.assertEqual(self.ana.save(), ("", "pushed"))
+        self.assertIn(b"did the task", self.there(WORK + "worklog.md"))
+
+    def test_a_run_without_a_ticked_task_leaves_its_line(self):
+        code, said = self.run_loop()
+        self.assertEqual(code, 1, said)
+        event, = self.fleet()
+        self.assertEqual((event["outcome"], event["tasks_total"], event["tasks_done"]),
+                         ("hit_max_iterations", 1, 0))
 
 
 if __name__ == "__main__":
