@@ -750,7 +750,8 @@ that a mutation reddens it — a gate that cannot be made to fail proves nothing
 | `tests/gates/test_commit_series.py` | The published SERIES (pinned at both ends) is publishable: one operator identity across author, committer and every trailer; every date inside the declared window and never committed-before-authored; every subject an engineering change; the series linear and never shorter than its floor. The portability gate scans the commit range for vendor *tokens* — this scans its *shape*. | `python3 tests/_commit_series.py` |
 
 **Everything above runs from one command.** `python3 tests/_ci_gate.py` is the
-stage table CI calls; `.github/workflows/ci.yml` contains no gate command of its
+stage table CI calls, divided there over three Macs (`PARTS`, `--part`);
+`.github/workflows/ci.yml` contains no gate command of its
 own, so a red in CI is reproduced locally by that line and neither side can gain
 a gate the other lacks. A gate command that cannot fail is the failure mode this
 entrypoint is designed against: before task 78, `python3 tests/_ceiling_gate.py`

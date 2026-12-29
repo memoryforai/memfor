@@ -178,7 +178,7 @@ and reads as coverage that is not happening.
 
 `.github/workflows/start.yml` installs a fixed version of Claude Code and Codex
 on macOS, Linux and Windows and runs `python3 tests/_ci_gate.py --profile start`
-there. The modules stand in ONE constant, `START_MODULES` in `tests/_ci_gate.py`.
+there. The modules stand in ONE constant, `START_MODULES` in `tests/_start_profile.py`.
 Nothing in it may skip: a skipped test ends the job. A module that means something
 on some systems only names them there, with the reason.
 

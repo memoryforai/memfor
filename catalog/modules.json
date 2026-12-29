@@ -2035,6 +2035,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/_start_profile.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/_suite_delta.py"
     },
     {
@@ -2226,6 +2231,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/gates/test_ci_gate_stages.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/gates/test_ci_parts.py"
     },
     {
       "layer": "tests",

@@ -335,7 +335,8 @@ class TheEngineIsAskedFirstTest(CleanCase):
         super().setUp()
         self.root = os.path.join(self.tmp, "checkout")
         os.makedirs(os.path.join(self.root, "tests"))
-        for name in ("clean.sh", "_clean_places.py", "_ci_gate.py"):
+        for name in ("clean.sh", "_clean_places.py", "_ci_gate.py",
+                     "_start_profile.py"):
             shutil.copy(os.path.join(REPO_ROOT, "tests", name),
                         os.path.join(self.root, "tests", name))
         shutil.copy(os.path.join(REPO_ROOT, "AGENTS.md"), self.root)  # root marker

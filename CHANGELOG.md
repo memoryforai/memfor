@@ -143,8 +143,9 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
   declares every gate CI runs — the four tier-scoped suite runs, the portability,
   parity, body-differ, constant-differ and modularity-ratchet gates, the
   modularity negative test and steering lint — and
-  [`.github/workflows/ci.yml`](.github/workflows/ci.yml) calls exactly that, with
-  no gate command of its own. A red in CI is reproduced locally by running the
+  [`.github/workflows/ci.yml`](.github/workflows/ci.yml) calls exactly that, in
+  three parts side by side and with one last job that is green only if every part
+  is, with no gate command of its own. A red in CI is reproduced locally by running the
   same line, and a gate cannot be added to one side without the other.
 - **A publishable-history gate.** `python3 tests/_commit_series.py` reads the
   whole branch range and fails on a second author identity — in the author
