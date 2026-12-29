@@ -48,6 +48,7 @@ TOOL_INPUT="$(aw_json_compact "$INPUT_JSON" .tool_input '{}')"
 # Resolved through the shared helper: this hook used to call the RELATIVE
 # `scripts/agentware config --knowledge-dir-only`, the one copy of the resolution
 # that disagreed with the other five.
+aw_look_up
 KDIR="$(aw_knowledge_dir)"
 if [[ -z "$KDIR" ]]; then
   exit 0

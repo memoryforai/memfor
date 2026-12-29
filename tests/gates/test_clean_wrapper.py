@@ -118,10 +118,13 @@ class NothingIsInheritedTest(CleanCase):
         self.assertFalse(os.path.exists(seen["TMPDIR"]))
 
     def test_clean_the_decoy_can_be_hit(self):
-        """The control: without the wrapper the same command changes the decoy."""
+        """The control: without the wrapper the same command changes the decoy. Not with
+        the start that is not there: that alone refuses it, and nothing would be shown."""
         before = tree_digest(self.decoys)
+        planted = self.planted()
+        self.assertEqual(planted.pop("MEMFOR_START"), "a-start")
         subprocess.run([sys.executable, CLI, "config", "--set-user-handle", "ana"],
-                       env=self.planted(), stdout=subprocess.PIPE,
+                       env=planted, stdout=subprocess.PIPE,
                        stderr=subprocess.STDOUT)
         self.assertNotEqual(tree_digest(self.decoys), before)
 

@@ -25,7 +25,7 @@ Does NOT own: deciding a tag is trustworthy -> core.pkgchannel; the state file a
 its lock -> core.pkgstate; WHEN to run (cadence, self-heal, heartbeat) ->
 features.pkgupdater; the `update` CLI -> features.updatecmd; the release preflight
 (task 42).
-Layer deps: features -> core (gitio, pkgstate, pkgchannel, pkghome, paths, dates,
+Layer deps: features -> core (gitio, jobrecord, pkgstate, pkgchannel, pkghome, paths, dates,
 config) and features.dreamgate for the session/lock predicates. All DOWNWARD or
 same-layer.
 Fan-in: 2 at landing (see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
@@ -42,6 +42,7 @@ import time
 
 import agentware_lib.core.config as config
 import agentware_lib.core.gitio as gitio
+import agentware_lib.core.jobrecord as jobrecord
 import agentware_lib.core.paths as paths
 from agentware_lib.core.config import require_knowledge_dir, resolve_knowledge_dir
 from agentware_lib.features.dreamgate import dream_acquire_lock, dream_release_lock
@@ -120,9 +121,7 @@ def _pkg_run_bounded(cmd, cwd, kdir, timeout):
     """Run one smoke subcommand with a HARD timeout: on expiry kill the entire
     process group (so a hung new version FAILS rather than hanging the tick) and
     return rc 124. Returns (rc, last_output_line). Read-only w.r.t. the ledger."""
-    env = _git_noninteractive_env()
-    if kdir:
-        env["AGENTWARE_KNOWLEDGE_DIR"] = kdir
+    env, record = jobrecord.for_job(_git_noninteractive_env(), kdir, cwd)
     env.setdefault("AGENTWARE_NESTED_UNITTEST", "1")   # never recurse into the suite
     try:
         proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE,
@@ -142,6 +141,8 @@ def _pkg_run_bounded(cmd, cwd, kdir, timeout):
         return 127, "CLI not found"
     except OSError as exc:
         return 126, "OS error: %s" % exc
+    finally:
+        jobrecord.forget(record)
 
 
 def _pkg_smoke(kdir, timeout=PKG_SMOKE_TIMEOUT, target=None):
@@ -335,8 +336,7 @@ def _pkg_migrate_after_apply(target, kdir):
       'refused' — a RESTRUCTURING migration is pending (emit a workorder, keep pkg)
       'error'   — older-CLI guard or exec failure (a real error)."""
     cli = paths.cli_argv(os.path.join(target, "scripts", "agentware"))
-    env = _git_noninteractive_env()
-    env["AGENTWARE_KNOWLEDGE_DIR"] = kdir
+    env, record = jobrecord.for_job(_git_noninteractive_env(), kdir, target)
     try:
         cp = subprocess.run(cli + ["migrate", "--apply", "--format", "json"],
                             cwd=target, env=env, stdout=subprocess.PIPE,
@@ -346,6 +346,8 @@ def _pkg_migrate_after_apply(target, kdir):
         return "error", {"detail": "migrate --apply timed out"}
     except OSError as exc:
         return "error", {"detail": "migrate exec failed: %s" % exc}
+    finally:
+        jobrecord.forget(record)
     # `migrate --apply --format json` prints the JSON object FOLLOWED BY a human
     # summary line (e.g. "migrate: refusing to auto-apply RESTRUCTURING ..."), so a
     # plain json.loads(cp.stdout) would fail on the trailing text and mis-triage a

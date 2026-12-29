@@ -10,6 +10,7 @@
 
 _hook_input="$(cat 2>/dev/null || true)"   # SessionStart JSON (carries session_id)
 
+aw_look_up
 KDIR="$(aw_knowledge_dir)"
 
 # Prechecks: what the hooks need but, being best-effort, would otherwise go
@@ -51,7 +52,11 @@ if [[ -n "${AGENTWARE_INVOKED_FROM:-}" ]]; then
   fi
 fi
 
-if [[ -z "$KDIR" ]] || [[ ! -f "$KDIR/.initialized" ]]; then
+if aw_refused; then
+  # No onboarding: there is a memory, only not for this chat.
+  CTX="AGENTWARE_STATUS: refused — $("$AW_REPO_ROOT/scripts/aw-knowledge-dir" 2>&1 >/dev/null)
+Tell the operator this first. Do not start onboarding and do not look for another memory."
+elif [[ -z "$KDIR" ]] || [[ ! -f "$KDIR/.initialized" ]]; then
   CTX="AGENTWARE_STATUS: FIRST_RUN — this workspace is not yet initialized. Before any other work, run the onboarding skill in .claude/skills/onboarding/SKILL.md: it asks where to store your EXTERNAL knowledge base, runs 'scripts/agentware init', and writes the .initialized sentinel."
 else
   CTX="AGENTWARE_STATUS: initialized (knowledge dir: $KDIR)"

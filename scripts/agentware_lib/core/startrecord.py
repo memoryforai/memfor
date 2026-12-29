@@ -5,8 +5,10 @@ records(), clean_up(), forget(), and handover(), the variables that a start hand
 harness; `<id>.live-<number>-<start time>`, one empty file for each harness process of
 a session (add_living); alive(), is
 that session mine; the chat files `~/.memfor/chats/<number>` (chat, note_chat);
+has_parent(), does this program belong to a living session that it cannot name;
 Refused, what every check raises. It offers may_use().
-Does NOT own: the checks behind may_use (core.mayuse); which team a start takes; how
+Does NOT own: the checks behind may_use (core.mayuse); the record of a job
+(core.jobrecord); which team a start takes; how
 processes are listed (core.livingprocs); the sentences (core.saystart).
 Layer deps: core -> core only (livingprocs, paths, say, saystart, wholefile;
 mayuse inside a function).
@@ -71,6 +73,7 @@ _ID = re.compile(r"[0-9]{6}-[0-9a-f]{12}")
 #: Both programs number their chats with a UUID. The number becomes the name of a
 #: file, so nothing else is taken.
 _CHAT_NUMBER = re.compile(r"[0-9A-Za-z][0-9A-Za-z_-]{7,99}")
+_LIVE = re.compile(r"(%s)\.live-([0-9]+)-([0-9]+)" % _ID.pattern)
 
 
 class Refused(Exception):
@@ -377,6 +380,31 @@ def alive(record, sight=None):
     return UNKNOWN if any(not now or not began for now, began in here) else ENDED
 
 
+def has_parent():
+    """Does this program run below a living session, whatever its variables say?
+
+    For a program that names no record: somebody has taken MEMFOR_START away. False too
+    where the processes cannot be seen, so this alone is no wall.
+    """
+    try:
+        found = [m for m in map(_LIVE.fullmatch, os.listdir(starts())) if m]
+    except OSError:
+        return False
+    if not found:
+        return False
+    sight = look()
+    above = {(p.pid, p.began) for p in livingprocs.lineage(sight.processes or {})}
+    for number in {m.group(1) for m in found
+                   if (int(m.group(2)), int(m.group(3))) in above}:
+        try:
+            record = read(os.path.join(starts(), number + ".env"))
+        except Refused:  # it lives, and its record is broken or gone
+            return True
+        if alive(record, sight) == MINE:
+            return True
+    return False
+
+
 # --- chats -------------------------------------------------------------------
 def chat(number):
     """{START, TEAM_ID, HARNESS, PROJECT, …} of a chat, None if it has no file.
@@ -395,6 +423,12 @@ def chat(number):
     if not lines.get("TEAM_ID"):
         raise Refused("other chat", chat=number)
     return lines
+
+
+def has_file(number):
+    """Has a session of memfor noted this chat? Never a refusal: without a record a
+    strange number is only a number that some other program has set."""
+    return bool(_CHAT_NUMBER.fullmatch(number)) and os.path.lexists(_chat_path(number))
 
 
 def _chat_path(number):
@@ -461,7 +495,9 @@ _EXPORTS = [
     "add_living",
     "living",
     "alive",
+    "has_parent",
     "chat",
+    "has_file",
     "note_chat",
     "chat_began",
     "may_use",

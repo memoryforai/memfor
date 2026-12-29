@@ -66,28 +66,35 @@ def _append(path, data):
         pass
 
 
+def _where_to_log(arg_log_dir):
+    """The folder, and the function that appends there: after a refusal not one line."""
+    log_dir = _resolve_log_dir(arg_log_dir)
+    return log_dir, _append if log_dir else (lambda path, data: None)
+
+
 def _resolve_log_dir(arg_log_dir):
     if arg_log_dir:
         return arg_log_dir
-    # Mirror the hooks' resolution: AGENTWARE_KNOWLEDGE_DIR / aw-knowledge-dir,
-    # else a repo-local fallback (pre-onboarding).
-    kdir = os.environ.get("AGENTWARE_KNOWLEDGE_DIR", "").strip()
-    if not kdir:
-        try:
-            import subprocess
-            here = os.path.dirname(os.path.abspath(__file__))
-            repo = os.path.dirname(os.path.dirname(here))
-            resolver = [os.path.join(repo, "scripts", "aw-knowledge-dir")]
-            if os.name == "nt":  # a script cannot be started by its #! line there
-                sys.path.append(os.path.join(repo, "scripts"))
-                from agentware_lib.core.gitio import git_bash
-                resolver.insert(0, git_bash() or "bash")
-            kdir = subprocess.run(
-                resolver,
-                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10,
-            ).stdout.strip()
-        except Exception:
-            kdir = ""
+    # Mirror the hooks' resolution: aw-knowledge-dir, else a repo-local fallback
+    # (pre-onboarding). "" if this session may use no memory: then nothing is kept.
+    kdir = ""
+    try:
+        import subprocess
+        here = os.path.dirname(os.path.abspath(__file__))
+        repo = os.path.dirname(os.path.dirname(here))
+        resolver = [os.path.join(repo, "scripts", "aw-knowledge-dir")]
+        if os.name == "nt":  # a script cannot be started by its #! line there
+            sys.path.append(os.path.join(repo, "scripts"))
+            from agentware_lib.core.gitio import git_bash
+            resolver.insert(0, git_bash() or "bash")
+        said = subprocess.run(
+            resolver,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10)
+        if said.returncode == 125:
+            return ""
+        kdir = said.stdout.strip()
+    except Exception:
+        pass
     if kdir:
         return os.path.join(os.path.normpath(kdir), "logs")
     here = os.path.dirname(os.path.abspath(__file__))
@@ -105,7 +112,7 @@ def main(argv):
     ap.add_argument("--prompt-file", default=None)
     args = ap.parse_args(argv)
 
-    log_dir = _resolve_log_dir(args.log_dir)
+    log_dir, keep = _where_to_log(args.log_dir)
     fallback_sid = args.fallback_sid or "codex-%s-%d-%d" % (
         args.feature, os.getpid(), int(time.time()))
 
@@ -133,7 +140,7 @@ def main(argv):
             return
         state["prompt_logged"] = True
         sid = state["sid"] or fallback_sid
-        _append(os.path.join(log_dir, "prompts.log"),
+        keep(os.path.join(log_dir, "prompts.log"),
                 "[%s] [session %s] [cwd %s]\n%s\n\n" % (_now(), sid, cwd, prompt_text))
 
     for raw in sys.stdin:
@@ -155,7 +162,7 @@ def main(argv):
             state["sid"] = event["thread_id"]
 
         # Lossless transcript: every valid event line (sink resolves sid lazily).
-        _append(os.path.join(sess_dir(), "main.jsonl"), raw + "\n")
+        keep(os.path.join(sess_dir(), "main.jsonl"), raw + "\n")
         # The prompt is known up front; log it as soon as we have a session id.
         log_prompt_once()
 
@@ -195,10 +202,10 @@ def main(argv):
                 {"ts": ts, "tool": tool, "status": status,
                  "input": inp_t, "response": resp_t},
                 ensure_ascii=False)
-            _append(os.path.join(sd, "live.jsonl"), record + "\n")
+            keep(os.path.join(sd, "live.jsonl"), record + "\n")
             human = "[%s] 🔧 %s %s → %s" % (ts, tool, inp_t, status)
-            _append(os.path.join(sd, "live.md"), human + "\n")
-            _append(os.path.join(log_dir, "activity.log"),
+            keep(os.path.join(sd, "live.md"), human + "\n")
+            keep(os.path.join(log_dir, "activity.log"),
                     "[%s] [tool] %s %s %s\n" % (ts, state["sid"] or fallback_sid, tool, status))
             if live_log:
                 _append(live_log, human + "\n")

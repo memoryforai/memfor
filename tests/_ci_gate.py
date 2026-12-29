@@ -88,6 +88,7 @@ START_MODULES = (
     ("tests.integration.test_harness_present", SYSTEMS, ""),
     ("tests.integration.test_no_lock_no_write", SYSTEMS, ""),
     ("tests.integration.test_record_twin", SYSTEMS, ""),
+    ("tests.integration.test_session_lookup", SYSTEMS, ""),
     ("tests.integration.test_start", SYSTEMS, ""),
     ("tests.integration.test_start_gate", SYSTEMS, ""),
     ("tests.integration.test_start_harness", SYSTEMS, ""),
@@ -98,6 +99,7 @@ START_MODULES = (
      "Only Windows has permissions that can lock a session out of a folder "
      "without an administrator."),
     ("tests.unit.core.test_cmdline", SYSTEMS, ""),
+    ("tests.unit.core.test_jobrecord", SYSTEMS, ""),
     ("tests.unit.core.test_livingprocs", SYSTEMS, ""),
     ("tests.unit.core.test_mayuse", SYSTEMS, ""),
     ("tests.unit.core.test_mayuse_start", SYSTEMS, ""),
@@ -106,6 +108,7 @@ START_MODULES = (
     ("tests.unit.core.test_oldplace", SYSTEMS, ""),
     ("tests.unit.core.test_say", SYSTEMS, ""),
     ("tests.unit.core.test_saystart", SYSTEMS, ""),
+    ("tests.unit.core.test_sessionplace", SYSTEMS, ""),
     ("tests.unit.core.test_startrecord", SYSTEMS, ""),
     ("tests.unit.core.test_teamid", SYSTEMS, ""),
     ("tests.unit.core.test_whichteam", SYSTEMS, ""),

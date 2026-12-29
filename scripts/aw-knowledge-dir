@@ -2,24 +2,19 @@
 # aw-knowledge-dir — resolve the external knowledge directory for shell consumers.
 #
 # Prints the absolute knowledge-dir path on stdout and exits 0 when configured;
-# prints nothing and exits 1 when unconfigured. Pure bash (no python startup),
-# so it is cheap enough to call from agent spawn hooks on every spawn — which is
-# exactly what happens: scripts/hooks/common.sh:aw_knowledge_dir delegates to
-# this file by absolute path, and every hook that sources common.sh (log-prompt,
-# log-tool, log-stop, log-subagent, retrieval-state, session-start) plus the
-# spawned scripts/hooks/codex-stream.py reaches its knowledge dir through here.
+# prints nothing and exits 1 when unconfigured. 125: this session may use none; the
+# reason is on stderr, and NOBODY may look for another memory then. Every hook that
+# sources scripts/hooks/common.sh and scripts/hooks/codex-stream.py come through here.
 #
-# THIS IS A TWIN, NOT AN APPROXIMATION
-# ------------------------------------
-# The authority is the Python resolver
-# (agentware_lib.core.config.configresolve.resolve_knowledge_dir, composing
-# …config.orgresolve.resolve_org_team_dir and …config.configkeys). If the two
-# disagree, the loop and the hooks write to DIFFERENT knowledge bases and every
-# hook-written record silently lands somewhere the CLI never reads. Nothing turns
-# red — the hooks are best-effort by design and never fail a tool call.
-# tests/test_resolver_parity.py drives both engines over a matrix of
-# configurations and asserts byte equality, so a change to either side that is
-# not mirrored here reddens.
+# THIS IS A TWIN, NOT AN APPROXIMATION of agentware_lib.core.config.configresolve.
+# resolve_knowledge_dir. If the two disagree, the loop and the hooks write to DIFFERENT
+# knowledge bases, and nothing turns red. tests/integration/test_resolver_parity.py
+# drives both over a matrix of configurations and asserts byte equality.
+#
+# The session comes first: aw-record (the start record), and where somebody has typed
+# `memfor setup` or a start has ever been made, one question to Python, which knows the
+# order (agentware_lib.core.config.sessionplace). Without all that this is pure bash,
+# cheap enough for every agent spawn, and says what it said before there were sessions.
 #
 # Resolution precedence (MUST stay byte-identical to resolve_knowledge_dir):
 #   1. $AGENTWARE_KNOWLEDGE_DIR environment variable
@@ -28,36 +23,27 @@
 #   4. AGENTWARE_ORG_ROOT + AGENTWARE_TEAM (env, then config.env) ->
 #      <org-root>/teams/<team>   (org mode; org keys unset => byte-identical to
 #      a flat install, R-ORG-04)
-# where <config-home> is $AGENTWARE_CONFIG_HOME when set to a non-blank value,
-# else ~/.agentware — the same override configkeys._CONFIG_HOME applies, so a
-# test or workflow that relocates the config dir moves BOTH engines together.
+# where <config-home> is $AGENTWARE_CONFIG_HOME when set to a non-blank value, else
+# ~/.agentware, as in configkeys._CONFIG_HOME.
 #
 # The parity details that are easy to get wrong, each mirrored deliberately:
-#   * every resolved path goes through abspath (lexical normalisation against
-#     $PWD), because the Python side returns os.path.abspath(...) — so a config
-#     value of `~/kb/` resolves to `$HOME/kb` on BOTH sides, not `$HOME/kb/` here
-#     and `$HOME/kb` there;
-#   * keys and values are whitespace-trimmed and a blank value is treated as
-#     UNSET, matching `if env and env.strip()` / `val.strip()`;
-#   * quote stripping is repeated, not single, matching `.strip('"').strip("'")`;
-#   * the knowledge-dir scan CONTINUES past a blank value (python: `if val:`)
-#     while the org-key scan STOPS on the first key hit even when its value is
-#     blank (python: `_read_config_key` returns unconditionally). That asymmetry
-#     is real: a blank AGENTWARE_ORG_ROOT= line shadows a later good one on both
-#     sides.
+#   * every resolved path goes through abspath (lexical, against the cwd), so `~/kb/`
+#     is `$HOME/kb` on BOTH sides;
+#   * keys and values are trimmed, and a blank value is UNSET; quotes are stripped
+#     repeatedly, as `.strip('"').strip("'")` does;
+#   * the knowledge-dir scan CONTINUES past a blank value while the org-key scan STOPS
+#     on the first key hit even when it is blank (`_read_config_key`): a blank
+#     AGENTWARE_ORG_ROOT= line shadows a later good one on both sides.
 #
-# Out of contract, on both sides of the twin and documented rather than faked:
-# `~user` expansion (Python's expanduser resolves a real account; bash leaves it
-# alone — the two agree for every name that is not a live user on this machine).
+# Out of contract, on both sides: `~user` expansion (bash leaves it alone; the two
+# agree for every name that is not a live user on this machine).
 
 set -e
 
-# Windows (Git Bash): python there is ntpath, so `C:\kb`, `C:/kb` and
-# `\\host\kb` are ABSOLUTE and `\` separates. This side prints the same directory
-# spelled `C:/kb`, which bash and native Windows programs both accept. Gated on
-# OSTYPE, which is `msys` in older Git for Windows and `cygwin` in newer: on
-# POSIX, python too reads `C:\kb` as a relative name. Drive-relative
-# `C:kb` is out of contract (it depends on a per-drive cwd bash cannot see).
+# Windows (Git Bash): python there is ntpath, so `C:\kb`, `C:/kb` and `\\host\kb` are
+# ABSOLUTE and `\` separates. This side prints `C:/kb`, which bash and native programs
+# both accept. Gated on OSTYPE (`msys`, in newer Git `cygwin`): on POSIX `C:\kb` is a
+# relative name. Drive-relative `C:kb` is out of contract.
 
 AW_WINDOWS=""
 case "$OSTYPE" in msys*|cygwin*) AW_WINDOWS=1 ;; esac
@@ -84,9 +70,7 @@ aw_strip_quotes() {
 }
 
 # aw_slashes <s> — on Windows turn every `\` into `/`; elsewhere a no-op.
-aw_slashes() {
-  if [[ -n "$AW_WINDOWS" ]]; then printf '%s' "${1//\\//}"; else printf '%s' "$1"; fi
-}
+aw_slashes() { if [[ -n "$AW_WINDOWS" ]]; then printf '%s' "${1//\\//}"; else printf '%s' "$1"; fi; }
 
 # aw_is_abs <p> — os.path.isabs, for a path already through aw_slashes.
 aw_is_abs() {
@@ -113,17 +97,10 @@ aw_expand_tilde() {
   esac
 }
 
-# aw_abspath <p> — os.path.abspath: normpath(join($PWD, p)), purely lexical.
-# Lexical on purpose: the Python twin does not stat either, so a knowledge dir
-# that does not exist yet still resolves to the same string on both sides.
-# POSIX (and normpath) preserve EXACTLY two leading slashes; three or more
-# collapse to one.
-# `pwd -P` and not `$PWD`: python's abspath joins against os.getcwd(), the
-# PHYSICAL path, while bash's $PWD is the LOGICAL one and keeps whatever symlinks
-# the caller walked in through (on macOS, /tmp and /var are symlinks, so the two
-# differ for every process started under them). A hook spawned in a symlinked cwd
-# would otherwise resolve a relative config value to a different string than the
-# CLI does, for the same config file.
+# aw_abspath <p> — os.path.abspath: normpath(join(cwd, p)), purely lexical, like the
+# Python twin: a knowledge dir that does not exist yet still resolves. EXACTLY two
+# leading slashes stay two, three or more collapse to one. `pwd -P` and not `$PWD`:
+# os.getcwd() is the PHYSICAL path (on macOS, /tmp and /var are symlinks).
 aw_abspath() {
   local p="$1" lead="/" out="" comp
   aw_is_abs "$p" || p="$(aw_native "$(pwd -P)")/$p"
@@ -182,12 +159,8 @@ aw_config_key() {
 # aw_lookup_key <key> <env-value> — env (trimmed; blank == unset) then config.env
 # HOME->REPO. Mirrors _resolve_key_env_then_config.
 #
-# The env value is passed IN by the caller as a literal `${KEY:-}` expansion
-# rather than read here as `eval "\$$key"`. An eval'd read is INVISIBLE to the
-# env/config surface scanner (tests/_env_config_scan.py matches parameter-
-# expansion forms, and a name that never appears in one is not a read site), so
-# an eval here would drop this file's org read sites out of the env parity
-# fixture entirely — the exact silent-loss class that fixture exists to catch.
+# The env value is passed IN by the caller as a literal `${KEY:-}`: an eval'd read would
+# be INVISIBLE to the env/config surface scanner (tests/_env_config_scan.py).
 aw_lookup_key() {
   local key="$1" envval
   envval="$(aw_trim "$2")"
@@ -198,13 +171,9 @@ aw_lookup_key() {
 }
 
 # --- anchors ------------------------------------------------------------------
-
-# Repo root = parent of the dir holding this script (resolves symlinks-light).
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-# Config dir honours AGENTWARE_CONFIG_HOME exactly as configkeys._CONFIG_HOME
-# does — including treating a BLANK value as unset (`.strip() or ~/.agentware`),
-# which a bare ${VAR:-default} would not.
+# As configkeys._CONFIG_HOME: a BLANK value is unset.
 CONFIG_HOME="$(aw_trim "${AGENTWARE_CONFIG_HOME:-}")"
 [[ -n "$CONFIG_HOME" ]] || CONFIG_HOME="$HOME/.agentware"
 HOME_CONFIG="$CONFIG_HOME/config.env"
@@ -227,23 +196,45 @@ aw_resolve() {
       return 0
     fi
   done
-  # Tier 4: org composition — <org-root>/teams/<team>. Only reached when the
-  # direct pointer is unset, so a flat install never gets here (R-ORG-04).
+  # Tier 4: <org-root>/teams/<team>. A flat install never gets here (R-ORG-04).
   org="$(aw_lookup_key AGENTWARE_ORG_ROOT "${AGENTWARE_ORG_ROOT:-}")" || return 1
   [[ -n "$org" ]] || return 1
   team="$(aw_lookup_key AGENTWARE_TEAM "${AGENTWARE_TEAM:-}")" || return 1
   [[ -n "$team" ]] || return 1
   org="$(aw_slashes "$org")"; team="$(aw_slashes "$team")"
-  # os.path.join resets on an absolute later component; mirror that rather than
-  # concatenating blindly.
-  if aw_is_abs "$team"; then
-    composed="$team"
-  else
-    composed="$(aw_expand_tilde "$org")/teams/$team"
-  fi
+  # os.path.join resets on an absolute later component.
+  if aw_is_abs "$team"; then composed="$team"
+  else composed="$(aw_expand_tilde "$org")/teams/$team"; fi
   aw_abspath "$composed"
   return 0
 }
+
+# aw_ask_python — what the lookup in Python says: 0, 3 for "none", 125 for a refusal.
+aw_ask_python() {
+  declare -F aw_find_python >/dev/null || . "$SCRIPT_DIR/hooks/python.sh"
+  aw_find_python || return 1
+  "$AW_PYTHON" -I -B -c 'import sys; sys.path.insert(0, sys.argv[1])
+import agentware_lib.core.config.sessionplace as place; sys.exit(place.for_shell())' \
+    "$SCRIPT_DIR" </dev/null
+}
+
+# shellcheck source=aw-record
+. "$SCRIPT_DIR/aw-record"
+code=0; aw_record || code=$?
+case $code in
+  0) printf '%s\n' "$AW_RECORD_MEMORY"; exit 0 ;;
+  125) printf '%s\n' "$AW_RECORD_SAYS" >&2; exit 125 ;;
+esac
+if [[ -n "$(aw_trim "${MEMFOR_START:-}${MEMFOR_TEAM:-}${MEMFOR_REPO:-}")" || -d "$HOME/.memfor/starts" ||
+      -e "$HOME/.memfor/settings.json" || -L "$HOME/.memfor/settings.json" ]]; then
+  code=0; DIR="$(aw_ask_python)" || code=$?
+  case $code in
+    0) aw_slashes "$DIR"; echo; exit 0 ;;
+    3) exit 1 ;;
+    125) exit 125 ;;
+    *) echo "memfor: Python 3 does not start here, so the memory is not known." >&2; exit 125 ;;
+  esac
+fi
 
 DIR="$(aw_resolve)" || exit 1
 [[ -z "$DIR" ]] && exit 1

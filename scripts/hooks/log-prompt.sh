@@ -7,7 +7,9 @@
 # shellcheck source=common.sh
 . "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
+aw_look_up
 LOG_DIR="$(aw_log_dir)"
+if [[ -z "$LOG_DIR" ]]; then exit 0; fi   # refused: nothing is logged
 mkdir -p "$LOG_DIR"
 
 input="$(cat)"

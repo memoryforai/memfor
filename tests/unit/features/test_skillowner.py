@@ -17,6 +17,8 @@ import subprocess
 import sys
 from unittest import mock
 
+import agentware_lib.core.config.sessionplace as sessionplace
+import agentware_lib.core.startrecord as startrecord
 import agentware_lib.core.teamid as teamid
 import agentware_lib.features.skillowner as skillowner
 import agentware_lib.features.skillsync as skillsync
@@ -49,7 +51,12 @@ class SkillsCase(HomeTestCase):
         out, err = io.StringIO(), io.StringIO()
         with mock.patch.dict(os.environ, AGENTWARE_KNOWLEDGE_DIR=self.memory(team)), \
                 contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            code = skillsync.cmd_skill_sync(argparse.Namespace(**typed))
+            looks = typed.get("status") or typed.get("status_line")
+            try:  # as `agentware` runs it
+                with sessionplace.Command(writes=not looks):
+                    code = skillsync.cmd_skill_sync(argparse.Namespace(**typed))
+            except startrecord.Refused as refused:
+                return refused.code, out.getvalue(), str(refused)
         return code, out.getvalue(), err.getvalue()
 
     def approve(self, team, name, **typed):
@@ -149,6 +156,10 @@ class TwoTeams(SkillsCase):
         """The hook asks for the list on a computer without any memory, too."""
         self.approve("ui", "review")
         self.assertEqual(skillowner.load(None)["skills"], {})
+        code, out, err = self.sync(os.path.join(self.tmp, "gone"), status_line=True)
+        self.assertEqual((code, out), (125, ""), "here are teams, and this is none of them")
+        self.assertIn("there is no memory at", err)
+        os.remove(mysettings.path())
         self.assertEqual(self.sync(os.path.join(self.tmp, "gone"), status_line=True),
                          (0, "", ""))
 
@@ -376,7 +387,7 @@ class WhoseIsNotKnown(SkillsCase):
                            ({"status": True}, "Nothing was read."),
                            ({"status_line": True}, "Nothing was read.")):
             code, out, err = self.sync("ui", **typed)
-            self.assertEqual((code, out), (1, ""), typed)
+            self.assertEqual((code, out), (125, ""), typed)
             self.assertIn("cannot be read", err)
             self.assertIn(end, err)
         self.assertFalse(kbpull._skill_reconcile_after_pull(self.memory("ui")))

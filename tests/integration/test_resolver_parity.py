@@ -126,6 +126,10 @@ class ResolverCase(unittest.TestCase):
             fh.write("# marker\n")
         self.bash = os.path.join(self.repo, "scripts", "aw-knowledge-dir")
         shutil.copy2(BASH_RESOLVER, self.bash)
+        os.mkdir(os.path.join(self.repo, "scripts", "hooks"))
+        for name in ("aw-record", "hooks/python.sh"):   # what the script sources
+            shutil.copy2(os.path.join(REPO_ROOT, "scripts", name),
+                         os.path.join(self.repo, "scripts", name))
         link_or_copy_tree(LIB_DIR, os.path.join(self.repo, "scripts", "agentware_lib"))
 
     def tearDown(self):

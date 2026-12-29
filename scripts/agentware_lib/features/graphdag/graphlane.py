@@ -52,6 +52,7 @@ deterministic, which is why the merge is gated rather than assumed.
 import os
 import subprocess
 
+import agentware_lib.core.jobrecord as jobrecord
 from agentware_lib.features.graphdag.graphconst import (
     GRAPH_KILL_SWITCH_VARS,
     GRAPH_LANE_ENV_ALLOW,
@@ -127,7 +128,9 @@ def _graph_drive_lane(rec, feature=None):
     feature is built around."""
     feature = feature or rec.get("feature")
     argv = ["./agentware.sh", feature]
-    env = _graph_lane_env(rec.get("kb_path", ""))
+    # The record stays: the lane outlives this call, and a start clears it away later.
+    env, _record = jobrecord.for_job(_graph_lane_env(rec.get("kb_path", "")),
+                                       rec.get("kb_path", ""), rec.get("worktree"))
     return _graph_spawn(argv, rec.get("worktree"), env)
 
 

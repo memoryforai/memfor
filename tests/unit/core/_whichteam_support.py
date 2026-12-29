@@ -84,10 +84,11 @@ class WorldTestCase(HomeTestCase):
                                                folder=os.path.join(self.tmp, "old"))
             self.settings(**data)
 
-    def session(self, state, repository="work", team="ops", harness="claude"):
+    def session(self, state, repository="work", team="ops", harness="claude", pid=None):
         """The variables that a start hands to its harness. The harness is this test
-        program if the session is alive, else a program that has ended."""
-        pid = os.getpid()
+        program if the session is alive (or the program `pid`), else a program that has
+        ended."""
+        pid = pid or os.getpid()
         if state == cases.ENDED:
             child = subprocess.Popen([sys.executable, "-c", "input()"],
                                      stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
@@ -102,6 +103,12 @@ class WorldTestCase(HomeTestCase):
             child.stdin.close()
             child.wait(60)
         return startrecord.handover(record)
+
+    def new_terminal(self):
+        """From here on this test program is no harness: it stands outside every session.
+        Its records go, because a program below a harness cannot leave by itself."""
+        for record in startrecord.records():
+            self.assertTrue(startrecord.forget(record))
 
     def ask(self, line, env=None, inside=None, **more):
         """decide() for a line as a person types it. `inside`: the variables of a

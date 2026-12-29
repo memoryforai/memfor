@@ -3,8 +3,9 @@
 Owns: may_use(), the one answer for every read and every write of a session, checks 1
 to 9 in their order; bound(), those of them that need no place, for whoever decides
 which team is meant; may_start(), for a start before it has a record;
-still_may_write(), the last of them, for the moment under the lock; others(), is there another memory on this computer; memory_lock(), who has
-locked a team.
+still_may_write(), the last of them, for the moment under the lock; not_lost(), for a
+program that names no record; others(), is there another memory on this computer;
+memory_lock(), who has locked a team.
 Does NOT own: the record and alive() (core.startrecord); what holds without a record,
 and which team counts in a plain terminal (core.config.whichteam); settings.json
 (core.config.mysettings); taking the lock (knowledge.index.indexlock); the sentences
@@ -106,6 +107,23 @@ def bound(record, typed=None, doing=saystart.READ):
         question.variables_fit()
         question.typed_fits()
     return True
+
+
+def not_lost(doing=saystart.READ):
+    """For a program that names no record: Refused if it belongs to a session all the
+    same. The chat number has a chat file, or a parent process stands in a living
+    record; so nobody leaves a session by taking its variable away.
+
+    Only a guard: a program without the number whose parents have ended, or cannot be
+    seen, is taken for a plain terminal.
+    """
+    with _sentence_for(doing):
+        for _program, variable in CHATS:
+            number = os.environ.get(variable, "").strip(startrecord.SPACE)
+            if number and startrecord.has_file(number):
+                raise Refused("lost start")
+        if startrecord.has_parent():
+            raise Refused("lost start")
 
 
 def may_start(given):
@@ -443,6 +461,7 @@ _EXPORTS = [
     "memory_lock",
     "may_use",
     "bound",
+    "not_lost",
     "may_start",
     "name_today",
     "still_may_write",

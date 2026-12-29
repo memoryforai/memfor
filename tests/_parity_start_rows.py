@@ -55,6 +55,24 @@ START_ROWS = (
      LOCAL, 22, "tests.unit.core.test_whichteam",
      "let a session go on with another team that is typed in it: its note goes "
      "to a memory that this chat may not write"),
+    ("kb:every-lookup-asks-the-session-first", "kb_integrity",
+     "The lookups of before (memory, repository, team, name) ask one place first "
+     "(`core.config.sessionplace`): in a session its record, else section 4 of the design; "
+     "who takes the variable of the start away is still inside, and a refusal that some "
+     "part swallows still ends the command",
+     LOCAL, 23, "tests.unit.core.test_sessionplace",
+     "go on without the record: `AGENTWARE_TEAM=ui agentware recall` in a chat of ops "
+     "then reads the notes of ui"),
+    ("kb:a-job-has-a-record-of-its-own", "kb_integrity",
+     "A child that needs another memory or engine on purpose gets a start record "
+     "(`core.jobrecord`), and only for a memory that this very process has made",
+     LOCAL, 23, "tests.unit.core.test_jobrecord",
+     "take any folder for a job: a lane then works in the memory of another team"),
+    ("kb:commands-hooks-and-bash-find-one-memory", "kb_integrity",
+     "Every command of the parser, every hook and `scripts/aw-knowledge-dir` say the same "
+     "folder or the same refusal, with exit code 125 and no file written",
+     LOCAL, 24, "tests.integration.test_session_lookup",
+     "let bash go on after a refusal: the hooks then log where the chat may not read"),
     ("kb:a-refusal-names-the-way-out", "kb_integrity",
      "One table for every reason why a command, a session or a start does not go on "
      "(`core.saystart`): the typed line again, only the wrong word changed, and what did "
@@ -216,6 +234,24 @@ START_PROBES = {
         "path": "scripts/agentware_lib/knowledge/index/indexwrite.py",
         "find": "    if not real.startswith(os.path.join(root, \"\")):",
         "replace": "    if False:"
+    },
+    "kb:every-lookup-asks-the-session-first": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/core/config/whichteam.py",
+        "find": "    mayuse.not_lost(q.command)\n",
+        "replace": ""
+    },
+    "kb:a-job-has-a-record-of-its-own": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/core/jobrecord.py",
+        "find": "    if root in _made:",
+        "replace": "    if True:"
+    },
+    "kb:commands-hooks-and-bash-find-one-memory": {
+        "kind": "replace",
+        "path": "scripts/aw-knowledge-dir",
+        "find": "    125) exit 125 ;;",
+        "replace": "    125) ;;"
     },
     "kb:the-status-says-wall-or-guard": {
         "kind": "replace",
