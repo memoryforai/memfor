@@ -98,6 +98,14 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
   verified working state with no install step and no network — asserted from a
   directory proven empty, under a patched `HOME` so a real knowledge base is
   never touched.
+- **Per-run model flags, `[model: <id>]` task tags, and iteration escalation in
+  the loop.** `./agentware.sh` accepts `--pre-model`, `--main-model`,
+  `--post-model`, `--fallback-model`, and `--escalate-after` (default `2`), reads
+  optional `[model: <id>]` prefix tags on open `plan.md` tasks (`--main-model`
+  wins), resolves runtime CLI/provider together with the model while passing
+  unrecognised model IDs through unchanged, and upgrades stuck tasks once after
+  `N` iterations before resetting on the next task. A configured model keeps its
+  configured runtime, and a bad tag written during a run is logged, never fatal.
 
 ### Fixed
 

@@ -643,6 +643,14 @@ and run *execute* on a **local model** (`gpt-oss-20b` via LM Studio + Codex).
   (default 3) stalled main iterations; opt-in `AGENTWARE_MAIN_FALLBACK=claude`
   retries a stalled iteration on cloud; pre+post stay cloud; revert with
   `config --set-main-cli claude`.
+- **Per-run model flags, per-task tags, and escalation:** pass `--pre-model`,
+  `--main-model`, or `--post-model` for a single run, tag open tasks directly
+  after their number (`- ⬜ **1** [model: haiku] ...`), and add
+  `--fallback-model M --escalate-after N` (default `2`, capped by
+  `AGENTWARE_NOPROGRESS_LIMIT`) to escalate an incomplete open task to `M` after
+  `N` iterations (resolving CLI + provider together, while passing unrecognised
+  runtime model IDs through unchanged and letting `--main-model` override plan
+  tags). See [docs/loop.md](loop.md#per-phase-routing--the-hybrid-local-executor-profile).
 - **One-time LM Studio PRE-FLIGHT**, **benchmark KB-isolation** (sandbox KB at
   `$HOME/.agentware-bench-sandbox`, never `init`/onboarding, env passed per-command
   only), the **cost/billing-safety invariant** (subscription-only, no API key, no
