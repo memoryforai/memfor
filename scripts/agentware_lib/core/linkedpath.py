@@ -1,7 +1,8 @@
 """agentware_lib.core.linkedpath — does this name lead to another place? (layer: core).
 
-Owns: is_link(), for a link and for a junction of Windows.
-Does NOT own: where it leads, and whether that is allowed (core.mayuse).
+Owns: is_link(), for a link and for a junction of Windows; walk(), `os.walk` that goes
+into neither.
+Does NOT own: where it leads, and what is done about it (ops.savelist for a save).
 Layer deps: none.
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
@@ -25,8 +26,18 @@ def is_link(path):
     return stat.S_ISLNK(found.st_mode) or getattr(found, "st_reparse_tag", 0) == _JUNCTION
 
 
+def walk(top, **how):
+    """As os.walk, from the top down. What leads to another place is not among the
+    folders; os.walk itself knows that of a junction only from Python 3.12 on.
+    """
+    for here, folders, files in os.walk(top, **how):
+        folders[:] = [name for name in folders if not is_link(os.path.join(here, name))]
+        yield here, folders, files
+
+
 _EXPORTS = [
     "is_link",
+    "walk",
 ]
 
 __all__ = list(_EXPORTS)

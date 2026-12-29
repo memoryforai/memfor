@@ -299,7 +299,7 @@ __verbs__ = (
 
 def register_fleet(sub, fmt_parent):
     # fleet ------------------------------------------------------------------
-    # Org fleet observability. Reads the committed per-user sink
+    # Org fleet observability. Reads the committed sink
     # across teams/*/fleet/*.jsonl (one co-resident tree; no git fan-out).
     p_fleet = sub.add_parser(
         "fleet", parents=[fmt_parent],

@@ -182,7 +182,7 @@ POLICIES = (
         "it is absent; it may name the third-party module it tests.",
         allow=frozenset({"fastembed"})),
     Policy(
-        "tests", ("tests/test_*.py", "tests/*/test_*.py"), True, True,
+        "tests", ("tests/test_*.py", "tests/*/test_*.py", "tests/load/load_*.py"), True, True,
         "the suite itself: a test that needed a pip install would make the "
         "zero-dependency claim untestable on a fresh clone."),
 )

@@ -2,8 +2,8 @@
 
 Owns: the steering-version join key (resolve_steering_sha -- git HEAD, else a
 deterministic content hash of AGENTS.md + steering/**/*.md, never raises), the
-committed per-USER sink paths (_fleet_dir_for/fleet_shard_path), the tolerant
-fleet-wide reader (fleet_read_all), the terminal-event SCHEMA constants the sink
+committed sink paths, one file per RUN (_fleet_dir_for/fleet_shard_path) and the
+id a run is known by (_run_id), the tolerant fleet-wide reader (fleet_read_all), the terminal-event SCHEMA constants the sink
 writes and org lint O12 validates (FLEET_TERMINAL_REQUIRED/LOOP_OUTCOME_ENUM),
 the org-root resolver every aggregation and the shared-write guard share
 (_fleet_org_root), and the EMIT path cmd_fleet_emit + its `fleet-emit` registrar
@@ -17,7 +17,7 @@ teams/registry.json family (agentware_lib.ops.team); the low-level git runners
 (agentware_lib.core.gitio -- _git and _git_noninteractive_env are imported here BY
 NAME so cmd_fleet_emit's staging call resolves and resolve_steering_sha's
 `"_git_noninteractive_env" in globals()` probe stays TRUE).
-Layer deps: ops -> core only (config/dates/orgkeys/routing/gitio/paths). No
+Layer deps: ops -> core only (config/dates/orgkeys/routing/startrecord/gitio/paths). No
 sibling import inside this package: fleetshard is the package LEAF, which is what
 keeps fleetguard -> fleetshard and fleetreport -> fleetshard acyclic.
 Fan-in: 2 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
@@ -29,6 +29,7 @@ with GIT_TERMINAL_PROMPT=0 via _git_noninteractive_env, OUTSIDE the recall path.
 
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -36,6 +37,7 @@ import agentware_lib.core.config as config
 import agentware_lib.core.dates as dates
 import agentware_lib.core.orgkeys as orgkeys
 import agentware_lib.core.routing as routing
+import agentware_lib.core.startrecord as startrecord
 import agentware_lib.knowledge.index as index
 from agentware_lib.core.gitio import _git, _git_noninteractive_env
 from agentware_lib.core.paths import REPO_ROOT
@@ -82,19 +84,38 @@ def resolve_steering_sha():
 
 
 def _fleet_dir_for(kdir):
-    """The committed per-user telemetry sink dir for the KB at `kdir` (teams/<t>/fleet)."""
+    """The committed telemetry sink dir for the KB at `kdir` (teams/<t>/fleet)."""
     return os.path.join(kdir, orgkeys.ORG_FLEET_DIR)
 
 
-def fleet_shard_path(kdir, handle):
-    """Absolute path to a caller's per-USER committed fleet shard <kdir>/fleet/<handle>.jsonl.
+def _run_id():
+    """The id of the run that this process belongs to: that of its start record.
 
-    Per-USER filenames never textually collide on rebase (R3/R4 fix). `handle` is
-    sanitized to the safe [a-z0-9._-] alias charset; falls back to 'unknown'.
+    Without a record, or with one that cannot be used, this call gets an id of its own:
+    the line of a run is not the place to refuse anything.
+    """
+    try:
+        record = startrecord.current()
+    except startrecord.Refused:
+        record = None
+    return record["ID"] if record else startrecord.new_id()
+
+
+def fleet_shard_path(kdir, handle, run):
+    """Absolute path to the committed file of ONE run: <kdir>/fleet/<handle>.<run>.jsonl.
+
+    One file per run, so two runs of one person on two computers never write the same
+    file and never meet in a merge. `handle` is sanitized to the safe [A-Za-z0-9._-]
+    alias charset; falls back to 'unknown'.
     """
     h = routing._normalize_user_handle(handle) if handle else None
     h = h or "unknown"
-    return os.path.join(_fleet_dir_for(kdir), "%s.jsonl" % h)
+    return os.path.join(_fleet_dir_for(kdir), "%s.%s.jsonl" % (h, run))
+
+
+def _handle_of(filename):
+    """The person in the name of a sink file, also of an older one without a run id."""
+    return re.sub(r"\.%s$" % startrecord.ID_SHAPE, "", filename[:-len(".jsonl")])
 
 
 def fleet_read_all(org_root, only=None):
@@ -117,7 +138,7 @@ def fleet_read_all(org_root, only=None):
         for fn in sorted(os.listdir(fdir)):
             if not fn.endswith(".jsonl"):
                 continue
-            handle = fn[:-len(".jsonl")]
+            handle = _handle_of(fn)
             try:
                 with open(os.path.join(fdir, fn), "r", encoding="utf-8",
                           errors="replace") as f:
@@ -183,7 +204,7 @@ def _fleet_org_root(kdir):
 
 
 def cmd_fleet_emit(args):
-    """Append+stage ONE committed terminal event to teams/<team>/fleet/<handle>.jsonl.
+    """Append+stage ONE committed terminal event to teams/<team>/fleet/, in the file of its run.
 
     Called from run_kb_sync BEFORE the KB commit (R3 fix — the committed sink must
     be staged inside the same commit, NOT written in the EXIT trap which fires
@@ -191,7 +212,8 @@ def cmd_fleet_emit(args):
     failed write returns 0 (never blocks/fails the loop). Only a memory that
     another save holds is refused, as for every writer. Reuses the terminal schema +
     stamps steering_sha (the causal join key) + team (from the kdir path) + the
-    per-USER handle (shard filename never textually collides on rebase).
+    handle of the person. It stages the file, because the loop of an older engine
+    commits only what is staged.
     """
     kdir = config.require_knowledge_dir()
     if not kdir:
@@ -216,7 +238,7 @@ def cmd_fleet_emit(args):
         "promise_status": getattr(args, "promise_status", None) or "unknown",
     }
     with index._index_lock(kdir):
-        path = fleet_shard_path(kdir, handle)
+        path = fleet_shard_path(kdir, handle, _run_id())
         try:
             os.makedirs(os.path.dirname(path), exist_ok=True)
             with open(path, "a", encoding="utf-8", newline="\n") as f:

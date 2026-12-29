@@ -294,10 +294,12 @@ class CommittedSinkEndToEndTest(FleetSinkHarness):
         show = subprocess.run(
             ["git", "-C", org, "show", "--name-only", "--format=%s", "HEAD"],
             stdout=subprocess.PIPE, text=True).stdout.split()
-        self.assertIn("teams/platform/fleet/alice.jsonl", show)
+        name, = os.listdir(os.path.join(kdir, "fleet"))
+        self.assertRegex(name, r"^alice\.[0-9]{6}-[0-9a-f]{12}\.jsonl$")
+        self.assertIn("teams/platform/fleet/" + name, show)
         self.assertNotIn("teams/platform/learnings/unrelated-pending-edit.md", show)
 
-        shard = os.path.join(kdir, "fleet", "alice.jsonl")
+        shard = os.path.join(kdir, "fleet", name)
         with open(shard, encoding="utf-8") as f:
             events = [json.loads(ln) for ln in f if ln.strip()]
         self.assertEqual(len(events), 1)
@@ -386,9 +388,9 @@ class WholeRunTest(LedTestCase):
         return os.path.join(self.ana.clone, *WORK.split("/")[:-1])
 
     def fleet(self):
-        """The lines of the run that are in git here."""
-        return [json.loads(row) for row in self.ana.git(
-            "show", "HEAD:teams/ops/fleet/ana.jsonl").splitlines()]
+        """The lines of the one run, as they are in git here."""
+        lines, = self.runs(self.ana).values()
+        return lines
 
     def test_a_finished_run_is_complete_and_on_the_server(self):
         code, said = self.run_loop(FAKE_TICKS=self.ticks())

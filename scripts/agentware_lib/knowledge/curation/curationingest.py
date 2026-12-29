@@ -22,7 +22,7 @@ agentware_lib.knowledge.curation.curationrender (reached through the
 FEATURES.md renderer + handler -> agentware_lib.knowledge.curation.curationfeatures;
 the index CRUD/validate/rebuild core -> agentware_lib.knowledge.index; the
 learn/decide HANDLERS -> agentware_lib.features.curationcmd.
-Layer deps: knowledge -> core (config, dates, frontmatter, wholefile) + knowledge (index) +
+Layer deps: knowledge -> core (config, dates, frontmatter, linkedpath, wholefile) + knowledge (index) +
 the SAME-PACKAGE sink sibling curationrender, all DOWNWARD. Never imports
 ops/retrieval/features or the entrypoint (no upward/forward edges); curationrender
 imports nothing from this package, so there is no cycle.
@@ -38,6 +38,7 @@ import agentware_lib.core.config as config
 import agentware_lib.core.config.sessionplace as sessionplace
 import agentware_lib.core.dates as dates
 import agentware_lib.core.frontmatter as frontmatter
+import agentware_lib.core.linkedpath as linkedpath
 import agentware_lib.core.wholefile as wholefile
 import agentware_lib.knowledge.index as index
 # Bound BY NAME because the ported `cmd_ingest` is the preserved monolith's
@@ -127,7 +128,7 @@ def _ingest_docs_adapter(path, extra_tags=None):
     if not os.path.isdir(path):
         raise ValueError("docs source path is not a directory: %s" % path)
     candidates, rejected, found = [], [], []
-    for root, dirs, files in os.walk(path):
+    for root, dirs, files in linkedpath.walk(path):
         dirs.sort()
         for fn in sorted(files):
             if fn.endswith(".md"):

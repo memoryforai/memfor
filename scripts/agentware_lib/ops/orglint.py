@@ -15,7 +15,7 @@ teams/registry.json access family (load_registry / registry_membership_errors ->
 ops.team); the KB blob-size cap KB_BLOB_MAX_BYTES (-> ops.staging); and plan lint
 (-> ops.planlint).
 
-Layer deps: ops.orglint -> core (config/frontmatter/orgkeys) DOWNWARD + knowledge.index
+Layer deps: ops.orglint -> core (config/frontmatter/linkedpath/orgkeys) DOWNWARD + knowledge.index
 (scan_entry_files/load_index/index_path) DOWNWARD + the SAME-LAYER siblings ops.fleet
 (as _fleet), ops.team (as _team) and ops.staging (as staging) -- all acyclic: none of
 fleet/team/staging imports orglint. Nothing above ops imports orglint.
@@ -47,6 +47,7 @@ import sys
 import agentware_lib.core.config as config
 import agentware_lib.core.config.sessionplace as sessionplace
 import agentware_lib.core.frontmatter as frontmatter
+import agentware_lib.core.linkedpath as linkedpath
 import agentware_lib.core.orgkeys as orgkeys
 import agentware_lib.knowledge.index as index
 import agentware_lib.ops.fleet as _fleet
@@ -163,7 +164,7 @@ def _lint_shared_root(org_root, err):
     shared_dir = os.path.join(org_root, orgkeys.ORG_SHARED_DIR)
     denylist = _fleet._org_read_denylist(org_root)
     if os.path.isdir(shared_dir):
-        for root, _dirs, files in os.walk(shared_dir):
+        for root, _dirs, files in linkedpath.walk(shared_dir):
             for fn in sorted(files):
                 if not fn.endswith(".md"):
                     continue

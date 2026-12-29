@@ -43,10 +43,10 @@ OTHER = {
     LIB + "knowledge/privacy.py": {"_package_files"},
     LIB + "ops/audit.py": {"_audit_tests_check", "_audit_gate_check"},
     LIB + "ops/fleet/fleetshard.py": {"resolve_steering_sha"},
-    LIB + "ops/gitenv.py": {"git"},
+    LIB + "ops/gitenv.py": {"_started"},
     LIB + "ops/metricscmd.py": {"cmd_dashboard"},
     LIB + "ops/nightround.py": {"_visit"},
-    LIB + "ops/programrun.py": {"_run"},          # who calls it stands in these lists too
+    LIB + "ops/programrun.py": {"run"},           # who calls it stands in these lists too
     LIB + "ops/releasegate.py": {"_gate4_swe_task"},
     LIB + "ops/releasepreflight.py": {"_pkg_preflight_selftest", "g"},
     LIB + "ops/reviewremediate.py": {"_review_subprocess_rc"},
@@ -64,6 +64,8 @@ SHELL = "scripts/loop/spawn.sh"
 
 _SUBPROCESS = {"run", "Popen", "call", "check_call", "check_output", "getoutput",
                "getstatusoutput"}
+#: ops.programrun, and what it asks: with that name nobody else may go past it.
+_OUR_RUNNER = {("programrun", "run"), ("programrun", "answer"), ("gitenv", "_run")}
 _OS = re.compile(r"exec[lv]p?e?|spawn[lv]p?e?|posix_spawnp?|system|popen|startfile")
 _RUNS = re.compile(r"(?:^|[|;&(]\s*|\s)(?:exec\s+)?(?:claude|codex|\"?\$\{?(?:R_|\w+_)?CLI\}?\"?)"
                    r"\s+(?:-p\b|--print\b|exec\b)")
@@ -91,7 +93,7 @@ def starts(tree):
                 if module == "subprocess" and func.attr in _SUBPROCESS \
                         or module == "os" and _OS.fullmatch(func.attr):
                     yield child.lineno, name
-                elif func.value.id == "programrun" and func.attr in ("run", "answer"):
+                elif (func.value.id, func.attr) in _OUR_RUNNER:
                     yield child.lineno, name
             yield from walk(child, name)
     yield from walk(tree, "")
@@ -121,8 +123,9 @@ class OneDoorTest(unittest.TestCase):
     def test_a_start_by_our_own_runner_is_seen(self):
         text = ("import agentware_lib.ops.programrun as programrun\n"
                 "def a():\n    programrun.answer(['codex'], 5)\n"
-                "def b():\n    programrun.run(['codex'], {}, 0, 1, 2, 5)\n")
-        self.assertEqual([name for _, name in starts(ast.parse(text))], ["a", "b"])
+                "def b():\n    programrun.run(['codex'], {}, 0, 1, 2, 5)\n"
+                "def c():\n    gitenv._run(['codex'], {}, 0, 1, 2, 5)\n")
+        self.assertEqual([name for _, name in starts(ast.parse(text))], ["a", "b", "c"])
 
     def test_a_start_goes_through_the_door(self):
         """On Windows `open_harness` ends in it, before the line for the other two systems."""

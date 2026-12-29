@@ -147,6 +147,22 @@ older versions pay no attention to them.
   It no longer starts an agent to merge two texts.
 - **A run that stops before its first ticked task leaves its line in `fleet/` too.** An
   error in counting lost it, so exactly these runs were missing in the reports.
+- **Every run writes a file of its own in `fleet/`**, `<name>.<run id>.jsonl`. Two runs
+  of one person on two computers used to add to one file, so one of the two lines was
+  laid aside as a conflict. `fleet issues` and `fleet impact` read old and new files.
+- **A note is saved where it was written**, also if somebody changes the default team or
+  memory while the command runs. It used to stay in the folder without a word, until the
+  next save there.
+- **What lies behind a folder junction of Windows is no note of yours.** Everybody may
+  make a junction there, and git goes into one as into an ordinary folder. So the notes
+  of another memory, or private files, could be saved, sent and indexed as notes of
+  your team. A junction is named as "a link" now, like a link on macOS and Linux, and
+  nothing goes into it. A skill with a junction in it is refused, like one with a link.
+- **`work stamp` changes nothing outside your `work/` folder.** It used to write its
+  header into the file or folder that a link in there leads to.
+- **A save that is killed on Windows leaves no git behind.** In one short moment the git
+  that it had just made stood still for ever, and each later save said that another git
+  command is running, until somebody ended it by hand.
 - **The night saves, receives and sends like everybody else.** `dream` used to rebase the
   open folder and to call a backup sent that had not left the computer. Now it goes
   through the same save as every command, waits while you have a rebase or a merge open,
@@ -168,6 +184,8 @@ older versions pay no attention to them.
   and sends its file when it is done, and says in one line what became of it. Exit
   code 1 means: saved, but your text was laid aside. `AGENTWARE_KB_AUTOCOMMIT=0` and
   `AGENTWARE_KB_PUSH=0` switch the two halves off, as before.
+- **The older engine goes on working beside this one** in the same memory. It ignores
+  the ids of teams and sends as before. A test runs both in turn on two computers.
 - **`team create NAME` and `team register NAME`** save and send the team and the member
   list by themselves, also as the first commit of a new repository (`--name` still
   works). Each team has an id in `.team-id`, so a new name or two teams of one name never

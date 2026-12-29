@@ -38,5 +38,22 @@ class IsLinkTest(unittest.TestCase):
                 self.assertEqual(linkedpath.is_link("x"), want, hex(tag))
 
 
+class WalkTest(unittest.TestCase):
+
+    def test_it_goes_into_no_junction(self):
+        """Python goes into one up to 3.11; here an ordinary folder stands for it."""
+        with tempfile.TemporaryDirectory() as folder:
+            for name in ("a/b", "his/deep"):
+                os.makedirs(os.path.join(folder, name))
+            for name in ("one.md", "a/b/two.md", "his/three.md", "his/deep/four.md"):
+                open(os.path.join(folder, name), "w").close()
+            is_link = linkedpath.is_link
+            with mock.patch.object(linkedpath, "is_link",
+                                   lambda p: os.path.basename(p) == "his" or is_link(p)):
+                found = [(sorted(folders), files)
+                         for _, folders, files in linkedpath.walk(folder)]
+            self.assertEqual(found, [(["a"], ["one.md"]), (["b"], []), ([], ["two.md"])])
+
+
 if __name__ == "__main__":
     unittest.main()

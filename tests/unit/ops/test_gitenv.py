@@ -221,6 +221,63 @@ class LockTest(GitTestCase):
                         else fcntl.LOCK_EX | fcntl.LOCK_NB)
 
 
+class KilledTest(GitTestCase):
+
+    #: It is killed when the git that it starts has only just been made.
+    STOPS_THERE = (
+        "import subprocess, sys, time; sys.path.insert(0, sys.argv[1])\n"
+        "import agentware_lib.ops.gitenv as g\n"
+        "class Popen(subprocess.Popen):\n"
+        "    def __init__(self, *words, **how):\n"
+        "        super().__init__(*words, **how)\n"
+        "        print(self.pid, flush=True)\n"
+        "        time.sleep(300)\n"
+        "%s\n"
+        "subprocess.Popen = Popen\n"
+        "g.git(sys.argv[2], 'version')\n")
+
+    def test_a_git_that_was_only_just_made(self):
+        """On Windows it stood still for ever, and each save saw a git at work. Elsewhere
+        it goes on to its end. `before`: another one has run in the same process."""
+        for before in ("", "g.git(sys.argv[2], 'version')"):
+            with self.subTest(before=before):
+                saver = subprocess.Popen(
+                    [sys.executable, "-c", self.STOPS_THERE % before, SCRIPTS, self.repo],
+                    stdin=subprocess.DEVNULL, stdout=subprocess.PIPE)
+                try:
+                    pid = int(saver.stdout.readline())
+                finally:
+                    saver.kill()
+                    saver.wait()
+                    saver.stdout.close()
+                self.assertTrue(wait_for(lambda: not alive(pid)))
+
+    def test_our_own_job_ends_something_only_while_a_git_runs(self):
+        """Else what a hook leaves running on purpose would end with this process."""
+        jobs, both = [], gitenv._Job.END_ALL | gitenv._Job.MAY_LEAVE
+
+        class Job(gitenv._Job):
+            def __init__(self, flags):
+                self.seen = [flags]
+                jobs.append(self)
+
+            def take_us(self):
+                self.seen.append("us")
+                raise gitenv.GitError("a job around us forbids it")
+
+            def set(self, flags):
+                self.seen.append(flags)
+
+        with mock.patch.object(gitenv, "_Job", Job), \
+                mock.patch.object(gitenv, "_ours", None):
+            with gitenv._none_outlives_us():
+                with self.assertRaises(ValueError), gitenv._none_outlives_us():
+                    raise ValueError
+                self.assertEqual(jobs[0].seen[-1], both)
+        self.assertEqual(jobs[0].seen, [Job.MAY_LEAVE, "us", both, both, Job.MAY_LEAVE])
+        self.assertEqual(len(jobs), 1)
+
+
 class OneSaveAtATimeTest(GitTestCase):
 
     def test_a_held_lock_names_its_holder(self):

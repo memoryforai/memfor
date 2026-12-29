@@ -70,7 +70,10 @@ KEEP_DAYS = 60
 #: neither; they can stand in the name of a folder.
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 SPACE = " \t\n\r\v\f"
-_ID = re.compile(r"[0-9]{6}-[0-9a-f]{12}")
+#: The day (UTC) and 12 random characters. It is the name of the record, and that of the
+#: line of a run in `fleet/` (ops.fleet.fleetshard).
+ID_SHAPE = r"[0-9]{6}-[0-9a-f]{12}"
+_ID = re.compile(ID_SHAPE)
 #: Both programs number their chats with a UUID. The number becomes the name of a
 #: file, so nothing else is taken.
 _CHAT_NUMBER = re.compile(r"[0-9A-Za-z][0-9A-Za-z_-]{7,99}")
@@ -156,6 +159,10 @@ def _lines(data):
 
 
 # --- the record --------------------------------------------------------------
+def new_id():
+    return time.strftime("%y%m%d-", time.gmtime()) + secrets.token_hex(6)
+
+
 def write(given, pid=None, environ=None):
     """Write the record of a new start and return it. It is never changed again.
 
@@ -165,7 +172,7 @@ def write(given, pid=None, environ=None):
     """
     environ = os.environ if environ is None else environ
     pid = os.getpid() if pid is None else pid
-    number = time.strftime("%y%m%d-", time.gmtime()) + secrets.token_hex(6)
+    number = new_id()
     given = dict({"ENGINE": paths.REPO_ROOT}, **given)
     lines = {"FORMAT": str(FORMAT), "ID": number}
     lines.update((name, given.pop(name, "")) for name in GIVEN)
@@ -485,6 +492,8 @@ def may_use(folder, for_writing, **asked):
 _EXPORTS = [
     "FORMAT",
     "VARIABLE",
+    "ID_SHAPE",
+    "new_id",
     "GIT_PASS",
     "GIT_PASS_LINUX",
     "MINE",

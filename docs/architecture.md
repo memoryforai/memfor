@@ -106,7 +106,7 @@ _281 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.gitio` | `tests/unit/core/test_gitio.py` | 28 |
 | `agentware_lib.core.jobrecord` | `tests/unit/core/test_jobrecord.py` | 11 |
 | `agentware_lib.core.kblayout` | `tests/unit/core/test_kblayout.py` | 47 |
-| `agentware_lib.core.linkedpath` | `tests/unit/core/test_linkedpath.py` | 6 |
+| `agentware_lib.core.linkedpath` | `tests/unit/core/test_linkedpath.py` | 9 |
 | `agentware_lib.core.livingprocs` | `tests/unit/core/test_livingprocs.py` | 2 |
 | `agentware_lib.core.mayuse` | `tests/unit/core/test_mayuse.py` | 12 |
 | `agentware_lib.core.notenames` | `tests/unit/core/test_notenames.py` | 12 |
@@ -126,7 +126,7 @@ _281 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.saysetup` | `tests/unit/core/test_saysetup.py` | 5 |
 | `agentware_lib.core.saystart` | `tests/unit/core/test_saystart.py` | 16 |
 | `agentware_lib.core.sayteam` | `tests/unit/core/test_sayteam.py` | 4 |
-| `agentware_lib.core.startrecord` | `tests/unit/core/test_startrecord.py` | 25 |
+| `agentware_lib.core.startrecord` | `tests/unit/core/test_startrecord.py` | 26 |
 | `agentware_lib.core.teamid` | `tests/unit/core/test_teamid.py` | 12 |
 | `agentware_lib.core.teamname` | `tests/unit/core/test_teamname.py` | 2 |
 | `agentware_lib.core.typedline` | `tests/unit/core/test_typedline.py` | 1 |
@@ -209,7 +209,7 @@ _281 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.ops.fleet.fleettemplates` | `tests/unit/ops/test_fleettemplates.py` | 0 |
 | `agentware_lib.ops.freshness` | `tests/unit/ops/test_freshness.py` | 5 |
 | `agentware_lib.ops.gate` | `tests/unit/ops/test_gate.py` | 0 |
-| `agentware_lib.ops.gitenv` | `tests/unit/ops/test_gitenv.py` | 36 |
+| `agentware_lib.ops.gitenv` | `tests/unit/ops/test_gitenv.py` | 37 |
 | `agentware_lib.ops.gitguards` | `tests/unit/ops/test_gitguards.py` | 1 |
 | `agentware_lib.ops.gitlogin` | `tests/unit/ops/test_gitlogin.py` | 2 |
 | `agentware_lib.ops.gitobjects` | `tests/unit/ops/test_gitobjects.py` | 19 |
@@ -251,7 +251,7 @@ _281 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.ops.prefergate` | `tests/unit/ops/test_prefergate.py` | 6 |
 | `agentware_lib.ops.preferqueue` | `tests/unit/ops/test_preferqueue.py` | 5 |
 | `agentware_lib.ops.premisecheck` | `tests/unit/ops/test_premisecheck.py` | 4 |
-| `agentware_lib.ops.programrun` | `tests/unit/ops/test_programrun.py` | 3 |
+| `agentware_lib.ops.programrun` | `tests/unit/ops/test_programrun.py` | 2 |
 | `agentware_lib.ops.releasegate` | `tests/unit/ops/test_releasegate.py` | 0 |
 | `agentware_lib.ops.releasepreflight` | `tests/unit/ops/test_releasepreflight.py` | 0 |
 | `agentware_lib.ops.reviewaudit` | `tests/unit/ops/test_reviewaudit.py` | 1 |

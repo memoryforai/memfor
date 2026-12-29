@@ -422,11 +422,6 @@
         },
         {
           "kind": "module_without_granular_test",
-          "location": "scripts/agentware_lib/ops/fleet/fleetshard.py",
-          "value": "tests/unit/ops/test_fleetshard.py"
-        },
-        {
-          "kind": "module_without_granular_test",
           "location": "scripts/agentware_lib/ops/gitguards.py",
           "value": "tests/unit/ops/test_gitguards.py"
         },

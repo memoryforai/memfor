@@ -126,16 +126,13 @@ def _may_go(clone, path):
     return bool(inner) and not notenames.local(inner) and not wholefile.is_side_file(path)
 
 
-def _looked(clone, path, have):
-    """(what is named, why it is left out or None). `have`: all that git has."""
+def _as_a_link(clone, path):
+    """A new file and why it cannot go into git. git goes into a junction of Windows and
+    names what lies in the other place: then it is the junction that is named.
+    """
     why = left_out(clone, path)
-    if path in have:
-        return path, why
     if why == "behind a link":
-        # git goes into a junction of Windows and names what lies in the other place.
         return _link(clone, path)[1], "a link"
-    if not why and os.path.lexists(clone.on_disk(path)):
-        why = notenames.bad_name(clone.inner(path) or path)
     return path, why
 
 
@@ -152,12 +149,15 @@ def listed(clone, area, known, beside=()):
     double = twins(clone, known) if files else {}
     have, go, no = set(known), [], []
     for path in files:
-        name, why = _looked(clone, path, have)
+        path, why = _as_a_link(clone, path) if path not in have else (
+            path, left_out(clone, path))
         if path in double:
             why = ("git has a second name for it, %s, that differs only in upper and "
                    "lower case" % double[path])
+        elif not why and path not in have and os.path.lexists(clone.on_disk(path)):
+            why = notenames.bad_name(clone.inner(path) or path)
         if why:
-            no.append((name, why))
+            no.append((path, why))
         else:
             go.append(path)
     return go, list(dict.fromkeys(no))

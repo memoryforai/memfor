@@ -3005,6 +3005,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/integration/test_older_engine.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/integration/test_pkg_state_lock.py"
     },
     {
@@ -3206,6 +3211,26 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/integration/test_wrong_place.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/load/_load_support.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/load/load_disturbed.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/load/load_kill.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/load/load_push.py"
     },
     {
       "layer": "tests",
@@ -4241,6 +4266,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/ops/test_fleetreport.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/ops/test_fleetshard.py"
     },
     {
       "layer": "tests",
@@ -6498,22 +6528,26 @@
     },
     {
       "anchor_symbols": [
-        "is_link"
+        "is_link",
+        "walk"
       ],
       "depended_on_by": [
         "agentware_lib.core.placecheck",
         "agentware_lib.features.setuprepo",
         "agentware_lib.features.skilllock",
+        "agentware_lib.knowledge.curation.curationingest",
+        "agentware_lib.knowledge.index.indexrebuild",
         "agentware_lib.ops.codexopts",
         "agentware_lib.ops.namedplaces",
+        "agentware_lib.ops.orglint",
         "agentware_lib.ops.savelist"
       ],
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [],
       "layer": "core",
       "name": "agentware_lib.core.linkedpath",
-      "not_owns": "where it leads, and whether that is allowed (core.mayuse).",
-      "owns": "is_link(), for a link and for a junction of Windows.",
+      "not_owns": "where it leads, and what is done about it (ops.savelist for a save).",
+      "owns": "is_link(), for a link and for a junction of Windows; walk(), `os.walk` that goes into neither.",
       "path": "scripts/agentware_lib/core/linkedpath.py",
       "test_file": "tests/unit/core/test_linkedpath.py",
       "test_file_present": true,
@@ -7338,6 +7372,7 @@
         "FORMAT",
         "GIT_PASS",
         "GIT_PASS_LINUX",
+        "ID_SHAPE",
         "MINE",
         "Record",
         "Refused",
@@ -7366,6 +7401,7 @@
         "living",
         "look",
         "may_use",
+        "new_id",
         "note_chat",
         "read",
         "records",
@@ -7387,6 +7423,7 @@
         "agentware_lib.features.setupharness",
         "agentware_lib.ops.closedplaces",
         "agentware_lib.ops.codexopts",
+        "agentware_lib.ops.fleet.fleetshard",
         "agentware_lib.ops.gate",
         "agentware_lib.ops.gitenv",
         "agentware_lib.ops.harnessopts",
@@ -7595,6 +7632,7 @@
         "_closed",
         "_inner",
         "_saves",
+        "_written_into",
         "after",
         "before"
       ],
@@ -10374,6 +10412,7 @@
         "agentware_lib.core.dates",
         "agentware_lib.core.frontmatter",
         "agentware_lib.core.kblayout",
+        "agentware_lib.core.linkedpath",
         "agentware_lib.core.wholefile",
         "agentware_lib.knowledge.curation.curationrender"
       ],
@@ -10601,6 +10640,7 @@
         "agentware_lib.core.dates",
         "agentware_lib.core.frontmatter",
         "agentware_lib.core.kblayout",
+        "agentware_lib.core.linkedpath",
         "agentware_lib.features.skills",
         "agentware_lib.knowledge.index.indexlock",
         "agentware_lib.knowledge.index.indexread",
@@ -11671,6 +11711,8 @@
         "LOOP_OUTCOME_ENUM",
         "_fleet_dir_for",
         "_fleet_org_root",
+        "_handle_of",
+        "_run_id",
         "cmd_fleet_emit",
         "fleet_read_all",
         "fleet_shard_path",
@@ -11687,15 +11729,16 @@
         "agentware_lib.core.gitio",
         "agentware_lib.core.orgkeys",
         "agentware_lib.core.paths",
-        "agentware_lib.core.routing"
+        "agentware_lib.core.routing",
+        "agentware_lib.core.startrecord"
       ],
       "layer": "ops",
       "name": "agentware_lib.ops.fleet.fleetshard",
       "not_owns": "the shared-write governance guard + the org-lint injection/conflict constants and read-denylist (agentware_lib.ops.fleet.fleetguard); the fleet REPORTER `fleet issues|impact` (agentware_lib.ops.fleet.fleetreport); the per-team template contract T1..T5 (agentware_lib.ops.fleet.fleettemplates); the org-invariant lint that CONSUMES these constants (agentware_lib.ops.orglint); the teams/registry.json family (agentware_lib.ops.team); the low-level git runners (agentware_lib.core.gitio -- _git and _git_noninteractive_env are imported here BY NAME so cmd_fleet_emit's staging call resolves and resolve_steering_sha's `\"_git_noninteractive_env\" in globals()` probe stays TRUE).",
-      "owns": "the steering-version join key (resolve_steering_sha -- git HEAD, else a deterministic content hash of AGENTS.md + steering/**/*.md, never raises), the committed per-USER sink paths (_fleet_dir_for/fleet_shard_path), the tolerant fleet-wide reader (fleet_read_all), the terminal-event SCHEMA constants the sink writes and org lint O12 validates (FLEET_TERMINAL_REQUIRED/LOOP_OUTCOME_ENUM), the org-root resolver every aggregation and the shared-write guard share (_fleet_org_root), and the EMIT path cmd_fleet_emit + its `fleet-emit` registrar (append+stage ONE terminal event, best-effort, never blocks the loop).",
+      "owns": "the steering-version join key (resolve_steering_sha -- git HEAD, else a deterministic content hash of AGENTS.md + steering/**/*.md, never raises), the committed sink paths, one file per RUN (_fleet_dir_for/fleet_shard_path) and the id a run is known by (_run_id), the tolerant fleet-wide reader (fleet_read_all), the terminal-event SCHEMA constants the sink writes and org lint O12 validates (FLEET_TERMINAL_REQUIRED/LOOP_OUTCOME_ENUM), the org-root resolver every aggregation and the shared-write guard share (_fleet_org_root), and the EMIT path cmd_fleet_emit + its `fleet-emit` registrar (append+stage ONE terminal event, best-effort, never blocks the loop).",
       "path": "scripts/agentware_lib/ops/fleet/fleetshard.py",
       "test_file": "tests/unit/ops/test_fleetshard.py",
-      "test_file_present": false,
+      "test_file_present": true,
       "verbs": [
         {
           "attr": "register_fleet_emit",
@@ -11817,7 +11860,12 @@
         "GitError",
         "Lock",
         "NotYet",
+        "_Job",
         "_below_a_git_folder",
+        "_end",
+        "_none_outlives_us",
+        "_run",
+        "_started",
         "_windows_home",
         "asked",
         "environment",
@@ -11844,6 +11892,7 @@
         "agentware_lib.ops.gitobjects",
         "agentware_lib.ops.kbgit",
         "agentware_lib.ops.memorymake",
+        "agentware_lib.ops.programrun",
         "agentware_lib.ops.runstart",
         "agentware_lib.ops.saveagain",
         "agentware_lib.ops.saveanswer",
@@ -11873,12 +11922,11 @@
         "agentware_lib.core.filelock",
         "agentware_lib.core.notenames",
         "agentware_lib.core.say",
-        "agentware_lib.core.startrecord",
-        "agentware_lib.ops.programrun"
+        "agentware_lib.core.startrecord"
       ],
       "layer": "ops",
       "name": "agentware_lib.ops.gitenv",
-      "not_owns": "saving, merging, sending or repairing; whether a login works in this environment (agentware_lib.ops.gitlogin); the lock of the index; the git calls on the engine's own folder and on code (agentware_lib.core.gitio); how a program is started and ended (agentware_lib.ops.programrun).",
+      "not_owns": "saving, merging, sending or repairing; whether a login works in this environment (agentware_lib.ops.gitlogin); the lock of the index; the git calls on the engine's own folder and on code (agentware_lib.core.gitio); what others may ask of a program that is not git (agentware_lib.ops.programrun, which starts it through here).",
       "owns": "git(), through which every git call on a memory goes: an environment of its own (environment), answers in files, real flushes, no program that lives on with a lock of ours, on Windows a git that ends with its parent; the questions that git may answer with \"no\" (asked); the places, names and locks of a clone, and whose hooks run for a commit (Clone, Lock); too_old(); and why something is not done now (GitError, NotYet, Busy).",
       "path": "scripts/agentware_lib/ops/gitenv.py",
       "test_file": "tests/unit/ops/test_gitenv.py",
@@ -12593,6 +12641,7 @@
       "depends_on": [
         "agentware_lib.core.config.sessionplace",
         "agentware_lib.core.frontmatter",
+        "agentware_lib.core.linkedpath",
         "agentware_lib.core.orgkeys",
         "agentware_lib.ops.staging",
         "agentware_lib.ops.team"
@@ -13525,23 +13574,20 @@
     {
       "anchor_symbols": [
         "NotStarted",
-        "_Job",
-        "_end",
-        "_none_outlives_us",
-        "_run",
         "answer",
         "run"
       ],
       "depended_on_by": [
         "agentware_lib.features.setupharness",
-        "agentware_lib.ops.codexrules",
-        "agentware_lib.ops.gitenv"
+        "agentware_lib.ops.codexrules"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
-      "depends_on": [],
+      "depends_on": [
+        "agentware_lib.ops.gitenv"
+      ],
       "layer": "ops",
       "name": "agentware_lib.ops.programrun",
-      "not_owns": "what git gets and says (agentware_lib.ops.gitenv); the harness of a session, which has the terminal of the person (agentware_lib.ops.startcmd).",
+      "not_owns": "how it is started and ended, and what ends with us on Windows: the same place as for git (agentware_lib.ops.gitenv); the harness of a session, which has the terminal of the person (agentware_lib.ops.startcmd).",
       "owns": "run(), which starts a program, waits for it and leaves nothing behind that was to end; answer(), the same for a question with a short answer; and NotStarted.",
       "path": "scripts/agentware_lib/ops/programrun.py",
       "test_file": "tests/unit/ops/test_programrun.py",
@@ -14139,10 +14185,10 @@
       "anchor_symbols": [
         "IGNORED",
         "LITERAL",
+        "_as_a_link",
         "_candidates",
         "_holds",
         "_link",
-        "_looked",
         "_may_go",
         "_pending",
         "_put_in_order",

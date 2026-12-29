@@ -58,6 +58,7 @@ if os.path.join(REPO, "scripts") not in sys.path:
     sys.path.insert(0, os.path.join(REPO, "scripts"))
 
 import agentware_lib.core.config as config                     # noqa: E402
+import agentware_lib.core.linkedpath as linkedpath             # noqa: E402
 from agentware_lib.core.orgkeys import ORG_ROOT_KEY            # noqa: E402
 from agentware_lib.ops.orglint import (                        # noqa: E402
     _lint_entry,
@@ -280,6 +281,12 @@ class SharedRootTest(OrgLintCase):
         _lint_shared_root(self.root, self.err)
         self.assertEqual(self.rules(), ["O6"])
         self.assertEqual(self.errors[0]["file"], "shared/deep/note.md")
+
+    def test_a_folder_that_leads_away_is_not_read(self):
+        _write(os.path.join(self.shared, "his", "note.md"), "<<<<<<< HEAD\n")
+        with mock.patch.object(linkedpath, "is_link", lambda p: p.endswith("his")):
+            _lint_shared_root(self.root, self.err)
+        self.assertEqual(self.rules(), [])
 
     @unittest.skipUnless(CAN_DENY_READ, "permission bits do not stop a read here")
     def test_an_unreadable_shared_blob_is_skipped_not_raised(self):

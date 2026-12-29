@@ -143,8 +143,8 @@ def main(argv=None):
             rc = migratecmd._kb_predispatch_gate(args)
             if rc is not None:
                 return rc
-            aftercommand.before(args.func)
-            return line.done(aftercommand.after(args.func, args.func(args)))
+            memory = aftercommand.before(args.func)
+            return line.done(aftercommand.after(args.func, args.func(args), memory))
     except startrecord.Refused as refused:
         sys.stderr.write("%s\n" % refused)
         return refused.code
