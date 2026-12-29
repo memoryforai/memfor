@@ -291,9 +291,9 @@ SAVING_PROBES = {
     },
     "kb:one-table-of-sentences": {
         "kind": "replace",
-        "path": "scripts/agentware_lib/core/say.py",
-        "find": "    return \" \".join(quote(w) for w in words)",
-        "replace": "    return \" \".join(words)"
+        "path": "scripts/agentware_lib/core/typedline.py",
+        "find": " + [quote(w) for w in others])",
+        "replace": " + list(others))"
     },
     "kb:no-lock-no-write": {
         "kind": "replace",

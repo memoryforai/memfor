@@ -3469,7 +3469,7 @@
         "probe": {
           "kind": "replace",
           "path": "scripts/agentware_lib/ops/startcmd.py",
-          "find": "        if known in _GONE or known.startswith(_GONE_BEGINNINGS):",
+          "find": "        if known in _GONE or known.startswith(_GONE_BEGINNINGS) or (known, env[name]) == _CMD:",
           "replace": "        if False:"
         }
       }
@@ -4162,7 +4162,7 @@
         "probe": {
           "kind": "replace",
           "path": "scripts/agentware_lib/features/setupcopy.py",
-          "find": "    if not public:\n        _nobody_else",
+          "find": "    if not wish.public:\n        _nobody_else",
           "replace": "    if False:\n        _nobody_else"
         }
       }
@@ -4751,9 +4751,9 @@
         "mutation": "do not quote the words of a suggested line: a folder with a space becomes two words in the person's terminal",
         "probe": {
           "kind": "replace",
-          "path": "scripts/agentware_lib/core/say.py",
-          "find": "    return \" \".join(quote(w) for w in words)",
-          "replace": "    return \" \".join(words)"
+          "path": "scripts/agentware_lib/core/typedline.py",
+          "find": " + [quote(w) for w in others])",
+          "replace": " + list(others))"
         }
       }
     },

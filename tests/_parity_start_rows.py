@@ -319,7 +319,8 @@ START_PROBES = {
     "cli:memfor-opens-a-chat": {
         "kind": "replace",
         "path": "scripts/agentware_lib/ops/startcmd.py",
-        "find": "        if known in _GONE or known.startswith(_GONE_BEGINNINGS):",
+        "find": "        if known in _GONE or known.startswith(_GONE_BEGINNINGS) or "
+                "(known, env[name]) == _CMD:",
         "replace": "        if False:"
     },
     "kb:every-other-memory-is-closed": {
@@ -433,7 +434,7 @@ START_PROBES = {
     "kb:a-second-copy-goes-to-an-empty-place": {
         "kind": "replace",
         "path": "scripts/agentware_lib/features/setupcopy.py",
-        "find": "    if not public:\n        _nobody_else",
+        "find": "    if not wish.public:\n        _nobody_else",
         "replace": "    if False:\n        _nobody_else"
     },
     "kb:setup-leaves-what-was-there": {
