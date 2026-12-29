@@ -295,7 +295,7 @@ def retyped(line, change):
     """The words of `line` with other values for the options in `change`.
 
     None takes an option out. One that was not typed goes in front of the other
-    words, where both programs take it. Words that are not ours stay (_ours).
+    words, where both programs take it, and behind the plan of ./agentware.sh. Words that are not ours stay (_ours).
     """
     line = list(line)
     end = _ours(line)
@@ -317,7 +317,8 @@ def retyped(line, change):
             words[place[option]] = None
     front = [w for option, value in left.items() if value is not None
              for w in (option, value)]
-    return [w for w in words[:1] + front + words[1:] if w is not None] + line[end:]
+    at = 2 if os.path.basename(line[0]) == "agentware.sh" else 1    # the plan stands first
+    return [w for w in words[:at] + front + words[at:] if w is not None] + line[end:]
 
 
 def _own(name, line):
@@ -461,6 +462,8 @@ _TOLD = {
     "Codex asks": "Codex will ask before each save. To stop that:  {setup_codex}",
     "lock missing": "since this chat was opened, another memory has come to this computer. "
                     "This chat is not locked to {team} yet. " + _AGAIN,
+    "lock missing, run": "since this step of the run began, another memory has come to this "
+                         "computer. The next step is locked to {team}.",
     # --- memfor status
     "no chat": "this terminal belongs to no chat. {line} opens the one above.",
     "no chat, no start": "this terminal belongs to no chat, and none can be opened here "
@@ -483,6 +486,8 @@ _TOLD = {
     "guard, own sandbox": "other memories are closed to {chat} by a guard only, because "
                           "you have chosen a sandbox of your own for Codex. The folder of "
                           "memfor itself is not protected either.",
+    "guard, run": "other memories are closed to {chat} by a guard only: a run works without "
+                  "questions, and the folder of memfor itself is open to it.",
     "guard, unknown": "other memories are closed to {chat} by a guard only.",
 }
 

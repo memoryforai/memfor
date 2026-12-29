@@ -7399,6 +7399,7 @@
         "has_parent",
         "home",
         "living",
+        "living_run",
         "look",
         "may_use",
         "new_id",
@@ -7417,6 +7418,7 @@
         "agentware_lib.core.mayuse",
         "agentware_lib.core.placewords",
         "agentware_lib.features.aftercommand",
+        "agentware_lib.features.dreamgate",
         "agentware_lib.features.mcp",
         "agentware_lib.features.pkgupdater",
         "agentware_lib.features.placesetup",
@@ -8106,7 +8108,8 @@
       "dependency_direction": "features -> core, knowledge, ops, retrieval",
       "depends_on": [
         "agentware_lib.core.filelock",
-        "agentware_lib.core.kblayout"
+        "agentware_lib.core.kblayout",
+        "agentware_lib.core.startrecord"
       ],
       "layer": "features",
       "name": "agentware_lib.features.dreamgate",

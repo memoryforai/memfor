@@ -84,7 +84,8 @@ class WorldTestCase(HomeTestCase):
                                                folder=os.path.join(self.tmp, "old"))
             self.settings(**data)
 
-    def session(self, state, repository="work", team="ops", harness="claude", pid=None):
+    def session(self, state, repository="work", team="ops", harness="claude", pid=None,
+                **more):
         """The variables that a start hands to its harness. The harness is this test
         program if the session is alive (or the program `pid`), else a program that has
         ended."""
@@ -94,11 +95,11 @@ class WorldTestCase(HomeTestCase):
                                      stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
             pid = child.pid
         root = os.path.join(self.tmp, repository)
-        record = startrecord.write({
+        record = startrecord.write(dict({
             "KIND": "chat", "ROLE": "work", "TEAM_ID": "id-%s-%s" % (repository, team),
             "TEAM": team, "REPO_NAME": repository, "REPO": root,
             "MEMORY": os.path.join(root, "teams", team), "ME": MINE[repository][0],
-            "HARNESS": harness, "PROGRAM": self.programs[harness], "WHY": "typed"}, pid=pid)
+            "HARNESS": harness, "PROGRAM": self.programs[harness], "WHY": "typed"}, **more), pid=pid)
         if state == cases.ENDED:
             child.stdin.close()
             child.wait(60)

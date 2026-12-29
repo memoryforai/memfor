@@ -147,6 +147,8 @@ def lock_of(record, noted=True):
             return "guard, unknown", {}
         if lock is None:
             return None, {}
+        if record["KIND"] == "run":     # it may change the hooks and commands that it runs
+            return "guard, run", {}
     if record["HARNESS"] == "codex":
         return (lock if noted else codexopts.lock_of(record)), {}
     now, parts = shelllock.look(record["ENGINE"])       # it reads its settings while it runs

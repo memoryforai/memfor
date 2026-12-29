@@ -329,6 +329,11 @@ class RetypedTest(unittest.TestCase):
                 ("agentware --format=json --repo wrk recall --team ui", {"--repo": "work"},
                  "agentware --format=json --repo work recall --team ui"),
                 ("agentware --help", {"--team": "ui"}, "agentware --team ui --help"),
+                # The loop reads its first word as the plan.
+                ("./agentware.sh pot", {"--team": "ops"}, "./agentware.sh pot --team ops"),
+                ("./agentware.sh pot --repo wrk --harness codex",
+                 {"--team": "ops", "--repo": None},
+                 "./agentware.sh pot --team ops --harness codex"),
                 ("memfor -- --team x", {"--team": "ops"}, "memfor --team ops -- --team x"),
                 ("memfor --team", {"--team": "ops"}, "memfor --team ops")):
             with self.subTest(line=line):

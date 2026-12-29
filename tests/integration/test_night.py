@@ -98,6 +98,9 @@ class NightTest(StartTestCase):
                     self.assertEqual(self.git(root, "status", "--porcelain", "--", "*work*"),
                                      "")
             chat.end()
+        for folder in self.mine:    # what a night says of itself is private too
+            self.assertFalse(os.path.exists(folder + "/logs"), folder)
+        self.assertTrue(os.path.exists(self.private("id-ui") + "/logs/dream-journal.md"))
         self.assertEqual([r["KIND"] for r in startrecord.records()], ["chat", "chat"])
 
     def test_a_named_team_is_the_only_one(self):

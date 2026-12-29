@@ -1,6 +1,7 @@
 """Tests of `agentware_lib.features.setupfound`: what was there before is found, and
 nothing of it is touched. All of it is invented; it has the form of real installations."""
 
+from tests.unit.core._record_support import ComputerTestCase
 from tests.unit.features._setup_support import SetupTestCase
 
 import os
@@ -126,6 +127,16 @@ class BesideTest(SetupTestCase):
         hour = time.time() - 7 * 24 * 3600
         os.utime(folder + "/work/x/.loop/live-stream.log", (hour, hour))
         self.assertIsNone(setupfound.running(folder))
+
+
+class RunTest(ComputerTestCase):
+
+    def test_a_run_that_has_said_nothing_yet(self):
+        """It has a start record, so its process counts, and not the age of a file."""
+        run, _record = self.session(KIND="run", PLAN="pot")
+        self.assertEqual(setupfound.running(self.ops), "pot")
+        run.end()
+        self.assertIsNone(setupfound.running(self.ops))
 
 
 if __name__ == "__main__":

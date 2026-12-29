@@ -60,6 +60,7 @@ class Runs:
             ["id-ops", self.harness, "work", PLAN, parent])
         self.assertTrue(os.path.samefile(run["ENGINE"], self.engine))
         self.assertEqual({record["ID"] for _, record in self.steps()}, {run["ID"]})
+        self.assertEqual(os.listdir(self.ops + "/fleet"), ["ana.%s.jsonl" % run["ID"]])
         chats = [startrecord.chat(name) for name in os.listdir(startrecord.chats())]
         self.assertEqual({(c["START"], c["TEAM_ID"]) for c in chats}, {(run["ID"], "id-ops")})
         return run

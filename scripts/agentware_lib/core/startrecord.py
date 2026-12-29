@@ -397,6 +397,16 @@ def any_start_alive():
                  if record["KIND"] != "job" and alive(record, sight) != ENDED), None)
 
 
+def living_run(memory):
+    """The record of a run that works in this memory now, or None."""
+    here = os.path.realpath(memory)
+    of_it = [record for record in records()
+             if record["KIND"] == "run" and os.path.realpath(record["MEMORY"]) == here]
+    sight = look() if of_it else None
+    return next((record for record in of_it
+                 if alive(record, sight) in (MINE, ELSEWHERE)), None)
+
+
 def has_parent():
     """Does this program run below a living session, whatever its variables say?
 
@@ -514,6 +524,8 @@ _EXPORTS = [
     "add_living",
     "living",
     "alive",
+    "any_start_alive",
+    "living_run",
     "has_parent",
     "chat",
     "has_file",

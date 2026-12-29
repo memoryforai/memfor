@@ -154,10 +154,11 @@ def _lock(record, given, out):
     if this chat was opened before there was another one."""
     kind, parts = harnessopts.lock_of(given, noted=record is not None)
     out["closed"] = None if kind is None else kind.partition(",")[0]
+    run = record is not None and record["KIND"] == "run"
     if kind is None:
-        return [saystart.told("lock missing", team=out["team"])]
-    return [saystart.told(kind, chat="this chat" if record else "a chat opened here",
-                          **parts)]
+        return [saystart.told("lock missing" + ", run" * run, team=out["team"])]
+    return [saystart.told(kind, chat="this run" if run else "this chat" if record
+                          else "a chat opened here", **parts)]
 
 
 # --- git -----------------------------------------------------------------------------

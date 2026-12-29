@@ -112,9 +112,11 @@ class WriteTest(RecordTestCase):
         self.assertEqual(passed, want)
         for name in ("GIT_DIR", "XDG_CONFIG_HOME"):
             self.assertNotIn(name, gitenv.environment(shell))
+        # Windows does not tell `no_proxy` from `NO_PROXY`, so git gets each name once there.
+        spelled = str.upper if os.name == "nt" else str
         self.assertEqual({k: v for k, v in gitenv.environment(shell).items() if k in (
-            "HTTPS_PROXY", "no_proxy", "XDG_RUNTIME_DIR")},
-            {k[len("GIT_PASS_"):]: v for k, v in want.items() if k != "GIT_PATH"})
+            "HTTPS_PROXY", spelled("no_proxy"), "XDG_RUNTIME_DIR")},
+            {spelled(k[len("GIT_PASS_"):]): v for k, v in want.items() if k != "GIT_PATH"})
 
     def test_ten_records_at_once_are_all_whole(self):
         def one(n):
@@ -276,6 +278,18 @@ class AliveTest(RecordTestCase):
         self.assertIsNone(startrecord.any_start_alive())
         with mock.patch.object(startrecord, "alive", return_value=startrecord.UNKNOWN):
             self.assertEqual(startrecord.any_start_alive(), record)
+
+    def test_a_run_in_a_memory(self):
+        """The night waits for it, and `memfor setup` names it, however quiet it is."""
+        ui = self.team("work", "ui", "id-ui")
+        self.session()
+        run, record = self.session(KIND="run", PLAN="pot")
+        self.assertEqual(startrecord.living_run(self.ops + os.sep), record)
+        self.assertIsNone(startrecord.living_run(ui))
+        with mock.patch.object(startrecord, "alive", return_value=startrecord.UNKNOWN):
+            self.assertIsNone(startrecord.living_run(self.ops))
+        run.end()
+        self.assertIsNone(startrecord.living_run(self.ops))
 
     def test_the_harness_itself_is_mine(self):
         record = startrecord.write(self.given())

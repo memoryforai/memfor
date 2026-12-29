@@ -161,6 +161,48 @@ class WhoseRunTest(BeginTestCase):
                 self.assertIn(wanted, self.loop(*words, code=125, dry=False, **env))
         self.assertEqual(self.everything(), before)
 
+    def test_a_memory_that_is_not_there(self):
+        """A name of the old settings, a folder that has gone: nothing is made for it, and no
+        folder `teams/opps` with a plan of its own."""
+        root = {"AGENTWARE_ORG_ROOT": self.tmp + "/work"}
+        shutil.move(self.ops, self.tmp + "/away")
+        before = self.everything()
+        for words, env, wanted in (
+                ([], dict(root, AGENTWARE_TEAM="opps"), 'there is no team "opps"'),
+                ([], dict(root, AGENTWARE_TEAM="ops"), 'there is no team "ops"'),
+                ([], {"AGENTWARE_KNOWLEDGE_DIR": self.tmp + "/nowhere"}, "there is no memory at"),
+                (["--team", "ops"], {}, "ops"), ([], {"MEMFOR_TEAM": "ops"}, "ops")):
+            with self.subTest(words, env=env):
+                said = self.loop(*words, code=125, dry=False, **env)
+                self.assertIn(wanted, said)
+                self.assertIn("Nothing was started.", said)
+        self.assertEqual(self.everything(), before)
+
+    def test_the_line_of_a_refusal_begins_the_run(self):
+        """The plan is the first word of it, so the options stand behind."""
+        said = self.loop("--team", "opz", "--harness", "codex", code=125)
+        line = re.search(r"Did you mean: +(.*)", said).group(1)
+        self.assertEqual(shlex.split(line)[:2], ["./agentware.sh", PLAN])
+        said = self.loop(*shlex.split(line)[2:])
+        self.is_for(said, self.ops)
+        self.assertEqual(self.phases(said), ["codex"] * 3)
+
+    def test_a_new_team_out_of_a_run(self):
+        """`team create` in a run fills the repository, and changes neither the settings nor
+        where the run saves."""
+        run = Session(self)
+        inside = self.session(cases.ALIVE, pid=run.pid, KIND="run", PLAN=PLAN)
+        settings = self.read(mysettings.path())
+        self.assertIn("team create: a.miller -> late", run.run(
+            "import subprocess\nprint(subprocess.run([sys.executable, %r, 'team', 'create', "
+            "'late'], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, "
+            "stderr=subprocess.STDOUT, encoding='utf-8').stdout)"
+            % os.path.join(REPO_ROOT, "scripts", "agentware"), inside))
+        self.assertTrue(os.path.isdir(self.memory("work", "late")))
+        self.assertEqual(self.read(mysettings.path()), settings)
+        self.assertFalse(os.path.exists(self.old_config))
+        self.is_for(self.loop(session=run, **inside), self.ops)
+
     def test_a_wrong_option_leaves_no_record(self):
         self.loop("--team", "ops", "--main-model", "codex/:x", code=1)
         self.loop("--team", "ops", "--nothing", code=1)

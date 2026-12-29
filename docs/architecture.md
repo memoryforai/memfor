@@ -126,7 +126,7 @@ _281 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.saysetup` | `tests/unit/core/test_saysetup.py` | 5 |
 | `agentware_lib.core.saystart` | `tests/unit/core/test_saystart.py` | 16 |
 | `agentware_lib.core.sayteam` | `tests/unit/core/test_sayteam.py` | 4 |
-| `agentware_lib.core.startrecord` | `tests/unit/core/test_startrecord.py` | 26 |
+| `agentware_lib.core.startrecord` | `tests/unit/core/test_startrecord.py` | 27 |
 | `agentware_lib.core.teamid` | `tests/unit/core/test_teamid.py` | 12 |
 | `agentware_lib.core.teamname` | `tests/unit/core/test_teamname.py` | 2 |
 | `agentware_lib.core.typedline` | `tests/unit/core/test_typedline.py` | 1 |
