@@ -165,6 +165,19 @@ START_ROWS = (
      LOCAL, 22, "tests.integration.test_setup_before",
      "enter the team before the old memory is noted: the team becomes the default, and "
      "every command of before writes into another memory"),
+    ("cli:memfor-setup-harness", "kb_integrity",
+     "`memfor setup harness claude|codex` (`features.setupharness`) opens one chat in Claude "
+     "Code and says if the hook of memfor did not run in it; for Codex it writes one file of "
+     "our own, tried with Codex before it counts, and changes nothing of the person",
+     LOCAL, 22, "tests.unit.features.test_setupharness",
+     "do not look for the mark of the gate: with hooks switched off every chat then opens "
+     "and can save nothing"),
+    ("kb:only-our-programs-leave-the-sandbox", "kb_integrity",
+     "The rule file of Codex (`ops.codexrules`) names the words that save and the two "
+     "programs they may start; a start says so if the file is missing or old",
+     LOCAL, 22, "tests.unit.ops.test_codexrules",
+     "leave out `host_executable`: a program called agentware in a project then runs "
+     "outside of the sandbox without a question"),
 )
 
 START_PROBES = {
@@ -305,5 +318,17 @@ START_PROBES = {
         "path": "scripts/agentware_lib/features/placesetup.py",
         "find": "        before.keep(said)\n",
         "replace": ""
+    },
+    "cli:memfor-setup-harness": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/features/setupharness.py",
+        "find": "    if not _has_mark(number, record):",
+        "replace": "    if False:"
+    },
+    "kb:only-our-programs-leave-the-sandbox": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/codexrules.py",
+        "find": "        + [\"host_executable(name=%s, paths=[%s])\"",
+        "replace": "        + [\"# %s %s\""
     }
 }

@@ -4,7 +4,7 @@ Owns: argv(), all arguments for Codex; the permission profile, which closes the 
 memories by the operating system; which chat may go on in a session; what Codex's own
 settings say about it.
 Does NOT own: which places are closed (ops.closedplaces); the variables of the program
-itself (ops.harnessopts); the rule file with the saving words (`memfor setup`).
+itself (ops.harnessopts); the rule file with the saving words (ops.codexrules).
 Layer deps: ops -> core (paths, saystart, startrecord) and ops.closedplaces.
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 

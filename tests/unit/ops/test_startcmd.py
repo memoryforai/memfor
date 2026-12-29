@@ -28,6 +28,8 @@ import agentware_lib.ops.harnessopts as harnessopts  # noqa: E402
 import agentware_lib.ops.startcmd as startcmd  # noqa: E402
 
 #: Every command that is reserved, as if it were there: it says what it was given.
+#: What Codex is opened with where `memfor setup harness codex` was never typed.
+ASKS = r"memfor: Codex will ask before each save\. To stop that:  .*memfor setup harness codex"
 STATUS = "tests_unit_ops_test_startcmd_status"
 
 
@@ -259,7 +261,8 @@ class StartTest(LineTestCase):
         self.build("memories", "work")
         self.folder("code", "shop", ".git")
         said = self.opens("./shop", "--team", "work/ops", "--harness", "codex")
-        self.assertEqual(said, "memfor: shop, Codex, team ops (you typed it).\n")
+        self.assertRegex(said, "^%s\\n%s\n$" % (re.escape(
+            "memfor: shop, Codex, team ops (you typed it)."), ASKS))
         record = self.record()
         want = {"KIND": "chat", "ROLE": "work", "TEAM_ID": "id-work-ops", "TEAM": "ops",
                 "REPO_NAME": "work", "ME": "a.miller", "HARNESS": "codex",

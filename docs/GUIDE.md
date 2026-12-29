@@ -51,6 +51,7 @@ deletes a memory.
 | enter a memory that you have cloned | `memfor setup repo NAME FOLDER --me HANDLE` |
 | name the new folder of a memory | `memfor setup repo NAME NEW-FOLDER` |
 | another team or program for new chats | `memfor setup default --team TEAM --harness codex` |
+| set up the other program, or try one again | `memfor setup harness codex` |
 
 ### You have used memfor before
 
@@ -63,7 +64,8 @@ A memory without teams stays the one that commands use if you name no team. Is i
 one, `memfor setup` changes nothing at all.
 
 The way back: close the chats that `memfor` has opened, put your old lines back into the file
-of your shell, and rename `~/.memfor/settings.json`. Everything is as before. The files
+of your shell, rename `~/.memfor/settings.json` and delete `~/.codex/rules/memfor.rules`, if
+it is there: with it Codex saves notes without a question. Everything is as before. The files
 `.team-id` in your memory stay; older versions pay no attention to them.
 
 ---

@@ -34,6 +34,7 @@ import agentware_lib.features.setupfound as setupfound
 import agentware_lib.features.setupharness as setupharness
 import agentware_lib.features.setuprepo as setuprepo
 import agentware_lib.ops.asking as asking
+import agentware_lib.ops.codexrules as codexrules
 import agentware_lib.ops.gitenv as gitenv
 import agentware_lib.ops.memorymake as memorymake
 import agentware_lib.ops.savebranch as savebranch
@@ -48,6 +49,7 @@ _LOCK_SECONDS = 10
 _WORDS = {None: (("--me", "--harness"), ("--yes",), 0),
           "repo": (("--me", "--address"), ("--public",), 2),
           "default": (("--team", "--harness"), (), 0),
+          "harness": ((), (), 1),
           "wall": ((), (), 2)}
 
 _VALUED = {option for with_, _, _ in _WORDS.values() for option in with_}
@@ -200,13 +202,12 @@ def _first(words, said):
             entry = setuprepo.look(PERSONAL, folder, me, mysettings.load())
             entry.do()
             said.append(saysetup.told("made", path=folder))
-            said += setupharness.set_up(harness)
             said += entry.said
+            return _ready(harness, said)
     except memorymake.NotMade as exc:
         raise Stop(exc.situation, **exc.parts) from exc
     except (gitenv.GitError, OSError) as exc:
         raise Stop("git fails", reason=str(exc).strip().rstrip(".")) from exc
-    return 0
 
 
 def _my_name(words):
@@ -231,7 +232,14 @@ def _place():
 
 
 def _program(words):
-    """The one harness that is prepared: the typed one, the only one, or the answer."""
+    """The harness that is prepared; Stop if it cannot be, before anything is written."""
+    name = _which_program(words)
+    setupharness.usable(name)
+    return name
+
+
+def _which_program(words):
+    """The typed one, the only one, or the answer."""
     typed = _harness_word(words.options.get("--harness"))
     found = [name for name in saystart.HARNESSES if name in setupharness.there()]
     if typed:
@@ -254,9 +262,7 @@ def _again(words, data, found, said):
     before = _Before(data, found)
     entries, code = _entries(words, data, found, said)
     harness = typed or (None if data.get("harnesses") else _program(words))
-    todo = before.rows() + [line for entry in entries for line in entry.missing(data)]
-    if harness and harness not in data.get("harnesses", {}):
-        todo.append(saysetup.row("harness", harness=saystart.HARNESSES[harness]))
+    todo = _still_to_do(before, entries, harness, data)
     # Until a program is set up, the day of the change is not over: also after a kill.
     first = not data.get("harnesses") and any(found)
     if todo:
@@ -272,11 +278,19 @@ def _again(words, data, found, said):
         if entries:
             before.default()
         if harness:
-            said += setupharness.set_up(harness)
+            code = _ready(harness, said) or code
     _what_goes_on(entries, before, said, bool(todo))
     if entries:
         _lines_to_put(entries, said, first)
     return code
+
+
+def _still_to_do(before, entries, harness, data):
+    """One row for each thing that is missing."""
+    rows = before.rows() + [line for entry in entries for line in entry.missing(data)]
+    if harness and harness not in data.get("harnesses", {}):
+        rows.append(saysetup.row(harness, path=codexrules.path()))
+    return rows
 
 
 def _entries(words, data, found, said):
@@ -473,6 +487,25 @@ def _taken_now(data):
     return said
 
 
+# --- setup harness --------------------------------------------------------------------
+def _harness(words, said):
+    """Try this program again, or for the first time, and enter it."""
+    if not words.names:
+        raise Refused("no name", option="setup harness")
+    harness = _harness_word(words.names[0])
+    setupharness.usable(harness)
+    with _alone():
+        return _ready(harness, said)
+
+
+def _ready(harness, said):
+    """The harness is set up -> the exit code. What did not work is said, and the program
+    is entered all the same: a chat opens with it, and it says there what is missing."""
+    texts, works = setupharness.set_up(harness)
+    said += texts
+    return 0 if works else Stop.code
+
+
 # --- setup wall -----------------------------------------------------------------------
 def _wall(words, said):
     """The wall of Windows (D 6.9) is not in this version, so there is nothing to switch."""
@@ -484,7 +517,8 @@ def _wall(words, said):
     return 0
 
 
-_DO = {None: _setup, "repo": _repo, "default": _default, "wall": _wall}
+_DO = {None: _setup, "repo": _repo, "default": _default, "harness": _harness,
+       "wall": _wall}
 
 _EXPORTS = [
     "PERSONAL",

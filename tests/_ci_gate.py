@@ -90,6 +90,7 @@ START_MODULES = (
     ("tests.integration.test_record_twin", SYSTEMS, ""),
     ("tests.integration.test_setup", SYSTEMS, ""),
     ("tests.integration.test_setup_before", SYSTEMS, ""),
+    ("tests.integration.test_setup_harness", SYSTEMS, ""),
     ("tests.integration.test_start", SYSTEMS, ""),
     ("tests.integration.test_start_gate", SYSTEMS, ""),
     ("tests.integration.test_start_harness", SYSTEMS, ""),
@@ -125,6 +126,7 @@ START_MODULES = (
     ("tests.unit.ops.test_branchword", SYSTEMS, ""),
     ("tests.unit.ops.test_closedplaces", SYSTEMS, ""),
     ("tests.unit.ops.test_codexopts", SYSTEMS, ""),
+    ("tests.unit.ops.test_codexrules", SYSTEMS, ""),
     ("tests.unit.ops.test_fetchedlook", SYSTEMS, ""),
     ("tests.unit.ops.test_gate", SYSTEMS, ""),
     ("tests.unit.ops.test_gitenv", SYSTEMS, ""),
@@ -157,6 +159,7 @@ NEEDS_REAL_PROGRAMS = (
     "tests.integration.test_start_status",
     "tests.integration.test_start_ways",
     "tests.integration.test_start_harness",
+    "tests.integration.test_setup_harness",
     "tests.integration.test_start_real",
     "tests.integration.test_wall_trial",
 )

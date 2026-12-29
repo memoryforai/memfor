@@ -58,6 +58,7 @@ _LINES = {
     "unlock": ("agentware", "memory", "unlock"),
     "free_skill": ("agentware", "skill", "sync", "--uninstall", "{word}"),
     "git_init": ("git", "init"),
+    "setup_codex": ("memfor", "setup", "harness", "codex"),
     "own_history": ("git", "-C", "{memory}", "log", "-p", "--", "NOTE.md"),
     "status": ("memfor", "status"),
     "tmux": ("tmux", "set-environment", "-gu", "MEMFOR_START"),
@@ -444,6 +445,7 @@ _TOLD = {
     # Once for each project, because Codex may change nothing in such a folder.
     "no git": "Codex cannot change files here because this folder has no git.\n"
               "To allow it:  {git_init}",
+    "Codex asks": "Codex will ask before each save. To stop that:  {setup_codex}",
     "lock missing": "since this chat was opened, another memory has come to this computer. "
                     "This chat is not locked to {team} yet. " + _AGAIN,
     # --- memfor status

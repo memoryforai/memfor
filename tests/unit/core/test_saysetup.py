@@ -20,7 +20,7 @@ PARTS = dict(
     word="x", words=["repo"], reason="no", names=["ana"], repository="work", teams=["ops"],
     files=["a.md"], what=["commit.gpgSign = true"], address="https://ana:secret@host/a",
     more="src", needs="Git needs X.", one="ops", flat="/old",
-    plan="p", team="ops", switches="/cfg")
+    plan="p", team="ops", switches="/cfg", found="2.1.1", wanted="2.1.295")
 
 
 class SentencesTest(unittest.TestCase):

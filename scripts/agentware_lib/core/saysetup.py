@@ -23,6 +23,7 @@ _USAGE = (
     "setup [--yes] [--me HANDLE] [--harness claude|codex]",
     "setup repo NAME [FOLDER] [--me HANDLE] [--address ADDRESS] [--public]",
     "setup default [--team TEAM] [--harness claude|codex]",
+    "setup harness claude|codex",
     "setup wall on|off [FOLDER]",
 )
 HELP = "usage: " + "\n       ".join("memfor " + row for row in _USAGE) + """
@@ -33,6 +34,7 @@ missing, and never deletes a memory.
   setup          makes your memory, or enters the one that is there; asks once
   setup repo     enters a memory that lies in FOLDER, or the new folder of a known one
   setup default  which team and which program a new chat takes if you say nothing
+  setup harness  tries one program and makes it ready for memfor
   setup wall     only on Windows, and not in this version
 
   --yes          asks nothing
@@ -58,6 +60,7 @@ _LINES = {
                "--public"),
     "all_hooks": ("git", "-C", "{path}", "config", "memfor.hooks", "true"),
     "default_team": ("memfor", "setup", "default", "--team", "{one}"),
+    "harness_claude": ("memfor", "setup", "harness", "claude"),
     "launch": ("memfor", "--role", "work"),
     "launch_team": ("memfor", "--team", "{one}", "--role", "work"),
     "update_engine": ("git", "-C", "{path}", "pull"),
@@ -149,6 +152,30 @@ _TOLD = {
                      "here until it can.",
     "default is": "a new chat takes {what}, if you say nothing else.",
     "sessions stay": "{n} open [session stays|sessions stay] as [it is|they are].",
+    # --- the program
+    "Claude too old": "Claude Code {found} is too old for memfor. It needs {wanted} or a later "
+                      "one. Update it, then type the same line again.",
+    "no version": "the program on the PATH of this terminal does not say its version: "
+                  "{reason}. It was not set up.",
+    "memory of Claude": "In memfor chats, memfor remembers for you; Claude Code's own memory "
+                        "is off there.",
+    "not signed in": "Claude Code is not signed in. Type claude once, sign in, and repeat:  "
+                     "{harness_claude}",
+    "no mark": "a chat was tried, and the hook of memfor did not run in it. In such a chat "
+               "nothing can be saved. The usual reasons are the settings disableAllHooks and "
+               "allowManagedHooksOnly, yours or those of your company. Then try again:  "
+               "{harness_claude}",
+    "no answer": "a chat was tried, and Claude Code did not answer: {reason}. Try again:  "
+                 "{harness_claude}",
+    "rules of Codex": "These words now run without a question in every Codex chat on this "
+                      "computer, also in one that memfor did not open: {words}.\n"
+                      "They stand in {path}. Delete that file to end it.",
+    "rules not tried": "Codex does not take the rules of memfor: {reason}. It will ask before "
+                       "each save.",
+    "rules of somebody": "{path} is not from memfor. Give it another name, then type the same "
+                         "line again.",
+    "notes in Codex": "In Codex, memfor keeps the notes you save, not the conversation. Go on "
+                      "with a chat from the same terminal.",
     # --- from before
     "flat stays": "Commands without --team go on in your old memory, {flat}.",
     "flat, more": "{path} is an old memory too. memfor can note only one of them here, and "
@@ -207,7 +234,9 @@ _ROWS = {
     "initialized": "note in {path} that {teams} needs no onboarding any more",
     "symlinks": "set core.symlinks to false in the git settings of {path}, so that a link "
                 "somebody pushes stays a text",
-    "harness": "set up {harness}",
+    "claude": "set up Claude Code. One short chat is tried",
+    "codex": "set up Codex. It gets one file, {path}: with it your notes are saved without a "
+             "question",
     "flat": "keep the old memory in {flat} as it is. Commands without --team go on there, and "
             "no other memory becomes the default",
     "switches": "take the settings and approved skills in {switches} along into every chat",

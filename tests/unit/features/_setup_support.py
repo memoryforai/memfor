@@ -1,7 +1,7 @@
 """A computer on which `memfor setup` is typed, for the tests of what it writes.
 
-The home is empty, both programs are stand-ins that only lie there, and the servers are
-folders. A person at a terminal is one who has the answers ready.
+The home is empty, the programs are stand-ins that know only what a setup asks them, and
+the servers are folders. A person at a terminal is one who has the answers ready.
 """
 
 from tests.unit.core._settings_support import HomeTestCase
@@ -12,11 +12,54 @@ import json
 import os
 import shutil
 import sys
+import zipfile
 from unittest import mock
 
 import agentware_lib.core.config.mysettings as mysettings
 import agentware_lib.features.placesetup as placesetup
 import agentware_lib.ops.gitenv as gitenv
+from agentware_lib.core.gitio import git_bash
+
+#: Claude Code and Codex, as far as a setup asks them: their version, one chat in which the
+#: hook of the start runs, the check of a rule file. What `stand-in.json` beside it says
+#: counts more. Opened in any other way it ends with 9.
+STAND_IN = """import json, os, subprocess, sys
+bash, beside, words = %r, %r, sys.argv[1:]
+says = {"version": "2.1.358", "hooks": True, "answer": {}, "rules": True}
+if os.path.exists(beside):
+    with open(beside) as f:
+        says.update(json.load(f))
+if words == ["--version"]:
+    print(says["version"], "(Claude Code)")
+elif words[:2] == ["execpolicy", "check"]:
+    fits = says["rules"] and words[words.index("--") + 1] == "agentware"
+    print(json.dumps({"decision": "allow"} if fits else {}))
+elif "-p" in words:
+    with open(words[words.index("--settings") + 1], encoding="utf-8") as f:
+        hook = json.load(f)["hooks"]["SessionStart"][0]["hooks"][0]["command"]
+    chat = "0b1f7a52-6d1c-4e0b-9f43-0a1b2c3d4e5f"
+    if says["hooks"]:
+        subprocess.run([bash, "-c", hook], stdout=subprocess.DEVNULL, check=True, input=json
+                       .dumps({"session_id": chat, "source": "startup"}).encode())
+    print(json.dumps(dict({"session_id": chat, "result": "ok"}, **says["answer"])))
+    sys.exit(1 if says["answer"] else 0)
+else:
+    sys.exit(9)
+"""
+
+
+def _windows_program(text):
+    """A real .exe that runs this Python text: the small starter that pip puts in front of
+    its own programs. It lies in the wheel that comes with Python."""
+    import ensurepip
+    folder = os.path.join(os.path.dirname(ensurepip.__file__), "_bundled")
+    wheel = next(n for n in os.listdir(folder) if n.startswith("pip-"))
+    with zipfile.ZipFile(os.path.join(folder, wheel)) as f:
+        starter = f.read("pip/_vendor/distlib/t64.exe")
+    code = io.BytesIO()
+    with zipfile.ZipFile(code, "w") as f:
+        f.writestr("__main__.py", text)
+    return starter + ('#!"%s"\r\n' % sys.executable).encode() + code.getvalue()
 
 
 class _Terminal(io.StringIO):
@@ -42,10 +85,18 @@ class SetupTestCase(HomeTestCase):
 
     # --- making things
     def program(self, name):
-        path = self.write(os.path.join(self.bin, name + (".exe" if os.name == "nt" else "")),
-                          "#!/bin/sh\nexit 9\n")
+        nt = os.name == "nt"
+        path = os.path.join(self.bin, name + (".exe" if nt else ""))
+        text = STAND_IN % (git_bash() if nt else "bash", self.bin + "/stand-in.json")
+        with open(path, "wb") as f:
+            f.write(_windows_program(text) if nt else
+                    ("#!%s\n%s" % (sys.executable, text)).encode())
         os.chmod(path, 0o755)
         return path
+
+    def says(self, **says):
+        """What the stand-ins answer from now on."""
+        self.write(self.bin + "/stand-in.json", json.dumps(says))
 
     def person(self, more):
         with open(os.path.join(self.home, ".gitconfig"), "a", encoding="utf-8") as f:

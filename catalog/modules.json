@@ -910,6 +910,11 @@
     {
       "layer": "lib",
       "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/codexrules.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
       "path": "scripts/agentware_lib/ops/derive.py"
     },
     {
@@ -2815,6 +2820,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/integration/test_setup_harness.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/integration/test_skill_hook.py"
     },
     {
@@ -3786,6 +3796,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/ops/test_codexopts.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/ops/test_codexrules.py"
     },
     {
       "layer": "tests",
@@ -5446,6 +5461,7 @@
       "depended_on_by": [
         "agentware_lib.core.cmdline",
         "agentware_lib.features.placesetup",
+        "agentware_lib.features.setupharness",
         "agentware_lib.ops.startcmd",
         "agentware_lib.ops.statuscmd"
       ],
@@ -6050,6 +6066,7 @@
         "agentware_lib.features.reviewagent",
         "agentware_lib.features.setupcmd",
         "agentware_lib.features.setupfound",
+        "agentware_lib.features.setupharness",
         "agentware_lib.features.skillpropose",
         "agentware_lib.features.skills",
         "agentware_lib.features.skillsync",
@@ -6057,6 +6074,7 @@
         "agentware_lib.ops.audit",
         "agentware_lib.ops.closedplaces",
         "agentware_lib.ops.codexopts",
+        "agentware_lib.ops.codexrules",
         "agentware_lib.ops.fleet.fleetshard",
         "agentware_lib.ops.gitguards",
         "agentware_lib.ops.kbsync",
@@ -6363,6 +6381,7 @@
         "agentware_lib.features.setupfound",
         "agentware_lib.features.setuprepo",
         "agentware_lib.ops.asideword",
+        "agentware_lib.ops.codexrules",
         "agentware_lib.ops.gitenv",
         "agentware_lib.ops.kbgit",
         "agentware_lib.ops.savebranch",
@@ -6515,6 +6534,7 @@
         "agentware_lib.core.config.whichteam",
         "agentware_lib.core.mayuse",
         "agentware_lib.features.placesetup",
+        "agentware_lib.features.setupharness",
         "agentware_lib.ops.closedplaces",
         "agentware_lib.ops.codexopts",
         "agentware_lib.ops.gate",
@@ -6596,6 +6616,7 @@
         "agentware_lib.knowledge.index.indexwrite",
         "agentware_lib.knowledge.relatecmd",
         "agentware_lib.knowledge.skillentry",
+        "agentware_lib.ops.codexrules",
         "agentware_lib.ops.harnessopts",
         "agentware_lib.ops.kbstage",
         "agentware_lib.ops.memorymake",
@@ -8399,6 +8420,7 @@
         "_entries",
         "_first",
         "_free_name",
+        "_harness",
         "_harness_word",
         "_lines_to_put",
         "_may_ask",
@@ -8406,12 +8428,15 @@
         "_place",
         "_program",
         "_read",
+        "_ready",
         "_refused",
         "_repo",
         "_setup",
+        "_still_to_do",
         "_taken_now",
         "_wall",
         "_what_goes_on",
+        "_which_program",
         "main"
       ],
       "depended_on_by": [],
@@ -8431,6 +8456,7 @@
         "agentware_lib.features.setupharness",
         "agentware_lib.features.setuprepo",
         "agentware_lib.ops.asking",
+        "agentware_lib.ops.codexrules",
         "agentware_lib.ops.gitenv",
         "agentware_lib.ops.memorymake",
         "agentware_lib.ops.savebranch"
@@ -8761,8 +8787,21 @@
     },
     {
       "anchor_symbols": [
+        "CLAUDE_FROM",
+        "_answer",
+        "_behind_cmd",
+        "_claude",
+        "_codex",
+        "_dotted",
+        "_forget",
+        "_has_mark",
+        "_reason",
+        "_try_chat",
+        "_version",
+        "_what_is_wrong",
         "set_up",
-        "there"
+        "there",
+        "usable"
       ],
       "depended_on_by": [
         "agentware_lib.features.placesetup"
@@ -8770,14 +8809,20 @@
       "dependency_direction": "features -> core, knowledge, ops, retrieval",
       "depends_on": [
         "agentware_lib.core.config.mysettings",
+        "agentware_lib.core.config.whichteam",
+        "agentware_lib.core.paths",
         "agentware_lib.core.saysetup",
         "agentware_lib.core.saystart",
-        "agentware_lib.ops.gitenv"
+        "agentware_lib.core.startrecord",
+        "agentware_lib.ops.codexrules",
+        "agentware_lib.ops.gitenv",
+        "agentware_lib.ops.harnessopts",
+        "agentware_lib.ops.startcmd"
       ],
       "layer": "features",
       "name": "agentware_lib.features.setupharness",
-      "not_owns": "what a start hands over to it (agentware_lib.ops.harnessopts, codexopts); the settings themselves (agentware_lib.core.config.mysettings); the sentences (agentware_lib.core.saysetup).",
-      "owns": "there(), which of the two are on this computer; set_up(), which enters one in the settings, and as the default if there is none yet.",
+      "not_owns": "what a start hands over to it (agentware_lib.ops.harnessopts, codexopts); the rule file of Codex (agentware_lib.ops.codexrules); the settings themselves (agentware_lib.core.config.mysettings); the sentences (agentware_lib.core.saysetup).",
+      "owns": "there(), which of the two are on this computer and which file is really opened; usable(), can this one be used at all; set_up(), which tries one and enters it in the settings; the test chat of Claude Code.",
       "path": "scripts/agentware_lib/features/setupharness.py",
       "test_file": "tests/unit/features/test_setupharness.py",
       "test_file_present": true,
@@ -10203,6 +10248,7 @@
       ],
       "depended_on_by": [
         "agentware_lib.ops.codexopts",
+        "agentware_lib.ops.codexrules",
         "agentware_lib.ops.harnessopts",
         "agentware_lib.ops.namedplaces",
         "agentware_lib.ops.shelllock"
@@ -10273,10 +10319,45 @@
       ],
       "layer": "ops",
       "name": "agentware_lib.ops.codexopts",
-      "not_owns": "which places are closed (ops.closedplaces); the variables of the program itself (ops.harnessopts); the rule file with the saving words (`memfor setup`).",
+      "not_owns": "which places are closed (ops.closedplaces); the variables of the program itself (ops.harnessopts); the rule file with the saving words (ops.codexrules).",
       "owns": "argv(), all arguments for Codex; the permission profile, which closes the other memories by the operating system; which chat may go on in a session; what Codex's own settings say about it.",
       "path": "scripts/agentware_lib/ops/codexopts.py",
       "test_file": "tests/unit/ops/test_codexopts.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "NotTried",
+        "_allows",
+        "_last",
+        "_said",
+        "_there",
+        "_try",
+        "fits",
+        "is_foreign",
+        "path",
+        "text",
+        "write"
+      ],
+      "depended_on_by": [
+        "agentware_lib.features.placesetup",
+        "agentware_lib.features.setupharness",
+        "agentware_lib.ops.harnessopts"
+      ],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [
+        "agentware_lib.core.paths",
+        "agentware_lib.core.say",
+        "agentware_lib.core.wholefile",
+        "agentware_lib.ops.closedplaces"
+      ],
+      "layer": "ops",
+      "name": "agentware_lib.ops.codexrules",
+      "not_owns": "the words (agentware_lib.ops.harnessopts, SAVING_WORDS); when it is written and what is said about it (agentware_lib.features.setupharness); the line at a start if it does not fit (agentware_lib.ops.harnessopts).",
+      "owns": "path() and text() of `~/.codex/rules/memfor.rules`; fits(), is it the one of this engine; write(), which tries it with Codex itself before it counts.",
+      "path": "scripts/agentware_lib/ops/codexrules.py",
+      "test_file": "tests/unit/ops/test_codexrules.py",
       "test_file_present": true,
       "verbs": []
     },
@@ -10793,6 +10874,7 @@
         "options"
       ],
       "depended_on_by": [
+        "agentware_lib.features.setupharness",
         "agentware_lib.ops.startcmd",
         "agentware_lib.ops.statuscmd"
       ],
@@ -10806,6 +10888,7 @@
         "agentware_lib.core.wholefile",
         "agentware_lib.ops.closedplaces",
         "agentware_lib.ops.codexopts",
+        "agentware_lib.ops.codexrules",
         "agentware_lib.ops.shelllock"
       ],
       "layer": "ops",
@@ -13544,6 +13627,7 @@
         "project_of"
       ],
       "depended_on_by": [
+        "agentware_lib.features.setupharness",
         "agentware_lib.ops.statuscmd"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
