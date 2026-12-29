@@ -1,0 +1,320 @@
+"""agentware_lib.ops.metrics.usageswitch — may memfor count its own use, and where (layer: ops).
+
+Owns: the two switches (MAIN_SWITCH, which is ours and shipped OFF, and the choice
+of the person), counting(), the folder `usage/` beside config.env with its lock,
+its `state.json` (since when, a random id, a random key) and deleting all of it.
+Does NOT own: which command counts as what, and writing the lines of a day (the
+sibling usagecount, which imports this module and never the other way round); the option
+`config --set-usage-metrics` (agentware_lib.features.configcmd); the writer of
+config.env (agentware_lib.core.config); the token report and logs/metrics.jsonl
+(the siblings metricspricing, metricsaggregate, metricsemit).
+Layer deps: ops -> core (config, dates, filelock), all DOWNWARD; no sibling import.
+Fan-in: 6 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
+
+It counts only if the main switch is on AND the person said yes AND
+AGENTWARE_METRICS_EMIT is not 0. Not asked yet is not a yes.
+
+The switches are read from the environment and from the person's own config.env,
+never through `config._read_config_key`: that one also reads the config.env of the
+checkout, and a file in a project must not switch the counting on for somebody.
+
+Everything in the folder is written under one lock with a short wait. Who gets no
+lock drops the line: the command of the person goes first.
+"""
+
+import contextlib
+import datetime
+import errno
+import json
+import os
+import re
+import stat
+import time
+import uuid
+
+import agentware_lib.core.config as config
+import agentware_lib.core.dates as dates
+import agentware_lib.core.filelock as filelock
+
+try:
+    import fcntl as _locks
+    _LOCK_NOW = _locks.LOCK_EX | _locks.LOCK_NB
+except ImportError:  # Windows
+    _locks = None
+    import msvcrt as _msvcrt
+
+#: Off for everybody until the numbers have a use. For our own trials:
+#: AGENTWARE_USAGE_GATE=1 in the environment or in the person's config.env.
+MAIN_SWITCH = False
+
+GATE_KEY = "AGENTWARE_USAGE_GATE"
+CHOICE_KEY = "AGENTWARE_USAGE_METRICS"
+EMIT_KEY = "AGENTWARE_METRICS_EMIT"
+
+YES, NO, NOT_ASKED = "yes", "no", "not-asked"
+
+#: How long an event waits for the lock, and how long deleting does.
+LOCK_SECONDS = 0.2
+CLEAR_SECONDS = 5
+_LOCK_POLL_SECONDS = 0.01
+
+#: "Somebody else has it": the lock itself, and on Windows a file that is being
+#: deleted at this moment. FileNotFoundError: the folder was deleted under us.
+_BUSY = {errno.EAGAIN, errno.EWOULDBLOCK, errno.EDEADLK, errno.ENOENT}
+if os.name == "nt":
+    _BUSY.add(errno.EACCES)
+
+_LOCK_NAME = ".lock"
+_DAY = re.compile(r"\d{4}-\d{2}-\d{2}\.jsonl")
+_NUMBERS = re.compile(_DAY.pattern + r"|state\.json(\.\d+\.new)?")
+
+
+# --- the switches ------------------------------------------------------------
+def _file_setting(key):
+    """The value of `key` in the person's own config.env, else ''."""
+    try:
+        with open(config.HOME_CONFIG, encoding="utf-8-sig", errors="replace") as f:
+            for line in f:
+                name, equals, value = line.partition("=")
+                if equals and name.strip() == key:
+                    return value.strip().strip('"').strip("'")
+    except OSError:
+        pass
+    return ""
+
+
+def _setting(key):
+    return (os.environ.get(key) or "").strip() or _file_setting(key)
+
+
+def _word(raw):
+    """yes, no, or not-asked for everything that is neither."""
+    return {"1": YES, "0": NO}.get(config._parse_autocommit_strict(raw), NOT_ASKED)
+
+
+def gate_open():
+    """The main switch."""
+    return MAIN_SWITCH or _setting(GATE_KEY) == "1"
+
+
+def choice():
+    """What the person chose: yes, no or not-asked."""
+    return _word(_setting(CHOICE_KEY))
+
+
+def counting():
+    """Is anything counted on this computer now?"""
+    return gate_open() and choice() == YES and _setting(EMIT_KEY) != "0"
+
+
+# --- the folder and its lock -------------------------------------------------
+def folder():
+    """Beside config.env and never in a memory, so git never sees it."""
+    return os.path.join(os.path.dirname(config.HOME_CONFIG), "usage")
+
+
+def _state_path():
+    return os.path.join(folder(), "state.json")
+
+
+def _is_link(path):
+    """A symbolic link, or a junction of Windows, which `islink` does not see."""
+    try:
+        found = os.lstat(path)
+    except OSError:
+        return False
+    return stat.S_ISLNK(found.st_mode) or (
+        getattr(found, "st_reparse_tag", 0)
+        == getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", -1))
+
+
+def _lock_now(fd):
+    """Take the lock of `fd`; OSError if it is held."""
+    if _locks is not None:
+        _locks.flock(fd, _LOCK_NOW)
+    else:
+        os.lseek(fd, 0, os.SEEK_SET)
+        _msvcrt.locking(fd, _msvcrt.LK_NBLCK, 1)
+
+
+def _try_lock():
+    """An open lock file whose lock is ours. OSError if that is not possible now."""
+    path = os.path.join(folder(), _LOCK_NAME)
+    fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        _lock_now(fd)
+        # Switching off may have deleted the file between the two lines above; a
+        # lock on a deleted file protects nothing. Windows deletes no open file.
+        if os.name != "nt" and not os.path.samestat(os.fstat(fd), os.stat(path)):
+            raise FileNotFoundError(errno.ENOENT, "the lock file is a new one")
+        return fd
+    except OSError:
+        os.close(fd)
+        raise
+
+
+def _take(seconds, make):
+    """The lock file, or None after `seconds`. Never raises OSError."""
+    until = time.monotonic() + seconds
+    while True:
+        try:
+            if make:
+                os.makedirs(folder(), 0o700, exist_ok=True)
+            if _is_link(folder()):
+                return None  # it leads to a place that is not ours
+            return _try_lock()
+        except OSError as exc:
+            if exc.errno not in _BUSY or time.monotonic() >= until:
+                return None
+        time.sleep(_LOCK_POLL_SECONDS)
+
+
+@contextlib.contextmanager
+def held(seconds=None, make=True):
+    """The lock of the folder for a `with` block; gives False if it is not ours."""
+    fd = _take(LOCK_SECONDS if seconds is None else seconds, make)
+    try:
+        yield fd is not None
+    finally:
+        if fd is not None:
+            if _locks is None:
+                os.lseek(fd, 0, os.SEEK_SET)
+                _msvcrt.locking(fd, _msvcrt.LK_UNLCK, 1)
+            os.close(fd)  # this gives the lock back on macOS and Linux
+
+
+# --- the state ---------------------------------------------------------------
+def _is_state(saved):
+    try:
+        datetime.datetime.strptime(saved["since"], "%Y-%m-%dT%H:%M:%SZ")
+        uuid.UUID(saved["id"])
+        return len(bytes.fromhex(saved["key"])) == 32
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return False
+
+
+def _read_state():
+    """The state; None if missing or damaged; OSError if it cannot be read now."""
+    try:
+        with open(_state_path(), encoding="utf-8") as f:
+            saved = json.load(f)
+    except (FileNotFoundError, ValueError):
+        return None
+    return saved if _is_state(saved) else None
+
+
+def saved_state():
+    """The state for a reader: None if there is none. Changes nothing."""
+    try:
+        return _read_state()
+    except OSError:
+        return None
+
+
+def current_state():
+    """The state for an event, made if it is missing or damaged. Only inside held().
+
+    None if nothing is counted: that is asked again here, because it may have been
+    switched off while the caller waited for the lock. A state that is there but
+    cannot be read now raises OSError, so a busy file never costs the old lines.
+    """
+    if not counting():
+        return None
+    saved = _read_state()
+    if saved is None:
+        for path in day_files():  # their fingerprints do not fit a new key
+            os.remove(path)
+        saved = {"since": dates.utc_now_iso(), "id": str(uuid.uuid4()),
+                 "key": os.urandom(32).hex()}
+        _write_state(saved)
+    return saved
+
+
+def _write_state(saved):
+    fresh = "%s.%d.new" % (_state_path(), os.getpid())
+    fd = os.open(fresh, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(saved, f, sort_keys=True)
+        f.write("\n")
+    os.replace(fresh, _state_path())
+
+
+# --- deleting, and the choice ------------------------------------------------
+def _files(names):
+    """The real files of the folder whose whole name fits; no links, no folders."""
+    try:
+        with os.scandir(folder()) as found:
+            return [entry.path for entry in found
+                    if names.fullmatch(entry.name)
+                    and entry.is_file(follow_symlinks=False)]
+    except FileNotFoundError:
+        return []
+
+
+def day_files():
+    """The files with the lines of a day."""
+    return _files(_DAY)
+
+
+def _forget():
+    """Delete everything that was counted; True if nothing of it is left.
+
+    Without the lock it deletes too: a promise to delete does not depend on it.
+    """
+    if _is_link(folder()) or not os.path.isdir(folder()):
+        return True
+    done = True
+    with held(CLEAR_SECONDS, make=False):
+        for path in _files(_NUMBERS):
+            try:
+                filelock.retry_busy(os.remove, path)
+            except FileNotFoundError:
+                pass
+            except OSError:
+                done = False
+    try:
+        filelock.retry_busy(os.remove, os.path.join(folder(), _LOCK_NAME))
+        os.rmdir(folder())
+    except OSError:
+        pass  # something that is not ours lies there, or somebody waits for the lock
+    return done
+
+
+def switch_on():
+    """Save the yes. A new yes begins anew; a yes that was there changes nothing."""
+    if YES not in (choice(), _word(_file_setting(CHOICE_KEY))):
+        _forget()
+    config._set_config_value(CHOICE_KEY, YES)
+    try:
+        with held() if counting() else contextlib.nullcontext(False) as ours:
+            if ours:
+                current_state()
+    except OSError:
+        pass  # the first event makes it
+
+
+def switch_off():
+    """Save the no, then delete the numbers; True if none are left."""
+    config._set_config_value(CHOICE_KEY, NO)
+    return _forget()
+
+
+_EXPORTS = [
+    "GATE_KEY",
+    "CHOICE_KEY",
+    "EMIT_KEY",
+    "YES",
+    "NO",
+    "NOT_ASKED",
+    "gate_open",
+    "choice",
+    "counting",
+    "folder",
+    "held",
+    "saved_state",
+    "current_state",
+    "day_files",
+    "switch_on",
+    "switch_off",
+]
+__all__ = list(_EXPORTS)

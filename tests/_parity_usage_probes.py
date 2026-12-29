@@ -1,0 +1,28 @@
+"""The parity probes of memfor's count of its own use.
+
+Split out of `_parity_mutation_rows.py`, which merges this table into
+`MUTATION_PROBES`. The modules of this feature come in several parts, each with a
+row of its own, and they are changed together. Same grammar, same rule:
+`python3 tests/_parity_sweep.py --row <id>` must print `PASS`.
+"""
+
+USAGE_PROBES = {
+    "mod:unit:usageswitch": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/metrics/usageswitch.py",
+        "find": "MAIN_SWITCH = False",
+        "replace": "MAIN_SWITCH = True",
+    },
+    "mod:unit:usagecount": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/metrics/usagecount.py",
+        "find": "_fingerprint(event[\"plan\"], state[\"key\"])",
+        "replace": "event[\"plan\"]",
+    },
+    "mod:unit:usageday": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/metrics/usageday.py",
+        "find": "for pause in pauses if pause <= BREAK_SECONDS",
+        "replace": "for pause in pauses",
+    },
+}

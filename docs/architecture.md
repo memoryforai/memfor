@@ -82,7 +82,7 @@ modules import it, i.e. what a change here ripples into).
 
 <!-- BEGIN GENERATED: module-map (python3 tests/_doc_sync.py --write) -->
 
-_212 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in the [router table](../scripts/agentware_lib/README.md) beside it._
+_215 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in the [router table](../scripts/agentware_lib/README.md) beside it._
 
 #### `core/` — 21 modules
 
@@ -94,10 +94,10 @@ _212 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.config.configvalidate` | `tests/unit/core/test_configvalidate.py` | 1 |
 | `agentware_lib.core.config.configwrite` | `tests/unit/core/test_configwrite.py` | 0 |
 | `agentware_lib.core.config.orgresolve` | `tests/unit/core/test_orgresolve.py` | 0 |
-| `agentware_lib.core.dates` | `tests/unit/core/test_dates.py` | 56 |
+| `agentware_lib.core.dates` | `tests/unit/core/test_dates.py` | 58 |
 | `agentware_lib.core.embedderapi` | `tests/unit/core/test_embedderapi.py` | 1 |
-| `agentware_lib.core.filelock` | `tests/unit/core/test_filelock.py` | 13 |
-| `agentware_lib.core.frontmatter` | `tests/unit/core/test_frontmatter.py` | 32 |
+| `agentware_lib.core.filelock` | `tests/unit/core/test_filelock.py` | 15 |
+| `agentware_lib.core.frontmatter` | `tests/unit/core/test_frontmatter.py` | 33 |
 | `agentware_lib.core.gitio` | `tests/unit/core/test_gitio.py` | 29 |
 | `agentware_lib.core.kblayout` | `tests/unit/core/test_kblayout.py` | 16 |
 | `agentware_lib.core.orgidentity` | `tests/unit/core/test_orgidentity.py` | 2 |
@@ -108,7 +108,7 @@ _212 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.pkgstate` | `tests/unit/core/test_pkgstate.py` | 6 |
 | `agentware_lib.core.pkgtrust` | `tests/unit/core/test_pkgtrust.py` | 6 |
 | `agentware_lib.core.projectcontext` | `tests/unit/core/test_projectcontext.py` | 7 |
-| `agentware_lib.core.routing` | `tests/unit/core/test_routing.py` | 25 |
+| `agentware_lib.core.routing` | `tests/unit/core/test_routing.py` | 26 |
 
 #### `knowledge/` — 17 modules
 
@@ -126,7 +126,7 @@ _212 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.knowledge.index.indexvalidate` | `tests/unit/knowledge/test_indexvalidate.py` | 1 |
 | `agentware_lib.knowledge.index.indexwrite` | `tests/unit/knowledge/test_indexwrite.py` | 1 |
 | `agentware_lib.knowledge.privacy` | `tests/unit/knowledge/test_privacy.py` | 2 |
-| `agentware_lib.knowledge.proposals` | `tests/unit/knowledge/test_proposals.py` | 5 |
+| `agentware_lib.knowledge.proposals` | `tests/unit/knowledge/test_proposals.py` | 6 |
 | `agentware_lib.knowledge.readguard` | `tests/unit/knowledge/test_readguard.py` | 1 |
 | `agentware_lib.knowledge.relatecmd` | `tests/unit/knowledge/test_relatecmd.py` | 0 |
 | `agentware_lib.knowledge.skillentry` | `tests/unit/knowledge/test_skillentry.py` | 1 |
@@ -159,7 +159,7 @@ _212 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.retrieval.vectorcache` | `tests/unit/retrieval/test_vectorcache.py` | 6 |
 | `agentware_lib.retrieval.workcorpus` | `tests/unit/retrieval/test_workcorpus.py` | 1 |
 
-#### `ops/` — 78 modules
+#### `ops/` — 81 modules
 
 | Module | Owning test | Fan-in |
 |--------|-------------|--------|
@@ -190,10 +190,13 @@ _212 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.ops.metrics.metricsaggregate` | `tests/unit/ops/test_metricsaggregate.py` | 0 |
 | `agentware_lib.ops.metrics.metricsemit` | `tests/unit/ops/test_metricsemit.py` | 3 |
 | `agentware_lib.ops.metrics.metricspricing` | `tests/unit/ops/test_metricspricing.py` | 0 |
+| `agentware_lib.ops.metrics.usagecount` | `tests/unit/ops/test_usagecount.py` | 2 |
+| `agentware_lib.ops.metrics.usageday` | `tests/unit/ops/test_usageday.py` | 1 |
+| `agentware_lib.ops.metrics.usageswitch` | `tests/unit/ops/test_usageswitch.py` | 6 |
 | `agentware_lib.ops.metricscmd` | `tests/unit/ops/test_metricscmd.py` | 0 |
 | `agentware_lib.ops.orglint` | `tests/unit/ops/test_orglint.py` | 0 |
 | `agentware_lib.ops.orgmigrate` | `tests/unit/ops/test_orgmigrate.py` | 1 |
-| `agentware_lib.ops.planauthor.planedit` | `tests/unit/ops/test_planedit.py` | 16 |
+| `agentware_lib.ops.planauthor.planedit` | `tests/unit/ops/test_planedit.py` | 17 |
 | `agentware_lib.ops.planauthor.plankernelpath` | `tests/unit/ops/test_plankernelpath.py` | 8 |
 | `agentware_lib.ops.planauthor.plannew` | `tests/unit/ops/test_plannew.py` | 6 |
 | `agentware_lib.ops.planauthor.plansanitize` | `tests/unit/ops/test_plansanitize.py` | 2 |

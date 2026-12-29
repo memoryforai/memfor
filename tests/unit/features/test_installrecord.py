@@ -23,10 +23,11 @@ if os.path.join(REPO_ROOT, "scripts") not in sys.path:
     sys.path.insert(0, os.path.join(REPO_ROOT, "scripts"))
 
 import agentware_lib.features.installrecord as installrecord  # noqa: E402
+import agentware_lib.ops.metrics.usageswitch as usageswitch  # noqa: E402
 
 FIELDS = {"installId", "installedAt", "platform", "architecture",
           "packageVersion", "pythonVersion", "harnessInstalled",
-          "installMethod", "result", "missingPrograms"}
+          "installMethod", "result", "missingPrograms", "usageMetrics"}
 
 
 def _git_answers(origin="https://github.com/memoryforai/memfor.git", clean=0):
@@ -54,6 +55,22 @@ class InstallrecordTest(unittest.TestCase):
             patch.start()
             self.addCleanup(patch.stop)
         self.state = "off"
+        # The choice about the usage numbers is read for real, from this folder only.
+        self.settings = os.path.join(os.path.dirname(self.path), "config.env")
+        for patch in (mock.patch.object(installrecord.config, "HOME_CONFIG", self.settings),
+                      mock.patch.dict(os.environ)):
+            patch.start()
+            self.addCleanup(patch.stop)
+        os.environ.pop(usageswitch.CHOICE_KEY, None)
+        os.environ.pop(usageswitch.GATE_KEY, None)
+
+    def _choose(self, word):
+        os.makedirs(os.path.dirname(self.settings), exist_ok=True)
+        with open(self.settings, "w", encoding="utf-8") as f:
+            f.write("%s=%s\n" % (usageswitch.CHOICE_KEY, word) if word else "")
+
+    def _usage(self):
+        return self._saved()["record"]["usageMetrics"]
 
     def _hand_over(self, record, consent):
         self.sent.append((record, consent))
@@ -153,6 +170,78 @@ class InstallrecordTest(unittest.TestCase):
         self.present.add("codex")
         self._run()
         self.assertEqual(len(self.sent), 2)
+
+    def test_the_record_says_what_the_person_chose_about_the_usage_numbers(self):
+        for word, value in ((None, "not-asked"), ("yes", "yes"), ("no", "no"),
+                            ("C:/Users/somebody", "not-asked")):
+            with self.subTest(word):
+                self._choose(word)
+                if os.path.exists(self.path):
+                    os.remove(self.path)
+                self._run()
+                self.assertEqual(self._usage(), value)
+
+    def test_a_yes_or_a_no_stays_after_a_later_change(self):
+        for first, later in (("yes", "no"), ("no", "yes"), ("yes", None), ("no", None)):
+            with self.subTest((first, later)):
+                self._choose(first)
+                if os.path.exists(self.path):
+                    os.remove(self.path)
+                self._run()
+                self._choose(later)
+                self._run()
+                self.assertEqual(self._usage(), first)
+
+    def test_a_later_change_is_not_reported(self):
+        self.state = "registered"
+        self._choose("yes")
+        self._run()
+        self._choose("no")
+        self._run()
+        self.assertEqual([record["usageMetrics"] for record, _ in self.sent], ["yes"])
+
+    def test_not_asked_becomes_the_answer_once_there_is_one(self):
+        for word in ("yes", "no"):
+            with self.subTest(word):
+                self._choose(None)
+                if os.path.exists(self.path):
+                    os.remove(self.path)
+                self._run()
+                before = self._saved()["record"]
+                self.assertEqual(before["usageMetrics"], "not-asked")
+                self._choose(word)
+                self._run()
+                self.assertEqual(self._saved()["record"],
+                                 dict(before, usageMetrics=word))
+
+    def test_a_file_from_before_this_field_still_works(self):
+        self._run("npm")
+        old = self._saved()
+        del old["record"]["usageMetrics"]
+        for value in (None, 7, ["yes"], {"yes": 1}, "Yes, /home/somebody"):
+            with self.subTest(value):
+                if value is not None:
+                    old["record"]["usageMetrics"] = value
+                with open(self.path, "w", encoding="utf-8") as f:
+                    json.dump(old, f)
+                self._choose("no")
+                self.assertEqual(self._run(), (0, "Installation successful.\n"))
+                self.assertEqual(self._saved()["record"],
+                                 dict(old["record"], usageMetrics="no"))
+
+    def test_the_words_on_the_screen_do_not_depend_on_the_choice(self):
+        for word in (None, "yes", "no"):
+            self._choose(word)
+            self.assertEqual(self._run(), (0, "Installation successful.\n"), word)
+            self.assertEqual(json.loads(self._run(fmt="json")[1]), {
+                "result": "successful", "missingPrograms": [],
+                "registration": "off"}, word)
+
+    def test_the_record_makes_no_folder_for_the_numbers(self):
+        self._choose("yes")
+        self._run()
+        self.assertEqual(sorted(os.listdir(os.path.dirname(self.path))),
+                         ["config.env", "install.json"])
 
     def test_show_saves_and_sends_nothing(self):
         code, out = self._run(show=True)

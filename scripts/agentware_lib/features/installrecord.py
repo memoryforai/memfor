@@ -7,8 +7,9 @@ in the person's settings folder, and the verb `register-install` that says
 Does NOT own: sending (the separate program scripts/agentware_register.py, which
 holds the address and the list of fields that may leave), the
 settings file config.env (agentware_lib.core.config), the version of the package
-(agentware_lib.features.pkgapply).
-Layer deps: features -> core, features (stdlib only; every edge DOWNWARD, R-MOD-02).
+(agentware_lib.features.pkgapply), the choice about the usage numbers
+(agentware_lib.ops.metrics.usageswitch; the record only repeats it).
+Layer deps: features -> core, ops, features (stdlib only; every edge DOWNWARD, R-MOD-02).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 The record holds no name, path, address or computer name. It lies beside
@@ -27,6 +28,7 @@ import uuid
 import agentware_lib.core.config as config
 import agentware_lib.core.dates as dates
 import agentware_lib.features.pkgapply as pkgapply
+import agentware_lib.ops.metrics.usageswitch as usageswitch
 from agentware_lib.core.gitio import _git, _is_ancestor, git_bash
 from agentware_lib.core.paths import REPO_ROOT
 
@@ -142,6 +144,12 @@ def _known_id(saved):
         return None
 
 
+def _usage_metrics(before):
+    """The choice at the installation: a yes or a no stays, a later one is not told."""
+    word = before.get("usageMetrics")
+    return word if word in (usageswitch.YES, usageswitch.NO) else usageswitch.choice()
+
+
 def build_record(saved, method):
     """The record of this installation. The id and the first day stay for ever."""
     harnesses = [name for name in HARNESSES if _has(name)]
@@ -161,6 +169,7 @@ def build_record(saved, method):
         "installMethod": method or before.get("installMethod") or "clone",
         "result": "incomplete" if missing else "successful",
         "missingPrograms": missing,
+        "usageMetrics": _usage_metrics(before),
     }
 
 

@@ -4,11 +4,13 @@ Owns: the `config` handlers behind the flags `cfgports` registers — the
       signed-channel updater (--set-updater / --updater-only), the periodic
       self-exam (--set-checkup / --checkup-only), the auto skill-promotion family
       (--set-skill-promote, --set-skill-promote-cap, the three threshold setters,
-      --skill-promote-only) and the KB git guards (--install-git-guards /
-      --uninstall-git-guards / --repo).
+      --skill-promote-only), the KB git guards (--install-git-guards /
+      --uninstall-git-guards / --repo) and the choice about the usage numbers
+      (--set-usage-metrics).
 Does NOT own: the flag DECLARATIONS (`cfgports`); the token PARSERS and *_KEY
       constants (`core.config.configvalidate` / `configkeys`, plus
-      `ops.checkupconfig` and `features.pkgupdater` for their own settings); the
+      `ops.checkupconfig` and `features.pkgupdater` for their own settings); what
+      a yes begins and a no deletes (`ops.metrics.usageswitch`); the
       guard-hook machinery (`ops.gitguards`); the flag->handler ORDER
       (`cfgroutes`).
 
@@ -22,19 +24,21 @@ operator who runs `config --install-git-guards` believes the guards are installe
 A flag that is accepted and ignored is worse than a missing one: the missing flag
 tells you, and the ignored flag does not.
 
-Each handler is the monolith's block verbatim: the same strict parse, the same
+Each of these handlers is the monolith's block verbatim: the same strict parse, the same
 `_set_config_value`, the same text/JSON echo. Every setter is knowledge-dir FREE
 (they persist to ~/.agentware/config.env), and every `*_only` reader prints one
-bare token for shell consumers.
+bare token for shell consumers. `_set_usage_metrics` is newer than the monolith.
 
 Layer deps: features.configcmd.cfgsettings -> core (config), ops (checkupconfig,
-      gitguards), features (pkgupdater) -- all DOWNWARD or same-layer.
+      gitguards, metrics.usageswitch), features (pkgupdater) -- all DOWNWARD or same-layer.
 """
 
 import json
+import os
 import sys
 
 import agentware_lib.core.config as config
+import agentware_lib.ops.metrics.usageswitch as usageswitch
 from agentware_lib.core.config.configvalidate import (
     _parse_skill_promote_cap, _parse_skill_promote_strict, _parse_unit_threshold)
 from agentware_lib.ops.checkupconfig import (
@@ -108,6 +112,61 @@ def _checkup_only(args, as_json):
     """--checkup-only: the bare resolved setting for shell consumers."""
     print("on" if resolve_checkup() == "1" else "off")
     return 0
+
+
+def _usage_now(wanted):
+    """What is true after the choice was saved: the saved word may not decide."""
+    if usageswitch.counting():
+        if wanted:
+            return ("memfor counts its own use on this computer, in the folder %s"
+                    % usageswitch.folder())
+        return ("memfor goes on counting: %s=%s in the environment goes before "
+                "this file" % (usageswitch.CHOICE_KEY,
+                               os.environ.get(usageswitch.CHOICE_KEY)))
+    if not wanted:
+        return "Nothing is counted, and no numbers are left on this computer"
+    if not usageswitch.gate_open():
+        return ("Nothing is counted in this version of memfor: the counting is "
+                "prepared, but not switched on")
+    if usageswitch.choice() == "yes":
+        return "Nothing is counted: %s=0 switches it off" % usageswitch.EMIT_KEY
+    return ("Nothing is counted: %s=%s in the environment goes before this file"
+            % (usageswitch.CHOICE_KEY, os.environ.get(usageswitch.CHOICE_KEY)))
+
+
+def _set_usage_metrics(args, as_json):
+    """--set-usage-metrics on|off: may memfor count its own use on this computer.
+
+    `off` also deletes what was counted. If something of it is left (Windows does
+    not let go of a file that is open), the no is saved, and the exit code is 1.
+    """
+    val = getattr(args, "set_usage_metrics", None)
+    norm = config._parse_autocommit_strict(val)
+    if norm is None:
+        sys.stderr.write(
+            "agentware: invalid --set-usage-metrics value %r (use "
+            "on|off|1|0|yes|no)\n" % val)
+        return 2
+    wanted = norm == "1"
+    word = "yes" if wanted else "no"
+    left = False
+    if wanted:
+        usageswitch.switch_on()
+    else:
+        left = not usageswitch.switch_off()
+    if left:
+        sys.stderr.write(
+            "agentware: %s=no is saved, but not all numbers could be deleted. "
+            "Run the command again, or delete this folder: %s\n"
+            % (usageswitch.CHOICE_KEY, usageswitch.folder()))
+        if not as_json:
+            return 1
+    _emit_set(
+        as_json, {"ok": not left, "usage_metrics": word,
+                  "counting": usageswitch.counting(), "numbers_left": left},
+        "Set %s=%s in %s. %s."
+        % (usageswitch.CHOICE_KEY, word, config.HOME_CONFIG, _usage_now(wanted)))
+    return 1 if left else 0
 
 
 def _set_skill_promote(args, as_json):

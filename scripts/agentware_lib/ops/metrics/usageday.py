@@ -1,0 +1,268 @@
+"""agentware_lib.ops.metrics.usageday — what memfor counted on one day (layer: ops).
+
+Owns: summary(), which adds up the lines, the notes and the plans of one day into the
+form of the daily message; which line is damaged; when a day is complete; how long a
+plan took without the breaks; which notes of a memory a person saved on a day.
+Does NOT own: writing the lines (the sibling usagecount); whether anything is counted,
+the folder and state.json (the sibling usageswitch); the option `metrics --summary`
+and its text (the CLI module of the metrics); sending, which does not exist.
+Layer deps: ops -> core (frontmatter, routing) and knowledge.index, DOWNWARD;
+ops.sessionparse and the siblings usagecount and usageswitch, same layer.
+Fan-in: 1 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
+
+It only reads. A summary holds numbers and words from fixed lists: never the id of a
+chat, the fingerprint of a plan, a name, or anything a line should not have held.
+
+TWO CLOCKS. The lines are in UTC. The header of a note has only a date, from the
+clock of the PC. A note counts for the day with the same date, so a day is over when
+it is over in both.
+"""
+
+import collections
+import datetime
+import json
+import os
+import re
+
+import agentware_lib.core.frontmatter as frontmatter
+import agentware_lib.core.routing as routing
+import agentware_lib.knowledge.index as index
+import agentware_lib.ops.metrics.usagecount as usagecount
+import agentware_lib.ops.metrics.usageswitch as usageswitch
+import agentware_lib.ops.sessionparse as sessionparse
+
+#: A longer time between two lines of a chat is a break.
+BREAK_SECONDS = 5 * 60
+
+_UTC = datetime.timezone.utc
+_ZONE = None  # the clock of the PC; a test puts another one here
+
+_CHAT = re.compile(r"[0-9A-Za-z_-]{1,64}")
+_PLAN = re.compile(r"[0-9a-f]{16}")
+_PLACE = re.compile(r"[\w.]+(:[\w<>]+)?")
+_ERROR = re.compile(r"\w+")
+
+#: Skills are counted by their own lines, and a proposed one is in the index too.
+_SKILL_FOLDERS = ("skills/", index.SKILLS_PROPOSED_DIR + "/")
+_KINDS = {"learnings": "learning", "decisions": "decision"}
+
+
+# --- the two clocks ----------------------------------------------------------
+def _now():
+    return datetime.datetime.now(_UTC)
+
+
+def _date(moment):
+    return moment.date().isoformat()
+
+
+def _date_here(moment):
+    return _date(moment.astimezone(_ZONE))
+
+
+def today():
+    """The day whose file is being written now."""
+    return _date(_now())
+
+
+def _moment(text):
+    return datetime.datetime.strptime(text, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=_UTC)
+
+
+# --- the lines ---------------------------------------------------------------
+def _has(line, field, pattern):
+    return pattern.fullmatch(line[field]) is not None
+
+
+#: The event -> are its own fields what the counter writes?
+_FITS = {
+    "search": lambda line: True,
+    "plan-new": lambda line: _has(line, "plan", _PLAN),
+    "plan-check": lambda line: (_has(line, "plan", _PLAN)
+                                and isinstance(line["passed"], bool)),
+    "skill": lambda line: line["what"] in ("proposed", "approved"),
+    "crash": lambda line: (_has(line, "place", _PLACE)
+                           and _has(line, "error", _ERROR)),
+}
+
+
+def _event(raw, day):
+    """The event of a line, or None if the line is damaged."""
+    try:
+        line = json.loads(raw)
+        line["t"] = _moment(line["t"])
+        if (_date(line["t"]) == day and _FITS[line["e"]](line)
+                and ("chat" not in line or _has(line, "chat", _CHAT))):
+            return line
+    except (ValueError, KeyError, TypeError):
+        pass
+    return None
+
+
+def _read(path, day):
+    """The events of a file, and whether it holds everything that happened."""
+    try:
+        with open(path, "rb") as f:
+            raw = f.read()
+    except OSError:
+        return [], False
+    found = [_event(line, day) for line in raw.splitlines()]
+    events = [event for event in found if event is not None]
+    return events, len(events) == len(found) and len(raw) < usagecount.DAY_BYTES
+
+
+def _events_until(day, since):
+    """All events up to the end of `day`, and whether the file of `day` is whole.
+
+    The days before it are read too: a plan may have begun there.
+    """
+    events, whole = [], True
+    for path in sorted(usageswitch.day_files()):
+        name = os.path.basename(path)[:10]
+        if name <= day:
+            more, whole_file = _read(path, name)
+            events += [event for event in more if event["t"] >= since]
+            if name == day:
+                whole = whole_file
+    return events, whole
+
+
+def _can_be_whole(day, since, now):
+    """Was `day` counted at all, is it over, and is its file still kept?"""
+    oldest = _date(now - datetime.timedelta(days=usagecount.KEEP_DAYS))
+    return (max(_date(since), oldest) <= day
+            and day < min(_date(now), _date_here(now)))
+
+
+# --- the notes ---------------------------------------------------------------
+def _notes(kdir, day):
+    """How many notes this person saved on `day`, by kind. The header decides."""
+    data, error = index.load_index(kdir, _allow_rebuild=False)
+    if error:  # missing or damaged: the same rows from the notes, nothing is written
+        data, _problems = index.build_index_from_frontmatter(kdir)
+    person = routing.resolve_user_handle() or frontmatter._operator_handle(kdir)
+    kinds = collections.Counter()
+    for entry in data["entries"]:
+        path = entry.get("path") or ""
+        if entry.get("created") != day or path.startswith(_SKILL_FOLDERS):
+            continue
+        header = frontmatter.read_entry_frontmatter(os.path.join(kdir, path))
+        if header.get("created") == day and header.get("author") == person:
+            tags = frontmatter._entry_list_field(header, "tags")
+            kinds["preference" if "preference" in tags
+                  else _KINDS.get(header.get("category"), "other")] += 1
+    return dict(kinds)
+
+
+# --- the plans ---------------------------------------------------------------
+def _times(kdir, chat):
+    """The times in the logs of a chat and of its helpers. OSError if there is none."""
+    base = os.path.join(sessionparse.logs_sessions_dir(kdir), chat)
+    paths = [os.path.join(base, "main.jsonl")]
+    for folder, _folders, names in os.walk(os.path.join(base, "subagents")):
+        paths += [os.path.join(folder, n) for n in names if n.endswith(".jsonl")]
+    times = []
+    for path in paths:
+        with open(path, "rb") as f:
+            for raw in f:
+                try:
+                    moment = sessionparse._parse_iso(json.loads(raw).get("timestamp"))
+                except (ValueError, AttributeError):
+                    continue
+                if moment is not None and moment.tzinfo is not None:
+                    times.append(moment)
+    return sorted(times)
+
+
+def _seconds(kdir, chat, start, end):
+    """The time from `start` to `end` without the breaks, or None if it is not known.
+
+    A log that does not reach from the one to the other would give too little.
+    """
+    if chat is None:
+        return None
+    try:
+        times = _times(kdir, chat)
+    except OSError:
+        return None
+    if not times or times[0] > start or times[-1] < end:
+        return None
+    steps = [start] + [t for t in times if start < t < end] + [end]
+    pauses = [(b - a).total_seconds() for a, b in zip(steps, steps[1:])]
+    return sum(pause for pause in pauses if pause <= BREAK_SECONDS)
+
+
+def _plans(events, day, kdir):
+    """Plans made on `day`; time and failed checks of those that passed on it."""
+    made, being_made, failed, seconds = set(), {}, 0, []
+    for event in events:
+        plan, on_day = event.get("plan"), _date(event["t"]) == day
+        if event["e"] == "plan-new":
+            # Made again before it passed: it began at the first time.
+            being_made.setdefault(plan, {"start": event["t"], "failed": 0,
+                                         "chat": event.get("chat")})
+            if on_day:
+                made.add(plan)
+        elif event["e"] == "plan-check" and plan in being_made:
+            if not event["passed"]:
+                being_made[plan]["failed"] += 1
+                continue
+            begun = being_made.pop(plan)
+            if on_day:
+                failed += begun["failed"]
+                seconds.append(_seconds(kdir, begun["chat"], begun["start"], event["t"]))
+    known = [s for s in seconds if s is not None]
+    return _happened(
+        made=len(made),
+        minutes=known and {"count": len(known), "total": round(sum(known) / 60),
+                           "longest": round(max(known) / 60)},
+        failedChecks=failed)
+
+
+# --- the day -----------------------------------------------------------------
+def _happened(**fields):
+    """Only the fields that are not 0 and not empty."""
+    return {name: value for name, value in fields.items() if value}
+
+
+def _crashes(events):
+    times = collections.Counter(
+        (e["place"], e["error"]) for e in events if e["e"] == "crash")
+    return [{"place": place, "error": error, "count": count}
+            for (place, error), count in sorted(
+                times.items(), key=lambda item: (-item[1], item[0]))]
+
+
+def summary(day, kdir):
+    """What was counted on `day` (YYYY-MM-DD) and saved in the memory `kdir`.
+
+    `complete` is True only if nothing of the day is missing or can still come.
+    """
+    now = _now()
+    state = usageswitch.saved_state()
+    since = _moment(state["since"]) if state else now
+    events, whole = _events_until(day, since)
+    of_day = [event for event in events if _date(event["t"]) == day]
+    searches = [event for event in of_day if event["e"] == "search"]
+    # A header has no time, so on the day of switching on nobody knows which notes
+    # were saved before it.
+    notes = _notes(kdir, day) if day > _date_here(since) else {}
+    return dict(
+        day=day, complete=whole and _can_be_whole(day, since, now),
+        **_happened(
+            memory=_happened(
+                searches=len(searches),
+                chatsWithSearch=len({e["chat"] for e in searches if "chat" in e}),
+                notesSaved=notes),
+            plans=_plans(events, day, kdir),
+            skills=_happened(new=dict(collections.Counter(
+                e["what"] for e in of_day if e["e"] == "skill"))),
+            failures=_happened(crashes=_crashes(of_day))))
+
+
+_EXPORTS = [
+    "BREAK_SECONDS",
+    "summary",
+    "today",
+]
+__all__ = list(_EXPORTS)

@@ -55,11 +55,13 @@ _OVER_CAP_FUNCTION = (
 
 
 from _parity_history_probes import HISTORY_PROBES  # noqa: E402
+from _parity_usage_probes import USAGE_PROBES  # noqa: E402
 
 #: {row id: mutation spec}. Every entry is verified by the sweep; a row without
 #: one fails `python3 tests/_parity_sweep.py --check`.
 MUTATION_PROBES = {
     **HISTORY_PROBES,
+    **USAGE_PROBES,
     # ------------------------------------------------------------- cli_surface
     "surface:scaffold": {
         "kind": "replace",

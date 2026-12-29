@@ -900,6 +900,21 @@
     {
       "layer": "lib",
       "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/metrics/usagecount.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/metrics/usageday.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/metrics/usageswitch.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
       "path": "scripts/agentware_lib/ops/metricscmd.py"
     },
     {
@@ -1791,6 +1806,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/_parity_sweep.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/_parity_usage_probes.py"
     },
     {
       "layer": "tests",
@@ -3050,6 +3070,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/features/test_usage_config.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/knowledge/__init__.py"
     },
     {
@@ -3206,6 +3231,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/ops/_transcript_miner_support.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/ops/_usage_support.py"
     },
     {
       "layer": "tests",
@@ -3731,6 +3761,21 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/ops/test_transcript_miner_reconcile.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/ops/test_usagecount.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/ops/test_usageday.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/ops/test_usageswitch.py"
     },
     {
       "layer": "tests",
@@ -4393,6 +4438,7 @@
       "depends_on": [
         "agentware_lib.core.projectcontext",
         "agentware_lib.features.migratecmd",
+        "agentware_lib.ops.metrics.usagecount",
         "agentware_lib.verbs"
       ],
       "layer": "cli",
@@ -4669,6 +4715,8 @@
         "agentware_lib.ops.fleet.fleetshard",
         "agentware_lib.ops.freshness",
         "agentware_lib.ops.metrics.metricsemit",
+        "agentware_lib.ops.metrics.usagecount",
+        "agentware_lib.ops.metrics.usageswitch",
         "agentware_lib.ops.metricscmd",
         "agentware_lib.ops.planauthor.planedit",
         "agentware_lib.ops.planauthor.planstate",
@@ -4747,6 +4795,8 @@
         "agentware_lib.knowledge.index.indexread",
         "agentware_lib.knowledge.index.indexwrite",
         "agentware_lib.knowledge.relatecmd",
+        "agentware_lib.ops.metrics.usagecount",
+        "agentware_lib.ops.metrics.usageswitch",
         "agentware_lib.ops.planauthor.planedit",
         "agentware_lib.ops.planauthor.planstate",
         "agentware_lib.ops.preferqueue",
@@ -4820,6 +4870,7 @@
         "agentware_lib.ops.checkupprobes",
         "agentware_lib.ops.fleet.fleetreport",
         "agentware_lib.ops.fleet.fleettemplates",
+        "agentware_lib.ops.metrics.usageday",
         "agentware_lib.ops.orglint",
         "agentware_lib.ops.orgmigrate",
         "agentware_lib.ops.planauthor.workstamp",
@@ -5309,6 +5360,7 @@
         "agentware_lib.ops.checkuphealth",
         "agentware_lib.ops.fleet.fleetguard",
         "agentware_lib.ops.fleet.fleetshard",
+        "agentware_lib.ops.metrics.usageday",
         "agentware_lib.ops.planauthor.planedit",
         "agentware_lib.ops.planauthor.plannew",
         "agentware_lib.ops.planauthor.planstate",
@@ -5487,17 +5539,20 @@
     },
     {
       "anchor_symbols": [
+        "_register_usage_flag",
         "register_ported_setting_flags"
       ],
       "depended_on_by": [
         "agentware_lib.features.configcmd.cfgmain"
       ],
       "dependency_direction": "features -> core, knowledge, ops, retrieval",
-      "depends_on": [],
+      "depends_on": [
+        "agentware_lib.ops.metrics.usageswitch"
+      ],
       "layer": "features",
       "name": "agentware_lib.features.configcmd.cfgports",
       "not_owns": "the settings' resolution (that is `core.config`); the `config` handler that acts on these flags (`configcmd.cfgmain.cmd_config`); the other flag groups (pointer / org / kb-git / retrieval / kb-mode / cli / provenance / dream — each has its own `_register_*` helper in its own module).",
-      "owns": "the `config` flags that read and persist the settings whose RESOLVERS landed during the modular-core adoption but whose accessors did not come with them — the signed-channel updater (task 41), the periodic self-exam (task 44), the auto skill-promotion family (task 46) and the git guards.",
+      "owns": "the `config` flags that read and persist the settings whose RESOLVERS landed during the modular-core adoption but whose accessors did not come with them — the signed-channel updater (task 41), the periodic self-exam (task 44), the auto skill-promotion family (task 46) and the git guards; and, new and not ported, the choice about the usage numbers (--set-usage-metrics).",
       "path": "scripts/agentware_lib/features/configcmd/cfgports.py",
       "test_file": "tests/unit/features/test_cfgports.py",
       "test_file_present": false,
@@ -5569,10 +5624,12 @@
         "_set_skill_promote_cap",
         "_set_skill_promote_threshold",
         "_set_updater",
+        "_set_usage_metrics",
         "_skill_promote_only",
         "_skill_promote_threshold_triggered",
         "_uninstall_guards",
-        "_updater_only"
+        "_updater_only",
+        "_usage_now"
       ],
       "depended_on_by": [
         "agentware_lib.features.configcmd.cfgroutes"
@@ -5582,12 +5639,13 @@
         "agentware_lib.core.config.configvalidate",
         "agentware_lib.features.pkgupdater",
         "agentware_lib.ops.checkupconfig",
-        "agentware_lib.ops.gitguards"
+        "agentware_lib.ops.gitguards",
+        "agentware_lib.ops.metrics.usageswitch"
       ],
       "layer": "features",
       "name": "agentware_lib.features.configcmd.cfgsettings",
-      "not_owns": "the flag DECLARATIONS (`cfgports`); the token PARSERS and *_KEY constants (`core.config.configvalidate` / `configkeys`, plus `ops.checkupconfig` and `features.pkgupdater` for their own settings); the guard-hook machinery (`ops.gitguards`); the flag->handler ORDER (`cfgroutes`).",
-      "owns": "the `config` handlers behind the flags `cfgports` registers — the signed-channel updater (--set-updater / --updater-only), the periodic self-exam (--set-checkup / --checkup-only), the auto skill-promotion family (--set-skill-promote, --set-skill-promote-cap, the three threshold setters, --skill-promote-only) and the KB git guards (--install-git-guards / --uninstall-git-guards / --repo).",
+      "not_owns": "the flag DECLARATIONS (`cfgports`); the token PARSERS and *_KEY constants (`core.config.configvalidate` / `configkeys`, plus `ops.checkupconfig` and `features.pkgupdater` for their own settings); what a yes begins and a no deletes (`ops.metrics.usageswitch`); the guard-hook machinery (`ops.gitguards`); the flag->handler ORDER (`cfgroutes`).",
+      "owns": "the `config` handlers behind the flags `cfgports` registers — the signed-channel updater (--set-updater / --updater-only), the periodic self-exam (--set-checkup / --checkup-only), the auto skill-promotion family (--set-skill-promote, --set-skill-promote-cap, the three threshold setters, --skill-promote-only), the KB git guards (--install-git-guards / --uninstall-git-guards / --repo) and the choice about the usage numbers (--set-usage-metrics).",
       "path": "scripts/agentware_lib/features/configcmd/cfgsettings.py",
       "test_file": "tests/unit/features/test_cfgsettings.py",
       "test_file_present": false,
@@ -6866,6 +6924,7 @@
         "_platform",
         "_register",
         "_save",
+        "_usage_metrics",
         "build_record",
         "cmd_register_install",
         "record_path",
@@ -6877,11 +6936,12 @@
         "agentware_lib.core.dates",
         "agentware_lib.core.gitio",
         "agentware_lib.core.paths",
-        "agentware_lib.features.pkgapply"
+        "agentware_lib.features.pkgapply",
+        "agentware_lib.ops.metrics.usageswitch"
       ],
       "layer": "features",
       "name": "agentware_lib.features.installrecord",
-      "not_owns": "sending (the separate program scripts/agentware_register.py, which holds the address and the list of fields that may leave), the settings file config.env (agentware_lib.core.config), the version of the package (agentware_lib.features.pkgapply).",
+      "not_owns": "sending (the separate program scripts/agentware_register.py, which holds the address and the list of fields that may leave), the settings file config.env (agentware_lib.core.config), the version of the package (agentware_lib.features.pkgapply), the choice about the usage numbers (agentware_lib.ops.metrics.usageswitch; the record only repeats it).",
       "owns": "the last step of an installation: which programs must be there, the record of this installation (its fields and their closed values), the file that keeps it in the person's settings folder, and the verb `register-install` that says \"Installation successful\" or what is missing.",
       "path": "scripts/agentware_lib/features/installrecord.py",
       "test_file": "tests/unit/features/test_installrecord.py",
@@ -8103,7 +8163,8 @@
         "agentware_lib.features.proposals.proposalpromote",
         "agentware_lib.features.proposals.proposalreport",
         "agentware_lib.features.proposals.proposeauthor",
-        "agentware_lib.knowledge.worklog"
+        "agentware_lib.knowledge.worklog",
+        "agentware_lib.ops.metrics.usagecount"
       ],
       "dependency_direction": "knowledge -> core",
       "depends_on": [],
@@ -9198,13 +9259,152 @@
     },
     {
       "anchor_symbols": [
+        "DAY_BYTES",
+        "KEEP_DAYS",
+        "TABLE",
+        "_chat",
+        "_class_name",
+        "_event",
+        "_fingerprint",
+        "_forget_old",
+        "_is_crash",
+        "_place",
+        "_plan_check",
+        "_plan_new",
+        "_search",
+        "_skill_approved",
+        "_skill_proposed",
+        "_write",
+        "ended"
+      ],
+      "depended_on_by": [
+        "agentware_lib.cli",
+        "agentware_lib.ops.metrics.usageday"
+      ],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [
+        "agentware_lib.core.dates",
+        "agentware_lib.core.filelock",
+        "agentware_lib.knowledge.proposals",
+        "agentware_lib.ops.metrics.usageswitch",
+        "agentware_lib.ops.planauthor.planedit"
+      ],
+      "layer": "ops",
+      "name": "agentware_lib.ops.metrics.usagecount",
+      "not_owns": "whether anything is counted, the folder, its lock and state.json (the sibling usageswitch); adding up a day (the sibling usageday); the token report and logs/metrics.jsonl (the siblings metricspricing, metricsaggregate, metricsemit).",
+      "owns": "ended(), which agentware_lib.cli.main calls after every command; the TABLE of the metrics (one row for each command that counts); what is a crash of memfor and which words about it are kept; the fingerprint of a plan; writing one line into the file of its day, with the age and the size at which such files stop.",
+      "path": "scripts/agentware_lib/ops/metrics/usagecount.py",
+      "test_file": "tests/unit/ops/test_usagecount.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "BREAK_SECONDS",
+        "_can_be_whole",
+        "_crashes",
+        "_date",
+        "_date_here",
+        "_event",
+        "_events_until",
+        "_happened",
+        "_has",
+        "_moment",
+        "_notes",
+        "_now",
+        "_plans",
+        "_read",
+        "_seconds",
+        "_times",
+        "summary",
+        "today"
+      ],
+      "depended_on_by": [
+        "agentware_lib.ops.metricscmd"
+      ],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [
+        "agentware_lib.core.frontmatter",
+        "agentware_lib.core.routing",
+        "agentware_lib.ops.metrics.usagecount",
+        "agentware_lib.ops.metrics.usageswitch"
+      ],
+      "layer": "ops",
+      "name": "agentware_lib.ops.metrics.usageday",
+      "not_owns": "writing the lines (the sibling usagecount); whether anything is counted, the folder and state.json (the sibling usageswitch); the option `metrics --summary` and its text (the CLI module of the metrics); sending, which does not exist.",
+      "owns": "summary(), which adds up the lines, the notes and the plans of one day into the form of the daily message; which line is damaged; when a day is complete; how long a plan took without the breaks; which notes of a memory a person saved on a day.",
+      "path": "scripts/agentware_lib/ops/metrics/usageday.py",
+      "test_file": "tests/unit/ops/test_usageday.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "CHOICE_KEY",
+        "EMIT_KEY",
+        "GATE_KEY",
+        "NO",
+        "NOT_ASKED",
+        "YES",
+        "_file_setting",
+        "_files",
+        "_forget",
+        "_is_link",
+        "_is_state",
+        "_lock_now",
+        "_read_state",
+        "_setting",
+        "_state_path",
+        "_take",
+        "_try_lock",
+        "_word",
+        "_write_state",
+        "choice",
+        "counting",
+        "current_state",
+        "day_files",
+        "folder",
+        "gate_open",
+        "held",
+        "saved_state",
+        "switch_off",
+        "switch_on"
+      ],
+      "depended_on_by": [
+        "agentware_lib.features.configcmd.cfgports",
+        "agentware_lib.features.configcmd.cfgsettings",
+        "agentware_lib.features.installrecord",
+        "agentware_lib.ops.metrics.usagecount",
+        "agentware_lib.ops.metrics.usageday",
+        "agentware_lib.ops.metricscmd"
+      ],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [
+        "agentware_lib.core.dates",
+        "agentware_lib.core.filelock"
+      ],
+      "layer": "ops",
+      "name": "agentware_lib.ops.metrics.usageswitch",
+      "not_owns": "which command counts as what, and writing the lines of a day (the sibling usagecount, which imports this module and never the other way round); the option `config --set-usage-metrics` (agentware_lib.features.configcmd); the writer of config.env (agentware_lib.core.config); the token report and logs/metrics.jsonl (the siblings metricspricing, metricsaggregate, metricsemit).",
+      "owns": "the two switches (MAIN_SWITCH, which is ours and shipped OFF, and the choice of the person), counting(), the folder `usage/` beside config.env with its lock, its `state.json` (since when, a random id, a random key) and deleting all of it.",
+      "path": "scripts/agentware_lib/ops/metrics/usageswitch.py",
+      "test_file": "tests/unit/ops/test_usageswitch.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
         "DASHBOARD_SERVER",
         "_filter_desc",
         "_fmt_duration",
+        "_other_report",
         "_print_agg_extras",
+        "_print_day",
         "_print_metrics_text",
         "_print_session_rows",
+        "_report_day",
         "_report_retrieval",
+        "_why_nothing_is_counted",
         "cmd_dashboard",
         "cmd_metrics",
         "register_dashboard",
@@ -9216,12 +9416,14 @@
         "agentware_lib.core.dates",
         "agentware_lib.core.paths",
         "agentware_lib.ops.derive",
-        "agentware_lib.ops.deriveretrieval"
+        "agentware_lib.ops.deriveretrieval",
+        "agentware_lib.ops.metrics.usageday",
+        "agentware_lib.ops.metrics.usageswitch"
       ],
       "layer": "ops",
       "name": "agentware_lib.ops.metricscmd",
-      "not_owns": "the metrics COMPUTE itself (agentware_lib.ops.metrics -- aggregate_metrics / apply_pricing / load_price_table / _DEFAULT_PRICES / _read_metrics_jsonl, imported DOWN as _metrics); the derive_* reporting family (agentware_lib.ops.derive, imported DOWN as _derive); session collection (agentware_lib.ops.sessionparse, as _sessionparse); the plan-path helper (agentware_lib.ops.planauthor._plan_path, as _planauthor); and the dashboard SERVER implementation itself (the scripts/agentware_dashboard/ package -- a guard-exempt sidecar launched by subprocess, NEVER imported here).",
-      "owns": "the two CLI surfaces over the metrics COMPUTE layer -- cmd_metrics (the read-only `metrics` handler: resolve kdir, load the price table, collect + aggregate + price sessions, attach the read-only derive_* rollups -- authoring / context-tax / plan-size / phase-costs / iterations / outcome -- then emit JSON or the text report), its text renderer (_print_metrics_text) + the wall-clock formatter (_fmt_duration), and cmd_dashboard (the thin localhost-only launcher that subprocess-execs the DASHBOARD_SERVER sidecar) + the DASHBOARD_SERVER path constant, plus the two parser registrars (register_metrics / register_dashboard).",
+      "not_owns": "what memfor counts about itself and how a day adds up (agentware_lib.ops.metrics.usageday); the metrics COMPUTE itself (agentware_lib.ops.metrics -- aggregate_metrics / apply_pricing / load_price_table / _DEFAULT_PRICES / _read_metrics_jsonl, imported DOWN as _metrics); the derive_* reporting family (agentware_lib.ops.derive, imported DOWN as _derive); session collection (agentware_lib.ops.sessionparse, as _sessionparse); the plan-path helper (agentware_lib.ops.planauthor._plan_path, as _planauthor); and the dashboard SERVER implementation itself (the scripts/agentware_dashboard/ package -- a guard-exempt sidecar launched by subprocess, NEVER imported here).",
+      "owns": "the two CLI surfaces over the metrics COMPUTE layer -- cmd_metrics (the read-only `metrics` handler: resolve kdir, load the price table, collect + aggregate + price sessions, attach the read-only derive_* rollups -- authoring / context-tax / plan-size / phase-costs / iterations / outcome -- then emit JSON or the text report), its text renderer (_print_metrics_text) + the wall-clock formatter (_fmt_duration), the two reports beside it (`--retrieval`, and `--summary` for the usage numbers), and cmd_dashboard (the thin localhost-only launcher that subprocess-execs the DASHBOARD_SERVER sidecar) + the DASHBOARD_SERVER path constant, plus the two parser registrars (register_metrics / register_dashboard).",
       "path": "scripts/agentware_lib/ops/metricscmd.py",
       "test_file": "tests/unit/ops/test_metricscmd.py",
       "test_file_present": true,
@@ -9348,6 +9550,7 @@
         "agentware_lib.features.planbackfill",
         "agentware_lib.features.skilllock",
         "agentware_lib.ops.checkupcmd",
+        "agentware_lib.ops.metrics.usagecount",
         "agentware_lib.ops.orgmigrate",
         "agentware_lib.ops.planauthor.plannew",
         "agentware_lib.ops.planauthor.planstate",

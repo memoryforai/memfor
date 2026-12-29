@@ -496,4 +496,26 @@ CURATED_ROWS = MERGE_ROWS + [
          "`agentware register-install`: the record of an installation, saved beside config.env, and its registration",
          LOCAL, 73, "tests.unit.features.test_installrecord",
          "make a new id on every call: one computer would count as many installations"),
+    _row("mod:unit:usageswitch", "modularity",
+         "The switches of memfor's count of its own use own their module "
+         "(`agentware_lib.ops.metrics.usageswitch`): shipped off, only a yes "
+         "counts, no file of a checkout can switch it on, and switching off "
+         "deletes the numbers and nothing else",
+         LOCAL, 73, "tests.unit.ops.test_usageswitch",
+         "ship the main switch on: people would be counted who were never asked"),
+    _row("mod:unit:usagecount", "modularity",
+         "The counter of memfor's own use owns its module "
+         "(`agentware_lib.ops.metrics.usagecount`): one line for each command that "
+         "counts, no word of the person in it, and a command ends the same way "
+         "whether it was counted or not",
+         LOCAL, 73, "tests.unit.ops.test_usagecount",
+         "write the path of a plan in place of its fingerprint: names of projects "
+         "would lie in the folder"),
+    _row("mod:unit:usageday", "modularity",
+         "The summary of a day of memfor's own use owns its module "
+         "(`agentware_lib.ops.metrics.usageday`): it only reads, breaks of more than "
+         "five minutes are no time of a plan, and a day with a line missing is not "
+         "called complete",
+         LOCAL, 73, "tests.unit.ops.test_usageday",
+         "count the breaks too: a plan left open over lunch would take hours"),
 ]

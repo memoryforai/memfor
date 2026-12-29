@@ -28,6 +28,7 @@ import os
 from . import verbs
 from .core import projectcontext
 from .features import migratecmd
+from .ops.metrics import usagecount
 
 
 def assemble_parser():
@@ -94,13 +95,22 @@ def main(argv=None):
     every lib-routed verb takes — rather than in each handler, exactly as the
     monolith's own dispatch does it, so a writer cannot be ported past the guard
     by forgetting to call it.
+
+    After the handler, ``ops.metrics.usagecount.ended`` may count the command. It is
+    shipped switched off, and it never raises, prints or changes the exit code.
     """
     parser = build_parser()
     args = parser.parse_args(argv)
     rc = migratecmd._kb_predispatch_gate(args)
     if rc is not None:
         return rc
-    return args.func(args)
+    try:
+        rc = args.func(args)
+    except BaseException as exc:
+        usagecount.ended(args, None, exc)
+        raise
+    usagecount.ended(args, rc)
+    return rc
 
 
 def cmd_whereami(args):

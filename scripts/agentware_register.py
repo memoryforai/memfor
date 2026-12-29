@@ -27,7 +27,7 @@ SERVER = ""
 #: The only fields that may ever leave the computer. Anything else is dropped.
 FIELDS = ("installId", "installedAt", "platform", "architecture",
           "packageVersion", "pythonVersion", "harnessInstalled",
-          "installMethod", "result", "missingPrograms")
+          "installMethod", "result", "missingPrograms", "usageMetrics")
 
 TIMEOUT_SECONDS = 5
 

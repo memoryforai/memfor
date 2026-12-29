@@ -126,7 +126,7 @@ and reads as coverage that is not happening.
 > **Do not spend `_parity_mutation_rows.py`'s remaining lines on comments.**
 > That file must stay BELOW its 600-line `tests/**` cap by at least the size of
 > one curated row (probes about git history live in `_parity_history_probes.py`
-> for that reason), because `tests/e2e/test_add_a_feature_walkthrough`
+> for that reason, and those of the usage numbers in `_parity_usage_probes.py`), because `tests/e2e/test_add_a_feature_walkthrough`
 > APPENDS a row to it in a scratch copy and then runs the ceiling gate there —
 > so a two-line comment added at 594 lines is green locally and reddens the
 > walkthrough at 602. Explanations for a row belong here or in the worklog; the

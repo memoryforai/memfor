@@ -24,7 +24,7 @@ import agentware_register as sender  # noqa: E402
 
 PROGRAM = os.path.join(REPO_ROOT, "scripts", "agentware_register.py")
 RECORD = {"installId": "5f0c9c1e-7d1e-4a55-9a53-0d3c0b7f2a11", "platform": "linux",
-          "architecture": "x64", "result": "successful"}
+          "architecture": "x64", "result": "successful", "usageMetrics": "not-asked"}
 
 
 class _Server(http.server.BaseHTTPRequestHandler):
@@ -85,6 +85,13 @@ class RegisterSenderTest(unittest.TestCase):
         sender.send(given, True, self.address)
         self.assertEqual(self.server.got[0][1], RECORD)
 
+    def test_the_choice_about_the_usage_numbers_is_no_yes_to_the_registration(self):
+        given = dict(RECORD, usageMetrics="yes")
+        self.assertEqual(sender.send(given, None, self.address), "no-consent")
+        self.assertEqual(self.server.got, [])
+        self.assertEqual(sender.send(given, True, self.address), "registered")
+        self.assertEqual(self.server.got, [("/install", given)])
+
     def test_a_refusal_or_a_redirect_is_failed_and_goes_nowhere_else(self):
         for answer in (302, 400, 500):
             self.server.answer = answer
@@ -115,6 +122,7 @@ class RegisterSenderTest(unittest.TestCase):
     def test_the_whole_command_saves_and_sends_nothing(self):
         with tempfile.TemporaryDirectory() as home:
             env = dict(os.environ, AGENTWARE_CONFIG_HOME=home)
+            env.pop("AGENTWARE_USAGE_METRICS", None)
             done = subprocess.run(
                 [sys.executable, os.path.join(REPO_ROOT, "scripts", "agentware"),
                  "register-install", "--method", "npm", "--format", "json"],
@@ -128,6 +136,7 @@ class RegisterSenderTest(unittest.TestCase):
         self.assertEqual(set(saved["record"]), set(sender.FIELDS),
                          "the engine and the sender must name the same fields")
         self.assertIsNone(saved["registered"])
+        self.assertEqual(saved["record"]["usageMetrics"], "not-asked")
 
 
 if __name__ == "__main__":

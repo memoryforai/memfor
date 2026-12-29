@@ -124,6 +124,7 @@ def _pkg_run_bounded(cmd, cwd, kdir, timeout):
     if kdir:
         env["AGENTWARE_KNOWLEDGE_DIR"] = kdir
     env.setdefault("AGENTWARE_NESTED_UNITTEST", "1")   # never recurse into the suite
+    env["AGENTWARE_METRICS_EMIT"] = "0"   # the trial search is no search of a person
     try:
         proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",

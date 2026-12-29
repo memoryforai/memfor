@@ -51,6 +51,15 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
   last step of the onboarding. It checks that git, bash, jq and Claude Code or
   Codex are there, saves a small record of the installation on this computer and
   says "Installation successful." or what is missing.
+- **A counter for memfor's own use is prepared and switched off.** The code can count
+  seven things on your computer: searches, saved notes, plans made, the time for a
+  plan, failed plan checks, new skills and crashes of memfor. In this version nothing
+  is counted, collected or sent, and it holds no address and no network code. It would
+  count only with a main switch that is off here **and** your yes
+  (`config --set-usage-metrics on|off`; "off" deletes what was counted). `--help` does not
+  show the options while the main switch is off. The record of an installation has a new
+  field `usageMetrics` with your choice: `yes`, `no` or `not-asked`. The whole plan:
+  [`docs/plans/261229-usage-counter.md`](docs/plans/261229-usage-counter.md).
 - **Team setup is documented.** The README and `docs/GUIDE.md` now cover org mode:
   per-team folders, joining, the curated shared space, and its current limits.
 - **A layered, stdlib-only package.** All domain code moved out of a single
