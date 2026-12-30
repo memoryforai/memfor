@@ -136,10 +136,10 @@ def find_git(env=None):
 def git(folder, *words, inp=None, ok=True, limit=None, index=None, env=None, lists=True):
     """Run git in `folder`: a CompletedProcess with bytes.
 
-    `inp`: its input. `ok`: a failure raises GitError with git's reason. `limit`: after so
-    many seconds git and all that it started are ended, code 124.
-    `index`: an index file of its own, else see gitindex. `env`: see environment(). `lists` False: without
-    the person's own lists of the files that git ignores, see gitlists.
+    `inp`: its input. `ok`: a failure raises GitError with git's reason. `limit`: after so many
+    seconds git and all that it started are ended, code 124. `index`: an index file of its own,
+    else see gitindex. `env`: see environment(). `lists` False: without the person's own lists of
+    the files that git ignores, see gitlists.
 
     The answers go into files, not pipes: a program that a hook leaves behind, or
     a kept ssh connection, may hold a pipe open for hours.
@@ -154,14 +154,17 @@ def git(folder, *words, inp=None, ok=True, limit=None, index=None, env=None, lis
     mine = gitlists.front(folder, env, lambda words, env: git(
         folder, *words, ok=False, env=env, lists=False).stdout) if folder and lists else ()
     command = [program, *ALWAYS, *mine, *(("-C", folder) if folder else ()), *words]
-    with tempfile.TemporaryFile() as given, tempfile.TemporaryFile() as out, \
-            tempfile.TemporaryFile() as err:
-        given.write(inp or b"")
-        given.seek(0)
-        code = _run(command, env, given, out, err, limit)
-        out.seek(0)
-        err.seek(0)
-        done = subprocess.CompletedProcess(words, code, out.read(), err.read())
+    try:
+        with tempfile.TemporaryFile() as given, tempfile.TemporaryFile() as out, \
+                tempfile.TemporaryFile() as err:
+            given.write(inp or b"")
+            given.seek(0)
+            code = _run(command, env, given, out, err, limit)
+            out.seek(0)
+            err.seek(0)
+            done = subprocess.CompletedProcess(words, code, out.read(), err.read())
+    except OSError as exc:  # a full disk has no room for the three files either
+        raise GitError("git cannot be started: %s" % (exc.strerror or exc))
     if ok and code:
         raise GitError("git %s: %s" % (" ".join(words[:3]), why(done)))
     return done
@@ -177,15 +180,11 @@ def _run(command, env, given, out, err, limit):
 
 def _started(command, env, given, out, err, limit, job):
     try:
-        try:
-            # close_fds: no lock of ours is handed on. Windows starts it standing
-            # still, so that it can start nothing before it is in the job.
-            child = subprocess.Popen(
-                command, stdin=given, stdout=out, stderr=err, env=env,
-                close_fds=True, start_new_session=bool(limit) and not job,
-                creationflags=_SUSPENDED if job else 0)
-        except OSError as exc:
-            raise GitError("git cannot be started: %s" % (exc.strerror or exc))
+        # close_fds: no lock of ours is handed on. Windows starts it standing
+        # still, so that it can start nothing before it is in the job.
+        child = subprocess.Popen(
+            command, stdin=given, stdout=out, stderr=err, env=env, close_fds=True,
+            start_new_session=bool(limit) and not job, creationflags=_SUSPENDED if job else 0)
         try:
             if job:
                 job.take(child)
@@ -445,11 +444,14 @@ class Clone:
         self.known, self.broken = False, None
         if find_git() is None:
             return
-        done = git(folder, "rev-parse", "--show-toplevel", "--absolute-git-dir",
-                   "--git-common-dir", "--show-prefix", ok=False)
+        try:
+            done = git(folder, "rev-parse", "--show-toplevel", "--absolute-git-dir",
+                       "--git-common-dir", "--show-prefix", ok=False)
+        except GitError as exc:
+            self.broken = str(exc)
+            return
         if done.returncode:
-            if (b"not a git repository (or any" not in done.stderr
-                    or _below_a_git_folder(folder)):
+            if b"not a git repository (or any" not in done.stderr or _below_a_git_folder(folder):
                 self.broken = why(done)
             return
         said = os.fsdecode(done.stdout).split("\n")
@@ -458,11 +460,9 @@ class Clone:
             return
         self.known = True
         self.top, self.own, common, self.pre = said[:4]
-        self.common = os.path.normpath(
-            os.path.join(os.path.realpath(folder), common))
+        self.common = os.path.normpath(os.path.join(os.path.realpath(folder), common))
         self.flat = kblayout.flat(folder)
-        self.mem = ([self.pre or "."] if self.flat
-                    else [self.pre + "teams", self.pre + "shared"])
+        self.mem = [self.pre or "."] if self.flat else [self.pre + "teams", self.pre + "shared"]
         # Shared by all worktrees: the locks, and which branch the memory is on.
         self.memfor = self.common + "/memfor"
         self.save_lock = self.memfor + "/save.lock"

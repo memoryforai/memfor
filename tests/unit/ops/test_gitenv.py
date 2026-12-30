@@ -124,6 +124,16 @@ class AnswerTest(GitTestCase):
         with self.assertRaises(gitenv.GitError):
             self.clone.branch()
 
+    def test_a_full_disk_is_no_program_error(self):
+        """There is no room for the files that take git's answers either. The small disk of
+        the lab on a Mac: a save ended in a Python traceback before it began."""
+        with mock.patch.object(gitenv.tempfile, "TemporaryFile",
+                               side_effect=OSError(28, "No space left on device")):
+            with self.assertRaises(gitenv.GitError) as caught:
+                gitenv.git(self.repo, "status", ok=False)  # no answer is no "no"
+            self.assertIn("No space left on device", str(caught.exception))
+            self.assertIn("No space left on device", gitenv.Clone(self.repo).broken)
+
     def test_names_with_line_breaks_and_other_bytes(self):
         files = ["ä b.md", "it's.md"] + ([] if WINDOWS else ["a\nb.md"]) + (
             [os.fsdecode(b"\xff.md")] if LINUX else [])

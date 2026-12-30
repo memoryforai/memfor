@@ -198,6 +198,8 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
 - **A pull that a save has cut short stops no save any more.** `git pull --rebase
   --autostash` then left an almost empty folder in `.git`, and memfor took it for an open
   rebase until somebody typed `git rebase --quit`.
+- **A full disk is said in a sentence.** If there was no room even for git's answer, a save
+  ended with a Python error. The note is in its file, and the next save takes it along.
 - **After a killed save you can do what git tells you.** If a merge of yours meets the lock
   that is left, git says that you should remove it and commit the result, and that commit
   left out all the others had written. The next save makes an ordinary commit of it and
