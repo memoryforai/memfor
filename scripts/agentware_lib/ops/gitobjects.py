@@ -23,8 +23,6 @@ import agentware_lib.ops.gitenv as gitenv
 
 #: A line of every commit that memfor makes. Nothing else is ever taken back.
 MARK = "Saved-by: memfor"
-#: So many texts of one commit are asked for by their numbers, not by their names.
-_MANY = 200
 _ID = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 
 
@@ -74,14 +72,8 @@ def texts(top, rev, files):
     if not rev:
         return out
     plain = sorted(f for f in out if "\n" not in f)
-    names = ["%s:%s" % (rev, f) for f in plain]
-    if len(plain) > _MANY:  # for each name git would read the whole folder again
-        tree = gitenv.asked(top, "rev-parse", "--verify", "--quiet", rev + "^{tree}")
-        have = entries(top, tree) if tree else {}
-        plain = [f for f in plain if f in have]
-        names = [have[f][1] for f in plain]
-    out.update(zip(plain, blobs(top, names)))
-    for name in (f for f in out if "\n" in f):  # the batch ends a name at its line end
+    out.update(zip(plain, blobs(top, ["%s:%s" % (rev, f) for f in plain])))
+    for name in set(out).difference(plain):  # the batch ends a name at its line end
         done = gitenv.git(top, "cat-file", "blob", "%s:%s" % (rev, name), ok=False)
         out[name] = None if done.returncode else done.stdout
     return out

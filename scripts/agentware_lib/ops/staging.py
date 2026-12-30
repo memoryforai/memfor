@@ -330,12 +330,12 @@ def git_entry_ids_at_ref(target, ref, rel_prefix=None):
     # --full-tree: in a team's folder git lists only that folder else, by names that
     # begin there, and then no entry matches the prefix.
     # Through gitenv: in the hook of another repository GIT_DIR would lead git there.
-    ls = gitenv.git(target, "ls-tree", "-r", "-z", "--full-tree", "--name-only", ref,
-                    ok=False)
+    ls = gitenv.git(target, "ls-tree", "-r", "-z", "--full-tree", ref, ok=False)
     if ls.returncode != 0:
         return None
-    files = []
-    for rel in os.fsdecode(ls.stdout).split("\0"):
+    numbers = []
+    for row in os.fsdecode(ls.stdout).split("\0"):
+        head, _, rel = row.partition("\t")
         if not rel.endswith(".md"):
             continue
         inner = _strip_rel_prefix(rel, rel_prefix)
@@ -346,8 +346,9 @@ def git_entry_ids_at_ref(target, ref, rel_prefix=None):
             continue
         if not index._is_sync_candidate(inner):
             continue
-        files.append(rel)
-    return entry_ids_of(gitobjects.texts(target, ref, files).values())
+        numbers.append(head.split()[2])
+    # By number: for each name git would read the whole folder again, in seconds.
+    return entry_ids_of(gitobjects.blobs(target, numbers))
 
 
 def entry_ids_of(texts):

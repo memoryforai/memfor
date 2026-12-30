@@ -136,7 +136,7 @@ The results for exactly the commit that is offered stand in the text of the pull
 | Rehearsal | Copies of a memory in use: the day of the change, with a loop of the old engine at work, and the way back |
 | Two versions of git | 2.43 and 2.56 |
 
-No test was skipped or made weaker for this. Before there were 7,676 tests, now there are 8,896. 116
+No test was skipped or made weaker for this. Before there were 7,676 tests, now there are 8,895. 116
 are gone: most of them described the old way with its rebase, the others functions that nothing calls
 any more. What they protected has tests of the new way.
 

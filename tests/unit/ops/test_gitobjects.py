@@ -29,20 +29,6 @@ class TextsTest(SaverTestCase):
         self.assertEqual(gitobjects.texts(self.repo, None, ["a"]), {"a": None})
         self.assertEqual(gitobjects.texts(self.repo, "refs/heads/none", ["a"]), {"a": None})
 
-    def test_very_many_texts_are_the_same(self):
-        names = ["teams/ops/work/n%d.md" % n for n in range(60)]
-        for name in names:
-            self.put(name, name)
-        self.by_hand("many")
-        odd = [*names, "teams/ops", "teams/ops/work/none.md"]
-        want = {**{n: n.encode() for n in names}, "teams/ops": None,
-                "teams/ops/work/none.md": None}
-        for many in (5, 1000):
-            with self.subTest(many), mock.patch.object(gitobjects, "_MANY", many):
-                self.assertEqual(gitobjects.texts(self.repo, "HEAD", odd), want)
-                self.assertEqual(gitobjects.texts(self.repo, "refs/heads/none", odd),
-                                 dict.fromkeys(odd))
-
     def test_a_name_with_a_line_break(self):
         at = gitenv.line(self.repo, "hash-object", "-w", "--stdin", inp=b"x\n")
         new = gitobjects.make(self.clone, "HEAD", {"teams/ops/work/a\nb.md": ("100644", at)},
