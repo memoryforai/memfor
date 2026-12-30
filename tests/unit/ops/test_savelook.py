@@ -264,6 +264,59 @@ class BeginningsTest(LookTestCase):
                          r"^[0-9a-f]{7,} \(my own\)$")
 
 
+class PrivateTest(LookTestCase):
+    """The attack of task 16, round 74: a colleague has taken a note out of git because it
+    is private now, and my change of it would bring it back for everybody.
+    """
+    PAY = "teams/ops/work/pay.md"
+    MINE = "a\nb\nana earns 5000\n"
+
+    def setUp(self):
+        super().setUp()
+        self.first_save()
+
+    def ends(self, place, pay=PAY):
+        """He takes `pay` out with a line in the list `place`; I have changed it and save.
+        The rest goes in any case, and my text stays in my folder.
+        """
+        self.assertSent(self.saves("ops", self.put(pay, "a\nb\nc\n")))
+        self.he({pay: None, place: os.path.basename(pay) + "\n"})
+        self.put(pay, self.MINE)
+        sent = self.saves("ops", pay, self.note("ops", "with-" + os.path.basename(pay)))
+        self.assertIsNotNone(self.there("teams/ops/work/with-" + os.path.basename(pay)))
+        self.assertEqual(self.read(pay), self.MINE.encode())
+        return self.words(sent)
+
+    def test_it_stays_on_this_computer_and_is_named(self):
+        for n, place in enumerate((".gitignore", "teams/ops/.gitignore",
+                                   "teams/ops/work/.gitignore")):
+            with self.subTest(place):
+                pay = "teams/ops/work/pay%d.md" % n
+                self.assertIn("left out: %s: the others have taken it out of git" % pay,
+                              self.ends(place, pay))
+                self.assertNotIn(pay, self.files())
+                self.assertNotIn("ana earns", self.server("log", "-p", "--all"))
+                for text in ("one\n", "two\n"):  # nobody's news wait for it
+                    self.he({"teams/ui/work/news%d.md" % n: text}, title="news")
+                    self.assertSent(self.saves("ops"))
+                    self.assertEqual(self.read("teams/ui/work/news%d.md" % n), text.encode())
+                self.assertEqual(self.read(pay), self.MINE.encode())
+
+    def test_without_such_a_line_the_changed_text_goes_as_before(self):
+        self.ends("teams/ui/.gitignore")
+        self.assertEqual(self.there(self.PAY), self.MINE.encode())
+
+    def test_the_commit_of_a_person_is_not_made_anew(self):
+        self.assertSent(self.saves("ops", self.put(self.PAY, "a\nb\nc\n")))
+        self.he({self.PAY: None, ".gitignore": "pay.md\n"})
+        self.put(self.PAY, self.MINE)
+        self.by_hand("raise")
+        self.saves("ops")
+        self.assertIsNone(self.there(self.PAY))
+        self.assertIn("raise", self.git("log", "--format=%s"))
+        self.assertEqual(self.read(self.PAY), self.MINE.encode())
+
+
 class NewCloneTest(LookTestCase):
 
     def parts(self, **setting):

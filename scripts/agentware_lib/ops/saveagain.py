@@ -63,14 +63,16 @@ def named(clone, base, ours, reason):
     return out
 
 
-def without(clone, note, base, ours, files, limit):
-    """My unsent commits as one, from the text that was committed, without `files`.
+def without(clone, note, base, ours, files, limit, leave=False):
+    """My unsent commits as one, from the text that was committed, without `files`: they
+    go back to what both sides had or, if they `leave`, out of git. The folder keeps them.
 
     False: somebody has committed at this moment, or has begun a rebase or a merge: it
     would never come to its end if its branch went on. `base` is what both sides had.
     """
     old = gitobjects.changed(clone.top, base, ours)
-    new = gitobjects.make(clone, ours, {path: old[path][0] for path in files},
+    new = gitobjects.make(clone, ours, {
+        path: None if leave else old[path][0] for path in files},
                           [base] if base else [], TITLE)
     if base and not gitobjects.changed(clone.top, base, new):
         new = base

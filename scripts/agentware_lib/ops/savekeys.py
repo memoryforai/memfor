@@ -4,8 +4,8 @@ Owns: look(), which of the files of a save hold a key or what may be a password,
 lines that git does not have yet, or are called like a key; Look.again(), the same
 question for what git has really committed; in_commits() and in_change(), the same before
 anything is sent, there also for the messages of the commits;
-arrived(), what came from others; what a person is told, and that a password is named
-once per text.
+arrived(), what came from others; not_meant(), what nobody means who names a folder;
+what a person is told, and that a password is named once per text.
 Does NOT own: the forms of a key (agentware_lib.ops.keyscan); the commit
 (agentware_lib.ops.saver); the sentences (agentware_lib.core.say).
 Layer deps: ops -> core (wholefile) and ops (gitenv, gitobjects, keyscan, savelist).
@@ -45,6 +45,21 @@ def _ids(text):
 
 def _first(found, new):
     return next(((line, kind) for line, kind in found if line in new), None)
+
+
+def not_meant(folder, files):
+    """Those among `files`, names below a folder that a command brings in, that nobody means
+    who names the folder: hidden ones, and those that may hold a key or a password.
+    """
+    out = []
+    for name in files:
+        if any(part.startswith(".") for part in name.split("/")) or keyscan.in_name(name):
+            out.append(name)
+            continue
+        with open(os.path.join(folder, *name.split("/")), "rb") as f:
+            if any(keyscan.scan(f.read())):
+                out.append(name)
+    return out
 
 
 class Look:
@@ -254,6 +269,7 @@ def arrived(clone, base, up):
 
 _EXPORTS = [
     "WHY",
+    "not_meant",
     "Look",
     "look",
     "in_change",

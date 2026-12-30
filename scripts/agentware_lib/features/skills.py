@@ -25,7 +25,8 @@ catalog handlers via the `_skills` sibling alias; it is declared in that module'
 `__verbs__` and resolved by the assembler from there, NOT re-exported.
 
 Layer deps: features.skills -> core (config, foreignfolder, frontmatter, paths, gitio._git,
-wholefile) + knowledge (index) + features.skillmanifest (sideways, one-way), all DOWNWARD.
+wholefile) + knowledge (index) + ops (savekeys) + features.skillmanifest (sideways,
+one-way), all DOWNWARD.
 read_skill_frontmatter is CONSUMED UP by knowledge (build_index_from_frontmatter
 -> rebuild_kb) and by features.proposals (near_duplicate_proposal) via a
 FUNCTION-LOCAL (lazy) import -- one of the five measured irreducible upward
@@ -60,6 +61,7 @@ import agentware_lib.core.paths as paths
 import agentware_lib.core.wholefile as wholefile
 import agentware_lib.knowledge.index as index
 import agentware_lib.knowledge.skillentry as skillentry
+import agentware_lib.ops.savekeys as savekeys
 from agentware_lib.core.gitio import _git
 from agentware_lib.features.skillmanifest import (
     _FOLDED_MARKERS,
@@ -348,14 +350,17 @@ def _copy_skill_tree(src_dir, dest_dir):
     """Copy a skill folder src_dir -> dest_dir, never clobbering an existing
     SKILL.md (idempotent; protects operator edits). Returns (copied_bool, note).
 
-    A COPY, never a move: the catalog keeps its source. What the git of the source
-    ignores stays there and is named, and no `.git` comes along: with one of its own
-    the memory's git would never see the skill. SKILL.md is what the person has named."""
+    A COPY, never a move: the catalog keeps its source. What nobody has meant stays there
+    and is named: what git ignores, a hidden file, one with a key or a password. No `.git`
+    comes along: the memory's git would never see the skill. SKILL.md always goes."""
     if os.path.exists(os.path.join(dest_dir, "SKILL.md")):
         return False, "already installed at %s (left untouched)" % dest_dir
-    stays = foreignfolder.copy(src_dir, dest_dir, ("SKILL.md",))
+    there = foreignfolder.look(src_dir)
+    stays = foreignfolder.copy(src_dir, dest_dir, ("SKILL.md",), there.without(
+        savekeys.not_meant(src_dir, there.files)))
     return True, "copied" + (
-        "; left out, because git ignores it there: " + ", ".join(stays) if stays else "")
+        "; left out, because git ignores it there, it is hidden, or it may hold a key or a "
+        "password: " + ", ".join(stays) if stays else "")
 
 
 def _vet_or_refuse(skill_dir, name):

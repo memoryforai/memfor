@@ -40,7 +40,8 @@ _EXACT = tuple((kind, re.compile(form.replace("!", _ENDS).replace("~", _BEGINS),
                for kind, form in (
     ("a private key", r"-----BEGIN_(?:[A-Z]+_)*PRIVATE_KEY(?:_BLOCK)?-----".replace("_", _BLANK)
      + r"|PuTTY-User-Key-File-[0-9]:|(?:" + _WRAPPED + r")[A-Za-z0-9+/]*={0,2}"),
-    ("an AWS key", r"(?:~|(?<=[a-z]))A[KS]IA[0-9A-Z]{16}!|~ABSK[A-Za-z0-9+/]{60,}"),
+    ("an AWS key", r"(?:~|(?<=[a-z]))A[KS]IA[0-9A-Z]{16}!|~ABSK[A-Za-z0-9+/]{60,}"
+     r"|~bedrock-api-key-[A-Za-z0-9+/]{40,}"),
     ("a GitHub token", r"gh[pousr]_[A-Za-z0-9]{36,}"
      r"|~ghs_(?=[a-z0-9._-]*[A-Z])(?=[A-Za-z._-]*[0-9])[A-Za-z0-9._-]{36,}"
      r"|github_pat_[A-Za-z0-9_]{50,}"),
@@ -48,9 +49,11 @@ _EXACT = tuple((kind, re.compile(form.replace("!", _ENDS).replace("~", _BEGINS),
      r"~sk-(?=[A-Za-z0-9_-]{32})(?:[A-Za-z0-9_-]*[A-Za-z0-9]{20}"
      r"|(?=[a-z0-9_-]*[A-Z])(?=[A-Za-z_-]*[0-9])[A-Za-z0-9_-]{32})"
      r"|sk-(?:ant|proj)-[A-Za-z0-9_-]*[A-Za-z0-9]{20}"),
-    ("a Slack token", r"xox[a-z]-[A-Za-z0-9%+/=-]{20,}|~xapp-[0-9][A-Za-z0-9%+/=-]{19,}"),
+    ("a Slack token", r"xox[a-z]-[A-Za-z0-9%+/=-]{20,}|~xapp-[0-9][A-Za-z0-9%+/=-]{19,}"
+     r"|hooks\.slack\.com/(?:services|workflows|triggers)/[TE][A-Z0-9]{6,}/[A-Za-z0-9]{6,}/[A-Za-z0-9]{16,}"),
     ("a Google key", r"~AIza[0-9A-Za-z_-]{35}!|~GOCSPX-[A-Za-z0-9_-]{28}!"
      r"|~ya29\.(?:[a-z]{1,3}\.)?[A-Za-z0-9_-]{40,}"
+     r"|~1//0[A-Za-z0-9_-]{30,}"
      r"|~AQ\.(?=[a-z0-9_-]*[A-Z])(?=[A-Za-z_-]*[0-9])[A-Za-z0-9_-]{35,}"),
     ("a Stripe key", r"~(?:[sr]k|sk_org)_live_[0-9A-Za-z]{20,}|~whsec_[A-Za-z0-9+/]{32,}"),
     ("an npm token", r"~npm_[A-Za-z0-9]{36}!"),
@@ -134,7 +137,8 @@ def without(path):
     """A name that can be told to a person, without the key in it."""
     for _, form in _EXACT:
         path = form.sub("[...]", path)
-    return "/".join("[...]" if _exact(_bare(part)) else part for part in path.split("/"))
+    path = "/".join("[...]" if _exact(_bare(part)) else part for part in path.split("/"))
+    return "[...]" if _exact(_bare(path)) else path  # one that has a / itself
 
 
 def _in_pieces(text):

@@ -45,9 +45,11 @@ import contextlib
 import io
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = TESTS_DIR
 REPO = os.path.dirname(HERE)
@@ -305,6 +307,18 @@ class SkillPromoteRunTest(unittest.TestCase):
             os.makedirs(d, exist_ok=True)
             with open(os.path.join(d, "plan.md"), "w", encoding="utf-8") as f:
                 f.write("# seeded\n\n> Status: draft\n")
+
+    def test_a_proposal_names_no_note_that_git_ignores(self):
+        # The attack of task 16, round 74: the night sends its proposals to everybody.
+        subprocess.run(["git", "init", "-q", self.kdir], check=True)
+        with open(os.path.join(self.kdir, ".gitignore"), "w", encoding="utf-8") as f:
+            f.write("private-*\n")
+        rows = [{"id": n, "path": "learnings/%s.md" % n} for n in ("private-a", "weather")]
+        seen = []
+        with mock.patch.object(skillpropose, "cluster_learnings",
+                               lambda kdir, data, **kw: seen.extend(data["entries"]) or []):
+            skillpropose._skill_promote_run(self.kdir, {"entries": rows})
+        self.assertEqual(seen, rows[1:])
 
     def test_no_clusters_is_a_clean_empty_report(self):
         report, _f = self.run_promote([])

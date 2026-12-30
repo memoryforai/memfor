@@ -97,6 +97,23 @@ def _works_in(number, root):
         return False
 
 
+def _of_memfor(number):
+    """Has memfor started this git? Its command line tells, and "yes" if nobody can say."""
+    if number is None or os.name == "nt":
+        return True
+    try:
+        with open("/proc/%s/cmdline" % number, "rb") as f:
+            said = f.read().replace(b"\0", b" ")
+    except OSError:
+        if os.path.isdir("/proc/self"):
+            return False  # it has just ended
+        done = subprocess.run(["ps", "-ww", "-o", "command=", "-p", number],
+                              stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL)
+        said = done.stdout
+    return " ".join(gitenv.ALWAYS).encode() in said
+
+
 def _identity(path):
     try:
         s = os.stat(path)
@@ -183,6 +200,16 @@ def _sign(clone, path, work):
     return None
 
 
+def _never_begun(path):
+    """A rebase that found the index locked ends at once, and leaves this folder with
+    nothing in it but its `autostash`: a person can neither go on with it nor abort it.
+    """
+    try:
+        return set(os.listdir(path)) == {"autostash"}
+    except OSError:  # a file, or it has just been closed
+        return False
+
+
 def _open_work(work, sign):
     return Opened(gitenv.NotYet(
         "not in git", reason="you have an open %s in this folder" % work), work, sign)
@@ -195,7 +222,7 @@ def opened(clone):
     """
     for name, work in OPEN:
         path = "%s/%s" % (clone.own, name)
-        if not os.path.exists(path):
+        if not os.path.exists(path) or _never_begun(path):
             continue
         # Between two commits git keeps only its list of what is left.
         if name == "sequencer" and _read(path + "/todo").startswith(b"revert"):
@@ -272,11 +299,12 @@ def cut(clone):
 def wait_for_git(clone):
     """A git that has outlived its save still writes: wait for it, else NotYet.
 
-    It lives already, so a new one is not meant. On Windows none outlives its save (see
-    gitenv._none_outlives_us): it only needs a moment to end, and the others there may
-    belong to any folder of the computer, for instance one that watches a folder for ever.
+    It lives already, so a new one is not meant, nor one of a person's: a `git log` can
+    stand open for hours. On Windows none outlives its save (see gitenv._none_outlives_us):
+    it only needs a moment to end, and the others there may belong to any folder of the
+    computer, for instance one that watches a folder for ever.
     """
-    start, there = time.monotonic(), living(clone)
+    start, there = time.monotonic(), set(filter(_of_memfor, living(clone)))
     while there & living(clone):
         gone_by = time.monotonic() - start
         if os.name == "nt" and gone_by > LEFT_OVER:

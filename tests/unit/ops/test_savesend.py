@@ -164,16 +164,32 @@ class PullTest(SendTestCase):
                          (lines("mine"), b"open\n"))
         self.assertEqual(self.kept("list.md"), [])
 
-    def test_into_an_empty_clone(self):
+    def empty_clone(self):
         empty = os.path.join(self.tmp, "empty")
         gitenv.git(self.tmp, "init", "-q", "-b", "main", empty)
         gitenv.git(empty, "remote", "add", "origin", self.slashes(self.hub))
         gitenv.git(empty, "config", "branch.main.remote", "origin")
         gitenv.git(empty, "config", "branch.main.merge", "refs/heads/main")
+        return empty
+
+    def test_into_an_empty_clone(self):
+        empty = self.empty_clone()
         sent = savesend.pull(empty)
         self.assertEqual(self.words(sent), "")
         with open(os.path.join(empty, *OPS_LIST.split("/")), "rb") as f:
             self.assertEqual(f.read(), lines())
+
+    def test_into_an_empty_clone_in_which_a_file_lies_in_the_way(self):
+        """It stays as it is and is named; there is no commit yet that could be asked."""
+        empty = self.empty_clone()
+        mine = os.path.join(empty, *OPS_LIST.split("/"))
+        os.makedirs(os.path.dirname(mine))
+        self.write(mine, "mine\n")
+        words = self.words(savesend.pull(empty))
+        self.assertIn(OPS_LIST, words)
+        self.assertNotIn("itself has failed", words)
+        with open(mine, "rb") as f:
+            self.assertEqual(f.read(), b"mine\n")
 
 
 class RefusedTest(SendTestCase):
@@ -292,6 +308,12 @@ class BranchTest(SendTestCase):
         self.first_save()
         self.git("switch", "-q", "-c", "side")
         self.assertWaits(self.send(), "not sent, other branch", "side")
+
+    def test_one_without_a_commit_is_opened_at_this_moment(self):
+        self.first_save()
+        with At(lambda: self.git("symbolic-ref", "HEAD", "refs/heads/new"),
+                after=lambda words: "symbolic-ref" in words):
+            self.assertWaits(self.send(), "not sent, other branch", "branch new is open")
 
     def test_he_switches_right_before_the_push(self):
         self.first_save()

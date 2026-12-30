@@ -8586,6 +8586,7 @@
         "agentware_lib.features.skills",
         "agentware_lib.ops.planauthor.plankernelpath",
         "agentware_lib.ops.planauthor.plannew",
+        "agentware_lib.ops.savelist",
         "agentware_lib.ops.skillcluster"
       ],
       "layer": "features",
@@ -8638,7 +8639,8 @@
         "agentware_lib.core.wholefile",
         "agentware_lib.features.skillmanifest",
         "agentware_lib.features.skillsync",
-        "agentware_lib.knowledge.skillentry"
+        "agentware_lib.knowledge.skillentry",
+        "agentware_lib.ops.savekeys"
       ],
       "layer": "features",
       "name": "agentware_lib.features.skills",
@@ -9506,6 +9508,7 @@
         "agentware_lib.knowledge.privacy",
         "agentware_lib.ops.checkuphealth",
         "agentware_lib.ops.freshness",
+        "agentware_lib.ops.savelist",
         "agentware_lib.ops.steering",
         "agentware_lib.retrieval.bm25",
         "agentware_lib.retrieval.corpus",
@@ -12362,9 +12365,11 @@
         "arrived",
         "in_change",
         "in_commits",
-        "look"
+        "look",
+        "not_meant"
       ],
       "depended_on_by": [
+        "agentware_lib.features.skills",
         "agentware_lib.ops.saveadded",
         "agentware_lib.ops.saveagain",
         "agentware_lib.ops.saver",
@@ -12382,7 +12387,7 @@
       "layer": "ops",
       "name": "agentware_lib.ops.savekeys",
       "not_owns": "the forms of a key (agentware_lib.ops.keyscan); the commit (agentware_lib.ops.saver); the sentences (agentware_lib.core.say).",
-      "owns": "look(), which of the files of a save hold a key or what may be a password, in lines that git does not have yet, or are called like a key; Look.again(), the same question for what git has really committed; in_commits() and in_change(), the same before anything is sent, there also for the messages of the commits; arrived(), what came from others; what a person is told, and that a password is named once per text.",
+      "owns": "look(), which of the files of a save hold a key or what may be a password, in lines that git does not have yet, or are called like a key; Look.again(), the same question for what git has really committed; in_commits() and in_change(), the same before anything is sent, there also for the messages of the commits; arrived(), what came from others; not_meant(), what nobody means who names a folder; what a person is told, and that a password is named once per text.",
       "path": "scripts/agentware_lib/ops/savekeys.py",
       "test_file": "tests/unit/ops/test_savekeys.py",
       "test_file_present": true,
@@ -12427,9 +12432,12 @@
         "own",
         "read",
         "texts_as_git",
-        "twins"
+        "twins",
+        "without_ignored"
       ],
       "depended_on_by": [
+        "agentware_lib.features.skillpropose",
+        "agentware_lib.ops.audit",
         "agentware_lib.ops.hookadds",
         "agentware_lib.ops.saveadded",
         "agentware_lib.ops.savecopy",
@@ -12511,6 +12519,7 @@
         "look",
         "made_anew",
         "new_clone",
+        "private",
         "seen"
       ],
       "depended_on_by": [
@@ -12528,7 +12537,7 @@
       "layer": "ops",
       "name": "agentware_lib.ops.savelook",
       "not_owns": "the fetch (agentware_lib.ops.saveserver); teams, locks and members in the fetched state (agentware_lib.ops.fetchedlook); the note of the branch (agentware_lib.ops.savebranch); the sentences (agentware_lib.core.say).",
-      "owns": "look(), asked after every fetch and before anything is merged or sent: does the server still have all that this clone has had from it, is it the same memory, and is it only a memory; seen(), those states; the lines for a new clone.",
+      "owns": "look(), asked after every fetch and before anything is merged or sent: does the server still have all that this clone has had from it, is it the same memory, and is it only a memory; private(), what may not go back there; seen(), those states; the lines for a new clone.",
       "path": "scripts/agentware_lib/ops/savelook.py",
       "test_file": "tests/unit/ops/test_savelook.py",
       "test_file_present": true,
@@ -12711,6 +12720,8 @@
         "_half",
         "_identity",
         "_needs_git",
+        "_never_begun",
+        "_of_memfor",
         "_of_the_move",
         "_open_work",
         "_read",

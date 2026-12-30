@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 628,
+    "rows": 629,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 132,
@@ -42,7 +42,7 @@
       "dream_maintenance": 7,
       "env_config": 83,
       "evaluation_quality": 4,
-      "kb_integrity": 63,
+      "kb_integrity": 64,
       "loop_orchestration": 7,
       "modularity": 21,
       "org_team": 7,
@@ -51,13 +51,13 @@
       "test_corpus": 256
     },
     "by_status": {
-      "required": 617,
+      "required": 618,
       "excluded": 5,
       "superseded": 6
     },
     "by_verification": {
       "generated": 485,
-      "curated": 138,
+      "curated": 139,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -4631,6 +4631,27 @@
           "path": "scripts/agentware_lib/ops/savecopy.py",
           "find": "        if not why or path in know and why != \"behind a link\":",
           "replace": "        if not why:"
+        }
+      }
+    },
+    {
+      "id": "kb:what-others-made-private-does-not-come-back",
+      "dimension": "kb_integrity",
+      "capability": "A note that the others have taken out of git and that a list there ignores leaves my unsent commits too (`savelook.private`): my text stays in my folder and is named",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_savelook",
+        "mutation": "merge my change of it: the note that became private is on the server again",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/savelook.py",
+          "find": "    return sorted(files[at] for at in gitenv.in_groups(said.stdout))",
+          "replace": "    return []"
         }
       }
     },

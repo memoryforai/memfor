@@ -132,6 +132,48 @@ class LookTest(FolderTestCase):
                 ["gone.md", "more", "out.md"], ["deep"]))
 
 
+class SettingsTest(FolderTestCase):
+    """The attack of task 16, round 76: what git ignores by a setting and not by a list
+    of the folder itself.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.git("", "init", "-q")
+        self.put("docs/a.md", "docs/PAY.md")
+
+    def stays(self):
+        found = self.look("docs")
+        self.assertEqual((found.files, found.ignored), (["a.md"], ["PAY.md"]))
+
+    def test_a_link_to_the_folder_leads_into_the_project(self):
+        self.write(os.path.join(self.there, ".gitignore"), "PAY.md\n")
+        link = os.path.join(self.tmp, "link")
+        link_folder(os.path.join(self.there, "docs"), link)
+        self.assertEqual(foreignfolder.look(link).ignored, ["PAY.md"])
+
+    def test_the_settings_of_the_project(self):
+        self.write(os.path.join(self.there, ".gitignore"), "pay.md\n")
+        self.git("", "config", "core.ignoreCase", "true")
+        self.stays()
+        self.git("", "config", "core.ignoreCase", "false")
+        self.assertEqual(self.look("docs").ignored, [])
+        self.write(os.path.join(self.there, "mine"), "PAY.md\n")
+        self.git("", "config", "core.excludesFile", "mine")  # below the project
+        self.stays()
+
+    def test_a_list_that_a_variable_of_git_names(self):
+        self.write(os.path.join(self.tmp, "list"), "PAY.md\n")
+        settings = os.path.join(self.tmp, "settings")
+        self.write(settings, "[core]\n\texcludesFile = %s/list\n" % self.slashes(self.tmp))
+        with mock.patch.dict(os.environ, GIT_CONFIG_GLOBAL=settings):
+            self.stays()
+
+    def test_what_somebody_else_leaves_there(self):
+        look = self.look().without(["docs/a.md"])
+        self.assertEqual((look.files, look.ignored), (["docs/PAY.md"], ["docs/a.md"]))
+
+
 class MoveTest(FolderTestCase):
 
     def test_what_is_ignored_stays_in_the_old_place(self):

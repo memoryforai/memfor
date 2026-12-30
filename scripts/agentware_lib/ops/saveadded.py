@@ -74,6 +74,15 @@ class Commits:
             self.parts[self._now()] = self.part
             self.look_back(look, self.stays)
 
+    def follow(self):
+        """The branch has got another name since (`git branch -m`): the open one, if it holds
+        these commits.
+        """
+        now = self.clone.branch()
+        if self._now() is None and now and any(gitobjects.contains(
+                self.clone.top, now, commit) for commit in self._ours()):
+            self.branch = now
+
     def _now(self):
         return gitenv.asked(self.clone.top, "rev-parse", "-q", "--verify", self.branch)
 
@@ -95,7 +104,7 @@ class Commits:
         """
         for _ in range(_TRIES):
             now = self._now()
-            if now == self.was or not gitobjects.contains(self.clone.top, now, self.was):
+            if now in (None, self.was) or not gitobjects.contains(self.clone.top, now, self.was):
                 # the other one: a person has just taken something back
                 return sorted(self.late), False
             rows = gitobjects.changed(self.clone.top, self.was, now)
@@ -170,7 +179,7 @@ class Commits:
         for commit in self._ours():
             names = gitenv.line(top, "for-each-ref", "--format=%(refname:short)",
                                 "--contains", commit, "refs/heads").split()
-            if not names or gitobjects.contains(top, now, commit):
+            if not names or now and gitobjects.contains(top, now, commit):
                 continue
             rows = gitobjects.changed(top, gitenv.asked(
                 top, "rev-parse", "-q", "--verify", commit + "^"), commit)
@@ -247,6 +256,7 @@ def settle(clone, say):
         work = saverundo.opened(clone)
         if work:  # begun since the last look: the next save does it
             raise work.refusal
+        made.follow()
         if made.branch == clone.branch():
             made.look_back(savekeys.Look(clone))
         for situation, parts in made.strays():

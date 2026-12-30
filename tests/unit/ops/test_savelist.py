@@ -151,6 +151,16 @@ class ListedTest(SaverTestCase):
                                     [(OPS + "work/list.md", "a folder has taken its name")]))
 
 
+    def test_notes_that_git_ignores_are_in_no_plan(self):
+        """A plan of the night goes to everybody. What is in git all the same is shared."""
+        self.put(".gitignore", "private-*\nlist.md\n")
+        rows = [dict(path="work/" + name) for name in ("private-a.md", "list.md", "new.md")]
+        data = dict(version=1, entries=[*rows, dict(id="no path")])
+        folder = self.path("teams/ops")
+        self.assertEqual(savelist.without_ignored(folder, data), dict(
+            version=1, entries=[*rows[1:], dict(id="no path")]))
+        self.assertIs(savelist.without_ignored(self.tmp, data), data)  # no git there
+
     def test_what_a_hook_puts_beside_memfor_s_folders(self):
         """Only a person can say yes to it; what git has already may stay."""
         new, old = (None, ("100644", "1" * 40)), (("100644", "2" * 40), ("100644", "1" * 40))

@@ -349,8 +349,10 @@ with saveindex.held(clone):
             pass
         self.assertEqual(self.staged(), ["D", KNOWN])
 
-    def test_a_merge_that_met_the_lock_of_a_dead_save(self):
-        """git merges nothing and says "commit the result": see ops.emptymerge."""
+    def meets_the_lock_of_a_dead_save(self, note):
+        """git merges nothing and says "commit the result": see ops.emptymerge. The kill can
+        come before the note is written or after it is gone: the lock alone says it too.
+        """
         self.git("switch", "-q", "-c", "his")
         self.put("teams/ui/learnings/his.md", "his note\n")
         self.by_hand("his")
@@ -358,11 +360,19 @@ with saveindex.held(clone):
         self.put("README.md", "mine\n")
         self.by_hand("mine")
         self.killed("added")
+        if not note:
+            os.unlink(self.clone.own + "/memfor/index-held")
         self.met()
         self.assertEqual([s for s, _ in self.save("ops").notes], ["nothing merged"])
         self.assertFalse(self.is_open())
         self.assertIn(NOTE, self.files())
         self.nothing_left()
+
+    def test_a_merge_that_met_the_lock_of_a_dead_save(self):
+        self.meets_the_lock_of_a_dead_save(True)
+
+    def test_a_merge_that_met_such_a_lock_without_its_note(self):
+        self.meets_the_lock_of_a_dead_save(False)
 
     def test_the_lock_file_of_another_git_is_not_ours(self):
         self.killed("committed")

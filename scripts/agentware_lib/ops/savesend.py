@@ -52,6 +52,8 @@ _LEFT_OVER = 600     # seconds after which a killed merge's files are cleared
 _FASTER = "others are sending"
 _WHO = {saveserver.REFUSED: "the server",
         saveserver.HOOK: "the hook before a push of this clone"}
+_PRIVATE = ("the others have taken it out of git, and a list of ignored files names it "
+            "there")
 _SAYS_NO = {saveserver.REFUSED: "server refuses", saveserver.HOOK: "push hook refuses"}
 
 
@@ -145,7 +147,8 @@ class _Send:
         self.view = (fetchedlook.Look(self.clone, base, ours, up, self.runs) if up
                      else None)
         self._member()
-        if self.may_push and ours and self._locked(base, ours, up):
+        if self.may_push and ours and (
+                self._locked(base, ours, up) or self._private(base, ours, up)):
             return False
         self.merge = (self.pushed.again(ours, up) or savemerge.Merge(self.view)) if up else None
         new = self.merge.made or self.merge.commit() if up else ours
@@ -159,7 +162,11 @@ class _Send:
         try:
             with self._folder_lock():
                 self._undisturbed()
-                return self.clone.head()
+                ours, opened = self.clone.head(), self.clone.branch()
+            if opened != self.note["branch"]:  # just now: then `ours` is not the memory's
+                raise NotYet("not sent, other branch", open=short(opened or "(none)"),
+                             branch=short(self.note["branch"]))
+            return ours
         except gitenv.Busy as exc:
             raise NotYet("waiting", reason="another save is at work (%s)" % (
                 str(exc).strip()))
@@ -220,9 +227,19 @@ class _Send:
             return True
         return False
 
-    def _take_back(self, base, ours, files):
+    def _private(self, base, ours, up):
+        """The same for files that the others have taken out of git and ignore. A commit
+        that a person has made is not made anew: one more takes them out.
+        """
+        files = savelook.private(self.view) if self.view and base else []
+        if files and self._take_back(
+                ours if savelook.foreign(self.clone, ours, up) else base, ours, files, True):
+            self._say("left out", file=files, why=_PRIVATE)
+        return bool(files)
+
+    def _take_back(self, base, ours, files, leave=False):
         done = saveagain.without(self.clone, self.note, base, ours, files,
-                                 self.left() or WAIT)
+                                 self.left() or WAIT, leave)
         if done:
             self.sent.out |= set(files)
         return done

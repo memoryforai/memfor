@@ -310,4 +310,10 @@ SAVING_PROBES = {
         "find": "        return (bad, files) if files else None",
         "replace": "        return None"
     },
+    "kb:what-others-made-private-does-not-come-back": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/savelook.py",
+        "find": "    return sorted(files[at] for at in gitenv.in_groups(said.stdout))",
+        "replace": "    return []"
+    },
 }

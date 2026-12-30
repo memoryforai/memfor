@@ -223,8 +223,14 @@ class HereTest(SaverTestCase):
             self.git("rm", "-q", "--cached", note)
             self.git("commit", "-q", "-m", "merged")
 
+        def without_its_text(note):
+            for words in (("rm", "-q", "--cached", note), ("commit", "-q", "-m", "out")):
+                self.git(*words)
+            self.git("filter-branch", "-f", "--index-filter",
+                     "git rm -q --cached --ignore-unmatch " + note, "HEAD")
+
         os.unlink(self.path(PAY))
-        for step in (amended, made_anew, merged):
+        for step in (amended, made_anew, merged, without_its_text):
             with self.subTest(step.__name__):
                 for said in self.taken_out_by(step, step.__name__ + ".md"):
                     self.assertIn("you have taken it out of git", said)

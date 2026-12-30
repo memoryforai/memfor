@@ -70,6 +70,10 @@ SKILL = ("---\nname: demo-steps\ndescription: \"Shows the steps. Use when somebo
          "for the steps.\"\n---\n\n# Steps\n\n1. One step.\n")
 
 
+WHY = ("left out, because git ignores it there, it is hidden, or it may hold a key or a "
+       "password: ")
+
+
 class OutsideTextTest(LedTestCase):
 
     def outside(self, name, text):
@@ -162,7 +166,7 @@ class OutsideTextTest(LedTestCase):
         code, said, err = self.ana.command(
             "skill", "add", "demo-steps", "--source", source, "--allow-external")
         self.assertEqual(code, 0, err)
-        self.assertIn("left out, because git ignores it there: .env", said)
+        self.assertIn(WHY + ".env", said)
         sent = self.sent()
         self.assertIn("quokkafish", sent)
         self.assertNotIn("zebracorn", sent)
@@ -207,7 +211,7 @@ class OutsideTextTest(LedTestCase):
         self.outside("copy/.git", "gitdir: ../nowhere\n")
         code, said, err = self.ana.command(*skill)
         self.assertEqual(code, 0, err)
-        self.assertIn("left out, because git ignores it there: pay.md", said)
+        self.assertIn(WHY + "pay.md", said)
         sent = self.sent()
         self.assertIn("quokkafish", sent)
         self.assertNotIn("zebracorn", sent)

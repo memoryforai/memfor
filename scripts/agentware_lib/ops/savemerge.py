@@ -373,10 +373,10 @@ class Pushed:
                 self.forget(merge)
 
     def forget(self, merge):
-        clone = self.clone
-        if (merge and not merge.out and not os.path.exists(clone.moving)
-                and not (merge.made and gitobjects.contains(
-                    clone.top, clone.head(), merge.made))):
+        if not merge or merge.out or os.path.exists(self.clone.moving):
+            return
+        here = self.clone.head()  # None in a clone that has no commit yet
+        if not (here and merge.made and gitobjects.contains(self.clone.top, here, merge.made)):
             merge.take_back()
 
 

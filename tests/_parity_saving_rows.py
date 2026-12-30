@@ -329,4 +329,9 @@ SAVING_ROWS = (
      "are, and names them; `skill promote` does the same inside the memory",
      LOCAL, 22, "tests.unit.core.test_foreignfolder",
      "copy the folder as it is: the `.env` in it goes to everybody"),
+    ("kb:what-others-made-private-does-not-come-back", "kb_integrity",
+     "A note that the others have taken out of git and that a list there ignores leaves "
+     "my unsent commits too (`savelook.private`): my text stays in my folder and is named",
+     LOCAL, 22, "tests.unit.ops.test_savelook",
+     "merge my change of it: the note that became private is on the server again"),
 )

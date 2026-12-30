@@ -2,7 +2,8 @@
 
 Owns: look(), asked after every fetch and before anything is merged or sent: does the
 server still have all that this clone has had from it, is it the same memory, and is
-it only a memory; seen(), those states; the lines for a new clone.
+it only a memory; private(), what may not go back there; seen(), those states; the
+lines for a new clone.
 Does NOT own: the fetch (agentware_lib.ops.saveserver); teams, locks and members in
 the fetched state (agentware_lib.ops.fetchedlook); the note of the branch
 (agentware_lib.ops.savebranch); the sentences (agentware_lib.core.say).
@@ -18,6 +19,7 @@ and a person clones anew.
 
 import os
 import re
+import tempfile
 
 import agentware_lib.core.config as config
 import agentware_lib.ops.branchword as branchword
@@ -110,6 +112,33 @@ def foreign(clone, ours, up):
         if gitobjects.MARK not in body.split("\n"):
             return title
     return None
+
+
+def private(look):
+    """The files that I have changed, that the others have taken out of git, and that a list
+    of ignored files names there: my text would bring them back for everybody. `look`: the
+    fetchedlook.Look of this round.
+    """
+    clone, there = look.clone, gitobjects.entries(look.clone.top, look.up)
+    files = {path: look.follow(path) for path, (old, new) in gitobjects.changed(
+        clone.top, look.base, look.ours).items() if old and new}
+    files = {at: path for path, at in files.items() if at and at not in there}
+    if not files:
+        return []
+    with tempfile.TemporaryDirectory(dir=clone.memfor, prefix="tmp-") as tree:
+        lists = [path for path in there if path.rsplit("/", 1)[-1] == ".gitignore"]
+        for path, text in gitobjects.texts(clone.top, look.up, lists).items():
+            os.makedirs(os.path.dirname(os.path.join(tree, path)), exist_ok=True)
+            with open(os.path.join(tree, path), "wb") as f:
+                f.write(text or b"")
+        for at in files:
+            os.makedirs(os.path.dirname(os.path.join(tree, at)), exist_ok=True)
+        said = gitenv.git(tree, "--git-dir=" + clone.own, "--work-tree=" + tree,
+                          "check-ignore", "--no-index", "-z", "--stdin",
+                          inp=gitenv.feed(files), ok=False)
+    if said.returncode not in (0, 1):
+        raise gitenv.GitError(gitenv.why(said))
+    return sorted(files[at] for at in gitenv.in_groups(said.stdout))
 
 
 def apart(clone, note, ours, up):
@@ -268,6 +297,7 @@ _EXPORTS = [
     "seen",
     "goes_on",
     "foreign",
+    "private",
     "apart",
     "new_clone",
     "made_anew",

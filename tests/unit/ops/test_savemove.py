@@ -90,6 +90,16 @@ class NewsTest(MoveTestCase):
                     savemove.move(self.clone, self.up, "ops", self.fail, **how)
                 self.assertIn("another branch was opened", str(said.exception))
 
+    def test_a_program_that_leaves_the_branch_in_the_middle(self):
+        """The attack of task 16, round 75: "memfor itself has failed". git's own words wait
+        for the index, so only a program that writes HEAD by itself comes in between.
+        """
+        self.news()
+        with At(lambda: self.put(".git/HEAD", self.git("rev-parse", "HEAD") + "\n"),
+                before=lambda words: "diff" in words):
+            self.assertIsNone(self.move())
+        self.assertEqual(self.read(NEW), b"his\n")
+
     def test_a_missing_file_holds_nothing_up(self):
         self.news({UI_LIST: tag(l8=" b")})
         os.unlink(self.path(UI_LIST))

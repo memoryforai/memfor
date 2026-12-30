@@ -250,8 +250,8 @@ _256 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.ops.savecopy` | `tests/unit/ops/test_savecopy.py` | 1 |
 | `agentware_lib.ops.savehidden` | `tests/unit/ops/test_savehidden.py` | 5 |
 | `agentware_lib.ops.saveindex` | `tests/unit/ops/test_saveindex.py` | 5 |
-| `agentware_lib.ops.savekeys` | `tests/unit/ops/test_savekeys.py` | 5 |
-| `agentware_lib.ops.savelist` | `tests/unit/ops/test_savelist.py` | 12 |
+| `agentware_lib.ops.savekeys` | `tests/unit/ops/test_savekeys.py` | 6 |
+| `agentware_lib.ops.savelist` | `tests/unit/ops/test_savelist.py` | 14 |
 | `agentware_lib.ops.savelists` | `tests/unit/ops/test_savelists.py` | 4 |
 | `agentware_lib.ops.savelook` | `tests/unit/ops/test_savelook.py` | 2 |
 | `agentware_lib.ops.savemerge` | `tests/unit/ops/test_savemerge.py` | 3 |

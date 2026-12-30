@@ -49,7 +49,6 @@ _MOVED = ("git ignored it until its team got another name, and no line of an ign
 #: git's own words in its log for a commit that was made in this clone.
 _MADE_HERE = re.compile(r"commit\b|(rebase|pull)\b.*\((pick|reword|edit|squash|fixup|"
                         r"continue)\)|cherry-pick\b|am\b|revert\b")
-_WHOLE_STEP = re.compile(r"commit \((amend|merge)\)")
 
 
 # --- taken out of git by hand -------------------------------------------------
@@ -127,8 +126,9 @@ def _gone(clone, before, now):
 
 def _rewritten(clone, log, before):
     """The files that a person has taken out in a step whose commit does not say so: an
-    amended commit, a merge that was finished by hand, a commit after `git reset`. The
-    step itself tells, from the state before it to the one after it.
+    amended commit, a merge that was finished by hand, a commit after `git reset`, or one
+    that was made anew later without its text (`git filter-branch`). The step itself tells,
+    from the state before it to the one after it.
     """
     seen = [(words.startswith("reset:"), n)  # `git reset` can lead back to it
             for n, (commit, words) in enumerate(log) if commit == before]
@@ -138,8 +138,7 @@ def _rewritten(clone, log, before):
         if words.startswith("reset:"):
             back = back or was
         else:
-            if (back and _MADE_HERE.match(words) and "(memfor " not in words
-                    or _WHOLE_STEP.match(words)):
+            if _MADE_HERE.match(words) and "(memfor " not in words:
                 pairs.append("%s %s" % (commit, back or was))
             back = None
         was = commit

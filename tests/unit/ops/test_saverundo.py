@@ -1,5 +1,6 @@
 """Owning unit file for `agentware_lib.ops.saverundo` (R-MOD-06)."""
 
+import contextlib
 import json
 import os
 import shutil
@@ -89,6 +90,21 @@ class OpenedTest(SaverTestCase):
                 self.git("reset", "-q", "--hard", base)
                 self.git("switch", "-q", "main")
                 self.git("reset", "-q", "--hard", base)
+
+    def test_a_rebase_that_never_began(self):
+        """The attack of task 16, round 75: `git pull --rebase --autostash` meets the lock
+        of a save, ends, and leaves this. No save went any more until `git rebase --quit`.
+        """
+        for name in ("rebase-merge", "rebase-apply"):
+            with self.subTest(name):
+                self.put(".git/%s/autostash" % name, self.git("rev-parse", "HEAD") + "\n")
+                self.assertIsNone(saverundo.opened(self.clone))
+                note = self.note("ops", name + ".md")
+                self.assertSaved(self.save("ops", note), note)
+                self.assertTrue(os.path.exists(self.path(".git/%s/autostash" % name)))
+                self.put(".git/%s/head-name" % name, "refs/heads/main\n")
+                self.assertEqual(saverundo.opened(self.clone).work, "rebase")
+                shutil.rmtree(self.path(".git/" + name))
 
     def test_the_stop_changes_with_each_step(self):
         before = saverundo.stop(self.clone)
@@ -202,15 +218,43 @@ class CutTest(MergeTestCase):
 
     def test_a_git_that_has_outlived_its_save_is_waited_for(self):
         answers = [{"1", "2"}, {"1", "2"}, {"2", "3"}, {"3"}]  # 3 belongs to no killed save
-        with mock.patch.object(saverundo, "living", lambda clone: answers.pop(0)):
+        with mock.patch.object(saverundo, "living", lambda clone: answers.pop(0)), \
+                mock.patch.object(saverundo, "_of_memfor", lambda number: True):
             saverundo.wait_for_git(self.clone)
         self.assertEqual(answers, [])
+
+    @contextlib.contextmanager
+    def git_that_waits(self, *front):
+        child = subprocess.Popen([shutil.which("git"), *front, "cat-file", "--batch"],
+                                 cwd=self.repo, stdin=subprocess.PIPE,
+                                 stdout=subprocess.PIPE)
+        try:
+            child.stdin.write(b"HEAD\n")
+            child.stdin.flush()
+            child.stdout.readline()  # so it is at work
+            yield
+        finally:
+            child.communicate()
+
+    def test_only_a_git_that_memfor_has_started_is_waited_for(self):
+        """The attack of task 16, round 75: after a kill a `git log` that stood open in
+        another window stopped every save until somebody closed it.
+        """
+        with mock.patch.object(saverundo, "LEFT_OVER", 0.1), \
+                mock.patch.object(saverundo, "WAIT", 0.2):
+            with self.git_that_waits():
+                saverundo.wait_for_git(self.clone)
+            with self.git_that_waits(*gitenv.ALWAYS):
+                if os.name == "nt":  # there none of them outlives its save
+                    saverundo.wait_for_git(self.clone)
+                else:
+                    self.assertRaises(gitenv.NotYet, saverundo.wait_for_git, self.clone)
 
     def test_a_git_that_does_not_end(self):
         """On Windows it cannot be one of memfor, and nobody knows its folder: one that
         watches another folder for ever must not stop every save after a kill.
         """
-        with mock.patch.object(saverundo, "living", lambda clone: {"1"}), \
+        with mock.patch.object(saverundo, "living", lambda clone: {None}), \
                 mock.patch.object(saverundo, "LEFT_OVER", 0.1), \
                 mock.patch.object(saverundo, "WAIT", 0.2):
             if os.name == "nt":

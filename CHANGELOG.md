@@ -107,8 +107,9 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
   `git diff --cached -- '*.md'` there was nothing during a save, so a hook that keeps
   private words out let everything pass.
 - **`kb-git commit --message` refuses a message with a key in it.**
-- **Two more forms of a key are known**: a Google key that ends in `-`, and a temporary
-  key of AWS (`ASIA…`).
+- **More forms of a key are known**: a Google key that ends in `-`, a refresh token of
+  Google (`1//0…`), a temporary key of AWS (`ASIA…`), its short key for Bedrock
+  (`bedrock-api-key-…`), and the address of a Slack webhook.
 - **A memory in a repository with SHA-256 ids goes on after a deletion.** One deleted note
   used to stop every later send there.
 - **What was laid aside is named also if the team has another id now.** If two people
@@ -152,12 +153,15 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
   nightly step no longer writes words of your chats into its proposals and its workorder.
   The preview of `ingest` lies in `logs/`, which stays here, not in `work/`; an old preview
   is removed at the next run. `ingest` rejects what the git of that folder ignores.
-- **`skill add --source` leaves `.git` and ignored files where they are** and names them. A
-  skill out of a clone used to stay unsent for good, and an `.env` in it went along.
+- **`skill add --source` leaves what you have not meant where it is**, and names it: `.git`,
+  what git ignores there, hidden files, and files that may hold a key or a password. A skill
+  out of a clone used to stay unsent for good, and an `.env` in it went along.
 - **All ignore lists of such a folder count, and no link leads out of it.** Each list
   counts, from the top of the clone down to the inner folders, also if you name a folder
   that git ignores as a whole. `ingest` and `skill add` read nothing through a link that
-  leads elsewhere. If git cannot answer, nothing is brought in. `skill promote` leaves
+  leads elsewhere, and if you name the folder by a link, the lists at its real place count.
+  So do `core.excludesFile` and `core.ignoreCase` of that project and the settings that
+  `GIT_CONFIG_GLOBAL` names. If git cannot answer, nothing is brought in. `skill promote` leaves
   what git ignores in the old folder too and names it.
 - **A renamed team takes its rules along.** What git ignored or encrypted under the old name
   of a team stays here under the new one too, also if two teams swap their names.
@@ -166,7 +170,18 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
 - **A note that was taken out of git, deleted and written anew goes out again**, as soon
   as a save has seen that it is gone. After `git mv` and a commit it goes at once.
 - **Taken out of git stays taken out** also with `git commit --amend`, after `git reset
-  --soft`, and in a merge that you finish by hand.
+  --soft`, in a merge that you finish by hand, and if you erase it from the history.
+- **A note that somebody else has taken out of git and ignores does not come back.** If you
+  had changed it meanwhile, your save brought it back for everybody. Your text stays on this
+  computer now and is named, and the other notes go. Without a line in `.gitignore` the
+  changed note goes as before.
+- **The night's proposals name no note that git ignores.**
+- **A branch that gets another name stops no save**, also right after a kill.
+- **A pull that a save has cut short stops no save any more.** `git pull --rebase
+  --autostash` then left an almost empty folder in `.git`, and memfor took it for an open
+  rebase until somebody typed `git rebase --quit`.
+- **After a killed save the next one does not wait for your `git log`.** Only a git that
+  memfor has started itself is waited for, not one that stands open in another window.
 - **A note that a program puts aside and writes anew is not deleted for the others** if
   git looks into the folder just at that moment.
 - **A refused note holds up the others no longer** if the server prints its name in quotes,

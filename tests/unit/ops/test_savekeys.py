@@ -243,6 +243,17 @@ class CommitsTest(KeyTestCase):
         self.assertIsNone(self.found(up), "an old name stops nobody")
 
 
+class NotMeantTest(KeyTestCase):
+
+    def test_what_nobody_means_who_names_a_folder(self):
+        texts = {".env": "A=1\n", "a/.hidden/b.md": "b\n", "key.md": KEY,
+                 "word.md": "password = x\n", "good.md": "good\n", "a/good.md": "good\n"}
+        for name, text in texts.items():
+            self.put(name, text)
+        self.assertEqual(savekeys.not_meant(self.repo, sorted(texts)),
+                         [".env", "a/.hidden/b.md", "key.md", "word.md"])
+
+
 class PasswordTest(KeyTestCase):
 
     def test_what_may_be_a_password_goes_and_is_named_once(self):

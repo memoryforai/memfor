@@ -36,6 +36,11 @@ class Look(collections.namedtuple("Look", "files ignored links folders")):
     """
     __slots__ = ()
 
+    def without(self, names):
+        """The same look, but these files stay there too."""
+        return self._replace(files=[name for name in self.files if name not in names],
+                             ignored=[*self.ignored, *names])
+
     def stays(self):
         """{file or folder: why it stays there}"""
         return {**dict.fromkeys(self.ignored, "git ignores it there"),
@@ -57,8 +62,11 @@ class _NoGit(Exception):
 
 
 def _git(*words, given=b"", **more):
-    """git, without the variables of a hook that has called memfor."""
-    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    """git, without the variables of a hook that has called memfor, but with those that
+    name the person's settings.
+    """
+    env = {k: v for k, v in os.environ.items()
+           if not k.startswith("GIT_") or k.startswith("GIT_CONFIG")}
     try:
         return subprocess.run(["git", *words], env=dict(env, LC_ALL="C", **more),
                               input=given, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -151,15 +159,22 @@ class _Lists:
         self.kept.update(filter(None, (
             (below + "/" if below else "") + name for name in _said(
                 _git("-C", inside, "ls-files", "-z", "--", "."), place))))
-        own = _said(_git("-C", place, "config", "-z", "--path", "core.excludesFile"), place,
-                    (0, 1))
-        if own and place == self.top:
-            self.front = ("-c", "core.excludesFile=" + own[-1])
+        if place == self.top:
+            self.front = (*self._setting(place, "--path", "core.excludesFile"),
+                          *self._setting(place, "--bool", "core.ignoreCase"))
         path = os.path.join(place, os.fsdecode(done.stdout).rstrip("\r\n"))
         if not os.path.isfile(path):
             return b""
         with open(path, "rb") as f:
             return f.read() + b"\n"
+
+    def _setting(self, place, kind, name):
+        """The words that give this setting of a project to our git."""
+        said = _said(_git("-C", place, "config", "-z", kind, name), place, (0, 1))
+        if not said:
+            return ()
+        value = os.path.join(place, said[-1]) if kind == "--path" else said[-1]
+        return "-c", "%s=%s" % (name, value)
 
     def _ask(self, names, *how):
         given = b"".join(os.fsencode(_name(_in(self.folder, n), self.top) or ".") + b"\0"
@@ -183,7 +198,7 @@ class _Lists:
                 self._write(path, lines)
             else:  # the person's list for all repositories
                 self._write(self.own, lines)
-                self.front = ("-c", "core.excludesFile=" + self.own)
+                self.front = (*self.front, "-c", "core.excludesFile=" + self.own)
 
     def _write(self, path, lines):
         with open(path, "wb") as f:
@@ -197,7 +212,7 @@ class _Lists:
 
 def _ignored(folder, names, inner):
     """Those of `names`, below `folder`, that an ignore list names."""
-    folder = os.path.abspath(folder)
+    folder = os.path.realpath(folder)  # a link can lead into a project
     top = _top(folder)
     try:
         with tempfile.TemporaryDirectory(prefix="agentware-") as empty:

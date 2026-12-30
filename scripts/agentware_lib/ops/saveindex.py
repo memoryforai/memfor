@@ -107,14 +107,14 @@ class Held:
         try:
             # Nobody can commit any more, so this is the commit that the index belongs to.
             now = self.clone.head()
-            self.was = old["was"] if old else now
+            self.was = old.get("was", now) if old else now
             emptymerge.begin(self.clone, self.was, min(
                 old["since"] if old else math.inf, os.stat(self.lock).st_mtime_ns))
             emptymerge.ended(self.clone)
             self._behind(self.was)
             self._fresh()
         except BaseException:
-            self.free(not old)
+            self.free("was" not in (old or ()))
             raise
 
     def _behind(self, was):
@@ -136,8 +136,10 @@ class Held:
         return (savelist.read(self.lock) or b"") == self._sign
 
     def _left_behind(self):
-        """The note of a save that was killed in here, or None. Its lock file goes, and no
-        other one: the save lock is ours, so nobody of us can be at work.
+        """{"since": when the lock was taken, "was": the commit of the note, if there is
+        one} of a save that was killed in here, or None. The lock file alone says it too: a
+        merge can have met it. It goes, and no other one: the save lock is ours, so nobody
+        of us can be at work.
         """
         text = savelist.read(self._note)
         ours = (savelist.read(self.lock) or b"").startswith(_SIGN)
@@ -149,9 +151,11 @@ class Held:
             _gone(self.lock)
         try:
             was = json.loads(text or b"null")["was"]
-            return dict(was=was, since=since) if was is None or isinstance(was, str) else None
-        except (ValueError, TypeError, KeyError):  # the disk has lost its text
-            return None
+            if was is None or isinstance(was, str):
+                return dict(was=was, since=since)
+        except (ValueError, TypeError, KeyError):  # none, or the disk has lost its text
+            pass
+        return dict(since=since)
 
     # --- the copy
     def _fresh(self):

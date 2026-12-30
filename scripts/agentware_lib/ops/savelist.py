@@ -403,6 +403,23 @@ def hidden(clone, area, gone):
     return sorted(set(found.values()))
 
 
+def without_ignored(folder, data):
+    """The data of an index without the notes that git ignores in `folder`: a plan goes to
+    everybody, so it must not name them. As it is if git says nothing.
+    """
+    clone = gitenv.Clone(folder)
+    if not clone.known:
+        return data
+    paths = {entry.get("path"): clone.pre + entry["path"] for entry in data["entries"]
+             if entry.get("path")}
+    # Here also one that git has all the same: that counts as shared, so no --no-index.
+    said = gitenv.git(clone.top, "check-ignore", "-z", "--stdin", ok=False,
+                      inp=gitenv.feed(sorted(set(paths.values()))))
+    ignored = set(gitenv.in_groups(said.stdout))
+    return dict(data, entries=[entry for entry in data["entries"]
+                               if paths.get(entry.get("path")) not in ignored])
+
+
 # --- what a hook has added ---------------------------------------------------
 def may_stay(clone, area, rows):
     """Which of the files that a hook has put into memfor's commit may stay there: those
@@ -500,6 +517,7 @@ _EXPORTS = [
     "carried_away",
     "named_badly",
     "hidden",
+    "without_ignored",
     "may_stay",
     "lost_id",
     "emptied",

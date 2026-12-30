@@ -134,14 +134,17 @@ def _writers_wait(clone, files):
 # --- the move -----------------------------------------------------------------
 def _nothing_open(clone, branch=None):
     """NotYet if a person has begun something since the last look, or opened another
-    branch than `branch`. The index is ours: from here on nobody can.
+    branch than `branch` -> the open one. The index is ours: from here on nobody can,
+    only a program that writes into git's HEAD by itself.
     """
     emptymerge.ended(clone)
     work = saverundo.opened(clone)
     if work:
         raise work.refusal
-    if branch and clone.branch() != branch:
+    now = clone.branch()
+    if branch and now != branch:
         raise gitenv.NotYet("not in git", reason="another branch was opened just now")
+    return now
 
 
 def move(clone, to, team, say, stays=None, branch=None):
@@ -159,10 +162,10 @@ def move(clone, to, team, say, stays=None, branch=None):
     came = gitobjects.changed(clone.top, now, to)
     try:
         with _writers_wait(clone, came), saveindex.held(clone):
-            _nothing_open(clone, branch)
+            opened = _nothing_open(clone, branch) or ""
             if clone.head() != now:
                 return AGAIN
-            return _moved(clone, now, to, came, say,
+            return _moved(clone, opened, now, to, came, say,
                           lambda path, how: news(clone, team, path, how, stays or {}))
     except filelock.NoLock as exc:
         if exc.situation == "held":
@@ -182,8 +185,8 @@ def _unsaved(clone, head):
                             "HEAD"))
 
 
-def _moved(clone, now, to, came, say, waits):
-    """move() with the locks. `waits(path, how)`: see news()."""
+def _moved(clone, opened, now, to, came, say, waits):
+    """move() with the locks; `opened`: the branch. `waits(path, how)`: see news()."""
     def here(path):
         return os.path.lexists(clone.on_disk(path))
 
@@ -200,7 +203,7 @@ def _moved(clone, now, to, came, say, waits):
     saveindex.alone(clone)
     wholefile.write_whole(clone.moving, json.dumps(
         {"from": now, "to": to, "here": in_the_way}))
-    done = _git_moves(clone, to)
+    done = _git_moves(clone, opened.replace("refs/heads/", "", 1), to)
     if done.returncode and not _half_done(clone, done, came, unsaved, in_the_way):
         os.unlink(clone.moving)
         return _refusal(done, waits)
@@ -262,9 +265,8 @@ def _put_right(clone, found, came, say, later=False):
     return there
 
 
-def _git_moves(clone, to):
+def _git_moves(clone, branch, to):
     """git writes all files or, if somebody has one of them open, none."""
-    branch = clone.branch().replace("refs/heads/", "", 1)
     front, env = saveindex.for_a_move(clone)
     return saverundo.run(
         clone, *clone.without_hooks(), *front, "-c", "merge.autoStash=false",

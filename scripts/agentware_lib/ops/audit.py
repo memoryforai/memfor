@@ -14,7 +14,7 @@ privacy (-> knowledge.*). See catalog/modules.json.
 Layer deps: ops.audit -> core (paths.REPO_ROOT, config, routing, frontmatter,
 Fan-in: 1 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 dates), knowledge (index, graph, privacy), retrieval (scorecard, bm25, vectorcache,
-corpus, ledger), ops (steering, freshness) -- all downward or same-layer, reached
+corpus, ledger), ops (steering, freshness, savelist) -- all downward or same-layer, reached
 by MODULE ALIASES so the global-resolve gate never cascades into them. Reaches
 features.dream ONLY via a function-local import inside cmd_audit (upward, lazy).
 Determinism: every check is read-only w.r.t. the KB/index (INV-2); _audit_tests_check
@@ -39,6 +39,7 @@ import agentware_lib.knowledge.graph as graph
 import agentware_lib.knowledge.privacy as privacy
 import agentware_lib.ops.steering as _steering
 import agentware_lib.ops.freshness as _freshness
+import agentware_lib.ops.savelist as savelist
 import agentware_lib.retrieval.scorecard as _scorecard
 import agentware_lib.retrieval.bm25 as _bm25
 import agentware_lib.retrieval.vectorcache as _vectorcache
@@ -354,7 +355,9 @@ def _audit_stale_section(kdir, data, args, err):
         kdir, data, getattr(args, "max_age_days", 120))
     if not getattr(args, "propose", False):
         return stale_report, None
-    return stale_report, _audit_stale_proposal(kdir, stale_report)
+    # The plan goes to everybody: it names no note that git ignores here.
+    return stale_report, _audit_stale_proposal(kdir, _freshness.build_stale_report(
+        kdir, savelist.without_ignored(kdir, data), getattr(args, "max_age_days", 120)))
 
 
 def _print_stale_section(stale_report, proposal):

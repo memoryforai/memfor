@@ -324,6 +324,33 @@ class KillTest(SendTestCase, HookTestCase):
                 self.assertSent(self.send(), "teams/ops/work/n.md")
                 self.nothing_out(OPEN)
 
+    def test_the_branch_has_got_another_name_since(self):
+        """The attack of task 16, round 76: the note `saving` asked for a branch that is
+        gone, and no save came to its end any more. What the hook has added goes all the same.
+        """
+        self.pre_commit("git add -A")
+        self.put(OPEN)
+        self.killed()
+        self.git("branch", "-m", "main", "work")
+        self.saves("ops", self.note("ops", "m.md"))
+        self.assertNotIn(OPEN, self.files())
+        self.nothing_out(OPEN)
+        self.assertIn("teams/ops/work/m.md", self.files())
+
+    def test_the_branch_gets_another_name_in_the_middle_of_a_save(self):
+        self.pre_commit("git add -A")
+        self.put(OPEN)
+        for name, moment in (("one", "commit"), ("two", "update-ref")):
+            note = self.note("ops", name + ".md")
+            with self.subTest(moment), At(
+                    lambda name=name: self.git("branch", "-m", name),
+                    after=lambda w, moment=moment: moment in w):
+                self.saves("ops", note)
+            self.saves("ops")
+            self.assertIn(note, self.files())
+            self.nothing_out(OPEN)
+        self.assertNotIn(OPEN, self.files())
+
     def test_a_key_that_came_in_at_the_last_moment(self):
         note = self.note("ops", "key.md", "fine\n")
         with At(lambda: self.note("ops", "key.md", KEY), before=lambda w: "commit" in w):

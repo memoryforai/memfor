@@ -21,7 +21,8 @@ FORMS = {
                                          .encode()).decode()
                         for kind in ("", "RSA ", "EC ", "OPENSSH ", "ENCRYPTED "))],
     "an AWS key": ["AK" + "IA" + _of(16).upper(), "AS" + "IA" + _of(16).upper(),
-                   "AB" + "SK" + _of(90)],
+                   "AB" + "SK" + _of(90),
+                   "bedrock" + "-api-key-" + _of(100)],
     "a GitHub token": [front + "_" + _of(36) for front in
                        ("gh" + "p", "gh" + "o", "gh" + "u", "gh" + "s", "gh" + "r")]
     + ["github" + "_pat_" + _of(60),
@@ -32,10 +33,12 @@ FORMS = {
         "sk" + "-ant-api03-" + "-".join([_of(12)] * 4),
         "sk" + "-" + "abcdefgh" * 4],
     "a Slack token": ["xo" + "x" + kind + "-" + _of(24) for kind in "abcdeoprs"]
-    + ["xa" + "pp-1-" + _of(11) + "-" + _of(24)],
+    + ["xa" + "pp-1-" + _of(11) + "-" + _of(24),
+       "https://hooks.slack" + ".com/services/T0AB12CD3/B0EF45GH6/" + _of(24)],
     "a Google key": ["AI" + "za" + _of(35), "AI" + "za" + _of(34) + "-",
                      "GOC" + "SPX-" + _of(28), "ya" + "29." + _of(60),
-                     "ya" + "29.c.c0" + _of(90), "A" + "Q.Ab8" + _of(47)],
+                     "ya" + "29.c.c0" + _of(90), "A" + "Q.Ab8" + _of(47),
+                     "1/" + "/0g" + _of(80)],
     "a Stripe key": ["sk" + "_org_live_" + _of(24), "sk" + "_live_" + _of(24), "rk" + "_live_" + _of(24),
                      "wh" + "sec_" + _of(32)],
     "an npm token": ["np" + "m_" + _of(36)],
@@ -52,6 +55,9 @@ ORDINARY = [
     "docs/walkthroughs_for_new_customers_and_partners_2026.md, for the Team in Berlin",
     "the column highs_and_lows_per_region_for_the_last_twelve_months",
     "the page fluxapp-production-deployment-guide-2026 and xapp-production-deployment-guide",
+    "https://hooks.slack.com/services/... is the address, see api.slack.com/messaging/webhooks",
+    "set bedrock-api-key-for-the-new-team, as in bedrock-api-key-rotation-of-December.md",
+    "the ratio 1//0 has no value, and http://example.org/1//0-to-10-in-thirty-days-or-less",
     "the video ya29.c.com and sk_org_live_ alone, with nothing behind it",
     "certificate-authority-data: " + base64.b64encode(
         (_block("CERTIFICATE") + "\n" + _of(90)).encode()).decode(),
