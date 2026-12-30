@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 638,
+    "rows": 639,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 133,
@@ -42,7 +42,7 @@
       "dream_maintenance": 7,
       "env_config": 83,
       "evaluation_quality": 4,
-      "kb_integrity": 72,
+      "kb_integrity": 73,
       "loop_orchestration": 7,
       "modularity": 21,
       "org_team": 7,
@@ -51,13 +51,13 @@
       "test_corpus": 256
     },
     "by_status": {
-      "required": 627,
+      "required": 628,
       "excluded": 5,
       "superseded": 6
     },
     "by_verification": {
       "generated": 485,
-      "curated": 148,
+      "curated": 149,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -3897,6 +3897,27 @@
           "path": "scripts/loop/kbsync.sh",
           "find": "  git -C \"$DOCS_DIR\" check-ignore -q plan.md 2>/dev/null",
           "replace": "  false"
+        }
+      }
+    },
+    {
+      "id": "kb:a-process-is-its-number-and-its-start",
+      "dimension": "kb_integrity",
+      "capability": "Every living process with its parent and a start time that no time zone, no language and no clock changes (`core.livingprocs`), and one number for this computer that a copied home folder does not bring along",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.core.test_livingprocs",
+        "mutation": "take a program that has ended and is not cleared away for a living one: an ended session looks like somebody else's, and every command is refused",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/livingprocs.py",
+          "find": "    if words[0] in (b\"Z\", b\"X\", b\"x\"):",
+          "replace": "    if False:"
         }
       }
     },

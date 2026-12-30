@@ -230,6 +230,11 @@
     {
       "layer": "lib",
       "line_cap": 600,
+      "path": "scripts/agentware_lib/core/livingprocs.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
       "path": "scripts/agentware_lib/core/notenames.py"
     },
     {
@@ -2055,6 +2060,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/_parity_start_rows.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/_parity_sweep.py"
     },
     {
@@ -2995,6 +3005,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/core/_session_support.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/core/test_embedderapi.py"
     },
     {
@@ -3026,6 +3041,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/core/test_linkedpath.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/core/test_livingprocs.py"
     },
     {
       "layer": "tests",
@@ -5501,6 +5521,7 @@
       ],
       "depended_on_by": [
         "agentware_lib.cli",
+        "agentware_lib.core.livingprocs",
         "agentware_lib.core.pkghome",
         "agentware_lib.core.pkgstate",
         "agentware_lib.core.wholefile",
@@ -5808,6 +5829,44 @@
       "owns": "is_link(), for a link and for a junction of Windows; walk(), `os.walk` that goes into neither.",
       "path": "scripts/agentware_lib/core/linkedpath.py",
       "test_file": "tests/unit/core/test_linkedpath.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "Process",
+        "_ask",
+        "_from_git_bash",
+        "_from_proc",
+        "_from_ps",
+        "_from_stat",
+        "_from_windows",
+        "_image",
+        "_mac_number",
+        "_made_number",
+        "_noted_number",
+        "_older",
+        "_own_number",
+        "_parents_again",
+        "_seconds",
+        "_windows_number",
+        "computer",
+        "lineage",
+        "namespace",
+        "processes"
+      ],
+      "depended_on_by": [],
+      "dependency_direction": "core -> (nothing above)",
+      "depends_on": [
+        "agentware_lib.core.filelock",
+        "agentware_lib.core.wholefile"
+      ],
+      "layer": "core",
+      "name": "agentware_lib.core.livingprocs",
+      "not_owns": "what a session is, and who belongs to it; ending a process.",
+      "owns": "processes(), every living process with its parent and its start time; lineage(), a process and its parents; namespace(), the process list that a Linux sandbox gives its programs; computer(), the number of this computer.",
+      "path": "scripts/agentware_lib/core/livingprocs.py",
+      "test_file": "tests/unit/core/test_livingprocs.py",
       "test_file_present": true,
       "verbs": []
     },
@@ -6442,6 +6501,7 @@
         "agentware_lib.core.foreignfolder",
         "agentware_lib.core.frontmatter",
         "agentware_lib.core.kblayout",
+        "agentware_lib.core.livingprocs",
         "agentware_lib.core.placecheck",
         "agentware_lib.features.aftercommand",
         "agentware_lib.features.curationcmd",

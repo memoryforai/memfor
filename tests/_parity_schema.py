@@ -107,6 +107,7 @@ GREP_EXCLUDE_PATHS = (
     "tests/_parity_history_probes.py",
     "tests/_parity_saving_probes.py",
     "tests/_parity_saving_rows.py",
+    "tests/_parity_start_rows.py",
     "tests/_parity_mutations.py",
     "tests/_parity_sweep.py",
     "tests/gates/test_parity_sweep.py",

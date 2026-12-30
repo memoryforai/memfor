@@ -36,6 +36,7 @@ START_MODULES = (
     ("tests.unit.core.test_foreignfolder", SYSTEMS, ""),
     ("tests.unit.core.test_kblayout", SYSTEMS, ""),
     ("tests.unit.core.test_linkedpath", SYSTEMS, ""),
+    ("tests.unit.core.test_livingprocs", SYSTEMS, ""),
     ("tests.unit.core.test_notenames", SYSTEMS, ""),
     ("tests.unit.core.test_personterminal", SYSTEMS, ""),
     ("tests.unit.core.test_placecheck", SYSTEMS, ""),
