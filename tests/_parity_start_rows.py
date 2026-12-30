@@ -1,5 +1,5 @@
-"""The parity rows of ONE START: which processes live, the record, and which
-repositories and teams are mine.
+"""The parity rows of ONE START: which processes live, the record, which
+repositories and teams are mine, and may a folder be used.
 
 Rows and probes in one file, as in `_parity_saving_rows.py`, whose words on the
 grammar and on the number 22 hold here too. This file imports nothing.
@@ -22,6 +22,13 @@ START_ROWS = (
      LOCAL, 22, "tests.unit.core.test_startrecord",
      "take a record that others can write: another user of this computer then chooses "
      "where the notes go"),
+    ("kb:a-session-uses-one-memory", "kb_integrity",
+     "One question before every read and write (`core.mayuse`): record, session, id of "
+     "the team, chat, variables, typed words, engine, place, and for writing the "
+     "member list and the lock of the team",
+     LOCAL, 22, "tests.unit.core.test_mayuse",
+     "do not compare the id in the folder: after a rename the notes of one team go "
+     "into the folder of another"),
     ("kb:many-writers-one-settings-file", "kb_integrity",
      "One file says which repositories and teams are mine "
      "(`core.config.mysettings`), with one writer: lock, read anew, move into "
@@ -43,6 +50,12 @@ START_PROBES = {
         "path": "scripts/agentware_lib/core/startrecord.py",
         "find": "            if not _private(about):",
         "replace": "            if False:"
+    },
+    "kb:a-session-uses-one-memory": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/core/mayuse.py",
+        "find": "    if known != record[\"TEAM_ID\"]:",
+        "replace": "    if False:"
     },
     "kb:many-writers-one-settings-file": {
         "kind": "replace",

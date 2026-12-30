@@ -240,6 +240,11 @@
     {
       "layer": "lib",
       "line_cap": 600,
+      "path": "scripts/agentware_lib/core/mayuse.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
       "path": "scripts/agentware_lib/core/notenames.py"
     },
     {
@@ -3080,6 +3085,16 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/core/test_mayuse.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/core/test_mayuse_start.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/core/test_mysettings.py"
     },
     {
@@ -5463,6 +5478,7 @@
         "the_repository"
       ],
       "depended_on_by": [
+        "agentware_lib.core.mayuse",
         "agentware_lib.ops.team"
       ],
       "dependency_direction": "core -> (nothing above)",
@@ -5633,6 +5649,7 @@
         "agentware_lib.cli",
         "agentware_lib.core.config.mysettings",
         "agentware_lib.core.livingprocs",
+        "agentware_lib.core.mayuse",
         "agentware_lib.core.pkghome",
         "agentware_lib.core.pkgstate",
         "agentware_lib.core.wholefile",
@@ -5985,6 +6002,52 @@
     },
     {
       "anchor_symbols": [
+        "MEMORY_LOCK",
+        "MemoryLock",
+        "_Question",
+        "_id_fits",
+        "_inside",
+        "_is_member",
+        "_is_my_row",
+        "_lock_of",
+        "_only_said",
+        "_same",
+        "_sentence_for",
+        "_write_fits",
+        "bound",
+        "may_start",
+        "may_use",
+        "memory_lock",
+        "name_today",
+        "not_lost",
+        "others",
+        "still_may_write"
+      ],
+      "depended_on_by": [
+        "agentware_lib.core.startrecord"
+      ],
+      "dependency_direction": "core -> (nothing above)",
+      "depends_on": [
+        "agentware_lib.core.config.mysettings",
+        "agentware_lib.core.filelock",
+        "agentware_lib.core.orgkeys",
+        "agentware_lib.core.paths",
+        "agentware_lib.core.say",
+        "agentware_lib.core.saystart",
+        "agentware_lib.core.startrecord",
+        "agentware_lib.core.teamid"
+      ],
+      "layer": "core",
+      "name": "agentware_lib.core.mayuse",
+      "not_owns": "the record and alive() (core.startrecord); what holds without a record, and which team counts in a plain terminal; settings.json (core.config.mysettings); taking the lock (knowledge.index.indexlock); the sentences (core.saystart).",
+      "owns": "may_use(), the one answer for every read and every write of a session, checks 1 to 9 in their order; bound(), those of them that need no place, for whoever decides which team is meant; may_start(), for a start before it has a record; still_may_write(), the last of them, for the moment under the lock; not_lost(), for a program that names no record; others(), is there another memory on this computer; memory_lock(), who has locked a team.",
+      "path": "scripts/agentware_lib/core/mayuse.py",
+      "test_file": "tests/unit/core/test_mayuse.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
         "bad_name",
         "local",
         "own_place",
@@ -6067,6 +6130,7 @@
         "agentware_lib.core.config.orgresolve",
         "agentware_lib.core.frontmatter",
         "agentware_lib.core.kblayout",
+        "agentware_lib.core.mayuse",
         "agentware_lib.core.placecheck",
         "agentware_lib.core.sayteam",
         "agentware_lib.features.aftercommand",
@@ -6109,6 +6173,7 @@
         "agentware_lib.core.config.configkeys",
         "agentware_lib.core.config.mysettings",
         "agentware_lib.core.gitio",
+        "agentware_lib.core.mayuse",
         "agentware_lib.core.pkgchannel",
         "agentware_lib.core.pkgtrust",
         "agentware_lib.core.startrecord",
@@ -6488,6 +6553,7 @@
       "depended_on_by": [
         "agentware_lib.cli",
         "agentware_lib.core.config.mysettings",
+        "agentware_lib.core.mayuse",
         "agentware_lib.core.saystart",
         "agentware_lib.core.sayteam",
         "agentware_lib.core.startrecord",
@@ -6548,6 +6614,7 @@
         "told"
       ],
       "depended_on_by": [
+        "agentware_lib.core.mayuse",
         "agentware_lib.core.startrecord",
         "agentware_lib.ops.team"
       ],
@@ -6634,6 +6701,7 @@
         "living",
         "living_run",
         "look",
+        "may_use",
         "new_id",
         "note_chat",
         "read",
@@ -6641,10 +6709,13 @@
         "starts",
         "write"
       ],
-      "depended_on_by": [],
+      "depended_on_by": [
+        "agentware_lib.core.mayuse"
+      ],
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [
         "agentware_lib.core.livingprocs",
+        "agentware_lib.core.mayuse",
         "agentware_lib.core.paths",
         "agentware_lib.core.say",
         "agentware_lib.core.saystart",
@@ -6652,8 +6723,8 @@
       ],
       "layer": "core",
       "name": "agentware_lib.core.startrecord",
-      "not_owns": "which team a start takes, and which folder a session may use; how processes are listed (core.livingprocs); the sentences (core.saystart).",
-      "owns": "the start record `~/.memfor/starts/<id>.env`: write(), read(), current(), records(), clean_up(), forget(), and handover(), the variables that a start hands to its harness; `<id>.live-<number>-<start time>`, one empty file for each harness process of a session (add_living); alive(), is that session mine; the chat files `~/.memfor/chats/<number>` (chat, note_chat); has_parent(), does this program belong to a living session that it cannot name; Refused, what every check raises.",
+      "not_owns": "the checks behind may_use (core.mayuse); which team a start takes; how processes are listed (core.livingprocs); the sentences (core.saystart).",
+      "owns": "the start record `~/.memfor/starts/<id>.env`: write(), read(), current(), records(), clean_up(), forget(), and handover(), the variables that a start hands to its harness; `<id>.live-<number>-<start time>`, one empty file for each harness process of a session (add_living); alive(), is that session mine; the chat files `~/.memfor/chats/<number>` (chat, note_chat); has_parent(), does this program belong to a living session that it cannot name; Refused, what every check raises. It offers may_use().",
       "path": "scripts/agentware_lib/core/startrecord.py",
       "test_file": "tests/unit/core/test_startrecord.py",
       "test_file_present": true,
@@ -6671,6 +6742,7 @@
       ],
       "depended_on_by": [
         "agentware_lib.core.config.mysettings",
+        "agentware_lib.core.mayuse",
         "agentware_lib.core.placecheck",
         "agentware_lib.ops.fetchedlook",
         "agentware_lib.ops.savehidden",

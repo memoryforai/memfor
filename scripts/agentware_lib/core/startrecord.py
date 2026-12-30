@@ -5,10 +5,11 @@ records(), clean_up(), forget(), and handover(), the variables that a start hand
 harness; `<id>.live-<number>-<start time>`, one empty file for each harness process of
 a session (add_living); alive(), is that session mine; the chat files `~/.memfor/chats/<number>` (chat, note_chat);
 has_parent(), does this program belong to a living session that it cannot name;
-Refused, what every check raises.
-Does NOT own: which team a start takes, and which folder a session may use; how
+Refused, what every check raises. It offers may_use().
+Does NOT own: the checks behind may_use (core.mayuse); which team a start takes; how
 processes are listed (core.livingprocs); the sentences (core.saystart).
-Layer deps: core -> core only (livingprocs, paths, say, saystart, wholefile).
+Layer deps: core -> core only (livingprocs, paths, say, saystart, wholefile;
+mayuse inside a function).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 A start decides once: team, harness, memory. Everything in its session reads this
@@ -494,6 +495,15 @@ def chat_began(number):
     return (known.int >> 80) / 1000 if known.version == 7 else None
 
 
+# --- the one question --------------------------------------------------------
+def may_use(folder, for_writing, **asked):
+    """core.mayuse.may_use: may this program use this folder? It stands in a file of its
+    own for its length, and is offered here, where the other parts look for it.
+    """
+    import agentware_lib.core.mayuse as mayuse  # it imports this module
+    return mayuse.may_use(folder, for_writing, **asked)
+
+
 _EXPORTS = [
     "FORMAT",
     "VARIABLE",
@@ -526,6 +536,7 @@ _EXPORTS = [
     "has_file",
     "note_chat",
     "chat_began",
+    "may_use",
 ]
 
 __all__ = list(_EXPORTS)
