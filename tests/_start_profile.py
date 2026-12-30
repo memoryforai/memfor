@@ -1,8 +1,8 @@
 """The profile `start`: which test modules must hold on macOS, Linux and Windows.
 
 `tests/_ci_gate.py` makes one stage of each module here, and `start.yml` runs them in
-one job per system. The table grows with every new test module, the runner does not:
-so it is a file of its own. `_ci_gate` hands all these names on.
+one job per system, on Windows in two (`START_PARTS`). The table grows with every new test
+module, the runner does not: so it is a file of its own. `_ci_gate` hands all these names on.
 """
 
 import sys
@@ -110,6 +110,22 @@ ALONE_ON_WINDOWS = (
     "tests.unit.ops.test_saver_stopped",
     "tests.unit.ops.test_typedword",
 )
+
+
+#: THE PARTS OF THE PROFILE `start`: on Windows, where one git takes a tenth of a second,
+#: each is a job of its own, or the job goes over its limit. A module has its part by a
+#: rule, so a new one stands in exactly one by itself.
+#: Minutes on a slow Windows of GitHub, reckoned from commit d9dc406: 23, 25.
+START_PARTS = ("modules", "saver")
+
+
+def part_of(module):
+    """The part of the profile `start` in which this module stands.
+
+    `saver`: the parts of memfor that write, save and send, with all that has to run alone
+    for them. `modules`: everything else, with what opens the real programs.
+    """
+    return START_PARTS[module.startswith("tests.unit.ops.") or module in ALONE_ON_WINDOWS]
 
 
 def system_name(platform=None):

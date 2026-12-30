@@ -242,7 +242,7 @@ class PartsAndLastJobTest(unittest.TestCase):
     def part_problems(self, part, body):
         bad = []
         if self.keys(body) != {"name": "part (%s)" % part, "steps": "",
-                               "runs-on": "macos-latest", "timeout-minutes": "70"}:
+                               "runs-on": "macos-latest", "timeout-minutes": "45"}:
             bad.append("%s has the keys %s" % (part, self.keys(body)))
         if tuple(run_lines(body)) != self.SETUP + (
                 "python3 tests/_ci_gate.py --part " + part,):
@@ -314,8 +314,8 @@ class PartsAndLastJobTest(unittest.TestCase):
                  "run: |\n          " + entry + " --part unit\n          true"),
                 # no history, no limit, another machine in one job only
                 (unit, unit.replace("fetch-depth: 0", "fetch-depth: 1")),
-                (unit, unit.replace("    timeout-minutes: 70\n", "")),
-                (unit, unit.replace("timeout-minutes: 70", "timeout-minutes: 90")),
+                (unit, unit.replace("    timeout-minutes: 45\n", "")),
+                (unit, unit.replace("timeout-minutes: 45", "timeout-minutes: 90")),
                 (unit, unit.replace("macos-latest", "ubuntu-24.04")),
                 (unit, unit.replace("'3.13'", "'3.12'"))):
             self.assertEqual(self.text.count(old), 1, old)
@@ -345,7 +345,16 @@ class StartWorkflowTest(unittest.TestCase):
     LINES = {
         "macos": (PROGRAMS, VERSIONS, PYTHON),
         "linux": LINUX + (PROGRAMS, VERSIONS, PYTHON),
-        "windows": (PROGRAMS, VERSIONS, PYTHON),
+        "windows": (PROGRAMS, VERSIONS, PYTHON + " --part modules"),
+        "windows-saver": (PROGRAMS, VERSIONS, PYTHON + " --part saver"),
+    }
+    #: GitHub asks for a check by its name. With another one here, a pull request waits
+    #: for a job that never comes.
+    NAMES = {
+        "macos": "start (macos)",
+        "linux": "start (linux)",
+        "windows": "start (windows)",
+        "windows-saver": "start (windows, the saver)",
     }
 
     def setUp(self):
@@ -369,19 +378,40 @@ class StartWorkflowTest(unittest.TestCase):
             bad.append("permissions: %s" % rights)
         return bad
 
-    def test_start_three_jobs_one_per_system(self):
-        self.assertEqual(sorted(self.jobs()), sorted(cg.SYSTEMS))
+    def test_start_a_job_for_each_system_and_two_for_windows(self):
+        self.assertEqual(sorted(self.jobs()), sorted(self.LINES))
+        self.assertEqual({job: re.findall(r"(?m)^    name: (.+)$", body)
+                          for job, body in self.jobs().items()},
+                         {job: [name] for job, name in self.NAMES.items()})
+        self.assertEqual({job.split("-")[0] for job in self.jobs()}, set(cg.SYSTEMS))
         for job, body in self.jobs().items():
-            self.assertRegex(body, r"(?m)^    name: start \(%s\)$" % job)
+            system = job.split("-")[0]
             self.assertRegex(body, r"(?m)^    timeout-minutes: \d+$")
             self.assertRegex(body, r"(?m)^    runs-on: %s-" % {
-                "linux": "ubuntu"}.get(job, job))
+                "linux": "ubuntu"}.get(system, system))
             self.assertRegex(body, r"python-version: '3\.13'")
             self.assertRegex(body, r"fetch-depth: 0\b")
 
     def test_start_runs_after_a_push_and_for_a_pull_request(self):
         for event in ("push", "pull_request"):
             self.assertIn(event, trigger_events(self.text))
+
+    def test_no_job_may_run_longer_than_45_minutes(self):
+        """The limit holds; a job that gets too long is divided (`PARTS`, `SHARES`)."""
+        for rel in (WORKFLOW_REL, START_REL):
+            for job, body in job_bodies(_read(rel)).items():
+                limit = re.findall(r"(?m)^    timeout-minutes: (\d+)$", body)
+                self.assertEqual(len(limit), 1, job)
+                self.assertLessEqual(int(limit[0]), 45, job)
+
+    def test_start_each_part_has_one_job_on_windows(self):
+        """A part without a job would be stages that never run there."""
+        parts = [re.findall(r"--part (\S+)", line) for job, body in self.jobs().items()
+                 for line in run_lines(body) if job.startswith("windows")
+                 and "_ci_gate.py" in line]
+        self.assertEqual(sorted(parts), sorted([part] for part in cg.START_PARTS))
+        for job in ("macos", "linux"):
+            self.assertNotIn("--part", _uncommented(self.jobs()[job]))
 
     def test_start_runs_exactly_these_lines_and_nothing_else(self):
         self.assertEqual(self.problems(self.text), [])
@@ -395,7 +425,7 @@ class StartWorkflowTest(unittest.TestCase):
                 ("actions/checkout@v4", "actions/checkout@main"),
                 ("contents: read", "contents: write"),
                 ("contents: read", "contents: read\n  packages: write"),
-                ("    timeout-minutes: 70", "    permissions: write-all"),
+                ("    timeout-minutes: 45", "    permissions: write-all"),
                 ("run: " + self.VERSIONS, "run: |\n          " + self.VERSIONS
                  + "\n          python3 -m unittest tests.x")):
             planted = self.text.replace(old, new)
@@ -444,10 +474,12 @@ class StageTableCoversTheTaskTest(unittest.TestCase):
                           "task 78 names %r and the coverage table does not"
                           % phrase)
 
-    def test_ciwf_the_full_suite_is_four_tier_scoped_runs(self):
+    def test_ciwf_the_full_suite_is_a_run_for_each_tier_or_share(self):
         tiers = [s for s in cg.STAGES if s["id"].startswith("suite-")]
-        self.assertEqual(sorted(s["id"] for s in tiers),
-                         sorted("suite-" + t for t in cg.SUITE_TIERS))
+        self.assertEqual(sorted(s["id"] for s in tiers), sorted(
+            "suite-" + t + share for t in cg.SUITE_TIERS
+            for share in (["-" + name for name in cg.SHARES[t]] if t in cg.SHARES
+                          else [""])))
         for stage in tiers:
             argv = stage["argv"]
             self.assertIn("tests/_suite_gate.py", argv,
@@ -456,7 +488,8 @@ class StageTableCoversTheTaskTest(unittest.TestCase):
                           "worse than the recorded baseline' "
                           "(tests/baselines/README.md)" % stage["id"])
             self.assertIn("--tier", argv)
-            self.assertIn(stage["id"].split("-", 1)[1], argv)
+            for word in stage["id"].split("-")[1:]:
+                self.assertIn(word, argv)
 
     def test_ciwf_no_suite_stage_runs_a_whole_tree_discover(self):
         """The collection that intermittently hangs must not be reachable."""

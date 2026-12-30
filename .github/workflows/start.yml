@@ -5,7 +5,8 @@
 # and on which system, stands in ONE constant there, START_MODULES.
 #
 #   local:  python3 tests/_ci_gate.py --profile start      (needs both programs)
-#   CI:     the same line, in each of the three jobs
+#   CI:     the same line on macOS and Linux. Windows starts a program much slower, so
+#           there two jobs share it: `--part modules` and `--part saver`.
 #
 # ci.yml installs nothing and leaves the modules that need the real programs to
 # this file; it prints their names. Here nothing is skipped: a skipped test is
@@ -39,7 +40,7 @@ jobs:
   macos:
     name: start (macos)
     runs-on: macos-latest
-    timeout-minutes: 70
+    timeout-minutes: 45
     steps:
       - name: Check out the repository
         uses: actions/checkout@v4
@@ -63,7 +64,7 @@ jobs:
   linux:
     name: start (linux)
     runs-on: ubuntu-24.04
-    timeout-minutes: 70
+    timeout-minutes: 45
     steps:
       - name: Check out the repository
         uses: actions/checkout@v4
@@ -98,7 +99,7 @@ jobs:
   windows:
     name: start (windows)
     runs-on: windows-latest
-    timeout-minutes: 70
+    timeout-minutes: 45
     steps:
       - name: Check out the repository
         uses: actions/checkout@v4
@@ -117,4 +118,28 @@ jobs:
         run: claude --version && codex --version
 
       - name: Run the gate
-        run: python3 tests/_ci_gate.py --profile start
+        run: python3 tests/_ci_gate.py --profile start --part modules
+
+  windows-saver:
+    name: start (windows, the saver)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install the two real programs
+        run: npm install --global --no-fund --no-audit @anthropic-ai/claude-code@2.1.358 @openai/codex@0.180.0
+
+      - name: Print both versions
+        run: claude --version && codex --version
+
+      - name: Run the gate
+        run: python3 tests/_ci_gate.py --profile start --part saver

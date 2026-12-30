@@ -43,13 +43,13 @@ harness a stage names has a real `__main__` dispatch AND that the ratchet
 commands go red on a planted defect -- because "the gate ran" and "the gate could
 have failed" are different claims and only the second one is worth anything.
 
-WHY THE SUITE IS FOUR RUNS
----------------------------
+WHY THE SUITE IS ONE RUN FOR EACH TIER, OR FOR EACH SHARE OF IT
+---------------------------------------------------------------
 `unittest discover -s tests` over the whole tree collects `tests/fixtures/`
 (fixture DATA, including SWE task repos carrying their own graders) and
 INTERMITTENTLY HANGS -- observed repeatedly, each time stalling 40+ minutes at
 0.0% CPU with a static log, which is the worst shape a CI step can take because a
-hang is indistinguishable from a slow pass until someone checks CPU. The four
+hang is indistinguishable from a slow pass until someone checks CPU. The
 tier-scoped runs collect the same corpus and none of the fixture data
 (`tests/README.md`). Children also inherit `AGENTWARE_NESTED_UNITTEST=1` so no
 verb under test re-spawns the suite inside itself.
@@ -71,8 +71,9 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 from _start_profile import (  # noqa: E402,F401  (handed on)
-    ALONE_ON_WINDOWS, NEEDS_REAL_PROGRAMS, START_MODULES, SYSTEMS, leave_to_start_yml,
-    runs_beside, system_name)
+    ALONE_ON_WINDOWS, NEEDS_REAL_PROGRAMS, START_MODULES, START_PARTS, SYSTEMS,
+    leave_to_start_yml, part_of, runs_beside, system_name)
+from _suite_gate import SHARES  # noqa: E402
 
 #: The profiles a stage can belong to. `full` is what CI and a contributor run;
 #: `bootstrap` is the fast subset that answers only "is this clone WORKING?" and
@@ -82,7 +83,7 @@ from _start_profile import (  # noqa: E402,F401  (handed on)
 FULL = "full"
 BOOTSTRAP = "bootstrap"
 #: What must hold on macOS, Linux AND Windows, with the real harness programs:
-#: `.github/workflows/start.yml` runs it in one job per system.
+#: `.github/workflows/start.yml` runs it in one job per system, on Windows in two.
 START = "start"
 PROFILES = (FULL, BOOTSTRAP, START)
 
@@ -107,7 +108,8 @@ PARTS = {
              "portability", "object-store", "neutrality-redaction",
              "body-differ", "constant-differ", "solo-parity", "commit-series",
              "modularity-negative", "bootstrap", "suite-unit"),
-    "wide": ("suite-gates", "suite-integration", "suite-e2e"),      # 13.9, 12.6
+    "wide": ("suite-gates", "suite-integration-table",
+             "suite-integration-saving", "suite-integration-rest", "suite-e2e"),
 }
 
 
@@ -124,10 +126,14 @@ def _stage(sid, title, argv, profiles, why, systems=SYSTEMS, show=False,
             "systems": tuple(systems), "show": show, "beside": beside}
 
 
+def _start_id(module):
+    return "start-" + module.rsplit(".", 1)[1][len("test_"):]
+
+
 def _start_stages():
     """One stage per module, so a red one is named and timed by itself."""
     return [
-        _stage("start-" + module.rsplit(".", 1)[1][len("test_"):],
+        _stage(_start_id(module),
                "start profile: %s" % module,
                ("python3", "tests/_suite_gate.py", "--module", module), (START,),
                "%s must hold on %s; a red, a skipped or a missing test ends the "
@@ -139,7 +145,8 @@ def _start_stages():
 
 
 def _suite_stages():
-    """The full suite as four tier-scoped runs -- never a whole-tree discover.
+    """The full suite as tier-scoped runs -- never a whole-tree discover. A tier that is
+    too long for one run is one stage for each of its shares (`SHARES`).
 
     Each tier goes through `tests/_suite_gate.py` rather than straight to
     `unittest`, because this repository's definition of green is "no worse than
@@ -150,13 +157,16 @@ def _suite_stages():
     is shrink-only and bites in both directions.
     """
     return [
-        _stage("suite-" + tier, "test suite: %s tier" % tier,
-               ("python3", "tests/_suite_gate.py", "--tier", tier), (FULL,),
+        _stage("-".join(("suite", tier) + share),
+               "test suite: %s tier" % ", ".join((tier,) + share),
+               ("python3", "tests/_suite_gate.py", "--tier", tier)
+               + (("--share",) + share if share else ()), (FULL,),
                "the %s tier of the corpus, gated against the declared "
-               "known-failure ledger; four tier-scoped runs rather than one "
+               "known-failure ledger; tier-scoped runs rather than one "
                "whole-tree discover, which collects tests/fixtures/ and "
                "intermittently hangs" % tier, beside=True)
         for tier in SUITE_TIERS
+        for share in ([(name,) for name in SHARES[tier]] if tier in SHARES else [()])
     ]
 
 
@@ -297,7 +307,7 @@ STAGES = tuple(
 #: and how `test_ci_workflow.py` arm C fails by NAME when a stage is dropped.
 #: A phrase with no stage, or a stage id that does not exist, is a gate failure.
 TASK_COVERAGE = (
-    ("the full suite", tuple("suite-" + t for t in SUITE_TIERS)),
+    ("the full suite", tuple(s["id"] for s in _suite_stages())),
     # TASK 83 widened this phrase rather than adding a tenth row: the task-12
     # gate, the object-store surface and the write-side redactor are three
     # halves of ONE claim (this tree is publishable), and listing them here is
@@ -346,16 +356,27 @@ def verdict(needs):
     return 0 if ok else 1
 
 
+def _ids_of(profile, only, part):
+    """The ids of the stages in a part. ValueError if the call does not fit together."""
+    names = {FULL: tuple(PARTS), START: START_PARTS}.get(profile, ())
+    wrong = part_errors() if profile == FULL else []
+    if only:
+        wrong.append("--part goes with no --stage")
+    if part not in names:
+        wrong.append("the profile %s has no part %s" % (profile, part))
+    if wrong:
+        raise ValueError("nothing was run: " + "; ".join(wrong))
+    if profile == FULL:
+        return PARTS[part]
+    return [_start_id(m) for m, _systems, _why in START_MODULES if part_of(m) == part]
+
+
 def stages_for(profile=FULL, only=(), part=None):
     """The stages to run, in table order, for a profile, a part or some ids."""
-    if part is not None:
-        wrong = part_errors() + (["--part divides the profile full, it goes with no "
-                                  "--stage"] if only or profile != FULL else [])
-        if wrong:
-            raise ValueError("nothing was run: " + "; ".join(wrong))
+    of_it = None if part is None else _ids_of(profile, only, part)
     chosen = [s for s in STAGES if profile in s["profiles"]
               and system_name() in s["systems"]
-              and (part is None or s["id"] in PARTS[part])]
+              and (part is None or s["id"] in of_it)]
     if only:
         wanted = set(only)
         unknown = sorted(wanted - set(s["id"] for s in STAGES))
@@ -519,8 +540,9 @@ def main(argv=None):
                     help="which set of stages to run (default: full)")
     ap.add_argument("--stage", action="append", default=[], metavar="ID",
                     help="run only this stage (repeatable)")
-    ap.add_argument("--part", choices=tuple(PARTS),
-                    help="run only this part of the profile full")
+    ap.add_argument("--part", choices=tuple(PARTS) + START_PARTS,
+                    help="run only this part: of the profile full %s, of start %s"
+                         % (", ".join(PARTS), ", ".join(START_PARTS)))
     ap.add_argument("--verdict", metavar="JSON",
                     help="run nothing: 0 only if each part ended with success in "
                          "GitHub's `needs` (the last job of ci.yml)")

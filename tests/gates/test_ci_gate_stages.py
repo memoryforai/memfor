@@ -541,7 +541,7 @@ class StageRunnerTest(unittest.TestCase):
     def test_ciwf_exactly_the_long_stages_run_beside_others(self):
         """A stage that opens the real programs measures, so nothing runs beside it."""
         self.assertEqual({s["id"] for s in cg.STAGES if s["beside"]}, {
-            "parity-sweep", *("suite-" + t for t in cg.SUITE_TIERS),
+            "parity-sweep", *(s["id"] for s in cg._suite_stages()),
             *("start-" + m.rsplit(".", 1)[1][5:] for m, _s, _r in cg.START_MODULES
               if cg.runs_beside(m, cg.system_name()))})
 
