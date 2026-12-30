@@ -89,10 +89,12 @@ class HeldTest(IndexTestCase):
     def test_a_question_takes_no_lock_of_a_person_s_index(self):
         """`git status` would write the times of the files down, and take it for that."""
         self.save("ops", self.note("ops", "a.md"))
-        before = os.stat(self.index)
+        before, text = os.stat(self.index), self.read(".git/index")
         os.utime(self.path(KNOWN), (1e9, 1e9))
         gitenv.git(self.repo, "status", "--porcelain")
-        self.assertEqual(os.stat(self.index), before)
+        after = os.stat(self.index)  # without the time of the last reading
+        self.assertEqual((before.st_ino, before.st_mtime_ns), (after.st_ino, after.st_mtime_ns))
+        self.assertEqual(self.read(".git/index"), text)
 
     def test_what_a_person_types_is_refused_and_changes_nothing(self):
         self.put(KNOWN, "mine\n")
