@@ -14,11 +14,11 @@ own submodule:
 
   * `dreamcapture`      — the perf clock, capture harness, file fingerprint and
                           the detect-report artifact path (a stdlib-only leaf).
-  * `dreamgit`          — the hard-timeout git runner + `DREAM_PULL_TIMEOUT` and
-                          the post-pull conflict check.
+  * `dreamgit`          — what the steps ask git and the saver before they work:
+                          open work of a person, the short HEAD.
   * `stepkbpull`        — step "1", the KNOWLEDGE-BASE pull (step "0", the
                           package-repo pull, is RETIRED).
-  * `stephealthgate`    — step "2", the convergence battery + its nine checks.
+  * `stephealthgate`    — step "2", the convergence battery + its seven checks.
   * `stepindexrebuild`  — step "a", the derived-cache rebuild.
   * `stepbenchredact`   — step "b", benchmark redaction.
   * `stepaudit`         — step "c", the audit sweep.
@@ -52,18 +52,11 @@ from agentware_lib.features.dreamsteps.dreamcapture import (
     _dream_perf,
 )
 from agentware_lib.features.dreamsteps.dreamgit import (
-    DREAM_PULL_TIMEOUT,
-    _dream_pull_post_check,
-    _git_timed,
+    _dream_open_work,
+    _dream_said,
+    _dream_short_head,
 )
-from agentware_lib.features.dreamsteps.stepkbpull import (
-    _dream_pull_head_sha,
-    _dream_pull_offline_reason,
-    _dream_pull_ok,
-    _dream_pull_resolve_derived,
-    _dream_pull_skip_reason,
-    _dream_step_kb_pull,
-)
+from agentware_lib.features.dreamsteps.stepkbpull import _dream_step_kb_pull
 from agentware_lib.features.dreamsteps.stephealthgate import (
     _dream_health_gate_checks,
     _dream_hg_check_config,
@@ -71,8 +64,6 @@ from agentware_lib.features.dreamsteps.stephealthgate import (
     _dream_hg_check_gitignore,
     _dream_hg_check_identity,
     _dream_hg_check_kb_structure,
-    _dream_hg_check_kdir_drift,
-    _dream_hg_check_rebase,
     _dream_hg_check_sentinel,
     _dream_hg_check_templates,
     _dream_step_health_gate,
@@ -101,7 +92,11 @@ from agentware_lib.features.dreamsteps.stepdetectreport import (
     _dream_step_detect_report,
     _dream_write_detect_report,
 )
-from agentware_lib.features.dreamsteps.stepkbgit import _dream_step_kb_git
+from agentware_lib.features.dreamsteps.stepkbgit import (
+    _dream_commit,
+    _dream_send,
+    _dream_step_kb_git,
+)
 from agentware_lib.features.dreamsteps.stepstalepropose import (
     _dream_step_stale_propose,
 )

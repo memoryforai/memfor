@@ -53,13 +53,15 @@ that stops running the day the dependency is unavailable.
 """
 
 
+import json
 import os
 import re
 import unittest
 
 from tests.gates._ci_workflow_support import (  # noqa: F401
-    ENTRYPOINT_REL, GATE_COMMAND_PATTERNS, REPO_ROOT, WORKFLOW, WORKFLOW_REL,
-    _block, _read, _uncommented, bg, cg, job_names, run_lines, sg,
+    ENTRYPOINT_REL, GATE_COMMAND_PATTERNS, REPO_ROOT, START_REL, WORKFLOW,
+    WORKFLOW_REL,
+    _block, _read, _uncommented, bg, cg, job_bodies, job_names, run_lines, sg,
     top_level_keys, trigger_events, uses_refs)
 
 
@@ -113,7 +115,7 @@ class WorkflowIsWellFormedTest(unittest.TestCase):
         a failure message that was a lie about the file. Scoping is asserted
         here so the reader cannot silently regress to that.
         """
-        self.assertEqual(job_names(self.text), ["gate"])
+        self.assertEqual(job_names(self.text), list(cg.PARTS) + ["gate"])
         self.assertNotIn("push", job_names(self.text))
         self.assertIn("push", trigger_events(self.text))
         self.assertNotIn("gate", trigger_events(self.text))
@@ -131,10 +133,11 @@ class WorkflowIsWellFormedTest(unittest.TestCase):
                             "dependencies to compromise" % ref)
 
     def test_ciwf_the_checkout_is_not_shallow(self):
-        self.assertRegex(_uncommented(self.text), r"fetch-depth:\s*0",
-                         "the portability gate reasons about git metadata and "
-                         "the branch commit range; a shallow clone makes it "
-                         "under-report rather than fail")
+        for part in cg.PARTS:
+            self.assertRegex(job_bodies(self.text)[part], r"fetch-depth:\s*0\b",
+                             "%s: the portability gate reasons about git "
+                             "metadata and the branch commit range; a shallow "
+                             "clone makes it under-report rather than fail" % part)
 
 
 class WorkflowRunsOnlyTheEntrypointTest(unittest.TestCase):
@@ -144,10 +147,11 @@ class WorkflowRunsOnlyTheEntrypointTest(unittest.TestCase):
         self.text = _read(WORKFLOW_REL)
 
     def test_ciwf_the_workflow_invokes_the_entrypoint(self):
-        self.assertTrue(
-            any(ENTRYPOINT_REL in line for line in run_lines(self.text)),
-            "no run: line invokes %s — the workflow runs something else"
-            % ENTRYPOINT_REL)
+        for job, body in job_bodies(self.text).items():
+            self.assertTrue(
+                any(ENTRYPOINT_REL in line for line in run_lines(body)),
+                "no run: line of the job %s invokes %s — it runs something else"
+                % (job, ENTRYPOINT_REL))
 
     def test_ciwf_no_run_line_names_a_gate_command_other_than_the_entrypoint(self):
         offenders = self._offenders(self.text)
@@ -206,6 +210,246 @@ class WorkflowRunsOnlyTheEntrypointTest(unittest.TestCase):
         return found
 
 
+class PartsAndLastJobTest(unittest.TestCase):
+    """`ci.yml`: one Mac for each part, and one last job that `main` requires.
+
+    GitHub takes a SKIPPED required check for a passed one, and it skips a job
+    whose `needs` failed. So the last job must run whatever happened, wait for
+    every part, and hand their results to `_ci_gate.verdict`
+    (`test_ci_gate_stages.py` proves what that answers).
+    """
+
+    SETUP = ('git config --global user.name "agentware ci"',
+             'git config --global user.email "ci@agentware.invalid"')
+    LAST = {"name": "gate (tests/_ci_gate.py)", "runs-on": "ubuntu-24.04",
+            "if": "${{ always() }}", "timeout-minutes": "5",
+            "needs": "[%s]" % ", ".join(cg.PARTS), "steps": ""}
+    LAST_STEP = """\
+      - name: Every part ended with success
+        if: ${{ always() }}
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: python3 tests/_ci_gate.py --verdict "$NEEDS\""""
+
+    def setUp(self):
+        self.text = _read(WORKFLOW_REL)
+
+    @staticmethod
+    def keys(body):
+        """The job's own keys: a new one (`strategy`, `continue-on-error`) shows."""
+        return dict(re.findall(r"(?m)^    ([a-z-]+): *(.*?) *$", body))
+
+    def part_problems(self, part, body):
+        bad = []
+        if self.keys(body) != {"name": "part (%s)" % part, "steps": "",
+                               "runs-on": "macos-latest", "timeout-minutes": "45"}:
+            bad.append("%s has the keys %s" % (part, self.keys(body)))
+        if tuple(run_lines(body)) != self.SETUP + (
+                "python3 tests/_ci_gate.py --part " + part,):
+            bad.append("%s runs %s" % (part, run_lines(body)))
+        if uses_refs(body) != ["actions/checkout@v4", "actions/setup-python@v5"] \
+                or not re.search(r"(?m)^          fetch-depth: 0$", body) \
+                or not re.search(r"(?m)^          python-version: '3\.13'$", body):
+            bad.append("%s has another checkout or Python" % part)
+        if re.search(r"(?m)^ *-? *(if|env|shell|continue-on-error):", body):
+            bad.append("a step of %s has a condition" % part)
+        return bad
+
+    def last_problems(self, body):
+        bad = []
+        if self.keys(body) != self.LAST:
+            bad.append("the last job has the keys %s" % self.keys(body))
+        if not body.rstrip().endswith("\n" + self.LAST_STEP) \
+                or len(run_lines(body)) != 1 \
+                or uses_refs(body) != ["actions/checkout@v4"] \
+                or re.search(r"(?m)^ *-? *(shell|continue-on-error):", body):
+            bad.append("the last job runs %s" % run_lines(body))
+        return bad
+
+    def problems(self, text):
+        jobs, bad = job_bodies(text), []
+        if list(jobs) != list(cg.PARTS) + ["gate"]:
+            bad.append("the jobs are %s" % list(jobs))
+        if set(top_level_keys(text)) != {"name", "on", "permissions",
+                                         "concurrency", "jobs"}:
+            bad.append("another key at the top: %s" % top_level_keys(text))
+        for part in cg.PARTS:
+            bad += self.part_problems(part, jobs.get(part, ""))
+        return bad + self.last_problems(jobs.get("gate", ""))
+
+    def test_ciwf_each_part_has_its_job_and_the_last_one_waits_for_all(self):
+        self.assertEqual(self.problems(self.text), [])
+
+    def test_ciwf_a_planted_fault_in_the_jobs_is_red(self):
+        entry, always = "python3 tests/_ci_gate.py", "    if: ${{ always() }}\n"
+        unit = self.text[self.text.index("  unit:\n"):self.text.index("  wide:\n")]
+        for old, new in (
+                # a part that the last job does not wait for, or that is gone
+                ("needs: [sweep, unit, wide]", "needs: [sweep, wide]"),
+                ("    needs: [sweep, unit, wide]\n", ""),
+                (unit, ""),
+                (unit, unit + unit.replace("unit", "more")),
+                # the last job is skipped, or takes cancelled for green
+                ("\n" + always, "\n"),
+                ("\n" + always, "\n    if: ${{ !cancelled() }}\n"),
+                ("\n" + always, "\n    if: ${{ !contains(needs.*.result, 'failure') }}\n"),
+                ("    " + always, ""),
+                ("${{ toJSON(needs) }}", "${{ toJSON(needs.sweep) }}"),
+                ("name: gate (tests/_ci_gate.py)", "name: gate"),
+                # a red that does not count
+                ('--verdict "$NEEDS"', '--verdict "$NEEDS" || true'),
+                ("--part unit", "--part unit || true"),
+                ("    name: part (unit)\n",
+                 "    name: part (unit)\n    continue-on-error: true\n"),
+                (entry + " --part unit", entry + " --part unit\n"
+                 "        continue-on-error: true"),
+                (entry + " --part unit", entry + " --part unit\n"
+                 "        if: ${{ github.event_name == 'push' }}"),
+                ("jobs:\n", "defaults:\n  run:\n    shell: bash {0} || true\njobs:\n"),
+                # other commands, also behind the one that is allowed
+                ("--part unit", "--part wide"),
+                ("--part unit", "--stage suite-unit"),
+                ("--part unit", "--part unit && python3 -m unittest tests.x"),
+                ("run: " + entry + " --part unit",
+                 "run: |\n          " + entry + " --part unit\n          true"),
+                # no history, no limit, another machine in one job only
+                (unit, unit.replace("fetch-depth: 0", "fetch-depth: 1")),
+                (unit, unit.replace("    timeout-minutes: 45\n", "")),
+                (unit, unit.replace("timeout-minutes: 45", "timeout-minutes: 90")),
+                (unit, unit.replace("macos-latest", "ubuntu-24.04")),
+                (unit, unit.replace("'3.13'", "'3.12'"))):
+            self.assertEqual(self.text.count(old), 1, old)
+            planted = self.text.replace(old, new)
+            self.assertNotEqual(planted, self.text, old)
+            self.assertTrue(self.problems(planted), "%r went unseen" % new)
+
+
+class StartWorkflowTest(unittest.TestCase):
+    """The same rules for `start.yml`, the workflow with the real programs.
+
+    It installs something, so what it may install is written down here word for
+    word: a new package, another version or a third-party action is red.
+    """
+
+    PYTHON = "python3 tests/_ci_gate.py --profile start"
+    PROGRAMS = ("npm install --global --no-fund --no-audit "
+                "@anthropic-ai/claude-code@2.1.358 @openai/codex@0.180.0")
+    VERSIONS = "claude --version && codex --version"
+    LINUX = ("sudo apt-get update -q && sudo apt-get install --yes -q "
+             "bubblewrap socat",
+             "printf '%s\\n' 'abi <abi/4.0>,' 'include <tunables/global>' "
+             "'profile bwrap /usr/bin/bwrap flags=(unconfined) {' '  userns,' '}' "
+             "| sudo tee /etc/apparmor.d/bwrap",
+             "sudo apparmor_parser -r /etc/apparmor.d/bwrap")
+    #: Every shell line of each job, in order.
+    LINES = {
+        "macos": (PROGRAMS, VERSIONS, PYTHON),
+        "linux": LINUX + (PROGRAMS, VERSIONS, PYTHON),
+        "windows": (PROGRAMS, VERSIONS, PYTHON + " --part modules"),
+        "windows-saver": (PROGRAMS, VERSIONS, PYTHON + " --part saver"),
+    }
+    #: GitHub asks for a check by its name. With another one here, a pull request waits
+    #: for a job that never comes.
+    NAMES = {
+        "macos": "start (macos)",
+        "linux": "start (linux)",
+        "windows": "start (windows)",
+        "windows-saver": "start (windows, the saver)",
+    }
+
+    def setUp(self):
+        self.text = _read(START_REL)
+
+    def jobs(self, text=None):
+        return job_bodies(self.text if text is None else text)
+
+    def problems(self, text):
+        """What is wrong with the shell lines, the actions and the rights."""
+        bad = []
+        for job, want in self.LINES.items():
+            lines = tuple(run_lines(self.jobs(text).get(job, "")))
+            if lines != want:
+                bad.append("%s runs %s" % (job, lines))
+        bad += [r for r in uses_refs(text)
+                if not re.match(r"^actions/[a-z-]+@v\d+$", r)]
+        rights = [ln.strip() for ln in _block(text, "permissions") if ln.strip()]
+        if rights != ["contents: read"] or re.search(
+                r"^ +permissions:", _uncommented(text), re.M):
+            bad.append("permissions: %s" % rights)
+        return bad
+
+    def test_start_a_job_for_each_system_and_two_for_windows(self):
+        self.assertEqual(sorted(self.jobs()), sorted(self.LINES))
+        self.assertEqual({job: re.findall(r"(?m)^    name: (.+)$", body)
+                          for job, body in self.jobs().items()},
+                         {job: [name] for job, name in self.NAMES.items()})
+        self.assertEqual({job.split("-")[0] for job in self.jobs()}, set(cg.SYSTEMS))
+        for job, body in self.jobs().items():
+            system = job.split("-")[0]
+            self.assertRegex(body, r"(?m)^    timeout-minutes: \d+$")
+            self.assertRegex(body, r"(?m)^    runs-on: %s-" % {
+                "linux": "ubuntu"}.get(system, system))
+            self.assertRegex(body, r"python-version: '3\.13'")
+            self.assertRegex(body, r"fetch-depth: 0\b")
+
+    def test_start_runs_after_a_push_and_for_a_pull_request(self):
+        for event in ("push", "pull_request"):
+            self.assertIn(event, trigger_events(self.text))
+
+    def test_no_job_may_run_longer_than_45_minutes(self):
+        """The limit holds; a job that gets too long is divided (`PARTS`, `SHARES`)."""
+        for rel in (WORKFLOW_REL, START_REL):
+            for job, body in job_bodies(_read(rel)).items():
+                limit = re.findall(r"(?m)^    timeout-minutes: (\d+)$", body)
+                self.assertEqual(len(limit), 1, job)
+                self.assertLessEqual(int(limit[0]), 45, job)
+
+    def test_start_each_part_has_one_job_on_windows(self):
+        """A part without a job would be stages that never run there."""
+        parts = [re.findall(r"--part (\S+)", line) for job, body in self.jobs().items()
+                 for line in run_lines(body) if job.startswith("windows")
+                 and "_ci_gate.py" in line]
+        self.assertEqual(sorted(parts), sorted([part] for part in cg.START_PARTS))
+        for job in ("macos", "linux"):
+            self.assertNotIn("--part", _uncommented(self.jobs()[job]))
+
+    def test_start_runs_exactly_these_lines_and_nothing_else(self):
+        self.assertEqual(self.problems(self.text), [])
+
+    def test_start_a_changed_line_action_or_right_is_red(self):
+        for old, new in (
+                ("codex@0.180.0", "codex@latest"),
+                ("codex@0.180.0", "codex@0.180.0 left-pad@1.3.0"),
+                ("--profile start", "--profile bootstrap"),
+                ("actions/setup-python@v5", "someone/setup-python@v5"),
+                ("actions/checkout@v4", "actions/checkout@main"),
+                ("contents: read", "contents: write"),
+                ("contents: read", "contents: read\n  packages: write"),
+                ("    timeout-minutes: 45", "    permissions: write-all"),
+                ("run: " + self.VERSIONS, "run: |\n          " + self.VERSIONS
+                 + "\n          python3 -m unittest tests.x")):
+            planted = self.text.replace(old, new)
+            self.assertNotEqual(planted, self.text, old)
+            self.assertTrue(self.problems(planted), "%r went unseen" % new)
+
+    def test_start_no_step_is_conditional_or_may_fail(self):
+        """`if:` is a skip in YAML, `continue-on-error` a red that looks green."""
+        self.assertNotRegex(_uncommented(self.text),
+                            r"(?m)^\s*-?\s*(if|continue-on-error):")
+        self.assertNotIn("secrets.", _uncommented(self.text))
+
+    def test_start_installs_the_versions_that_the_rows_expect(self):
+        with open(os.path.join(REPO_ROOT, "tests", "fixtures",
+                               "harness-present.json"), encoding="utf-8") as f:
+            rows = json.load(f)["programs"]
+        self.assertEqual(sorted(self.PROGRAMS.split()[5:]), sorted(
+            "%s@%s" % (r["package"], r["version"]) for r in rows.values()))
+
+    def test_start_ci_yml_still_installs_nothing(self):
+        self.assertNotRegex(_uncommented(_read(WORKFLOW_REL)),
+                            r"npm|pip|brew|apt-get|--profile")
+
+
 class StageTableCoversTheTaskTest(unittest.TestCase):
     """Arm C — every gate task 78 names resolves to a declared, runnable stage."""
 
@@ -230,10 +474,12 @@ class StageTableCoversTheTaskTest(unittest.TestCase):
                           "task 78 names %r and the coverage table does not"
                           % phrase)
 
-    def test_ciwf_the_full_suite_is_four_tier_scoped_runs(self):
+    def test_ciwf_the_full_suite_is_a_run_for_each_tier_or_share(self):
         tiers = [s for s in cg.STAGES if s["id"].startswith("suite-")]
-        self.assertEqual(sorted(s["id"] for s in tiers),
-                         sorted("suite-" + t for t in cg.SUITE_TIERS))
+        self.assertEqual(sorted(s["id"] for s in tiers), sorted(
+            "suite-" + t + share for t in cg.SUITE_TIERS
+            for share in (["-" + name for name in cg.SHARES[t]] if t in cg.SHARES
+                          else [""])))
         for stage in tiers:
             argv = stage["argv"]
             self.assertIn("tests/_suite_gate.py", argv,
@@ -242,7 +488,8 @@ class StageTableCoversTheTaskTest(unittest.TestCase):
                           "worse than the recorded baseline' "
                           "(tests/baselines/README.md)" % stage["id"])
             self.assertIn("--tier", argv)
-            self.assertIn(stage["id"].split("-", 1)[1], argv)
+            for word in stage["id"].split("-")[1:]:
+                self.assertIn(word, argv)
 
     def test_ciwf_no_suite_stage_runs_a_whole_tree_discover(self):
         """The collection that intermittently hangs must not be reachable."""

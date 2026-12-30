@@ -5,12 +5,15 @@
 concurrent reader mid-write) would be committed and pushed to every clone by
 autocommit. The fix serializes to a temp file in the same directory, fsyncs, and
 os.replace()s onto index.json — atomic on a single filesystem. Stdlib only.
+
+Since plan 261226-one-start the mechanics live in `core.wholefile`, for every
+file of a memory (`tests/unit/core/test_wholefile.py`); this file holds what is
+promised for the index.
 """
 
 from tests._paths import HAS_MODE_BITS
 
 import ast
-import glob
 import inspect
 import json
 import os
@@ -31,8 +34,8 @@ if os.path.join(REPO_ROOT, "scripts") not in sys.path:
     sys.path.insert(0, os.path.join(REPO_ROOT, "scripts"))
 
 import agentware_lib.core.filelock as filelock  # noqa: E402
+import agentware_lib.core.wholefile as wholefile  # noqa: E402
 import agentware_lib.knowledge.index.indexread as indexread  # noqa: E402
-import agentware_lib.knowledge.index.indexwrite as indexwrite  # noqa: E402
 
 
 class AtomicSaveTests(unittest.TestCase):
@@ -44,7 +47,7 @@ class AtomicSaveTests(unittest.TestCase):
         self.index = os.path.join(self.kdir, "index.json")
 
     def _tmps(self):
-        return glob.glob(os.path.join(self.kdir, ".index.*.tmp"))
+        return [n for n in os.listdir(self.kdir) if wholefile.is_side_file(n)]
 
     def test_uses_atomic_replace(self):
         """The durable-write CALLS, read from the AST rather than the text.
@@ -57,16 +60,22 @@ class AtomicSaveTests(unittest.TestCase):
         this test GREEN. A source grep cannot tell an implementation from a
         sentence about one, so the assertion is now about the calls the
         function makes: the docstring is stripped and the names come from
-        `ast`, which sees code only.
+        `ast`, which sees code only. It follows save_index into the one writer
+        of whole files, and save_index itself opens nothing.
         """
-        tree = ast.parse(textwrap.dedent(inspect.getsource(self.mod.save_index)))
         called = set()
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Call):
-                fn = node.func
-                name = getattr(fn, "attr", None) or getattr(fn, "id", None)
-                if name:
-                    called.add(name)
+        for function in (self.mod.save_index, wholefile.write_whole,
+                         wholefile._flush):
+            tree = ast.parse(textwrap.dedent(inspect.getsource(function)))
+            names = set()
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Call):
+                    fn = node.func
+                    names.add(getattr(fn, "attr", None) or getattr(fn, "id", None))
+            if function is self.mod.save_index:
+                self.assertIn("write_whole", names)
+                self.assertNotIn("open", names)
+            called |= names
         self.assertIn("replace", called,
                       "save_index must rename atomically (os.replace); calls "
                       "found: %s" % sorted(called))
@@ -88,8 +97,7 @@ class AtomicSaveTests(unittest.TestCase):
     def test_partial_write_leaves_original_intact(self):
         with open(self.index, "rb") as f:
             before = f.read()
-        # A set is not JSON-serializable: json.dump raises mid-write, so the
-        # temp file is discarded and os.replace never runs.
+        # A set is not JSON-serializable: it raises before anything is written.
         with self.assertRaises(TypeError):
             self.mod.save_index(self.kdir, {"entries": {1, 2, 3}, "tags": {}})
         with open(self.index, "rb") as f:
@@ -113,7 +121,7 @@ class AtomicSaveTests(unittest.TestCase):
         data["entries"][0]["summary"] = "after a blocked replace"
         with mock.patch.object(filelock, "BUSY_WAITS", waits), \
                 mock.patch.object(filelock.time, "sleep"), \
-                mock.patch.object(indexwrite.os, "replace", replace):
+                mock.patch.object(wholefile.os, "replace", replace):
             try:
                 self.mod.save_index(self.kdir, data)
             except PermissionError:

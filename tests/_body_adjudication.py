@@ -46,15 +46,14 @@ from _body_adjudication_siblings import SIBLING_ROWS  # noqa: E402
 # --------------------------------------------------------------------------
 
 # Task 21 split the dream STEP module into a package with one file per step.
-# The health-gate step's nine checks each became a named `_dream_hg_check_*`
-# helper, so the parent shrank 4854 -> 699 while gaining nine receivers. Naming
-# them individually is what makes this a split rather than a deletion: drop any
+# The health-gate step's checks each became a named `_dream_hg_check_*`
+# helper, so the parent shrank 4854 -> 699 while gaining nine receivers. Two went
+# with the saver (see the row). Naming them individually is what makes this a split rather than a deletion: drop any
 # one check and the gate reddens on a missing absorber.
 _DREAM_HG = "scripts/agentware_lib/features/dreamsteps/stephealthgate.py"
 _DREAM_HG_CHECKS = (
     "_dream_hg_check_config", "_dream_hg_check_cron", "_dream_hg_check_gitignore",
     "_dream_hg_check_identity", "_dream_hg_check_kb_structure",
-    "_dream_hg_check_kdir_drift", "_dream_hg_check_rebase",
     "_dream_hg_check_sentinel", "_dream_hg_check_templates",
 )
 
@@ -179,38 +178,7 @@ _LINT_CMD_RECEIVERS = [_PLANLINT + "::" + n for n in (
     "_plan_lint_read",              # path read + R1 parse
     "_emit_plan_lint")]             # the text/json rendering half
 
-_STAGING = "scripts/agentware_lib/ops/staging.py"
-_KBCOMMIT_RECEIVERS = [_STAGING + "::" + n for n in (
-    "_kb_commit_subject",   # the whole conventional-commit subject derivation
-    "_git_add_batched")]    # the staging call, now argv-batched
-
 ADJUDICATIONS = {
-    "cmd_kb_git_commit": {
-        "adjudication": "decomposed",
-        "host": _STAGING,
-        "floor_chars": 2643,
-        "absorbs": list(_KBCOMMIT_RECEIVERS),
-        "rationale": "Task 57 widened the de-commit sweep from the nine derived "
-                     "artifacts to the whole declared ignore contract, which "
-                     "pushed this handler further past caps it was already over "
-                     "(the ceiling fixture named it at 20 branches). Its densest "
-                     "branch cluster was subject derivation -- a pure function of "
-                     "(args, changed paths) with no git state in it -- so that "
-                     "became `_kb_commit_subject`, and the three-statement "
-                     "`git add` tail became `_git_add_batched` when the path list "
-                     "stopped being bounded. Every statement that left the "
-                     "handler is accounted for in one of the two receivers; the "
-                     "extraction was verified statement-by-statement against the "
-                     "pre-move body, not by eye. The move CREATED a contract no "
-                     "gate can see -- the refusal is now signalled by returning "
-                     "None -- and that CLI-unreachable defensive branch is locked "
-                     "behaviourally by `KbCommitSubjectContractTest` in "
-                     "`tests/unit/ops/test_kb_git.py`, whose three cases were each proven "
-                     "to redden (drop the handler's None arm; make the helper "
-                     "fall back instead of refusing; give the handler its own "
-                     "diverging copy of one branch). The four derivation branches "
-                     "keep their pre-existing end-to-end coverage, untouched.",
-    },
     "_plan_skeleton": {
         "adjudication": "decomposed",
         "host": _PLANNEW,
@@ -282,11 +250,15 @@ ADJUDICATIONS = {
     "_dream_health_gate_checks": {
         "adjudication": "decomposed",
         "host": _DREAM_HG,
-        "floor_chars": 699,
+        "floor_chars": 662,
         "absorbs": [_DREAM_HG + "::" + n for n in _DREAM_HG_CHECKS],
         "rationale": "Task 21 split the dream step module into one file per "
-                     "step; the nine health checks became named helpers in the "
-                     "same file. Logic relocated, not removed.",
+                     "step; the health checks became named helpers in the same "
+                     "file. Two of the nine are gone on purpose: the one that told "
+                     "a person to abort an open rebase (the steps that wait for it "
+                     "name it now, tests/unit/features/test_dreamgit.py) and the one "
+                     "that wrote a memory folder into the settings "
+                     "(tests/unit/features/test_stephealthgate.py).",
     },
     "build_index_from_frontmatter": {
         "adjudication": "decomposed",
@@ -347,9 +319,12 @@ ADJUDICATIONS = {
     # for doing exactly that.
     "git_entry_ids_at_ref": {
         "adjudication": "superseded",
-        "floor_chars": 1648,
-        "rationale": "Task 20 removed the internal plan-artifact reference from "
-                     "the docstring. Prose only -- the code is byte-identical.",
+        "floor_chars": 1480,
+        "rationale": "The ids are read by `entry_ids_of`, which the saver asks "
+                     "too, from one listing and one git for all texts. The old "
+                     "code asked git once per file, and listed only below the top "
+                     "of the repository: in a team it found no entry at all "
+                     "(tests/unit/ops/test_kb_git_contract.py, `..._of_a_team`).",
     },
 
     # ----------------------------------------------------------------------

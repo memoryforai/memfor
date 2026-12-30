@@ -31,7 +31,7 @@ working, this document goes red before a reader can be misled by it.
 | ```` ```python path=<file> ```` | write that file with exactly this body |
 | ```` ```diff path=<file> ```` | apply this hunk to that file: the `-` lines are replaced by the `+` lines |
 
-Counts in the prose (`128` surfaces, `203` modules) are this tree's values on the
+Counts in the prose (`130` surfaces, `203` modules) are this tree's values on the
 day the step was written. Yours will differ once verbs land after this one; the
 **shape** of each step does not.
 
@@ -279,8 +279,8 @@ the scaffold: *a generator that moved its own pin would certify its own change.*
 ```
 
 ```diff path=tests/gates/test_parser_golden.py
--EXPECTED_SURFACES = 129
-+EXPECTED_SURFACES = 130
+-EXPECTED_SURFACES = 131
++EXPECTED_SURFACES = 132
 ```
 
 `EXPECTED_SURFACES` counts `1 root + verbs + sub-verbs`: raise it by one per new

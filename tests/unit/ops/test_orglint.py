@@ -46,6 +46,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = TESTS_DIR
 REPO = os.path.dirname(HERE)
@@ -53,6 +54,7 @@ if os.path.join(REPO, "scripts") not in sys.path:
     sys.path.insert(0, os.path.join(REPO, "scripts"))
 
 import agentware_lib.core.config as config                     # noqa: E402
+import agentware_lib.core.linkedpath as linkedpath             # noqa: E402
 from agentware_lib.core.orgkeys import ORG_ROOT_KEY            # noqa: E402
 from agentware_lib.ops.orglint import (                        # noqa: E402
     _lint_entry,
@@ -265,6 +267,12 @@ class SharedRootTest(OrgLintCase):
         self.assertEqual(self.rules(), ["O6"])
         self.assertEqual(self.errors[0]["file"], "shared/deep/note.md")
 
+    def test_a_folder_that_leads_away_is_not_read(self):
+        _write(os.path.join(self.shared, "his", "note.md"), "<<<<<<< HEAD\n")
+        with mock.patch.object(linkedpath, "is_link", lambda p: p.endswith("his")):
+            _lint_shared_root(self.root, self.err)
+        self.assertEqual(self.rules(), [])
+
     @unittest.skipUnless(CAN_DENY_READ, "permission bits do not stop a read here")
     def test_an_unreadable_shared_blob_is_skipped_not_raised(self):
         locked = _write(os.path.join(self.shared, "locked.md"), "<<<<<<< HEAD\n")
@@ -471,6 +479,16 @@ class LintOrgTest(OrgLintCase):
         from_nowhere = lint_org(None)
         self.assertEqual(from_alpha, from_beta)
         self.assertEqual(from_alpha, from_nowhere)
+
+    def test_what_team_create_writes_is_clean(self):
+        """The id beside the notes, and the one in each row of the member list."""
+        _write(os.path.join(self.alpha, ".team-id"), "0123456789abcdef0123\n")
+        _write(os.path.join(self.teams, "registry.json"), json.dumps({
+            "teams": [{"name": "alpha"}],
+            "members": [{"user": "ana", "team": "alpha",
+                         "team_id": "0123456789abcdef0123"}]}))
+        rep = lint_org(self.alpha, strict=True)
+        self.assertEqual((rep["ok"], rep["errors"]), (True, []))
 
     def test_ok_is_false_iff_there_are_errors_never_warnings(self):
         _write(os.path.join(self.alpha, "templates", "learning-template.md"),

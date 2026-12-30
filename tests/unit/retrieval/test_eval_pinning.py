@@ -214,11 +214,11 @@ class ABGateIntegrationTest(SyntheticKBTestCase):
         shutil.copytree(os.path.dirname(CLI_PATH), os.path.join(repo, "scripts"),
                         ignore=shutil.ignore_patterns("__pycache__", "*.pyc",
                                                       ".DS_Store"))
-        if self._git(repo, "init", "-q").returncode != 0:
-            self.skipTest("git init failed")
+        made = self._git(repo, "init", "-q")
+        self.assertEqual(made.returncode, 0, made.stderr)
         self._git(repo, "add", "-A")
-        if self._git(repo, "commit", "-q", "-m", "base").returncode != 0:
-            self.skipTest("git commit failed")
+        made = self._git(repo, "commit", "-q", "-m", "base")
+        self.assertEqual(made.returncode, 0, made.stderr)
         orig_root = CLI.REPO_ROOT
         CLI.REPO_ROOT = repo
         self.addCleanup(setattr, CLI, "REPO_ROOT", orig_root)

@@ -21,6 +21,10 @@ C live there and the shared workflow reader in `_ci_workflow_support.py`.
      a declared one that has started passing.
 """
 
+import ast
+import contextlib
+import glob
+import io
 import json
 import os
 import shutil
@@ -28,6 +32,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 from tests.gates._ci_workflow_support import (  # noqa: F401
     ENTRYPOINT_REL, GATE_COMMAND_PATTERNS, REPO_ROOT, WORKFLOW, WORKFLOW_REL,
@@ -321,6 +326,113 @@ class KnownFailureLedgerTest(unittest.TestCase):
             self.assertIn(row["tier"], sg.TIERS)
 
 
+class StartProfileTest(unittest.TestCase):
+    """The profile `start`: three systems, the real programs, and no skip."""
+
+    SKIPS = {"skip", "skipIf", "skipUnless", "skipTest", "SkipTest"}
+    MODULES = [m for m, _systems, _reason in cg.START_MODULES]
+
+    @staticmethod
+    def path(module):
+        return module.replace(".", "/") + ".py"
+
+    def skips_in(self, source):
+        """Every name in the CODE that skips a test; texts do not count."""
+        return sorted({getattr(node, word, None)
+                       for node in ast.walk(ast.parse(source))
+                       for word in ("attr", "id", "name")} & self.SKIPS)
+
+    def module_run(self, body):
+        """`--module` on an invented module in a tree of its own."""
+        tmp = tempfile.mkdtemp(prefix="agentware-start-")
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        os.makedirs(os.path.join(tmp, "tests"))
+        shutil.copy(os.path.join(REPO_ROOT, "tests", "_suite_gate.py"),
+                    os.path.join(tmp, "tests"))
+        with open(os.path.join(tmp, "tests", "test_x.py"), "w",
+                  encoding="utf-8") as f:
+            f.write("import unittest\nclass T(unittest.TestCase):\n" + body)
+        proc = subprocess.run(
+            [sys.executable, "tests/_suite_gate.py", "--module", "tests.test_x"],
+            cwd=tmp, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        return proc.returncode, proc.stdout
+
+    def test_start_every_module_is_there_once_with_known_systems(self):
+        self.assertEqual(len(self.MODULES), len(set(self.MODULES)))
+        for module, systems, reason in cg.START_MODULES:
+            self.assertTrue(os.path.isfile(os.path.join(REPO_ROOT,
+                                                        self.path(module))), module)
+            self.assertTrue(systems and set(systems) <= set(cg.SYSTEMS), module)
+            if set(systems) != set(cg.SYSTEMS):
+                self.assertGreater(len(reason), 40, "%s runs on %s only and does "
+                                   "not say why" % (module, systems))
+
+    def test_start_a_module_that_needs_the_programs_stands_in_the_profile(self):
+        self.assertEqual(set(cg.NEEDS_REAL_PROGRAMS) - set(self.MODULES), set())
+
+    def test_start_exactly_these_modules_are_left_out_by_folder(self):
+        """No other test can vanish from ci.yml, and none of these is run there."""
+        users = {os.path.relpath(p, REPO_ROOT).replace(os.sep, "/")
+                 for p in glob.glob(os.path.join(REPO_ROOT, "tests", "**",
+                                                 "test_*.py"), recursive=True)
+                 if "leave_to_start_yml as load_tests" in _read(p)}
+        users.discard("tests/gates/test_ci_gate_stages.py")
+        self.assertEqual(users, {self.path(m) for m in cg.NEEDS_REAL_PROGRAMS})
+        loader = unittest.TestLoader()
+        some = unittest.TestSuite([unittest.FunctionTestCase(len)])
+        self.assertIs(cg.leave_to_start_yml(loader, some, None), some)
+        self.assertEqual(cg.leave_to_start_yml(
+            loader, some, "test*.py").countTestCases(), 0)
+
+    def test_start_no_module_can_skip(self):
+        for module in self.MODULES:
+            self.assertEqual(self.skips_in(_read(self.path(module))), [], module)
+        for planted in ("@unittest.skipIf(True, 'x')\ndef f(): pass",
+                        "from unittest import skip", "self.skipTest('x')",
+                        "@unittest.skipUnless(0, 'x')\ndef f(): pass",
+                        "raise unittest.SkipTest"):
+            self.assertTrue(self.skips_in(planted), planted)
+
+    def test_start_a_skipped_red_or_missing_test_is_red(self):
+        ok = "    def test_a(self): pass\n"
+        code, said = self.module_run(ok)
+        self.assertEqual(code, 0, said)
+        for body, word in (
+                (ok + "    @unittest.skip('later')\n    def test_b(self): pass\n",
+                 "SKIPPED tests.test_x.T.test_b"),
+                (ok + "    def test_b(self): self.fail()\n",
+                 "RED tests.test_x.T.test_b"),
+                (ok + "    @unittest.expectedFailure\n"
+                 "    def test_b(self): pass\n", "RED tests.test_x.T.test_b"),
+                ("    pass\n", "EMPTY tests.test_x"),
+                ("    def broken(:\n", "RED ")):
+            code, said = self.module_run(body)
+            self.assertEqual(code, 1, said)
+            self.assertIn(word, said)
+
+    def test_start_each_system_runs_its_own_modules_and_ci_yml_none(self):
+        here = [s["id"] for s in cg.stages_for(cg.START)]
+        want = ["start-" + m.rsplit(".", 1)[1][5:] for m, systems, _ in
+                cg.START_MODULES if cg.system_name() in systems]
+        self.assertEqual(here, want)
+        self.assertEqual([s for s in cg.stages_for(cg.FULL)
+                          if s["id"].startswith("start-")], [])
+        self.assertEqual([cg.system_name(p) for p in ("darwin", "linux", "win32")],
+                         list(cg.SYSTEMS))
+
+    def test_start_a_run_of_the_suite_names_what_it_leaves_out(self):
+        saved, cg.run = cg.run, lambda *a, **k: ([], True)
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                cg.main([])
+        finally:
+            cg.run = saved
+        for module in cg.NEEDS_REAL_PROGRAMS:
+            self.assertIn("left to start.yml, needs the real programs: " + module,
+                          out.getvalue())
+
+
 class StageRunnerTest(unittest.TestCase):
     """The runner's own contracts — filters, guards and exit codes."""
 
@@ -360,6 +472,88 @@ class StageRunnerTest(unittest.TestCase):
         result = cg.run_stage(stage, echo=False)
         self.assertEqual(result["returncode"], 3)
         self.assertFalse(result["ok"])
+
+    def run_planned(self, planned, **more):
+        """`run` over invented stages -> (their ids in the results, ok, what is said)."""
+        saved, cg.stages_for = cg.stages_for, lambda *a: planned
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                results, ok = cg.run(**more)
+        finally:
+            cg.stages_for = saved
+        return results, ok, out.getvalue()
+
+    @staticmethod
+    def invented(sid, code, beside=True):
+        return cg._stage(sid, sid, ("python3", "-c", code), (cg.FULL,), "x" * 70,
+                         beside=beside)
+
+    def test_ciwf_the_long_stages_run_side_by_side_and_after_the_others(self):
+        """Each of two waits for the other one: one after the other neither ends."""
+        tmp = tempfile.mkdtemp(prefix="agentware-lanes-")
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        meet = ("import os, sys, time\nmine, his = %r\n"
+                "assert os.path.exists('alone')\nopen(mine, 'w').close()\n"
+                "end = time.time() + 60\n"
+                "while not os.path.exists(his):\n"
+                "    assert time.time() < end, 'I was alone'\n    time.sleep(0.05)\n")
+        planned = [
+            self.invented("a", "import os; os.chdir(%r)\n" % tmp + meet % (("a", "b"),)),
+            self.invented("b", "import os; os.chdir(%r)\n" % tmp + meet % (("b", "a"),)),
+            self.invented("alone", "open(%r, 'w').close()" % os.path.join(
+                tmp, "alone"), beside=False)]
+        with mock.patch.object(os, "cpu_count", return_value=2):
+            results, ok, said = self.run_planned(planned)
+        self.assertTrue(ok, said)
+        self.assertEqual([r["id"] for r in results], ["a", "b", "alone"])
+        self.assertTrue(said.startswith("PASS alone "), said)
+
+    def test_ciwf_a_stage_beside_others_has_a_home_and_a_folder_of_its_own(self):
+        code = ("import json, os, tempfile\nprint(json.dumps([os.environ['HOME'], "
+                "tempfile.gettempdir(), os.environ['AGENTWARE_NESTED_UNITTEST'], "
+                "os.environ['PYTHONDONTWRITEBYTECODE']]))")
+        homes = [json.loads(cg.run_stage(self.invented(sid, code), echo=False)[
+            "output"]) for sid in "ab"]
+        self.assertEqual([h[2:] for h in homes], [["1", "1"]] * 2)
+        for place in (0, 1):
+            seen = {homes[0][place], homes[1][place], os.environ.get("HOME"),
+                    tempfile.gettempdir()}
+            self.assertEqual(len(seen), 4, seen)
+        # Beside the folder of this process, not in it, or a path gets too long.
+        with tempfile.TemporaryDirectory(prefix="lanes-") as outer:
+            outer = os.path.realpath(outer)
+            home = os.path.join(outer, "aw-clean-x", "home")
+            _argv, env = cg.own_home(["x"], cg.child_env({"AGENTWARE_TESTS_CLEAN": home}))
+            self.assertEqual(env["TMPDIR"], outer)
+
+    def test_ciwf_a_red_stage_beside_others_is_red_and_fail_fast_stops(self):
+        red = self.invented("red", "print('why'); raise SystemExit(3)")
+        after = self.invented("after", "pass")
+        results, ok, said = self.run_planned([red, after])
+        self.assertEqual((ok, [r["ok"] for r in results]), (False, [False, True]))
+        self.assertIn("FAIL red ", said)
+        self.assertIn("     | why\n", said)
+        with mock.patch.object(os, "cpu_count", return_value=1):
+            results, ok, _said = self.run_planned([red, after], fail_fast=True)
+        self.assertEqual((ok, [r["id"] for r in results]), (False, ["red"]))
+
+    def test_ciwf_exactly_the_long_stages_run_beside_others(self):
+        """A stage that opens the real programs measures, so nothing runs beside it."""
+        self.assertEqual({s["id"] for s in cg.STAGES if s["beside"]}, {
+            "parity-sweep", *(s["id"] for s in cg._suite_stages()),
+            *("start-" + m.rsplit(".", 1)[1][5:] for m, _s, _r in cg.START_MODULES
+              if cg.runs_beside(m, cg.system_name()))})
+
+    def test_ciwf_on_windows_nothing_runs_beside_a_test_of_a_dead_git(self):
+        """There the saver cannot tell the git of another stage from one in its own
+        folder, waits for it and gives up."""
+        modules = [m for m, _s, _r in cg.START_MODULES]
+        self.assertLessEqual(set(cg.ALONE_ON_WINDOWS), set(modules))
+        self.assertEqual([m for m in modules if not cg.runs_beside(m, "linux")],
+                         [m for m in modules if m in cg.NEEDS_REAL_PROGRAMS])
+        self.assertEqual({m for m in modules if not cg.runs_beside(m, "windows")},
+                         set(cg.NEEDS_REAL_PROGRAMS + cg.ALONE_ON_WINDOWS))
 
     def test_ciwf_every_python_entrypoint_stage_uses_python3(self):
         """Direct script execution fails on platforms without shebang support."""

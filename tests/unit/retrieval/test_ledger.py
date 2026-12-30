@@ -17,6 +17,7 @@ nested-unittest recursion guard is set so `--record` does NOT re-spawn the suite
 
 import json
 import os
+from unittest import mock
 
 try:
     from tests._fixtures import SyntheticKBTestCase, load_cli
@@ -25,6 +26,9 @@ except ImportError:  # allow `python3 -m unittest tests.unit.retrieval.test_ledg
 
 
 CLI = load_cli()
+
+import agentware_lib.core.filelock as filelock  # noqa: E402
+import agentware_lib.retrieval.ledger as ledger  # noqa: E402
 
 # Headline metric block shared by the synthetic results below.
 _METRICS = {
@@ -176,6 +180,19 @@ class AppendOnlyTest(SyntheticKBTestCase):
         self.assertFalse(os.path.exists(os.path.dirname(path)))
         CLI.append_ledger_row(path, {"commit": "x", "run": "t"})
         self.assertTrue(os.path.isfile(path))
+
+
+class AppendToMemoryTest(SyntheticKBTestCase):
+
+    def test_a_row_waits_for_the_lock_of_the_memory_or_is_not_written(self):
+        path = os.path.join(self.kdir, ledger.HISTORY_REL)
+        with mock.patch.object(filelock, "flock_within", lambda *_a: False):
+            with self.assertRaises(filelock.NoLock):
+                ledger.append_to_memory(self.kdir, {"run": 1})
+        self.assertFalse(os.path.exists(path))
+        ledger.append_to_memory(self.kdir, {"run": 1})
+        with open(path, encoding="utf-8") as fh:
+            self.assertEqual(fh.read(), '{"run": 1}\n')
 
 
 class RecordEndToEndTest(SyntheticKBTestCase):

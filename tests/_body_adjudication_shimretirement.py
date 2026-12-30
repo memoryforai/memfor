@@ -32,7 +32,6 @@ _IDXVALIDATE = "scripts/agentware_lib/knowledge/index/indexvalidate.py"
 _IDXREBUILD = "scripts/agentware_lib/knowledge/index/indexrebuild.py"
 _STEPDETECT = "scripts/agentware_lib/features/dreamsteps/stepdetectreport.py"
 _STEPAUDIT = "scripts/agentware_lib/features/dreamsteps/stepaudit.py"
-_STEPKBPULL = "scripts/agentware_lib/features/dreamsteps/stepkbpull.py"
 _FRESHNESS = "scripts/agentware_lib/ops/freshness.py"
 _ALERTS = "scripts/agentware_lib/ops/alerts.py"
 _DERIVE = "scripts/agentware_lib/ops/derive.py"
@@ -208,19 +207,6 @@ SHIM_RETIREMENT_ROWS = {
                      "results are both pure readers over the capture; the step "
                      "keeps the dispatch and the change-gate.",
     },
-    "_dream_step_kb_pull": {
-        "adjudication": "decomposed",
-        "host": _STEPKBPULL,
-        "floor_chars": 1366,
-        "absorbs": [_STEPKBPULL + "::" + n for n in (
-            "_dream_pull_resolve_derived", "_dream_pull_skip_reason",
-            "_dream_pull_ok", "_dream_pull_offline_reason",
-            "_dream_pull_head_sha")],
-        "rationale": "Each precondition that can SKIP the pull became its own "
-                     "named reason function, so the step reads as the sequence of "
-                     "reasons it can decline. The derived-file reconcile is the "
-                     "one that mutates and is named separately for that reason.",
-    },
     "_print_stale_report": {
         "adjudication": "decomposed",
         "host": _FRESHNESS,
@@ -339,10 +325,12 @@ SHIM_RETIREMENT_ROWS = {
     "_ensure_kb_gitignore": {
         "adjudication": "decomposed",
         "host": _KBLAYOUT,
-        "floor_chars": 1425,
-        "absorbs": [_KBLAYOUT + "::_gitignore_rule_line"],
+        "floor_chars": 1386,
+        "absorbs": [_KBLAYOUT + "::_gitignore_rule_line",
+                    "scripts/agentware_lib/core/wholefile.py::write_whole"],
         "rationale": "Rendering one normalized rule line is shared between the "
                      "scaffold and the append-if-missing path, so the two cannot "
-                     "disagree about whether a rule already exists.",
+                     "disagree about whether a rule already exists. Both write "
+                     "through `core.wholefile`, so the file is never half there.",
     },
 }

@@ -55,11 +55,13 @@ _OVER_CAP_FUNCTION = (
 
 
 from _parity_history_probes import HISTORY_PROBES  # noqa: E402
+from _parity_saving_probes import SAVING_PROBES  # noqa: E402
 
 #: {row id: mutation spec}. Every entry is verified by the sweep; a row without
 #: one fails `python3 tests/_parity_sweep.py --check`.
 MUTATION_PROBES = {
     **HISTORY_PROBES,
+    **SAVING_PROBES,
     # ------------------------------------------------------------- cli_surface
     "surface:scaffold": {
         "kind": "replace",
@@ -123,8 +125,8 @@ MUTATION_PROBES = {
     "docs:walkthrough-is-executed": {
         "kind": "replace",
         "path": "docs/add-a-feature.md",
-        "find": "-EXPECTED_SURFACES = 129\n+EXPECTED_SURFACES = 130",
-        "replace": "-EXPECTED_SURFACES = 128\n+EXPECTED_SURFACES = 130"
+        "find": "-EXPECTED_SURFACES = 131\n+EXPECTED_SURFACES = 132",
+        "replace": "-EXPECTED_SURFACES = 130\n+EXPECTED_SURFACES = 132"
     },
     "skills:modular-development-procedure": {
         "kind": "delete-path",
@@ -187,7 +189,7 @@ MUTATION_PROBES = {
     "dream:never-mutates-the-package-tree": {
         "kind": "append",
         "path": "scripts/agentware_lib/features/dreamsteps/dreamgit.py",
-        "text": "\n\ndef _dream_revert_worktree(target, sha):\n    \"\"\"Restored hard-reset in the dream corpus (the invariant this row gates).\"\"\"\n    return _git_timed(target, \"reset\", \"--hard\", sha)\n"
+        "text": "\n\ndef _dream_revert_worktree(target, sha):\n    \"\"\"Restored hard-reset in the dream corpus (the invariant this row gates).\"\"\"\n    return _git(target, \"reset\", \"--hard\", sha)\n"
     },
     # ------------------------------------------------------ evaluation_quality
     "eval:ab-gate-layout-aware-extraction": {
@@ -215,13 +217,13 @@ MUTATION_PROBES = {
     "kb:atomic-durable-write": {
         "kind": "replace",
         "path": "scripts/agentware_lib/knowledge/index/indexwrite.py",
-        "find": "    fd, tmp = tempfile.mkstemp(prefix=\".index.\", suffix=\".tmp\", dir=d)\n    try:\n        with os.fdopen(fd, \"w\", encoding=\"utf-8\", newline=\"\\n\") as f:\n            json.dump(data, f, indent=2, ensure_ascii=False)\n            f.write(\"\\n\")\n            f.flush()\n            os.fsync(f.fileno())\n        os.chmod(tmp, _replace_mode(path))\n        # Readers (recall, the dashboard, a virus scanner) take no lock, and on\n        # Windows any of them blocks the replace.\n        filelock.retry_busy(lambda: os.replace(tmp, path))\n    except BaseException:",
-        "replace": "    tmp = os.path.join(d, \".index.donor.unused\")\n    try:\n        with open(path, \"w\", encoding=\"utf-8\") as f:\n            json.dump(data, f, indent=2, ensure_ascii=False)\n            f.write(\"\\n\")\n    except BaseException:"
+        "find": "    wholefile.write_whole(indexread.index_path(kdir), text)",
+        "replace": "    with open(indexread.index_path(kdir), \"w\", encoding=\"utf-8\") as f:\n        f.write(text)"
     },
     "kb:reentrant-index-lock": {
         "kind": "replace",
         "path": "scripts/agentware_lib/knowledge/index/indexlock.py",
-        "find": "    st[\"rlock\"].acquire()  # RLock: reentrant per-thread, serializes threads\n",
+        "find": "    end = time.monotonic() + LOCK_WAIT_SECONDS\n",
         "replace": "    yield\n    return\n"
     },
     "kb:quarantine-and-continue-rebuild": {
@@ -511,9 +513,9 @@ MUTATION_PROBES = {
     },
     "sec:push-retry-backoff-jitter": {
         "kind": "replace",
-        "path": "scripts/agentware_lib/ops/kbsync.py",
-        "find": "    for attempt in range(1, attempts + 1):",
-        "replace": "    for attempt in range(1, 1):"
+        "path": "scripts/agentware_lib/ops/savesend.py",
+        "find": "        while not self._turn():",
+        "replace": "        if not self._turn():"
     },
     "sec:knowledge-content-injection-scan": {
         "kind": "replace",

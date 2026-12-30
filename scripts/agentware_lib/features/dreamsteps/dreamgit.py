@@ -1,107 +1,53 @@
-"""agentware_lib.features.dreamsteps.dreamgit -- the dream cycle's git primitives: the hard-timeout runner + the post-pull conflict check (layer: features).
+"""agentware_lib.features.dreamsteps.dreamgit -- what the dream steps ask git and the saver before they work, and how an answer fits into the journal (layer: features).
 
-Owns: the per-pull hard timeout budget (DREAM_PULL_TIMEOUT), the process-group
-killing git runner an unattended cron can never hang on (_git_timed), and the
-autostash-pop conflict detector a successful pull is followed by
-(_dream_pull_post_check). Every target is the KNOWLEDGE BASE work tree; the
-package repository is NEVER a target (see the RETIRED note in
-dreamsteps.stepkbpull) -- all package updates are delegated to the dedicated
-verified signed-tag updater, so no function here reaches paths.REPO_ROOT.
-Does NOT own: the perf clock / capture harness / fingerprint / report path ->
-dreamsteps.dreamcapture; the KB-pull STEP that drives these ->
-dreamsteps.stepkbpull; the registry -> dreamsteps.registry. See
-catalog/modules.json.
-Layer deps: core (gitio) DOWNWARD only -- the git primitives (_git) are imported
-BY NAME; stdlib os/subprocess at module scope. No sibling package import beyond
-that, so it cannot cycle.
-Fan-in: 1 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
-Determinism: _git_timed returns a synthetic rc 124 (like GNU timeout) rather than
-raising, so a hung remote degrades to a clean SKIP instead of crashing an
-unattended cycle (INV-2). _dream_pull_post_check acts ONLY on real unmerged
-conflict states (UU/AA/DU/UD) -- a merely dirty tree is the user's legitimate
-in-progress work and is never touched.
+Owns: _dream_open_work, the sentence about a rebase, a merge or a clash that a person
+has open in the memory; _dream_short_head, the commit a memory stands at; _dream_said,
+the sentences of the saver as one-line entries of a step's result.
+Does NOT own: any write to git. The night saves, receives and sends through the saver
+like everybody else (agentware_lib.ops.staging, agentware_lib.ops.typedword), and
+tests/gates/test_one_git_writer.py holds that. The package repository is never asked for
+anything here (see the RETIRED note in dreamsteps.stepkbpull); the steps themselves ->
+dreamsteps.step<step>. See catalog/modules.json.
+Layer deps: core (gitio BY NAME, say) + ops (gitenv, saverundo), all DOWNWARD. No sibling
+of the package is imported, so it cannot cycle.
+Fan-in: 3 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
+Determinism: it only looks (INV-2). Open work belongs to the person: it is named, and
+nothing here ends it or says how to give it up.
 """
 
-import os
-import subprocess
+import agentware_lib.core.say as say
+import agentware_lib.ops.gitenv as gitenv
+import agentware_lib.ops.saverundo as saverundo
 
-import agentware_lib.core.gitio as gitio
 from agentware_lib.core.gitio import _git
 
 
-DREAM_PULL_TIMEOUT = 300  # 5 min per pull step — prevents indefinite hangs
+def _dream_open_work(kdir):
+    """What a person has open in this memory, in one line, or None.
 
-
-def _git_timed(target, *args, **kwargs):
-    """Like _git but with a hard timeout (DREAM_PULL_TIMEOUT seconds).
-
-    On timeout, kills the ENTIRE process group (git + its children like ssh,
-    git-remote-https, pack-objects) to prevent orphaned processes consuming
-    bandwidth. Returns a synthetic rc 124 (like GNU timeout). The git process
-    is killed but the repo is NOT left in a broken state — git fetch/pull are
-    atomic (refs update only on success), and a killed rebase leaves a
-    rebase-in-progress that the pre-flight check handles on the next cycle.
+    Meanwhile nothing can be saved, and the files may be half of one side and half of
+    the other.
     """
-    timeout = kwargs.pop("timeout", DREAM_PULL_TIMEOUT)
-    cmd = ["git", "-C", target] + [str(a) for a in args]
-    try:
-        # start_new_session=True puts git in its own process group so we can
-        # kill the entire group (git + ssh + pack-objects) on timeout.
-        proc = subprocess.Popen(
-            cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-            text=True, encoding="utf-8", errors="replace", start_new_session=True, **kwargs)
-        with proc:
-            try:
-                stdout, stderr = proc.communicate(timeout=timeout)
-            except subprocess.TimeoutExpired:
-                # Kill the entire process group, not just the leader
-                gitio._kill_tree(proc)
-                proc.wait()
-                return subprocess.CompletedProcess(
-                    cmd, 124, "", "timed out after %ds" % timeout)
-            return subprocess.CompletedProcess(cmd, proc.returncode, stdout, stderr)
-    except FileNotFoundError:
-        return subprocess.CompletedProcess(cmd, 127, "", "git: command not found")
-    except OSError as exc:
-        return subprocess.CompletedProcess(cmd, 126, "", "OS error: %s" % exc)
-
-
-def _dream_pull_post_check(target):
-    """After a successful pull, detect autostash-pop conflicts.
-
-    When --autostash pops and conflicts, git returns 0 for the pull but leaves
-    conflict markers in the work tree (shown as UU in porcelain status). A
-    dirty-but-no-conflicts tree is FINE — it just means the stash was re-applied
-    successfully (the user had legitimate uncommitted edits). Only act on actual
-    CONFLICT state (UU/AA/DU/UD). Returns a warning string or None.
-
-    CRITICAL: never run destructive commands (checkout --, clean -fd) on the
-    target unless there are REAL unmerged conflicts. The tree may be dirty with
-    the user's legitimate in-progress work.
-    """
-    cp = _git(target, "status", "--porcelain")
-    if cp.returncode != 0:
+    clone = gitenv.Clone(kdir)
+    work = saverundo.opened(clone) if clone.known else None
+    if work is None:
         return None
-    has_conflicts = any(
-        line[:2] in ("UU", "AA", "DU", "UD")
-        for line in cp.stdout.splitlines() if len(line) >= 2)
-    if not has_conflicts:
-        return None
-    # Real conflict from autostash pop. In stash-pop semantics:
-    #   "ours"   = current HEAD (the freshly-pulled/rebased state — what we want)
-    #   "theirs" = the stashed local edits (what we want to discard on conflict)
-    # Accept --ours to keep the pulled version for conflicted files only.
-    for line in cp.stdout.splitlines():
-        if len(line) >= 2 and line[:2] in ("UU", "AA", "DU", "UD"):
-            path = line[3:].strip()
-            if path:
-                _git(target, "checkout", "--ours", "--", path)
-                _git(target, "add", "--", path)
-    return "autostash pop conflicted — kept pulled version (stash preserved)"
+    return _dream_said([say.saved(work.refusal.situation, **work.refusal.parts)])[0]
+
+
+def _dream_short_head(kdir):
+    """The commit that the memory stands at, short, or "?" if git cannot say."""
+    head = _git(kdir, "rev-parse", "--short", "HEAD")
+    return head.stdout.strip() if head.returncode == 0 else "?"
+
+
+def _dream_said(sentences):
+    """Sentences of the saver, one line each: a journal entry has one line per step."""
+    return [" ".join(sentence.split()) for sentence in sentences]
 
 
 _EXPORTS = [
-    "DREAM_PULL_TIMEOUT",
-    "_git_timed",
-    "_dream_pull_post_check",
+    "_dream_open_work",
+    "_dream_short_head",
+    "_dream_said",
 ]

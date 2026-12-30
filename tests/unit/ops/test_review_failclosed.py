@@ -359,8 +359,7 @@ class DiffSourceFailClosedTests(unittest.TestCase):
         for args in (("init",), ("config", "user.email", "t@example.com"),
                      ("config", "user.name", "t")):
             cp = self.mod._git(self.repo, *args)
-            if cp.returncode != 0:
-                self.skipTest("git unavailable: %s" % cp.stderr)
+            self.assertEqual(cp.returncode, 0, cp.stderr)
         with open(os.path.join(self.repo, "a.txt"), "w",
                   encoding="utf-8") as f:
             f.write("seed\n")

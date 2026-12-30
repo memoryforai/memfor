@@ -41,6 +41,7 @@ import os
 import time
 
 import agentware_lib.core.config as config
+import agentware_lib.knowledge.index as index
 from agentware_lib.core.config import resolve_knowledge_dir
 from agentware_lib.core.dates import _now_iso
 from agentware_lib.core.projectcontext import _canonical_project_key, _resolve_context
@@ -437,7 +438,8 @@ def _transcript_mine(kdir, backfill=False, session_cap=None):
         os.makedirs(os.path.dirname(qpath), exist_ok=True)
     except OSError:
         return 0
-    with _prefer_queue_lock(qpath) as lf:
+    # The memory's lock first, then the queue's: the same order everywhere.
+    with index._index_lock(kdir), _prefer_queue_lock(qpath) as lf:
         if lf is None:
             return 0
         try:

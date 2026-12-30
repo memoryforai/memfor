@@ -111,6 +111,13 @@ reproduced locally by running that line, and a gate cannot be added to one side
 without the other. `--list` prints the stage table with the reason each stage
 exists; `--stage <id>` runs one; `--fail-fast` stops at the first red.
 
+On GitHub the same stages run on three Macs side by side, `--part sweep`,
+`--part unit` and `--part wide`, and a last job, `gate (tests/_ci_gate.py)`, is
+green only if all three are. A new stage needs a place in `PARTS` in
+`tests/_ci_gate.py`; without one, no part runs and a test names the stage. The tier
+`integration` is several stages that run side by side (`SHARES` in
+`tests/_suite_gate.py`); a new module of it runs in the last of them by itself.
+
 **Just cloned?** One command takes a fresh clone to a verified working state —
 no install step, no network:
 

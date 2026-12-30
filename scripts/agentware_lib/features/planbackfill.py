@@ -49,6 +49,7 @@ import sys
 import agentware_lib.core.config as config
 import agentware_lib.core.dates as dates
 import agentware_lib.features.dreamgate as dreamgate
+import agentware_lib.knowledge.index as index
 import agentware_lib.ops.derive as derive
 import agentware_lib.ops.planauthor.planedit as planedit
 import agentware_lib.ops.planauthor.planstate as planstate
@@ -179,7 +180,7 @@ def _run_state_backfill(kdir, now_iso=None):
             "skipped_unparseable": skipped_unparseable}
 
 
-@planedit.plan_writer
+@index.memory_writer
 def cmd_plan_state_backfill(args):
     """`plan state-backfill` — migration 001's logic, also runnable directly."""
     kdir = config.require_knowledge_dir()

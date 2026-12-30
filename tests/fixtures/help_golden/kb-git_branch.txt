@@ -1,0 +1,8 @@
+usage: agentware kb-git branch [-h] [--path PATH] [NAME]
+
+positional arguments:
+  NAME         keep the memory on this branch (only a person in a terminal)
+
+options:
+  -h, --help   show this help message and exit
+  --path PATH  KB repo dir (default: the resolved knowledge dir)

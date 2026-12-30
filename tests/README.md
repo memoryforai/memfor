@@ -40,6 +40,23 @@ repo through `tests/_paths.py` (`REPO_ROOT`, `TESTS_DIR`) rather than counting
 
 ## Running
 
+**Put `tests/clean.sh` before every test and every engine command you try out.**
+It starts the command with an empty environment and a throw-away home, so nothing
+it does can reach your settings or your notes. Tests have overwritten both before,
+because they inherit variables. `tests/_ci_gate.py` does it by itself. Its long
+stages run side by side, up to four at once, each in a home of its own.
+
+```sh
+tests/clean.sh python3 -m unittest tests.unit.ops.test_audit
+tests/clean.sh --home DIR COMMAND …      # keep the home folder, for real chats
+tests/clean.sh --memory DIR COMMAND …    # keep a scratch knowledge dir
+```
+
+It passes on the command's exit code. It ends with 2, and starts nothing, if a
+folder is your real home, lies in `~/.memfor` or `~/.agentware*` or belongs to a
+memory in your settings, or if the engine would use a memory that is not the
+scratch one.
+
 ```sh
 # WHOLE SUITE — four tier-scoped runs, in the tiers' own runner. This is the
 # supported path: the package has zero hard dependencies (INV-6), so pytest is
@@ -157,6 +174,21 @@ and reads as coverage that is not happening.
 > exactly like a diff-caused regression. Run the R-PKG-05 gate WITHOUT the guard,
 > and read `checks.test_pass_rate` before believing any reliability delta.
 
+### The profile `start`: three systems, the real programs
+
+`.github/workflows/start.yml` installs a fixed version of Claude Code and Codex
+on macOS, Linux and Windows and runs `python3 tests/_ci_gate.py --profile start`
+there. The modules stand in ONE constant, `START_MODULES` in `tests/_start_profile.py`.
+Nothing in it may skip: a skipped test ends the job. A module that means something
+on some systems only names them there, with the reason.
+
+On Windows two jobs share the profile, `--part modules` and `--part saver`. Which module
+runs where is a rule (`part_of` in the same file), so a new one has its place by itself.
+
+A module that opens the real programs also stands in `NEEDS_REAL_PROGRAMS` and
+has the line `from _ci_gate import leave_to_start_yml as load_tests`. A run by
+folder leaves it out, `ci.yml` prints its name, and naming the module runs it.
+
 `tests/` and every tier are packages (`__init__.py`), and each test module
 imports fixtures with a dual `tests._fixtures` / `_fixtures` fallback.
 
@@ -164,6 +196,20 @@ The package consistency pass also runs the suite:
 
 ```sh
 scripts/agentware audit --with-tests
+```
+
+## Load tests
+
+`tests/load/` holds four programs that write notes with the real command line until
+something gives. They take minutes, so no job runs them: start them by hand before a
+release, on Linux or macOS. Each judges its own minimum, and its last line and exit code
+are the result.
+
+```sh
+tests/clean.sh python3 tests/load/load_push.py       # 60 writers, 20 computers in one second
+tests/clean.sh python3 tests/load/load_kill.py       # kill -9, mostly while the folder moves
+tests/clean.sh python3 tests/load/load_disturbed.py  # defaults and team names change meanwhile
+tests/clean.sh python3 tests/load/load_by_hand.py    # a person types git meanwhile
 ```
 
 ## How it works

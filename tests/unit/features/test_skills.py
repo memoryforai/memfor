@@ -492,6 +492,21 @@ class CmdSkillAddGateOrderTest(_TmpTree):
                   encoding="utf-8") as f:
             self.assertEqual(f.read(), "OPERATOR EDIT\n")
 
+    def test_what_nobody_has_meant_stays_in_the_old_folder(self):
+        # The attack of task 16, round 74: `.env` and a file with a password went along
+        # into the memory, and from there to everybody.
+        d = self.skill("clean")
+        harness = os.path.join(self.root, "harness")
+        for name in (".env", "login.txt", "notes.md"):
+            _write(os.path.join(d, name), {"login.txt": "password = x\n"}.get(name, "A=1\n"))
+        with _captured() as (_out, err):
+            rc = skills.cmd_skill_add(_NS(name=None, source=d, format="text",
+                                          allow_external=True, harness_path=harness))
+        self.assertEqual(rc, 0, err.getvalue())
+        self.assertEqual(sorted(os.listdir(os.path.join(harness, "clean"))),
+                         ["SKILL.md", "notes.md"])
+        self.assertIn(".env, login.txt", _out.getvalue() + err.getvalue())
+
     def test_the_harness_install_SAYS_it_is_not_indexed(self):
         # The text arm was previously driven only in `--format json`, where the
         # note does not appear at all -- so nothing observed the one sentence

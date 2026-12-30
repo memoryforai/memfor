@@ -12,7 +12,7 @@ Does NOT own: the dream CYCLE machinery (locks, gate, steps, journal, repoint, c
 -- still resident in the entrypoint, arrives in a later wave-6 seam at
 agentware_lib/features/dream.py; the dream-health heartbeat -> agentware_lib.features.dream
 (see catalog/modules.json).
-Layer deps: features.dreamsched -> core (config, paths, routing) only -- all DOWNWARD; nothing above (ops/cli) is imported.
+Layer deps: features.dreamsched -> core (config, paths, routing) and ops (gitlists) -- all DOWNWARD.
 Fan-in: 2 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 Determinism: the generators are pure string builders (INV-1: byte-stable for fixed
 inputs); install/uninstall write only under HOME and are skipped under
@@ -29,6 +29,7 @@ import sys
 import agentware_lib.core.config as config
 import agentware_lib.core.paths as paths
 import agentware_lib.core.routing as routing
+import agentware_lib.ops.gitlists as gitlists
 
 
 DREAM_LAUNCHD_LABEL = "com.agentware.dream"
@@ -102,8 +103,9 @@ def _dream_launchd_plist(schedule, cli_path, log_path=None):
         '  <key>StandardOutPath</key>\n  <string>%s</string>\n'
         '  <key>StandardErrorPath</key>\n  <string>%s</string>\n'
         '  <key>RunAtLoad</key>\n  <false/>\n'
-        '</dict>\n</plist>\n'
-        % (DREAM_LAUNCHD_LABEL, DREAM_NICE, cli_path, hour, minute, log, log))
+        '%s</dict>\n</plist>\n'
+        % (DREAM_LAUNCHD_LABEL, DREAM_NICE, cli_path, hour, minute, log, log,
+           gitlists.for_launchd()))
 
 
 def _dream_cron_line(schedule, cli_path, log_path=None):
@@ -120,8 +122,8 @@ def _dream_cron_line(schedule, cli_path, log_path=None):
         hour, minute = hm
         spec = "%d %d * * *" % (minute, hour)
     log = log_path or _dream_scheduler_log_path()
-    return "%s nice -n %d %s dream >> %s 2>&1\n" % (
-        spec, DREAM_NICE, cli_path, log)
+    return "%s %snice -n %d %s dream >> %s 2>&1\n" % (
+        spec, gitlists.for_cron(), DREAM_NICE, cli_path, log)
 
 
 def _dream_launchd_plist_path():

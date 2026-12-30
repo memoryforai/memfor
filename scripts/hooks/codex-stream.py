@@ -56,6 +56,10 @@ from codex_items import (  # noqa: E402  (sibling module; sys.path[0] is this di
 )
 
 
+#: No file on any system can have this sign in its path, so _append() writes nothing.
+NOWHERE = "\0"
+
+
 def _append(path, data):
     """Best-effort append (logging is a VIEW, never a gate — never raises)."""
     try:
@@ -64,6 +68,16 @@ def _append(path, data):
             fh.write(data)
     except Exception:
         pass
+
+
+def _no_memory():
+    """The settings lead to a folder or a team that is not there: nothing is written."""
+    try:
+        sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        import agentware_lib.core.placecheck as placecheck
+        return placecheck.look() is not None
+    except Exception:
+        return False
 
 
 def _resolve_log_dir(arg_log_dir):
@@ -89,7 +103,7 @@ def _resolve_log_dir(arg_log_dir):
         except Exception:
             kdir = ""
     if kdir:
-        return os.path.join(os.path.normpath(kdir), "logs")
+        return NOWHERE if _no_memory() else os.path.join(os.path.normpath(kdir), "logs")
     here = os.path.dirname(os.path.abspath(__file__))
     repo = os.path.dirname(os.path.dirname(here))
     return os.path.join(repo, ".agentware-logs")

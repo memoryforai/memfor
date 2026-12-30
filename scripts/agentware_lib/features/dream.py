@@ -48,6 +48,7 @@ import time
 import agentware_lib.core.config as config
 import agentware_lib.core.dates as dates
 import agentware_lib.core.routing as routing
+import agentware_lib.knowledge.index as index
 
 import agentware_lib.features.dreamgate as dreamgate
 import agentware_lib.features.dreamjournal as dreamjournal
@@ -284,6 +285,8 @@ def cmd_dream(args):
         return dreamjournal._dream_skip_output(
             "lock", "another dream holds the lock (concurrency guard)", as_json)
     try:
+        # Each step takes the memory's lock for its own write, never the cycle.
+        index.wait_for_turn(kdir)
         if os.environ.get("AGENTWARE_NESTED_UNITTEST") != "1":
             try:
                 os.nice(DREAM_NICE)   # low priority; best-effort

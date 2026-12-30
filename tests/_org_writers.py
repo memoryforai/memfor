@@ -171,6 +171,9 @@ class OrgTree(object):
         """
         env = dict(os.environ)
         env.update(HERMETIC_ENV)
+        # The stage gate is asked about files that are still open, and a command saves
+        # its own by itself (`tests/integration/test_writers_save.py`).
+        env["AGENTWARE_KB_AUTOCOMMIT"] = "0"
         env["AGENTWARE_CONFIG_HOME"] = self.cfg
         env["AGENTWARE_ORG_ROOT"] = self.org
         env.pop("AGENTWARE_KNOWLEDGE_DIR", None)

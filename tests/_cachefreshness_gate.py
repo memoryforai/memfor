@@ -143,13 +143,13 @@ def _first_line(node, predicate):
     return min(hits) if hits else None
 
 
-def _calls_named(name):
+def _calls_named(*names):
     def _p(sub):
         if not isinstance(sub, ast.Call):
             return False
         f = sub.func
-        return ((isinstance(f, ast.Name) and f.id == name)
-                or (isinstance(f, ast.Attribute) and f.attr == name))
+        return ((isinstance(f, ast.Name) and f.id in names)
+                or (isinstance(f, ast.Attribute) and f.attr in names))
     return _p
 
 
@@ -274,7 +274,7 @@ def check_coupling(problems):
             "the just-written entry"
             % (_rel(WRITE_MODULE), SAVE_FN, FINGERPRINT_KEY))
     else:
-        write_line = _first_line(save, _calls_named("mkstemp"))
+        write_line = _first_line(save, _calls_named("mkstemp", "write_whole"))
         if write_line is not None and guard_line > write_line:
             problems.append("%s: %s drops %r AFTER staging the write"
                             % (_rel(WRITE_MODULE), SAVE_FN, FINGERPRINT_KEY))

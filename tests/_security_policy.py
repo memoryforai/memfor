@@ -170,10 +170,11 @@ POLICIES = (
         "narrowed against). The `/_` in the pattern is what keeps it off "
         "`test_*.py`, so widening this class cannot quietly swallow a test."),
     Policy(
-        "test-loopback-client", ("tests/integration/test_dashboard.py",
-                                 "tests/integration/test_dashboard_api.py",
-                                 "tests/integration/test_register_sender.py"), True, False,
-        "the only tests that drive a sidecar, on the loopback port they just bound."),
+        "test-loopback-client", tuple("tests/%s.py" % n for n in (
+            "unit/ops/test_gitlogin", "integration/test_harness_present",
+            "integration/test_dashboard", "integration/test_dashboard_api",
+            "integration/test_register_sender")), True, False,
+        "tests that talk only to a loopback port they just bound."),
     Policy(
         "test-optional-backend", ("tests/unit/retrieval/test_embedder_fastembed.py",), False,
         True,
@@ -181,7 +182,7 @@ POLICIES = (
         "it is absent; it may name the third-party module it tests.",
         allow=frozenset({"fastembed"})),
     Policy(
-        "tests", ("tests/test_*.py", "tests/*/test_*.py"), True, True,
+        "tests", ("tests/test_*.py", "tests/*/test_*.py", "tests/load/load_*.py"), True, True,
         "the suite itself: a test that needed a pip install would make the "
         "zero-dependency claim untestable on a fresh clone."),
 )

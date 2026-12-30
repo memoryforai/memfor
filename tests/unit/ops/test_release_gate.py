@@ -14,6 +14,7 @@ import json
 import os
 import tempfile
 import unittest
+from unittest import mock
 
 from tests._fixtures import load_cli, run_cli, REPO_ROOT, SyntheticKBTestCase
 
@@ -189,16 +190,22 @@ class TestGateReleaseNotChecked(SyntheticKBTestCase):
 
 
 class TestGateReleaseNoKDir(unittest.TestCase):
-    """Graceful no-op when knowledge dir is absent."""
+    """Graceful no-op when no knowledge dir is set; a wrong one is no such case."""
 
     def test_no_kdir_passes(self):
         """gate release passes gracefully when no knowledge dir."""
-        code, out, err = run_cli(
-            ["gate", "release", "--format", "json"], "/nonexistent/path")
-        self.assertEqual(code, 0)
+        with mock.patch("agentware_lib.core.config.resolve_knowledge_dir", return_value=None):
+            code, out, err = run_cli(["gate", "release", "--format", "json"], "")
+        self.assertEqual(code, 0, err)
         payload = json.loads(out)
         self.assertTrue(payload["passed"])
         self.assertTrue(payload["skipped"])
+
+    def test_a_kdir_that_is_not_there_is_refused(self):
+        code, out, err = run_cli(
+            ["gate", "release", "--format", "json"], "/nonexistent/path")
+        self.assertEqual((code, out), (125, ""))
+        self.assertIn("your memory is not at /nonexistent/path", err)
 
 
 if __name__ == "__main__":

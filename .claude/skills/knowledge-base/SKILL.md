@@ -229,8 +229,9 @@ scripts/agentware ingest --source github-issues --path issues.json
 **Curated capture beats raw import** (the noise warning, baked in). Dumping every
 doc/issue as a learning pollutes the corpus and degrades recall. So `ingest` is
 **dry-run by default**: it writes candidates to a staging area under
-`work/ingest-<source>/` (`candidates.jsonl` + per-candidate `.md` previews) and
-registers **nothing**. Review, then commit the selected subset:
+`logs/ingest-<source>/` (`candidates.jsonl` + per-candidate `.md` previews), which
+never leaves this computer, and registers **nothing**. What the git of the source
+folder ignores is no candidate. Review, then commit the selected subset:
 
 ```bash
 scripts/agentware ingest --source docs --path ./docs \

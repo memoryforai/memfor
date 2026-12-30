@@ -21,8 +21,8 @@ Does NOT own: the admission bar (ops.preferadmit); the queue candidates land in
 approval and rejection (ops.preferclassify); the gate-loosening refusal
 (ops.prefergate); the kernel-path refusal (ops.planauthor.plankernelpath); the
 digest and CLI (ops.prefercmd).
-Layer deps: ops -> core (config, dates, frontmatter, projectcontext) + knowledge
-(the entry writers) + same-layer ops guards.
+Layer deps: ops -> core (config, dates, frontmatter, projectcontext,
+wholefile) + knowledge (the entry writers) + same-layer ops guards.
 Fan-in: 3 at landing (regen: python3 tests/_manifest_gen.py --write).
 
 The bodies are a PURE MOVE from the monolith — byte-identical, comments and all.
@@ -34,6 +34,8 @@ import re
 import unicodedata
 
 import agentware_lib.core.config as config
+import agentware_lib.core.wholefile as wholefile
+import agentware_lib.knowledge.index as index
 from agentware_lib.core.config import require_knowledge_dir, resolve_knowledge_dir
 from agentware_lib.core.dates import _now_iso
 from agentware_lib.core.frontmatter import _operator_handle
@@ -64,7 +66,6 @@ import agentware_lib.features.migratecmd as _kbmigrate
 import argparse
 import contextlib
 import hashlib
-import shutil
 import sys
 
 
@@ -105,8 +106,8 @@ def _prefer_archive_md(kdir, path, archive_dir):
         return
     try:
         os.makedirs(archive_dir, exist_ok=True)
-        shutil.copy2(os.path.join(kdir, path),
-                     os.path.join(archive_dir, os.path.basename(path)))
+        wholefile.copy(os.path.join(kdir, path),
+                       os.path.join(archive_dir, os.path.basename(path)))
     except OSError:
         pass
 
@@ -149,7 +150,7 @@ def _prefer_delete_entry(kdir, eid, require_preference=False, archive_dir=None):
         return None, "failed to remove index entry '%s'" % eid
     if path:
         try:
-            os.remove(os.path.join(kdir, path))
+            wholefile.remove(os.path.join(kdir, path))
         except OSError:
             pass
     return match, None
@@ -429,6 +430,7 @@ def _capture_tags(args, proj):
     return tags
 
 
+@index.memory_writer
 def _prefer_capture(args):
     """`prefer capture` — the steering-capture WRITE path (R-CAP-01/02/03).
 
@@ -486,6 +488,7 @@ def _prefer_list(args):
     return cmd_query(ns)
 
 
+@index.memory_writer
 def _prefer_forget(args):
     """Revoke a captured preference by id. Refuses anything that is not a genuine
     capture (source=user AND tag=preference — see `_prefer_delete_entry`), ARCHIVES

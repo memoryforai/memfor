@@ -48,8 +48,8 @@ class DreamPkgRetireTests(unittest.TestCase, _GuardedEnv):
                      "_dream_pkg_pull_revert", "_dream_apply_migrations_after_pull"):
             self.assertFalse(hasattr(self.mod, name),
                              "%s must be retired (rival unsigned updater)" % name)
-        # The shared post-check used by the KB-pull step is RETAINED.
-        self.assertTrue(hasattr(self.mod, "_dream_pull_post_check"))
+        # The step that receives the notes of the memory is RETAINED.
+        self.assertTrue(hasattr(self.mod, "_dream_step_kb_pull"))
 
     def test_updater_lock_distinct_from_dream_lock(self):
         self.assertNotEqual(self.mod.UPDATER_LOCK_REL, self.mod.DREAM_LOCK_REL)

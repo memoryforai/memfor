@@ -25,7 +25,7 @@ WHAT IS COVERED (task 65's four acceptance criteria, in order)
      the ordinary team path proven still to work so the gate is not just "refuse
      everything".
   3. A second teammate is scoped correctly and both fleet shards coexist —
-     per-USER shards, in their own teams, neither overwriting the other.
+     one file per run, in their own teams, neither overwriting the other.
   4. Both fleet reports return structured output over COMMITTED events.
 
 Plus the two provenance obligations the criteria assume: work artifacts carry
@@ -142,11 +142,13 @@ class OrgTeamModeE2E(unittest.TestCase):
         self.assertEqual(rc, 0, err)
 
     def emit(self, team, handle, outcome, ts, feature="f"):
-        rc, _o, err = self.cli(
+        """-> the file that the event stands in."""
+        rc, out, err = self.cli(
             ["fleet-emit", "--outcome", outcome, "--feature", feature,
              "--ts", ts, "--format", "json"],
             handle=handle, kdir=self.team_dir(team))
         self.assertEqual(rc, 0, err)
+        return json.loads(out)["path"]
 
     # --- criterion 1: team create / register / list -------------------------
 
@@ -166,9 +168,12 @@ class OrgTeamModeE2E(unittest.TestCase):
         reg = json.loads(out)
         self.assertEqual(sorted(t["name"] for t in reg["teams"]),
                          sorted([TEAM_A, TEAM_B]))
-        self.assertIn({"user": TEAMMATE_A, "team": TEAM_A}, reg["members"])
-        self.assertIn({"user": TEAMMATE_B, "team": TEAM_A}, reg["members"])
-        self.assertIn({"user": TEAMMATE_B, "team": TEAM_B}, reg["members"])
+        for user, team in ((TEAMMATE_A, TEAM_A), (TEAMMATE_B, TEAM_A),
+                           (TEAMMATE_B, TEAM_B)):
+            with open(os.path.join(self.team_dir(team), ".team-id"),
+                      encoding="utf-8") as f:
+                self.assertIn({"user": user, "team": team,
+                               "team_id": f.read().strip()}, reg["members"])
 
         # The scaffold is real: the canonical subdirs + a seeded index exist.
         for team in (TEAM_A, TEAM_B):
@@ -341,9 +346,9 @@ class OrgTeamModeE2E(unittest.TestCase):
         """Criteria 3 and 4 in one flow, because they are one claim: the reports
         are only meaningful if the shards they read are genuinely separate.
 
-        Shards are per-USER, not per-team, so two engineers on the SAME team get
-        different files — that is what stops their lines colliding textually on a
-        rebase, and it is asserted here rather than assumed.
+        Every run has a file of its own, so two engineers on the SAME team, and one
+        engineer on two computers, get different files — that is what stops their
+        lines colliding in a merge, and it is asserted here rather than assumed.
 
         The events are COMMITTED before the reports run. The sink's whole purpose
         is to outlive the machine that wrote it; a report that only works against
@@ -351,17 +356,18 @@ class OrgTeamModeE2E(unittest.TestCase):
         metrics log already does.
         """
         self.two_teams()
-        self.emit(TEAM_A, TEAMMATE_A, OUTCOME_OK, "2026-08-10")
-        self.emit(TEAM_A, TEAMMATE_B, OUTCOME_FAIL, "2026-08-18")
-        self.emit(TEAM_B, TEAMMATE_B, OUTCOME_OK, "2026-08-18")
-
-        shard_a = os.path.join(self.team_dir(TEAM_A), "fleet", "%s.jsonl" % TEAMMATE_A)
-        shard_b = os.path.join(self.team_dir(TEAM_A), "fleet", "%s.jsonl" % TEAMMATE_B)
-        shard_c = os.path.join(self.team_dir(TEAM_B), "fleet", "%s.jsonl" % TEAMMATE_B)
-        for p in (shard_a, shard_b, shard_c):
+        shard_a = self.emit(TEAM_A, TEAMMATE_A, OUTCOME_OK, "2026-08-10")
+        shard_b = self.emit(TEAM_A, TEAMMATE_B, OUTCOME_FAIL, "2026-08-18")
+        shard_c = self.emit(TEAM_B, TEAMMATE_B, OUTCOME_OK, "2026-08-18")
+        for p, team, handle in ((shard_a, TEAM_A, TEAMMATE_A),
+                                (shard_b, TEAM_A, TEAMMATE_B),
+                                (shard_c, TEAM_B, TEAMMATE_B)):
             self.assertTrue(os.path.isfile(p), "missing shard %s" % p)
+            self.assertEqual(os.path.realpath(os.path.dirname(p)),
+                             os.path.realpath(os.path.join(self.team_dir(team), "fleet")))
+            self.assertTrue(os.path.basename(p).startswith(handle + "."), p)
         # Same team, two engineers => two FILES, not one interleaved file.
-        self.assertNotEqual(shard_a, shard_b)
+        self.assertEqual(len(os.listdir(os.path.dirname(shard_a))), 2)
 
         self._git("add", "-A", "--", "teams")
         self._git("commit", "-q", "-m", "fleet events")
@@ -407,7 +413,7 @@ class OrgTeamModeE2E(unittest.TestCase):
         a green O12 here is not a check that never fires.
         """
         self.two_teams()
-        self.emit(TEAM_A, TEAMMATE_A, OUTCOME_FAIL, "2026-08-18")
+        shard = self.emit(TEAM_A, TEAMMATE_A, OUTCOME_FAIL, "2026-08-18")
 
         rc, out, err = self.cli(["org", "lint", "--format", "json"],
                                 kdir=self.team_dir(TEAM_A))
@@ -416,7 +422,6 @@ class OrgTeamModeE2E(unittest.TestCase):
         self.assertTrue(report["engaged"])
         self.assertEqual([e for e in report["errors"] if e["rule"] == "O12"], [])
 
-        shard = os.path.join(self.team_dir(TEAM_A), "fleet", "%s.jsonl" % TEAMMATE_A)
         with open(shard, "a", encoding="utf-8") as f:
             f.write(json.dumps({"event": "terminal", "ts": "2026-08-18",
                                 "feature": "f", "outcome": "not_an_outcome",

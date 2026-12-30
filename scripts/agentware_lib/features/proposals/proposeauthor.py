@@ -21,7 +21,7 @@ vet_skill_dir) -> agentware_lib.features.skills (reached via the `_skills`
 sibling alias).
 
 Layer deps: features.proposals.proposeauthor -> core (config / dates /
-frontmatter / routing) + knowledge (index; knowledge.proposals via `_kp`) + ops
+frontmatter / routing / wholefile) + knowledge (index; knowledge.proposals via `_kp`) + ops
 (fleet via `_fleet` for guard_shared_write; freshness `_CONFLICT_JACCARD`
 by-name -- a DEFAULT-ARG, so it is a MODULE-level import, not lazy) + retrieval
 (corpus via `_corpus` for tokenize) + features SIBLING (skills via `_skills`;
@@ -40,6 +40,7 @@ import agentware_lib.core.config as config
 import agentware_lib.core.dates as dates
 import agentware_lib.core.frontmatter as frontmatter
 import agentware_lib.core.routing as routing
+import agentware_lib.core.wholefile as wholefile
 import agentware_lib.knowledge.index as index
 import agentware_lib.knowledge.proposals as _kp
 import agentware_lib.features.skills as _skills
@@ -280,6 +281,25 @@ def cmd_skill_propose(args):
     return _propose_author(args, slug, ref, fmt)
 
 
+def _propose_write(args, kdir, slug, ref, body, author, created):
+    """Write the proposal if it is new, its ledger line, and the index. Returns the
+    errors of the rebuild. The caller holds the memory's lock."""
+    skill_md = os.path.join(_kp.proposal_dir(kdir, slug), "SKILL.md")
+    if not os.path.isfile(skill_md):
+        wholefile.write_whole(
+            skill_md, _render_proposal_skill_md(slug, kdir, body, author, created))
+
+    # Append the ledger event (append-only; one line per occurrence). The count
+    # is DERIVED from unique refs — the stored events are the audit trail.
+    event = _propose_ledger_event(args, ref, author, created)
+    with open(_kp.proposal_ledger_path(kdir, slug), "a", encoding="utf-8", newline="\n") as f:
+        f.write(json.dumps(event, ensure_ascii=False, sort_keys=True) + "\n")
+
+    # Recall-visible immediately (never in the skills roster — Task 5 invariant).
+    _data, _rosters, rerrs = index.rebuild_kb(kdir)
+    return rerrs
+
+
 def _propose_author(args, slug, ref, fmt):
     """The PROPOSAL-AUTHORING half of `skill propose` (create-or-increment).
 
@@ -326,19 +346,8 @@ def _propose_author(args, slug, ref, fmt):
     if preview is not None:
         return preview
 
-    if not exists:
-        os.makedirs(pdir, exist_ok=True)
-        with open(skill_md, "w", encoding="utf-8", newline="\n") as f:
-            f.write(_render_proposal_skill_md(slug, kdir, body, author, created))
-
-    # Append the ledger event (append-only; one line per occurrence). The count
-    # is DERIVED from unique refs — the stored events are the audit trail.
-    event = _propose_ledger_event(args, ref, author, created)
-    with open(_kp.proposal_ledger_path(kdir, slug), "a", encoding="utf-8", newline="\n") as f:
-        f.write(json.dumps(event, ensure_ascii=False, sort_keys=True) + "\n")
-
-    # Recall-visible immediately (never in the skills roster — Task 5 invariant).
-    _data, _rosters, rerrs = index.rebuild_kb(kdir)
+    with index._index_lock(kdir):
+        rerrs = _propose_write(args, kdir, slug, ref, body, author, created)
     if rerrs:
         for e in rerrs:
             sys.stderr.write("agentware: rebuild: %s\n" % e)

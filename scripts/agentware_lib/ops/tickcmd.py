@@ -28,7 +28,7 @@ launchd label and cron line -> features.dreamsched; the update apply path ->
 features.pkgapply.
 Layer deps: ops -> core (config, paths) and ops -> features (dreamsched for the
 shared nice-level and the missing-crontab refusal, pkgupdater for the heartbeat and
-the lock-status word this guard reports). The ops->features direction is the SAME edge the monolith had --
+the lock-status word this guard reports) and ops (gitlists). The ops->features direction is the SAME edge the monolith had --
 `tick` schedules what `update` does -- and is declared rather than hidden.
 Fan-in: 0 (see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
@@ -44,6 +44,7 @@ import time
 
 from agentware_lib.core.config import require_knowledge_dir, resolve_knowledge_dir
 from agentware_lib.core.paths import REPO_ROOT
+import agentware_lib.ops.gitlists as gitlists
 from agentware_lib.features.dreamsched import (
     DREAM_NICE,
     _refuse_without_crontab,
@@ -117,15 +118,16 @@ def _tick_launchd_plist(cli_path, log_path=None, interval=TICK_INTERVAL_SEC):
         '  <key>StandardOutPath</key>\n  <string>%s</string>\n'
         '  <key>StandardErrorPath</key>\n  <string>%s</string>\n'
         '  <key>RunAtLoad</key>\n  <false/>\n'
-        '</dict>\n</plist>\n'
-        % (TICK_LAUNCHD_LABEL, DREAM_NICE, cli_path, interval, log, log))
+        '%s</dict>\n</plist>\n'
+        % (TICK_LAUNCHD_LABEL, DREAM_NICE, cli_path, interval, log, log,
+           gitlists.for_launchd()))
 
 
 def _tick_cron_line(cli_path, log_path=None):
     """crontab line running the tick every 30 minutes at low priority."""
     log = log_path or _tick_scheduler_log_path()
-    return "*/30 * * * * nice -n %d %s tick >> %s 2>&1\n" % (
-        DREAM_NICE, cli_path, log)
+    return "*/30 * * * * %snice -n %d %s tick >> %s 2>&1\n" % (
+        gitlists.for_cron(), DREAM_NICE, cli_path, log)
 
 
 def _tick_launchd_plist_path():

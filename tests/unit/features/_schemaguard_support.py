@@ -42,6 +42,17 @@ def _lib_cli():
     """The lib's parser assembler — the arm that serves every PORTED verb."""
     _load()   # puts scripts/ on sys.path
     return importlib.import_module("agentware_lib.cli")
+#: Writers of files that git keeps and that no guard named before `one-start`. They
+#: refuse a newer memory and take the lock like the rest, but never raise `.schema`:
+#: a loop, the start of a chat and a nightly job run them, not a person.
+_LOCK_ONLY_WRITERS = {
+    "cmd_kb_git_commit", "cmd_kb_git_pull", "cmd_kb_git_push",
+    "cmd_fleet_emit",
+    "cmd_graph_new", "cmd_graph_add_node", "cmd_graph_rm_node",
+    "cmd_graph_add_edge", "cmd_graph_rm_edge", "cmd_graph_run",
+    "cmd_graph_resume", "cmd_graph_checkpoint", "cmd_graph_cancel",
+    "cmd_team", "cmd_checkup", "cmd_review_report", "cmd_work_stamp", "cmd_bench",
+}
 _GROUND_TRUTH_WRITERS = {
     "cmd_index_add", "cmd_index_remove", "cmd_index_sync", "cmd_index_rebuild",
     "cmd_index_migrate",
@@ -73,7 +84,7 @@ _GROUND_TRUTH_WRITERS = {
     # cmd_dream: step-a rebuilds the structured index in-process (registered
     # after the 260711 adversarial review found it unguarded + cron-installable).
     "cmd_dream",
-}
+} | _LOCK_ONLY_WRITERS
 _EXPECTED_INDEX_WRITER_DEFS = {
     # def name -> owning dispatch command (None = primitive/helper of below)
     # `cmd_init` was here until task 99 wave 17. Same shape as `cmd_learn` /
@@ -119,8 +130,7 @@ _EXPECTED_INDEX_WRITER_DEFS = {
     "cmd_index_rebuild": "cmd_index_rebuild",
     "_attach_migrate_structure": "cmd_attach",   # arbitrary candidate path
     # `cmd_learn`, `cmd_decide` and `cmd_ingest` were here until task 99 wave
-    # 13. Same shape as `_relate_commit_index` at task 38 and
-    # `_resolve_derived_conflict` at wave 8: the OWNING COMMANDS are unchanged
+    # 13. Same shape as `_relate_commit_index` at task 38: the OWNING COMMANDS are unchanged
     # and the writes did not go away, they moved ONE FRAME DOWN into the
     # receivers the ceiling paydown named. `_finish_curation_write` is the
     # shared register-or-roll-back step BOTH curation verbs now call inside the
@@ -143,31 +153,15 @@ _EXPECTED_INDEX_WRITER_DEFS = {
     # OWNING COMMAND is unchanged, which is the only thing this map governs.
     "_relate_commit_index": "cmd_relate",
 
-    # `kb_git_push_once` was here until task 99 wave 8. Same shape as
-    # `_relate_commit_index` at task 38: the OWNING COMMAND is unchanged and the
-    # write did not go away, it moved ONE FRAME DOWN into the receiver the
-    # ceiling paydown named (`_resolve_derived_conflict`, which holds the whole
-    # derived-conflict resolution: rebuild -> scoped stage -> nothing-lost gate
-    # -> rebase --continue -> push). The old name is REMOVED rather than left
-    # beside the new one, so this set keeps meaning "the functions that actually
-    # write" -- a stale entry here is a function the gate believes it is
-    # policing and is not.
-    "_resolve_derived_conflict": "cmd_kb_git_commit",  # git-sync rebuild-before-commit
-    "kb_git_merge_continue": "cmd_kb_git_merge_continue",
+    # The lists of the folders whose notes came with a receive (`ops.savelists`).
+    "renew": "cmd_kb_git_pull",
     "_mq_integrate_kb": "cmd_fanout_merge_queue",
-    # `_dream_step_kb_pull` was here until the monolith was deleted. It is NOT a
-    # capability that went away: the lib's copy delegates its whole derived
-    # reconcile to `_dream_pull_resolve_derived` (classified below, SAME owning
-    # command), so the write moved one frame down and the scan follows it there.
-    # The monolith's copy performed the rebuild INLINE, so while that file stood
-    # its name was discovered too and the row was load-bearing. Retiring it is
-    # enforced, not assumed -- see _RETIRED_INTO below.
     "_dream_step_index_rebuild": "cmd_dream",
     # --- task 54 (the `skill` port) ------------------------------------------
     # cmd_skill_add / cmd_skill_remove / cmd_skill_propose no longer appear here
     # because they no longer WRITE the index themselves: each delegates its
     # load->mutate->save to a named receiver that holds `index._index_lock`
-    # (skill_register_entry / skill_unregister_entry / _propose_author, all
+    # (skill_register_entry / skill_unregister_entry / _propose_write, all
     # classified below). Their entries are removed rather than left in place, so
     # this set keeps meaning "the functions that actually write" — a stale entry
     # here is a function the gate believes it is policing and is not.
@@ -184,11 +178,10 @@ _EXPECTED_INDEX_WRITER_DEFS = {
     "skill_unregister_entry": "cmd_skill_remove",  # lock-wrapped index RMW
     "cmd_skill_promote": "cmd_skill_promote",
     # `skill propose` became the two-lifecycle SELECTOR at task 54; the ledger
-    # write it used to perform inline moved to `_propose_author`, which is what
+    # write it used to perform inline moved to `_propose_write`, which is what
     # the scan now sees. Owning command unchanged — the only thing this map governs.
-    "_propose_author": "cmd_skill_propose",
+    "_propose_write": "cmd_skill_propose",
     "_scaffold_team_dir": "cmd_team",              # team create|register
-    "_dream_pull_resolve_derived": "cmd_dream",    # kb-pull step's derived reconcile
     # --- task 63 (migration 002, the additive team-mode scaffold) ------------
     # The shared-root twin of `_scaffold_team_dir`, classified as a PRIMITIVE
     # (None) rather than mapped to a dispatch command, because it has none: it is
@@ -204,8 +197,6 @@ _EXPECTED_INDEX_WRITER_DEFS = {
 _RETIRED_INTO = {
     # the lock acquisition stayed at the entry point, the body moved down
     "rebuild_kb": "_rebuild_kb_locked",
-    # the kb-pull step delegates its whole derived reconcile
-    "_dream_step_kb_pull": "_dream_pull_resolve_derived",
 }
 def _expected_index_writer_defs():
     """The expectation for the tree AS IT CURRENTLY STANDS.
@@ -224,13 +215,11 @@ def _expected_index_writer_defs():
     expected = dict(_EXPECTED_INDEX_WRITER_DEFS)
     if os.path.isfile(_fixtures.LEGACY_PATH):
         expected["rebuild_kb"] = None
-        expected["_dream_step_kb_pull"] = "cmd_dream"
     return expected
 _INDEX_WRITER_EXEMPT_COMMANDS = {
-    "cmd_init", "cmd_attach", "cmd_kb_git_commit", "cmd_kb_git_merge_continue",
-    "cmd_fanout_merge_queue",
+    "cmd_init", "cmd_attach", "cmd_fanout_merge_queue",
     # --- NOT-YET-GUARDED, surfaced at task 41 (follow-up: task 54) -----------
-    # These four write the structured index from `agentware_lib` and are guarded
+    # These two write the structured index from `agentware_lib` and are guarded
     # by NEITHER tree's writer registry. That is a PRE-EXISTING hole, not a task-41
     # regression: the monolith does not define `cmd_skill_promote` at all and never
     # listed `cmd_skill_propose` in `_kb_writer_funcs`, so they arrived unguarded
@@ -239,11 +228,10 @@ _INDEX_WRITER_EXEMPT_COMMANDS = {
     #
     # They are exempted rather than registered because registering them means
     # adding `_KB_WRITER_TARGETS` rows, and the interlock's correspondence check
-    # only requires those for verbs already in `strangler.PORTED_VERBS`. `skill`,
-    # `team` and `dream` are NOT ported yet — their rows land with them in the
-    # shared-verb wave (task 54), which is where this exemption must be removed.
-    # Until then an older CLI can write a newer/migrated KB through these paths.
-    "cmd_skill_promote", "cmd_skill_propose", "cmd_team", "cmd_dream",
+    # only requires one per verb, which `cmd_skill_add` is for `skill`. An older CLI
+    # can still write a newer/migrated KB through these two paths. Both take the
+    # memory's lock.
+    "cmd_skill_promote", "cmd_skill_propose",
 }
 def _collect_dispatch_funcs(parser, acc):
     """Walk the argparse tree collecting every set_defaults(func=…)."""
