@@ -12,7 +12,7 @@ import unittest
 from unittest import mock
 
 from tests.unit.ops._gitenv_support import SCRIPTS, gitenv
-from tests.unit.ops._saver_support import At, SaverTestCase
+from tests.unit.ops._saver_support import At, SaverTestCase, Watch
 
 import agentware_lib.ops.saveindex as saveindex  # noqa: E402
 import agentware_lib.ops.saverundo as saverundo  # noqa: E402
@@ -25,7 +25,8 @@ class IndexTestCase(SaverTestCase):
 
     def setUp(self):
         super().setUp()
-        self.index, self.lock = (self.clone.own + n for n in ("/index", "/index.lock"))
+        self.index, self.lock, self.merging = (
+            self.clone.own + n for n in ("/index", "/index.lock", "/MERGE_HEAD"))
 
     def person(self, more, *words):
         """What git says to a person who types this; in setUp() his settings."""
@@ -38,6 +39,25 @@ class IndexTestCase(SaverTestCase):
     def staged(self):
         """What the person's index has beside the last commit."""
         return self.person("diff", "--cached", "--name-status").stdout.decode().split()
+
+    def is_open(self):
+        return os.path.exists(self.merging)
+
+    def met(self):
+        """A merge of the branch `his` beside a held lock. git before 2.46 leaves it open
+        with nothing merged; a newer one ends at once, and what the old one leaves is
+        written down by hand.
+        """
+        done = self.person("merge", "his")
+        said = done.stdout.decode()
+        self.assertIn("Unable to write index", said)
+        if done.returncode == 128:
+            self.assertIn("fatal: Unable to write index", said)
+            self.assertFalse(self.is_open())
+            self.write(self.merging, self.person("rev-parse", "his").stdout.decode())
+        else:
+            self.assertIn("then commit the result", said)
+        self.assertTrue(self.is_open())
 
     def nothing_left(self):
         self.assertFalse(os.path.exists(self.lock))
@@ -210,6 +230,79 @@ class AtWorkTest(IndexTestCase):
         self.assertEqual(self.staged(), ["A", "README.md"])
 
 
+class NeverBehindTest(IndexTestCase):
+    """The attack of rounds 65 and 66: the branch had the new note, the index did not yet, and
+    after a kill the person's next commit deleted it for everybody."""
+
+    #: What his git takes for deleted, while a hook of memfor's own commit runs.
+    LOOK = ("(unset GIT_INDEX_FILE; git diff --cached --name-only --diff-filter=D) "
+            ">> .git/seen\n")
+
+    def test_after_each_step_of_a_save(self):
+        """With a hook that adds all, too: git puts that into the commit alone, and these two
+        files leave it again at once."""
+        for hook, leave in (("", set()), (
+                "git add -A\n", {"mine alone.md", "teams/ui/index.json"})):
+            with self.subTest(hook):
+                self.hook(self.clone.common + "/hooks", "pre-commit", hook + "exit 0\n")
+                self.hook(self.clone.common + "/hooks", "post-commit", self.LOOK)
+                self.put(NOTE, hook + "new\n")
+                self.put(KNOWN, hook + "changed\n")
+                self.put("mine alone.md", "x\n")
+                self.put("teams/ui/index.json", "{}\n")
+                with Watch(self.repo) as gone:
+                    self.save("ops")
+                gone.update(self.read(".git/seen").decode().splitlines())
+                self.assertEqual(gone, leave)
+                self.assertEqual(self.text(KNOWN), self.read(KNOWN))
+                self.assertIn(NOTE, self.files())
+                self.assertFalse(leave & self.files())
+
+    def test_a_file_that_leaves_git_goes_out_of_the_index_first(self):
+        """The other way round it would look like one that somebody has just added."""
+        local = self.put("teams/ops/work/.plan.md.swp", "x\n")
+        self.git("add", "-f", local)
+        self.git("commit", "-q", "-m", "old")
+        seen = []
+        with At(lambda: seen.extend(self.staged()), before=lambda w: "update-ref" in w):
+            self.save("ops")
+        self.assertEqual(seen, ["D", local])
+        self.assertNotIn(local, self.files())
+
+    def test_what_is_taken_out_after_a_kill_stays_out(self):
+        """The index was in its place already, so the next save has nothing to make up."""
+        self.killed_in_a_save()
+        self.assertIn(NOTE, self.files())
+        self.assertEqual(self.staged(), [])
+        self.assertEqual(self.by_force("rm", "-q", "--cached", NOTE).returncode, 0)
+        self.put(".gitignore", NOTE + "\n")
+        self.put(NOTE, "private\n")
+        self.put(KNOWN, "changed\n")
+        self.save("ops")
+        self.assertEqual(self.text(KNOWN), b"changed\n")
+        self.assertNotIn(NOTE, self.files())
+        self.nothing_left()
+
+    def killed_in_a_save(self):
+        """All of it at once, right after the commit."""
+        self.put(NOTE)
+        done = subprocess.run([sys.executable, "-c", """
+import os, sys
+sys.path.insert(0, sys.argv[1])
+import agentware_lib.ops.gitenv as gitenv
+import agentware_lib.ops.saver as saver
+real = gitenv.git
+def git(folder, *words, **how):
+    out = real(folder, *words, **how)
+    if "commit" in words:
+        os._exit(9)
+    return out
+gitenv.git = git
+saver.save(sys.argv[2], "ops")
+""", SCRIPTS, self.repo])
+        self.assertEqual(done.returncode, 9)
+
+
 class KilledTest(IndexTestCase):
     """`os.kill` ends a program at once on Windows, whatever the number is."""
 
@@ -265,10 +358,9 @@ with saveindex.held(clone):
         self.put("README.md", "mine\n")
         self.by_hand("mine")
         self.killed("added")
-        self.assertIn(b"Automatic merge failed", self.person("merge", "his").stdout)
-        self.assertTrue(os.path.exists(self.clone.own + "/MERGE_HEAD"))
+        self.met()
         self.assertEqual([s for s, _ in self.save("ops").notes], ["nothing merged"])
-        self.assertFalse(os.path.exists(self.clone.own + "/MERGE_HEAD"))
+        self.assertFalse(self.is_open())
         self.assertIn(NOTE, self.files())
         self.nothing_left()
 

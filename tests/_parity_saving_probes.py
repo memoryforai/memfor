@@ -132,7 +132,7 @@ SAVING_PROBES = {
     "kb:a-hook-adds-nothing-that-nobody-has-seen": {
         "kind": "replace",
         "path": "scripts/agentware_lib/ops/saveadded.py",
-        "find": "            if self.made == 1 and not self._suspicious(look, now):",
+        "find": "            if self.made == 1 and not away and not self._suspicious(look, rows):",
         "replace": "            if True:"
     },
     "kb:a-text-that-git-does-not-have-lies-on-the-shelf": {
@@ -193,8 +193,8 @@ SAVING_PROBES = {
     "kb:sent-is-only-said-of-what-is-there": {
         "kind": "replace",
         "path": "scripts/agentware_lib/ops/savesend.py",
-        "find": "        if self.merge and not self.unsure:",
-        "replace": "        if self.merge:"
+        "find": "        if self.pushed.rows and self._has_come(ours, up):",
+        "replace": "        if False:"
     },
     "kb:a-note-that-came-is-found-at-once": {
         "kind": "replace",
@@ -295,13 +295,13 @@ SAVING_PROBES = {
     "kb:a-foreign-folder-keeps-what-its-git-ignores": {
         "kind": "replace",
         "path": "scripts/agentware_lib/core/foreignfolder.py",
-        "find": "            (stay if name in no else go).append(front + name)",
-        "replace": "            go.append(front + name)"
+        "find": "    stay = {name for name in names if name in no or links.get(name) in no}",
+        "replace": "    stay = set()"
     },
     "kb:git-s-calls-work-in-the-copy": {
         "kind": "replace",
         "path": "scripts/agentware_lib/ops/gitindex.py",
-        "find": "    return path if folder and folder == top else None",
+        "find": "    return path if folder and top and _one(folder) == _one(top) else None",
         "replace": "    return None"
     },
     "kb:the-status-says-what-waits": {

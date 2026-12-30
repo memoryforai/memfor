@@ -29,14 +29,14 @@ class LocalTest(unittest.TestCase):
         self.assertTrue(notenames.local("work/p/.loop/state"))
 
     def test_working_files_of_other_programs(self):
-        for name in (".a.md.swp", ".a.md.swo", "~$plan.docx", "~WRL0001.tmp", "._a.md",
+        for name in (".a.md.swp", ".a.md.swo", ".swp", ".swo", "~$plan.docx", "~WRL0001.tmp", "._a.md",
                      "Icon\r", ".~lock.plan.odt#", "#a.md#", "a.md~", ".#a.md",
                      ".DS_Store", ".a.md.kate-swp", ".goutputstream-X1Y2Z3",
                      "a.md___jb_tmp___", "a.md___jb_old___",
                      "a.md.sb-1a2b3c4d-Xy12Zz", ".nfs0000000001a2b3c400000001",
                      ".fuse_hidden0000a1b200000001"):
             self.assertTrue(notenames.local("work/p/" + name), name)
-        for name in ("a#b.md", "x.swift", "swp.md", ".hidden.md", "Icon.md", "WRL1.tmp",
+        for name in ("a#b.md", "x.swift", "swp.md", ".swat", "a.swp", ".hidden.md", "Icon.md", "WRL1.tmp",
                      "_a.md", ".team-id", "kate-swp.md", "a.kate-swp.md",
                      ".nfs-notes.md", "a.sb-x.md"):
             self.assertFalse(notenames.local("work/p/" + name), name)

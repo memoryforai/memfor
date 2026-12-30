@@ -3441,7 +3441,7 @@
     {
       "id": "kb:a-foreign-folder-keeps-what-its-git-ignores",
       "dimension": "kb_integrity",
-      "capability": "A command that brings a folder into the memory (`core.foreignfolder`) leaves its `.git` and all that its git ignores where they are, and names them",
+      "capability": "A command that brings a folder into the memory (`core.foreignfolder`) leaves its `.git`, all that any ignore list in it names and links to other places where they are, and names them; `skill promote` does the same inside the memory",
       "sides": [
         "local"
       ],
@@ -3454,8 +3454,8 @@
         "probe": {
           "kind": "replace",
           "path": "scripts/agentware_lib/core/foreignfolder.py",
-          "find": "            (stay if name in no else go).append(front + name)",
-          "replace": "            go.append(front + name)"
+          "find": "    stay = {name for name in names if name in no or links.get(name) in no}",
+          "replace": "    stay = set()"
         }
       }
     },
@@ -3475,7 +3475,7 @@
         "probe": {
           "kind": "replace",
           "path": "scripts/agentware_lib/ops/saveadded.py",
-          "find": "            if self.made == 1 and not self._suspicious(look, now):",
+          "find": "            if self.made == 1 and not away and not self._suspicious(look, rows):",
           "replace": "            if True:"
         }
       }
@@ -4106,7 +4106,7 @@
         "probe": {
           "kind": "replace",
           "path": "scripts/agentware_lib/ops/gitindex.py",
-          "find": "    return path if folder and folder == top else None",
+          "find": "    return path if folder and top and _one(folder) == _one(top) else None",
           "replace": "    return None"
         }
       }
@@ -4114,7 +4114,7 @@
     {
       "id": "kb:git-s-own-lock-is-held-while-memfor-works",
       "dimension": "kb_integrity",
-      "capability": "While memfor saves or moves the folder it holds git's own lock of the index and works in a copy (`ops.saveindex`), so no git of a person's gets in between; what a kill leaves there the next save clears up",
+      "capability": "While memfor saves or moves the folder it holds git's own lock of the index and works in a copy (`ops.saveindex`), so no git of a person's gets in between; what a kill leaves there the next save clears up. The copy is in its place before the branch moves, so no git takes a note for deleted that is just new",
       "sides": [
         "local"
       ],
@@ -4439,13 +4439,13 @@
       "verification": "curated",
       "task": 22,
       "evidence": {
-        "test": "tests.unit.ops.test_savesend",
+        "test": "tests.unit.ops.test_savesend_shelf",
         "mutation": "clear the shelf although the answer to a push was lost: a text that lost a conflict is nowhere any more",
         "probe": {
           "kind": "replace",
           "path": "scripts/agentware_lib/ops/savesend.py",
-          "find": "        if self.merge and not self.unsure:",
-          "replace": "        if self.merge:"
+          "find": "        if self.pushed.rows and self._has_come(ours, up):",
+          "replace": "        if False:"
         }
       }
     },

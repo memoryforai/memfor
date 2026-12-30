@@ -49,6 +49,9 @@ ORDINARY = [
     "the disk-usage-report-of-the-old-computers and the risk-table-for-next-year",
     "the script ghs_backup and ghs_... are names, as in ghs_nightly.sh or ghs_old-files",
     "FAQ. AQ.this-is-an-ordinary-heading-of-a-page-without-an-end and AQ.2026-12-30",
+    "docs/walkthroughs_for_new_customers_and_partners_2026.md, for the Team in Berlin",
+    "the column highs_and_lows_per_region_for_the_last_twelve_months",
+    "the page fluxapp-production-deployment-guide-2026 and xapp-production-deployment-guide",
     "the video ya29.c.com and sk_org_live_ alone, with nothing behind it",
     "certificate-authority-data: " + base64.b64encode(
         (_block("CERTIFICATE") + "\n" + _of(90)).encode()).decode(),

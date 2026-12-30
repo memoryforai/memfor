@@ -22,12 +22,15 @@ from agentware_lib.ops.sessionparse.minerextract import _transcript_redact_secre
 #: in names of branches: so 20 letters or digits in a row, or a capital and a digit.
 #: `~` is where such a key may begin: not inside a word, but also behind what only looks
 #: like the end of one: `\n` and `\u003d` in a JSON line, `%3D` in a link, `=3D` in the
-#: source of a mail, a colour. GitHub's and Slack's may begin anywhere: no word holds them.
+#: source of a mail, a colour. Most of GitHub's and Slack's may begin anywhere: no word holds
+#: them. `ghs_` with other signs and `xapp-` may not: `walkthroughs_for_...`, `fluxapp-...`.
 #: Amazon's stands behind a small letter too, and one of a named kind of `sk-` anywhere.
 #: `!` is the end of a key of one length. An underscore ends it too: `__KEY__` is bold.
 _BEGINS = (r"(?:(?<![A-Za-z0-9])|(?<=\\[abefnrtv0])|(?<=\\x[0-9A-Fa-f]{2})"
            r"|(?<=\\u[0-9A-Fa-f]{4})|(?<=[%=][0-9A-Fa-f]{2})|(?<=[\[;0-9]m))")
 _ENDS = r"(?![0-9A-Za-z])"
+#: Between the words of a first line: a page has other blanks too, and a web form a `+`.
+_BLANK = "[ \\t+\u00a0\u2000-\u200a\u202f\u205f\u3000]"
 #: The first line of a private key block in base64, as a kubeconfig holds it. That of a
 #: certificate or of a public key begins in the same way: so the whole words.
 _WRAPPED = "|".join(re.escape(base64.b64encode(
@@ -35,16 +38,17 @@ _WRAPPED = "|".join(re.escape(base64.b64encode(
         "", "RSA ", "EC ", "DSA ", "OPENSSH ", "ENCRYPTED ", "PGP "))
 _EXACT = tuple((kind, re.compile(form.replace("!", _ENDS).replace("~", _BEGINS), re.ASCII))
                for kind, form in (
-    ("a private key", r"-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----"
-     r"|PuTTY-User-Key-File-[0-9]:|(?:" + _WRAPPED + r")[A-Za-z0-9+/]*={0,2}"),
+    ("a private key", r"-----BEGIN_(?:[A-Z]+_)*PRIVATE_KEY(?:_BLOCK)?-----".replace("_", _BLANK)
+     + r"|PuTTY-User-Key-File-[0-9]:|(?:" + _WRAPPED + r")[A-Za-z0-9+/]*={0,2}"),
     ("an AWS key", r"(?:~|(?<=[a-z]))A[KS]IA[0-9A-Z]{16}!|~ABSK[A-Za-z0-9+/]{60,}"),
-    ("a GitHub token", r"gh[pousr]_[A-Za-z0-9]{36,}|ghs_[A-Za-z0-9._-]{36,}"
+    ("a GitHub token", r"gh[pousr]_[A-Za-z0-9]{36,}"
+     r"|~ghs_(?=[a-z0-9._-]*[A-Z])(?=[A-Za-z._-]*[0-9])[A-Za-z0-9._-]{36,}"
      r"|github_pat_[A-Za-z0-9_]{50,}"),
     ("an OpenAI or Anthropic key",
      r"~sk-(?=[A-Za-z0-9_-]{32})(?:[A-Za-z0-9_-]*[A-Za-z0-9]{20}"
      r"|(?=[a-z0-9_-]*[A-Z])(?=[A-Za-z_-]*[0-9])[A-Za-z0-9_-]{32})"
      r"|sk-(?:ant|proj)-[A-Za-z0-9_-]*[A-Za-z0-9]{20}"),
-    ("a Slack token", r"(?:xox[a-z]|xapp)-[A-Za-z0-9%+/=-]{20,}"),
+    ("a Slack token", r"xox[a-z]-[A-Za-z0-9%+/=-]{20,}|~xapp-[0-9][A-Za-z0-9%+/=-]{19,}"),
     ("a Google key", r"~AIza[0-9A-Za-z_-]{35}!|~GOCSPX-[A-Za-z0-9_-]{28}!"
      r"|~ya29\.(?:[a-z]{1,3}\.)?[A-Za-z0-9_-]{40,}"
      r"|~AQ\.(?=[a-z0-9_-]*[A-Z])(?=[A-Za-z_-]*[0-9])[A-Za-z0-9_-]{35,}"),
@@ -82,6 +86,18 @@ _NO_WIDTH = re.compile("[\u00ad\u034f\u200b-\u200f\u202a-\u202e\u2060-\u2064"
 def plain(data):
     """The text in these bytes, also in UTF-16: whatever cannot be read is replaced."""
     return data.decode("utf-8", "replace").replace("\0", "")
+
+
+def _views(data):
+    """These bytes as text, in each way in which a key can stand in them. All have the same
+    lines. In UTF-16 a sign of another script has two bytes, and the one beside a key can look
+    like a letter of it: so there each piece of plain letters stands alone, once with the low
+    byte first and once with the high one.
+    """
+    texts = [plain(data)]
+    for pair in (rb"(?:[\t-~]\0){8,}", rb"(?:\0[\t-~]){8,}") if b"\0" in data else ():
+        texts.append(plain(re.sub(pair, lambda piece: b" %s " % piece.group(), data)))
+    return list(dict.fromkeys(view for text in texts for view in (text, _bare(text))))
 
 
 def _sign(found):
@@ -158,8 +174,7 @@ def scan(data):
     """(exact, maybe), each [(line number, kind)] of these bytes; a line stands in one
     of them at most.
     """
-    text = plain(data)
-    views = list(dict.fromkeys((text, _bare(text))))  # both have the same lines
+    views = _views(data)
     sure = any(form.search(view) for view in views for _, form in _EXACT)
     pieces = [_in_pieces(_alone(view)) for view in views]
     if not sure and all(_transcript_redact_secrets(view) == view for view in pieces):

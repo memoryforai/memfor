@@ -482,7 +482,7 @@ RETIRED_WITH_THEIR_FEATURE = {
     "tests.test_kb_git.KbNothingLostGateTest."
     "test_non_race_failure_returns_immediately": (
         _RETRY + "A push that fails for another reason ends after three, with the reason.",
-        _SEND + "LostAnswerTest.test_never"),
+        "tests.unit.ops.test_savesend_shelf.LostAnswerTest.test_never"),
     "tests.test_prefer_classify.TestPreferClassify."
     "test_tier2_text_fenced_in_context_never_verify_line": (
         "The words of a chat stand in no workorder any more, neither fenced nor on a "

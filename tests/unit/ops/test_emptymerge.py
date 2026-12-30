@@ -30,13 +30,9 @@ class EmptyMergeTestCase(IndexTestCase):
         self.git("switch", "-q", "main")
         self.put("README.md", "mine\n")
         self.by_hand("mine")
-        self.merging = self.clone.own + "/MERGE_HEAD"
 
     def merge(self, *more):
         return self.person("merge", *more, "his")
-
-    def is_open(self):
-        return os.path.exists(self.merging)
 
 
 class EndedTest(EmptyMergeTestCase):
@@ -44,19 +40,15 @@ class EndedTest(EmptyMergeTestCase):
     def test_what_git_does_itself(self):
         """The reason for all of this: a commit now would drop the note of the colleague."""
         self.write(self.lock, "")
-        said = self.merge().stdout.decode()
+        self.met()
         os.unlink(self.lock)
-        self.assertIn("Unable to write index", said)
-        self.assertIn("then commit the result", said)
-        self.assertTrue(self.is_open())
         self.person("commit", "-q", "-m", "merge")
         self.assertNotIn(HIS, self.files())
         self.assertIn("his", self.person("branch", "--merged").stdout.decode())
 
     def test_with_the_lock_held(self):
         with saveindex.held(self.clone):
-            self.merge()
-            self.assertTrue(self.is_open())
+            self.met()
         self.assertFalse(self.is_open())
         self.assertIn(b"CONFLICT", self.merge().stdout)
         self.assertTrue(self.is_open())
@@ -66,7 +58,7 @@ class EndedTest(EmptyMergeTestCase):
     def test_a_moment_later(self):
         """git writes the open merge down after the lock has gone."""
         with saveindex.held(self.clone):
-            self.merge()
+            self.met()
             text = self.read(".git/MERGE_HEAD").decode()
             os.unlink(self.merging)
         self.write(self.merging, text)
@@ -122,20 +114,31 @@ class EndedTest(EmptyMergeTestCase):
 class SaveTest(EmptyMergeTestCase):
 
     def test_the_save_goes_on(self):
-        for moment in ("diff-index", "add", "commit", "ls-files"):
+        for moment in ("diff-index", "add", "ls-files"):
             with self.subTest(moment):
                 note = NOTE.replace("new", moment)  # with an edited one git ends at once
                 self.put(note)
-                said = []
-                with At(lambda: said.append(self.merge().stdout),
+                met = []
+                with At(lambda: met.append(self.met()),
                         before=lambda w: moment in w and os.path.exists(self.lock)):
                     answer = self.save("ops")
-                self.assertIn(b"Automatic merge failed", said[0])
+                self.assertEqual(len(met), 1)
                 self.assertEqual([s for s, _ in answer.notes], ["nothing merged"])
                 self.assertIn(note, self.files())
                 self.assertEqual(self.staged(), [])
                 self.assertFalse(self.is_open())
         self.assertIn(b"CONFLICT", self.merge().stdout)
+
+    def test_right_before_the_commit(self):
+        """There the note is staged already, and git itself does not begin a merge."""
+        self.put(NOTE)
+        met = []
+        with At(lambda: met.append(self.merge()), before=lambda w: "commit" in w):
+            answer = self.save("ops")
+        self.assertNotEqual(met[0].returncode, 0)
+        self.assertEqual(answer.notes, [])
+        self.assertFalse(self.is_open())
+        self.assertIn(NOTE, self.files())
 
 
 if __name__ == "__main__":

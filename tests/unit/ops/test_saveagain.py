@@ -47,6 +47,15 @@ class NamedTest(AgainTestCase):
         self.assertEqual(self.named(far + "path: teams/ops/work/one.md:3"), {ONE: []})
         self.assertEqual(self.named("it is work/one.md, that one"), {ONE: []})
 
+    def test_a_name_as_git_prints_it(self):
+        """A hook lists the files with git, and git puts such a name in quotes."""
+        name = 'teams/ops/work/Pr\u00fcfung.md'
+        self.wait(name, TWO)
+        shown = self.git("-c", "core.quotePath=true", "ls-files", "--", "teams/ops/work/Pr*")
+        self.assertIn("\\303\\274", shown)
+        self.assertEqual(self.named("private word in: " + shown), {name: []})
+        self.assertEqual(self.named("private word in: " + name), {name: []})
+
     def test_only_whole_names(self):
         self.wait(ONE)
         for said in ("someone.md", "one.md5", "old/one.md", "nothing", "one-md"):

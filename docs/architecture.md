@@ -97,11 +97,11 @@ _256 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.dates` | `tests/unit/core/test_dates.py` | 56 |
 | `agentware_lib.core.embedderapi` | `tests/unit/core/test_embedderapi.py` | 1 |
 | `agentware_lib.core.filelock` | `tests/unit/core/test_filelock.py` | 22 |
-| `agentware_lib.core.foreignfolder` | `tests/unit/core/test_foreignfolder.py` | 2 |
+| `agentware_lib.core.foreignfolder` | `tests/unit/core/test_foreignfolder.py` | 3 |
 | `agentware_lib.core.frontmatter` | `tests/unit/core/test_frontmatter.py` | 34 |
 | `agentware_lib.core.gitio` | `tests/unit/core/test_gitio.py` | 27 |
 | `agentware_lib.core.kblayout` | `tests/unit/core/test_kblayout.py` | 24 |
-| `agentware_lib.core.linkedpath` | `tests/unit/core/test_linkedpath.py` | 6 |
+| `agentware_lib.core.linkedpath` | `tests/unit/core/test_linkedpath.py` | 7 |
 | `agentware_lib.core.notenames` | `tests/unit/core/test_notenames.py` | 12 |
 | `agentware_lib.core.orgidentity` | `tests/unit/core/test_orgidentity.py` | 2 |
 | `agentware_lib.core.orgkeys` | `tests/unit/core/test_orgkeys.py` | 20 |
@@ -118,7 +118,7 @@ _256 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.sayteam` | `tests/unit/core/test_sayteam.py` | 4 |
 | `agentware_lib.core.teamid` | `tests/unit/core/test_teamid.py` | 6 |
 | `agentware_lib.core.teamname` | `tests/unit/core/test_teamname.py` | 2 |
-| `agentware_lib.core.wholefile` | `tests/unit/core/test_wholefile.py` | 39 |
+| `agentware_lib.core.wholefile` | `tests/unit/core/test_wholefile.py` | 40 |
 
 #### `knowledge/` — 17 modules
 
@@ -196,7 +196,7 @@ _256 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.ops.gitenv` | `tests/unit/ops/test_gitenv.py` | 33 |
 | `agentware_lib.ops.gitguards` | `tests/unit/ops/test_gitguards.py` | 1 |
 | `agentware_lib.ops.gitindex` | `tests/unit/ops/test_gitindex.py` | 2 |
-| `agentware_lib.ops.gitlists` | `tests/unit/ops/test_gitlists.py` | 1 |
+| `agentware_lib.ops.gitlists` | `tests/unit/ops/test_gitlists.py` | 3 |
 | `agentware_lib.ops.gitlogin` | `tests/unit/ops/test_gitlogin.py` | 0 |
 | `agentware_lib.ops.gitobjects` | `tests/unit/ops/test_gitobjects.py` | 24 |
 | `agentware_lib.ops.hookadds` | `tests/unit/ops/test_hookadds.py` | 2 |

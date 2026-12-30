@@ -14,6 +14,7 @@ The folder is never touched: what does not go out stays there as it is. A commit
 that a person has made is never made again by itself, only by `--as-one`.
 """
 
+import os
 import re
 
 import agentware_lib.ops.gitenv as gitenv
@@ -30,18 +31,25 @@ from agentware_lib.ops.gitenv import NotYet
 TITLE = "memfor save"
 
 
+def _quoted(name):
+    """This name as git prints it if it has a sign that is not plain ASCII."""
+    return "".join(chr(sign) if 32 <= sign < 127 and sign not in b'"\\'
+                   else "\\%03o" % sign for sign in os.fsencode(name))
+
+
 def named(clone, base, ours, reason):
     """The files of mine that this answer names -> {file: the old names that have to
     stay for the others, because it holds their text}.
 
-    The whole answer is searched: GitHub names the file below a heading and a link.
+    The whole answer is searched: GitHub names the file below a heading and a link. A
+    hook that lists files with git gets them quoted.
     """
     changed = gitobjects.changed(clone.top, base, ours)
     hit = []
     for path, (_old, now) in changed.items():
         names = {path, clone.inner(path)} - {None}
-        if now and any(re.search(r"(?<![\w/.-])%s(?![\w/-])" % re.escape(name), reason)
-                       for name in names):
+        if now and any(re.search(r"(?<![\w/.-])%s(?![\w/-])" % re.escape(form), reason)
+                       for name in names for form in {name, _quoted(name)}):
             hit.append(path)
     out = {path: [] for path in hit}
     gone = [path for path, (old, now) in changed.items() if old and not now]
@@ -69,6 +77,8 @@ def without(clone, note, base, ours, files, limit):
     with gitenv.Lock(clone.save_lock, limit), saveindex.held(clone):
         if saverundo.opened(clone):
             return False
+        # The branch first: `files` stay in the folder, and an index that lacks them would
+        # let a person's next commit delete them.
         if saverundo.run(clone, "update-ref", "-m", TITLE, note["branch"], new,
                          ours).returncode:
             return False

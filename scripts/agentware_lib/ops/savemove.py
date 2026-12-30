@@ -265,10 +265,11 @@ def _put_right(clone, found, came, say, later=False):
 def _git_moves(clone, to):
     """git writes all files or, if somebody has one of them open, none."""
     branch = clone.branch().replace("refs/heads/", "", 1)
+    front, env = saveindex.for_a_move(clone)
     return saverundo.run(
-        clone, *clone.without_hooks(), "-c", "merge.autoStash=false",
+        clone, *clone.without_hooks(), *front, "-c", "merge.autoStash=false",
         "-c", "branch.%s.mergeOptions=" % branch, "merge", "-q", "--ff-only",
-        "--no-overwrite-ignore", "--no-verify-signatures", to)
+        "--no-overwrite-ignore", "--no-verify-signatures", to, env=env)
 
 
 def _half_done(clone, done, came, unsaved, in_the_way):

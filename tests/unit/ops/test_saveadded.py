@@ -129,6 +129,41 @@ class LookBackTest(HookTestCase):
         self.pre_commit("git rm -q --cached teams/ui/work/list.md")
         self.assertSaved(self.save("ops", self.note("ops", "n.md")), "teams/ui/work/list.md")
 
+    def test_a_note_that_is_away_while_git_commits(self):
+        """A program puts it aside and writes it anew. git reads the folder once more for its
+        commit, and would delete the note for everybody.
+        """
+        list_ = "teams/ops/work/list.md"
+        old = self.text(list_)
+        for new in (old + b"a line\n", old + b"two lines\n"):
+            note = self.put(list_, new)
+            other = self.note("ops", "n%d.md" % len(new))
+            path = self.path(note)
+            with At(lambda: os.rename(path, path + "~"), before=lambda words: "commit" in words), \
+                    At(lambda: os.rename(path + "~", path), after=lambda words: "commit" in words):
+                self.save("ops")
+            self.assertEqual(self.text(list_), old)
+            self.assertIn(other, self.files())
+            self.assertEqual(self.git("diff", "--cached", "--name-only"), "")
+            with open(path, "rb") as f:
+                self.assertEqual(f.read(), new)
+            old = new
+            self.save("ops")
+            self.assertEqual(self.text(list_), new)
+
+    def test_a_note_that_is_away_while_memfor_looks(self):
+        """The deletion is staged as a real one, and at the commit the note is there again."""
+        list_, path = "teams/ops/work/list.md", self.path("teams/ops/work/list.md")
+        old = self.text(list_)
+        os.rename(path, path + "~")
+        with At(lambda: os.rename(path + "~", path), before=lambda words: "commit" in words):
+            self.save("ops", self.note("ops", "n.md"))
+        self.assertEqual(self.text(list_), old)
+        self.assertEqual(self.git("diff", "--cached", "--name-only"), "")
+        os.unlink(path)
+        self.save("ops")
+        self.assertIsNone(self.text(list_))
+
     def test_the_commits_of_a_person_above_it_stay_his(self):
         self.pre_commit("git add teams/ui")
         self.put(OPEN, "open\n")

@@ -49,6 +49,7 @@ _MOVED = ("git ignored it until its team got another name, and no line of an ign
 #: git's own words in its log for a commit that was made in this clone.
 _MADE_HERE = re.compile(r"commit\b|(rebase|pull)\b.*\((pick|reword|edit|squash|fixup|"
                         r"continue)\)|cherry-pick\b|am\b|revert\b")
+_WHOLE_STEP = re.compile(r"commit \((amend|merge)\)")
 
 
 # --- taken out of git by hand -------------------------------------------------
@@ -102,10 +103,11 @@ def _log(clone):
 
 def _gone(clone, before, now):
     """[(commit, file)] that the commits since `before` have taken out of git, without
-    those of memfor. [] if git does not have `before` any more.
+    those of memfor. [] if git does not have `before` any more. A file that has got
+    another name in its commit was not taken out: what comes under the old one is new.
     """
     said = gitenv.git(
-        clone.top, "log", "-z", "--name-only", "--no-renames", "--diff-filter=D",
+        clone.top, "log", "-z", "--name-only", "-M100%", "--diff-filter=D",
         "--format=%x01%H%n%(trailers:key=Saved-by,valueonly,separator=%x2C)",
         before + ".." + now, "--", *clone.mem, ok=False)
     if said.returncode:
@@ -123,6 +125,32 @@ def _gone(clone, before, now):
     return out
 
 
+def _rewritten(clone, log, before):
+    """The files that a person has taken out in a step whose commit does not say so: an
+    amended commit, a merge that was finished by hand, a commit after `git reset`. The
+    step itself tells, from the state before it to the one after it.
+    """
+    seen = [(words.startswith("reset:"), n)  # `git reset` can lead back to it
+            for n, (commit, words) in enumerate(log) if commit == before]
+    at = min(seen, default=(True, 0))[1]
+    pairs, was, back = [], before, None
+    for commit, words in reversed(log[:at]):
+        if words.startswith("reset:"):
+            back = back or was
+        else:
+            if (back and _MADE_HERE.match(words) and "(memfor " not in words
+                    or _WHOLE_STEP.match(words)):
+                pairs.append("%s %s" % (commit, back or was))
+            back = None
+        was = commit
+    if not pairs:
+        return set()
+    said = gitenv.git(clone.top, "diff-tree", "--stdin", "--no-commit-id", "-r", "-z",
+                      "--name-only", "-M100%", "--diff-filter=D", "--", *clone.mem,
+                      inp=("\n".join(pairs) + "\n").encode(), ok=False)
+    return set(gitenv.in_groups(said.stdout)) if not said.returncode else set()
+
+
 def _by_hand(clone, before, now):
     """The files that were taken out of git by a commit that was made in this clone:
     git's own log says it. No name and no e-mail does, for both can stand where memfor
@@ -134,7 +162,8 @@ def _by_hand(clone, before, now):
         return set()
     here = {commit for commit, words in log if _MADE_HERE.match(words)}
     sure = bool(log) and log[0][0] == now
-    return {path for commit, path in _gone(clone, before, now) if commit in here or not sure}
+    out = {path for commit, path in _gone(clone, before, now) if commit in here or not sure}
+    return out | _rewritten(clone, log, before) if sure else out
 
 
 def _renamed(clone, before, now):

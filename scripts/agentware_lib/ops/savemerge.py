@@ -1,7 +1,8 @@
 """agentware_lib.ops.savemerge — my commit and the server's state become one commit (layer: ops).
 
 Owns: Merge, which builds that commit beside the folder, file by file, and lays my
-text on the shelf where the server's stands; join(), three texts joined line by
+text on the shelf where the server's stands; Pushed, those that went out without an answer
+yet, and when their texts leave the shelf again; join(), three texts joined line by
 line; and only_added(), whether a text has only got new lines.
 Does NOT own: what the fetched state says about teams and plans
 (agentware_lib.ops.fetchedlook); fetching and sending; the person's folder, which
@@ -117,11 +118,14 @@ class Merge:
 
     notes  [(situation, parts)] for core.say.saved, after commit()
     laid   the entries that it has made on the shelf
+    made   the merged commit, after commit()
+    out    True from the moment at which the server has it
     """
 
     def __init__(self, look):
         self.look, self.clone = look, look.clone
         self.notes, self.laid = [], []
+        self.made, self.out = None, False
         top = self.clone.top
         self._mine = gitobjects.changed(top, look.base, look.ours) if look.ours else {}
         self._there = gitobjects.entries(top, look.up)
@@ -156,6 +160,7 @@ class Merge:
             parents = ([look.up] if behind else [look.ours] if ahead
                        else [look.ours, look.up])
             done = gitobjects.make(self.clone, look.up, new, parents, TITLE)
+        self.made = done
         self._lay_aside()  # last: nothing after it can fail and leave a text there
         return done
 
@@ -314,11 +319,73 @@ class Merge:
             raise
 
 
+class Pushed:
+    """The merges of one send that went out and that the server has said nothing about yet.
+    It can still be at work with them, and takes one as long as its branch stands where it
+    stood. What a merge has laid on the shelf goes only if the merge is neither on the
+    server nor in the branch here, and can come to neither any more.
+
+    rows  [(the commit, the common state, where the server stood, its Merge or None)]
+    """
+
+    def __init__(self, clone):
+        self.clone, self.rows = clone, []
+
+    def add(self, new, base, up, merge):
+        """Right before the push: from now on nobody knows."""
+        self.rows.append((new, base, up, merge))
+
+    def again(self, ours, up):
+        """The merge of just these two, to be pushed once more: whichever comes, it is it."""
+        return next((merge for *_, was, merge in self.rows
+                     if merge and was == up and merge.look.ours == ours), None)
+
+    def answered(self, yes):
+        """The last push has an answer -> its merge, None if an earlier push of the same one
+        has none yet.
+        """
+        merge = self.rows[-1][-1]
+        if merge and yes:
+            merge.out = True
+        self.rows.pop()
+        if yes:
+            self._settled(merge)
+        return merge if all(row[-1] is not merge for row in self.rows) else None
+
+    def come(self, up):
+        """Now the server stands at `up` -> (the commit, the common state, the Merge) of the
+        one that it has, or None.
+        """
+        for new, base, _, merge in self.rows:
+            if up and gitobjects.contains(self.clone.top, up, new):
+                if merge:
+                    merge.out = True
+                self._settled(merge)
+                return new, base, merge
+        if any(was != up for _, _, was, _ in self.rows):
+            self._settled(None)
+        return None
+
+    def _settled(self, but):
+        old, self.rows = self.rows, []
+        for *_, merge in old:
+            if merge is not but:
+                self.forget(merge)
+
+    def forget(self, merge):
+        clone = self.clone
+        if (merge and not merge.out and not os.path.exists(clone.moving)
+                and not (merge.made and gitobjects.contains(
+                    clone.top, clone.head(), merge.made))):
+            merge.take_back()
+
+
 _EXPORTS = [
     "TITLE",
     "join",
     "only_added",
     "Merge",
+    "Pushed",
 ]
 
 __all__ = list(_EXPORTS)

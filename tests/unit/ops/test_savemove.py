@@ -13,10 +13,11 @@ from unittest import mock
 from tests._paths import REPO_ROOT
 from tests.unit.ops._gitenv_support import gitenv
 from tests.unit.ops._merge_support import LIST, NEW, UI_LIST, MoveTestCase, tag
-from tests.unit.ops._saver_support import At
+from tests.unit.ops._saver_support import At, Watch
 
 import agentware_lib.knowledge.index.indexlock as indexlock  # noqa: E402
 import agentware_lib.ops.gitobjects as gitobjects  # noqa: E402
+import agentware_lib.ops.saveindex as saveindex  # noqa: E402
 import agentware_lib.ops.savemove as savemove  # noqa: E402
 
 
@@ -47,6 +48,25 @@ class NewsTest(MoveTestCase):
         self.assertThere(NEW, LIST)
         self.assertFalse(os.path.exists(self.path(UI_LIST)))
         self.assertIsNone(self.move(), "a second time there is nothing to do")
+
+    def test_the_index_is_never_behind_the_branch(self):
+        """Else the news look deleted, and the person's next commit deletes them for all."""
+        self.news({LIST: tag(l1=" b")})
+        look = (b"#!/bin/sh\n[ $1 != committed ] || (unset GIT_INDEX_FILE; git diff --cached "
+                b"--name-only) >> \"$MEMFOR_INDEX.seen\"\n")
+        with mock.patch.object(saveindex, "_HOOK", look + saveindex._HOOK), \
+                Watch(self.repo) as gone:
+            self.assertIsNone(self.move())
+        self.assertEqual((gone, self.read(".git/index.seen")), (set(), b""))
+        self.assertThere(NEW, LIST)
+
+    def test_a_git_that_does_not_know_this_hook(self):
+        """Before 2.28: then the index comes right after the move."""
+        self.news({LIST: tag(l1=" b")})
+        with mock.patch.object(saveindex, "_HOOK", b"#!/bin/sh\nexit 0\n"):
+            self.assertIsNone(self.move())
+        self.assertThere(NEW, LIST)
+        self.assertEqual(self.git("status", "--porcelain"), "")
 
     def test_an_older_state_moves_nothing(self):
         self.mine({LIST: tag(l1=" a")})

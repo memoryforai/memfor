@@ -353,13 +353,7 @@ def _copy_skill_tree(src_dir, dest_dir):
     the memory's git would never see the skill. SKILL.md is what the person has named."""
     if os.path.exists(os.path.join(dest_dir, "SKILL.md")):
         return False, "already installed at %s (left untouched)" % dest_dir
-    there = foreignfolder.look(src_dir)
-    for rel in [".", *there.folders]:
-        os.makedirs(os.path.join(dest_dir, *rel.split("/")), exist_ok=True)
-    stays = [rel for rel in there.ignored if rel != "SKILL.md"]
-    for rel in sorted({*there.files, *there.ignored}.difference(stays)):
-        wholefile.copy(os.path.join(src_dir, *rel.split("/")),
-                       os.path.join(dest_dir, *rel.split("/")))
+    stays = foreignfolder.copy(src_dir, dest_dir, ("SKILL.md",))
     return True, "copied" + (
         "; left out, because git ignores it there: " + ", ".join(stays) if stays else "")
 
@@ -472,6 +466,11 @@ def cmd_skill_add(args):
         return 1
     if not os.path.isdir(skill_dir):
         sys.stderr.write("agentware: skill source not found: %s\n" % skill_dir)
+        return 1
+    try:
+        foreignfolder.look(skill_dir)
+    except foreignfolder.NoAnswer as exc:
+        sys.stderr.write("agentware: %s; nothing was installed\n" % exc)
         return 1
 
     # The VET runs BEFORE the --allow-external confirmation: a dangerous source

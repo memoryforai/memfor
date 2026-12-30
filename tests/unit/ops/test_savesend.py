@@ -205,6 +205,26 @@ class RefusedTest(SendTestCase):
                       self.words(sent))
         self.assertEqual(self.there(OPS_LIST), lines())
 
+    def test_a_server_that_refuses_slowly(self):
+        """No save has the time for three refusals: they are counted over the saves."""
+        self.refuse("geheim")
+        self.first_save()
+        self.put(TWO)
+        real, asked = saveserver.push, []
+
+        def slow(*args):
+            asked.append(args)
+            return real(*args) if len(asked) == 1 else (saveserver.NO_ANSWER, "no answer")
+
+        with mock.patch.object(saveserver, "push", slow), \
+                mock.patch.object(savesend, "_ROUNDS", 2):
+            self.assertEqual(self.saves("ops", self.put(ONE, "geheim\n")).state, "here")
+        with mock.patch.object(saveserver, "push", side_effect=real) as push:
+            words = self.words(self.send())
+        self.assertIn("The server refuses it: " + ONE, words)
+        self.assertEqual(push.call_count, 3)  # no, no, and then without that file
+        self.assertIsNotNone(self.there(TWO))
+
     def test_the_answer_names_no_file(self):
         self.refuse("geheim", answer="no secrets")
         sent = self.saves("ops", self.put(ONE, "geheim\n"))
@@ -235,62 +255,6 @@ class RefusedTest(SendTestCase):
                       "is too long", words)
         self.assertNotIn("server refuses", words)
         self.assertEqual(self.server("rev-parse", "main"), before)
-
-
-class LostAnswerTest(SendTestCase):
-    """The connection breaks while a push that has laid a text aside is on its way."""
-
-    def setUp(self):
-        super().setUp()
-        self.save("ops")
-        self.he({OPS_LIST: lines("his")})
-        self.put(OPS_LIST, lines("mine"))
-
-    def send_with(self, answer, times=1):
-        """`answer(real push)` takes the place of the first `times` pushes."""
-        real, count = saveserver.push, []
-
-        def push(*words):
-            count.append(1)
-            return answer(lambda: real(*words)) if len(count) <= times else real(*words)
-
-        with mock.patch.object(saveserver, "push", push):
-            return self.saves("ops", OPS_LIST)
-
-    def test_the_server_has_taken_it(self):
-        def arrived(push):
-            push()
-            return saveserver.NO_ANSWER, "the connection broke"
-
-        sent = self.send_with(arrived)
-        self.assertEqual((sent.state, [s for s, _ in sent.notes], sent.news),
-                         ("sent", ["lost a conflict"], None))
-        self.assertEqual((sent.pushes, len(self.kept("list.md"))), (1, 1))
-        self.assertEqual(self.read(OPS_LIST), lines("his"))
-
-    def test_the_server_has_not(self):
-        sent = self.send_with(lambda push: (saveserver.NO_ANSWER, "broke"))
-        self.assertEqual((sent.state, [s for s, _ in sent.notes]),
-                         ("sent", ["lost a conflict"]))
-        self.assertEqual((sent.pushes, len(self.kept("list.md"))), (2, 1))
-
-    def test_never(self):
-        sent = self.send_with(lambda push: (saveserver.NO_ANSWER, "it broke"), 99)
-        self.assertWaits(sent, "waiting", "it broke")
-        self.assertEqual((sent.pushes, self.kept("list.md")), (3, []))
-
-    def test_ended_in_the_middle_of_a_push(self):
-        """Nobody knows whether it has arrived, so the text stays where it is safe."""
-        def ctrl_c(push):
-            push()
-            raise KeyboardInterrupt
-
-        with self.assertRaises(KeyboardInterrupt):
-            self.send_with(ctrl_c)
-        self.assertEqual(len(self.kept("list.md")), 1)
-        self.assertEqual(self.saves("ops").state, "sent")
-        self.assertEqual(self.read(OPS_LIST), lines("his"))
-        self.assertEqual(len(self.kept("list.md")), 1)
 
 
 class NewsWaitTest(SendTestCase):

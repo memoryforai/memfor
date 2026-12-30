@@ -123,15 +123,15 @@ def _ingest_docs_adapter(path, extra_tags=None):
     READ-ONLY on the source (INV-2). Topic slug derives from the first `#`
     heading (else the filename stem); first paragraph -> summary; the relative
     directory segments -> tags. Returns (candidates, rejected) with each rejected
-    item `{source_ref, reason}`; what the git of that folder ignores is one, unless
-    it ignores `path` itself. Raises ValueError if `path` is not a directory.
-    """
+    item `{source_ref, reason}`; what foreignfolder leaves there is one. Raises ValueError
+    if `path` is not a directory."""
     if not os.path.isdir(path):
         raise ValueError("docs source path is not a directory: %s" % path)
     candidates, rejected, found = [], [], []
     there = foreignfolder.look(path)  # NoAnswer is a ValueError
-    stays = () if there.itself else {
-        os.path.normpath(os.path.join(path, f)) for f in there.ignored}
+    stays = there.stays()
+    rejected += [{"source_ref": rel, "reason": stays[rel]} for rel in there.links
+                 if os.path.isdir(os.path.join(path, rel))]
     for root, dirs, files in linkedpath.walk(path):
         dirs.sort()
         for fn in sorted(files):
@@ -139,8 +139,8 @@ def _ingest_docs_adapter(path, extra_tags=None):
                 found.append(os.path.join(root, fn))
     for abs_path in sorted(found):
         rel = os.path.relpath(abs_path, path).replace(os.sep, "/")
-        if os.path.normpath(abs_path) in stays:
-            rejected.append({"source_ref": rel, "reason": "git ignores it there"})
+        if rel in stays:
+            rejected.append({"source_ref": rel, "reason": stays[rel]})
             continue
         try:
             with open(abs_path, "r", encoding="utf-8") as f:

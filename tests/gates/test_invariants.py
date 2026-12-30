@@ -295,18 +295,23 @@ class SecurityPolicyCoverageTest(unittest.TestCase):
     def test_a_new_unclaimed_file_under_scripts_reddens_coverage(self):
         # The gate's discriminating power, measured rather than asserted: drop a
         # real python file at a scripts/ path no class claims and confirm the
-        # real walk reports it.
+        # real walk reports it. In a copy of the tree: other tests copy
+        # scripts/ of this one at the same time, and would take the probe along.
+        import shutil
+        import tempfile
+        root = tempfile.mkdtemp(prefix="agentware-policy-probe-")
+        self.addCleanup(shutil.rmtree, root, True)
+        for path in _CORPUS:
+            os.makedirs(os.path.dirname(os.path.join(root, path)), exist_ok=True)
+            shutil.copy2(os.path.join(REPO_ROOT, path), os.path.join(root, path))
+        self.assertEqual(policy.discover_python_files(root), _CORPUS)
+        self.assertEqual(policy.unclaimed(_CORPUS), [])
         rel = "scripts/_policy_coverage_probe.py"
-        probe = os.path.join(REPO_ROOT, rel)
-        self.assertFalse(os.path.exists(probe), "stale probe file: %s" % probe)
-        with open(probe, "w", encoding="utf-8") as fh:
+        with open(os.path.join(root, rel), "w", encoding="utf-8") as fh:
             fh.write("import os\n")
-        self.addCleanup(lambda: os.path.exists(probe) and os.remove(probe))
-        found = policy.discover_python_files()
+        found = policy.discover_python_files(root)
         self.assertIn(rel, found, "the walk did not see the new file")
-        self.assertIn(rel, policy.unclaimed(found))
-        os.remove(probe)
-        self.assertEqual(policy.unclaimed(policy.discover_python_files()), [])
+        self.assertEqual(policy.unclaimed(found), [rel])
 
     def test_a_dependency_in_a_guarded_class_reddens_the_scan(self):
         # Hermetic negative test: a synthetic tree rooted elsewhere, so the

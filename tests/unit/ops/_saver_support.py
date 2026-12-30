@@ -155,6 +155,31 @@ class At:
         gitenv.git = self.real
 
 
+class Watch:
+    """`with Watch(folder) as gone:` after each git call of ours a person looks. `gone`: the
+    files that his git takes for deleted then; his next commit would delete them for all.
+    """
+
+    def __init__(self, folder):
+        self.folder, self.gone = folder, set()
+
+    def __enter__(self):
+        self.real = gitenv.git
+
+        def git(folder, *words, **how):
+            out = self.real(folder, *words, **how)
+            self.gone.update(plain_git(
+                self.folder, "diff", "--cached", "--name-only", "--no-renames",
+                "--diff-filter=D").stdout.decode().splitlines())
+            return out
+
+        gitenv.git = git
+        return self.gone
+
+    def __exit__(self, *_):
+        gitenv.git = self.real
+
+
 def plain_git(folder, *words):
     """git as a person types it; it may end with an error."""
     return subprocess.run([shutil.which("git"), *words], cwd=folder,

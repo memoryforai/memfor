@@ -43,7 +43,11 @@ ROWS = (
         "who types --commit, after the preview; what git ignores there never goes",
         "test_ingest_files, test_ingest_issues"),
     Row("skill add --source", "a folder", "skills/", "who names the folder; what git "
-        "ignores there stays and is named", "test_a_skill_from_a_folder"),
+        "ignores there stays and is named",
+        "test_a_skill_from_a_folder, test_a_folder_whose_git_is_not_there"),
+    Row("skill promote", "a folder of the memory gets another place", "skills/", "who types it; "
+        "what git ignores in the old place stays there and is named",
+        "test_a_proposal_becomes_a_skill"),
     Row("skill add <name>, init, templates refresh", "memfor's own files", "skills/, "
         "templates/", "they are public", ""),
     Row("learn, decide, skill propose, plan new --context", "the text of the command",
@@ -159,6 +163,51 @@ class OutsideTextTest(LedTestCase):
             "skill", "add", "demo-steps", "--source", source, "--allow-external")
         self.assertEqual(code, 0, err)
         self.assertIn("left out, because git ignores it there: .env", said)
+        sent = self.sent()
+        self.assertIn("quokkafish", sent)
+        self.assertNotIn("zebracorn", sent)
+
+    def test_a_proposal_becomes_a_skill(self):
+        """A line can name the old place only: in the new one the file would go."""
+        old = "teams/ops/skills-proposed/demo-steps/"
+        self.ana.write(old + "SKILL.md", SKILL.encode())
+        self.ana.write(old + "steps/more.md", b"quokkafish\n")
+        self.ana.write(old + "pay.md", b"zebracorn\n")
+        with open(os.path.join(self.ana.clone, ".gitignore"), "ab") as f:
+            f.write(("/%spay.md\n" % old).encode())
+        code, _said, err = self.ana.command(
+            "skill", "promote", "demo-steps", "--reviewed-by", "ana")
+        self.assertEqual(code, 0, err)
+        self.assertIn("stay in skills-proposed/demo-steps/", err)
+        self.assertIn(": pay.md", err)
+        self.assertEqual(self.ana.read(old + "pay.md"), b"zebracorn\n")
+        sent = self.sent()
+        self.assertIn("teams/ops/skills/demo-steps/steps/more.md", sent)
+        self.assertNotIn("zebracorn", sent)
+
+    def test_a_folder_whose_git_is_not_there(self):
+        """A copied worktree: its `.git` points nowhere, and its ignore list still counts."""
+        there = self.outside("copy/.git", "gitdir: ../nowhere\n")
+        self.outside("copy/.gitignore", "pay.md\n")
+        self.outside("copy/docs/a.md", "# Chosen\n\nquokkafish\n")
+        self.outside("copy/docs/pay.md", "# Pay\n\nzebracorn\n")
+        self.outside("copy/demo-steps/SKILL.md", SKILL)
+        source = os.path.dirname(self.outside("copy/demo-steps/pay.md", "zebracorn\n"))
+        docs = ("--source", "docs", "--path", os.path.join(os.path.dirname(there), "docs"))
+        skill = ("skill", "add", "demo-steps", "--source", source, "--allow-external")
+        self.assertIn("rejected pay.md: git ignores it there", self.ingests(*docs, "--commit"))
+        self.outside("copy/.git", "nothing that git can read\n")
+        for words in (("ingest", *docs, "--commit"), skill):
+            code, _said, err = self.ana.command(*words)
+            self.assertNotEqual(code, 0)
+            self.assertIn("git does not say what it ignores in", err)
+            self.assertNotIn("Traceback", err)
+        self.assertFalse(os.path.exists(
+            os.path.join(self.ana.clone, "teams", "ops", "skills", "demo-steps")))
+        self.outside("copy/.git", "gitdir: ../nowhere\n")
+        code, said, err = self.ana.command(*skill)
+        self.assertEqual(code, 0, err)
+        self.assertIn("left out, because git ignores it there: pay.md", said)
         sent = self.sent()
         self.assertIn("quokkafish", sent)
         self.assertNotIn("zebracorn", sent)

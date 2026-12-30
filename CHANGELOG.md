@@ -144,6 +144,8 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
   holds git's own lock of the index meanwhile and works in a copy. Git answers with
   `index.lock: File exists` for this moment; type the command once more. A merge that git
   calls open although it could not merge anything is closed again, and memfor says so.
+  At no moment does git take a note for deleted that memfor has just saved or received,
+  also not after a kill, so a commit of yours right then deletes nothing for the others.
 - **What a hook stages is not your `git add`.** A `post-commit` or `pre-push` hook with
   `git add -A` could give a private file beside memfor's folders the word to go out.
 - **memfor puts nothing from outside into a folder that is sent, unless you chose it.** The
@@ -152,19 +154,37 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
   is removed at the next run. `ingest` rejects what the git of that folder ignores.
 - **`skill add --source` leaves `.git` and ignored files where they are** and names them. A
   skill out of a clone used to stay unsent for good, and an `.env` in it went along.
+- **All ignore lists of such a folder count, and no link leads out of it.** Each list
+  counts, from the top of the clone down to the inner folders, also if you name a folder
+  that git ignores as a whole. `ingest` and `skill add` read nothing through a link that
+  leads elsewhere. If git cannot answer, nothing is brought in. `skill promote` leaves
+  what git ignores in the old folder too and names it.
 - **A renamed team takes its rules along.** What git ignored or encrypted under the old name
   of a team stays here under the new one too, also if two teams swap their names.
 - **All notes gone at once always stops the save**, also if one of them is held for another
   reason. And a deletion is held for a copy only if the two have a line in common.
-- **A note that was taken out of git, deleted and written anew goes out again.**
-- **More forms of keys are known** and stay out of git.
+- **A note that was taken out of git, deleted and written anew goes out again**, as soon
+  as a save has seen that it is gone. After `git mv` and a commit it goes at once.
+- **Taken out of git stays taken out** also with `git commit --amend`, after `git reset
+  --soft`, and in a merge that you finish by hand.
+- **A note that a program puts aside and writes anew is not deleted for the others** if
+  git looks into the folder just at that moment.
+- **A refused note holds up the others no longer** if the server prints its name in quotes,
+  as git does for `Pr\303\274fung.md`, or needs many seconds to say no.
+- **What lost a conflict stays on the shelf until its merge has surely arrived or failed**,
+  also if the line breaks during a push or you press Ctrl-C.
+- **More forms of keys are known** and stay out of git, in a text in UTF-16 too. Ordinary
+  words that end in `-ghs` or `-xapp` are none.
 - **A file that a git filter encrypts does not go out in plain text** when its line in
   `.gitattributes` is gone, changed or loses a conflict. It is left out and named too,
   also if the git of a colleague has sent an older text of it in plain meanwhile.
 - **Your own list of ignored files counts wherever your shell keeps it**, with
   `XDG_CONFIG_HOME`, `GIT_CONFIG_GLOBAL` and `GIT_CONFIG_COUNT` too. memfor's git did not
   know such a list, so a file that you ignore everywhere went out. Only the two lists are
-  read there, of ignored files and of attributes, no other setting.
+  read there, of ignored files and of attributes, no other setting. A schedule for the
+  night does not know your shell, so both places are written into it now. If you use one
+  of these variables, make an older schedule anew: `agentware dream --install-schedule`,
+  or `agentware tick --install-schedule`.
 - **A file whose git filter does not work here is left out and named.** If a memory
   encrypts its files with a filter and this computer lacks it, git takes the plain text
   without a word.
@@ -195,7 +215,7 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
   file has gone.
 - **A file that cannot follow the new name of its team holds nobody up.** Its text is laid
   aside and named. Before, each later save of every team failed with "File exists".
-- **Kate's swap file, and the side files of GNOME's and JetBrains' editors**, never go
+- **Kate's swap file, the `.swp` of a vim without a file name, and the side files of GNOME's and JetBrains' editors**, never go
   into git. They hold text that nobody has saved yet.
 - **A sparse checkout without the team's `.team-id` can save.** Git had left the file out
   itself, and memfor took the folder for an emptied one.

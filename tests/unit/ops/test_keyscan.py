@@ -35,6 +35,24 @@ class ExactTest(unittest.TestCase):
                 self.assertEqual(keyscan.scan((text % form).encode(how)),
                                  ([(2, "an AWS key")], []))
 
+    def test_beside_a_sign_of_another_script(self):
+        """In UTF-16 a byte of it looks like a letter that stands right beside the key."""
+        for kind, forms in FORMS.items():
+            for front, back in (("\u300c", "\u300d"), ("\u3010", "\u3011"), ("\u3000", "\u3042"),
+                                ("\u4e41", "\u4130")):
+                text = "\u9375\n%s%s%s\r\n\u9375\n" % (front, forms[0], back)
+                for how in ("utf-8", "utf-16", "utf-16-le", "utf-16-be"):
+                    with self.subTest(kind=kind, front=front, how=how):
+                        self.assertEqual(keyscan.scan(text.encode(how)), ([(2, kind)], []))
+
+    def test_the_first_line_of_a_block_with_other_blanks(self):
+        """From a web form or a page."""
+        for form in FORMS["a private key"][:3]:
+            for blank in ("+", "%20", "\u00a0", "\u202f", "\t"):
+                with self.subTest(form=form, blank=blank):
+                    self.assertEqual(keyscan.scan(form.replace(" ", blank).encode())[0],
+                                     [(1, "a private key")])
+
     def test_each_line_of_a_private_key(self):
         """So a new key between the two old lines is new. What stands below is none."""
         body = ("Ab3+" * 16, "x9/Z" * 12 + "Qw==")

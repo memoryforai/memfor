@@ -44,13 +44,17 @@ class Commits:
     part    the files that the last commit was asked for, all or a part of the list
     parts   {commit: its files}, of those that were asked for only a part
     stays   files that are to stay out, whatever a hook says
+    here    those of `files` that are staged with a text. git reads the folder once more
+            for its commit: if a program puts a note aside at this moment and writes it
+            anew, the commit deletes the note, for everybody
     """
 
-    def __init__(self, clone, was, branch, area, files, word=None, part=None, parts=()):
+    def __init__(self, clone, was, branch, area, files, word=None, part=None, parts=(),
+                 here=()):
         self.clone, self.was, self.branch, self.area = clone, was, branch, area
         self.files, self.word = files, word or os.urandom(8).hex()
         self.part, self.parts = part or files, dict(parts)
-        self.made, self.late, self.stays = 0, set(), ()
+        self.made, self.late, self.stays, self.here = 0, set(), (), set(here)
 
     def begin(self, part=None):
         """Before the first commit, and before each one with only a part of the list: from
@@ -59,7 +63,7 @@ class Commits:
         self.part = part or self.files
         wholefile.write_whole(self.clone.own + _NOTE, json.dumps(dict(
             was=self.was, branch=self.branch, area=self.area, files=self.files,
-            word=self.word, part=self.part, parts=self.parts)))
+            word=self.word, part=self.part, parts=self.parts, here=sorted(self.here))))
 
     def one_more(self, look):
         """A commit is made. If it was asked for only a part of the list, it is looked at
@@ -94,15 +98,15 @@ class Commits:
             if now == self.was or not gitobjects.contains(self.clone.top, now, self.was):
                 # the other one: a person has just taken something back
                 return sorted(self.late), False
-            if self.made == 1 and not self._suspicious(look, now):
-                return sorted(self.late), False
+            rows = gitobjects.changed(self.clone.top, self.was, now)
+            away = self._away(rows)
+            if self.made == 1 and not away and not self._suspicious(look, rows):
+                return sorted(self.late), False  # one commit, as nearly always
             commits = self._chain(now)
-            leaving = savehidden.leaving(self.clone, self.was)
-            out, late, others = self._judge(look, commits, leaving.union(stays))
+            leaving = savehidden.leaving(self.clone, self.was) - away
+            out, late, others = self._judge(look, commits, leaving.union(stays), away)
             new = self._anew(commits, out) if out else now
-            if new != now and gitenv.git(
-                    self.clone.top, "update-ref", "-m", "memfor save", self.branch, new,
-                    now, ok=False).returncode:
+            if new != now and not self._goes_to(now, new, leaving):
                 continue  # a person has committed at this moment
             if (others or late) and self.clone.branch() == self.branch:
                 # git writes what a hook adds into the commit only, not into the index.
@@ -111,10 +115,34 @@ class Commits:
             return sorted(self.late), new != now
         raise gitenv.NotYet("not in git", reason=saverundo.BUSY)
 
-    def _suspicious(self, look, now):
-        """One commit, as nearly always: is anything in it that was not looked at?"""
-        rows = gitobjects.changed(self.clone.top, self.was, now)
+    def _goes_to(self, now, new, leaving):
+        """The branch goes to `new`, which lacks what a hook has added -> False if it is no
+        longer at `now`. The index goes first: what is staged counts as a person's word.
+        """
+        files = [] if self.clone.branch() != self.branch else sorted(
+            gitobjects.changed(self.clone.top, now, new).keys() - leaving)
+        if files:
+            saverundo.unstage(self.clone, files, new)
+            saveindex.place(self.clone)
+        if not gitenv.git(self.clone.top, "update-ref", "-m", "memfor save", self.branch,
+                          new, now, ok=False).returncode:
+            return True
+        saverundo.unstage(self.clone, files)
+        return False
+
+    def _suspicious(self, look, rows):
+        """Is anything in this one commit that was not looked at?"""
         return self._others(rows, self.part) or look.unseen(rows)
+
+    def _away(self, rows):
+        """The files that these commits delete although they lie here: they were staged with
+        a text, or were away only while memfor looked. Who takes one out of git by hand
+        does that before or after, for the index is locked.
+        """
+        gone = [f for f in self.files if f in rows and not rows[f][1]]
+        away = self.here.intersection(gone)
+        return away.union(savehidden.taken_out(
+            self.clone, [f for f in gone if f not in away])[1])
 
     def _others(self, rows, files):
         """The files that are not among `files`. git's spelling counts. A file that has
@@ -159,7 +187,7 @@ class Commits:
                            *(["^" + self.was] if self.was else [])).split("\n")
         return [(ids[0], ids[1:], ids[0] in ours) for ids in map(str.split, rows)]
 
-    def _judge(self, look, commits, stays):
+    def _judge(self, look, commits, stays, away):
         """-> ({(file, its entry)} that has to go, the files with a key among those of the
         list, all files of no list that a hook has added). A file of the list that comes
         in the commit of another part goes too: it has, or gets, a commit of its own.
@@ -178,6 +206,7 @@ class Commits:
                 f for f in stay if rows[f][0]]).keys()
             gone |= keys | more - stay
             out |= {(f, rows[f][1]) for f in gone.intersection(rows)}
+            out |= {(f, None) for f in away.intersection(rows) if not rows[f][1]}
             late |= keys - more
             others |= more.difference(self.files)
         return out, sorted(late), others
@@ -210,7 +239,7 @@ def settle(clone, say):
     try:
         data = json.loads(savelist.read(clone.own + _NOTE) or b"null")
         made = Commits(clone, data["was"], data["branch"], data["area"], data["files"],
-                       data["word"], data["part"], data["parts"])
+                       data["word"], data["part"], data["parts"], data.get("here", ()))
     except (ValueError, TypeError, KeyError):  # none, or the disk has lost its text
         return
     saverundo.wait_for_git(clone)

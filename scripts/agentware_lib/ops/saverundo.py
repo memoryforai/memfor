@@ -150,10 +150,13 @@ def is_busy(done):
     return bool(done.returncode) and BUSY.encode() in done.stderr
 
 
-def unstage(clone, files):
-    """Exactly these: what a person takes out of git at this moment stays out."""
+def unstage(clone, files, to=None):
+    """Exactly these: what a person takes out of git at this moment stays out. They get the
+    state of the last commit, or of `to`, the one that comes next.
+    """
     if files:
-        run(clone, LITERAL, "reset", "-q", *gitenv.FED, inp=gitenv.feed(files))
+        run(clone, LITERAL, "reset", "-q", *([to] if to else []), *gitenv.FED,
+            inp=gitenv.feed(files))
 
 
 # --- what a person has open ---------------------------------------------------

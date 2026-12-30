@@ -32,7 +32,7 @@ roster_injectable) register_skill wires -> agentware_lib.features.skills (reache
 via the `_skills` sibling alias).
 
 Layer deps: features.proposals.proposalpromote -> core (config / dates /
-frontmatter / routing / wholefile) + knowledge (index; knowledge.proposals via `_kp`) +
+foreignfolder / frontmatter / routing / wholefile) + knowledge (index; knowledge.proposals via `_kp`) +
 features SIBLING (skills via `_skills`; acyclic -- skills does not import
 proposals) + its two PACKAGE siblings (proposeauthor / proposalreport, imported
 directly, never through the aggregator package -- that would be a circular
@@ -50,6 +50,7 @@ import sys
 
 import agentware_lib.core.config as config
 import agentware_lib.core.dates as dates
+import agentware_lib.core.foreignfolder as foreignfolder
 import agentware_lib.core.frontmatter as frontmatter
 import agentware_lib.core.routing as routing
 import agentware_lib.core.wholefile as wholefile
@@ -246,9 +247,8 @@ def cmd_skill_promote(args):
       3. `vet_skill_dir` static safety pass — BLOCKS (fail-closed) on any finding,
          exactly like `skill add`, but run on the IN-PLACE proposal folder.
 
-    On success it MOVES `skills-proposed/<slug>` -> `skills/<slug>` (explicit
-    mkdirs + `shutil.move`; NEVER `copytree(dirs_exist_ok=)` — unavailable on the
-    py3.7.16 runtime), rewrites the frontmatter (category->skills, status->active,
+    On success it MOVES `skills-proposed/<slug>` -> `skills/<slug>` (see
+    `foreignfolder.move`), rewrites the frontmatter (category->skills, status->active,
     stamped provenance), and rebuilds so it enters the roster + injection set.
     """
     slug = (getattr(args, "slug", None) or "").strip()
@@ -262,11 +262,18 @@ def cmd_skill_promote(args):
     count = _kp.proposal_count(kdir, slug)
     threshold = config.resolve_skill_propose_threshold()
 
-    # Explicit move (py3.7.16 has no copytree(dirs_exist_ok=)). Create the parent
-    # skills/ dir, then rename the whole proposal folder (ledger travels with it
-    # as the audit trail; it is a non-.md file so it is never indexed).
+    # Create the parent skills/ dir, then move the proposal folder (ledger travels with
+    # it as the audit trail; it is a non-.md file so it is never indexed). What git
+    # ignores stays where it is: no line may name it in the new place.
     os.makedirs(os.path.join(kdir, "skills"), exist_ok=True)
-    wholefile.move_tree(pdir, dest_dir)
+    try:
+        stays = foreignfolder.move(pdir, dest_dir, ("SKILL.md", _kp.PROPOSAL_LEDGER_NAME))
+    except foreignfolder.NoAnswer as exc:
+        sys.stderr.write("agentware: %s; nothing was promoted\n" % exc)
+        return 1
+    if stays:
+        sys.stderr.write("agentware: these stay in skills-proposed/%s/, because git ignores "
+                         "them there or they are links: %s\n" % (slug, ", ".join(stays)))
 
     # Rewrite the promoted SKILL.md: category->skills, status->active, provenance.
     promoted_by = _promote_rewrite(kdir, os.path.join(dest_dir, "SKILL.md"),

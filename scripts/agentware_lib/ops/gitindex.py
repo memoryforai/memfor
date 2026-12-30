@@ -14,6 +14,7 @@ reading the person's index.
 
 import contextlib
 import contextvars
+import os
 
 _now = contextvars.ContextVar("memfor_index", default=(None, None))
 
@@ -21,7 +22,12 @@ _now = contextvars.ContextVar("memfor_index", default=(None, None))
 def of(folder):
     """The index file for a git call in this folder, None for git's own."""
     top, path = _now.get()
-    return path if folder and folder == top else None
+    return path if folder and top and _one(folder) == _one(top) else None
+
+
+def _one(folder):
+    """On Windows git writes C:/notes, and Python C:\\notes."""
+    return os.path.normcase(os.path.normpath(folder))
 
 
 @contextlib.contextmanager

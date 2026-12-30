@@ -9,7 +9,7 @@ Layer deps: ops -> ops (gitenv, gitobjects).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 Nearly every command of git ends at once if it does not get the lock. Not so a merge, and
-a pull that merges: git says "Unable to write index", merges nothing, and then writes down
+a pull that merges, of a git before 2.46: it says "Unable to write index", merges nothing, and then writes down
 that a merge is open, with the words "fix conflicts and then commit the result". A person
 who commits then has told git that he has all of the others' work, and has none of it:
 with the next push it is gone for everybody. memfor holds the lock, so memfor closes it.

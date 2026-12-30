@@ -1,7 +1,8 @@
 """agentware_lib.ops.gitlists — the person's own lists for git, which memfor's git would miss (layer: ops).
 
 Owns: front(), the words in front of a git call that name the two lists that a person
-keeps for all clones, of the files that git ignores and of the attributes of files.
+keeps for all clones, of the files that git ignores and of the attributes of files; and
+for_cron() and for_launchd(), which tell a scheduled run where they are.
 Does NOT own: what git gets to see of the shell (agentware_lib.ops.gitenv, which calls
 this for each git); which files a save takes along (agentware_lib.ops.savelist).
 Layer deps: ops -> none.
@@ -13,7 +14,10 @@ the person's git ignores would go to everybody. Only the two lists are taken fro
 no other setting: those of the server and of the login stay as they are in every call.
 """
 
+import html
 import os
+import re
+import shlex
 
 _LISTS = (("core.excludesfile", "ignore"), ("core.attributesfile", "attributes"))
 
@@ -53,8 +57,35 @@ def _named(setting, said, usual):
     return ("-c", "%s=%s" % (setting, path)) if path else ()
 
 
+# --- a run without a shell ---------------------------------------------------
+def _places():
+    """{variable: its folder or file}, where this shell keeps the person's settings of git.
+
+    A scheduled run knows nothing of the shell, so what the person's git ignores would go
+    to everybody at night. Not $GIT_CONFIG_COUNT and its values: a login can stand there.
+    """
+    return {name: os.environ[name] for name in ("XDG_CONFIG_HOME", "GIT_CONFIG_GLOBAL")
+            if os.path.isabs(os.environ.get(name) or "")
+            and not re.search(r"[\x00-\x1f]", os.environ[name])}
+
+
+def for_cron():
+    """What stands before the command in a crontab line, where a bare % would end it."""
+    return "".join("%s=%s " % (name, shlex.quote(place).replace("%", "\\%"))
+                   for name, place in _places().items())
+
+
+def for_launchd():
+    """The entry of a LaunchAgent, "" without such a place."""
+    rows = "".join("    <key>%s</key>\n    <string>%s</string>\n" % (name, html.escape(place))
+                   for name, place in _places().items())
+    return rows and "  <key>EnvironmentVariables</key>\n  <dict>\n%s  </dict>\n" % rows
+
+
 _EXPORTS = [
     "front",
+    "for_cron",
+    "for_launchd",
 ]
 
 __all__ = list(_EXPORTS)

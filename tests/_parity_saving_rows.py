@@ -219,7 +219,7 @@ SAVING_ROWS = (
      "One send (`ops.savesend`): fetch, merge beside the folder, push, then the folder "
      "follows; two computers never lose a text, and `sent` is only said of a file that "
      "the server has",
-     LOCAL, 22, "tests.unit.ops.test_savesend",
+     LOCAL, 22, "tests.unit.ops.test_savesend_shelf",
      "clear the shelf although the answer to a push was lost: a text that lost a "
      "conflict is nowhere any more"),
     ("kb:a-note-that-came-is-found-at-once", "kb_integrity",
@@ -297,7 +297,8 @@ SAVING_ROWS = (
     ("kb:git-s-own-lock-is-held-while-memfor-works", "kb_integrity",
      "While memfor saves or moves the folder it holds git's own lock of the index and "
      "works in a copy (`ops.saveindex`), so no git of a person's gets in between; what a "
-     "kill leaves there the next save clears up",
+     "kill leaves there the next save clears up. The copy is in its place before the "
+     "branch moves, so no git takes a note for deleted that is just new",
      LOCAL, 22, "tests.unit.ops.test_saveindex",
      "look for open work and then begin: a pull that starts between the two loses what "
      "the others have written"),
@@ -324,7 +325,8 @@ SAVING_ROWS = (
      "say nothing: a person believes that a note with a key in it was sent"),
     ("kb:a-foreign-folder-keeps-what-its-git-ignores", "kb_integrity",
      "A command that brings a folder into the memory (`core.foreignfolder`) leaves its "
-     "`.git` and all that its git ignores where they are, and names them",
+     "`.git`, all that any ignore list in it names and links to other places where they "
+     "are, and names them; `skill promote` does the same inside the memory",
      LOCAL, 22, "tests.unit.core.test_foreignfolder",
      "copy the folder as it is: the `.env` in it goes to everybody"),
 )

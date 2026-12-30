@@ -207,8 +207,8 @@ def _tidy(clone, job):
     """What must leave git leaves it, and nothing that lies staged in the memory is
     taken along -> all that git has of the memory.
 
-    In this order: the commit comes before anything touches git's index, or a kill
-    in between would put back what a person has taken out.
+    In this order: until the commit is there, what a person has taken out stays so in
+    git's index, or a kill in between would put it back.
     """
     head = clone.head()
     rows = gitenv.names(clone.top, "diff-index", "--cached", "-z", "--name-status",
@@ -227,11 +227,14 @@ def _tidy(clone, job):
     if old:
         commit = gitobjects.make(clone, head, dict.fromkeys(old), [head],
                                  "chore(kb): files leave git, they stay in the folder")
+        saverundo.unstage(clone, old, commit)
+        saveindex.place(clone)
         gitenv.git(clone.top, "update-ref", "-m", "memfor save", "HEAD", commit, head)
         job.new = True
     if by_hand:
         job.say("out of git", file=by_hand)
-    saverundo.unstage(clone, [f for f in staged if f not in half and f not in job.his] + old)
+    saverundo.unstage(clone, [f for f in staged if f not in half and f not in job.his
+                              and f not in old])
     mine = clone.folder(job.team) if job.team or clone.flat else job.area
     if any(f.startswith(mine) for f in local):  # else each git status shows them
         kblayout._ensure_kb_gitignore(clone.on_disk(mine))
@@ -343,7 +346,8 @@ def _tip(clone, job):
 
 
 def _in_the_index(clone, go, no, known, was):
-    """-> (those of `go` that differ from the last commit, all that git has or gets).
+    """-> (those of `go` that differ from the last commit, those of them that are staged
+    with a text, all that git has or gets).
     `no` grows by what a person has begun to take out of git at this moment.
     """
     rows = gitenv.names(clone.top, "diff", "--cached", "-z", "--name-status",
@@ -357,7 +361,8 @@ def _in_the_index(clone, go, no, known, was):
     if half:
         half = {f for some in savehidden.taken_out(clone, half) for f in some}
         no += [(f, savelist.HALF_OUT) for f in sorted(half)]
-    return [f for f in go if f not in half], have
+    go = [f for f in go if f not in half]
+    return go, [f for f in go if there[f] != "D"], have
 
 
 def _landed(clone, job, was, done, made):
@@ -384,14 +389,16 @@ def _commit(clone, job, index):
     go = [f for f in go if f not in held and f not in empty]
     no += [(f, savelist.IGNORED) for f in savelist.hidden(
         clone, job.area, savelist.missing(clone, go))]
-    go, have = _in_the_index(clone, go, no, known, was)
-    made, refused = saveadded.Commits(clone, was, job.opened, job.area, go), []
+    go, here, have = _in_the_index(clone, go, no, known, was)
+    saverundo.unstage(clone, list(held) + sorted(empty))
+    made, refused = saveadded.Commits(clone, was, job.opened, job.area, go, here=here), []
     if go:
         made.stays = {f for f, _ in no}
         made.begin()
+        index.place()
         refused = _committed(clone, _committer(
             clone, job, made, savelist.must_work(names), look), go, held, no)
-    saverundo.unstage(clone, [f for f, _ in refused] + list(held) + sorted(empty))
+    saverundo.unstage(clone, [f for f, _ in refused] + list(held))
     if go:
         hookadds.put_back(clone, before)
     index.keep()

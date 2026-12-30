@@ -88,7 +88,7 @@ class _Send:
         self.turns, self.refusals = 0, {}
         self.last = "there was no time left"
         self.view, self.merge = None, None
-        self.unsure = None    # a commit and its base: pushed, but without an answer
+        self.pushed = savemerge.Pushed(clone)
         self.moved = {}       # see savelists.touched: what the move has brought
 
     # --- the rounds
@@ -121,7 +121,7 @@ class _Send:
             self.as_one = not saveagain.as_one(clone, self.note, ours, self.left() or WAIT)
             return False
         up = sent.there = saveserver.fetch(clone, self.note, self.left())
-        if self.unsure and self._has_come(ours, up):
+        if self.pushed.rows and self._has_come(ours, up):
             return True
         base = savelook.look(clone, self.note, ours, up, self.left())
         if not (up or ours):
@@ -129,15 +129,13 @@ class _Send:
         return self._merged(base, ours, up)
 
     def _has_come(self, ours, up):
-        """The answer to a push was lost: was it only the answer? Until this is known
-        the texts that this merge has laid on the shelf stay there.
-        """
-        (new, base), self.unsure = self.unsure, None
-        if up and gitobjects.contains(self.clone.top, up, new):
+        """The answer to a push was lost: was it only the answer?"""
+        found = self.pushed.come(up)
+        if found:
+            new, base, self.merge = found
             self._arrived(new, ours, None, None,
                           savebranch.pushes(self.clone, self.note["remote"]))
             return self._move(new, base)
-        self.forget()
         if self.refusals.get(up, 0) >= _REFUSALS:
             raise NotYet("waiting", reason=self.last)
         return False
@@ -149,8 +147,8 @@ class _Send:
         self._member()
         if self.may_push and ours and self._locked(base, ours, up):
             return False
-        self.merge = savemerge.Merge(self.view) if up else None
-        new = self.merge.commit() if up else ours
+        self.merge = (self.pushed.again(ours, up) or savemerge.Merge(self.view)) if up else None
+        new = self.merge.made or self.merge.commit() if up else ours
         if self.may_push and new != up:
             self._may_go(base, ours, up, new)
             return self._push(base, ours, up, new)
@@ -278,14 +276,18 @@ class _Send:
         was = savebranch.known(clone, track)
         other = savebranch.pushes(clone, self.note["remote"])  # not after the push: see _arrived
         sent.pushes += 1
-        self.unsure = new, base
+        merge, self.merge = self.merge, None
+        self.pushed.add(new, base, up, merge)
         with hookadds.around_push(clone, self._folder_lock):
             how, reason = saveserver.push(clone, self.note, new, up, self.left())
         self.refusals[up] = self.refusals.get(up, 0) + 1
+        if how in _WHO:  # a slow server cannot say no so often in the time of one save
+            savebranch.keep(clone, self.note, refused=[
+                up, min(self.refusals[up], _REFUSALS - 1)])
         self.last = _FASTER if how == saveserver.FASTER else saveserver.shown(reason)
         if how == saveserver.NO_ANSWER:
             return False
-        self.unsure = None
+        self.merge = self.pushed.answered(how == saveserver.SENT)
         if how == saveserver.SENT:
             self._arrived(new, ours, track, was, other)
             return self._move(new, base)
@@ -315,6 +317,8 @@ class _Send:
                 # git has written `new` into its log of a server that never had it.
                 never = (self.note.get("elsewhere") or [])[1:] + [new]
                 savebranch.keep(clone, self.note, elsewhere=[other] + never)
+                if self.merge:
+                    self.merge.out = False
                 raise NotYet("pushes elsewhere", folder=savebranch.where(clone))
         self.sent.state, self.sent.there = "sent", new
 
@@ -342,9 +346,8 @@ class _Send:
 
     def forget(self):
         """This merge has not gone out, so nothing of it stays on the shelf."""
-        if self.merge and not self.unsure:
-            self.merge.take_back()
-            self.merge = None
+        merge, self.merge = self.merge, None
+        self.pushed.forget(merge)
 
     # --- the folder follows
     def _move(self, to, base):
@@ -506,6 +509,7 @@ def _rounds(at_work, limit):
     with gitenv.Lock(clone.send_lock, limit or WAIT):
         with gitenv.Lock(clone.save_lock, limit or WAIT):
             at_work.note = savebranch.noted(clone)
+            at_work.refusals.update([at_work.note.get("refused") or (None, 0)])
         for left in glob.glob(glob.escape(clone.memfor) + "/tmp-*"):
             with contextlib.suppress(OSError):
                 if time.time() - os.lstat(left).st_mtime > _LEFT_OVER:

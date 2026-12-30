@@ -5,13 +5,17 @@ ignored files there, and memfor sent a `.env` that his own git never shows.
 """
 
 import os
+import plistlib
+import shlex
 import unittest
 from unittest import mock
 
 from tests.unit.ops._gitenv_support import gitenv
 from tests.unit.ops._saver_support import SaverTestCase
 
+import agentware_lib.features.dreamsched as dreamsched  # noqa: E402
 import agentware_lib.ops.gitlists as gitlists  # noqa: E402
+import agentware_lib.ops.tickcmd as tickcmd  # noqa: E402
 
 ENV = "teams/ops/.env"
 
@@ -79,6 +83,38 @@ class FrontTest(SaverTestCase):
         for folder in (self.own, "relative"):
             with self.xdg(folder):
                 self.assertEqual(gitlists.front(self.repo, {}, ask), ())
+
+
+class ScheduleTest(unittest.TestCase):
+    """The night asks git with the same lists of the person as his shell does."""
+
+    def lines(self, **shell):
+        """[(crontab line, LaunchAgent)] of both schedules."""
+        clean = {name: value for name, value in os.environ.items()
+                 if name != "XDG_CONFIG_HOME" and not name.startswith("GIT_CONFIG")}
+        with mock.patch.dict(os.environ, dict(clean, **shell), clear=True):
+            return [(dreamsched._dream_cron_line("03:30", "/x/cli", "/tmp/d.log"),
+                     dreamsched._dream_launchd_plist("03:30", "/x/cli", "/tmp/d.log")),
+                    (tickcmd._tick_cron_line("/x/cli", "/tmp/d.log"),
+                     tickcmd._tick_launchd_plist("/x/cli", "/tmp/d.log"))]
+
+    def test_the_places_of_the_lists_go_along(self):
+        place = os.path.abspath("/x/my & 100% settings")
+        for cron, agent in self.lines(XDG_CONFIG_HOME=place):
+            # In a crontab a bare % ends the command.
+            self.assertIn(" * * * XDG_CONFIG_HOME=%s nice -n " % (
+                shlex.quote(place).replace("%", "\\%")), cron)
+            self.assertEqual(plistlib.loads(agent.encode())["EnvironmentVariables"],
+                             {"XDG_CONFIG_HOME": place})
+
+    def test_no_login_and_nothing_that_breaks_the_line(self):
+        plain = self.lines()
+        for _, agent in plain:
+            self.assertNotIn("EnvironmentVariables", plistlib.loads(agent.encode()))
+        self.assertEqual(plain, self.lines(
+            GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="http.extraheader",
+            GIT_CONFIG_VALUE_0="a login", XDG_CONFIG_HOME="not/absolute",
+            GIT_CONFIG_GLOBAL=os.path.abspath("/x") + "\nrm"))
 
 
 if __name__ == "__main__":

@@ -193,6 +193,62 @@ class HereTest(SaverTestCase):
                 self.assertIn("you have taken it out of git", self.told(self.save("ops")))
                 self.assertNotIn(mine, self.files())
 
+    def taken_out_by(self, step, name):
+        """The note `name` is in git; `step(note)` takes it out -> what the next save says."""
+        note = self.note("ops", name)
+        self.note("ops", "beside-" + name)
+        self.save("ops")
+        step(note)
+        self.assertNotIn(note, self.files())
+        self.put(note, "2000\n")
+        said = [self.told(self.save("ops", self.note("ops", "later-" + name))) for _ in range(2)]
+        self.assertNotIn(note, self.files())
+        return said
+
+    def test_taken_out_in_a_step_whose_commit_does_not_say_so(self):
+        def amended(note):
+            self.git("rm", "-q", "--cached", note)
+            self.git("commit", "-q", "--amend", "--no-edit")
+
+        def made_anew(note):
+            self.git("reset", "-q", "--soft", "HEAD~1")
+            self.git("reset", "-q", "--", note)
+            self.git("commit", "-q", "-m", "without it")
+
+        def merged(note):
+            self.git("switch", "-q", "-c", "side", "HEAD~1")
+            self.git("commit", "-q", "--allow-empty", "-m", "side")
+            self.git("switch", "-q", "-")
+            self.git("merge", "-q", "--no-commit", "--no-ff", "side")
+            self.git("rm", "-q", "--cached", note)
+            self.git("commit", "-q", "-m", "merged")
+
+        os.unlink(self.path(PAY))
+        for step in (amended, made_anew, merged):
+            with self.subTest(step.__name__):
+                for said in self.taken_out_by(step, step.__name__ + ".md"):
+                    self.assertIn("you have taken it out of git", said)
+
+    def test_a_reset_alone_takes_nothing_out(self):
+        """Whoever takes the last commit back has said nothing about its notes."""
+        os.unlink(self.path(PAY))
+        mine = self.note("ops", "mine.md")
+        self.save("ops")
+        self.git("reset", "-q", "HEAD~1")
+        self.save("ops")
+        self.assertIn(mine, self.files())
+
+    def test_a_note_with_another_name_leaves_its_old_one_free(self):
+        """`git mv` and `git commit`: a new note under the old name is a new note."""
+        os.unlink(self.path(PAY))
+        old, new = self.note("ops", "log.md", "old words\n"), "teams/ops/log-november.md"
+        self.save("ops")
+        self.git("mv", old, new)
+        self.git("commit", "-q", "-m", "archive")
+        self.put(old, "new words\n")
+        self.save("ops")
+        self.assertLessEqual({old, new}, self.files())
+
     def test_nobody_is_told_of_it_as_waiting(self):
         self.assertEqual(savewaits.keys_waiting(self.repo, "ops"), [])
         self.git("switch", "-q", "-c", "other")
