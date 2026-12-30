@@ -46,7 +46,7 @@ SAVING_PROBES = {
     },
     "kb:a-save-takes-one-team-and-stops-for-no-file": {
         "kind": "replace",
-        "path": "scripts/agentware_lib/ops/saver.py",
+        "path": "scripts/agentware_lib/ops/hookadds.py",
         "find": "            todo += [part[:middle], part[middle:]]",
         "replace": "            no += [(name, bad) for name in part]"
     },

@@ -3936,7 +3936,7 @@
         "mutation": "do not look for the refused file: one text that a hook does not like holds up all others",
         "probe": {
           "kind": "replace",
-          "path": "scripts/agentware_lib/ops/saver.py",
+          "path": "scripts/agentware_lib/ops/hookadds.py",
           "find": "            todo += [part[:middle], part[middle:]]",
           "replace": "            no += [(name, bad) for name in part]"
         }
