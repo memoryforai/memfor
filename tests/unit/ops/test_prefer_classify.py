@@ -120,17 +120,30 @@ class TestPreferClassify(unittest.TestCase):
         self.assertEqual(q[0]["status"], "proposed")
         self.assertTrue(q[0].get("workorder"), "proposed record records its workorder")
 
-    def test_tier2_text_fenced_in_context_never_verify_line(self):
-        text = "always pin dependency versions in lockfiles"
+    def test_no_word_of_the_candidate_stands_in_the_workorder(self):
+        """Somebody has typed it into a chat, and `work/auto/` is sent the same night."""
+        self._write_queue([_queue_rec("always hide zebras behind quokkas")])
+        self._drain()
+        name = self._auto_plans()[0]
+        for word in ("hide", "zebras", "quokkas"):
+            self.assertNotIn(word, name)
+            self.assertNotIn(word, self._plan_text(name))
+        self.assertIn("prefer review", self._plan_text(name), "it says where it lies")
+        self.assertIn("zebras", self._read_queue()[0]["text"], "the queue keeps it")
+
+    def test_a_workorder_from_before_is_the_same_candidate(self):
+        """Until December 2026 the first words of the text stood in the folder's name."""
+        text = "always run the linter before pushing"
         self._write_queue([_queue_rec(text)])
         self._drain()
-        body = self._plan_text(self._auto_plans()[0])
-        self.assertIn(text, body)
-        self.assertIn("```text", body, "candidate quoted in a code fence")
-        for ln in body.splitlines():
-            if ln.strip().startswith("*Verify:*"):
-                self.assertNotIn(text, ln,
-                                 "candidate text must never land on a Verify line")
+        auto = os.path.join(self.kdir, "work", "auto")
+        name = self._auto_plans()[0]
+        old = name.replace("pref-", "pref-always-run-the-linter-")
+        os.rename(os.path.join(auto, name), os.path.join(auto, old))
+        self._write_queue([_queue_rec(text)])
+        self.assertEqual(self._drain().get("proposed"), 1)
+        self.assertEqual(self._auto_plans(), [old], "no second one")
+        self.assertEqual(self._read_queue()[0]["workorder"], "auto/" + old)
 
     def test_emitted_workorder_is_draft(self):
         self._write_queue([_queue_rec("always run the full test suite before merge")])
@@ -218,7 +231,7 @@ class TestPreferClassify(unittest.TestCase):
         self.assertIn("prefer list", body, "e2e verifies the pref went active")
 
     def test_activation_task_never_inlines_the_candidate_text(self):
-        # R-SEC-02: mined text stays FENCED + inert in Context. It must never
+        # R-SEC-02: mined text stays in the queue. It must never
         # reach a task/Verify line — where it would be both shell-interpolated
         # and read as an instruction by the agent running the workorder.
         text = "always pin dependency versions in lockfiles"

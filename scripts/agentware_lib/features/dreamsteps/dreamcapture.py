@@ -5,7 +5,7 @@ with, the stdout/stderr capture harness every step that re-enters another cmd_*
 verb runs through (_dream_capture), the file fingerprint the cache-delta steps
 compare before/after (_dream_file_fp), and the detect-report artifact path
 (DREAM_REPORT_REL) step e overwrites each cycle.
-Does NOT own: the hard-timeout git runner + the post-pull conflict check ->
+Does NOT own: what a step asks git and the saver before it works ->
 dreamsteps.dreamgit; any STEP handler -> dreamsteps.step<step> (one file per
 step); the ordered registry + the --steps subset parser -> dreamsteps.registry;
 the cycle DRIVER cmd_dream -> features.dream. See catalog/modules.json.

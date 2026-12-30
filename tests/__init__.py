@@ -7,6 +7,10 @@
 import os
 import sys
 
+# A chat opened by memfor hands these to everything it starts; no test may see them.
+for _name in [n for n in os.environ if n.startswith("MEMFOR_")]:
+    del os.environ[_name]
+
 if os.name == "nt":  # in-process commands print symbols its code page lacks
     for _stream in (sys.stdout, sys.stderr):
         if hasattr(_stream, "reconfigure"):

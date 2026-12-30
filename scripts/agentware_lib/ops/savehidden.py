@@ -1,0 +1,386 @@
+"""agentware_lib.ops.savehidden — what waits for a person's word stays here (layer: ops).
+
+Owns: taken_out() and leaving(), which files a person has taken out of git by hand, and
+which only half; and Waits: which files go only after a `git add` of that file, hold(),
+and what has to be known of them at the next look, note().
+Does NOT own: the places where memfor itself writes (agentware_lib.core.kblayout, asked
+through notenames); which files go into git otherwise, and which deletion waits with a
+file (agentware_lib.ops.savelist); the commit (agentware_lib.ops.saver); the move of the
+folder (agentware_lib.ops.savemove).
+Layer deps: ops -> core (notenames, teamid, wholefile) and ops (fetchedlook, gitenv,
+gitobjects, savelist).
+Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
+
+By hand a person sees in `git status` what a commit would take along. memfor adds by
+itself, so it takes only what lies where memfor writes. Four kinds of files wait:
+  - a new one in any other place;
+  - one that a person has taken out of git, and that still lies here;
+  - a known one that is encrypted in git and that no filter would encrypt any more;
+  - one that git has ignored, or would have encrypted, until memfor itself has moved it
+    into the new folder of its team, for there no line names it.
+Released is a file that a person has added with git, as long as it is staged and lies
+here with the same text. It stays staged until it goes, and `git reset` takes the word
+back. A release holds for this one file, never for its folder.
+"""
+
+import hashlib
+import json
+import os
+import re
+
+import agentware_lib.core.notenames as notenames
+import agentware_lib.core.teamid as teamid
+import agentware_lib.core.wholefile as wholefile
+import agentware_lib.ops.fetchedlook as fetchedlook
+import agentware_lib.ops.gitenv as gitenv
+import agentware_lib.ops.gitobjects as gitobjects
+import agentware_lib.ops.savelist as savelist
+
+#: git's ids of a text with nothing in it: no filter has made that one.
+_EMPTY = tuple(make(b"blob 0\0").hexdigest() for make in (hashlib.sha1, hashlib.sha256))
+_NOTE = "/memfor/waits"  # below the git folder of this one worktree
+_COMMIT = re.compile(r"[0-9a-f]{40,64}")
+_ADD = ". If it is for everybody, type  git add  and its name, then the next save takes it along"
+_OUT = "you have taken it out of git" + _ADD
+_PLAIN_MOVED = "in the old folder of its team the filter `%s` encrypted it" + _ADD
+_PLAIN = "it is in git through the filter `%s`, and now it would go out without it" + _ADD
+_MOVED = ("git ignored it until its team got another name, and no line of an ignore list "
+          "names it in the new folder" + _ADD)
+#: git's own words in its log for a commit that was made in this clone.
+_MADE_HERE = re.compile(r"commit\b|(rebase|pull)\b.*\((pick|reword|edit|squash|fixup|"
+                        r"continue)\)|cherry-pick\b|am\b|revert\b")
+#: Of those the ones that do not say what they take out, and what makes commits anew.
+_UNSAID = re.compile(r"commit \((amend|merge)\)")
+_ANEW = re.compile(r"filter-branch\b|rebase\b.*\((squash|fixup)\)")
+
+
+# --- taken out of git by hand -------------------------------------------------
+def taken_out(clone, gone):
+    """The files that a person has taken out of git by hand, among `gone` -> (those that
+    git ignores, those that it does not ignore yet).
+
+    `git rm --cached` and a line in .gitignore: the last commit has them, the index
+    does not, they lie here and git ignores them. Between the two steps they are half
+    out: nobody puts them back, or what is written there later goes to everybody.
+    Without an index file nobody has taken out anything.
+    """
+    def here(path):  # not behind a link: there git gives no answer at all
+        full = clone.on_disk(path)
+        folder = os.path.join(os.path.realpath(clone.top), os.path.dirname(path))
+        return (os.path.isfile(full) and os.path.realpath(os.path.dirname(full))
+                == os.path.normpath(folder))
+
+    out = [f for f in gone if here(f)]
+    if not out or not os.path.exists(clone.own + "/index"):
+        return [], []
+    have = gitenv.names(clone.top, "ls-files", "-z", "--", *clone.mem)
+    out = [f for f, spelled in zip(out, clone.spelled(out, have))
+           if f == spelled and not notenames.local(clone.inner(f))]
+    if not out:
+        return [], []
+    done = gitenv.git(clone.top, "check-ignore", "-z", "--stdin", inp=gitenv.feed(out),
+                      ok=False)
+    if done.returncode not in (0, 1):  # no answer is no "no"
+        raise gitenv.GitError(gitenv.why(done))
+    ignored = [os.fsdecode(f) for f in done.stdout.split(b"\0") if f]
+    return ignored, [f for f in out if f not in ignored]
+
+
+def leaving(clone, commit):
+    """All files that `commit` has and that a person has taken out of git since, half or
+    whole.
+    """
+    ignored, half = taken_out(clone, gitenv.names(
+        clone.top, "diff-index", "--cached", "-z", "--name-only", "--no-renames",
+        "--diff-filter=D", commit, "--", *clone.mem) if commit else [])
+    return {*ignored, *half}
+
+
+# --- what a commit by hand has taken out -------------------------------------
+def _log(clone):
+    """[(commit, git's own words)] of all that was open in this clone, the newest first."""
+    said = gitenv.asked(clone.top, "reflog", "show", "--format=%H %gs", "HEAD", "--")
+    return [tuple(row.partition(" ")[::2]) for row in (said or "").split("\n") if row]
+
+
+def _gone(clone, before, now):
+    """[(commit, file)] that the commits since `before` have taken out of git, without
+    those of memfor. [] if git does not have `before` any more. A file that has got
+    another name in its commit was not taken out: what comes under the old one is new.
+    """
+    said = gitenv.git(
+        clone.top, "log", "-z", "--name-only", "-M100%", "--diff-filter=D",
+        "--format=%x01%H%n%(trailers:key=Saved-by,valueonly,separator=%x2C)",
+        before + ".." + now, "--", *clone.mem, ok=False)
+    if said.returncode:
+        if gitenv.asked(clone.top, "rev-parse", "-q", "--verify", before + "^{commit}") is None:
+            return []
+        raise gitenv.GitError(gitenv.why(said))
+    out, commit = [], None
+    for word in map(os.fsdecode, said.stdout.split(b"\0")):
+        word = word.lstrip("\n")
+        if word.startswith("\x01"):
+            commit, _, saved = word[1:].partition("\n")
+            commit = None if "memfor" in saved else commit
+        elif word and commit:
+            out.append((commit, word))
+    return out
+
+
+def _rewritten(clone, log, before):
+    """The files that a person has taken out in a step whose commit does not say so: an
+    amended commit, a merge that was finished by hand, a commit after `git reset`, or one
+    that was made anew later without its text (`git filter-branch`). The step itself tells,
+    from the state before it to the one after it.
+    """
+    seen = [(words.startswith("reset:"), n)  # `git reset` can lead back to it
+            for n, (commit, words) in enumerate(log) if commit == before]
+    steps = log[:min(seen, default=(True, 0))[1]]
+    # A plain commit says itself what it takes out, as long as it is there.
+    tells = _MADE_HERE if any(_ANEW.match(words) for _, words in steps) else _UNSAID
+    pairs, after_reset, was, back = [], [], before, None
+    for commit, words in reversed(steps):
+        if words.startswith("reset:"):
+            back = back or was
+        else:
+            if back and _MADE_HERE.match(words):
+                after_reset.append((commit, back))
+            elif tells.match(words) and "(memfor " not in words:
+                pairs.append((commit, was))
+            back = None
+        was = commit
+    out = _taken(clone, after_reset)
+    if out:  # what only the commit had that he took back is not in git yet, and new
+        out &= {*gitenv.names(clone.top, "ls-tree", "-r", "-z", "--name-only", "--full-tree",
+                              before), *gitenv.names(
+            clone.top, "log", "-z", "--format=", "--name-only", "--fixed-strings",
+            "--grep=" + gitobjects.MARK, *(old for _, old in after_reset), "^" + before,
+            "--", *clone.mem)}
+    return out | _taken(clone, pairs)
+
+
+def _taken(clone, pairs):
+    """The files that these steps have taken out, each [(the commit after it, before it)]."""
+    said = gitenv.git(clone.top, "diff-tree", "--stdin", "--no-commit-id", "-r", "-z",
+                      "--name-only", "-M100%", "--diff-filter=D", "--", *clone.mem,
+                      inp="".join("%s %s\n" % pair for pair in pairs).encode(),
+                      ok=False) if pairs else None
+    return set(gitenv.in_groups(said.stdout)) if said and not said.returncode else set()
+
+
+def _by_hand(clone, before, now):
+    """The files that were taken out of git by a commit that was made in this clone:
+    git's own log says it. No name and no e-mail does, for both can stand where memfor
+    does not look. Without a log that goes up to `now` nobody knows: then it was here.
+    """
+    log = _log(clone)
+    before = before or (log[-1][0] if log else None)
+    if not before or before == now:
+        return set()
+    here = {commit for commit, words in log if _MADE_HERE.match(words)}
+    sure = bool(log) and log[0][0] == now
+    out = {path for commit, path in _gone(clone, before, now) if commit in here or not sure}
+    return out | _rewritten(clone, log, before) if sure else out
+
+
+def _renamed(clone, before, now):
+    """{the old folder of a team: its new one} between two commits."""
+    if not before or before == now or not any(
+            path.endswith("/" + teamid.FILE)
+            for path in gitobjects.changed(clone.top, before, now)):
+        return {}
+    return {clone.folder(old): clone.folder(new) for old, new in fetchedlook.moved(
+        fetchedlook.teams(clone, before), fetchedlook.teams(clone, now)).items() if new}
+
+
+def _in_their_place(clone, before, now, made, free):
+    """{id: filter}, the texts that stand now where one stood that a filter had made. If
+    a colleague takes the line of the filter out, his git can send the file in plain, and
+    the next text of this person would follow. `free`: those that a person here has added.
+    """
+    if not made or not before or before == now:
+        return {}
+    rows = gitobjects.changed(clone.top, before, now)
+    lost = {path: made[old[1]] for path, (old, _) in rows.items() if old and old[1] in made}
+    moved = {path.rsplit("/", 1)[-1]: how for path, how in lost.items() if not rows[path][1]}
+    out = {}
+    for path, (old, new) in rows.items():
+        how = lost.get(path) if old else moved.get(path.rsplit("/", 1)[-1])
+        if how and new and new[1] not in (*free, *_EMPTY):
+            out[new[1]] = how
+    return out
+
+
+# --- the files that wait -----------------------------------------------------
+def _read(clone):
+    """(the commit of the last look, the files that were taken out, {the id of a text that
+    a filter has made: the filter}, the ids of those that a person has added without it
+    in the save of that look, {a file that memfor is about to move: its filter, "" if git
+    ignores it}). A note that cannot be read is none.
+    """
+    try:
+        data = json.loads(savelist.read(clone.own + _NOTE) or b"{}")
+        at, out, made, free = data["at"], data["out"], data["made"], data["free"]
+        moved = data.get("moved", {})
+        if _COMMIT.fullmatch(at) and isinstance(out, list) and isinstance(free, list) \
+                and all(isinstance(x, str) for x in (
+                    *out, *free, *made.values(), *moved.values())):
+            return at, set(out), dict(made), free, dict(moved)
+    except (ValueError, TypeError, KeyError, AttributeError):
+        pass
+    return None, set(), {}, [], {}
+
+
+class Waits:
+    """What waits here for a person's word, at this moment. It only looks; note() writes.
+
+    at      the last commit
+    out     the files that a person has taken out of git with a commit of his own
+    moved   {file: its filter, or "" if git ignored it}, see goes_to()
+    """
+
+    def __init__(self, clone, head=None):
+        self.clone, self.at = clone, head or clone.head()
+        self._ids, self._yes = None, None
+        before, out, self._made, free, self.moved = _read(clone)
+        self.out = []
+        if not self.at:
+            return
+        if before and gitenv.asked(clone.top, "rev-parse", "-q", "--verify",
+                                   before + "^{commit}") is None:
+            before = None
+        self._made.update(_in_their_place(clone, before, self.at, self._made, free))
+        out |= {f for f in _by_hand(clone, before, self.at) if self._stands(f)}
+        names = _renamed(clone, before, self.at) if out or self.moved else {}
+        out |= {new + f[len(old):] for old, new in names.items()
+                for f in out if f.startswith(old)}
+        # Seen once that it is gone here too, the next file of this name is a new one.
+        self.out = sorted(f for f in out.difference(self.tracked())
+                          if os.path.lexists(clone.on_disk(f))) if out else []
+        if self.moved:
+            self.moved = self._still_bare({
+                next((new + f[len(old):] for old, new in names.items() if f.startswith(old)),
+                     f): how for f, how in self.moved.items()}, before != self.at)
+
+    def _still_bare(self, moved, arrived):
+        """Those that are not in git yet. If they have `arrived`: without those that are
+        ignored in the new folder too, or have their filter there.
+        """
+        moved = {f: how for f, how in moved.items() if f not in self.tracked()}
+        if not arrived or not moved:
+            return moved
+        said = gitenv.git(self.clone.top, "check-ignore", "-z", "--stdin", ok=False,
+                          inp=gitenv.feed(moved))
+        ignored = set(gitenv.in_groups(said.stdout))
+        now = savelist.filters_now(self.clone, sorted(moved))
+        return {f: how for f, how in moved.items()
+                if f not in ignored and not (how and now.get(f) == how)}
+
+    def goes_to(self, commit):
+        """The folder is about to go to this commit. If a team has another name there, its
+        files that git does not have go along: which of them does git ignore here, and
+        which would a filter encrypt?
+        """
+        clone = self.clone
+        for old in _renamed(clone, self.at, commit):
+            new = [f for f in gitenv.names(
+                clone.top, savelist.LITERAL, "ls-files", "-z", "-o", "--", old)
+                if not f.endswith("/") and not notenames.local(clone.inner(f))]
+            seen = set(gitenv.names(clone.top, savelist.LITERAL, "ls-files", "-z", "-o",
+                                    "--exclude-standard", "--", old))
+            self.moved.update({f: "" for f in new if f not in seen})
+            self.moved.update(savelist.filters_now(clone, [f for f in new if f in seen]))
+
+    def _stands(self, path):
+        """Does it lie here still? Not one like `.team-id`: that is no note, and memfor has
+        made it anew. Nor one that the command has made just now, where none was: that is a
+        new note with an old name.
+        """
+        inner = self.clone.inner(path)
+        return (bool(inner) and inner[0] != "." and not notenames.local(inner)
+                and savelist.is_file(self.clone, path)
+                and not wholefile.is_fresh(self.clone.on_disk(path)))
+
+    def tracked(self):
+        """{file: the id of its text}, all that the last commit has of the memory."""
+        if self._ids is None:
+            rows = gitenv.names(self.clone.top, "ls-tree", "-r", "-z", "--full-tree",
+                                self.at) if self.at else ()
+            self._ids = {row.split("\t", 1)[1]: row.split("\t", 1)[0].split()[2]
+                         for row in rows}
+        return self._ids
+
+    def yes(self):
+        """The files that a person has added with git, with just the text that lies here."""
+        if self._yes is None:
+            self._yes = {row[3:] for row in gitenv.names(
+                self.clone.top, savelist.LITERAL, "status", "--porcelain", "-z",
+                "--no-renames", "--untracked-files=no", "--", *self.clone.mem)
+                if row[0] in "AMT" and row[1] == " "}
+        return self._yes
+
+    def _bare_here(self, path):
+        """It has no line here, or not the filter that it had."""
+        how = self.moved[path]
+        return not how or savelist.filters_now(self.clone, [path]).get(path) != how
+
+    def _plain(self, files, gone):
+        """{file: why} of those whose text in git a filter has made, and that have another
+        one now or none. `gone`: see savelist.filters_now.
+        """
+        have = self.tracked()
+        files = [f for f in files if have[f] in self._made]
+        now = savelist.filters_now(self.clone, files, gone)
+        return {f: _PLAIN % self._made[have[f]] for f in files
+                if now.get(f) != self._made[have[f]]}
+
+    def hold(self, files, known=None, word=True):
+        """{file: why}, those among `files` that stay here. `known`: all that git has, if it
+        is not the last commit of this look. `word` False: whether or not a person has
+        added them.
+        """
+        gone = set(savelist.missing(self.clone, files))
+        files = [f for f in files if f not in gone]
+        have = self.tracked()
+        known = have if known is None else set(known)
+        out = {f: why for f, why in ((f, self._new(f)) for f in files if f not in known) if why}
+        out.update(self._plain([f for f in files if f in have], any(
+            f.endswith(".gitattributes") for f in gone)) if self._made else ())
+        return {f: why for f, why in out.items() if f not in self.yes()} if word and out else out
+
+    def _new(self, path):
+        """Why a file that git does not have waits, None if it goes."""
+        if path in self.moved and self._bare_here(path):
+            return _PLAIN_MOVED % self.moved[path] if self.moved[path] else _MOVED
+        if path in self.out:
+            return _OUT
+        return None if savelist.own(self.clone, path) else savelist.OUTSIDE
+
+    def note(self, files, filters):
+        """Write down what counts at the next look. `files`: they are staged, and go into
+        git now. `filters`: those of this clone; without one no text is made by a filter.
+        """
+        have = self.tracked()
+        now = savelist.filters_now(self.clone, sorted({*have, *files})) if filters else {}
+        if now or self._made:
+            have = {row.split("\t", 1)[1]: row.split()[1] for row in gitenv.names(
+                self.clone.top, "ls-files", "-s", "-z", "--", *self.clone.mem)}
+        made = {have[f]: name for f, name in now.items()
+                if have.get(f, _EMPTY[0]) not in _EMPTY}
+        ids = {*have.values(), *self.tracked().values()}
+        # A text stays what it is when its file has lost the filter.
+        made.update((id_, name) for id_, name in self._made.items() if id_ in ids)
+        free = [have[f] for f in files if f in have and f not in now] if self._made else []
+        text = json.dumps(dict(at=self.at, out=self.out, made=made, free=free,
+                               **({"moved": self.moved} if self.moved else {}))).encode()
+        if self.at and text != savelist.read(self.clone.own + _NOTE):
+            wholefile.write_whole(self.clone.own + _NOTE, text)
+
+
+_EXPORTS = [
+    "taken_out",
+    "leaving",
+    "Waits",
+]
+
+__all__ = list(_EXPORTS)

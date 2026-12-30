@@ -41,7 +41,7 @@ Those are different questions with different reasons to change — the first tra
 the org layout and the gitignore contract, the second tracks the CLI surface.
 
 Layer deps: ops -> core (`gitio` for the git runner, `orgkeys` for the org dir
-names). Read-only apart from the single `git add` in `kb_git_stage_scoped`.
+names, `wholefile` for the names of side files). Read-only apart from the single `git add` in `kb_git_stage_scoped`.
 Determinism: the allowlist is a pure fold over `git_changed_paths` output, so the
 same working tree stages the same set every run (INV-1).
 """
@@ -49,6 +49,7 @@ same working tree stages the same set every run (INV-1).
 import os
 
 import agentware_lib.core.orgkeys as orgkeys
+import agentware_lib.core.wholefile as wholefile
 import agentware_lib.knowledge.index as index
 from agentware_lib.core.gitio import _git
 from agentware_lib.ops.kbgit import git_changed_paths, git_toplevel
@@ -173,9 +174,9 @@ def kb_git_stage_allowlist(target, rel_prefix=None):
         if inner is None:
             rejected.append((rel, "outside caller team folder (cross-team write refused)"))
             continue
-        if _is_derived_rel(inner):
-            continue  # derived → silently skip (regenerable)
         base = inner.rsplit("/", 1)[-1]
+        if _is_derived_rel(inner) or wholefile.is_side_file(base):
+            continue  # derived → regenerable; a side file → half of a write
         is_sink = _is_committed_sink(inner, base)
         ext = os.path.splitext(base)[1].lower()
         if not is_sink and ext in _KB_STAGE_REJECT_EXTS:

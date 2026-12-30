@@ -36,7 +36,8 @@ soft-fails (one broken reviewer must not discard the others' findings) and emits
 a diagnostic naming the role and the failure class, so a degraded round never
 reads as a clean one.
 
-Layer deps: ops -> core (`gitio._git`, `paths.REPO_ROOT`), ops -> ops
+Layer deps: ops -> core (`config`, `gitio._git`, `paths.REPO_ROOT`), ops ->
+knowledge (`index`, for the memory's lock around the skip line), ops -> ops
 (`reviewschema`, `reviewconfig`, `reviewprompts`, `reviewdiag`), ops -> features
 (`reviewagent._review_invoke_agent` + `REVIEW_REVIEWER_PERSONA`,
 `reviewoutput._review_extract_json` and the fencing helpers). The registrar is
@@ -46,11 +47,14 @@ the prompts fenced, never as executable or instruction lines.
 """
 
 import argparse
+import contextlib
 import json
 import os
 import subprocess
 import sys
 
+import agentware_lib.core.config as config
+import agentware_lib.knowledge.index as index
 from agentware_lib.core.gitio import _git
 from agentware_lib.core.paths import REPO_ROOT
 from agentware_lib.features.reviewagent import (
@@ -340,7 +344,10 @@ def cmd_review(args):
     # writing a self-closing `> DECISION:` skip marker + a loud notice, and returns
     # 0 so the gate BYPASSES (for CI/offline emergencies where Opus is unreachable).
     if _review_skip_requested():
-        _review_record_skip(getattr(args, "worklog", None))
+        # The worklog is a file of the memory: no lock, no line.
+        kdir = config.resolve_knowledge_dir()
+        with index.lock_if_there(kdir) if kdir else contextlib.nullcontext():
+            _review_record_skip(getattr(args, "worklog", None))
         return 0
     diff_text = ""
     diff_file = getattr(args, "diff_file", None)

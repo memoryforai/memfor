@@ -17,6 +17,7 @@ RENDER="$AW_HOOK_DIR/render-transcript.py"
 LOG_DIR="$(aw_log_dir)"
 
 input="$(cat)"
+if [[ -z "$LOG_DIR" ]]; then exit 0; fi   # the settings lead to no memory
 tpath="$(aw_json_field "$input" .transcript_path)"
 ts="$(aw_ts)"
 [[ -z "$tpath" || ! -f "$tpath" ]] && exit 0

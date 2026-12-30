@@ -494,6 +494,8 @@ class CommandTest(DayTestCase):
     def test_switched_off_it_says_so_and_reads_nothing(self):
         gate, choice, emit = (usageswitch.GATE_KEY, usageswitch.CHOICE_KEY,
                               usageswitch.EMIT_KEY)
+        empty = os.path.join(self.base, "empty")
+        os.makedirs(empty)
         for settings, words in ((choice + "=yes\n", "in this version"),
                                 (gate + "=1\n", "--set-usage-metrics on"),
                                 (gate + "=1\n" + choice + "=no\n",
@@ -505,9 +507,9 @@ class CommandTest(DayTestCase):
                 self.both_on()
                 self.write(self.home_config, settings)
                 for more in ((), ("--format", "json"), ("--day", "no-day")):
-                    out, err = self.metrics("--summary", *more,
-                                            kdir=os.path.join(self.base, "nowhere"))
+                    out, err = self.metrics("--summary", *more, kdir=empty)
                     self.assertEqual((out.count("\n"), err), (1, ""))
+                    self.assertEqual(os.listdir(empty), [])
                     self.assertIn("Nothing is counted", out)
                     self.assertIn(words, out)
 
@@ -528,11 +530,13 @@ class CommandTest(DayTestCase):
         self.metrics("--summary")
         self.assertFalse(os.path.exists(self.usage))
 
-    def test_without_a_memory_it_ends_with_1(self):
-        out, err = self.metrics("--summary", code=1,
-                                kdir=os.path.join(self.base, "nowhere"))
+    def test_without_a_memory_it_ends_with_125(self):
+        """As every command that needs one: nothing is read, and no folder is made."""
+        nowhere = os.path.join(self.base, "nowhere")
+        out, err = self.metrics("--summary", code=125, kdir=nowhere)
         self.assertEqual(out, "")
-        self.assertIn("does not exist", err)
+        self.assertIn("your memory is not at", err)
+        self.assertFalse(os.path.exists(nowhere))
 
     def test_chats_fingerprints_and_the_key_are_never_shown(self):
         self.lines(("08:00:00", "search", {"chat": "chat-7f"}),

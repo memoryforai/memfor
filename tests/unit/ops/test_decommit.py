@@ -13,6 +13,8 @@ Proves:
 Stdlib-only unittest; every scenario runs against a throwaway temp KB (R-LOC-03).
 """
 
+from unittest import mock
+
 from tests.unit.ops._decommit_support import (  # noqa: F401
     CLI, HAVE_GIT, _git, _init_repo, _is_ignored, _tracked,
     build_synthetic_kb, json, os, run_cli, shutil, tempfile, unittest)
@@ -229,6 +231,12 @@ class PullRebuildsTest(unittest.TestCase):
     def test_decommit_ff_pull_rebuilds_and_new_entry_recallable(self):
         tmp = tempfile.mkdtemp(prefix="aw-decommit-pull-")
         self.addCleanup(shutil.rmtree, tmp, True)
+        # A pull reconciles skills: keep that off the operator's own lockfile.
+        env = mock.patch.dict(os.environ, {
+            "AGENTWARE_SKILLS_LOCK_PATH": os.path.join(tmp, "skills.lock.json"),
+            "AGENTWARE_SKILLS_HARNESS_DIR": os.path.join(tmp, "harness-skills")})
+        env.start()
+        self.addCleanup(env.stop)
         bare = os.path.join(tmp, "remote.git")
         _git(tmp, "init", "-q", "--bare", bare)
         _git(bare, "symbolic-ref", "HEAD", "refs/heads/main")

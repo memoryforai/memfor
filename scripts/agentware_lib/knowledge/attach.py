@@ -117,7 +117,8 @@ def cmd_attach(args):
     path = os.path.abspath(os.path.expanduser(args.path))
     migrated = []
     if getattr(args, "migrate", False):
-        migrated = _attach_migrate_structure(path)
+        with index.lock_if_there(path):
+            migrated = _attach_migrate_structure(path)
     ok, report = attach_conformance_report(path)
     report["migrated_dirs"] = migrated
     if getattr(args, "format", "text") == "json":

@@ -16,7 +16,7 @@ the frontmatter backfill (ensure_entry_frontmatter / DEFAULT_ENTRY_SOURCE /
 _operator_handle) -> agentware_lib.core.frontmatter; per-user provenance
 (resolve_user_handle) -> agentware_lib.core.routing.
 
-Layer deps: features.indexcmd -> core (config, frontmatter, routing) + knowledge
+Layer deps: features.indexcmd -> core (config, frontmatter, routing, wholefile) + knowledge
 (index, proposals) + retrieval (vectorcache) -- ALL DOWNWARD for the features layer.
 The retrieval read (cmd_index_rebuild -> vectorcache.rebuild_vector_cache) is exactly
 why these HANDLERS cannot live in knowledge.index with the CRUD primitives:
@@ -46,6 +46,7 @@ import sys
 import agentware_lib.core.config as config
 import agentware_lib.core.frontmatter as frontmatter
 import agentware_lib.core.routing as routing
+import agentware_lib.core.wholefile as wholefile
 import agentware_lib.knowledge.index as index
 import agentware_lib.knowledge.proposals as proposals
 import agentware_lib.retrieval.vectorcache as vectorcache
@@ -79,6 +80,7 @@ def cmd_index_add(args):
         backfilled = frontmatter.ensure_entry_frontmatter(kdir, entry, author=_add_author)
 
         index.save_index(kdir, data)
+        wholefile.stands_for(os.path.join(kdir, entry["path"]))
         if getattr(args, "format", "text") == "json":
             json.dump({"ok": True, "added": entry, "frontmatter_backfilled": backfilled},
                       sys.stdout, ensure_ascii=False, indent=2)
@@ -184,31 +186,36 @@ def _sync_prompt_row(path, interactive):
     The interactive prompts fall back to the DERIVED values on an empty answer,
     so hitting return is the documented way to accept the suggestion. A
     non-interactive run (the loop, CI, a pipe) takes those same derived values
-    without asking — never blocking on stdin (R-SHELL-01).
+    without asking — never blocking on stdin (R-SHELL-01). So does one whose input
+    is at its end: on Windows the empty device NUL calls itself a terminal.
     """
     category = index._infer_category(path)
     eid = index._suggest_id(path)
     title = index._suggest_title(path)
     if not interactive:
         return eid, title, category, category, title
-    tags_in = input("tags for %s (comma-sep) [%s]: " % (path, category)).strip() \
-        or category
-    summary_in = input("summary for %s [%s]: " % (path, title)).strip() \
-        or title
+    try:
+        tags_in = input("tags for %s (comma-sep) [%s]: " % (path, category)).strip() \
+            or category
+        summary_in = input("summary for %s [%s]: " % (path, title)).strip() \
+            or title
+    except EOFError:
+        return eid, title, category, category, title
     return eid, title, category, tags_in, summary_in
 
 
-def _sync_apply(kdir, data, candidates):
+def _sync_apply(kdir, data, candidates, answers=None):
     """Add every candidate to `data`, returning (added, failures).
 
-    MUTATES `data` in memory only — persisting is the caller's job, because a
-    run where every add failed must not rewrite the index at all.
+    `answers` holds the row of each file that a person was asked about; any other
+    file gets the derived one. MUTATES `data` in memory only — persisting is the
+    caller's job, because a run where every add failed must not rewrite the
+    index at all.
     """
     added, failures = [], []
-    interactive = sys.stdin.isatty()
     for path in candidates:
-        eid, title, category, tags_in, summary_in = _sync_prompt_row(
-            path, interactive)
+        eid, title, category, tags_in, summary_in = (
+            (answers or {}).get(path) or _sync_prompt_row(path, False))
         entry, add_err = index._do_add(
             kdir, data, eid, title, category, path, index.parse_tags(tags_in),
             summary_in)
@@ -246,23 +253,34 @@ def cmd_index_sync(args):
     kdir = config.require_knowledge_dir()
     if not kdir:
         return 1
+    data, err = index.load_index(kdir)
+    if err is not None:
+        sys.stderr.write("agentware: %s\n" % err)
+        return 1
+
+    candidates = index.scan_unindexed(kdir, data)
+    as_json = getattr(args, "format", "text") == "json"
+    if not args.fix:
+        return _sync_dry_report(candidates, as_json)
+
+    # The questions before the lock: a person who thinks holds up no other save.
+    index.wait_for_turn(kdir)
+    interactive = sys.stdin.isatty()
+    answers = {path: _sync_prompt_row(path, interactive) for path in candidates}
     with index._index_lock(kdir):  # serialize load->mutate->save (B2 lost-update guard)
         data, err = index.load_index(kdir)
         if err is not None:
             sys.stderr.write("agentware: %s\n" % err)
             return 1
 
-        candidates = index.scan_unindexed(kdir, data)
-        as_json = getattr(args, "format", "text") == "json"
-        if not args.fix:
-            return _sync_dry_report(candidates, as_json)
-
-        added, failures = _sync_apply(kdir, data, candidates)
+        added, failures = _sync_apply(
+            kdir, data, index.scan_unindexed(kdir, data), answers)
         if added:
             index.save_index(kdir, data)
         return _sync_fix_report(added, failures, as_json)
 
 
+@index.memory_writer
 def cmd_index_migrate(args):
     """One-time backfill: give every indexed entry file its index frontmatter.
 

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # shellcheck shell=bash
-# scripts/loop/prompts-post.sh — the POST and MERGE prompts, plus the
+# scripts/loop/prompts-post.sh — the POST prompt, plus the
 # --pre/--main/--post-prompt append block.
 #
 # Sourced at SOURCE time by agentware.sh immediately after prompts.sh. Split from
 # it only by the 250-line ceiling; the append block lives HERE because it must run
-# after all five prompt constants exist. Ends with `:` — see the note in args.sh.
+# after all four prompt constants exist. Ends with `:` — see the note in args.sh.
 #
 # ---- POST_PROMPT IS THE UNION OF BOTH TREES' NUMBERED LISTS (plan task 33) ----
 # The two trees' post-phase instructions diverged in two places and the merged
@@ -94,44 +94,6 @@ POST_PROMPT="You are assessing the completed implementation of $FEATURE_NAME.
    '## Skill proposals ripe for promotion' heading in assessment.md (slug, count,
    refs) so the operator can promote it. Below threshold: stay silent.
 10. Output <promise>POST_COMPLETE</promise> when done"
-
-# MERGE_PROMPT — Phase 5 of the KB git sync (feature 260625-kb-git-sync). Spawned
-# (reusing the agentware-execution agent — NO new agent) ONLY for the rare case of
-# a same-entry prose conflict: two agents/devs edited the SAME knowledge entry two
-# different ways. The deterministic CLI already resolves all DERIVED-file conflicts
-# by rebuilding (C-1); this agent reconciles ONLY the conflicted ENTRY markdown,
-# preserving facts from BOTH sides, and NEVER touches derived files (they are
-# rebuilt by `kb-git merge-continue` afterward). The <FILES> placeholder is
-# substituted by kb_sync_push() with the newline-separated conflicted entry paths.
-MERGE_PROMPT="A knowledge-base git rebase has PAUSED on a same-entry prose
-conflict: the SAME knowledge entry was edited two different ways and git could not
-merge it automatically. Your ONLY job is to reconcile the conflicted entry file(s)
-below, preserving the facts from BOTH sides. A separate deterministic step rebuilds
-all derived files and continues the rebase after you finish — so do NOT run any git
-command and do NOT touch derived files.
-
-## Conflicted entry file(s) (resolve EXACTLY these, nothing else)
-<FILES>
-
-## Steps
-1. Open each conflicted file. Find the git conflict markers (\`<<<<<<<\`,
-   \`=======\`, \`>>>>>>>\`) and resolve EVERY one of them.
-2. Reconcile by UNION: keep every distinct fact/sentence/bullet from BOTH sides.
-   When the two sides state the same thing, keep it once; never drop a fact that
-   exists on only one side. Preserve the YAML frontmatter block at the top intact
-   (do not duplicate or alter \`id\`, \`title\`, \`category\`, \`tags\`, etc.).
-3. Remove ALL conflict markers so no \`<<<<<<<\`, \`=======\`, or \`>>>>>>>\` line
-   remains. Leave the file as clean, readable markdown.
-
-## Critical — do NOT cross these lines
-- Edit ONLY the conflicted entry file(s) listed above.
-- NEVER edit derived files (\`index.json\`, \`FEATURES.md\`, any \`<section>/index.md\`
-   roster) — they are regenerated deterministically from frontmatter afterward.
-- NEVER run git (no add/commit/rebase/push) — the loop continues the rebase for you.
-- Do NOT delete or rename any entry; nothing-lost is enforced downstream.
-
-When every listed file is conflict-marker-free with both sides' facts retained,
-output <promise>MERGE_COMPLETE</promise> on a single line."
 
 # Append extra prompts if provided.
 [[ -n "$EXTRA_PRE_PROMPT" ]] && PRE_PROMPT="$PRE_PROMPT

@@ -152,9 +152,8 @@ def _chat():
 
 # --- a crash -----------------------------------------------------------------
 def _is_crash(exc):
-    # NoLock ("somebody else is saving") is not in every version of filelock.
-    if isinstance(exc, (SystemExit, KeyboardInterrupt, BrokenPipeError,
-                        getattr(filelock, "NoLock", ()))):
+    # NoLock: somebody else is saving.
+    if isinstance(exc, (SystemExit, KeyboardInterrupt, BrokenPipeError, filelock.NoLock)):
         return False
     # What Windows raises when the reader of a pipe stops early (`… | head -1`).
     return not (isinstance(exc, OSError) and exc.errno == errno.EINVAL

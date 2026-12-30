@@ -26,6 +26,7 @@ import _ci_gate as cg             # noqa: E402
 import _suite_gate as sg          # noqa: E402
 WORKFLOW_REL = os.path.join(".github", "workflows", "ci.yml")
 WORKFLOW = os.path.join(REPO_ROOT, WORKFLOW_REL)
+START_REL = os.path.join(".github", "workflows", "start.yml")
 
 #: A `run:` line naming one of these is a gate command, and therefore a second
 #: definition of "the checks" living in YAML. `_ci_gate.py` is the sanctioned
@@ -113,6 +114,19 @@ def job_names(text):
     return [m.group(1) for m in
             (re.match(r"^  ([A-Za-z_][A-Za-z0-9_-]*):\s*$", line)
              for line in _block(text, "jobs")) if m]
+
+
+def job_bodies(text):
+    """{job id: its lines}, cut at the two-space keys below `jobs:`."""
+    found, name = {}, None
+    for line in _block(text, "jobs"):
+        match = re.match(r"^  ([A-Za-z_][A-Za-z0-9_-]*):\s*$", line)
+        if match:
+            name = match.group(1)
+            found[name] = []
+        elif name:
+            found[name].append(line)
+    return {k: "\n".join(v) for k, v in found.items()}
 
 
 def trigger_events(text):

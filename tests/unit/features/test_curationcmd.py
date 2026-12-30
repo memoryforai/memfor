@@ -131,7 +131,7 @@ class KdirForCurationWriteTest(ScratchKB):
         os.environ[KDIR_ENV] = os.path.join(self.root, "no-such-kb")
         rc, _out, err = run(_kdir_for_curation_write, learn_args())
         self.assertIsNone(rc)
-        self.assertIn("does not exist", err)
+        self.assertIn("your memory is not at " + os.environ[KDIR_ENV], err)
 
     def test_both_handlers_stop_at_the_prologue_and_write_nothing(self):
         before = sorted(self.ids())

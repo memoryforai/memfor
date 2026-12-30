@@ -9,7 +9,7 @@ three verbs (`fleet`, `fleet-emit`, `templates`) are declared in the SUBMODULES'
 `__verbs__`, each beside the registrar that serves it. The submodules are:
 
   * `fleetshard`     -- the committed telemetry SINK: the steering-version join key
-                        resolve_steering_sha, the per-USER shard paths, the tolerant
+                        resolve_steering_sha, the path of a run's file, the tolerant
                         fleet-wide reader, the terminal-event schema constants, the
                         org-root resolver, and the emit path cmd_fleet_emit.
   * `fleetguard`     -- the shared-write governance guard (guard_shared_write/

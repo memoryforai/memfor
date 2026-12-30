@@ -127,6 +127,41 @@ class WiringGateTest(unittest.TestCase):
         self.assertTrue(any("WIRING LOST" in v and "run_selfheal_review" in v
                             for v in violations), violations)
 
+    def test_a_retired_call_is_forgiven_once(self):
+        """The call of the merge prompt went. Without its row the gate is red, and the
+        next call of the same function that goes is lost again."""
+        def lost(root=W.REPO_ROOT, **table):
+            return [v for v in W.evaluate(self.fixture, root=root, **table)[0]
+                    if "WIRING LOST" in v and "run_agent" in v]
+
+        self.assertEqual(lost(), [])
+        self.assertEqual(len(lost(retired={})), 1)
+        d = self._tree()
+        p = os.path.join(d, "scripts", "loop", "phase.sh")
+        with open(p, encoding="utf-8") as fh:
+            text = fh.read()
+        self.assertGreater(count_call_sites(text, "run_agent"), 0)
+        with open(p, "w", encoding="utf-8") as fh:
+            fh.write(text.replace("run_agent ", ": ", 1))
+        self.assertEqual(len(lost(d)), 1)
+
+    def test_a_retired_row_needs_a_reason_and_a_test_that_exists(self):
+        calls, why, test = W.RETIRED["run_agent"]
+        self.assertTrue(W.test_exists(test))
+        for name, row, word in (
+                ("run_agent", (calls, why, test + "_x"), "no such test"),
+                ("run_agent", (calls, why, "tests.no.Such.test"), "no such test"),
+                ("run_agent", (calls, why, "nowhere"), "no such test"),
+                ("run_agent", (calls, "", test), "a reason"),
+                ("run_agent", (0, why, test), "a number of calls"),
+                ("nobody", (calls, why, test), "no checklist row")):
+            with self.subTest(name=name, row=row):
+                violations, _ = W.evaluate(self.fixture, retired={name: row})
+                self.assertTrue(any("RETIRED: " + name in v and word in v
+                                    for v in violations), violations)
+                self.assertTrue(any("WIRING LOST" in v and "run_agent" in v
+                                    for v in violations), violations)
+
     def test_dropping_the_exit_trap_reddens(self):
         d = self._tree()
         p = os.path.join(d, "scripts", "loop", "outcome.sh")

@@ -13,7 +13,7 @@ save_index); the READ side of the graph those edges form
 (agentware_lib.knowledge.graph — build_adjacency, graph_traverse, the `query`
 verb); or the read-time trust surface that CONSUMES a `supersedes` edge
 (agentware_lib.retrieval).
-Layer deps: knowledge -> core (config, filelock, frontmatter) + knowledge (index); nothing
+Layer deps: knowledge -> core (config, frontmatter, wholefile) + knowledge (index); nothing
 above. Every refusal is fail-CLOSED with ZERO writes, and the whole
 load -> mutate(.md + index row) -> save runs inside ONE `_index_lock` critical
 section, so no concurrent writer can interleave a lost update.
@@ -48,8 +48,8 @@ import os
 import sys
 
 import agentware_lib.core.config as config
-import agentware_lib.core.filelock as filelock
 import agentware_lib.core.frontmatter as frontmatter
+import agentware_lib.core.wholefile as wholefile
 import agentware_lib.knowledge.index as index
 
 
@@ -147,18 +147,9 @@ def _relate_write_md(abs_path, rel_path, text, fields, body, new_tokens):
         return ("refusing: subject frontmatter does not round-trip cleanly "
                 "(ambiguous/duplicate 'relates'?) — fix it with 'index "
                 "migrate-frontmatter': %s" % rel_path)
-    tmp = abs_path + ".tmp"
     try:
-        with open(tmp, "w", encoding="utf-8", newline="\n") as f:
-            f.write(new_text)
-            f.flush()
-            os.fsync(f.fileno())
-        filelock.retry_busy(os.replace, tmp, abs_path)  # atomic .md write
+        wholefile.write_whole(abs_path, new_text)
     except OSError as exc:
-        try:
-            os.unlink(tmp)
-        except OSError:
-            pass
         return "cannot write subject entry file %s: %s" % (rel_path, exc)
     return None
 

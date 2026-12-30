@@ -282,35 +282,25 @@ class LegacyContractSweepTest(unittest.TestCase):
                     "projects/p/index.md"):
             self.assertIn(rel, tracked, "sweep untracked real content: %s" % rel)
 
-    def test_decommit_pathspecs_are_exactly_the_declared_contract(self):
-        from agentware_lib.ops.staging import _kb_ignored_pathspecs
-        specs = set(_kb_ignored_pathspecs())
-        self.assertEqual(
-            specs,
-            set(CLI.KB_DERIVED_GITIGNORE_RELS) | {CLI.KB_INDEX_LOCK_REL}
-            | set(CLI.KB_GITIGNORE_DIR_RULES))
-        # Dir rules are passed BARE so `git ls-files -- logs` enumerates beneath.
-        for spec in specs:
-            self.assertFalse(spec.endswith("/"), spec)
+    def test_decommit_takes_every_path_of_the_declared_contract(self):
+        # The contract is read from core.kblayout: a rule added there is swept too.
+        rels = list(CLI.KB_DERIVED_GITIGNORE_RELS) + [CLI.KB_INDEX_LOCK_REL] + [
+            rule + "/deep/file.md" for rule in CLI.KB_GITIGNORE_DIR_RULES]
+        repo = self._legacy_kb(*rels)
+        code, _out, err = run_cli(["kb-git", "commit", "--path", repo], repo)
+        self.assertEqual(code, 0, err)
+        self.assertEqual(_tracked(repo) & set(rels), set())
+        for rel in rels:
+            self.assertTrue(os.path.isfile(os.path.join(repo, rel)), rel)
 
 @unittest.skipUnless(HAVE_GIT, "git not available")
 class NestedKdirPathSpaceTest(unittest.TestCase):
-    """The sweep and the allowlist speak different path spaces (task 57).
+    """A memory below the top of its repository (`<repo>/teams/<team>`).
 
-    `_decommit_derived` reads `git ls-files`, which prints paths relative to the
-    CURRENT DIRECTORY; the allowlist reads `git status --porcelain`, which prints
-    them relative to the REPOSITORY ROOT. On a flat KB those are the same string,
-    so a raw set-difference between them looks correct and every flat test agrees.
-    On a NESTED kdir (`<repo>/teams/<team>`, the org layout) they differ by the
-    team prefix, the filter silently drops nothing, and `git add` is handed the
-    ignored pathspec the filter exists to remove.
-
-    Reproduced before it was fixed: `kb-git commit` on a legacy org KB tracking
-    `teams/alpha/logs/sessions/s1.md` exited 1 with "The following paths are
-    ignored by one of your .gitignore files: teams/alpha/logs" — the ORIGINAL
-    task-57 defect, alive in the one mode it was never exercised in. Asserted on
-    the exit code and the tracked set, so restoring the unconverted comparison
-    reddens it.
+    git names files from the top of the repository, the ignore contract names them
+    from the folder of the team. Reproduced once: `kb-git commit` in a team that
+    tracked `teams/alpha/logs/sessions/s1.md` ended with 1, because the two were
+    compared without the team's folder in front.
     """
 
     def _legacy_org_repo(self):
@@ -358,14 +348,22 @@ class NestedKdirPathSpaceTest(unittest.TestCase):
                   encoding="utf-8") as f:
             self.assertIn("MORE TRANSCRIPT", f.read())
 
-    def test_decommit_nested_kdir_never_touches_a_sibling_team(self):
+    def test_decommit_nested_kdir_never_touches_a_note_of_a_sibling_team(self):
+        """Local files leave git for every team of the clone: while git tracks one of
+        them, no news of others can come into this folder. Nothing else of theirs is
+        touched, not in git and not on the disk.
+        """
         root = self._legacy_org_repo()
-        beta = os.path.join(root, "teams", "beta", "logs")
-        os.makedirs(beta, exist_ok=True)
-        with open(os.path.join(beta, "s9.md"), "w", encoding="utf-8") as f:
-            f.write("beta transcript\n")
+        beta = os.path.join(root, "teams", "beta")
+        for rel in ("logs/s9.md", "learnings/theirs.md", "learnings/logs/keep.md"):
+            os.makedirs(os.path.dirname(os.path.join(beta, rel)), exist_ok=True)
+            with open(os.path.join(beta, rel), "w", encoding="utf-8") as f:
+                f.write("beta\n")
         _git(root, "add", "-A")
         _git(root, "commit", "-q", "-m", "beta run state")
+        for rel in ("learnings/theirs.md", "learnings/open.md"):  # they are at work
+            with open(os.path.join(beta, rel), "w", encoding="utf-8") as f:
+                f.write("not mine to commit\n")
         with open(os.path.join(self.kdir, "learnings", "b.md"), "w",
                   encoding="utf-8") as f:
             f.write("---\nid: b\ncategory: learnings\n---\n\nnew\n")
@@ -373,15 +371,12 @@ class NestedKdirPathSpaceTest(unittest.TestCase):
         code, _out, err = run_cli(["kb-git", "commit", "--path", self.kdir],
                                   self.kdir)
         self.assertEqual(code, 0, err)
-        self.assertIn("teams/beta/logs/s9.md", _tracked(root),
-                      "the sweep reached into another team's folder")
-
-    def test_decommit_repo_relative_lift_is_prefix_exact(self):
-        from agentware_lib.ops.staging import _repo_relative
-        self.assertEqual(_repo_relative(["logs/a.md"], ""), {"logs/a.md"})
-        self.assertEqual(_repo_relative(["logs/a.md"], "teams/alpha"),
-                         {"teams/alpha/logs/a.md"})
-        # A prefix already carrying a separator must not double it.
-        self.assertEqual(_repo_relative(["logs/a.md"], "teams/alpha/"),
-                         {"teams/alpha/logs/a.md"})
-        self.assertEqual(_repo_relative([], "teams/alpha"), set())
+        tracked = _tracked(root)
+        self.assertNotIn("teams/beta/logs/s9.md", tracked)
+        with open(os.path.join(beta, "logs", "s9.md"), encoding="utf-8") as f:
+            self.assertEqual(f.read(), "beta\n", "the local file must stay")
+        self.assertIn("teams/beta/learnings/logs/keep.md", tracked)
+        self.assertEqual(_git(root, "show", "HEAD:teams/beta/learnings/theirs.md").stdout,
+                         "beta\n", "the save committed a note of another team")
+        self.assertNotIn("teams/beta/learnings/open.md", tracked)
+        self.assertNotIn("teams/beta/.gitignore", tracked)

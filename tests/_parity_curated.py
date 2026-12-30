@@ -39,13 +39,14 @@ sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 from _parity_merge_rows import (  # noqa: E402
     BOTH, DONOR, LOCAL, MERGE_ROWS, _exrow, _row)
 from _parity_usage_rows import USAGE_ROWS  # noqa: E402
+from _parity_saving_rows import SAVING_ROWS  # noqa: E402
 
 # Re-exported so a reader (and the scaffold's appended row) finds the side
 # constants and the builders in the file R-MOD-08 sends them to.
 __all__ = ["BOTH", "DONOR", "LOCAL", "CURATED_ROWS", "_row", "_exrow"]
 
 
-CURATED_ROWS = MERGE_ROWS + [
+CURATED_ROWS = MERGE_ROWS + [_row(*r) for r in SAVING_ROWS] + [
     # ----------------------------------------------------------- docs/templates
     _row("docs:roadmap-preserved", "docs_templates",
          "ROADMAP.md preserved byte-identical to aw-pre-merge (the donor deleted "

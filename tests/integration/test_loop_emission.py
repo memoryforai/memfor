@@ -435,6 +435,8 @@ class OutcomeUnionPreHookTest(unittest.TestCase):
         for sub in ("_home", "_config"):
             os.makedirs(os.path.join(self.org, sub))
         os.makedirs(self.kdir)
+        with open(os.path.join(self.kdir, "MAIN.md"), "w", encoding="utf-8") as fh:
+            fh.write("# core\n")  # an empty folder is no team
         self.emitted = sorted(emitted_outcomes())
         self._emit_a_run_per_outcome()
 
@@ -460,8 +462,8 @@ class OutcomeUnionPreHookTest(unittest.TestCase):
                            stderr=subprocess.STDOUT, text=True, timeout=120)
         self.assertEqual(p.returncode, 0, p.stdout)
         shards = glob.glob(os.path.join(self.kdir, "fleet", "*.jsonl"))
-        self.assertEqual(len(shards), 1, "expected one per-user shard: %s" % shards)
-        self.shard = shards[0]
+        self.assertEqual(len(shards), len(self.emitted), "one file per run: %s" % shards)
+        self.shards = shards
 
     def _gate(self, phase="pre-hook", drop=None):
         """Source the SHIPPED orglint.sh and run its gate against the real linter.
@@ -505,8 +507,11 @@ class OutcomeUnionPreHookTest(unittest.TestCase):
         return p.returncode, p.stdout
 
     def test_the_sink_carries_every_outcome_the_loop_can_emit(self):
-        with open(self.shard, encoding="utf-8") as fh:
-            got = {json.loads(l)["outcome"] for l in fh if l.strip()}
+        got = set()
+        for shard in self.shards:
+            with open(shard, encoding="utf-8") as fh:
+                line, = fh.read().splitlines()
+            got.add(json.loads(line)["outcome"])
         self.assertEqual(got, set(self.emitted))
         for outcome in LOCAL_ONLY_OUTCOMES:
             self.assertIn(outcome, got)

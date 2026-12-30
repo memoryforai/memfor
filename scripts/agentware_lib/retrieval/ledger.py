@@ -303,6 +303,15 @@ def append_ledger_row(path, row):
         f.write(line + "\n")
     return line
 
+def append_to_memory(kdir, row):
+    """append_ledger_row for the memory's own ledger, under the memory's lock.
+
+    The lock is taken here and not around the evaluation, which runs for minutes.
+    """
+    from agentware_lib.knowledge import index
+    with index._index_lock(kdir):
+        return append_ledger_row(os.path.join(kdir, HISTORY_REL), row)
+
 def _read_ledger(path):
     """Read all rows from the append-only ledger; tolerate blanks/bad lines.
 
@@ -336,7 +345,7 @@ def record_ledger(kdir, data, gold, gold_path, result, top_k):
         "determinism_ok": _determinism_check(kdir, data, gold, top_k),
     }
     row = build_ledger_row(result, git_info(), dates.utc_now_iso(), checks)
-    append_ledger_row(os.path.join(kdir, HISTORY_REL), row)
+    append_to_memory(kdir, row)
     return row
 
 def record_ledger_suite(kdir, data, result):
@@ -356,7 +365,7 @@ def record_ledger_suite(kdir, data, result):
         "determinism_ok": bool(result.get("determinism_ok")),
     }
     row = build_ledger_row(result, git_info(), dates.utc_now_iso(), checks)
-    append_ledger_row(os.path.join(kdir, HISTORY_REL), row)
+    append_to_memory(kdir, row)
     return row
 
 ACR_GATE_MODE = "acr-gate"
@@ -433,7 +442,7 @@ def record_acr_gate(kdir, data, gold, gold_path, result, decision, top_k, as_of)
             kdir, data, gold, top_k, "bm25+acr", as_of),
     }
     row = build_acr_gate_row(result, decision, git_info(), dates.utc_now_iso(), checks)
-    append_ledger_row(os.path.join(kdir, HISTORY_REL), row)
+    append_to_memory(kdir, row)
     return row
 
 def active_default_strategy(kdir):
@@ -494,6 +503,7 @@ _EXPORTS = [
     'redact_gold_path',
     'build_ledger_row',
     'append_ledger_row',
+    'append_to_memory',
     '_read_ledger',
     'record_ledger',
     'record_ledger_suite',

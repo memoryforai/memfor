@@ -42,6 +42,7 @@ import json
 import os
 import sys
 
+import agentware_lib.knowledge.index as index
 from agentware_lib.core.config import require_knowledge_dir
 from agentware_lib.core.paths import REPO_ROOT
 from agentware_lib.features.fanout import FANOUT_FEATURE_RE
@@ -64,11 +65,11 @@ from agentware_lib.ops.plangraph import (
     plan_checkpoint,
     plan_write_set,
 )
-from agentware_lib.ops.planauthor.planedit import _plan_path, plan_writer
+from agentware_lib.ops.planauthor.planedit import _plan_path
 from agentware_lib.ops.planpremises import _plan_is_self_extension
 
 
-@plan_writer
+@index.memory_writer
 def cmd_graph_new(args):
     kdir = require_knowledge_dir()
     if not kdir:
@@ -89,7 +90,7 @@ def cmd_graph_new(args):
     return _graph_commit(kdir, manifest, args, "new")
 
 
-@plan_writer
+@index.memory_writer
 def cmd_graph_add_node(args):
     kdir = require_knowledge_dir()
     if not kdir:
@@ -132,7 +133,7 @@ def cmd_graph_add_node(args):
     return _graph_commit(kdir, manifest, args, "add-node")
 
 
-@plan_writer
+@index.memory_writer
 def cmd_graph_rm_node(args):
     kdir = require_knowledge_dir()
     if not kdir:
@@ -158,7 +159,7 @@ def cmd_graph_rm_node(args):
     return _graph_commit(kdir, manifest, args, "rm-node")
 
 
-@plan_writer
+@index.memory_writer
 def cmd_graph_add_edge(args):
     kdir = require_knowledge_dir()
     if not kdir:
@@ -179,7 +180,7 @@ def cmd_graph_add_edge(args):
     return _graph_commit(kdir, manifest, args, "add-edge")
 
 
-@plan_writer
+@index.memory_writer
 def cmd_graph_rm_edge(args):
     kdir = require_knowledge_dir()
     if not kdir:

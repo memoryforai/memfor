@@ -137,12 +137,6 @@
           "value": 14
         },
         {
-          "invariant": "The file defines ZERO functions: every line is the adjudication row table, one row per adjudicated body divergence carrying host, floor and absorbers plus the hand-written rationale a reviewer needs beside its row. Its length measures the adjudicated-divergence count, not any procedure. The repo's own precedent for splitting it (the shim-retirement sibling) took a seam a SHARED adjudication reason already named; the residual rows each carry a reason of their own.",
-          "kind": "file_over_cap",
-          "location": "tests/_body_adjudication.py",
-          "value": 625
-        },
-        {
           "invariant": "Its branches ARE the closed grammar of a constant string key: the three AST forms a key can take (subscript slice, `.get(k, default)` first argument, dict-literal key) each paired with the Constant-and-is-a-string narrowing the metric charges as an extra boolean operand. The contract pins that boundary deliberately, so a key held in a variable stays invisible.",
           "kind": "function_over_branch_cap",
           "location": "tests/_cachefreshness_gate.py::_key_uses",
@@ -193,12 +187,6 @@
       "rows": [
         {
           "kind": "function_over_branch_cap",
-          "location": "scripts/agentware_lib/ops/staging.py::cmd_kb_git_commit",
-          "seam": "Extract `kb_stage_paths_for_commit(target, tracked_derived)` — the prefix, allowlist, subtraction, rejection-reporting and absolute-path conversion. Parent 17 -> 11. BLOCKED FIRST: ops/staging.py is at 589 of 600 lines, so it must land in the sibling ops/kbstage.py that already owns path selection.",
-          "value": 17
-        },
-        {
-          "kind": "function_over_branch_cap",
           "location": "scripts/hooks/codex-stream.py::main",
           "seam": "Only about ten branches are the event taxonomy: extract `_resolve_prompt(args)` and take the per-event dispatch arms into a new sibling scripts/hooks/codex_sinks.py, leaving main with the stdin loop. BLOCKED FIRST: the hook tier has no unit file of its own, so a hooks unit test lands before the seam does. Parent 24 -> about 8.",
           "value": 24
@@ -244,12 +232,6 @@
           "location": "tests/_fixtures.py",
           "seam": "The largest row by 476 lines and the least table-like: three unrelated concerns in one file, one of them a 179-line class. Split at the two seams the file already banners: the synthetic-KB content (corpus, builders and the TestCase base) to `_kbfixtures.py`, and the CLI and module-loading shims to `_libloader.py`, leaving the loader entry points.",
           "value": 1076
-        },
-        {
-          "kind": "function_over_branch_cap",
-          "location": "tests/_indexsafety_gate.py::atomic_write_errors",
-          "seam": "Two jobs sharing only one argument: extract the worklist closure `_reachable_chains(save, fns)` and `_direct_write_opens(save)`. Parent 18 -> 5.",
-          "value": 18
         },
         {
           "kind": "function_over_branch_cap",
@@ -305,8 +287,8 @@
   ],
   "note": "SHRINK-ONLY, and every row carries a DECISION. Task 67 measured 151 ceiling violations tree-wide and owned every one of them to itself; task 99 adjudicated them. A row is either an EXEMPTION -- permanent, naming the invariant its count encodes, with no owner because there is no work to own -- or a PAYDOWN work order naming the concrete seam that removes it. There is no third state: `owner` is refused by the schema, so a row can never again sit here pointing at a task that has closed. A violation worse than its declared value, or at a location with no row, fails the gate; so does a row the tree no longer produces, so the file only shrinks. `ratchet.max_rows` must equal the row count and `ratchet.max_paydown_rows` may only fall, both pinned by value in tests/gates/test_module_ceilings.py. NO file_over_cap row is accepted under scripts/agentware_lib/ (task 21 satisfied that cap outright), and no row may sit inside a package task 21 round 1 split. When the last row goes, the gate is simply green.",
   "ratchet": {
-    "max_paydown_rows": 18,
-    "max_rows": 48
+    "max_paydown_rows": 16,
+    "max_rows": 45
   },
   "rows": [],
   "schema": "agentware/ceiling-debt@2"

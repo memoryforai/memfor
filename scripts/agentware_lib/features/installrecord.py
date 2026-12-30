@@ -31,6 +31,7 @@ import uuid
 
 import agentware_lib.core.config as config
 import agentware_lib.core.dates as dates
+import agentware_lib.core.wholefile as wholefile
 import agentware_lib.features.usagenotice as usagenotice
 import agentware_lib.features.usagesend as usagesend
 import agentware_lib.ops.metrics.usagedue as usagedue
@@ -144,20 +145,11 @@ def build_record(saved, method):
 
 def _save(path, content):
     """Write the whole file or nothing; readable for this person only."""
-    fresh = "%s.%d.new" % (path, os.getpid())
     try:
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        fd = os.open(fresh, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
-            json.dump(content, f, indent=2, sort_keys=True)
-            f.write("\n")
-        os.replace(fresh, path)
+        wholefile.write_whole(
+            path, json.dumps(content, indent=2, sort_keys=True) + "\n", mode=0o600)
         return True
     except OSError:
-        try:
-            os.remove(fresh)
-        except OSError:
-            pass
         return False
 
 

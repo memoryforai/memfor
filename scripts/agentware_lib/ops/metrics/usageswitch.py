@@ -13,7 +13,7 @@ something is sent (the sibling usagedue); the option
 `config --set-usage-metrics` (agentware_lib.features.configcmd); the writer of
 config.env (agentware_lib.core.config); the token report and logs/metrics.jsonl
 (the siblings metricspricing, metricsaggregate, metricsemit).
-Layer deps: ops -> core (config), DOWNWARD; no sibling import.
+Layer deps: ops -> core (config, wholefile), DOWNWARD; no sibling import.
 Fan-in: 8 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 It counts only if the main switch is on AND the person said yes AND
@@ -47,6 +47,7 @@ import time
 import uuid
 
 import agentware_lib.core.config as config
+import agentware_lib.core.wholefile as wholefile
 
 try:
     import fcntl as _locks
@@ -83,7 +84,8 @@ STOP = "stop"
 
 _LOCK_NAME = ".lock"
 _DAY = re.compile(r"\d{4}-\d{2}-\d{2}\.jsonl")
-_NUMBERS = re.compile(_DAY.pattern + r"|(state|sent)\.json(\.\d+\.new)?")
+#: The last one is the side file of core.wholefile: it stays if a write is killed.
+_NUMBERS = re.compile(_DAY.pattern + r"|(state|sent)\.json|\.tmp-[0-9a-f]{8}")
 #: How each file begins that memfor wrote, with a 0 for each hexadecimal digit: a line of a day
 #: (the sibling usagecount), and the state and what was sent.
 _ID = b"00000000-0000-0000-0000-000000000000"
@@ -460,13 +462,13 @@ def _write_state(saved):
 
 
 def _write_file(path, saved):
-    """Write the whole file or nothing. Only inside held()."""
-    fresh = "%s.%d.new" % (path, os.getpid())
-    fd = os.open(fresh, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
-        json.dump(saved, f, sort_keys=True)
-        f.write("\n")
-    os.replace(fresh, path)
+    """Write the whole file or nothing. Only inside held().
+
+    FileNotFoundError if the folder is gone. The writer would make it again, and a state
+    in it would be the proof of a yes.
+    """
+    os.stat(os.path.dirname(path))
+    wholefile.write_whole(path, json.dumps(saved, sort_keys=True) + "\n", mode=0o600)
 
 
 # --- what was sent -----------------------------------------------------------

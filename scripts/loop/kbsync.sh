@@ -10,9 +10,14 @@
 # assessment + its ledger rows in the SAME commit, on BOTH the post-ran and
 # --skip-post paths (C-1/C-2).
 #
-# Sourced by agentware.sh AFTER hooks.sh (kb_autocommit_enabled / kb_push_enabled)
-# and spawn.sh (kb_sync_push calls run_agent). Function definitions only, so
-# sourcing standalone under `set -e` exits 0.
+# Sourced by agentware.sh AFTER hooks.sh (kb_autocommit_enabled / kb_push_enabled).
+# Function definitions and one assignment, so sourcing standalone under `set -e`
+# exits 0.
+#
+# A run that has done its work is finished, also when its notes are not on the server
+# or not in git yet: the toolkit says why, the next save tries again, and the last line
+# of the run says it once more (KB_SYNC_LEFT). No agent and no merge prompt takes part:
+# `kb-git push` never stops half-way.
 #
 # KB commit discipline (feature 260625-kb-git-sync, Task 2.1; default-ON flip
 # 260625-kb-autocommit-default, Task 3.1). ON BY DEFAULT — gated on the resolved
@@ -26,15 +31,24 @@
 # The commit-message scope tag is the feature name with its leading YYMMDD- date
 # stripped.
 
-# emit_fleet_line — write+STAGE the ONE committed per-USER terminal event (R-ORG-06).
+# What the last line of the run has to add; empty when nothing is left to do.
+KB_SYNC_LEFT=""
+
+# plan_stays_here — does git ignore the plan of this run? Then neither its name nor its
+# title goes to everybody: not as the message or the tag of a commit, not in the fleet line.
+plan_stays_here() {
+  git -C "$DOCS_DIR" check-ignore -q plan.md 2>/dev/null
+}
+
+# emit_fleet_line — write+STAGE the ONE committed terminal event of this run (R-ORG-06).
 #
 # The local twin is emit_terminal_metric (outcome.sh), which appends the same
 # terminal facts to $METRICS_LOG. That log is gitignored and machine-local, so it
 # answers "how did MY runs go" and can never answer the question fleet
 # observability exists for — "how is the fleet going" — which needs the event to
 # survive into the shared history other clones can read. Hence a SECOND sink that
-# is committed, sharded per USER (never per team) so two engineers' lines cannot
-# textually collide on rebase, and stamped with steering_sha as the causal join key.
+# is committed, one file per RUN, so the lines of two runs never meet in a merge, also
+# those of one person on two computers, and stamped with steering_sha as the causal join key.
 #
 # Best-effort by construction: an unserved verb, a flat KB or any failure returns 0.
 # Telemetry may never be the reason a run fails. `fleet-emit` itself no-ops on a
@@ -46,9 +60,10 @@
 emit_fleet_line() {
   [[ -x scripts/agentware ]] || return 0
   scripts/agentware fleet-emit --help >/dev/null 2>&1 || return 0
-  local done_n open_n total promise
+  local done_n open_n total promise name="$FEATURE_NAME"
+  if plan_stays_here; then name=""; fi
   open_n="$(open_markers 2>/dev/null || echo 0)"
-  done_n=$(grep -cE '^[[:space:]]*-[[:space:]]*✅[[:space:]]*\*\*[0-9]' "$DOCS_DIR/plan.md" 2>/dev/null || echo 0)
+  done_n=$(grep -cE '^[[:space:]]*-[[:space:]]*✅[[:space:]]*\*\*[0-9]' "$DOCS_DIR/plan.md" 2>/dev/null || true)
   total=$(( ${open_n:-0} + ${done_n:-0} ))
   if [[ -f "$STATE_DIR/.done" ]] || [[ "${open_n:-1}" -eq 0 ]]; then
     promise="signalled"
@@ -56,16 +71,16 @@ emit_fleet_line() {
     promise="pending"
   fi
   scripts/agentware fleet-emit \
-    --outcome "$LOOP_OUTCOME" --feature "$FEATURE_NAME" \
+    --outcome "$LOOP_OUTCOME" --feature "$name" \
     --ts "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" \
     --iterations-used "${LOOP_ITERATIONS_USED:-0}" --max "${MAX_ITERATIONS:-0}" \
     --tasks-total "${total:-0}" --tasks-done "${done_n:-0}" \
     --promise-status "$promise" >/dev/null 2>&1 || true
 }
 
-# commit_fleet_sink_only — micro-commit JUST the staged fleet line on a FAILURE
-# exit path. Called from loop_on_exit (outcome.sh) for the outcomes that exit
-# BEFORE run_kb_sync ever runs.
+# commit_fleet_sink_only — save JUST the fleet line on a FAILURE exit path. Called
+# from loop_on_exit (outcome.sh) for the outcomes that exit BEFORE run_kb_sync ever
+# runs.
 #
 # Those are exactly the outcomes fleet observability is FOR. A run that completes
 # gets its line for free on the main KB commit; a run that hit the iteration cap or
@@ -75,21 +90,20 @@ emit_fleet_line() {
 # failed run legitimately has open markers, and blocking its terminal event on the
 # gate it just failed is how the failure signal would be lost.
 #
-# Path-scoped to fleet/ so no other pending KB edit rides this micro-commit, and
-# org-KB-only (a flat KB stages nothing, so the diff --cached probe returns early).
+# `--only fleet` leaves every other pending KB edit where it is, and nothing is sent:
+# the next save takes the commit along. A flat KB has no fleet/ and returns early. If
+# the line cannot go into git now, the toolkit says why and the exit code stays.
 commit_fleet_sink_only() {
   [[ -x scripts/agentware ]] || return 0
   local kdir
   kdir="$(scripts/agentware config --knowledge-dir-only 2>/dev/null || true)"
   [[ -z "$kdir" || ! -f "$kdir/.initialized" ]] && return 0
   emit_fleet_line
-  if git -C "$kdir" diff --cached --quiet -- "fleet/" 2>/dev/null; then
-    return 0  # nothing staged (flat KB / emit no-op)
-  fi
-  git -C "$kdir" -c user.name="${GIT_AUTHOR_NAME:-agentware}" \
-      -c user.email="${GIT_AUTHOR_EMAIL:-agentware@local}" \
-      commit -q -m "chore(fleet): terminal $LOOP_OUTCOME for $FEATURE_NAME" \
-      -- "fleet/" >/dev/null 2>&1 || true
+  [[ -d "$kdir/fleet" ]] || return 0
+  local name="$FEATURE_NAME"
+  if plan_stays_here; then name="a plan that git ignores"; fi
+  scripts/agentware kb-git commit --only fleet --tag fleet \
+    --message "terminal $LOOP_OUTCOME for $name" || true
   FLEET_SINK_COMMITTED=true
 }
 
@@ -121,7 +135,8 @@ run_kb_sync() {
       exit 1
     fi
 
-    local kb_tag="${FEATURE#[0-9][0-9][0-9][0-9][0-9][0-9]-}"
+    local kb_tag="${FEATURE#[0-9][0-9][0-9][0-9][0-9][0-9]-}" private=""
+    if plan_stays_here; then private=1 kb_tag="kb"; fi
 
     # Meaningful commit subject (feature 260625-autocommit-message-fix, Task 1.1).
     # Instead of the generic "sync <dirs> (N files)" boilerplate, describe WHAT
@@ -131,7 +146,7 @@ run_kb_sync() {
     # changed-knowledge-entry / dir-list summary, and keep the default `chore`.
     local kb_msg_args=()
     local plan_title=""
-    if [[ -f "$DOCS_DIR/plan.md" ]]; then
+    if [[ -f "$DOCS_DIR/plan.md" && -z "$private" ]]; then
       # First "# Plan: <title>" line (any leading #'s); strip the marker, trim
       # surrounding whitespace, and truncate so the subject stays one sane line.
       plan_title="$(sed -n 's/^#*[[:space:]]*Plan:[[:space:]]*//p' "$DOCS_DIR/plan.md" | head -1)"
@@ -152,59 +167,38 @@ run_kb_sync() {
     FLEET_SINK_COMMITTED=true
 
     log "[kb-sync] scripts/agentware kb-git commit (KB autocommit, tag: $kb_tag)"
-    if ! scripts/agentware kb-git commit --tag "$kb_tag" "${kb_msg_args[@]}"; then
-      echo "Error: [kb-sync] kb-git commit failed — see the message above."
-      exit 1
+    # bash 3.2 of the Mac takes an empty list for an unset one under `set -u`.
+    if ! scripts/agentware kb-git commit --tag "$kb_tag" \
+        ${kb_msg_args[@]+"${kb_msg_args[@]}"}; then
+      # One file that stays out never stops the others, so what is in git is sent.
+      KB_SYNC_LEFT="not all of its notes are in git yet"
+      log "[kb-sync] $KB_SYNC_LEFT, see the reason above. The next save tries again."
     fi
 
-    # KB push (feature 260625-kb-git-sync, Phase 6). Runs AFTER the commit, behind
-    # the SAME opt-in. Deterministic-first / agent-last with the nothing-lost gate
-    # + bounded re-push retry inside the CLI: derived-file conflicts resolve with
-    # no agent (C-1); a same-entry prose conflict pauses for the MERGE_PROMPT; a
-    # lossy or invalid merge is REJECTED before it reaches the remote (C-2). A
-    # non-tracked / offline KB is a graceful no-op (C-4) — kb_sync_push returns 0.
-    # Push is independently gated on AGENTWARE_KB_PUSH (feature 260630-kb-push-flag,
-    # Task 3) — commit-on/push-off commits locally without publishing.
+    # Push is gated on AGENTWARE_KB_PUSH alone (feature 260630-kb-push-flag, Task 3):
+    # commit-on/push-off commits locally without publishing. A KB without git or
+    # without a server is a graceful no-op inside the CLI (C-4).
     if kb_push_enabled; then
-      log "[kb-sync] kb_sync_push (push KB upstream — deterministic merge + nothing-lost gate)"
-      if ! kb_sync_push; then
-        echo "Error: [kb-sync] KB push failed — see the message above. Nothing was"
-        echo "pushed (no silent loss); resolve the conflict/race and re-run."
-        exit 1
-      fi
+      log "[kb-sync] scripts/agentware kb-git push (send the notes, bring the news)"
+      kb_sync_push
     else
-      log "[kb-sync] KB push disabled (AGENTWARE_KB_PUSH=0) — committed locally, NOT pushed; push yourself with: git -C $kdir push"
+      log "[kb-sync] KB push disabled (AGENTWARE_KB_PUSH=0) — committed locally, NOT pushed; send it with: scripts/agentware kb-git push"
     fi
   else
     log "[kb-sync] KB autocommit disabled (resolved AGENTWARE_KB_AUTOCOMMIT=0 — config opt-out or per-run env override) — leaving the KB uncommitted/unpushed."
   fi
 }
 
-# kb_sync_push — push the KB to upstream with the deterministic-first, agent-last
-# conflict policy (feature 260625-kb-git-sync, Phase 5). Derived-file conflicts are
-# resolved by the CLI with NO agent (C-1). A same-entry PROSE conflict pauses the
-# rebase (rc 3); we reconcile ONLY the conflicted entry files by spawning
-# agentware-execution with MERGE_PROMPT (no new agent), then run
-# `kb-git merge-continue` to rebuild the derived files and finish the push.
-# Returns the CLI's exit code. The nothing-lost ID-superset gate + bounded
-# re-push retry live inside the CLI (`kb-git push` / `merge-continue`, Phase 6).
+# kb_sync_push — send what is in git here and bring the news of the others. "Not sent"
+# and "laid aside" are lines in the log, never a failed run: always returns 0. What the
+# toolkit says to a person (stderr) goes straight to the log; its last line says whether
+# all of it is on the server.
 kb_sync_push() {
-  local files rc
-  # Capture stdout (= conflicted entry paths on a prose pause); stderr/notes flow
-  # straight to the terminal.
-  files=$(scripts/agentware kb-git push --on-prose-conflict pause); rc=$?
-  [[ $rc -eq 0 ]] && return 0          # pushed or graceful skip (C-4)
-  [[ $rc -ne 3 ]] && return $rc        # fail loud (non-prose error)
-
-  # rc 3: same-entry prose conflict — reconcile the listed entry files via the
-  # curated MERGE_PROMPT, then continue the rebase deterministically.
-  log "[sync] prose conflict — reconciling entry file(s) via MERGE_PROMPT:"
-  printf '%s\n' "$files"
-  local prompt="${MERGE_PROMPT//<FILES>/$files}"
-  # Route the KB-MERGE reconcile to cloud Claude regardless of main routing — the
-  # knowledge base is never reconciled by a weak/local main executor (Task 3).
-  run_agent cloud "$prompt" || true
-
-  log "[sync] scripts/agentware kb-git merge-continue (rebuild derived + finish push)"
-  scripts/agentware kb-git merge-continue
+  local said rc=0
+  said="$(scripts/agentware kb-git push)" || rc=$?
+  if [[ -n "$said" ]]; then printf '%s\n' "$said"; fi
+  if [[ $rc -ne 0 || "$said" == *"(not sent;"* ]]; then
+    KB_SYNC_LEFT="${KB_SYNC_LEFT:+$KB_SYNC_LEFT, }not sent yet"
+    log "[kb-sync] not sent yet, see the reason above. The next save tries again."
+  fi
 }

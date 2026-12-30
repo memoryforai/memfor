@@ -140,142 +140,6 @@ CEILING_PAYDOWN_ROWS = {
 }
 
 # --------------------------------------------------------------------------
-# DECOMPOSED -- task 99 wave 8: the KB-git sync path
-# --------------------------------------------------------------------------
-# Four ceiling rows paid down in one wave, across two modules that are two ends
-# of ONE workflow: pull the teammate's entries in, push yours back out, and
-# finish the prose merge when the two collide. Five bodies shrank, and all five
-# shrank for the same two reasons -- whole DISPOSITIONS moved into named
-# functions, and a two-line "first line of the failure" idiom written at six
-# sites collapsed onto one shared reduction.
-#
-# `_first_line` is named as a receiver on three rows even though it is small,
-# and that is deliberate: it is the ONLY receiver that lives in a different
-# module from its hosts, so it is the one a later port is most likely to drop
-# on the floor. Losing it reddens these rows by name instead of quietly
-# returning three operator-facing notes to a shape nobody chose.
-#
-# The floors are the MEASURED host bodies after the split. A decomposed row
-# carries TWO obligations and the second one pins the host alone, so this is not
-# a licence to keep hollowing the parents out.
-
-_KBSYNC = "scripts/agentware_lib/ops/kbsync.py"
-_KBPULL = "scripts/agentware_lib/ops/kbpull.py"
-_KBGIT = "scripts/agentware_lib/ops/kbgit.py"
-_FIRST_LINE = _KBGIT + "::_first_line"
-
-CEILING_PAYDOWN_ROWS.update({
-    "kb_git_push_once": {
-        "adjudication": "decomposed",
-        "host": _KBSYNC,
-        "floor_chars": 2793,
-        "absorbs": [_KBSYNC + "::" + n for n in (
-            "_push_attempt",                # attempt + the two terminal arms
-            "_push_after_clean_rebase",     # the conflict-free replay's tail
-            "_prose_conflict_disposition",  # abort vs pause, C-1
-            "_resolve_derived_conflict")]   # rebuild, stage, gate, continue, push
-        + [_FIRST_LINE],
-        "rationale": "Task 99 wave 8 paid down the widest body left in the lib "
-                     "after wave 7: 22 branches, now 6. What remains in the "
-                     "parent is the ORDER and nothing else -- attempt, classify, "
-                     "rebase, classify the conflicts, dispatch -- and each "
-                     "receiver is named individually because each is a "
-                     "disposition an operator can lose. Drop `_push_attempt` "
-                     "and a push that failed for being OFFLINE stops being a "
-                     "graceful C-4 skip and starts rebasing the operator's tree; "
-                     "drop `_resolve_derived_conflict` and the nothing-lost gate "
-                     "(C-2) goes with it, so a lossy merge reaches the remote; "
-                     "drop `_prose_conflict_disposition` and the agent-free "
-                     "contract (C-1) loses its abort arm. Nothing was dropped, "
-                     "and that is PROVEN rather than asserted: "
-                     "`evidence/task99/kbsync_boundary.py` captures 112 rows "
-                     "across the CLI and function boundaries -- including each "
-                     "repo's porcelain, branch list, rebase-in-progress state, "
-                     "commit subjects and entry-id set after every row -- and "
-                     "the before/after diff is EMPTY at 32,704 bytes. The order "
-                     "is pinned by `tests/unit/ops/test_kbsync.py`, and the "
-                     "non-vacuity sweep transposes it for real (86 mutations, "
-                     "86 RED).",
-    },
-    "cmd_kb_git_push": {
-        "adjudication": "decomposed",
-        "host": _KBSYNC,
-        "floor_chars": 1357,
-        "absorbs": [_KBSYNC + "::_resolve_sync_target"],
-        "rationale": "Task 99 wave 8: 13 branches -> 7. The receiver is the "
-                     "four-step precondition chain this verb shares with "
-                     "`kb-git merge-continue`, which was written inline at BOTH "
-                     "call sites and is now enforced once. It is named as a "
-                     "receiver rather than folded silently because it holds two "
-                     "guards whose loss is not visible in ordinary use: C-3, "
-                     "which REFUSES to push the agentware package repo, and C-4, "
-                     "which degrades a non-repo target to a local-only skip "
-                     "instead of blocking work. Their ORDER is load-bearing too "
-                     "-- the refusal precedes the upstream check, so a package "
-                     "repo with no upstream refuses loudly rather than skipping "
-                     "quietly -- and it is pinned on a fixture where both would "
-                     "fire, in `tests/unit/ops/test_kbsync_handlers.py`.",
-    },
-    "cmd_kb_git_merge_continue": {
-        "adjudication": "decomposed",
-        "host": _KBSYNC,
-        "floor_chars": 824,
-        "absorbs": [_KBSYNC + "::_resolve_sync_target"],
-        "rationale": "Task 99 wave 8: the second caller of the shared "
-                     "precondition chain, and the reason the chain is "
-                     "parameterized rather than copied. This verb takes the C-3 "
-                     "refusal and the C-4 degrade but NOT the upstream check, "
-                     "because a paused rebase must stay finishable on a repo "
-                     "whose remote has since gone away. That difference is one "
-                     "keyword argument here and one assertion in "
-                     "`tests/unit/ops/test_kbsync_handlers.py`; before the "
-                     "split it was two divergeable copies of the same four "
-                     "guards. This row carried no ceiling debt of its own -- it "
-                     "shrank as a side effect of paying down its sibling's -- "
-                     "and it is adjudicated anyway, because the differ cannot "
-                     "tell a shrunken body from a dropped capability.",
-    },
-    "kb_git_merge_continue": {
-        "adjudication": "decomposed",
-        "host": _KBSYNC,
-        "floor_chars": 2585,
-        "absorbs": [_FIRST_LINE],
-        "rationale": "Task 99 wave 8: 13 branches -> 12, the smallest shrink of "
-                     "the wave (18 characters) and the one that says most about "
-                     "why this table exists. The body kept every one of its "
-                     "eleven fail-loud dispositions -- they ARE the disposition "
-                     "set, which is why the ceiling row's own seam said so -- "
-                     "and lost only the two lines of the `rebase --continue` "
-                     "failure idiom, which moved to the shared reduction. To the "
-                     "differ an 18-character shrink is indistinguishable from a "
-                     "dropped branch, so the receiver is named and the floor "
-                     "pins the eleven that stayed.",
-    },
-    "cmd_kb_git_pull": {
-        "adjudication": "decomposed",
-        "host": _KBPULL,
-        "floor_chars": 1276,
-        "absorbs": [_KBPULL + "::_pull_preconditions", _FIRST_LINE],
-        "rationale": "Task 99 wave 8: 13 branches -> 5. `_pull_preconditions` "
-                     "holds the three guards a fast-forward requires and, more "
-                     "importantly, their ORDER: a repo with no upstream is "
-                     "reported as such even when it is ALSO dirty, because "
-                     "'you have no remote to pull from' is the actionable fact "
-                     "and 'commit your work first' would send the operator to "
-                     "fix the wrong thing. Losing that receiver would drop the "
-                     "clean-tree precondition, and a fast-forward onto "
-                     "uncommitted writes is the one way this verb can destroy "
-                     "work. The second receiver is the shared first-line "
-                     "reduction, which this handler uses TWICE -- once for the "
-                     "failed-fetch notice and once for the success summary. "
-                     "Pinned by `tests/unit/ops/test_kbpull.py`, including the "
-                     "dirty-AND-no-upstream fixture that makes the order "
-                     "falsifiable.",
-    },
-})
-
-
-# --------------------------------------------------------------------------
 # DECOMPOSED -- task 99 wave 9: the RECALL READ-PATH
 # --------------------------------------------------------------------------
 # Five ceiling rows paid down in one wave, spanning the four modules that turn a
@@ -521,12 +385,13 @@ CEILING_PAYDOWN_ROWS.update({
     "cmd_bench_swe": {
         "adjudication": "decomposed",
         "host": _BENCHSWE,
-        "floor_chars": 1410,
+        "floor_chars": 1307,
         "absorbs": [
             _BENCHSWE + "::_print_swe_dry_run",   # the plan, human form
             _BENCHSWE + "::_run_swe_arm",         # seeds x tasks for ONE arm
             _BENCHSWE + "::_run_swe_task",        # one spawn, one grade
-            _BENCHSWE + "::_print_swe_report"],   # the completed-run report
+            _BENCHSWE + "::_print_swe_report",    # the completed-run report
+            "scripts/agentware_lib/retrieval/ledger.py::append_to_memory"],  # locked
         "rationale": "Task 99 wave 10: 20 branches / 119 lines -> 8 / 51. The "
                      "live arm was a TRIPLE-NESTED loop, and its nesting order "
                      "is the measurement design rather than an accident: the "

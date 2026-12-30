@@ -379,19 +379,17 @@
    "adjudication": "decomposed",
    "winner_chars": 4854,
    "host": "scripts/agentware_lib/features/dreamsteps/stephealthgate.py",
-   "floor_chars": 699,
+   "floor_chars": 662,
    "absorbs": [
     "scripts/agentware_lib/features/dreamsteps/stephealthgate.py::_dream_hg_check_config",
     "scripts/agentware_lib/features/dreamsteps/stephealthgate.py::_dream_hg_check_cron",
     "scripts/agentware_lib/features/dreamsteps/stephealthgate.py::_dream_hg_check_gitignore",
     "scripts/agentware_lib/features/dreamsteps/stephealthgate.py::_dream_hg_check_identity",
     "scripts/agentware_lib/features/dreamsteps/stephealthgate.py::_dream_hg_check_kb_structure",
-    "scripts/agentware_lib/features/dreamsteps/stephealthgate.py::_dream_hg_check_kdir_drift",
-    "scripts/agentware_lib/features/dreamsteps/stephealthgate.py::_dream_hg_check_rebase",
     "scripts/agentware_lib/features/dreamsteps/stephealthgate.py::_dream_hg_check_sentinel",
     "scripts/agentware_lib/features/dreamsteps/stephealthgate.py::_dream_hg_check_templates"
    ],
-   "rationale": "Task 21 split the dream step module into one file per step; the nine health checks became named helpers in the same file. Logic relocated, not removed."
+   "rationale": "Task 21 split the dream step module into one file per step; the health checks became named helpers in the same file. Two of the nine are gone on purpose: the one that told a person to abort an open rebase (the steps that wait for it name it now, tests/unit/features/test_dreamgit.py) and the one that wrote a memory folder into the settings (tests/unit/features/test_stephealthgate.py)."
   },
   {
    "name": "_dream_install_schedule",
@@ -505,8 +503,10 @@
    "donor_sites": [
     "scripts/agentware_lib/features/dreamsteps.py"
    ],
-   "adjudication": "longer-body",
-   "winner_chars": 752
+   "adjudication": "superseded",
+   "winner_chars": 752,
+   "floor_chars": 719,
+   "rationale": "The body no longer opens the file and writes into it: `core.wholefile.write_whole` does, with a side file, a flush and a move, so that a crash leaves the old scorecard and not half of the new one. It also writes under the memory's lock now. The row ratchets against the shorter body; tests/unit/core/test_wholefile.py holds that every writer goes through that one function."
   },
   {
    "name": "_dream_step_detect_report",
@@ -557,8 +557,10 @@
    "donor_sites": [
     "scripts/agentware_lib/features/dreamsteps.py"
    ],
-   "adjudication": "longer-body",
-   "winner_chars": 824
+   "adjudication": "superseded",
+   "winner_chars": 824,
+   "floor_chars": 732,
+   "rationale": "The guard for an open rebase asks the saver (`_dream_open_work`), which also knows a merge, a cherry-pick and a clash; the rebuild is the same. tests/unit/features/test_stepindexrebuild.py holds both."
   },
   {
    "name": "_dream_step_kb_git",
@@ -571,8 +573,10 @@
    "donor_sites": [
     "scripts/agentware_lib/features/dreamsteps.py"
    ],
-   "adjudication": "longer-body",
-   "winner_chars": 1653
+   "adjudication": "superseded",
+   "winner_chars": 1653,
+   "floor_chars": 1251,
+   "rationale": "The commit moved to `_dream_commit` in the same file and the sending to `_dream_send`, and `pushed` is what the sender says and no longer its exit code, which is 0 also when nothing went out. The two gates and the skips stay here; tests/unit/features/test_stepkbgit.py holds them."
   },
   {
    "name": "_dream_step_kb_pull",
@@ -585,18 +589,10 @@
    "donor_sites": [
     "scripts/agentware_lib/features/dreamsteps.py"
    ],
-   "adjudication": "decomposed",
+   "adjudication": "superseded",
    "winner_chars": 3833,
-   "host": "scripts/agentware_lib/features/dreamsteps/stepkbpull.py",
-   "floor_chars": 1366,
-   "absorbs": [
-    "scripts/agentware_lib/features/dreamsteps/stepkbpull.py::_dream_pull_resolve_derived",
-    "scripts/agentware_lib/features/dreamsteps/stepkbpull.py::_dream_pull_skip_reason",
-    "scripts/agentware_lib/features/dreamsteps/stepkbpull.py::_dream_pull_ok",
-    "scripts/agentware_lib/features/dreamsteps/stepkbpull.py::_dream_pull_offline_reason",
-    "scripts/agentware_lib/features/dreamsteps/stepkbpull.py::_dream_pull_head_sha"
-   ],
-   "rationale": "Each precondition that can SKIP the pull became its own named reason function, so the step reads as the sequence of reasons it can decline. The derived-file reconcile is the one that mutates and is named separately for that reason."
+   "floor_chars": 1068,
+   "rationale": "The night had a merge and a rebase of its own, with an autostash that threw away open text in a clash. `ops.typedword.received` receives for it now, with the same five minutes. The two clean skips and the result of the step stay here; tests/unit/features/test_stepkbpull.py holds them."
   },
   {
    "name": "_embed_corpus_vectors",
@@ -640,11 +636,12 @@
    "adjudication": "decomposed",
    "winner_chars": 1546,
    "host": "scripts/agentware_lib/core/kblayout.py",
-   "floor_chars": 1425,
+   "floor_chars": 1386,
    "absorbs": [
-    "scripts/agentware_lib/core/kblayout.py::_gitignore_rule_line"
+    "scripts/agentware_lib/core/kblayout.py::_gitignore_rule_line",
+    "scripts/agentware_lib/core/wholefile.py::write_whole"
    ],
-   "rationale": "Rendering one normalized rule line is shared between the scaffold and the append-if-missing path, so the two cannot disagree about whether a rule already exists."
+   "rationale": "Rendering one normalized rule line is shared between the scaffold and the append-if-missing path, so the two cannot disagree about whether a rule already exists. Both write through `core.wholefile`, so the file is never half there."
   },
   {
    "name": "_entry_doc_text",
@@ -1906,8 +1903,10 @@
    "donor_sites": [
     "scripts/agentware_lib/retrieval/bench.py"
    ],
-   "adjudication": "longer-body",
-   "winner_chars": 1348
+   "adjudication": "superseded",
+   "winner_chars": 1348,
+   "floor_chars": 1111,
+   "rationale": "The body no longer opens the file and writes into it: `core.wholefile.write_whole` does, with a side file, a flush and a move, so that a crash leaves the old scorecard and not half of the new one. It also writes under the memory's lock now. Its two writes are in `_redact_and_render`. The row ratchets against the shorter body; tests/unit/core/test_wholefile.py holds that every writer goes through that one function."
   },
   {
    "name": "cmd_bench_swe",
@@ -1923,12 +1922,13 @@
    "adjudication": "decomposed",
    "winner_chars": 4055,
    "host": "scripts/agentware_lib/retrieval/bench/benchswe.py",
-   "floor_chars": 1410,
+   "floor_chars": 1307,
    "absorbs": [
     "scripts/agentware_lib/retrieval/bench/benchswe.py::_print_swe_dry_run",
     "scripts/agentware_lib/retrieval/bench/benchswe.py::_run_swe_arm",
     "scripts/agentware_lib/retrieval/bench/benchswe.py::_run_swe_task",
-    "scripts/agentware_lib/retrieval/bench/benchswe.py::_print_swe_report"
+    "scripts/agentware_lib/retrieval/bench/benchswe.py::_print_swe_report",
+    "scripts/agentware_lib/retrieval/ledger.py::append_to_memory"
    ],
    "rationale": "Task 99 wave 10: 20 branches / 119 lines -> 8 / 51. The live arm was a TRIPLE-NESTED loop, and its nesting order is the measurement design rather than an accident: the pass RATE is per SEED (one number per full sweep of the suite) while turns and tokens are averaged over every individual RUN. Collapsing the two levels produces a number that looks like a pass rate and is not one, which is what `swe_aggregate_seeds` then reports a spread over -- so `_run_swe_arm` and `_run_swe_task` are named separately, at exactly that boundary. `_run_swe_task` also holds the two degradations the benchmark depends on: an agent that TIMES OUT and one whose binary is missing both score zero turns and are then GRADED ANYWAY, because an abstain task passes by leaving the repo alone and swallowing the run would drop it from the denominator. `_print_swe_report` prints its delta on `is not None`, so a delta of exactly 0.0 -- the most interesting NEGATIVE result this benchmark produces -- is not dropped as falsy. Pinned by `tests/unit/retrieval/test_benchswe.py`, which injects the spawn at the module's own `subprocess` name rather than patching the real module (that would also redirect `ledger.git_info()`, three statements later and OUTSIDE the try)."
   },
@@ -2011,7 +2011,7 @@
    "adjudication": "decomposed",
    "winner_chars": 2792,
    "host": "scripts/agentware_lib/features/curationcmd.py",
-   "floor_chars": 2307,
+   "floor_chars": 2274,
    "absorbs": [
     "scripts/agentware_lib/features/curationcmd.py::_curation_topic",
     "scripts/agentware_lib/features/curationcmd.py::_near_duplicate_refusal",
@@ -2020,7 +2020,8 @@
     "scripts/agentware_lib/features/curationwrite.py::_finish_curation_write",
     "scripts/agentware_lib/features/curationwrite.py::_emit_curation_entry",
     "scripts/agentware_lib/features/curationcmd.py::_curation_title",
-    "scripts/agentware_lib/features/curationcmd.py::_decide_author"
+    "scripts/agentware_lib/features/curationcmd.py::_decide_author",
+    "scripts/agentware_lib/core/wholefile.py::write_whole"
    ],
    "rationale": "Task 99 wave 13: 17 branches -> 9. This row is new because until this wave `cmd_decide` still carried the write chain INLINE -- its own copy of the three-way collision refusal, the `_do_add`-plus-unlink rollback and the emit -- so the donor's longer body was paid for by a body that duplicated `cmd_learn`. The duplication is what the two ceiling rows diagnosed and what `features/curationwrite` removes: the three named write-chain receivers are the SAME objects both verbs now call, and the only difference between the two calls is a noun ('learning' / 'decision'), a json key and a label, all passed as arguments. `_decide_author` is named separately rather than folded into `learn`'s `_learn_provenance` on purpose -- see that row. What did NOT move: the lock span (decide takes the index lock BEFORE it validates its topic, and emits inside it) and the auto-`decision` tag rule, both pinned by `tests/unit/features/test_curationcmd_handlers.py` with tripwire fixtures rather than by return codes, and both byte-identical across the 64-row two-boundary capture the wave diffed."
   },
@@ -2330,15 +2331,10 @@
    "donor_sites": [
     "scripts/agentware_lib/ops/staging.py"
    ],
-   "adjudication": "decomposed",
+   "adjudication": "superseded",
    "winner_chars": 3132,
-   "host": "scripts/agentware_lib/ops/staging.py",
-   "floor_chars": 2643,
-   "absorbs": [
-    "scripts/agentware_lib/ops/staging.py::_kb_commit_subject",
-    "scripts/agentware_lib/ops/staging.py::_git_add_batched"
-   ],
-   "rationale": "Task 57 widened the de-commit sweep from the nine derived artifacts to the whole declared ignore contract, which pushed this handler further past caps it was already over (the ceiling fixture named it at 20 branches). Its densest branch cluster was subject derivation -- a pure function of (args, changed paths) with no git state in it -- so that became `_kb_commit_subject`, and the three-statement `git add` tail became `_git_add_batched` when the path list stopped being bounded. Every statement that left the handler is accounted for in one of the two receivers; the extraction was verified statement-by-statement against the pre-move body, not by eye. The move CREATED a contract no gate can see -- the refusal is now signalled by returning None -- and that CLI-unreachable defensive branch is locked behaviourally by `KbCommitSubjectContractTest` in `tests/unit/ops/test_kb_git.py`, whose three cases were each proven to redden (drop the handler's None arm; make the helper fall back instead of refusing; give the handler its own diverging copy of one branch). The four derivation branches keep their pre-existing end-to-end coverage, untouched."
+   "floor_chars": 2121,
+   "rationale": "The handler no longer looks at the changes, stages and commits: `ops.saver.save` does, for this verb and for every save to come. What stays here is the refusal of the engine's own repository, the subject (`_kb_commit_subject`, unchanged, locked by `KbCommitSubjectContractTest`) and the lines that are printed. The two other receivers of the old row, `_git_add_batched` and `_commit_changes`, are gone with that way; tests/unit/ops/test_saver.py holds what goes into git, and tests/unit/ops/test_staging.py what the command says."
   },
   {
    "name": "cmd_kb_git_merge_continue",
@@ -2351,14 +2347,10 @@
    "donor_sites": [
     "scripts/agentware_lib/ops/kbsync.py"
    ],
-   "adjudication": "decomposed",
+   "adjudication": "superseded",
    "winner_chars": 1178,
-   "host": "scripts/agentware_lib/ops/kbsync.py",
-   "floor_chars": 824,
-   "absorbs": [
-    "scripts/agentware_lib/ops/kbsync.py::_resolve_sync_target"
-   ],
-   "rationale": "Task 99 wave 8: the second caller of the shared precondition chain, and the reason the chain is parameterized rather than copied. This verb takes the C-3 refusal and the C-4 degrade but NOT the upstream check, because a paused rebase must stay finishable on a repo whose remote has since gone away. That difference is one keyword argument here and one assertion in `tests/unit/ops/test_kbsync_handlers.py`; before the split it was two divergeable copies of the same four guards. This row carried no ceiling debt of its own -- it shrank as a side effect of paying down its sibling's -- and it is adjudicated anyway, because the differ cannot tell a shrunken body from a dropped capability."
+   "floor_chars": 405,
+   "rationale": "Nothing is ever left to continue. The word still answers with 0, for a loop script of an older day calls it. The refusal of the engine's own repository and the local-only skip stay in `_resolve_sync_target`, with their order pinned by tests/unit/ops/test_kbsync_handlers.py. "
   },
   {
    "name": "cmd_kb_git_pull",
@@ -2371,15 +2363,10 @@
    "donor_sites": [
     "scripts/agentware_lib/ops/staging.py"
    ],
-   "adjudication": "decomposed",
+   "adjudication": "superseded",
    "winner_chars": 1848,
-   "host": "scripts/agentware_lib/ops/kbpull.py",
-   "floor_chars": 1276,
-   "absorbs": [
-    "scripts/agentware_lib/ops/kbpull.py::_pull_preconditions",
-    "scripts/agentware_lib/ops/kbgit.py::_first_line"
-   ],
-   "rationale": "Task 99 wave 8: 13 branches -> 5. `_pull_preconditions` holds the three guards a fast-forward requires and, more importantly, their ORDER: a repo with no upstream is reported as such even when it is ALSO dirty, because 'you have no remote to pull from' is the actionable fact and 'commit your work first' would send the operator to fix the wrong thing. Losing that receiver would drop the clean-tree precondition, and a fast-forward onto uncommitted writes is the one way this verb can destroy work. The second receiver is the shared first-line reduction, which this handler uses TWICE -- once for the failed-fetch notice and once for the success summary. Pinned by `tests/unit/ops/test_kbpull.py`, including the dirty-AND-no-upstream fixture that makes the order falsifiable."
+   "floor_chars": 952,
+   "rationale": "No fast-forward of a clean tree any more: `ops.typedword.receive` merges the news beside unsent notes, and unsaved text only holds them up. The refusal of the engine's own repository, the two guards and the skill list after a pull stay here; tests/unit/ops/test_kbpull.py holds them."
   },
   {
    "name": "cmd_kb_git_push",
@@ -2392,14 +2379,10 @@
    "donor_sites": [
     "scripts/agentware_lib/ops/kbsync.py"
    ],
-   "adjudication": "decomposed",
+   "adjudication": "superseded",
    "winner_chars": 1931,
-   "host": "scripts/agentware_lib/ops/kbsync.py",
-   "floor_chars": 1357,
-   "absorbs": [
-    "scripts/agentware_lib/ops/kbsync.py::_resolve_sync_target"
-   ],
-   "rationale": "Task 99 wave 8: 13 branches -> 7. The receiver is the four-step precondition chain this verb shares with `kb-git merge-continue`, which was written inline at BOTH call sites and is now enforced once. It is named as a receiver rather than folded silently because it holds two guards whose loss is not visible in ordinary use: C-3, which REFUSES to push the agentware package repo, and C-4, which degrades a non-repo target to a local-only skip instead of blocking work. Their ORDER is load-bearing too -- the refusal precedes the upstream check, so a package repo with no upstream refuses loudly rather than skipping quietly -- and it is pinned on a fixture where both would fire, in `tests/unit/ops/test_kbsync_handlers.py`."
+   "floor_chars": 895,
+   "rationale": "The rounds of rebase, resolve and push are gone: `ops.typedword.push` sends, and what could not be sent is said and is no error. The refusal of the engine's own repository and the local-only skip stay in `_resolve_sync_target`, with their order pinned by tests/unit/ops/test_kbsync_handlers.py. "
   },
   {
    "name": "cmd_kb_git_status",
@@ -2429,7 +2412,7 @@
    "adjudication": "decomposed",
    "winner_chars": 3607,
    "host": "scripts/agentware_lib/features/curationcmd.py",
-   "floor_chars": 1817,
+   "floor_chars": 1784,
    "absorbs": [
     "scripts/agentware_lib/features/curationcmd.py::_curation_topic",
     "scripts/agentware_lib/features/curationcmd.py::_near_duplicate_refusal",
@@ -2439,7 +2422,8 @@
     "scripts/agentware_lib/features/curationwrite.py::_emit_curation_entry",
     "scripts/agentware_lib/features/curationcmd.py::_curation_title",
     "scripts/agentware_lib/features/curationcmd.py::_learn_body",
-    "scripts/agentware_lib/features/curationcmd.py::_learn_provenance"
+    "scripts/agentware_lib/features/curationcmd.py::_learn_provenance",
+    "scripts/agentware_lib/core/wholefile.py::write_whole"
    ],
    "rationale": "TASK 91 (carried forward verbatim, because a moved row that loses why it exists is a deleted row with extra steps): task 91 hardened `decide`'s `--topic`, which took the string VERBATIM as both the decisions/ filename stem and the entry id while `learn` had normalized since 260710-learning-repair-p1. The fix is a SHARE, not a second implementation: a grammar the sibling verb skips is indistinguishable from no grammar for whoever calls the sibling, and two copies would drift on the next edit. So `cmd_learn`'s three input blocks left it for the first three named receivers, and `cmd_decide` calls the same three. The parity row `kb:one-topic-grammar-for-both-curation-verbs` carries the mutation (make `cmd_decide` take `args.topic` verbatim again) that reddens the decide half while the learn half stays green -- the asymmetry itself, made executable. TASK 99 WAVE 13: 21 branches -> 9, through six more receivers. Three are the write chain `cmd_decide` had a SECOND COPY of, now shared in `features/curationwrite`; three are `learn`-only input coercions. `_learn_provenance` is deliberately NOT shared with `decide`: `learn` REFUSES a malformed `--author` and `decide` falls back to the resolved handle, and that asymmetry is load-bearing for the loop, which promotes `> DECISION:` markers unattended and must not lose a recorded decision to a bad handle. The emit stays OUTSIDE the lock here and INSIDE it in `cmd_decide` -- pre-existing on both sides of the merge, preserved because moving it changes how long a global lock is held. Pinned by `tests/unit/features/test_curationcmd.py` (the four shared input contracts) and `test_curationcmd_handlers.py` (the two lock spans, as ordered event logs), with `test_learn_hardening.py` passing UNCHANGED across the move."
   },
@@ -3184,8 +3168,8 @@
    ],
    "adjudication": "superseded",
    "winner_chars": 1664,
-   "floor_chars": 1648,
-   "rationale": "Task 20 removed the internal plan-artifact reference from the docstring. Prose only -- the code is byte-identical."
+   "floor_chars": 1480,
+   "rationale": "The ids are read by `entry_ids_of`, which the saver asks too, from one listing and one git for all texts. The old code asked git once per file, and listed only below the top of the repository: in a team it found no entry at all (tests/unit/ops/test_kb_git_contract.py, `..._of_a_team`)."
   },
   {
    "name": "git_info",
@@ -3240,8 +3224,11 @@
    "donor_sites": [
     "scripts/agentware_lib/ops/staging.py"
    ],
-   "adjudication": "longer-body",
-   "winner_chars": 448
+   "adjudication": "superseded",
+   "winner_chars": 448,
+   "floor_chars": 1480,
+   "rationale": "It read the entry ids of the open folder after a rebase, for the nothing-lost gate. Nothing is merged in the folder any more: the gate reads the ids of the merged commit before it is sent. tests/unit/ops/test_savesend.py holds that a merge which would lose an entry is not sent.",
+   "successor": "scripts/agentware_lib/ops/staging.py::git_entry_ids_at_ref"
   },
   {
    "name": "kb_git_merge_continue",
@@ -3254,14 +3241,11 @@
    "donor_sites": [
     "scripts/agentware_lib/ops/kbsync.py"
    ],
-   "adjudication": "decomposed",
+   "adjudication": "superseded",
    "winner_chars": 2603,
-   "host": "scripts/agentware_lib/ops/kbsync.py",
-   "floor_chars": 2585,
-   "absorbs": [
-    "scripts/agentware_lib/ops/kbgit.py::_first_line"
-   ],
-   "rationale": "Task 99 wave 8: 13 branches -> 12, the smallest shrink of the wave (18 characters) and the one that says most about why this table exists. The body kept every one of its eleven fail-loud dispositions -- they ARE the disposition set, which is why the ceiling row's own seam said so -- and lost only the two lines of the `rebase --continue` failure idiom, which moved to the shared reduction. To the differ an 18-character shrink is indistinguishable from a dropped branch, so the receiver is named and the floor pins the eleven that stayed."
+   "floor_chars": 867,
+   "rationale": "It finished a rebase after an agent had joined two texts by hand. No rebase and no mark of a clash is left: two texts are joined line by line beside the folder, and where both changed one line the server's stands and mine lies on the shelf. tests/unit/ops/test_savemerge.py holds that no text is lost.",
+   "successor": "scripts/agentware_lib/ops/savemerge.py::join"
   },
   {
    "name": "kb_git_push_once",
@@ -3274,18 +3258,11 @@
    "donor_sites": [
     "scripts/agentware_lib/ops/kbsync.py"
    ],
-   "adjudication": "decomposed",
+   "adjudication": "superseded",
    "winner_chars": 4015,
-   "host": "scripts/agentware_lib/ops/kbsync.py",
-   "floor_chars": 2793,
-   "absorbs": [
-    "scripts/agentware_lib/ops/kbsync.py::_push_attempt",
-    "scripts/agentware_lib/ops/kbsync.py::_push_after_clean_rebase",
-    "scripts/agentware_lib/ops/kbsync.py::_prose_conflict_disposition",
-    "scripts/agentware_lib/ops/kbsync.py::_resolve_derived_conflict",
-    "scripts/agentware_lib/ops/kbgit.py::_first_line"
-   ],
-   "rationale": "Task 99 wave 8 paid down the widest body left in the lib after wave 7: 22 branches, now 6. What remains in the parent is the ORDER and nothing else -- attempt, classify, rebase, classify the conflicts, dispatch -- and each receiver is named individually because each is a disposition an operator can lose. Drop `_push_attempt` and a push that failed for being OFFLINE stops being a graceful C-4 skip and starts rebasing the operator's tree; drop `_resolve_derived_conflict` and the nothing-lost gate (C-2) goes with it, so a lossy merge reaches the remote; drop `_prose_conflict_disposition` and the agent-free contract (C-1) loses its abort arm. Nothing was dropped, and that is PROVEN rather than asserted: `evidence/task99/kbsync_boundary.py` captures 112 rows across the CLI and function boundaries -- including each repo's porcelain, branch list, rebase-in-progress state, commit subjects and entry-id set after every row -- and the before/after diff is EMPTY at 32,704 bytes. The order is pinned by `tests/unit/ops/test_kbsync.py`, and the non-vacuity sweep transposes it for real (86 mutations, 86 RED)."
+   "floor_chars": 788,
+   "rationale": "One push, and a rebase of the open folder if it was refused. Now exactly one commit goes out, merged beside the folder, and `_answer` says what the server's answer means: sent, faster, refused, a hook, no answer. The nothing-lost gate still stands before it (`ops.savesend`). tests/unit/ops/test_saveserver.py holds each answer, tests/unit/ops/test_savesend.py what follows.",
+   "successor": "scripts/agentware_lib/ops/saveserver.py::push"
   },
   {
    "name": "kb_git_push_synced",
@@ -3298,8 +3275,11 @@
    "donor_sites": [
     "scripts/agentware_lib/ops/kbsync.py"
    ],
-   "adjudication": "longer-body",
-   "winner_chars": 1230
+   "adjudication": "superseded",
+   "winner_chars": 1230,
+   "floor_chars": 1068,
+   "rationale": "The bounded retry with a growing wait. `_rounds` holds the lock for sending and the end of the time, and `_Send.go` waits a little longer after each round, up to a limit. tests/unit/ops/test_savesend.py holds the end, tests/integration/test_adopted_capabilities.py the wait.",
+   "successor": "scripts/agentware_lib/ops/savesend.py::_rounds"
   },
   {
    "name": "kb_nothing_lost_gate",
@@ -3536,8 +3516,10 @@
    "donor_sites": [
     "scripts/agentware_lib/retrieval/ledger.py"
    ],
-   "adjudication": "longer-body",
-   "winner_chars": 707
+   "adjudication": "superseded",
+   "winner_chars": 707,
+   "floor_chars": 679,
+   "rationale": "The body no longer builds the path of the ledger: `append_to_memory(kdir, row)` does, under the memory's lock, for all four places that record a row. Only that call changed. tests/unit/retrieval/test_ledger.py holds that a row without the lock is not written."
   },
   {
    "name": "record_ledger",
@@ -3550,8 +3532,10 @@
    "donor_sites": [
     "scripts/agentware_lib/retrieval/ledger.py"
    ],
-   "adjudication": "longer-body",
-   "winner_chars": 585
+   "adjudication": "superseded",
+   "winner_chars": 585,
+   "floor_chars": 557,
+   "rationale": "The body no longer builds the path of the ledger: `append_to_memory(kdir, row)` does, under the memory's lock, for all four places that record a row. Only that call changed. tests/unit/retrieval/test_ledger.py holds that a row without the lock is not written."
   },
   {
    "name": "record_ledger_suite",
@@ -3564,8 +3548,10 @@
    "donor_sites": [
     "scripts/agentware_lib/retrieval/ledger.py"
    ],
-   "adjudication": "longer-body",
-   "winner_chars": 746
+   "adjudication": "superseded",
+   "winner_chars": 746,
+   "floor_chars": 718,
+   "rationale": "The body no longer builds the path of the ledger: `append_to_memory(kdir, row)` does, under the memory's lock, for all four places that record a row. Only that call changed. tests/unit/retrieval/test_ledger.py holds that a row without the lock is not written."
   },
   {
    "name": "redact_gold_path",
@@ -3592,8 +3578,10 @@
    "donor_sites": [
     "scripts/agentware_lib/retrieval/bench.py"
    ],
-   "adjudication": "longer-body",
-   "winner_chars": 1636
+   "adjudication": "superseded",
+   "winner_chars": 1636,
+   "floor_chars": 1611,
+   "rationale": "The body no longer opens the file and writes into it: `core.wholefile.write_whole` does, with a side file, a flush and a move, so that a crash leaves the old ledger and not half of the new one. Only that block changed. The row ratchets against the shorter body; tests/unit/core/test_wholefile.py holds that every writer goes through that one function."
   },
   {
    "name": "render_frontmatter",
@@ -4085,8 +4073,10 @@
    "donor_sites": [
     "scripts/agentware_lib/retrieval/scorecard.py"
    ],
-   "adjudication": "longer-body",
-   "winner_chars": 488
+   "adjudication": "superseded",
+   "winner_chars": 488,
+   "floor_chars": 404,
+   "rationale": "The body no longer opens the file and writes into it: `core.wholefile.write_whole` does, with a side file, a flush and a move, so that a crash leaves the old scorecard and not half of the new one. It also writes under the memory's lock now. The row ratchets against the shorter body; tests/unit/core/test_wholefile.py holds that every writer goes through that one function."
   }
  ]
 }

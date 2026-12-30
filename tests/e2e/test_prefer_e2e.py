@@ -319,12 +319,11 @@ class TestClassifyDrain(PreferE2EBase):
         state, cnt = self.mod._read_plan_status(body)
         self.assertEqual(state, "draft")
         self.assertEqual(cnt, 1)
-        # Candidate fenced in Context, never on a Verify line.
-        self.assertIn("```text", body)
-        self.assertIn("pin dependency versions in lockfiles", body)
-        for ln in body.splitlines():
-            if ln.strip().startswith("*Verify:*"):
-                self.assertNotIn("pin dependency versions", ln)
+        # `work/` goes to everybody: no word of the candidate stands there, on no line.
+        self.assertNotIn("pin dependency versions", body)
+        self.assertIn("prefer review", body, "it says where the words lie")
+        self.assertIn("pin dependency versions in lockfiles",
+                      "".join(r["text"] for r in self._read_queue()))
         # Idempotent: a re-drain does NOT re-emit.
         self._drain()
         self.assertEqual(len(self._auto_plans()), 1, "no double emit")

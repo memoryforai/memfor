@@ -1,0 +1,21 @@
+{
+  "schema": "agentware/wall-trial@1",
+  "description": "The answer of tests/integration/test_wall_trial.py on GitHub's Windows machine. If it changes, the test is red. With `wall` = no, `why` names every reason, as the beginning of what the test says: a new one makes the test red, and so does one that is gone.",
+  "answer": {
+    "wall": "no",
+    "network": "closed",
+    "network into the own memory": "closed",
+    "wmi": "closed"
+  },
+  "why": [
+    "V2, git ls-remote over https breaks in the lock",
+    "V4, after the icacls line not as a new folder",
+    "V4, an owner line that was there before is not there after taking off",
+    "V5, the icacls line changed permissions behind a junction"
+  ],
+  "what_it_means": {
+    "V2": "Windows' own https (schannel) finds no credentials under any restricted token. Git for Windows uses it by default, and so do curl.exe and PowerShell. git with OpenSSL, node and Python work.",
+    "V4": "icacls /reset gives a file the marks of a folder, so the text is another one. An owner line that a folder had before and ours become one line in Windows, so taking ours off takes the other one too, and an ordinary account can then be shut out of that folder. After every cut the next call finishes.",
+    "V5": "icacls with /T /L goes through a junction, also in a folder without any line of ours."
+  }
+}

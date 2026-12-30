@@ -20,7 +20,7 @@ module's __dict__. Nor the knowledge index -- cmd_bench_lint imports it LAZILY
 (`from agentware_lib.knowledge import index`) because retrieval->knowledge must
 stay function-local (layer discipline).
 
-Layer deps: retrieval -> core (config; allowed at module level) + the sibling
+Layer deps: retrieval -> core (config, frontmatter, wholefile; allowed at module level) + the sibling
 retrieval.ledger/retrieval.scorecard (by module alias, attribute reads) +
 knowledge.index LAZILY (function-local, cmd_bench_lint only). No ops/features/cli
 import. _EXPORTS lists the redactor + the 2 handlers for the entrypoint by-name
@@ -33,6 +33,7 @@ import sys
 
 import agentware_lib.core.config as config
 import agentware_lib.core.frontmatter as frontmatter
+import agentware_lib.core.wholefile as wholefile
 from agentware_lib.retrieval import ledger as _ledger
 from agentware_lib.retrieval import scorecard as _scorecard
 
@@ -78,9 +79,19 @@ def redact_ledger_gold_paths(ledger_path):
                 changed += 1
                 continue
         out.append(raw)  # unchanged row → keep original bytes (append-only intact)
-    with open(ledger_path, "w", encoding="utf-8", newline="\n") as f:
-        f.writelines(out)
+    wholefile.write_whole(ledger_path, "".join(out))
     return (total, changed)
+
+
+def _redact_and_render(ledger):
+    """Scrub one ledger and rewrite the scorecard beside it: (total, changed, path)."""
+    total, changed = redact_ledger_gold_paths(ledger)
+    # Regenerate the derived scorecard VIEW beside the scrubbed ledger.
+    scorecard = os.path.join(
+        os.path.dirname(ledger) or ".", os.path.basename(_scorecard.SCORECARD_REL))
+    wholefile.write_whole(
+        scorecard, _scorecard.render_scorecard(_ledger._read_ledger(ledger)))
+    return total, changed, scorecard
 
 
 def cmd_bench_redact(args):
@@ -101,16 +112,9 @@ def cmd_bench_redact(args):
     if not os.path.isfile(ledger):
         print("bench redact: no ledger at %s (nothing to scrub)" % ledger)
         return 0
-    total, changed = redact_ledger_gold_paths(ledger)
-    # Regenerate the derived scorecard VIEW beside the scrubbed ledger.
-    scorecard = os.path.join(
-        os.path.dirname(ledger) or ".", os.path.basename(_scorecard.SCORECARD_REL))
-    rows = _ledger._read_ledger(ledger)
-    parent = os.path.dirname(scorecard)
-    if parent:
-        os.makedirs(parent, exist_ok=True)
-    with open(scorecard, "w", encoding="utf-8", newline="\n") as f:
-        f.write(_scorecard.render_scorecard(rows))
+    from agentware_lib.knowledge import index  # lazy: retrieval -> knowledge (layer discipline)
+    with index.lock_if_there(kdir):
+        total, changed, scorecard = _redact_and_render(ledger)
     print("bench redact: scrubbed %d/%d row gold_path(s) in %s; "
           "regenerated %s" % (changed, total, ledger, scorecard))
     return 0

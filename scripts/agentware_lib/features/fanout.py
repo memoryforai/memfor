@@ -291,7 +291,8 @@ def cmd_fanout_merge_policy(args):
         sys.stderr.write("fanout merge-policy: no KB repo (pass --kb or set "
                          "AGENTWARE_KNOWLEDGE_DIR).\n")
         return 1
-    changed, err = _install_merge_policy(kb_repo)
+    with index.lock_if_there(kb_repo):
+        changed, err = _install_merge_policy(kb_repo)
     if err:
         sys.stderr.write("fanout merge-policy: %s\n" % err)
         return 1

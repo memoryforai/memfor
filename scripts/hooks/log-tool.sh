@@ -41,6 +41,7 @@ command -v jq >/dev/null 2>&1 || exit 0
 LOG_DIR="$(aw_log_dir)"
 
 input="$(cat)"
+if [[ -z "$LOG_DIR" ]]; then exit 0; fi   # the settings lead to no memory
 sid="$(aw_json_field "$input" .session_id unknown)"
 tool="$(aw_json_field "$input" .tool_name unknown)"
 # NB: the RAW read, not the defaulted one — jq's `//` treats boolean false as

@@ -15,8 +15,51 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
 
 ### Changed
 
+**If you share a memory, read this first: everybody who shares it should update.** An
+older engine goes on working beside this one, but it does not know the new rules: it
+rebases, sends the working files of editors, and can bring back what somebody has taken
+out.
+
+- **Every note is now committed and sent at once.** The first one takes along what lay
+  uncommitted. `agentware config --set-push off` keeps notes on this computer.
+- **A memory inside a larger repository**, for example beside code, is only committed
+  there. It is no longer fetched, merged or sent, neither by a save nor by `kb-git pull`
+  and `kb-git push`. The way out is a repository of its own. The same holds for a memory of
+  one person that was made at the top of an older folder with other files, which was sent
+  whole until now: type `agentware kb-git branch NAME` once if that is what you want.
+- **A file that you take out of git by hand leaves it for everybody** at the next save,
+  also from the folders of all other computers. Working files of editors are never sent.
+- **A memory is kept on one branch.** What is written while another one is open waits and
+  goes in on that branch. If git does not show which branch that is (two servers, or
+  several branches that follow one), or if git now sends it to another server than before
+  (a fork, a new address), notes wait until a person types `agentware kb-git branch NAME`
+  once.
+- **If all notes of a team are gone from the folder at once**, they are not deleted for
+  the others until somebody does it in git.
+- **End a rebase that an older engine has left open with care.** `git rebase --abort`
+  throws away what was written since. memfor keeps a copy (`agentware kb-git aside`).
+- **Hooks and signing from your settings for all repositories do not run for notes**, only
+  the hooks of the memory's own clone. `git config memfor.hooks true` in the memory changes
+  that. If a save was killed, a merge commit and later commits that were not sent yet can be
+  made anew: they get a new number, and a signature on them is lost.
+- **memfor keeps a note with a known form of a key out of git, and only warns of what may
+  be a password.** It does not know every form: a key of another company, or one that is
+  broken over two lines, goes in. If a password was sent, change the password.
+- **While memfor saves, a git command that you type can answer `index.lock: File exists`.**
+  Type it once more. Do not delete that file by hand while memfor saves.
+- **An older schedule for the night has to be made anew** if you use `GIT_CONFIG_GLOBAL`,
+  `GIT_CONFIG_COUNT` or `XDG_CONFIG_HOME`.
+
+**What no person has tried:** Windows and macOS by hand (both were tested by programs on
+GitHub's computers only), and a chat with a real Codex model (the tests use the real Codex
+program with a stand-in for the model).
+
+**Known faults:** do not use `graph resume` and `fanout merge-queue` on a memory you need.
+They can delete unfinished work. This is not new, and a later version refuses them in a
+memory with teams. `docs/plans/261226-one-start.md` has the full list.
+
 - **README, SECURITY and the guide say "100% private memory"** in place of "no
-  account, no telemetry". Nothing is sent anywhere as of this change.
+  account, no telemetry". Nothing is sent to memfor as of this change.
 
 ### Fixed
 
@@ -33,6 +76,254 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
   east of UTC and merged by the forge in UTC is not "committed before authored".
 - **The loop-index performance guard counts filesystem operations** instead of
   timing them, which had made it fail at random on shared runners.
+- **Every note, list and plan of a memory is written whole.** They all go through
+  one writer now: a file beside the note, flushed to the drive, then moved into
+  place. A computer that stops in the middle leaves the old text, not half of the
+  new one, and a half-written file never gets into a save.
+- **No lock, no write.** Two saves at once could each read the old state, and the
+  later one then dropped the earlier one without a word. Every command whose file
+  goes into git now takes the lock of the memory first. If another save still holds
+  it after ten seconds, or the drive has no locks, the command ends with exit code
+  125 and the words "Nothing was saved." Before, it went on without the lock.
+- **One file never stops a save.** `kb-git commit` leaves out what cannot go into
+  git (too large, a type that stays out, a name Windows cannot hold, a file a hook
+  refuses), names it, and commits the rest. It takes only the files of the team,
+  also beside what you have staged yourself, and never ends a rebase or merge you
+  have open. A note never vanishes for the others because its new name stays out.
+- **A memory is kept on one branch.** Nothing is committed on another branch by
+  accident; if it is not clear which one is meant, `kb-git commit` asks once.
+- **The first `kb-git commit` in a new team repository takes the notes along.** It
+  used to stage nothing, because git names a new folder and not its files. Names
+  with a space or an accent are read right too.
+- **`kb-git push` sees a lost entry in a team too.** Its check before a push looked
+  at the top of the repository only, so in a team it found nothing and always said
+  yes. And a note that somebody has deleted on purpose no longer counts as lost.
+- **A note added after an `index rebuild` is found at once** by the recall of its
+  team; its entry lacked the team until the next rebuild.
+
+- **A pull or a push never stops half-way.** `kb-git push` merges beside the folder and
+  sends exactly that commit; it no longer rebases. If two people have changed the same
+  line, the server's line stands and your whole text lies aside, with its place named.
+  `kb-git merge-continue` still answers and has nothing to do; `--on-prose-conflict` and
+  `--max-retries` are accepted and have no effect.
+  If the server refuses or cannot be reached, `kb-git push` says so and ends with exit
+  code 0: the notes are safe in git here. A script of yours has to read the answer.
+- **`kb-git pull` brings the news beside your own unsent notes**, and sends nothing.
+  It used to skip as soon as both sides had something new. `pull` and `push` also bring
+  back what is missing in a team folder that has lost its `.team-id`.
+- **A finished run no longer fails because its notes could not be sent.** Without a
+  network, or if two people changed the same line, `./agentware.sh` ends with exit code
+  0, says why, and its last line is `finished, not sent yet` instead of `fully complete`.
+  It no longer starts an agent to merge two texts.
+- **A run that stops before its first ticked task leaves its line in `fleet/` too.** An
+  error in counting lost it, so exactly these runs were missing in the reports.
+- **Every run writes a file of its own in `fleet/`**, `<name>.<run id>.jsonl`. Two runs
+  of one person on two computers used to add to one file, so one of the two lines was
+  laid aside as a conflict. `fleet issues` and `fleet impact` read old and new files.
+- **A note is saved where it was written**, also if somebody changes the default team or
+  memory while the command runs. It used to stay in the folder without a word, until the
+  next save there.
+- **What lies behind a folder junction of Windows is no note of yours.** Everybody may
+  make a junction there, and git goes into one as into an ordinary folder. So the notes
+  of another memory, or private files, could be saved, sent and indexed as notes of
+  your team. A junction is named as "a link" now, like a link on macOS and Linux, and
+  nothing goes into it. A skill with a junction in it is refused, like one with a link.
+- **`work stamp` changes nothing outside your `work/` folder.** It used to write its
+  header into the file or folder that a link in there leads to.
+- **A save that is killed on Windows leaves no git behind.** In one short moment the git
+  that it had just made stood still for ever, and each later save said that another git
+  command is running, until somebody ended it by hand.
+- **After a killed save on Windows the next one does not wait for a git of another
+  folder.** Each `git.exe` of the computer counted as one that still writes here.
+- **What you write after a killed save is never written over without a copy.** If the save
+  was cut while it brought the news of the others, and you then shortened a note, the next
+  command took your text for half a file of git and wrote the old text over it. Now a copy
+  goes to the shelf, and the answer names it.
+- **A git hook cannot add files to a save.** Many a pre-commit hook formats and then
+  runs `git add -A`. The commit then took along what memfor had just named as left out:
+  a `.har`, a large file, the open note of another team. The commit holds only the files
+  on the list now, whatever the hook has added.
+- **A key that somebody types while ending a merge by hand is not sent.** memfor looked
+  at all unsent commits but the merges.
+- **"Sent" is true with a `pushInsteadOf` too.** This setting of git leads a push to
+  another address than the one it fetches from, and memfor called the note sent. It is
+  handled like a `pushurl` now, and the printed line shows both, with the file in which
+  they stand.
+- **A new private key between two old lines stays out of git.** Only the first line of
+  such a block counted, and that one can be old. Each line of the key counts now.
+- **A key behind an escaped line break stays out of git.** In a JSON line, as in
+  `"a token:\nghp_..."`, a letter stands right before the key, and so it was not seen.
+- **A hook of the memory that asks git with a pattern sees the notes.** For
+  `git diff --cached -- '*.md'` there was nothing during a save, so a hook that keeps
+  private words out let everything pass.
+- **`kb-git commit --message` refuses a message with a key in it.**
+- **More forms of a key are known**: a Google key that ends in `-`, a refresh token of
+  Google (`1//0…`), a temporary key of AWS (`ASIA…`), its short key for Bedrock
+  (`bedrock-api-key-…`), and the address of a Slack webhook.
+- **A memory in a repository with SHA-256 ids goes on after a deletion.** One deleted note
+  used to stop every later send there.
+- **What was laid aside is named also if the team has another id now.** If two people
+  create a team of one name, the first one on the server stands and the notes of the
+  other one go to the shelf. `kb-git aside` did not find them there. The same if somebody
+  has deleted `.team-id`.
+- **memfor sends by itself what lies in its own folders. Anything else it names, and you
+  decide.** Until now every new file below the folder of a team went to everybody, also a
+  private one that somebody had put there, for instance as soon as its line in
+  `.gitignore` was gone. Now a new file goes by itself only from a folder that memfor
+  makes (`work/`, `learnings/`, `projects/` and the others that its commands write into),
+  and memfor's own files at the top of the team. Every other new file stays here and is
+  named, with what to type: `git add` for that one file. If several wait, the answer names
+  the first and their number; `git status` lists all. It stops neither the other notes nor a loop. Files that git has already go as
+  before, and if you move a note to such a place, the old one stays for the others until
+  you have decided. Who puts a private file into one of memfor's folders sends it, unless
+  git ignores it there.
+- **A note is not lost if something takes it out of the folder during a save**, for
+  instance `git stash` or `git reset --hard`. Its text goes to the shelf and is named.
+- **Two people who each delete another copy of one entry do not delete both.** The copy
+  of the second one stays and is named. Before, the entry was gone, and nobody could send.
+- **A name that is not UTF-8 is left out and named.** One such file from an old archive
+  stopped the index of the whole team.
+- **The empty folder of a team that was renamed by hand is no team any more.** A look
+  under the old name used to make it anew, and notes went there.
+- **`kb-git push` in a hook of another repository looks at the memory**, not at that one.
+- **A key that a hook has put into a branch of yours is named.** memfor takes it out of
+  its own commit; a branch that you opened in that moment still had it, without a word.
+- **A conflict in your other clone is not called one of this clone.** Both have one shelf.
+- **Git that you type while memfor saves waits for its turn.** memfor looked first whether
+  you had something open, and then worked: a pull, a `git rm --cached` or a `git stash` that
+  began between the two could drop the work of the others, or come back undone. Now memfor
+  holds git's own lock of the index meanwhile and works in a copy. Git answers with
+  `index.lock: File exists` for this moment; type the command once more. A merge that git
+  calls open although it could not merge anything is closed again, and memfor says so.
+  At no moment does git take a note for deleted that memfor has just saved or received,
+  also not after a kill, so a commit of yours right then deletes nothing for the others.
+- **What a hook stages is not your `git add`.** A `post-commit` or `pre-push` hook with
+  `git add -A` could give a private file beside memfor's folders the word to go out.
+- **Your `post-commit` hook finds git as after a commit of your own.** During a save git
+  works in a copy of its index, and a `git pull &` or a commit in the hook wrote into that
+  copy. The hook runs now when the index is in its place and git's lock is gone.
+- **memfor puts nothing from outside into a folder that is sent, unless you chose it.** The
+  nightly step no longer writes words of your chats into its proposals and its workorder.
+  The preview of `ingest` lies in `logs/`, which stays here, not in `work/`; an old preview
+  is removed at the next run. `ingest` rejects what the git of that folder ignores.
+- **`skill add --source` leaves what you have not meant where it is**, and names it: `.git`,
+  what git ignores there, hidden files, and files that may hold a key or a password. A skill
+  out of a clone used to stay unsent for good, and an `.env` in it went along.
+- **All ignore lists of such a folder count, and no link leads out of it.** Each list
+  counts, from the top of the clone down to the inner folders, also if you name a folder
+  that git ignores as a whole. `ingest` and `skill add` read nothing through a link that
+  leads elsewhere, and if you name the folder by a link, the lists at its real place count.
+  So do `core.excludesFile` and `core.ignoreCase` of that project and the settings that
+  `GIT_CONFIG_GLOBAL` names. If git cannot answer, nothing is brought in. `skill promote` leaves
+  what git ignores in the old folder too and names it.
+- **A renamed team takes its rules along.** What git ignored or encrypted under the old name
+  of a team stays here under the new one too, also if two teams swap their names. Who renames
+  the team himself changes the old name in his `.gitignore` himself, before the next save.
+- **All notes gone at once always stops the save**, also if one of them is held for another
+  reason. And a deletion is held for a copy only if the two have a line in common.
+- **A note that was taken out of git, deleted and written anew goes out again**, as soon
+  as a save has seen that it is gone. After `git mv` and a commit it goes at once.
+- **Taken out of git stays taken out** also with `git commit --amend`, after `git reset
+  --soft`, in a merge that you finish by hand, and if you erase it from the history.
+- **A note that somebody else has taken out of git and ignores does not come back.** If you
+  had changed it meanwhile, your save brought it back for everybody. Your text stays on this
+  computer now and is named, and the other notes go; also after `kb-git pull`, and while the
+  news of the others wait. If a commit of your own waits beside it, nothing goes until you
+  type `kb-git push --as-one`, for the text would stand in the history. Without a line in
+  `.gitignore` the changed note goes as before.
+- **What git ignores is named nowhere.** The night's proposals and the workorders of
+  `checkup` name no such note or plan. After a run on a plan that git ignores, neither the
+  commit nor the line in `fleet/` has its name or its title.
+- **A folder `teams` in a memory of one person changes nothing.** Every save there ended
+  without a word: the note stayed on this computer. memfor takes the memory for one with
+  teams only if there is a member list, or a `.team-id` or `.initialized` in one of them.
+- **A rebase of yours is not broken off by a save.** git takes its lock anew for each
+  commit, and could meet that of memfor, which only looked. It looks before that now.
+- **What you do by hand in git stays as it is**: `FETCH_HEAD` (from git 2.29 on), so
+  `git merge FETCH_HEAD` merges what you have fetched, and the words of a commit that has
+  failed, in `.git/COMMIT_EDITMSG`.
+- **A kill can no longer leave a lock file of a branch that stops all saves.**
+- **An old encoding in a `.gitignore` stops no command.** One `ü` from an old editor ended
+  the night and the first note of a new clone.
+- **A branch that gets another name stops no save**, also right after a kill.
+- **A pull that a save has cut short stops no save any more.** `git pull --rebase
+  --autostash` then left an almost empty folder in `.git`, and memfor took it for an open
+  rebase until somebody typed `git rebase --quit`.
+- **A full disk is said in a sentence.** If there was no room even for git's answer, a save
+  ended with a Python error. The note is in its file, and the next save takes it along.
+- **After a killed save you can do what git tells you.** If a merge of yours meets the lock
+  that is left, git says that you should remove it and commit the result, and that commit
+  left out all the others had written. The next save makes an ordinary commit of it and
+  says that nothing was merged, as long as you have not pushed it.
+- **After a killed save the next one does not wait for your `git log`.** Only a git that
+  memfor has started itself is waited for, not one that stands open in another window.
+- **A note that a program puts aside and writes anew is not deleted for the others** if
+  git looks into the folder just at that moment.
+- **A refused note holds up the others no longer** if the server prints its name in quotes,
+  as git does for `Pr\303\274fung.md`, or needs many seconds to say no.
+- **What lost a conflict stays on the shelf until its merge has surely arrived or failed**,
+  also if the line breaks during a push or you press Ctrl-C.
+- **More forms of keys are known** and stay out of git, in a text in UTF-16 too. Ordinary
+  words that end in `-ghs` or `-xapp` are none.
+- **A file that a git filter encrypts does not go out in plain text** when its line in
+  `.gitattributes` is gone, changed or loses a conflict. It is left out and named too,
+  also if the git of a colleague has sent an older text of it in plain meanwhile, or if
+  the whole `.gitattributes` is deleted.
+- **A key of Stripe for tests (`sk_test_…`) is named** as something that may be a password.
+- **Your own list of ignored files counts wherever your shell keeps it**, with
+  `XDG_CONFIG_HOME`, `GIT_CONFIG_GLOBAL` and `GIT_CONFIG_COUNT` too. memfor's git did not
+  know such a list, so a file that you ignore everywhere went out. Only the two lists are
+  read there, of ignored files and of attributes, no other setting. A schedule for the
+  night does not know your shell, so both places are written into it now. If you use one
+  of these variables, make an older schedule anew: `agentware dream --install-schedule`,
+  or `agentware tick --install-schedule`.
+- **A file whose git filter does not work here is left out and named.** If a memory
+  encrypts its files with a filter and this computer lacks it, git takes the plain text
+  without a word.
+- **What a hook adds to a save never goes out unseen**, also if the save is killed right
+  after the commit. Only what does not belong there leaves the commit. The list that a
+  hook keeps in the folder of your team stays in it, the message and the author are kept,
+  and so is a commit that you have made meanwhile.
+- **Nothing is sent if git's settings lead a push somewhere else**: a second address, a
+  `pushRemote`, a `pushDefault` or a `push` line for another branch. memfor names the
+  settings and waits, where it used to send to an address that nobody had looked at.
+- **A hook that refuses a note and stages files itself lets nothing slip in.** The refused
+  note went along in the commit of another one, and nobody was told.
+- **More keys are recognised**: beside an underscore, a letter or a line of code, in
+  quotes and in a table, in the name of a file, in the message of a commit that waits and
+  in a commit that `git replace` has covered. Whichever way a sign is written, by
+  Markdown (`\_`), in a link, a mail, JSON or HTML, the key is read as the page shows it.
+- **A key in an old file name no longer stops the sending of everybody.** memfor wrote the
+  name into the title of its own commit, and then refused to send that.
+- **A key that is written in the same moment as the look stays out of git.** memfor
+  compares the texts now, not the times of the files.
+- **A note that you are taking out of git is not put back.** After `git rm --cached` and
+  before the line in `.gitignore`, also after a `git commit`, a save of an agent added the
+  note again, and what you wrote into it later went to everybody. memfor leaves it alone
+  now and says what is missing: the line in `.gitignore`, or `git add` if it is to stay in
+  git after all.
+- **"Saved and sent" is not said of a note that has just left git.** And if a text was not
+  saved because somebody has written over it, the answer says so. It used to say that the
+  file has gone.
+- **A file that cannot follow the new name of its team holds nobody up.** Its text is laid
+  aside and named. Before, each later save of every team failed with "File exists".
+- **Kate's swap file, the `.swp` of a vim without a file name, and the side files of GNOME's and JetBrains' editors**, never go
+  into git. They hold text that nobody has saved yet.
+- **A sparse checkout without the team's `.team-id` can save.** Git had left the file out
+  itself, and memfor took the folder for an emptied one.
+- **The night saves, receives and sends like everybody else.** `dream` used to rebase the
+  open folder and to call a backup sent that had not left the computer. Now it goes
+  through the same save as every command, waits while you have a rebase or a merge open,
+  and says in its journal what was laid aside or not sent. It no longer advises
+  to give up an open rebase, which threw away what was written meanwhile, and it no
+  longer writes a memory folder into your settings.
+- **A wrong team name makes nothing.** One misspelled `AGENTWARE_TEAM` used to become a
+  folder with a log, then a memory with a note, and at last a team on the server. If the
+  settings lead to a folder or a team that is not there, no hook writes, and every
+  command except `init`, `config`, `team` and `kb-git pull` ends with exit code 125 and
+  the line that puts it right.
+- **One place writes git in a memory.** A test reads the whole engine and fails if a
+  script or a module commits, merges or pushes by itself.
 - **`metrics` counted the tokens of one message several times.** A transcript repeats
   the usage on every line of a message, and every line was added, which gave about three
   times too much. Tokens, turns and the peak now count each message once.
@@ -47,6 +338,37 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
 
 ### Added
 
+- **Every note is saved and sent by itself.** `learn`, `decide`, `relate`, `prefer`,
+  `index add`, `plan new` and every other command that writes into the memory commits
+  and sends its file when it is done, and says in one line what became of it. Exit
+  code 1 means: saved, but your text was laid aside. `AGENTWARE_KB_AUTOCOMMIT=0` and
+  `AGENTWARE_KB_PUSH=0` switch the two halves off, as before.
+- **The older engine goes on working beside this one** in the same memory. It ignores
+  the ids of teams and sends as before. A test runs both in turn on two computers.
+- **`team create NAME` and `team register NAME`** save and send the team and the member
+  list by themselves, also as the first commit of a new repository (`--name` still
+  works). Each team has an id in `.team-id`, so a new name or two teams of one name never
+  mix their notes; `team register NAME --new-id` gives a copied folder its own. The name
+  of a new team is a plain word of at most 40 characters. The default team of a computer
+  is written only if it has none.
+- **`kb-git push --as-one`** sends all that waits as one commit with the last texts, for
+  a word that was saved and must not go out.
+- **`kb-git branch [NAME]`** says on which branch the memory is kept and where it goes.
+  Another branch is noted only for a person in a terminal, and so is the yes to
+  `kb-git aside --done all`; a chat gets exit code 125 and the line to type.
+- **A key stays out of git.** Before a commit memfor looks at the new lines of the
+  notes. A file with a private key or a token of AWS, GitHub, OpenAI, Anthropic,
+  Slack, Google, Stripe or npm is not committed, all others are; the answer names
+  the file, the line and the kind, never the text. What may be a password is
+  committed and named once.
+- **`kb-git commit --only fleet`** commits only the run log of a team.
+- **What git may throw away has a second place.** While you have a rebase, merge or
+  cherry-pick open, `kb-git commit` keeps a copy of what is written below
+  `~/.memfor/private/`. It goes by itself when it is no longer needed. **`kb-git
+  aside`** lists what lies there and `kb-git aside --done N` clears one entry; a text
+  that lies nowhere else never goes without your word.
+- **`kb-git status` says that something waits, and why**: on stderr, in words, beside the
+  unchanged fields and the unchanged `--format json`.
 - **An installation ends with a clear word.** `agentware register-install` is the
   last step of the onboarding. It checks that git, bash, jq and Claude Code or
   Codex are there, saves a small record of the installation on this computer and
@@ -152,8 +474,9 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
   declares every gate CI runs — the four tier-scoped suite runs, the portability,
   parity, body-differ, constant-differ and modularity-ratchet gates, the
   modularity negative test and steering lint — and
-  [`.github/workflows/ci.yml`](.github/workflows/ci.yml) calls exactly that, with
-  no gate command of its own. A red in CI is reproduced locally by running the
+  [`.github/workflows/ci.yml`](.github/workflows/ci.yml) calls exactly that, in
+  three parts side by side and with one last job that is green only if every part
+  is, with no gate command of its own. A red in CI is reproduced locally by running the
   same line, and a gate cannot be added to one side without the other.
 - **A publishable-history gate.** `python3 tests/_commit_series.py` reads the
   whole branch range and fails on a second author identity — in the author

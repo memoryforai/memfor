@@ -32,6 +32,8 @@ import os
 import sys
 import time
 
+import agentware_lib.knowledge.index as index
+import agentware_lib.ops.savelist as savelist
 from agentware_lib.core.config import require_knowledge_dir, resolve_knowledge_dir
 from agentware_lib.core.dates import _iso_to_epoch, _now_iso
 from agentware_lib.core.capture import _dream_capture
@@ -274,6 +276,34 @@ def _checkup_status_line(kdir):
     return 0
 
 
+def _checkup_save(kdir, agg):
+    """The writing half of a checkup: its workorders, its report, the last run.
+
+    Apart from the rest so that the memory's lock is held for this alone, and not
+    while a model writes the narrative.
+    """
+    # (7b) DETERMINISTIC-only emit: reject-scan each candidate, emit survivors via
+    # the EXISTING sanitized emitter, surface drops in the Rejected section.
+    cands = _checkup_candidates(agg)
+    ignored = savelist.ignored(kdir, {c["plan"] for c in cands if "plan" in c})
+    for cand in cands:
+        reason = _checkup_reject_reason(cand["text"])
+        if cand.get("plan") in ignored:
+            reason = "git ignores this plan, and a workorder goes to everybody"
+        if reason:
+            agg["rejected"].append({"reason": reason, "text": cand["text"]})
+            continue
+        feat, err = _checkup_emit_workorder(kdir, cand)
+        if feat:
+            agg["proposed"].append({"feature": feat, "text": cand["text"]})
+        else:
+            agg["deferred"].append({"reason": err, "text": cand["text"]})
+    # render + atomically write the byte-stable report, then stamp last-run
+    body = _checkup_render_report(agg)
+    _atomic_write(_checkup_report_path(kdir), body)
+    _checkup_write_last_run(kdir)
+
+
 def cmd_checkup(args):
     """The periodic self-exam: aggregate (2-5) -> report-only LLM narrative (7a) ->
     render report (6) -> deterministic-only emit (7b) -> summary. Read-only w.r.t.
@@ -293,22 +323,8 @@ def cmd_checkup(args):
         cfg = {"model": os.environ.get("AGENTWARE_CHECKUP_MODEL") or None,
                "effort": os.environ.get("AGENTWARE_CHECKUP_EFFORT") or None}
         agg["narrative"] = _checkup_llm_narrative(agg, cfg)
-    # (7b) DETERMINISTIC-only emit: reject-scan each candidate, emit survivors via
-    # the EXISTING sanitized emitter, surface drops in the Rejected section.
-    for cand in _checkup_candidates(agg):
-        reason = _checkup_reject_reason(cand["text"])
-        if reason:
-            agg["rejected"].append({"reason": reason, "text": cand["text"]})
-            continue
-        feat, err = _checkup_emit_workorder(kdir, cand)
-        if feat:
-            agg["proposed"].append({"feature": feat, "text": cand["text"]})
-        else:
-            agg["deferred"].append({"reason": err, "text": cand["text"]})
-    # render + atomically write the byte-stable report, then stamp last-run
-    body = _checkup_render_report(agg)
-    _atomic_write(_checkup_report_path(kdir), body)
-    _checkup_write_last_run(kdir)
+    with index._index_lock(kdir):
+        _checkup_save(kdir, agg)
     summary = {"ok": True, "report": CHECKUP_REPORT_REL,
                "proposed": [p["feature"] for p in agg["proposed"]],
                "rejected": len(agg["rejected"]),

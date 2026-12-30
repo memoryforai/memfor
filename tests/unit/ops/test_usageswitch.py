@@ -8,6 +8,7 @@ and deleting the numbers touches a file that memfor did not make.
 import errno
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -16,6 +17,8 @@ from unittest import mock
 
 from tests.unit.ops._usage_support import (
     SCRIPTS, UsageHomeTestCase, config, usageconsent, usageswitch)
+
+import agentware_lib.core.wholefile as wholefile  # noqa: E402
 
 GATE, CHOICE, EMIT = (usageswitch.GATE_KEY, usageswitch.CHOICE_KEY,
                       usageswitch.EMIT_KEY)
@@ -276,7 +279,8 @@ class StateTest(UsageHomeTestCase):
             return really_open(path, flags, mode, **kwargs)
 
         def watch_makedirs(path, mode=0o777, exist_ok=False):
-            asked[os.path.basename(path)] = mode
+            if not os.path.isdir(path):
+                asked[os.path.basename(path)] = mode
             return really_makedirs(path, mode, exist_ok)
 
         self.write(self.home_config, GATE + "=1\n")
@@ -401,6 +405,27 @@ class StateTest(UsageHomeTestCase):
                               | {"2025-03-%02d" % day for day in range(1, 32)})
         kept = usageswitch.saved_state()["memories"][one]["off"]
         self.assertEqual((len(kept), kept[-1]), (60, "2026-12-30"), "the latest ones stay")
+
+    def test_a_folder_that_was_deleted_by_hand_does_not_come_back(self):
+        """A state in it would be the proof of a yes."""
+        self.both_on()
+        state = self.state()
+        shutil.rmtree(self.usage)
+        for write, saved in ((usageswitch._write_state, state),
+                             (usageswitch.write_sent, {"days": {}})):
+            with self.assertRaises(FileNotFoundError):
+                write(saved)
+        self.assertFalse(os.path.exists(self.usage))
+
+    def test_a_write_that_fails_leaves_the_file_as_it_was(self):
+        self.both_on()
+        state = self.state()
+        before = sorted(os.listdir(self.usage))
+        with mock.patch.object(wholefile, "_flush", side_effect=OSError(28, "full")), \
+                self.assertRaises(OSError):
+            usageswitch._write_state(dict(state, since="2020-01-01T00:00:00Z"))
+        self.assertEqual(usageswitch.saved_state(), state)
+        self.assertEqual(sorted(os.listdir(self.usage)), before)
 
     def test_without_a_state_a_day_with_a_no_leaves_no_trace(self):
         usageswitch.add_pause(None, {"2026-12-28"})

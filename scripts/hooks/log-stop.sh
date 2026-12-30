@@ -20,6 +20,7 @@ KDIR="$(aw_knowledge_dir)"
 LOG_DIR="$(aw_log_dir)"
 
 input="$(cat)"
+if [[ -z "$LOG_DIR" ]]; then exit 0; fi   # the settings lead to no memory
 sid="$(aw_json_field "$input" .session_id unknown)"
 tpath="$(aw_json_field "$input" .transcript_path)"
 cwd="$(aw_json_field "$input" .cwd)"

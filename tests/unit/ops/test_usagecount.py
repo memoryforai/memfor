@@ -116,7 +116,7 @@ class TableTest(CountTestCase):
         self.run_ok("recall", "x", "--as-of", "no-day", code=1)
         for command in (["recall", "x"], ["query", "--id", "x"]):
             code, _out, _err = run_cli(command, os.path.join(self.base, "no-memory"))
-            self.assertEqual(code, 1, command)
+            self.assertEqual(code, 125, command)
         self.run_ok("index", "validate")
         self.run_ok("prefer", "list")
         with self.assertRaises(SystemExit):
@@ -330,11 +330,10 @@ class CrashTest(CountTestCase):
         self.assertEqual(names, [kind.__name__ for kind in kinds])
 
     def test_what_is_no_crash(self):
-        no_lock = type("NoLock", (Exception,), {})
-        with mock.patch.object(filelock, "NoLock", no_lock, create=True):
-            for error in (SystemExit(3), KeyboardInterrupt(), BrokenPipeError(),
-                          OSError(errno.EINVAL, "Invalid argument"), no_lock()):
-                self.crash(error)
+        for error in (SystemExit(3), KeyboardInterrupt(), BrokenPipeError(),
+                      OSError(errno.EINVAL, "Invalid argument")):
+            self.crash(error)
+        usagecount.ended(SEARCH, None, filelock.NoLock("held", self.kdir, seconds=10))
         self.assertEqual(self.lines(), [])
         self.crash(OSError(errno.EINVAL, "Invalid argument", "a?.md"))
         self.crash(OSError(errno.ENOSPC, "No space left on device"))

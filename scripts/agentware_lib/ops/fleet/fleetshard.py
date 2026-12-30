@@ -2,8 +2,8 @@
 
 Owns: the steering-version join key (resolve_steering_sha -- git HEAD, else a
 deterministic content hash of AGENTS.md + steering/**/*.md, never raises), the
-committed per-USER sink paths (_fleet_dir_for/fleet_shard_path), the tolerant
-fleet-wide reader (fleet_read_all), the terminal-event SCHEMA constants the sink
+committed sink paths, one file per RUN (_fleet_dir_for/fleet_shard_path) and the
+id a run is known by (_run_id), the tolerant fleet-wide reader (fleet_read_all), the terminal-event SCHEMA constants the sink
 writes and org lint O12 validates (FLEET_TERMINAL_REQUIRED/LOOP_OUTCOME_ENUM),
 the org-root resolver every aggregation and the shared-write guard share
 (_fleet_org_root), and the EMIT path cmd_fleet_emit + its `fleet-emit` registrar
@@ -29,13 +29,17 @@ with GIT_TERMINAL_PROMPT=0 via _git_noninteractive_env, OUTSIDE the recall path.
 
 import json
 import os
+import re
+import secrets
 import subprocess
 import sys
+import time
 
 import agentware_lib.core.config as config
 import agentware_lib.core.dates as dates
 import agentware_lib.core.orgkeys as orgkeys
 import agentware_lib.core.routing as routing
+import agentware_lib.knowledge.index as index
 from agentware_lib.core.gitio import _git, _git_noninteractive_env
 from agentware_lib.core.paths import REPO_ROOT
 
@@ -81,19 +85,41 @@ def resolve_steering_sha():
 
 
 def _fleet_dir_for(kdir):
-    """The committed per-user telemetry sink dir for the KB at `kdir` (teams/<t>/fleet)."""
+    """The committed telemetry sink dir for the KB at `kdir` (teams/<t>/fleet)."""
     return os.path.join(kdir, orgkeys.ORG_FLEET_DIR)
 
 
-def fleet_shard_path(kdir, handle):
-    """Absolute path to a caller's per-USER committed fleet shard <kdir>/fleet/<handle>.jsonl.
+#: The id of a start: the day (UTC) and 12 random characters. For a run it is the run id.
+_RUN_ID_SHAPE = r"[0-9]{6}-[0-9a-f]{12}"
 
-    Per-USER filenames never textually collide on rebase (R3/R4 fix). `handle` is
-    sanitized to the safe [a-z0-9._-] alias charset; falls back to 'unknown'.
+
+def _run_id():
+    """The id of the run that this process belongs to.
+
+    The start hands its id on in MEMFOR_START. Without one, or with something else in
+    the variable (it becomes the name of a file), this call gets an id of its own.
+    """
+    given = os.environ.get("MEMFOR_START", "")
+    if re.fullmatch(_RUN_ID_SHAPE, given):
+        return given
+    return time.strftime("%y%m%d-", time.gmtime()) + secrets.token_hex(6)
+
+
+def fleet_shard_path(kdir, handle, run):
+    """Absolute path to the committed file of ONE run: <kdir>/fleet/<handle>.<run>.jsonl.
+
+    One file per run, so two runs of one person on two computers never write the same
+    file and never meet in a merge. `handle` is sanitized to the safe [A-Za-z0-9._-]
+    alias charset; falls back to 'unknown'.
     """
     h = routing._normalize_user_handle(handle) if handle else None
     h = h or "unknown"
-    return os.path.join(_fleet_dir_for(kdir), "%s.jsonl" % h)
+    return os.path.join(_fleet_dir_for(kdir), "%s.%s.jsonl" % (h, run))
+
+
+def _handle_of(filename):
+    """The person in the name of a sink file, also of an older one without a run id."""
+    return re.sub(r"\.%s$" % _RUN_ID_SHAPE, "", filename[:-len(".jsonl")])
 
 
 def fleet_read_all(org_root):
@@ -115,7 +141,7 @@ def fleet_read_all(org_root):
         for fn in sorted(os.listdir(fdir)):
             if not fn.endswith(".jsonl"):
                 continue
-            handle = fn[:-len(".jsonl")]
+            handle = _handle_of(fn)
             try:
                 with open(os.path.join(fdir, fn), "r", encoding="utf-8",
                           errors="replace") as f:
@@ -181,14 +207,16 @@ def _fleet_org_root(kdir):
 
 
 def cmd_fleet_emit(args):
-    """Append+stage ONE committed terminal event to teams/<team>/fleet/<handle>.jsonl.
+    """Append+stage ONE committed terminal event to teams/<team>/fleet/, in the file of its run.
 
     Called from run_kb_sync BEFORE the KB commit (R3 fix — the committed sink must
     be staged inside the same commit, NOT written in the EXIT trap which fires
-    after the push and would leave the tree permanently dirty). Best-effort: any
-    failure returns 0 (never blocks/fails the loop). Reuses the terminal schema +
+    after the push and would leave the tree permanently dirty). Best-effort: a
+    failed write returns 0 (never blocks/fails the loop). Only a memory that
+    another save holds is refused, as for every writer. Reuses the terminal schema +
     stamps steering_sha (the causal join key) + team (from the kdir path) + the
-    per-USER handle (shard filename never textually collides on rebase).
+    handle of the person. It stages the file, because the loop of an older engine
+    commits only what is staged.
     """
     kdir = config.require_knowledge_dir()
     if not kdir:
@@ -212,22 +240,23 @@ def cmd_fleet_emit(args):
         "tasks_done": int(getattr(args, "tasks_done", 0) or 0),
         "promise_status": getattr(args, "promise_status", None) or "unknown",
     }
-    path = fleet_shard_path(kdir, handle)
-    try:
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "a", encoding="utf-8", newline="\n") as f:
-            f.write(json.dumps(event, ensure_ascii=False, sort_keys=True) + "\n")
-    except OSError:
-        return 0  # best-effort — never block the loop
-    # Stage it so it rides the SAME KB commit. Best-effort. Use -f because the
-    # fleet dir may sit under a broad *.jsonl ignore that is negated for the sink
-    # (teams/*/fleet/*.jsonl) — force-add guarantees the committed sink is staged
-    # even if a future gitignore ordering would otherwise skip it. Add by ABSOLUTE
-    # path so it is unambiguous regardless of git's cwd.
-    try:
-        _git(kdir, "add", "-f", "--", path)
-    except Exception:
-        pass
+    with index._index_lock(kdir):
+        path = fleet_shard_path(kdir, handle, _run_id())
+        try:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "a", encoding="utf-8", newline="\n") as f:
+                f.write(json.dumps(event, ensure_ascii=False, sort_keys=True) + "\n")
+        except OSError:
+            return 0  # best-effort — never block the loop
+        # Stage it so it rides the SAME KB commit. Best-effort. Use -f because the
+        # fleet dir may sit under a broad *.jsonl ignore that is negated for the sink
+        # (teams/*/fleet/*.jsonl) — force-add guarantees the committed sink is staged
+        # even if a future gitignore ordering would otherwise skip it. Add by ABSOLUTE
+        # path so it is unambiguous regardless of git's cwd.
+        try:
+            _git(kdir, "add", "-f", "--", path)
+        except Exception:
+            pass
     if getattr(args, "format", "text") == "json":
         json.dump({"emitted": True, "path": path, "event": event},
                   sys.stdout, ensure_ascii=False)

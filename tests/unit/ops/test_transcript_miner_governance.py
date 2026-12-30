@@ -140,8 +140,9 @@ class GovernanceTests(unittest.TestCase):
         self.assertEqual(state, "draft", "forged done must not stick")
         self.assertEqual(count, 1, "forged `> Status:` must not add a header")
 
-    # --- tier-2: candidate text fenced in Context ONLY -----------------------
-    def test_mined_tier2_text_fenced_in_context_not_verify(self):
+    # --- tier-2: candidate text in the queue ONLY ----------------------------
+    def test_mined_tier2_text_stands_nowhere_in_the_workorder(self):
+        """`work/` goes to everybody, and nobody has chosen this sentence yet."""
         body = "Always prefer explicit timeouts on network calls."
         self._mine_body(body)
         res = self.mod._prefer_classify_drain(self.kdir)
@@ -149,13 +150,10 @@ class GovernanceTests(unittest.TestCase):
         wo = self._queue()[0]["workorder"]
         slug = wo.split("/", 1)[1] if "/" in wo else wo
         text = self._read(os.path.join(self.kdir, "work", "auto", slug, "plan.md"))
-        self.assertIn(body, text)
-        ctx = text.split("## Context", 1)[1].split("## Target packages", 1)[0]
-        self.assertIn("```text", ctx)
-        self.assertIn(body, ctx, "candidate must live inside the Context fence")
-        for ln in text.splitlines():
-            if "*Verify:*" in ln:
-                self.assertNotIn(body, ln, "candidate must never be on a Verify line")
+        self.assertNotIn(body, text)
+        self.assertNotIn("timeouts", slug)
+        self.assertIn("prefer review", text)
+        self.assertIn(body, self._queue()[0]["text"])
 
     def test_mined_candidate_never_auto_activates_source_user_pref(self):
         # Draining a mined tier-2 candidate emits a PROPOSED workorder — it must

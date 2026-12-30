@@ -35,6 +35,7 @@ import os
 import shutil
 import tempfile
 import unittest
+from unittest import mock
 
 try:
     from tests._fixtures import REPO_ROOT, attach_lib_resolver
@@ -109,12 +110,19 @@ class G1HardenTest(unittest.TestCase):
                         "`..` traversal normalizing into the package must refuse")
 
     def test_g1harden_tilde_expansion_refused(self):
-        home = os.path.expanduser("~")
-        if not self.repo.startswith(home + os.sep):
-            self.skipTest("REPO_ROOT not under $HOME on this box")
-        tilde = "~/" + os.path.relpath(self.repo, home)
-        self.assertTrue(self.m._target_hits_kernel(tilde),
-                        "a ~-rooted package path must be refused (expanduser)")
+        # The gate runs with a throw-away home, so the test makes its own: the folder
+        # that the package lies in. It never skips. And it runs elsewhere, for in the
+        # package itself `~/name` is a path below it, also if nobody expands it.
+        tmp = tempfile.mkdtemp(prefix="g1harden-home-")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(tmp)
+        home, name = os.path.split(self.repo)
+        with mock.patch.dict(os.environ, HOME=home, USERPROFILE=home):
+            self.assertEqual(os.path.normcase(os.path.expanduser("~/" + name)),
+                             os.path.normcase(os.path.join(home, name)))
+            self.assertTrue(self.m._target_hits_kernel("~/" + name),
+                            "a ~-rooted package path must be refused (expanduser)")
 
     def test_g1harden_the_python_finder_is_fenced_by_its_bare_name(self):
         self.assertTrue(os.path.isfile(

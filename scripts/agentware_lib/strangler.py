@@ -103,11 +103,9 @@ PORTED_VERBS = frozenset({
     # _KB_WRITER_TARGETS row. `--install-schedule` stays an explicit operator
     # action: nothing installs a schedule as a side effect of a CLI run.
     "tick",
-    # task 44 — the periodic self-exam (opt-in, default OFF). It emits SUGGESTED
-    # workorders, but it does so THROUGH `cmd_plan_new`, which is already a
-    # guarded writer, and `checkup` itself is absent from _KB_WRITER_VERBS — so
-    # no _KB_WRITER_TARGETS row is required here. The guard sits at the writer,
-    # not at every caller of one.
+    # task 44 — the periodic self-exam (opt-in, default OFF). It writes a report
+    # and, through `cmd_plan_new`, SUGGESTED workorders, so it has its own
+    # _KB_WRITER_TARGETS row.
     "checkup",
     # task 45 — the steering-capture family and its offline transcript miner.
     # `prefer` IS a KB writer (capture writes an entry and mutates index.json),

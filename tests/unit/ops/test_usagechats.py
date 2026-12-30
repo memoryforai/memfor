@@ -94,7 +94,7 @@ class KindTest(ChatsTestCase):
 
     def test_each_prompt_of_the_loop(self):
         parts = {"PRE_PROMPT": "pre", "MAIN_PROMPT": "main", "PROMOTE_PROMPT": "main",
-                 "POST_PROMPT": "post", "MERGE_PROMPT": None}
+                 "POST_PROMPT": "post"}
         self.assertEqual(set(parts), set(prompts()))
         for name, part in parts.items():
             with self.subTest(name):

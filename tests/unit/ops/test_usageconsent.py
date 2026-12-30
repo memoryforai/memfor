@@ -21,8 +21,8 @@ GATE, CHOICE, EMIT = (usageswitch.GATE_KEY, usageswitch.CHOICE_KEY,
                       usageswitch.EMIT_KEY)
 OPEN = GATE + "=1\n"
 YES, NO = CHOICE + "=yes\n", CHOICE + "=no\n"
-NAMES = ("2026-12-28.jsonl", "2026-12-29.jsonl", "state.json.77.new", "sent.json",
-         "sent.json.77.new")
+NAMES = ("2026-12-28.jsonl", "2026-12-29.jsonl", ".tmp-0a1b2c3d", "sent.json",
+         ".tmp-4e5f6071")
 
 
 class ConsentTestCase(UsageHomeTestCase):
@@ -307,7 +307,8 @@ class FolderTest(ConsentTestCase):
                 {"state.json": '["theirs"]', ".lock": ""},
                 {"sent.json": '{"mail": "theirs"}', ".lock": ""},
                 {"sent.json": '{"days": {"monday": "theirs"}}', ".lock": ""},
-                {"state.json.7.new": '{"version": 3}', ".lock": ""},
+                {".tmp-0a1b2c3d": '{"version": 3}', ".lock": ""},
+                {".tmp-theirs": "", ".lock": ""},
                 {"2026-01-05.jsonl": '{"t": "2026', ".lock": "4711"}):
             with self.subTest(sorted(files)):
                 self.assertUntouched(self.foreign(files), "was not made by memfor")

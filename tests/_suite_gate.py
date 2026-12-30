@@ -5,6 +5,13 @@ Feature 260813-modular-core-adoption, task 78.
 
     python3 tests/_suite_gate.py --tier unit
     python3 tests/_suite_gate.py --tier gates --ledger <path>
+    python3 tests/_suite_gate.py --tier integration --share rest
+    python3 tests/_suite_gate.py --module tests.gates.test_clean_wrapper
+
+With `--share` it runs a part of a tier that is too long for one run (`SHARES`).
+
+With `--module` it runs one module of the profile `start` (`tests/_ci_gate.py`).
+No ledger there: a red test, a SKIPPED test or no test at all is a failure.
 
 WHY THIS EXISTS
 ---------------
@@ -71,6 +78,58 @@ DEFAULT_LEDGER = os.path.join(HERE, "fixtures", "suite-known-failures.json")
 
 TIERS = ("unit", "gates", "integration", "e2e")
 
+#: A TIER THAT IS TOO LONG FOR ONE RUN, in shares that run side by side: {tier: {share:
+#: its modules}}. None means every module that no other share names, so a new module has
+#: its place by itself. `share_errors`: each module stands in exactly one, or nothing runs.
+#: As one run `integration` took 38 minutes of GitHub's Mac on 29 December 2026 while the
+#: other cores had nothing to do, more than half of it for one table, `test_private_stays`.
+SHARES = {
+    "integration": {
+        "table": ("tests.integration.test_private_stays",),
+        "saving": (
+            "tests.integration.test_day_of_change",
+            "tests.integration.test_no_lock_no_write",
+            "tests.integration.test_private_inside",
+            "tests.integration.test_two_clones",
+        ),
+        "rest": None,
+    },
+}
+
+
+def tier_modules(tier, root=None):
+    """The test modules that a run by folder of this tier would collect."""
+    top = root or REPO_ROOT
+    return sorted(
+        os.path.relpath(os.path.join(folder, name), top)[:-3].replace(os.sep, ".")
+        for folder, _dirs, names in os.walk(os.path.join(top, "tests", tier))
+        for name in names if name.startswith("test") and name.endswith(".py"))
+
+
+def share_modules(tier, share, root=None):
+    """The modules of one share."""
+    shares = SHARES[tier]
+    if shares[share] is not None:
+        return list(shares[share])
+    named = {module for modules in shares.values() for module in modules or ()}
+    return [module for module in tier_modules(tier, root) if module not in named]
+
+
+def share_errors(root=None):
+    """What is wrong with SHARES: a module in no share or in two, say."""
+    errors = []
+    for tier, shares in SHARES.items():
+        there = tier_modules(tier, root)
+        runs = {share: share_modules(tier, share, root) for share in shares}
+        placed = [module for modules in runs.values() for module in modules]
+        errors += ["%s stands in %d shares, not in one" % (module, placed.count(module))
+                   for module in there if placed.count(module) != 1]
+        errors += ["%s stands in a share, but is no module of the tier %s" % (module, tier)
+                   for module in sorted(set(placed) - set(there))]
+        errors += ["the share %s of the tier %s has no module" % (share, tier)
+                   for share in shares if not runs[share]]
+    return errors
+
 
 def load_ledger(path=None):
     """Read the declared known-failure ledger."""
@@ -109,8 +168,8 @@ def schema_errors(data):
     return errors
 
 
-def run_tier_in_process(tier, emit_path):
-    """CHILD ENTRY POINT. Run one tier here and write the result as JSON.
+def run_in_process(tier, module, emit_path, share=None):
+    """CHILD ENTRY POINT. Run one tier, share or module here, write the result as JSON.
 
     Never called in the parent: this mutates the interpreter it runs in (every
     module in the tier gets imported). `emit_path` is a private channel — the
@@ -119,15 +178,26 @@ def run_tier_in_process(tier, emit_path):
     """
     import unittest as _ut
     loader = _ut.TestLoader()
-    suite = loader.discover(start_dir=os.path.join("tests", tier),
-                            top_level_dir=".")
+    if module:
+        sys.path.insert(0, os.getcwd())
+        suite = loader.loadTestsFromName(module)
+    else:
+        # By folder also for a share: so a module that needs the real programs leaves
+        # itself out (`leave_to_start_yml`), which it does not if it is named.
+        patterns = ["test*.py"] if not share else [
+            name.rsplit(".", 1)[1] + ".py" for name in share_modules(tier, share, os.getcwd())]
+        suite = _ut.TestSuite(loader.discover(
+            start_dir=os.path.join("tests", tier), pattern=pattern, top_level_dir=".")
+            for pattern in patterns)
     runner = _ut.TextTestRunner(stream=sys.stderr, verbosity=1)
     result = runner.run(suite)
     payload = {
         "ran": result.testsRun,
         "skipped": len(result.skipped),
+        "skipped_ids": [test.id() for test, _why in result.skipped],
         "failures": [("FAIL", test.id()) for test, _tb in result.failures],
         "errors": [("ERROR", test.id()) for test, _tb in result.errors],
+        "unexpected": [test.id() for test in result.unexpectedSuccesses],
     }
     with open(emit_path, "w", encoding="utf-8") as f:
         json.dump(payload, f)
@@ -155,8 +225,8 @@ def reconcile(failures, rows, tier):
     return problems, not problems
 
 
-def run_tier(tier, root=None, env=None):
-    """Run one tier in a subprocess. Returns (result dict, output, command).
+def run_tier(tier, root=None, env=None, module=None, share=None):
+    """Run one tier, share or module, in a subprocess: (result, output, command).
 
     The equivalent hand-typed command is reported so the CI log still shows a
     line a human can copy; what is GATED on is the child's JSON, not its text.
@@ -169,12 +239,17 @@ def run_tier(tier, root=None, env=None):
     child["AGENTWARE_NESTED_UNITTEST"] = "1"
     handle, emit = tempfile.mkstemp(prefix="agentware-suitegate-", suffix=".json")
     os.close(handle)
+    what = ["--run-module", module] if module else ["--run-tier", tier]
+    if share:
+        what += ["--share", share]
+    sys.stdout.flush()
     try:
         proc = subprocess.run(
-            [sys.executable, os.path.join("tests", "_suite_gate.py"),
-             "--run-tier", tier, "--emit", emit],
-            cwd=root, env=child, stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT, text=True)
+            [sys.executable, os.path.join("tests", "_suite_gate.py")] + what
+            + ["--emit", emit],
+            cwd=root, env=child, stdout=None if module else subprocess.PIPE,
+            stderr=subprocess.STDOUT, text=True, encoding="utf-8",
+            errors="replace")
         try:
             with open(emit, encoding="utf-8") as f:
                 result = json.load(f)
@@ -182,25 +257,85 @@ def run_tier(tier, root=None, env=None):
             # The child died before reporting — a crashed or killed tier must be
             # a FAILURE, never an empty result that reconciles to clean.
             result = {"ran": 0, "skipped": 0, "crashed": True,
-                      "failures": [("ERROR", "<tier %s did not report: rc %d>"
-                                    % (tier, proc.returncode))], "errors": []}
+                      "failures": [("ERROR", "<%s did not report: rc %d>"
+                                    % (module or "tier " + tier,
+                                       proc.returncode))], "errors": []}
     finally:
         if os.path.exists(emit):
             os.unlink(emit)
-    equivalent = "python3 -m unittest discover -s tests/%s -t ." % tier
+    equivalent = ("python3 -m unittest " + module if module else
+                  "python3 -m unittest " + " ".join(share_modules(tier, share, root))
+                  if share else
+                  "python3 -m unittest discover -s tests/%s -t ." % tier)
     return result, proc.stdout or "", equivalent
 
 
-def gate_tier(tier, ledger_path=None, root=None):
-    """Run a tier and reconcile it. Returns (problems, ran, failures, cmd, out)."""
+def gate_tier(tier, ledger_path=None, root=None, share=None):
+    """Run a tier or a share of it and reconcile it.
+    Returns (problems, ran, failures, cmd, out)."""
     data = load_ledger(ledger_path)
-    errors = schema_errors(data)
-    result, output, cmd = run_tier(tier, root)
+    errors, rows = schema_errors(data), data.get("rows", [])
+    if share:
+        wrong = share_errors(root)
+        if wrong:
+            return [("SHARES", "nothing was run", e) for e in wrong], 0, [], "", ""
+        mine = tuple(module + "." for module in share_modules(tier, share, root))
+        rows = [row for row in rows if row["node_id"].startswith(mine)]
+    result, output, cmd = run_tier(tier, root, share=share)
     failures = [tuple(x) for x in result.get("failures", [])] \
         + [tuple(x) for x in result.get("errors", [])]
-    problems, _clean = reconcile(failures, data.get("rows", []), tier)
+    problems, _clean = reconcile(failures, rows, tier)
+    if share and not result.get("ran") and not problems:
+        problems.append(("EMPTY", share, "no test ran"))
     return ([("SCHEMA", "ledger", e) for e in errors] + problems,
             result.get("ran", 0), failures, cmd, output)
+
+
+def gate_module(module, root=None):
+    """Run one module of the profile `start`, its output goes straight to ours.
+    Returns (problems, tests that ran, command)."""
+    result, _output, cmd = run_tier(None, root, module=module)
+    problems = [("RED", node_id, kind) for kind, node_id in
+                result.get("failures", []) + result.get("errors", [])]
+    problems += [("RED", node_id, "it should fail and did not")
+                 for node_id in result.get("unexpected", [])]
+    problems += [("SKIPPED", node_id, "the profile `start` skips nothing: check "
+                  "what holds on this system instead")
+                 for node_id in result.get("skipped_ids", [])]
+    if not result.get("ran") and not problems:
+        problems.append(("EMPTY", module, "no test ran"))
+    return problems, result.get("ran", 0), cmd
+
+
+def main_module(module):
+    problems, ran, cmd = gate_module(module)
+    for code, location, detail in problems:
+        sys.stdout.write("%s %s: %s\n" % (code, location, detail))
+    sys.stdout.write("suite gate %s (%s): %d test(s) ran, %d problem(s)\n  %s\n"
+                     % ("FAILED" if problems else "OK", module, ran,
+                        len(problems), cmd))
+    return 1 if problems else 0
+
+
+def verdict(name, problems, ran, failures, cmd, output, show=False):
+    """Print what a tier or a share has given; returns the exit code."""
+    if show or problems:
+        sys.stderr.write(output)
+    for code, location, detail in problems:
+        sys.stderr.write("%s %s: %s\n" % (code, location, detail))
+    if problems:
+        sys.stderr.write("suite gate FAILED (%s): %d problem(s); ran %d\n"
+                         % (name, len(problems), ran))
+        return 1
+    subtracted = len(failures)
+    sys.stdout.write(
+        "suite gate OK (%s): %d test(s) ran, %d declared failure(s) subtracted"
+        "%s\n  %s\n"
+        % (name, ran, subtracted,
+           "" if not subtracted else
+           " (%s)" % ", ".join(n.rsplit(".", 1)[-1] for _k, n in failures),
+           cmd))
+    return 0
 
 
 def main(argv=None):
@@ -209,42 +344,39 @@ def main(argv=None):
         description="Run one test tier and gate it against the declared "
                     "known-failure ledger (green = no worse than the baseline).")
     ap.add_argument("--tier", choices=TIERS)
+    ap.add_argument("--share", default=None,
+                    help="run only this share of the tier (SHARES)")
     ap.add_argument("--ledger", default=None, help="ledger fixture to apply")
     ap.add_argument("--root", default=None, help="tree to run against")
     ap.add_argument("--show-output", action="store_true",
                     help="echo the tier's own output as well as the verdict")
+    ap.add_argument("--module", default=None,
+                    help="run one module of the profile `start` instead")
     ap.add_argument("--run-tier", choices=TIERS, default=None,
                     help=argparse.SUPPRESS)   # child entry point; see run_tier
+    ap.add_argument("--run-module", default=None, help=argparse.SUPPRESS)
     ap.add_argument("--emit", default=None, help=argparse.SUPPRESS)
     args = ap.parse_args(list(sys.argv[1:] if argv is None else argv))
 
-    if args.run_tier:
+    if args.run_tier or args.run_module:
         if not args.emit:
             ap.error("--run-tier requires --emit")
-        return run_tier_in_process(args.run_tier, args.emit)
+        return run_in_process(args.run_tier, args.run_module, args.emit, args.share)
+    if args.module:
+        return main_module(args.module)
     if not args.tier:
         ap.error("--tier is required")
+    if args.share and args.share not in SHARES.get(args.tier, ()):
+        ap.error("the tier %s has no share %s" % (args.tier, args.share))
 
     problems, ran, failures, cmd, output = gate_tier(
-        args.tier, args.ledger, args.root)
-    if args.show_output or problems:
-        sys.stderr.write(output)
-    for code, location, detail in problems:
-        sys.stderr.write("%s %s: %s\n" % (code, location, detail))
-    if problems:
-        sys.stderr.write("suite gate FAILED (%s): %d problem(s); ran %d\n"
-                         % (args.tier, len(problems), ran))
-        return 1
-    subtracted = len(failures)
-    sys.stdout.write(
-        "suite gate OK (%s): %d test(s) ran, %d declared failure(s) subtracted"
-        "%s\n  %s\n"
-        % (args.tier, ran, subtracted,
-           "" if not subtracted else
-           " (%s)" % ", ".join(n.rsplit(".", 1)[-1] for _k, n in failures),
-           cmd))
-    return 0
+        args.tier, args.ledger, args.root, args.share)
+    name = args.tier + (", share %s" % args.share if args.share else "")
+    return verdict(name, problems, ran, failures, cmd, output, args.show_output)
 
 
 if __name__ == "__main__":
+    if os.name == "nt":     # a test prints signs that the code page lacks
+        for stream in (sys.stdout, sys.stderr):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     sys.exit(main())

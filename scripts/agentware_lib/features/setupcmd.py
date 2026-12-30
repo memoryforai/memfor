@@ -197,13 +197,15 @@ def cmd_init(args):
     kdir = os.path.abspath(os.path.expanduser(args.knowledge_dir))
     as_json = getattr(args, "format", "text") == "json"
 
-    created_dirs = _init_dirs(kdir)
-    seeded = _init_seed_index(kdir)
-    _init_rosters(kdir)
-    installed_templates = _init_templates(kdir)
-    # Scaffold the KB .gitignore so transcripts (logs/) are never committed/pushed
-    # once autocommit is ON by default.
-    gitignore_action = kblayout._ensure_kb_gitignore(kdir)
+    # A folder that is not there yet has no other writer.
+    with index.lock_if_there(kdir):
+        created_dirs = _init_dirs(kdir)
+        seeded = _init_seed_index(kdir)
+        _init_rosters(kdir)
+        installed_templates = _init_templates(kdir)
+        # Scaffold the KB .gitignore so transcripts (logs/) are never committed/pushed
+        # once autocommit is ON by default.
+        gitignore_action = kblayout._ensure_kb_gitignore(kdir)
 
     refused = _init_refuse_repoint(kdir, as_json, getattr(args, "force", False))
     if refused is not None:

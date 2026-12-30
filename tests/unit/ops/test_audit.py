@@ -40,6 +40,7 @@ import io
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -339,6 +340,21 @@ class CmdAuditTest(_AuditCase):
         self.stub_checks([_check("a", True)])
         _rc, out, _err = self.run_audit(format="json")
         self.assertEqual(sorted(json.loads(out)), ["checks", "ok"])
+
+    def test_a_proposal_names_no_note_that_git_ignores(self):
+        # The report on the screen has it; the plan goes to everybody.
+        subprocess.run(["git", "init", "-q", self.kdir], check=True)
+        _write(os.path.join(self.kdir, ".gitignore"), "private-*\n")
+        rows = [{"id": n, "path": "learnings/%s.md" % n, "category": "learnings",
+                 "summary": n, "tags": [], "last_verified": "2020-01-01"}
+                for n in ("private-a", "weather")]
+        said = []
+        self._patch(audit, "_audit_stale_proposal", lambda kdir, report: said.append(report))
+        report, _none = audit._audit_stale_section(
+            self.kdir, {"entries": rows, "tags": {}},
+            Args(stale=True, propose=True, max_age_days=120), None)
+        self.assertEqual([[row["id"] for row in one["stale"]] for one in (report, *said)],
+                         [["private-a", "weather"], ["weather"]])
 
     def test_the_stale_sections_appear_when_the_flags_are_on(self):
         self.stub_checks([_check("a", True)])

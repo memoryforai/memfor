@@ -23,7 +23,7 @@ the SHARED WRITE CHAIN the two handlers run once they hold the index lock
 (_refuse_existing_entry / _finish_curation_write / _emit_curation_entry)
 -> agentware_lib.features.curationwrite.
 
-Layer deps: features.curationcmd -> core (config, dates, frontmatter, routing) +
+Layer deps: features.curationcmd -> core (config, dates, frontmatter, routing, wholefile) +
 knowledge (index, curation) + ops (fleet as _fleet, for guard_shared_write) +
 retrieval (acr.ACR_SOURCE_WEIGHTS) + the same-layer sibling curationwrite --
 ALL DOWNWARD or SIDEWAYS for the features layer. Those two
@@ -53,6 +53,7 @@ import agentware_lib.core.config as config
 import agentware_lib.core.dates as dates
 import agentware_lib.core.frontmatter as frontmatter
 import agentware_lib.core.routing as routing
+import agentware_lib.core.wholefile as wholefile
 import agentware_lib.knowledge.curation as curation
 import agentware_lib.knowledge.index as index
 import agentware_lib.ops.fleet as _fleet
@@ -395,8 +396,7 @@ def cmd_learn(args):
              "created": created, "summary": args.summary},
             kdir, author=author, source=src)
         os.makedirs(learnings_dir(kdir), exist_ok=True)
-        with open(abs_path, "w", encoding="utf-8", newline="\n") as f:
-            f.write(_render_learning(fm, body))
+        wholefile.write_whole(abs_path, _render_learning(fm, body))
 
         entry, add_err = _finish_curation_write(
             kdir, data, eid, title, "learnings", rel_path, tag_list,
@@ -471,8 +471,8 @@ def cmd_decide(args):
              "created": created, "summary": args.summary},
             kdir, author=author, source=frontmatter.DEFAULT_ENTRY_SOURCE)
         os.makedirs(index.decisions_dir(kdir), exist_ok=True)
-        with open(abs_path, "w", encoding="utf-8", newline="\n") as f:
-            f.write(curation._render_learning(fm, body, back_label="Decisions"))
+        wholefile.write_whole(
+            abs_path, curation._render_learning(fm, body, back_label="Decisions"))
 
         entry, add_err = _finish_curation_write(
             kdir, data, eid, title, "decisions", rel_path, tag_list,

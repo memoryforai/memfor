@@ -512,16 +512,15 @@ def cmd_bench_swe(args):
     g_meta = _ledger.git_info()
     row = swe_build_ledger_row(run_ts, g_meta, suite_dir, arms_results, seeds)
 
-    kdir = config.resolve_knowledge_dir()
-    if kdir:
-        ledger_path = os.path.join(kdir, _ledger.HISTORY_REL)
-        os.makedirs(os.path.dirname(ledger_path), exist_ok=True)
-        _ledger.append_ledger_row(ledger_path, row)
-
+    # The report first: a memory that refuses the row must not cost the numbers.
     if fmt == "json":
         print(json.dumps(row, indent=2, ensure_ascii=False))
     else:
         _print_swe_report(row, suite, seeds, arms)
+
+    kdir = config.resolve_knowledge_dir()
+    if kdir and os.path.isdir(kdir):
+        _ledger.append_to_memory(kdir, row)
     return 0
 
 

@@ -34,18 +34,18 @@
     }
   },
   "counts": {
-    "keys": 82,
-    "side_attributed": 82,
+    "keys": 83,
+    "side_attributed": 83,
     "shared": 49,
-    "local_only": 30,
+    "local_only": 31,
     "donor_only": 3,
     "kill_switches": 7,
     "config_keys": 37,
     "with_flag": 29,
     "dynamic": 9,
     "agentware_namespace": 69,
-    "external_namespace": 13,
-    "read_sites": 220
+    "external_namespace": 14,
+    "read_sites": 221
   },
   "pending_in_destination": [
     "AGENTWARE_REPOINT_AUTOPROVISION",
@@ -4649,6 +4649,45 @@
             "lang": "python",
             "form": "get()",
             "default": null,
+            "kind": "read"
+          }
+        ],
+        "donor": []
+      },
+      "write_sites": {
+        "local": [],
+        "donor": []
+      }
+    },
+    {
+      "key": "MEMFOR_START",
+      "namespace": "external",
+      "sides": [
+        "local"
+      ],
+      "side": "local-only",
+      "direction": "read",
+      "config_key": false,
+      "dynamic": false,
+      "kill_switch": false,
+      "unset_means": null,
+      "default": "",
+      "default_divergent": false,
+      "defaults_observed": [
+        ""
+      ],
+      "has_explicit_default": true,
+      "flag": null,
+      "flag_dests": [],
+      "flag_source": "none",
+      "read_sites": {
+        "local": [
+          {
+            "file": "scripts/agentware_lib/ops/fleet/fleetshard.py",
+            "line": 102,
+            "lang": "python",
+            "form": "get()",
+            "default": "",
             "kind": "read"
           }
         ],

@@ -196,7 +196,7 @@ class ThePathStaysTest(MemoryTestCase):
         home = os.path.basename(self.base)
         self.assertEqual([name for name, text in self.everywhere().items()
                           if home in text], ["state.json"])
-        self.write(os.path.join(self.usage, "state.json.77.new"), home)
+        self.write(os.path.join(self.usage, ".tmp-0a1b2c3d"), home)
         self.write(os.path.join(self.usage, "notes.txt"), "mine\n")
         self.assertEqual(usageconsent.switch_off(), "")
         self.assertEqual(self.everywhere(), {"notes.txt": "mine\n"})
