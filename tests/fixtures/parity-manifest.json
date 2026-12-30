@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 584,
+    "rows": 585,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 131,
@@ -44,20 +44,20 @@
       "evaluation_quality": 4,
       "kb_integrity": 13,
       "loop_orchestration": 7,
-      "modularity": 29,
+      "modularity": 30,
       "org_team": 7,
       "retrieval_policy": 7,
       "security_trust": 7,
       "test_corpus": 256
     },
     "by_status": {
-      "required": 575,
+      "required": 576,
       "excluded": 5,
       "superseded": 4
     },
     "by_verification": {
       "generated": 482,
-      "curated": 97,
+      "curated": 98,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -4240,8 +4240,8 @@
         "probe": {
           "kind": "replace",
           "path": "scripts/agentware_lib/ops/metrics/usagecount.py",
-          "find": "_fingerprint(event[\"plan\"], state[\"key\"])",
-          "replace": "event[\"plan\"]"
+          "find": "_fingerprint(event[name], state[\"key\"])",
+          "replace": "event[name]"
         }
       }
     },
@@ -4284,6 +4284,27 @@
           "path": "scripts/agentware_lib/ops/metrics/usagefailures.py",
           "find": "failed = wrong and not refused",
           "replace": "failed = wrong"
+        }
+      }
+    },
+    {
+      "id": "mod:unit:usagejoined",
+      "dimension": "modularity",
+      "capability": "The numbers that need two parts of the metrics own their module (`agentware_lib.ops.metrics.usagejoined`): a learning of a loop counts as opened later only in a chat that began after it was saved, once, on the first day, and no name of a note comes out",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 73,
+      "evidence": {
+        "test": "tests.unit.ops.test_usagejoined",
+        "mutation": "count the chat that saved the learning: a loop that reads its own note again would look like a memory that helps later",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/metrics/usagejoined.py",
+          "find": "if mark in written and chat.begun > written[mark]:",
+          "replace": "if mark in written:"
         }
       }
     },

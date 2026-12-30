@@ -1,23 +1,28 @@
 """agentware_lib.ops.metrics.usageday — what memfor counted on one day (layer: ops).
 
 Owns: summary(), which adds up the lines, the notes, the plans, the loops, the models, the
-failures and the use of the memory of one day into the form of the daily message; which
-line is damaged; when a day is complete; how long a plan took without the breaks; which
-notes of a memory a person saved on a day; how far back the logs of the chats are read.
+failures, the use of the memory and what it did for the loops of one day into the form of
+the daily message; which line is damaged, and which belongs to the memory; when a day is
+complete; how long a plan took without the breaks; which notes of a memory a person saved on
+a day; how far back the logs of the chats are read.
 Does NOT own: writing the lines (the sibling usagecount); whether anything is counted,
 the folder and state.json (the sibling usageswitch); the option `metrics --summary`
 and its text (the CLI module of the metrics); the files of a chat (the sibling
 usagechats); how a loop went and what a model did (the sibling usageloops); what became
 of a plan (the sibling usageplans); what an agent did and what failed (the sibling
-usagefailures); which notes and skills it used (the sibling usagenotes); sending, which
-does not exist.
+usagefailures); which notes and skills it used (the sibling usagenotes); the numbers that
+need two of these (the sibling usagejoined); sending, which does not exist.
 Layer deps: ops -> core (frontmatter, routing) and knowledge.index, DOWNWARD;
-ops.sessionparse and the siblings usagechats, usagecount, usagefailures, usageloops,
-usagenotes, usageplans and usageswitch, same layer.
+ops.sessionparse and the siblings usagechats, usagecount, usagefailures, usagejoined,
+usageloops, usagenotes, usageplans and usageswitch, same layer.
 Fan-in: 1 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
+A summary is about ONE memory. The lines of all memories of the PC lie in one folder, and
+each names its own; a line that names none (a crash where no memory is set up) counts in
+none of them, and summary(day, None) gives these alone.
+
 It only reads. A summary holds numbers and words from fixed lists: never the id of a
-chat, the fingerprint of a plan, a name, or anything a line should not have held.
+chat, a fingerprint, a path, a name, or anything a line should not have held.
 
 TWO CLOCKS. The lines are in UTC. The header of a note has only a date, from the
 clock of the PC. A note counts for the day with the same date, so a day is over when
@@ -28,6 +33,7 @@ deleted or renamed later is missing in it: the index has the notes of today.
 
 import collections
 import datetime
+import functools
 import json
 import os
 import re
@@ -38,6 +44,7 @@ import agentware_lib.knowledge.index as index
 import agentware_lib.ops.metrics.usagechats as usagechats
 import agentware_lib.ops.metrics.usagecount as usagecount
 import agentware_lib.ops.metrics.usagefailures as usagefailures
+import agentware_lib.ops.metrics.usagejoined as usagejoined
 import agentware_lib.ops.metrics.usageloops as usageloops
 import agentware_lib.ops.metrics.usagenotes as usagenotes
 import agentware_lib.ops.metrics.usageplans as usageplans
@@ -51,7 +58,7 @@ _UTC = datetime.timezone.utc
 _ZONE = None  # the clock of the PC; a test puts another one here
 
 _CHAT = re.compile(r"[0-9A-Za-z_-]{1,64}")
-_PLAN = re.compile(r"[0-9a-f]{16}")
+_FINGERPRINT = re.compile(r"[0-9a-f]{16}")
 _PLACE = re.compile(r"[\w.]+(:[\w<>]+)?")
 _ERROR = re.compile(r"\w+")
 
@@ -90,10 +97,11 @@ def _has(line, field, pattern):
 #: The event -> are its own fields what the counter writes?
 _FITS = {
     "search": lambda line: True,
-    "plan-new": lambda line: _has(line, "plan", _PLAN),
-    "plan-check": lambda line: (_has(line, "plan", _PLAN)
+    "plan-new": lambda line: _has(line, "plan", _FINGERPRINT),
+    "plan-check": lambda line: (_has(line, "plan", _FINGERPRINT)
                                 and isinstance(line["passed"], bool)),
-    "loop-start": lambda line: _has(line, "plan", _PLAN),
+    "loop-start": lambda line: _has(line, "plan", _FINGERPRINT),
+    "loop-note": lambda line: _has(line, "note", _FINGERPRINT),
     "skill": lambda line: line["what"] in ("proposed", "approved"),
     "crash": lambda line: (_has(line, "place", _PLACE)
                            and _has(line, "error", _ERROR)),
@@ -106,7 +114,8 @@ def _event(raw, day):
         line = json.loads(raw)
         line["t"] = _moment(line["t"])
         if (_date(line["t"]) == day and _FITS[line["e"]](line)
-                and ("chat" not in line or _has(line, "chat", _CHAT))):
+                and ("chat" not in line or _has(line, "chat", _CHAT))
+                and ("memory" not in line or _has(line, "memory", _FINGERPRINT))):
             return line
     except (ValueError, KeyError, TypeError):
         pass
@@ -141,6 +150,12 @@ def _events_until(day, since):
     return events, whole
 
 
+def _of_memory(events, kdir, state):
+    """Only the events of the memory `kdir`; for None those that name no memory."""
+    own = usagecount._fingerprint(kdir, state["key"]) if kdir and state else None
+    return [event for event in events if event.get("memory") == own]
+
+
 def _can_be_whole(day, since, now):
     """Was `day` counted at all, is it over, and is its file still kept?"""
     oldest = _date(now - datetime.timedelta(days=usagecount.KEEP_DAYS))
@@ -173,6 +188,16 @@ def _notes(kdir, entries, day):
     return dict(kinds)
 
 
+def _saved(kdir, day, since):
+    """When each note was made, by its path, and how many this person saved on `day`."""
+    entries = _entries(kdir)
+    # A header has no time, so on the day of switching on nobody knows which notes
+    # were saved before it.
+    notes = _notes(kdir, entries, day) if day > _date_here(since) else {}
+    return {entry["path"].replace("\\", "/"): entry.get("created")
+            for entry in entries if entry.get("path")}, notes
+
+
 # --- the plans ---------------------------------------------------------------
 def _times(kdir, chat):
     """The times in the logs of a chat and of its helpers. OSError if there is none."""
@@ -186,7 +211,7 @@ def _seconds(kdir, chat, start, end):
 
     A log that does not reach from the one to the other would give too little.
     """
-    if chat is None:
+    if chat is None or kdir is None:
         return None
     try:
         times = _times(kdir, chat)
@@ -228,8 +253,8 @@ def _plans(events, day, kdir):
 
 # --- the loops ---------------------------------------------------------------
 def _runs(kdir, starts, since, midnight, until, key, collector):
-    """The loops since the switching on, and the chats that can matter for the day that
-    begins at `midnight`.
+    """The loops since the switching on, the chats that can matter for the day that begins
+    at `midnight`, and the time from which on the logs were read.
 
     The logs are large. Older ones than of the day before are read only from the start of
     a loop that was not over when the day began: a task of the day can have begun there.
@@ -243,18 +268,38 @@ def _runs(kdir, starts, since, midnight, until, key, collector):
         first = min((run.start for run in found
                      if run.end is None or run.end >= midnight), default=oldest)
         if first >= oldest:
-            return found, chats
+            return found, chats, oldest
         oldest = first
 
 
+def _loop_notes(events, day, kdir, key, since, oldest, until, collector):
+    """The learnings a loop saved, and those opened later for the first time.
+
+    The walk has the chats since `oldest`. An older one is read only if it can have opened
+    such a note first, so that the note does not count a second time.
+    """
+    @functools.lru_cache(maxsize=None)
+    def fingerprint(path):
+        return usagecount._fingerprint(os.path.join(kdir, path), key)
+
+    chats = collector.chats
+    names, begin = usagejoined.to_look_up(events, chats, fingerprint, since, day, oldest)
+    if names:
+        older = usagefailures.Collector(collector.looker)
+        usagechats.look_back(kdir, begin, oldest, names, until, older)
+        chats = chats + older.chats
+    return usagejoined.loop_notes(events, chats, fingerprint, since, day)
+
+
 def _loop_numbers(events, day, kdir, state, now, collector):
-    """The parts of the summary about loops, plans in loops, and models. The `collector`
-    is given each line of the chats on the way: they are read only once."""
+    """The parts of the summary about loops, plans in loops, and models, and what notes
+    and skills did in loops. The `collector` is given each line of the chats on the way:
+    they are read only once."""
     since, key = _moment(state["since"]), state["key"]
     midnight = _moment(day + "T00:00:00Z")
     until = min(now, midnight + datetime.timedelta(days=1))
-    found, chats = _runs(kdir, [e for e in events if e["e"] == "loop-start"],
-                         since, midnight, until, key, collector)
+    found, chats, oldest = _runs(kdir, [e for e in events if e["e"] == "loop-start"],
+                                 since, midnight, until, key, collector)
     made = [event for event in events if event["e"] == "plan-new"]
     return {
         "plans": _happened(**usageplans.plans(kdir, made, found, since, until, key, day)),
@@ -264,7 +309,12 @@ def _loop_numbers(events, day, kdir, state, now, collector):
                    for model, row in usageloops.models(found, day).items()},
         "aroundTasks": _happened(**usageloops.around(found, day)),
         "unfinished": usageloops.unfinished(found, day),
-        "startText": usageloops.start_text(found, chats, since, day)}
+        "startText": usageloops.start_text(found, chats, since, day),
+        "memory": _happened(
+            stepNotes=usagejoined.step_notes(found, collector.chats, since, day)),
+        "skills": _happened(
+            **usagejoined.tasks_by_skill(found, collector.chats, since, day),
+            **_loop_notes(events, day, kdir, key, since, oldest, until, collector))}
 
 
 # --- the actions -------------------------------------------------------------
@@ -292,35 +342,34 @@ def _crashes(events):
 def summary(day, kdir):
     """What was counted on `day` (YYYY-MM-DD) and saved in the memory `kdir`.
 
+    None as `kdir`: only the lines that name no memory, and no file of one is read.
     `complete` is True only if nothing of the day is missing or can still come.
     """
     now = _now()
     state = usageswitch.saved_state()
     since = _moment(state["since"]) if state else now
     events, whole = _events_until(day, since)
+    events = _of_memory(events, kdir, state)
     of_day = [event for event in events if _date(event["t"]) == day]
     searches = [event for event in of_day if event["e"] == "search"]
-    entries = _entries(kdir)
-    # A header has no time, so on the day of switching on nobody knows which notes
-    # were saved before it.
-    notes = _notes(kdir, entries, day) if day > _date_here(since) else {}
-    created = {entry["path"].replace("\\", "/"): entry.get("created")
-               for entry in entries if entry.get("path")}
+    created, notes = _saved(kdir, day, since) if kdir else ({}, {})
     collector = usagefailures.Collector(usagenotes.looker(created, usagenotes.shipped()))
-    counted = state and _date(since) <= day <= _date(now)
+    counted = state and kdir and _date(since) <= day <= _date(now)
     loops = _loop_numbers(events, day, kdir, state, now, collector) if counted else {}
     failures, used, skills = _action_numbers(collector.chats, created, since, day)
+    in_loops, with_skill = loops.pop("memory", {}), loops.pop("skills", {})
     return dict(
         day=day, complete=whole and _can_be_whole(day, since, now),
         **_happened(
             memory=_happened(
                 searches=len(searches),
                 chatsWithSearch=len({e["chat"] for e in searches if "chat" in e}),
-                notesSaved=notes, **used),
+                notesSaved=notes, **used, **in_loops),
             plans=dict(_plans(events, day, kdir), **loops.pop("plans", {})),
             **loops,
             skills=_happened(new=dict(collections.Counter(
-                e["what"] for e in of_day if e["e"] == "skill")), used=skills),
+                e["what"] for e in of_day if e["e"] == "skill")), used=skills,
+                **with_skill),
             failures=_happened(**failures, crashes=_crashes(of_day))))
 
 

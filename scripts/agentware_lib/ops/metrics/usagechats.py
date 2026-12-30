@@ -5,16 +5,19 @@ of a loop (with its part and the name of the plan), an agent of the review or an
 chat; its times, its model, its tokens and the size of its start text; under which names
 models are counted; log_files() and log_lines(), the walk through the files of one chat;
 text_of(), the text of a message or an answer; handing each line on to a collector, so
-that the large logs are read once.
+that the large logs are read once; look_back(), which reads of the older chats only those in
+whose files a name stands.
 Does NOT own: how the prompts of the loop begin and how one message is remembered
 (ops.sessionparse); the words of the review (ops.reviewprompts); the names of the models
 (the sibling metricspricing); to which run a chat belongs, and the numbers of a day (the
-siblings usageloops and usageday); what a collector keeps (the sibling usagefailures).
+siblings usageloops and usageday); what a collector keeps (the sibling usagefailures);
+whether an older chat is needed at all (the siblings usagejoined and usageday).
 Layer deps: ops.sessionparse, ops.reviewprompts and the sibling metricspricing, same
 layer; nothing upward.
-Fan-in: 4 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
+Fan-in: 5 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
-It only reads. A Chat holds the name of a plan, so it is never part of a summary itself.
+It only reads. A Chat holds the names of a plan and a folder, so it is never part of a
+summary itself.
 """
 
 import collections
@@ -35,9 +38,10 @@ REVIEW = "review"
 #: `part` is pre, main, post, REVIEW or None for an ordinary chat, and `plan` the name as
 #: it stands in the prompt of the loop. `promotes`: it was only to promote learnings.
 #: `times` are those of all lines, sorted, helpers included. `tokens` is {model: {new,
-#: cached, written}}. `model` and `start_text` are None if only helpers answered.
+#: cached, written}}. `model` and `start_text` are None if only helpers answered. `folder`
+#: is the name of its folder: the same chat has it in a collector too.
 Chat = collections.namedtuple(
-    "Chat", "part promotes plan times model tokens start_text")
+    "Chat", "part promotes plan times model tokens start_text folder", defaults=(None,))
 
 #: Every prompt of the loop names a file of its plan; the first one is it. The memory
 #: itself may lie in a folder `work/`, so the file has to follow the name.
@@ -154,6 +158,7 @@ def _chat(folder, until, collector):
     The collector gets a chat without tokens too: one that fails at the login has none.
     """
     messages, times, kind, main = {}, [], None, []
+    name = os.path.basename(folder)
     for number, path in enumerate(log_files(folder)):
         if collector is not None:
             collector.log(own=number == 0)
@@ -161,16 +166,34 @@ def _chat(folder, until, collector):
         if number == 0:
             kind, main = _kind(text), _used(messages.values())
     if collector is not None and times:
-        collector.over(kind[0], min(times))
+        collector.over(kind[0], min(times), name)
     tokens = _add_up(_used(messages.values()))
     if not tokens or not times:
         return None
     models = collections.Counter(model for model, _count in main).most_common(1)
     return Chat(*kind, sorted(times), models[0][0] if models else None,
-                tokens, main[0][1]["new"] + main[0][1]["cached"] if main else None)
+                tokens, main[0][1]["new"] + main[0][1]["cached"] if main else None, name)
 
 
 # --- all of them -------------------------------------------------------------
+def _folders(kdir, begin, end=float("inf")):
+    """The folders of the chats whose log was last written from `begin` until before
+    `end`, both in seconds. One can die before its log was copied, or be deleted just now."""
+    root = sessionparse.logs_sessions_dir(kdir)
+    try:
+        names = sorted(os.listdir(root))
+    except OSError:
+        return
+    for name in names:
+        folder = os.path.join(root, name)
+        try:
+            written = os.path.getmtime(os.path.join(folder, "main.jsonl"))
+        except OSError:
+            continue
+        if begin <= written < end:
+            yield folder
+
+
 def chats(kdir, since, until, collector=None):
     """The chats of the memory `kdir` that have tokens, by their beginning.
 
@@ -180,20 +203,39 @@ def chats(kdir, since, until, collector=None):
     """
     if collector is not None:
         collector.empty()
-    root, found = sessionparse.logs_sessions_dir(kdir), []
-    try:
-        names = sorted(os.listdir(root))
-    except OSError:
-        return []
-    for name in names:
-        folder = os.path.join(root, name)
+    found = []
+    for folder in _folders(kdir, since.timestamp()):
         try:
-            written = os.path.getmtime(os.path.join(folder, "main.jsonl"))
-            if written >= since.timestamp():
-                found.append(_chat(folder, until, collector))
-        except OSError:  # it died before its log was copied, or was deleted just now
+            found.append(_chat(folder, until, collector))
+        except OSError:  # it was deleted just now
             continue
     return sorted((chat for chat in found if chat), key=lambda chat: chat.times[0])
+
+
+def _names_one_of(folder, words):
+    """Does one of `words` stand in a file of the chat in `folder`?"""
+    for path in log_files(folder):
+        with open(path, "rb") as f:
+            text = f.read()
+        if any(word in text for word in words):
+            return True
+    return False
+
+
+def look_back(kdir, begin, end, names, until, collector):
+    """Give the `collector` the chats last written from `begin` until before `end` in whose
+    files one of `names` stands. chats() from `end` on reads none of these again.
+
+    Give the name of a file without its folder: the log writes a path of Windows with two
+    signs between them. Only to look for a name is fast, to read a log is not.
+    """
+    words = [name.encode() for name in names]
+    for folder in _folders(kdir, begin.timestamp(), end.timestamp()):
+        try:
+            if _names_one_of(folder, words):
+                _chat(folder, until, collector)
+        except OSError:  # it was deleted just now
+            continue
 
 
 _EXPORTS = [
@@ -203,6 +245,7 @@ _EXPORTS = [
     "chats",
     "log_files",
     "log_lines",
+    "look_back",
     "text_of",
 ]
 __all__ = list(_EXPORTS)

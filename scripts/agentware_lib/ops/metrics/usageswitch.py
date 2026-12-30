@@ -2,7 +2,8 @@
 
 Owns: the two switches (MAIN_SWITCH, which is ours and shipped OFF, and the choice
 of the person), counting(), the folder `usage/` beside config.env with its lock,
-its `state.json` (since when, a random id, a random key) and deleting all of it.
+its `state.json` (since when, a random key, and of each memory the path and a random
+id) and deleting all of it.
 Does NOT own: which command counts as what, and writing the lines of a day (the
 sibling usagecount, which imports this module and never the other way round); the option
 `config --set-usage-metrics` (agentware_lib.features.configcmd); the writer of
@@ -187,7 +188,10 @@ def held(seconds=None, make=True):
 def _is_state(saved):
     try:
         datetime.datetime.strptime(saved["since"], "%Y-%m-%dT%H:%M:%SZ")
-        uuid.UUID(saved["id"])
+        for memory in saved["memories"].values():
+            uuid.UUID(memory["id"])
+            if not isinstance(memory["path"], str):
+                return False
         return len(bytes.fromhex(saved["key"])) == 32
     except (KeyError, TypeError, ValueError, AttributeError):
         return False
@@ -224,10 +228,21 @@ def current_state():
     if saved is None:
         for path in day_files():  # their fingerprints do not fit a new key
             os.remove(path)
-        saved = {"since": dates.utc_now_iso(), "id": str(uuid.uuid4()),
-                 "key": os.urandom(32).hex()}
+        saved = {"since": dates.utc_now_iso(), "key": os.urandom(32).hex(),
+                 "memories": {}}
         _write_state(saved)
     return saved
+
+
+def add_memory(state, name, path):
+    """Note where the memory with the fingerprint `name` lies, unless `state` knows it.
+
+    Only inside held(), with the state that current_state() gave in it. The path is
+    nowhere else, so switching off deletes it with the numbers.
+    """
+    if name not in state["memories"]:
+        state["memories"][name] = {"path": path, "id": str(uuid.uuid4())}
+        _write_state(state)
 
 
 def _write_state(saved):
@@ -313,6 +328,7 @@ _EXPORTS = [
     "held",
     "saved_state",
     "current_state",
+    "add_memory",
     "day_files",
     "switch_on",
     "switch_off",

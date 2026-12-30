@@ -76,6 +76,15 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
   of the chats that memfor makes today anyway and writes nothing. No command, error text,
   path, or name of a note, server or own skill is in it. The whole plan:
   [`docs/plans/261229-failures-and-memory-use.md`](docs/plans/261229-failures-and-memory-use.md).
+- **The summary also says what the memory did for the loops, still switched off.** For one
+  day and each model: in how many tries of a task a note was opened, only shown by a search,
+  searched for without a result, or none of it; the tasks in which a skill was used beside
+  the others; how many learnings a loop saved, and how many of them a later chat opened. The
+  one new thing written is a short line when a step of a loop saves a learning, and only when
+  the counting is on. Each line now also says which memory it belongs to, by a fingerprint,
+  so with two memories on one computer each counts only its own. No name of a note, skill,
+  plan or chat is in the summary. The whole plan:
+  [`docs/plans/261229-joined-numbers.md`](docs/plans/261229-joined-numbers.md).
 - **Team setup is documented.** The README and `docs/GUIDE.md` now cover org mode:
   per-team folders, joining, the curated shared space, and its current limits.
 - **A layered, stdlib-only package.** All domain code moved out of a single

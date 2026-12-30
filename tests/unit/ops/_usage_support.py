@@ -21,6 +21,15 @@ import agentware_lib.core.config as config  # noqa: E402
 import agentware_lib.ops.metrics.usageswitch as usageswitch  # noqa: E402
 
 
+def link_folder(target, link):
+    """A link to a folder; on Windows a junction, which needs no special right."""
+    if os.name == "nt":
+        import _winapi
+        _winapi.CreateJunction(target, link)
+    else:
+        os.symlink(target, link, target_is_directory=True)
+
+
 class UsageHomeTestCase(unittest.TestCase):
 
     def setUp(self):

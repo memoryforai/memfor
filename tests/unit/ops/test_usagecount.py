@@ -40,6 +40,7 @@ class CountTestCase(UsageHomeTestCase):
         build_synthetic_kb(self.kdir)
         for name in (CHAT, LIVE_LOG, STAGE):  # put back by the base class
             os.environ.pop(name, None)
+        os.environ["AGENTWARE_KNOWLEDGE_DIR"] = self.kdir
         self.both_on()
 
     def run_ok(self, *argv, code=0):
@@ -64,9 +65,18 @@ class CountTestCase(UsageHomeTestCase):
         return [json.loads(line) for name in self.day_files()
                 for line in self.read(os.path.join(self.usage, name)).splitlines()]
 
+    def memory(self, kdir=None):
+        """What a line says about the memory `kdir`, else about the one of this test."""
+        return usagecount._fingerprint(kdir or self.kdir,
+                                       usageswitch.saved_state()["key"])
+
     def events(self):
-        """The lines without their time."""
-        return [{k: v for k, v in line.items() if k != "t"} for line in self.lines()]
+        """The lines without their time and memory; it has to be the one of this test."""
+        lines = self.lines()
+        for line in lines:
+            del line["t"]
+            self.assertEqual(line.pop("memory", None), self.memory())
+        return lines
 
     def crash(self, error, *argv):
         """Run a command in which our own code meets `error`."""
@@ -89,9 +99,9 @@ class TableTest(CountTestCase):
         self.run_ok("query", "--tag", "geofence")
         first, second = self.lines()
         self.assertRegex(first.pop("t"), r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
-        self.assertEqual(first, {"e": "search",
+        self.assertEqual(first, {"e": "search", "memory": self.memory(),
                                  "chat": "0f0e1c52-0f43-4f0c-9d55-1f6c1d5a7a11"})
-        self.assertEqual(sorted(second), ["e", "t"])
+        self.assertEqual(sorted(second), ["e", "memory", "t"])
         self.assertEqual(self.day_files(), [second["t"][:10] + ".jsonl"])
 
     def test_a_chat_that_is_no_id_is_left_out(self):
@@ -190,8 +200,13 @@ class TableTest(CountTestCase):
                          ["search"] * 2 + ["plan-new", "plan-check"] + ["skill"] * 2
                          + ["crash"] * 3)
         for name in os.listdir(self.usage):
-            with open(os.path.join(self.usage, name), "rb") as f:
-                text = (name.encode() + f.read()).lower()
+            text = self.read(os.path.join(self.usage, name))
+            if name == "state.json":  # the only place that knows where a memory lies
+                state = json.loads(text)
+                self.assertEqual([memory.pop("path") for memory in
+                                  state["memories"].values()], [self.kdir])
+                text = json.dumps(state)
+            text = (name + text).lower().encode()
             for word in (MARK, self.kdir, os.path.basename(self.base)):
                 self.assertNotIn(word.lower().encode(), text, name)
 
@@ -431,7 +446,9 @@ class FileTest(CountTestCase):
                 usagecount.ended(SEARCH, 0)
         self.assertEqual(self.day_files(), ["2026-12-29.jsonl", "2026-12-30.jsonl"])
         with open(os.path.join(self.usage, "2026-12-30.jsonl"), "rb") as f:
-            self.assertEqual(f.read(), b'{"t": "2026-12-30T00:00:00Z", "e": "search"}\n')
+            self.assertEqual(f.read(), (
+                '{"t": "2026-12-30T00:00:00Z", "e": "search", "memory": "%s"}\n'
+                % self.memory()).encode())
 
     def test_the_file_is_for_this_person_only(self):
         asked = {}

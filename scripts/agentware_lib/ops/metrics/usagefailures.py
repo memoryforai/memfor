@@ -95,8 +95,9 @@ _OVER = re.compile(r'^  note: \d+ ranked entr', re.M)
 Action = collections.namedtuple(
     "Action", "tool call message sent answered came refused kind error searched used")
 #: `part` and `begun` are those of usagechats. `logs` has the actions of each log in the
-#: order in which they were sent, and `stops` is [(time, what it was)].
-Chat = collections.namedtuple("Chat", "part begun logs stops")
+#: order in which they were sent, and `stops` is [(time, what it was)]. `folder` is the name
+#: of its folder, never printed: usagechats has it for the same chat too.
+Chat = collections.namedtuple("Chat", "part begun logs stops folder", defaults=(None,))
 
 
 # --- one action --------------------------------------------------------------
@@ -151,7 +152,7 @@ class Collector:
     """
 
     def __init__(self, looker=None):
-        self._look = looker
+        self.looker = looker
         self.empty()
 
     def empty(self):
@@ -181,9 +182,9 @@ class Collector:
             elif kind == "user" and block.get("type") == "tool_result":
                 self._note_answer(block, moment)
 
-    def over(self, part, begun):
+    def over(self, part, begun, folder=None):
         """All logs of the chat were read."""
-        self.chats.append(Chat(part, begun, self._logs, self._stops))
+        self.chats.append(Chat(part, begun, self._logs, self._stops, folder))
 
     def _note_stop(self, line, moment):
         """Several without another answer between them are one stop."""
@@ -222,7 +223,7 @@ class Collector:
             kind=_kind(text) if failed else None,
             error=_error(name, given, text) if failed else None,
             searched=found,
-            used=self._look and self._look(name, given, text, found, not wrong))
+            used=self.looker and self.looker(name, given, text, found, not wrong))
 
 
 # --- one day -----------------------------------------------------------------

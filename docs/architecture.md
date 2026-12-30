@@ -82,7 +82,7 @@ modules import it, i.e. what a change here ripples into).
 
 <!-- BEGIN GENERATED: module-map (python3 tests/_doc_sync.py --write) -->
 
-_220 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in the [router table](../scripts/agentware_lib/README.md) beside it._
+_221 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in the [router table](../scripts/agentware_lib/README.md) beside it._
 
 #### `core/` — 21 modules
 
@@ -159,7 +159,7 @@ _220 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.retrieval.vectorcache` | `tests/unit/retrieval/test_vectorcache.py` | 6 |
 | `agentware_lib.retrieval.workcorpus` | `tests/unit/retrieval/test_workcorpus.py` | 1 |
 
-#### `ops/` — 86 modules
+#### `ops/` — 87 modules
 
 | Module | Owning test | Fan-in |
 |--------|-------------|--------|
@@ -190,12 +190,13 @@ _220 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.ops.metrics.metricsaggregate` | `tests/unit/ops/test_metricsaggregate.py` | 0 |
 | `agentware_lib.ops.metrics.metricsemit` | `tests/unit/ops/test_metricsemit.py` | 4 |
 | `agentware_lib.ops.metrics.metricspricing` | `tests/unit/ops/test_metricspricing.py` | 2 |
-| `agentware_lib.ops.metrics.usagechats` | `tests/unit/ops/test_usagechats.py` | 4 |
-| `agentware_lib.ops.metrics.usagecount` | `tests/unit/ops/test_usagecount.py` | 3 |
+| `agentware_lib.ops.metrics.usagechats` | `tests/unit/ops/test_usagechats.py` | 5 |
+| `agentware_lib.ops.metrics.usagecount` | `tests/unit/ops/test_usagecount.py` | 4 |
 | `agentware_lib.ops.metrics.usageday` | `tests/unit/ops/test_usageday.py` | 1 |
 | `agentware_lib.ops.metrics.usagefailures` | `tests/unit/ops/test_usagefailures.py` | 1 |
-| `agentware_lib.ops.metrics.usageloops` | `tests/unit/ops/test_usageloops.py` | 2 |
-| `agentware_lib.ops.metrics.usagenotes` | `tests/unit/ops/test_usagenotes.py` | 1 |
+| `agentware_lib.ops.metrics.usagejoined` | `tests/unit/ops/test_usagejoined.py` | 1 |
+| `agentware_lib.ops.metrics.usageloops` | `tests/unit/ops/test_usageloops.py` | 3 |
+| `agentware_lib.ops.metrics.usagenotes` | `tests/unit/ops/test_usagenotes.py` | 2 |
 | `agentware_lib.ops.metrics.usageplans` | `tests/unit/ops/test_usageplans.py` | 1 |
 | `agentware_lib.ops.metrics.usageswitch` | `tests/unit/ops/test_usageswitch.py` | 6 |
 | `agentware_lib.ops.metricscmd` | `tests/unit/ops/test_metricscmd.py` | 0 |

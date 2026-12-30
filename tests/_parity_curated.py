@@ -559,4 +559,12 @@ CURATED_ROWS = MERGE_ROWS + [
          LOCAL, 73, "tests.unit.ops.test_usagenotes",
          "take a command that writes a note for one that reads it: a memory that is "
          "only filled would look like one that is used"),
+    _row("mod:unit:usagejoined", "modularity",
+         "The numbers that need two parts of the metrics own their module "
+         "(`agentware_lib.ops.metrics.usagejoined`): a learning of a loop counts as "
+         "opened later only in a chat that began after it was saved, once, on the first "
+         "day, and no name of a note comes out",
+         LOCAL, 73, "tests.unit.ops.test_usagejoined",
+         "count the chat that saved the learning: a loop that reads its own note again "
+         "would look like a memory that helps later"),
 ]

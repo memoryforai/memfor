@@ -16,8 +16,8 @@ USAGE_PROBES = {
     "mod:unit:usagecount": {
         "kind": "replace",
         "path": "scripts/agentware_lib/ops/metrics/usagecount.py",
-        "find": "_fingerprint(event[\"plan\"], state[\"key\"])",
-        "replace": "event[\"plan\"]",
+        "find": "_fingerprint(event[name], state[\"key\"])",
+        "replace": "event[name]",
     },
     "mod:unit:usageday": {
         "kind": "replace",
@@ -54,5 +54,11 @@ USAGE_PROBES = {
         "path": "scripts/agentware_lib/ops/metrics/usagenotes.py",
         "find": "bool(_READS.search(piece.bare)) and not _WRITES.search(piece.bare)",
         "replace": "bool(_READS.search(piece.bare))",
+    },
+    "mod:unit:usagejoined": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/metrics/usagejoined.py",
+        "find": "if mark in written and chat.begun > written[mark]:",
+        "replace": "if mark in written:",
     },
 }

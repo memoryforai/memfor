@@ -14,19 +14,11 @@ import time
 import unittest
 from unittest import mock
 
-from tests.unit.ops._usage_support import SCRIPTS, UsageHomeTestCase, config, usageswitch
+from tests.unit.ops._usage_support import (
+    SCRIPTS, UsageHomeTestCase, config, link_folder, usageswitch)
 
 GATE, CHOICE, EMIT = (usageswitch.GATE_KEY, usageswitch.CHOICE_KEY,
                       usageswitch.EMIT_KEY)
-
-
-def _link_folder(target, link):
-    """A link to a folder; on Windows a junction, which needs no special right."""
-    if os.name == "nt":
-        import _winapi
-        _winapi.CreateJunction(target, link)
-    else:
-        os.symlink(target, link, target_is_directory=True)
 
 
 class SwitchTest(UsageHomeTestCase):
@@ -116,11 +108,11 @@ class StateTest(UsageHomeTestCase):
         before = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         usageswitch.switch_on()
         saved = json.loads(self.read(os.path.join(self.usage, "state.json")))
-        self.assertEqual(sorted(saved), ["id", "key", "since"])
+        self.assertEqual(sorted(saved), ["key", "memories", "since"])
         self.assertLessEqual(before, saved["since"])
         self.assertLessEqual(saved["since"],
                              time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
-        self.assertRegex(saved["id"], r"^[0-9a-f-]{36}$")
+        self.assertEqual(saved["memories"], {}, "the first line of a memory adds it")
         self.assertRegex(saved["key"], r"^[0-9a-f]{64}$")
         self.assertIn(CHOICE + "=yes", self.read(self.home_config))
         self.assertEqual(usageswitch.saved_state(), saved)
@@ -159,7 +151,6 @@ class StateTest(UsageHomeTestCase):
         self.assertIn(CHOICE + "=no", self.read(self.home_config))
         usageswitch.switch_on()
         second = usageswitch.saved_state()
-        self.assertNotEqual(second["id"], first["id"])
         self.assertNotEqual(second["key"], first["key"])
 
     def test_a_no_written_by_hand_and_then_on_begins_anew(self):
@@ -168,7 +159,7 @@ class StateTest(UsageHomeTestCase):
         old = self.write(os.path.join(self.usage, "2026-12-01.jsonl"), "{}\n")
         self.write(self.home_config, "%s=1\n%s=no\n" % (GATE, CHOICE))
         usageswitch.switch_on()
-        self.assertNotEqual(usageswitch.saved_state()["id"], first["id"])
+        self.assertNotEqual(usageswitch.saved_state()["key"], first["key"])
         self.assertFalse(os.path.exists(old))
 
     def test_on_while_the_main_switch_is_off_only_saves_the_choice(self):
@@ -179,15 +170,24 @@ class StateTest(UsageHomeTestCase):
             self.assertIsNotNone(self.state())
 
     def test_a_missing_or_damaged_state_begins_anew_and_drops_the_old_lines(self):
+        kept = {"path": "/home/x/kb", "id": "0f0e1c52-0f43-4f0c-9d55-1f6c1d5a7a11"}
         good = {"since": "2026-12-29T03:20:11Z", "key": "ab" * 32,
-                "id": "0f0e1c52-0f43-4f0c-9d55-1f6c1d5a7a11"}
+                "memories": {"1" * 16: kept}}
         path = os.path.join(self.usage, "state.json")
         self.both_on()
         self.write(path, json.dumps(good))
         self.assertEqual(self.state(), good, "a good one stays")
+        more = dict(good, another="field")
+        self.write(path, json.dumps(more))
+        self.assertEqual(self.state(), more, "one with a field of a later version too")
         damaged = [None, "", "{", "[]", "\x00\x00"] + [
             json.dumps(dict(good, **{field: value}))
-            for field in good for value in ("", None, 7, "x")]
+            for field in good for value in ("", None, 7, "x")] + [
+            json.dumps(dict(good, memories={"1" * 16: memory}))
+            for memory in (None, "x", [], {}, {"id": kept["id"]}, {"path": "/x"},
+                           dict(kept, id="x"), dict(kept, id=7), dict(kept, path=7))] + [
+            json.dumps(dict(good, memories=[kept])),
+            json.dumps({"since": good["since"], "key": good["key"], "id": kept["id"]})]
         for text in damaged:
             old = self.write(os.path.join(self.usage, "2026-12-29.jsonl"), "{}\n")
             if text is None:
@@ -222,7 +222,7 @@ class StateTest(UsageHomeTestCase):
             "open(sys.argv[2] + '.' + sys.argv[3], 'w').close()\n"
             "while not os.path.exists(sys.argv[2]): time.sleep(0.001)\n"
             "with u.held() as ours:\n"
-            "    print(ours and u.current_state()['id'])\n")
+            "    print(ours and u.current_state()['key'])\n")
         start = os.path.join(self.base, "start")
         environment = dict(os.environ, AGENTWARE_CONFIG_HOME=self.settings)
         running = [subprocess.Popen(
@@ -237,7 +237,27 @@ class StateTest(UsageHomeTestCase):
         answers = [process.communicate(timeout=60) for process in running]
         self.assertEqual([err for _out, err in answers], [""] * 4)
         self.assertEqual({out.strip() for out, _err in answers},
-                         {usageswitch.saved_state()["id"]})
+                         {usageswitch.saved_state()["key"]})
+
+    def test_a_memory_is_added_once_with_an_id_of_its_own(self):
+        self.both_on()
+        one, two = "1" * 16, "2" * 16
+        self.state()
+        with usageswitch.held(), mock.patch.object(
+                usageswitch, "_write_state", wraps=usageswitch._write_state) as written:
+            for name, path in ((one, "/x/one"), (one, "/x/one"), (two, "/x/\u00e4"),
+                               (one, "/x/one")):
+                usageswitch.add_memory(usageswitch.current_state(), name, path)
+        self.assertEqual(written.call_count, 2)
+        saved = usageswitch.saved_state()["memories"]
+        self.assertEqual({name: saved[name]["path"] for name in saved},
+                         {one: "/x/one", two: "/x/\u00e4"})
+        for memory in saved.values():
+            self.assertRegex(memory["id"], r"^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$")
+        self.assertNotEqual(saved[one]["id"], saved[two]["id"])
+        self.assertTrue(usageswitch.switch_off())
+        usageswitch.switch_on()
+        self.assertEqual(usageswitch.saved_state()["memories"], {}, "a no forgets them")
 
 
 class FolderTest(UsageHomeTestCase):
@@ -264,7 +284,7 @@ class FolderTest(UsageHomeTestCase):
         victim = self.write(os.path.join(outside, "2026-12-29.jsonl"), "theirs\n")
         self.both_on()
         self.state()
-        _link_folder(outside, os.path.join(self.usage, "2026-12-29.jsonl"))
+        link_folder(outside, os.path.join(self.usage, "2026-12-29.jsonl"))
         self.assertTrue(usageswitch.switch_off())
         self.assertEqual(self.read(victim), "theirs\n")
 
@@ -272,7 +292,7 @@ class FolderTest(UsageHomeTestCase):
         outside = os.path.join(self.base, "outside")
         victim = self.write(os.path.join(outside, "state.json"), "theirs\n")
         self.both_on()
-        _link_folder(outside, self.usage)
+        link_folder(outside, self.usage)
         with usageswitch.held() as ours:
             self.assertFalse(ours)
         usageswitch.switch_off()

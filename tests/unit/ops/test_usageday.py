@@ -44,6 +44,7 @@ class DayTestCase(UsageHomeTestCase):
         self.kdir = os.path.join(self.base, "kb")
         os.makedirs(self.kdir)
         self.entries = []
+        self.memory = usagecount._fingerprint(self.kdir, KEY)
         self.both_on()
         self.since("2026-12-01T08:00:00Z")
         os.environ["AGENTWARE_USER_HANDLE"] = "me"  # put back by the base class
@@ -51,7 +52,8 @@ class DayTestCase(UsageHomeTestCase):
 
     def since(self, when):
         self.write(os.path.join(self.usage, "state.json"), json.dumps(
-            {"since": when, "id": "8fa26415-0fe4-4860-89e3-87a62d6c2603", "key": KEY}))
+            {"since": when, "key": KEY, "memories": {self.memory: {
+                "path": self.kdir, "id": "8fa26415-0fe4-4860-89e3-87a62d6c2603"}}}))
 
     def clock(self, now, hours=0):
         """What the PC says: the time in UTC, and how far its own clock is before it."""
@@ -62,9 +64,13 @@ class DayTestCase(UsageHomeTestCase):
             self.addCleanup(patch.stop)
 
     def lines(self, *lines):
-        """Each is (time, event, fields); it goes into the file of its day."""
+        """Each is (time, event, fields); it goes into the file of its day. It is of the
+        memory of this test unless its fields name another one, or None for none."""
         for when, event, fields in lines:
-            self.raw(stamp(when)[:10], json.dumps(dict(t=stamp(when), e=event, **fields)))
+            line = dict(dict(t=stamp(when), e=event, memory=self.memory), **fields)
+            if line["memory"] is None:
+                del line["memory"]
+            self.raw(stamp(when)[:10], json.dumps(line))
 
     def raw(self, day, text):
         os.makedirs(self.usage, exist_ok=True)
@@ -367,11 +373,13 @@ class CompleteTest(DayTestCase):
                          {"notesSaved": {"learning": 1}})
 
     def test_a_damaged_line_costs_only_itself(self):
-        good = {"t": DAY + "T08:00:00Z", "e": "search"}
+        good = {"t": DAY + "T08:00:00Z", "e": "search", "memory": self.memory}
         self.raw(DAY, json.dumps(good))
         for text in ("{broken", "[]", "5", "", "\u00e4", json.dumps({"e": "search"}),
                      json.dumps(dict(good, t="2026-12-28T08:00:00Z")),
                      json.dumps(dict(good, t=5)), json.dumps(dict(good, chat=["c"])),
+                     json.dumps(dict(good, memory=None)),
+                     json.dumps(dict(good, memory="C:\\secret")),
                      json.dumps(dict(good, e="something")),
                      json.dumps(dict(good, e=["search"])),
                      json.dumps(dict(good, e="plan-new")),
@@ -380,6 +388,8 @@ class CompleteTest(DayTestCase):
                      json.dumps(dict(good, e="plan-check", plan=ONE, passed=1)),
                      json.dumps(dict(good, e="loop-start")),
                      json.dumps(dict(good, e="loop-start", plan="C:\\secret")),
+                     json.dumps(dict(good, e="loop-note")),
+                     json.dumps(dict(good, e="loop-note", note="C:\\secret")),
                      json.dumps(dict(good, e="skill", what="my-skill")),
                      json.dumps(dict(good, e="crash", place="a b", error="KeyError")),
                      json.dumps(dict(good, e="crash", place="a:b", error="C:\\x"))):
@@ -391,8 +401,9 @@ class CompleteTest(DayTestCase):
                 self.write(os.path.join(self.usage, DAY + ".jsonl"),
                            json.dumps(good) + "\n")
 
-    def test_the_start_of_a_loop_is_a_known_line(self):
-        self.lines(("08:00:00", "loop-start", {"plan": ONE}))
+    def test_the_start_and_the_learning_of_a_loop_are_known_lines(self):
+        self.lines(("08:00:00", "loop-start", {"plan": ONE}),
+                   ("08:01:00", "loop-note", {"note": TWO}))
         self.assertTrue(self.complete())
 
     def test_a_damaged_line_of_another_day_does_not_matter(self):
@@ -510,7 +521,8 @@ class CommandTest(DayTestCase):
         for more in ((), ("--format", "json")):
             out, _err = self.metrics("--summary", "--day", DAY, *more)
             self.assertIn("failedChecks", out)
-            for secret in ("chat-7f", ONE, KEY, "8fa26415", "zebrafish", self.base):
+            for secret in ("chat-7f", ONE, KEY, "8fa26415", self.memory, "zebrafish",
+                           self.base):
                 self.assertNotIn(secret, out)
 
     def test_what_the_counter_writes_is_what_the_summary_reads(self):

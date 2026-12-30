@@ -2,18 +2,19 @@
 
 Owns: ended(), which agentware_lib.cli.main calls after every command; the TABLE of
 the metrics (one row for each command that counts); what is a crash of memfor and
-which words about it are kept; the fingerprint of a plan; writing one line into the
-file of its day, with the age and the size at which such files stop.
+which words about it are kept; the fingerprint of a plan, a note and a memory; writing
+one line into the file of its day, with the age and the size at which such files stop.
 Does NOT own: whether anything is counted, the folder, its lock and state.json
 (the sibling usageswitch); adding up a day (the sibling usageday); the token report and logs/metrics.jsonl (the
 siblings metricspricing, metricsaggregate, metricsemit).
-Layer deps: ops -> core (config, dates, filelock) and knowledge.proposals, DOWNWARD;
-ops.planauthor.planedit and the sibling usageswitch, same layer.
-Fan-in: 3 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
+Layer deps: ops -> core (config, dates, filelock) and knowledge (curation, index,
+proposals), DOWNWARD; ops.planauthor.planedit and the sibling usageswitch, same layer.
+Fan-in: 4 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 What a line may hold: a time, a word from a fixed list, a yes or no, the id of the
-chat, the fingerprint of a plan, and for a crash the place in OUR code and the class
-of the error. Never a word the person typed, a name, a path or the text of an error.
+chat, the fingerprints of a plan, a note and the memory, and for a crash the place in
+OUR code and the class of the error. Never a word the person typed, a name, a path or the
+text of an error.
 
 The command of the person goes first: whatever goes wrong in here, the line is
 dropped and nothing is raised or printed.
@@ -32,6 +33,8 @@ import sys
 import agentware_lib.core.config as config
 import agentware_lib.core.dates as dates
 import agentware_lib.core.filelock as filelock
+import agentware_lib.knowledge.curation as curation
+import agentware_lib.knowledge.index as index
 import agentware_lib.knowledge.proposals as proposals
 import agentware_lib.ops.metrics.usageswitch as usageswitch
 import agentware_lib.ops.planauthor.planedit as planedit
@@ -44,6 +47,10 @@ KEEP_DAYS = 35
 _CHAT_KEY = "CLAUDE_CODE_SESSION_ID"
 _CHAT = re.compile(r"[0-9A-Za-z_-]{1,64}")
 
+#: A topic that `learn` takes for the name of the file as it is: SLUG_RE of
+#: features.curationcmd, which this layer may not import. A test compares the two.
+_SLUG = re.compile(r"^[a-z0-9][a-z0-9-]*$")
+
 #: Python's own modules with error classes, for a Python before 3.10, which has no
 #: list of its modules.
 _PYTHON = frozenset((
@@ -54,8 +61,8 @@ _PYTHON = frozenset((
 
 
 # --- the table: what a command writes ----------------------------------------
-# Each gives the fields of the line, or None if this run does not count. `plan` is
-# the path of a plan here; only its fingerprint is written.
+# Each gives the fields of the line, or None if this run does not count. `plan` and
+# `note` are paths here; only their fingerprints are written.
 def _search(args, code):
     return _chat() if code == 0 else None
 
@@ -102,6 +109,19 @@ def _skill_approved(args, code):
     return {"what": "approved"} if code == 0 else None
 
 
+def _loop_note(args, code):
+    """Only a learning that a step of a loop saved: the note itself does not say it.
+
+    `learn` refuses a note that is there already, so 0 always means a new one.
+    """
+    if code != 0 or not os.environ.get("AGENTWARE_STAGE", "").startswith("loop-"):
+        return None
+    topic = args.topic.strip()
+    topic = topic if _SLUG.match(topic) else curation._slugify(topic)
+    return {"note": os.path.join(config.resolve_knowledge_dir(), index.LEARNINGS_REL,
+                                 topic + ".md")}
+
+
 #: The command and its subcommand -> the event and its fields.
 TABLE = {
     ("recall", None): ("search", _search),
@@ -111,6 +131,7 @@ TABLE = {
     ("plan", "claim"): ("loop-start", _loop_start),
     ("skill", "propose"): ("skill", _skill_proposed),
     ("skill", "promote"): ("skill", _skill_approved),
+    ("learn", None): ("loop-note", _loop_note),
 }
 
 
@@ -169,6 +190,19 @@ def _fingerprint(path, key):
                     hashlib.sha256).hexdigest()[:16]
 
 
+def _memory():
+    """Where the memory of this run really lies, or None.
+
+    None: none is set up, or nobody can say which one, for example because config.env
+    cannot be read. A crash can have that same cause, and it must not lose its line.
+    """
+    try:
+        kdir = config.resolve_knowledge_dir()
+        return os.path.realpath(kdir) if kdir else None
+    except Exception:  # noqa: BLE001 - see above
+        return None
+
+
 def _forget_old(day):
     oldest = datetime.date.fromisoformat(day) - datetime.timedelta(days=KEEP_DAYS)
     for path in usageswitch.day_files():
@@ -184,8 +218,11 @@ def _write(event):
     state = usageswitch.current_state()
     if state is None:
         return
-    if "plan" in event:
-        event = dict(event, plan=_fingerprint(event["plan"], state["key"]))
+    event = dict(event, **{name: _fingerprint(event[name], state["key"])
+                           for name in ("plan", "note") if name in event})
+    memory = _memory()
+    if memory is not None:
+        event = dict(event, memory=_fingerprint(memory, state["key"]))
     now = dates.utc_now_iso()
     path = os.path.join(usageswitch.folder(), now[:10] + ".jsonl")
     try:
@@ -201,6 +238,8 @@ def _write(event):
         os.write(fd, line)
     finally:
         os.close(fd)
+    if memory is not None:  # after the line: if this fails, the next line does it
+        usageswitch.add_memory(state, event["memory"], memory)
 
 
 def ended(args, code, exc=None):

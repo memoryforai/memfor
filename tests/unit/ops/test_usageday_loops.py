@@ -130,6 +130,12 @@ class LoopDayTestCase(DayTestCase):
 
     WORKED_OUT = {
         "day": DAY, "complete": True,
+        # No chat does anything here. HAIKU failed in A and in B; OPUS finished two tries of
+        # A and one of B, and the lost step of B is its fourth.
+        "memory": {"stepNotes": {HAIKU: {"none": {"tries": 2}},
+                                 OPUS: {"none": {"tries": 4, "finished": 3}}}},
+        "skills": {"tasksWithout": {"done": 4, "firstTry": 1, "tokens": {
+            "new": 930, "cached": 9300, "written": 93}}},
         "plans": {"made": 1, "tasks": 3, "tasksAddedMidway": 1, "ended": {"finished": 1}},
         "loops": {
             "started": 2,

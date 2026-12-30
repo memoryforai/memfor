@@ -8,12 +8,14 @@ import datetime
 import json
 import os
 import unittest
+from unittest import mock
 
 from tests.unit.ops._usage_support import UsageHomeTestCase
 from tests.unit.ops.test_sessionusage_counting import _loop_prompts
 
 import agentware_lib.ops.metrics.metricspricing as metricspricing  # noqa: E402
 import agentware_lib.ops.metrics.usagechats as usagechats  # noqa: E402
+import agentware_lib.ops.metrics.usagefailures as usagefailures  # noqa: E402
 import agentware_lib.ops.reviewprompts as reviewprompts  # noqa: E402
 
 OPUS, HAIKU = "claude-opus-5-6", "claude-haiku-5-5"
@@ -309,6 +311,56 @@ class TokensTest(ChatsTestCase):
         self.log(user("Hello"), answer("a", new=5))
         self.log(answer("b", "10:00:01", new=7), file="subagents/agent-1.jsonl")
         self.assertEqual(self.chat().start_text, 5)
+
+
+class LookBackTest(ChatsTestCase):
+    """Older chats, of which only those are read in whose files a name stands."""
+
+    def older(self, chat, written, *files):
+        """A chat last written at `written`; each file is (its name, a word in it)."""
+        for name, word in files:
+            self.log(user(word, written), chat=chat, file=name)
+        path = os.path.join(self.kdir, "logs", "sessions", chat, "main.jsonl")
+        if os.path.exists(path):
+            os.utime(path, (moment(written).timestamp(),) * 2)
+
+    def looked(self, *names, begin="2026-12-10T00:00:00", end="2026-12-20T00:00:00"):
+        """(the chats that were read, the logs that were read) for these names."""
+        collector = usagefailures.Collector()
+        with mock.patch.object(usagechats, "log_lines", wraps=usagechats.log_lines) as read:
+            usagechats.look_back(self.kdir, moment(begin), moment(end), set(names),
+                                 moment("2026-12-30T00:00:00"), collector)
+        logs = [os.path.relpath(call.args[0], os.path.join(self.kdir, "logs", "sessions"))
+                .replace("\\", "/") for call in read.call_args_list]
+        return [chat.folder for chat in collector.chats], logs
+
+    def test_only_chats_of_that_time(self):
+        for chat, written in (("before", "2026-12-09T23:59:59"), ("a", "2026-12-10T00:00:00"),
+                              ("b", "2026-12-19T23:59:59"), ("walk", "2026-12-20T00:00:00")):
+            self.older(chat, written, ("main.jsonl", "see x.md"))
+        self.assertEqual(self.looked("x.md"),
+                         (["a", "b"], ["a/main.jsonl", "b/main.jsonl"]))
+
+    def test_only_chats_with_one_of_the_names(self):
+        at = "2026-12-15T10:00:00"
+        self.older("a", at, ("main.jsonl", "C:\\kb\\learnings\\x.md"))
+        self.older("b", at, ("main.jsonl", "nothing"))
+        self.older("c", at, ("main.jsonl", "nothing"), ("subagents/h.jsonl", "y.md"))
+        self.assertEqual(self.looked("x.md", "y.md"), (
+            ["a", "c"], ["a/main.jsonl", "c/main.jsonl", "c/subagents/h.jsonl"]))
+        self.assertEqual(self.looked("z.md"), ([], []))
+
+    def test_no_logs_and_a_chat_that_died_before_its_log_was_copied(self):
+        self.assertEqual(self.looked("x.md"), ([], []))
+        self.older("a", "2026-12-15T10:00:00", ("subagents/h.jsonl", "x.md"))
+        self.assertEqual(self.looked("x.md"), ([], []))
+
+    def test_both_chats_have_the_name_of_the_folder(self):
+        self.log(user("Hello"), answer("a", new=1), chat="some-name")
+        collector = usagefailures.Collector()
+        [chat] = usagechats.chats(self.kdir, moment("2026-12-01T00:00:00"),
+                                  moment("2026-12-30T00:00:00"), collector)
+        self.assertEqual((chat.folder, collector.chats[0].folder), ("some-name",) * 2)
 
 
 if __name__ == "__main__":
