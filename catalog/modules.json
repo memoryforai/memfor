@@ -13404,6 +13404,7 @@
         "SENT",
         "_answer",
         "_fetched",
+        "_others_were_faster",
         "branches",
         "fetch",
         "no_answer",
