@@ -92,7 +92,7 @@ class Answer:
     def __init__(self, state, notes=(), commit=None, new=False, failed=False):
         self.state, self.notes = state, list(notes)
         self.commit, self.new, self.failed = commit, new, failed
-        self.aside = None
+        self.aside, self.added = None, ()  # added: the new files that a person has staged
         self.wrote, self.out, self.stays, self.began = {}, set(), {}, 0
         self.came = []
 
@@ -114,7 +114,7 @@ class _Job:
         self.out = set()      # files that are not in git with their text
         self.stays = {}       # {file: why it cannot go into git}
         self.waits, self.his, self.shut = None, {}, {}  # see savehidden.Waits
-        self.held, self.came = {}, []  # {new file: its text}, for savecopy; see Answer
+        self.held, self.came, self.added = {}, [], ()  # {new file: its text}; see Answer
 
     def say(self, situation, **parts):
         self.notes.append((situation, parts))
@@ -177,9 +177,10 @@ def _committer(clone, job, made, front, look):
             if saverundo.opened(clone) and not emptymerge.ended(clone):
                 raise _Begun()
             saveindex.alone(clone)
-            done = saverundo.run(
-                clone, *front, "commit", "-q", "-m", title, "-m", gitobjects.MARK, *FED,
-                inp=feed(files, b":(literal)"), env=made.environment())
+            with saverundo.own_words(clone):
+                done = saverundo.run(
+                    clone, *front, "commit", "-q", "-m", title, "-m", gitobjects.MARK, *FED,
+                    inp=feed(files, b":(literal)"), env=made.environment())
             if done.returncode in (0, 1) or not emptymerge.ended(clone):
                 break  # else a merge has met our lock right before the commit
         if done.returncode == 1 and _NOTHING.search(done.stdout):
@@ -214,14 +215,15 @@ def _tidy(clone, job):
     rows = gitenv.names(clone.top, "diff-index", "--cached", "-z", "--name-status",
                         "--no-renames", head or gitobjects.nothing(clone.top), "--",
                         *clone.mem)
-    staged = rows[1::2]
+    staged, by_kind = rows[1::2], {}
+    for kind, f in zip(rows[0::2], staged):
+        by_kind.setdefault(kind, []).append(f)
+    job.added, gone = by_kind.get("A", ()), by_kind.pop("D", [])
     job.waits = savehidden.Waits(clone, head)
     # What waits for a person's word stays staged: that is his word, and he can take it
     # back. Nothing goes along with it, for each commit names its files.
-    job.his = job.waits.hold([f for kind, f in zip(rows[0::2], staged) if kind != "D"],
-                             word=False)
-    by_hand, half = savehidden.taken_out(
-        clone, [f for kind, f in zip(rows[0::2], staged) if kind == "D"])
+    job.his = job.waits.hold(sum(by_kind.values(), []), word=False)
+    by_hand, half = savehidden.taken_out(clone, gone)
     local = sorted(f for f in job.waits.tracked() if notenames.local(clone.inner(f)))
     old = local + by_hand
     if old:
@@ -229,7 +231,7 @@ def _tidy(clone, job):
                                  "chore(kb): files leave git, they stay in the folder")
         saverundo.unstage(clone, old, commit)
         saveindex.place(clone)
-        gitenv.git(clone.top, "update-ref", "-m", "memfor save", "HEAD", commit, head)
+        saverundo.must(clone, "update-ref", "-m", "memfor save", "HEAD", commit, head)
         job.new = True
     if by_hand:
         job.say("out of git", file=by_hand)
@@ -512,6 +514,7 @@ def save(folder, team, wrote=None, area=None, title=None, limit=WAIT, beside=())
     answer = _saved(clone, job, wrote, limit)
     answer.wrote, answer.out, answer.stays = job.wrote, job.out, job.stays
     answer.began, answer.aside, answer.came = began, _lies(clone, team), job.came
+    answer.added = job.added
     return answer
 
 
@@ -522,7 +525,7 @@ def _commit_and_look(clone, job):
         try:
             with saveindex.held(clone) as index:
                 _commit(clone, job, index)
-        except _Begun:  # the copy of the index is gone, so git has nothing of this save
+        except (_Begun, saveindex.Open):  # the copy of the index is gone, if there was one
             _nothing_open(clone, job)
             raise
     except NotYet as exc:

@@ -100,6 +100,21 @@ class AfterTest(SendTestCase):
         self.assertIn("memfor: written: shared/learnings/all.md. It is for all teams", said)
         self.assertIsNone(self.text("shared/learnings/all.md"))
 
+    def test_a_note_beside_the_teams_is_named(self):
+        """The setting still leads to the top of a memory that has teams by now. It was not
+        saved, and nobody was told.
+        """
+        for name in ("learnings/a.md", "MAIN.md"):
+            wholefile.begin()
+            self.writes(name)
+            code, said = self.after()
+            self.assertIn("left out: %s: it lies beside the teams of this memory" % name, said)
+            self.assertEqual(code, 0)
+        for name in ("index.json", "logs/a.log", "README.md"):
+            wholefile.begin()
+            self.writes(name)
+            self.assertNotIn("beside the teams", self.after()[1])
+
     def test_the_note_of_the_person_is_named_first(self):
         plan, lists = "teams/ops/work/p/plan.md", "teams/ops/.schema"
         self.assertEqual(aftercommand._note_first([lists, plan, ONE]), [ONE, plan, lists])

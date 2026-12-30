@@ -154,11 +154,13 @@ def own(clone, path):
         return False
 
 
-def filters_now(clone, files):
-    """{file: the name of its filter}, as .gitattributes says it here now."""
+def filters_now(clone, files, gone=False):
+    """{file: the name of its filter}, as .gitattributes says it here now. `gone`: such a
+    list is deleted here, and that goes along. git would ask the one in its index still.
+    """
     said = gitenv.in_groups(gitenv.git(
-        clone.top, "check-attr", "-z", "--stdin", "filter",
-        inp=gitenv.feed(files)).stdout) if files else []
+        clone.top, "check-attr", "-z", "--stdin", "filter", inp=gitenv.feed(files),
+        index=clone.own + "/memfor/no-index" if gone else None).stdout) if files else []
     return {path: name for path, name in zip(said[0::3], said[2::3])
             if name not in ("unspecified", "unset", "set", "")}
 
@@ -403,21 +405,23 @@ def hidden(clone, area, gone):
     return sorted(set(found.values()))
 
 
-def without_ignored(folder, data):
-    """The data of an index without the notes that git ignores in `folder`: a plan goes to
-    everybody, so it must not name them. As it is if git says nothing.
+def ignored(folder, paths):
+    """Those of these paths in `folder` that git ignores there; none if git says nothing. A
+    plan or a proposal goes to everybody, so it must not name them.
     """
     clone = gitenv.Clone(folder)
-    if not clone.known:
-        return data
-    paths = {entry.get("path"): clone.pre + entry["path"] for entry in data["entries"]
-             if entry.get("path")}
-    # Here also one that git has all the same: that counts as shared, so no --no-index.
+    if not clone.known or not paths:
+        return set()
+    # Not one that git has all the same: that counts as shared, so no --no-index.
     said = gitenv.git(clone.top, "check-ignore", "-z", "--stdin", ok=False,
-                      inp=gitenv.feed(sorted(set(paths.values()))))
-    ignored = set(gitenv.in_groups(said.stdout))
-    return dict(data, entries=[entry for entry in data["entries"]
-                               if paths.get(entry.get("path")) not in ignored])
+                      inp=gitenv.feed(sorted({clone.pre + path for path in paths})))
+    return {path[len(clone.pre):] for path in gitenv.in_groups(said.stdout)}
+
+
+def without_ignored(folder, data):
+    """The data of an index without the notes that git ignores in `folder`."""
+    left_out = ignored(folder, {e["path"] for e in data["entries"] if e.get("path")})
+    return dict(data, entries=[e for e in data["entries"] if e.get("path") not in left_out])
 
 
 # --- what a hook has added ---------------------------------------------------
@@ -517,6 +521,7 @@ _EXPORTS = [
     "carried_away",
     "named_badly",
     "hidden",
+    "ignored",
     "without_ignored",
     "may_stay",
     "lost_id",

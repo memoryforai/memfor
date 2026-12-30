@@ -140,6 +140,20 @@ class LockFileTest(SaverTestCase):
             self.assertEqual(self.add().returncode, 0)
         self.assertFalse(os.path.exists(self.lock))
 
+    def test_the_lock_file_of_a_branch_stops_no_save(self):
+        """The attack of task 16, round 85: a kill in the middle of `update-ref`. A file that
+        was taken out of git goes in a commit of its own, and that call stumbled for good.
+        """
+        note = self.note("ops", "mine.md")
+        self.save("ops")
+        self.git("rm", "-q", "--cached", note)
+        self.put(".gitignore", "mine.md\n")
+        self.write(self.clone.own + "/refs/heads/main.lock", "")
+        said = self.told(self.save("ops", self.note("ops", "next.md")))
+        self.assertIn("out of git, for everybody: " + note, said)
+        self.assertNotIn("not in git yet", said)
+        self.assertNotIn(note, self.files())
+
     def test_the_lock_file_of_a_git_at_work_stays(self):
         self.write(self.lock, "")
         with mock.patch.object(saverundo, "living", lambda clone: {"1"}), \
@@ -149,6 +163,20 @@ class LockFileTest(SaverTestCase):
         self.assertTrue(saverundo.is_busy(done))
         self.assertTrue(os.path.exists(self.lock))
         self.assertIn("another git command is running", gitenv.why(done))
+
+    def test_the_words_of_a_person_s_commit_stay(self):
+        """Round 85: his commit fails because memfor was faster, and only this file has them."""
+        path = self.clone.own + "/COMMIT_EDITMSG"
+        for words in ("What I have typed\n", "caf\udce9\n"):
+            with open(path, "w", encoding="utf-8", errors="surrogateescape", newline="") as f:
+                f.write(words)
+            self.assertSaved(self.save("ops", self.note("ops", "a.md", words[:3])))
+            with open(path, encoding="utf-8", errors="surrogateescape", newline="") as f:
+                self.assertEqual(f.read(), words)
+        with saverundo.own_words(self.clone):
+            self.write(path, "he has written meanwhile\n")
+        with open(path) as f:
+            self.assertEqual(f.read(), "he has written meanwhile\n")
 
     def test_a_lock_file_that_goes_by_itself(self):
         self.write(self.lock, "")

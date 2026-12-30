@@ -3,6 +3,7 @@
 Run: python3 -m unittest tests.unit.ops.test_saveindex -v
 """
 
+import contextlib
 import os
 import shutil
 import signal
@@ -19,6 +20,7 @@ import agentware_lib.ops.saverundo as saverundo  # noqa: E402
 
 NOTE = "teams/ops/work/new.md"
 KNOWN = "teams/ops/work/list.md"
+real = saveindex.Held._create
 
 
 class IndexTestCase(SaverTestCase):
@@ -65,6 +67,32 @@ class IndexTestCase(SaverTestCase):
 
 
 class HeldTest(IndexTestCase):
+
+    def test_a_rebase_never_meets_the_lock(self):
+        """The attack of task 16, round 85: git takes the lock anew for each commit of it, so
+        one that memfor held only to look broke the rebase off.
+        """
+        for folder, open_ in (("rebase-merge", True), ("rebase-apply", True),
+                              ("rebase-merge", False)):
+            at = os.path.join(self.clone.own, folder)
+            os.makedirs(at)
+            self.write(at + ("/head-name" if open_ else "/autostash"), "x\n")
+            taken = []
+            with self.subTest(folder, open=open_), mock.patch.object(
+                    saveindex.Held, "_create", lambda held: taken.append(1) or real(held)):
+                with (self.assertRaises(saveindex.Open) if open_
+                      else contextlib.nullcontext()), saveindex.held(self.clone):
+                    pass
+                self.assertEqual(bool(taken), not open_)
+            shutil.rmtree(at)
+
+    def test_a_question_takes_no_lock_of_a_person_s_index(self):
+        """`git status` would write the times of the files down, and take it for that."""
+        self.save("ops", self.note("ops", "a.md"))
+        before = os.stat(self.index)
+        os.utime(self.path(KNOWN), (1e9, 1e9))
+        gitenv.git(self.repo, "status", "--porcelain")
+        self.assertEqual(os.stat(self.index), before)
 
     def test_what_a_person_types_is_refused_and_changes_nothing(self):
         self.put(KNOWN, "mine\n")

@@ -334,4 +334,20 @@ SAVING_ROWS = (
      "my unsent commits too (`savelook.private`): my text stays in my folder and is named",
      LOCAL, 22, "tests.unit.ops.test_savelook",
      "merge my change of it: the note that became private is on the server again"),
+    ("kb:a-folder-of-teams-alone-makes-no-teams", "kb_integrity",
+     "A memory with its own documents at the top is one without teams, also if a folder "
+     "`teams` lies in it, until one of them holds what memfor writes into a team "
+     "(`core.kblayout.flat`)",
+     LOCAL, 22, "tests.unit.core.test_kblayout",
+     "ask only whether the folder is there: a note about football ends every save"),
+    ("kb:a-plan-that-git-ignores-is-not-named", "kb_integrity",
+     "A run on a plan that git ignores leaves its line in `fleet/` and its commit without "
+     "the name and the title of the plan (`scripts/loop/kbsync.sh`)",
+     LOCAL, 22, "tests.integration.test_loop_fleet_sink",
+     "ask nothing: the title of a private plan is the message of a commit"),
+    ("kb:a-rebase-never-meets-the-lock", "kb_integrity",
+     "Before memfor takes git's lock it looks whether a rebase of the person is running "
+     "(`saveindex.Held.take`), for git takes that lock anew for each commit of it",
+     LOCAL, 22, "tests.unit.ops.test_saveindex",
+     "look only inside the lock: a running rebase breaks off in the middle"),
 )

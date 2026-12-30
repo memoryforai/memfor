@@ -2980,6 +2980,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/core/test_kblayout.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/core/test_linkedpath.py"
     },
     {
@@ -5681,6 +5686,7 @@
         "_ensure_kb_gitignore",
         "_gitignore_rule_line",
         "_kb_schema_read",
+        "flat",
         "kb_pointable"
       ],
       "depended_on_by": [
@@ -5697,6 +5703,7 @@
         "agentware_lib.knowledge.index.indexlock",
         "agentware_lib.knowledge.index.indexread",
         "agentware_lib.knowledge.index.indexrebuild",
+        "agentware_lib.ops.gitenv",
         "agentware_lib.ops.kbgit",
         "agentware_lib.ops.orgmigrate",
         "agentware_lib.ops.planlint",
@@ -5711,15 +5718,16 @@
       ],
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [
+        "agentware_lib.core.orgkeys",
         "agentware_lib.core.wholefile"
       ],
       "layer": "core",
       "name": "agentware_lib.core.kblayout",
       "not_owns": "config.env values or knowledge-dir resolution (see agentware_lib.core.config), repo-root/CLI anchors (see agentware_lib.core.paths), or the index.json SCHEMA and its readers/writers (see agentware_lib.knowledge.index, which imports INDEX_REL from here so the filename has exactly one definition).",
-      "owns": "the knowledge-dir-relative layout NAMES — the `.initialized` sentinel, the entry document (`MAIN.md`), the derived index (`index.json`), the `.gitignore` rules/content, the non-indexed dir tuple and the list of what memfor sends by itself (`OWN_DIRS`, `OWN_FILES`) — plus the idempotent `_ensure_kb_gitignore` scaffolder and the read-only `kb_pointable` target guard that answers \"is this directory safe to point the KB pointer at?\".",
+      "owns": "the knowledge-dir-relative layout NAMES — the `.initialized` sentinel, the entry document (`MAIN.md`), the derived index (`index.json`), the `.gitignore` rules/content, whether a memory is one without teams (`flat`), the non-indexed dir tuple and the list of what memfor sends by itself (`OWN_DIRS`, `OWN_FILES`) — plus the idempotent `_ensure_kb_gitignore` scaffolder and the read-only `kb_pointable` target guard that answers \"is this directory safe to point the KB pointer at?\".",
       "path": "scripts/agentware_lib/core/kblayout.py",
       "test_file": "tests/unit/core/test_kblayout.py",
-      "test_file_present": false,
+      "test_file_present": true,
       "verbs": []
     },
     {
@@ -5828,6 +5836,7 @@
       "depended_on_by": [
         "agentware_lib.core.config.orgresolve",
         "agentware_lib.core.frontmatter",
+        "agentware_lib.core.kblayout",
         "agentware_lib.core.placecheck",
         "agentware_lib.core.sayteam",
         "agentware_lib.features.aftercommand",
@@ -9592,7 +9601,8 @@
         "agentware_lib.ops.checkupemit",
         "agentware_lib.ops.checkuphealth",
         "agentware_lib.ops.checkupprobes",
-        "agentware_lib.ops.planauthor.planedit"
+        "agentware_lib.ops.planauthor.planedit",
+        "agentware_lib.ops.savelist"
       ],
       "layer": "ops",
       "name": "agentware_lib.ops.checkupcmd",
@@ -10188,6 +10198,7 @@
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
         "agentware_lib.core.filelock",
+        "agentware_lib.core.kblayout",
         "agentware_lib.core.notenames",
         "agentware_lib.core.say",
         "agentware_lib.ops.gitindex",
@@ -10537,6 +10548,7 @@
         "_alone",
         "_bare",
         "_exact",
+        "_hides",
         "_in_blocks",
         "_in_pieces",
         "_maybe",
@@ -12100,6 +12112,7 @@
         "_quoted",
         "as_one",
         "named",
+        "old_names",
         "without"
       ],
       "depended_on_by": [
@@ -12120,7 +12133,7 @@
       "layer": "ops",
       "name": "agentware_lib.ops.saveagain",
       "not_owns": "the answer of the server (agentware_lib.ops.saveserver); when it is tried again (agentware_lib.ops.savesend); the sentences (agentware_lib.core.say).",
-      "owns": "without(), the same without some files, when the server, a hook or a lock says no to them; as_one(), all that is not on the server as one commit with the last texts, so that what was in between never goes out; named(), the files that a refusal names, with those that have to stay for the others.",
+      "owns": "without(), the same without some files, when the server, a hook or a lock says no to them; as_one(), all that is not on the server as one commit with the last texts, so that what was in between never goes out; named(), the files that a refusal names, with those that have to stay for the others (old_names()).",
       "path": "scripts/agentware_lib/ops/saveagain.py",
       "test_file": "tests/unit/ops/test_saveagain.py",
       "test_file_present": true,
@@ -12281,6 +12294,7 @@
         "_read",
         "_renamed",
         "_rewritten",
+        "_taken",
         "leaving",
         "taken_out"
       ],
@@ -12313,6 +12327,7 @@
     {
       "anchor_symbols": [
         "Held",
+        "Open",
         "_end_well",
         "_gone",
         "_identity",
@@ -12419,6 +12434,7 @@
         "filters_now",
         "flagged",
         "hidden",
+        "ignored",
         "is_file",
         "left_out",
         "listed",
@@ -12438,6 +12454,7 @@
       "depended_on_by": [
         "agentware_lib.features.skillpropose",
         "agentware_lib.ops.audit",
+        "agentware_lib.ops.checkupcmd",
         "agentware_lib.ops.hookadds",
         "agentware_lib.ops.saveadded",
         "agentware_lib.ops.savecopy",
@@ -12507,6 +12524,7 @@
         "_kept",
         "_lines_back",
         "_log",
+        "_named",
         "_no_branch",
         "_on_in_another_place",
         "_only_a_memory",
@@ -12732,9 +12750,12 @@
         "_works_in",
         "cut",
         "free",
+        "in_steps",
         "is_busy",
         "living",
+        "must",
         "opened",
+        "own_words",
         "prune",
         "put_back",
         "run",
@@ -12771,7 +12792,7 @@
       "layer": "ops",
       "name": "agentware_lib.ops.saverundo",
       "not_owns": "the person's open work itself, which nothing here ends or changes; the copy of what is written meanwhile (agentware_lib.ops.saver); the move and when a cut one is put right (agentware_lib.ops.savemove); how git is called (agentware_lib.ops.gitenv).",
-      "owns": "living(), whether a git runs in this clone; free(), the way past the lock file of a dead git, and run(), a git call that goes it; opened(), stop() and stopped(), what a person has open in git here and why nobody may commit now; cut(), the move of the folder that a kill has cut, and put_back(), which gives its files the text of the branch again.",
+      "owns": "living(), whether a git runs in this clone; free(), the way past the lock file of a dead git, and run() and must(), a git call that goes it; own_words(), the words of a person's commit that memfor's own would write over; opened(), in_steps(), stop() and stopped(), what a person has open in git here and why nobody may commit now; cut(), the move of the folder that a kill has cut, and put_back(), which gives its files the text of the branch again.",
       "path": "scripts/agentware_lib/ops/saverundo.py",
       "test_file": "tests/unit/ops/test_saverundo.py",
       "test_file_present": true,
@@ -12834,6 +12855,7 @@
         "REFUSED",
         "SENT",
         "_answer",
+        "_fetched",
         "branches",
         "fetch",
         "no_answer",

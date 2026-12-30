@@ -134,6 +134,39 @@ class EmitFleetLineTest(FleetSinkHarness):
         self.assertIn("--tasks-done 1", argv)
         self.assertIn("--promise-status pending", argv)
 
+    def test_a_plan_that_git_ignores_is_not_named(self):
+        """Neither its name nor its title may go to everybody: the line of the run, the
+        commit of a failed run, and the commit of a run that has ended well."""
+        for name, ignored in (("open", False), ("private", True)):
+            d, calls = self.stub_toolkit()
+            if os.path.exists(calls):
+                os.unlink(calls)
+            if ignored:
+                subprocess.run(["git", "init", "-q", self.docs], check=True)
+                with open(os.path.join(self.docs, ".gitignore"), "w") as f:
+                    f.write("plan.md\n")
+            kdir = os.path.join(self.root, "kb")
+            os.makedirs(os.path.join(kdir, "fleet"), exist_ok=True)
+            open(os.path.join(kdir, ".initialized"), "w").close()
+            with open(os.path.join(d, "scripts", "agentware"), "r+", encoding="utf-8") as f:
+                text = f.read()
+                f.seek(0)
+                f.write(text.replace("#!/bin/bash\n", (
+                    '#!/bin/bash\n[[ "$1" == config ]] && { echo "%s"; exit 0; }\n' % kdir)))
+            rc, out = self.run_bash(
+                'kb_autocommit_enabled() { true; }\nkb_push_enabled() { false; }\n'
+                'source "%s"\nLOOP_OUTCOME=completed\ncommit_fleet_sink_only\nrun_kb_sync\n'
+                % KBSYNC, cwd=d)
+            self.assertEqual(rc, 0, out)
+            with open(calls, encoding="utf-8") as f:
+                said = [row for row in f.read().split("\n")
+                        if row.startswith(("fleet-emit", "kb-git")) and "--help" not in row]
+            with self.subTest(name):
+                self.assertEqual(len(said), 4, said)
+                for row in said:
+                    named = "demo" in row
+                    self.assertEqual(named, not ignored, row)
+
     def test_it_reports_the_promise_signalled_once_the_done_stamp_exists(self):
         d, calls = self.stub_toolkit()
         os.makedirs(os.path.join(self.state), exist_ok=True)

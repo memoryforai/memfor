@@ -49,6 +49,9 @@ _MOVED = ("git ignored it until its team got another name, and no line of an ign
 #: git's own words in its log for a commit that was made in this clone.
 _MADE_HERE = re.compile(r"commit\b|(rebase|pull)\b.*\((pick|reword|edit|squash|fixup|"
                         r"continue)\)|cherry-pick\b|am\b|revert\b")
+#: Of those the ones that do not say what they take out, and what makes commits anew.
+_UNSAID = re.compile(r"commit \((amend|merge)\)")
+_ANEW = re.compile(r"filter-branch\b|rebase\b.*\((squash|fixup)\)")
 
 
 # --- taken out of git by hand -------------------------------------------------
@@ -132,22 +135,37 @@ def _rewritten(clone, log, before):
     """
     seen = [(words.startswith("reset:"), n)  # `git reset` can lead back to it
             for n, (commit, words) in enumerate(log) if commit == before]
-    at = min(seen, default=(True, 0))[1]
-    pairs, was, back = [], before, None
-    for commit, words in reversed(log[:at]):
+    steps = log[:min(seen, default=(True, 0))[1]]
+    # A plain commit says itself what it takes out, as long as it is there.
+    tells = _MADE_HERE if any(_ANEW.match(words) for _, words in steps) else _UNSAID
+    pairs, after_reset, was, back = [], [], before, None
+    for commit, words in reversed(steps):
         if words.startswith("reset:"):
             back = back or was
         else:
-            if _MADE_HERE.match(words) and "(memfor " not in words:
-                pairs.append("%s %s" % (commit, back or was))
+            if back and _MADE_HERE.match(words):
+                after_reset.append((commit, back))
+            elif tells.match(words) and "(memfor " not in words:
+                pairs.append((commit, was))
             back = None
         was = commit
-    if not pairs:
-        return set()
+    out = _taken(clone, after_reset)
+    if out:  # what only the commit had that he took back is not in git yet, and new
+        out &= {*gitenv.names(clone.top, "ls-tree", "-r", "-z", "--name-only", "--full-tree",
+                              before), *gitenv.names(
+            clone.top, "log", "-z", "--format=", "--name-only", "--fixed-strings",
+            "--grep=" + gitobjects.MARK, *(old for _, old in after_reset), "^" + before,
+            "--", *clone.mem)}
+    return out | _taken(clone, pairs)
+
+
+def _taken(clone, pairs):
+    """The files that these steps have taken out, each [(the commit after it, before it)]."""
     said = gitenv.git(clone.top, "diff-tree", "--stdin", "--no-commit-id", "-r", "-z",
                       "--name-only", "-M100%", "--diff-filter=D", "--", *clone.mem,
-                      inp=("\n".join(pairs) + "\n").encode(), ok=False)
-    return set(gitenv.in_groups(said.stdout)) if not said.returncode else set()
+                      inp="".join("%s %s\n" % pair for pair in pairs).encode(),
+                      ok=False) if pairs else None
+    return set(gitenv.in_groups(said.stdout)) if said and not said.returncode else set()
 
 
 def _by_hand(clone, before, now):
@@ -306,13 +324,13 @@ class Waits:
         how = self.moved[path]
         return not how or savelist.filters_now(self.clone, [path]).get(path) != how
 
-    def _plain(self, files):
+    def _plain(self, files, gone):
         """{file: why} of those whose text in git a filter has made, and that have another
-        one now or none.
+        one now or none. `gone`: see savelist.filters_now.
         """
         have = self.tracked()
         files = [f for f in files if have[f] in self._made]
-        now = savelist.filters_now(self.clone, files)
+        now = savelist.filters_now(self.clone, files, gone)
         return {f: _PLAIN % self._made[have[f]] for f in files
                 if now.get(f) != self._made[have[f]]}
 
@@ -321,11 +339,13 @@ class Waits:
         is not the last commit of this look. `word` False: whether or not a person has
         added them.
         """
-        files = [f for f in files if os.path.lexists(self.clone.on_disk(f))]
+        gone = set(savelist.missing(self.clone, files))
+        files = [f for f in files if f not in gone]
         have = self.tracked()
         known = have if known is None else set(known)
         out = {f: why for f, why in ((f, self._new(f)) for f in files if f not in known) if why}
-        out.update(self._plain([f for f in files if f in have]) if self._made else ())
+        out.update(self._plain([f for f in files if f in have], any(
+            f.endswith(".gitattributes") for f in gone)) if self._made else ())
         return {f: why for f, why in out.items() if f not in self.yes()} if word and out else out
 
     def _new(self, path):

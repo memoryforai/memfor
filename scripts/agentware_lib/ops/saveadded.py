@@ -133,8 +133,8 @@ class Commits:
         if files:
             saverundo.unstage(self.clone, files, new)
             saveindex.place(self.clone)
-        if not gitenv.git(self.clone.top, "update-ref", "-m", "memfor save", self.branch,
-                          new, now, ok=False).returncode:
+        if not saverundo.run(self.clone, "update-ref", "-m", "memfor save", self.branch,
+                             new, now).returncode:
             return True
         saverundo.unstage(self.clone, files)
         return False

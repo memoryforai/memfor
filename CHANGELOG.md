@@ -173,9 +173,24 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
   --soft`, in a merge that you finish by hand, and if you erase it from the history.
 - **A note that somebody else has taken out of git and ignores does not come back.** If you
   had changed it meanwhile, your save brought it back for everybody. Your text stays on this
-  computer now and is named, and the other notes go. Without a line in `.gitignore` the
-  changed note goes as before.
-- **The night's proposals name no note that git ignores.**
+  computer now and is named, and the other notes go; also after `kb-git pull`, and while the
+  news of the others wait. If a commit of your own waits beside it, nothing goes until you
+  type `kb-git push --as-one`, for the text would stand in the history. Without a line in
+  `.gitignore` the changed note goes as before.
+- **What git ignores is named nowhere.** The night's proposals and the workorders of
+  `checkup` name no such note or plan. After a run on a plan that git ignores, neither the
+  commit nor the line in `fleet/` has its name or its title.
+- **A folder `teams` in a memory of one person changes nothing.** Every save there ended
+  without a word: the note stayed on this computer. memfor takes the memory for one with
+  teams only if there is a member list, or something of memfor in one of them.
+- **A rebase of yours is not broken off by a save.** git takes its lock anew for each
+  commit, and could meet that of memfor, which only looked. It looks before that now.
+- **What you do by hand in git stays as it is**: `FETCH_HEAD` (from git 2.29 on), so
+  `git merge FETCH_HEAD` merges what you have fetched, and the words of a commit that has
+  failed, in `.git/COMMIT_EDITMSG`.
+- **A kill can no longer leave a lock file of a branch that stops all saves.**
+- **An old encoding in a `.gitignore` stops no command.** One `ü` from an old editor ended
+  the night and the first note of a new clone.
 - **A branch that gets another name stops no save**, also right after a kill.
 - **A pull that a save has cut short stops no save any more.** `git pull --rebase
   --autostash` then left an almost empty folder in `.git`, and memfor took it for an open
@@ -192,7 +207,9 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
   words that end in `-ghs` or `-xapp` are none.
 - **A file that a git filter encrypts does not go out in plain text** when its line in
   `.gitattributes` is gone, changed or loses a conflict. It is left out and named too,
-  also if the git of a colleague has sent an older text of it in plain meanwhile.
+  also if the git of a colleague has sent an older text of it in plain meanwhile, or if
+  the whole `.gitattributes` is deleted.
+- **A key of Stripe for tests (`sk_test_…`) is named** as something that may be a password.
 - **Your own list of ignored files counts wherever your shell keeps it**, with
   `XDG_CONFIG_HOME`, `GIT_CONFIG_GLOBAL` and `GIT_CONFIG_COUNT` too. memfor's git did not
   know such a list, so a file that you ignore everywhere went out. Only the two lists are

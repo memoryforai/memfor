@@ -34,6 +34,12 @@
 # What the last line of the run has to add; empty when nothing is left to do.
 KB_SYNC_LEFT=""
 
+# plan_stays_here — does git ignore the plan of this run? Then neither its name nor its
+# title goes to everybody: not as the message or the tag of a commit, not in the fleet line.
+plan_stays_here() {
+  git -C "$DOCS_DIR" check-ignore -q plan.md 2>/dev/null
+}
+
 # emit_fleet_line — write+STAGE the ONE committed terminal event of this run (R-ORG-06).
 #
 # The local twin is emit_terminal_metric (outcome.sh), which appends the same
@@ -54,7 +60,8 @@ KB_SYNC_LEFT=""
 emit_fleet_line() {
   [[ -x scripts/agentware ]] || return 0
   scripts/agentware fleet-emit --help >/dev/null 2>&1 || return 0
-  local done_n open_n total promise
+  local done_n open_n total promise name="$FEATURE_NAME"
+  if plan_stays_here; then name=""; fi
   open_n="$(open_markers 2>/dev/null || echo 0)"
   done_n=$(grep -cE '^[[:space:]]*-[[:space:]]*✅[[:space:]]*\*\*[0-9]' "$DOCS_DIR/plan.md" 2>/dev/null || true)
   total=$(( ${open_n:-0} + ${done_n:-0} ))
@@ -64,7 +71,7 @@ emit_fleet_line() {
     promise="pending"
   fi
   scripts/agentware fleet-emit \
-    --outcome "$LOOP_OUTCOME" --feature "$FEATURE_NAME" \
+    --outcome "$LOOP_OUTCOME" --feature "$name" \
     --ts "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" \
     --iterations-used "${LOOP_ITERATIONS_USED:-0}" --max "${MAX_ITERATIONS:-0}" \
     --tasks-total "${total:-0}" --tasks-done "${done_n:-0}" \
@@ -93,8 +100,10 @@ commit_fleet_sink_only() {
   [[ -z "$kdir" || ! -f "$kdir/.initialized" ]] && return 0
   emit_fleet_line
   [[ -d "$kdir/fleet" ]] || return 0
+  local name="$FEATURE_NAME"
+  if plan_stays_here; then name="a plan that git ignores"; fi
   scripts/agentware kb-git commit --only fleet --tag fleet \
-    --message "terminal $LOOP_OUTCOME for $FEATURE_NAME" || true
+    --message "terminal $LOOP_OUTCOME for $name" || true
   FLEET_SINK_COMMITTED=true
 }
 
@@ -126,7 +135,8 @@ run_kb_sync() {
       exit 1
     fi
 
-    local kb_tag="${FEATURE#[0-9][0-9][0-9][0-9][0-9][0-9]-}"
+    local kb_tag="${FEATURE#[0-9][0-9][0-9][0-9][0-9][0-9]-}" private=""
+    if plan_stays_here; then private=1 kb_tag="kb"; fi
 
     # Meaningful commit subject (feature 260625-autocommit-message-fix, Task 1.1).
     # Instead of the generic "sync <dirs> (N files)" boilerplate, describe WHAT
@@ -136,7 +146,7 @@ run_kb_sync() {
     # changed-knowledge-entry / dir-list summary, and keep the default `chore`.
     local kb_msg_args=()
     local plan_title=""
-    if [[ -f "$DOCS_DIR/plan.md" ]]; then
+    if [[ -f "$DOCS_DIR/plan.md" && -z "$private" ]]; then
       # First "# Plan: <title>" line (any leading #'s); strip the marker, trim
       # surrounding whitespace, and truncate so the subject stays one sane line.
       plan_title="$(sed -n 's/^#*[[:space:]]*Plan:[[:space:]]*//p' "$DOCS_DIR/plan.md" | head -1)"

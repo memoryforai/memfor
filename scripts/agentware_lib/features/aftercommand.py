@@ -50,6 +50,8 @@ NOT_BY_ITSELF = {
         "it saves and sends itself, with the member list, and looks whether the team is "
         "its own on the server",
 }
+_BESIDE = ("it lies beside the teams of this memory, and each save takes only what lies in "
+           "one of them. The setting of this terminal leads to the memory, not to a team")
 ASIDE = savewritten.ASIDE
 _note_first = savewritten.note_first
 
@@ -83,10 +85,15 @@ def _inner(clone, path):
 
 
 def _by_team(clone, files):
-    """{team, None for a flat memory: {file: text}}, and the files for all teams."""
-    teams, shared = {}, []
+    """{team, None for a flat memory: {file: text}}, the files for all teams, and the notes
+    that lie beside the teams: a setting leads to the top of a memory that has some.
+    """
+    teams, shared, beside = {}, [], []
     for path, text in files.items():
         inner = _inner(clone, path)
+        name = path[len(clone.pre):] if clone.known else ""
+        if inner is None and notenames.own_place(name) and not notenames.local(name):
+            beside.append(path)
         if not inner or notenames.local(inner) or wholefile.is_side_file(path):
             continue
         team = clone.team_of(path) if clone.known else None
@@ -94,7 +101,7 @@ def _by_team(clone, files):
             shared.append(path)
         else:
             teams.setdefault(team, {})[path] = text
-    return teams, shared
+    return teams, shared, beside
 
 
 # --- the save ----------------------------------------------------------------
@@ -113,8 +120,9 @@ def _all(kdir, code):
     """Save what the command has written, team by team, the caller's last."""
     folder, mine, _area = staging._memory_of(kdir)
     clone = gitenv.Clone(folder)
-    teams, shared = _by_team(clone, savewritten.files_for_git(clone, folder))
-    lines = [say.saved("shared", file=_note_first(shared), shared=os.path.join(
+    teams, shared, beside = _by_team(clone, savewritten.files_for_git(clone, folder))
+    lines = [say.saved("left out", file=_note_first(beside), why=_BESIDE)] if beside else []
+    lines += [say.saved("shared", file=_note_first(shared), shared=os.path.join(
         folder, orgkeys.ORG_SHARED_DIR))] if shared else []
     for team in sorted(teams, key=lambda name: (name == mine, name or "")):
         more, code = savewritten.Save(folder, team, teams[team]).run(code)

@@ -100,11 +100,11 @@ _256 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.foreignfolder` | `tests/unit/core/test_foreignfolder.py` | 3 |
 | `agentware_lib.core.frontmatter` | `tests/unit/core/test_frontmatter.py` | 34 |
 | `agentware_lib.core.gitio` | `tests/unit/core/test_gitio.py` | 27 |
-| `agentware_lib.core.kblayout` | `tests/unit/core/test_kblayout.py` | 24 |
+| `agentware_lib.core.kblayout` | `tests/unit/core/test_kblayout.py` | 25 |
 | `agentware_lib.core.linkedpath` | `tests/unit/core/test_linkedpath.py` | 7 |
 | `agentware_lib.core.notenames` | `tests/unit/core/test_notenames.py` | 12 |
 | `agentware_lib.core.orgidentity` | `tests/unit/core/test_orgidentity.py` | 2 |
-| `agentware_lib.core.orgkeys` | `tests/unit/core/test_orgkeys.py` | 20 |
+| `agentware_lib.core.orgkeys` | `tests/unit/core/test_orgkeys.py` | 21 |
 | `agentware_lib.core.paths` | `tests/unit/core/test_paths.py` | 42 |
 | `agentware_lib.core.personterminal` | `tests/unit/core/test_personterminal.py` | 2 |
 | `agentware_lib.core.pkgchannel` | `tests/unit/core/test_pkgchannel.py` | 6 |
@@ -251,7 +251,7 @@ _256 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.ops.savehidden` | `tests/unit/ops/test_savehidden.py` | 5 |
 | `agentware_lib.ops.saveindex` | `tests/unit/ops/test_saveindex.py` | 5 |
 | `agentware_lib.ops.savekeys` | `tests/unit/ops/test_savekeys.py` | 6 |
-| `agentware_lib.ops.savelist` | `tests/unit/ops/test_savelist.py` | 14 |
+| `agentware_lib.ops.savelist` | `tests/unit/ops/test_savelist.py` | 15 |
 | `agentware_lib.ops.savelists` | `tests/unit/ops/test_savelists.py` | 4 |
 | `agentware_lib.ops.savelook` | `tests/unit/ops/test_savelook.py` | 2 |
 | `agentware_lib.ops.savemerge` | `tests/unit/ops/test_savemerge.py` | 3 |

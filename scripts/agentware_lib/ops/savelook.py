@@ -114,31 +114,48 @@ def foreign(clone, ours, up):
     return None
 
 
-def private(look):
-    """The files that I have changed, that the others have taken out of git, and that a list
-    of ignored files names there: my text would bring them back for everybody. `look`: the
-    fetchedlook.Look of this round.
-    """
-    clone, there = look.clone, gitobjects.entries(look.clone.top, look.up)
-    files = {path: look.follow(path) for path, (old, new) in gitobjects.changed(
-        clone.top, look.base, look.ours).items() if old and new}
-    files = {at: path for path, at in files.items() if at and at not in there}
+def _named(clone, rev, files):
+    """Those of `files` that a list of ignored files names in this commit."""
     if not files:
-        return []
+        return set()
+    lists = [path for path in gitobjects.entries(clone.top, rev)
+             if path.rsplit("/", 1)[-1] == ".gitignore"]
     with tempfile.TemporaryDirectory(dir=clone.memfor, prefix="tmp-") as tree:
-        lists = [path for path in there if path.rsplit("/", 1)[-1] == ".gitignore"]
-        for path, text in gitobjects.texts(clone.top, look.up, lists).items():
+        for path, text in gitobjects.texts(clone.top, rev, lists).items():
             os.makedirs(os.path.dirname(os.path.join(tree, path)), exist_ok=True)
             with open(os.path.join(tree, path), "wb") as f:
                 f.write(text or b"")
-        for at in files:
-            os.makedirs(os.path.dirname(os.path.join(tree, at)), exist_ok=True)
+        for path in files:
+            os.makedirs(os.path.dirname(os.path.join(tree, path)), exist_ok=True)
         said = gitenv.git(tree, "--git-dir=" + clone.own, "--work-tree=" + tree,
                           "check-ignore", "--no-index", "-z", "--stdin",
                           inp=gitenv.feed(files), ok=False)
     if said.returncode not in (0, 1):
         raise gitenv.GitError(gitenv.why(said))
-    return sorted(files[at] for at in gitenv.in_groups(said.stdout))
+    return set(gitenv.in_groups(said.stdout))
+
+
+def private(look, added=()):
+    """The files of my unsent commits that the server does not have and that a list of
+    ignored files names there: they would bring back for everybody what the others have made
+    private. `look`: the fetchedlook.Look of this round.
+
+    One that both had goes back whenever I have changed it. A new one only if neither my
+    list nor the one that both had names it: else I have added it in spite of the line, or
+    have taken the line out. `added`: those that a person has staged for this save.
+    """
+    clone, there = look.clone, gitobjects.entries(look.clone.top, look.up)
+    rows = gitobjects.changed(clone.top, look.base, look.ours)
+    if not any(path.rsplit("/", 1)[-1] == ".gitignore"
+               for path in gitobjects.changed(clone.top, look.ours, look.up)):
+        rows = {path: row for path, row in rows.items() if row[0]}  # we have the same lists
+    files = {path: look.follow(path) for path, (old, new) in rows.items()
+             if new and (old or path not in added)}
+    files = {path: at for path, at in files.items() if at and at not in there}
+    named = _named(clone, look.up, set(files.values()))
+    files = {path for path, at in files.items() if at in named}
+    new = {path for path in files if not rows[path][0]}
+    return sorted(files - _named(clone, look.ours, new) - _named(clone, look.base, new))
 
 
 def apart(clone, note, ours, up):

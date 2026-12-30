@@ -33,6 +33,7 @@ import sys
 import time
 
 import agentware_lib.knowledge.index as index
+import agentware_lib.ops.savelist as savelist
 from agentware_lib.core.config import require_knowledge_dir, resolve_knowledge_dir
 from agentware_lib.core.dates import _iso_to_epoch, _now_iso
 from agentware_lib.core.capture import _dream_capture
@@ -283,8 +284,12 @@ def _checkup_save(kdir, agg):
     """
     # (7b) DETERMINISTIC-only emit: reject-scan each candidate, emit survivors via
     # the EXISTING sanitized emitter, surface drops in the Rejected section.
-    for cand in _checkup_candidates(agg):
+    cands = _checkup_candidates(agg)
+    ignored = savelist.ignored(kdir, {c["plan"] for c in cands if "plan" in c})
+    for cand in cands:
         reason = _checkup_reject_reason(cand["text"])
+        if cand.get("plan") in ignored:
+            reason = "git ignores this plan, and a workorder goes to everybody"
         if reason:
             agg["rejected"].append({"reason": reason, "text": cand["text"]})
             continue

@@ -3,7 +3,7 @@
 Owns: without(), the same without some files, when the server, a hook or a lock says
 no to them; as_one(), all that is not on the server as one commit with the last
 texts, so that what was in between never goes out; named(), the files that a refusal
-names, with those that have to stay for the others.
+names, with those that have to stay for the others (old_names()).
 Does NOT own: the answer of the server (agentware_lib.ops.saveserver); when it is
 tried again (agentware_lib.ops.savesend); the sentences (agentware_lib.core.say).
 Layer deps: ops -> ops (gitenv, gitobjects, savebranch, saveindex, savekeys, savelook,
@@ -51,6 +51,14 @@ def named(clone, base, ours, reason):
         if now and any(re.search(r"(?<![\w/.-])%s(?![\w/-])" % re.escape(form), reason)
                        for name in names for form in {name, _quoted(name)}):
             hit.append(path)
+    return old_names(clone, base, ours, hit)
+
+
+def old_names(clone, base, ours, hit):
+    """{file of `hit`: the names under which the others have its text, and that I have
+    deleted}: if it does not go, they have to stay for the others.
+    """
+    changed = gitobjects.changed(clone.top, base, ours)
     out = {path: [] for path in hit}
     gone = [path for path, (old, now) in changed.items() if old and not now]
     if hit and gone:
@@ -63,16 +71,16 @@ def named(clone, base, ours, reason):
     return out
 
 
-def without(clone, note, base, ours, files, limit, leave=False):
+def without(clone, note, base, ours, files, limit, leave=()):
     """My unsent commits as one, from the text that was committed, without `files`: they
-    go back to what both sides had or, if they `leave`, out of git. The folder keeps them.
+    go back to what both sides had or, those in `leave`, out of git. The folder keeps them.
 
     False: somebody has committed at this moment, or has begun a rebase or a merge: it
     would never come to its end if its branch went on. `base` is what both sides had.
     """
     old = gitobjects.changed(clone.top, base, ours)
     new = gitobjects.make(clone, ours, {
-        path: None if leave else old[path][0] for path in files},
+        path: None if path in leave else old[path][0] for path in files},
                           [base] if base else [], TITLE)
     if base and not gitobjects.changed(clone.top, base, new):
         new = base
@@ -133,6 +141,7 @@ def as_one(clone, note, ours, limit):
 _EXPORTS = [
     "TITLE",
     "named",
+    "old_names",
     "without",
     "as_one",
 ]

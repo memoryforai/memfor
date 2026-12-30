@@ -28,6 +28,13 @@ class ExactTest(unittest.TestCase):
                     text = "# A note\n\nuse %s here\n" % form
                     self.assertEqual(keyscan.scan(text.encode()), ([(3, kind)], []))
 
+    def test_a_key_for_tests_only_may_be_one(self):
+        """Stripe's own documents are full of them, so it goes and is named."""
+        for front in ("sk_", "rk_"):
+            text = "Use %stest_%s here\n" % (front, "4eC39HqLyjWDarjtT1zd" + "p7dc")
+            self.assertEqual(keyscan.scan(text.encode()), ([], [(1, keyscan.PASSWORD)]))
+        self.assertEqual(keyscan.scan(b"the prefix sk_test_ stands in front\n"), ([], []))
+
     def test_in_other_encodings_and_with_line_ends_of_windows(self):
         (form, *_), text = FORMS["an AWS key"], "caf\u00e9\r\nx %s\r\n"
         for how in ("utf-8", "utf-8-sig", "utf-16", "utf-16-le", "utf-16-be", "latin-1"):

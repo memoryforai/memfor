@@ -16,6 +16,7 @@ from tests.unit.ops._send_support import OPS_LIST, SendTestCase, lines
 import agentware_lib.core.config as config  # noqa: E402
 import agentware_lib.ops.savebranch as savebranch  # noqa: E402
 import agentware_lib.ops.savelook as savelook  # noqa: E402
+import agentware_lib.ops.savesend as savesend  # noqa: E402
 
 SECRET = "teams/ops/work/login.md"
 
@@ -306,15 +307,91 @@ class PrivateTest(LookTestCase):
         self.ends("teams/ui/.gitignore")
         self.assertEqual(self.there(self.PAY), self.MINE.encode())
 
-    def test_the_commit_of_a_person_is_not_made_anew(self):
+    def made_private(self, more=None):
+        """I have changed the note, and he has taken it out; my folder has no news of it."""
         self.assertSent(self.saves("ops", self.put(self.PAY, "a\nb\nc\n")))
-        self.he({self.PAY: None, ".gitignore": "pay.md\n"})
+        self.he({self.PAY: None, ".gitignore": "pay.md\n", **(more or {})})
         self.put(self.PAY, self.MINE)
-        self.by_hand("raise")
-        self.saves("ops")
+
+    def nowhere(self):
         self.assertIsNone(self.there(self.PAY))
-        self.assertIn("raise", self.git("log", "--format=%s"))
+        self.assertNotIn("ana earns", self.server("log", "-p", "--all"))
         self.assertEqual(self.read(self.PAY), self.MINE.encode())
+
+    def test_a_pull_does_not_bring_it_back(self):
+        """The attack of task 16, round 86: the next save sent what the pull had merged."""
+        self.made_private()
+        self.save("ops")
+        pulled = savesend.pull(self.repo, "ops")
+        self.assertIn("left out: %s: the others" % self.PAY, self.words(pulled))
+        for n in range(2):
+            note = self.note("ops", "after%d.md" % n)
+            self.assertSent(self.saves("ops", note))
+            self.assertEqual(self.there(note), b"n\n")
+            self.nowhere()
+
+    def test_nor_does_the_next_save_while_the_news_wait(self):
+        """Round 86 as well: his line of the ignore list has not come into my folder yet."""
+        self.made_private({"teams/ui/work/open.md": "his\n"})
+        self.put("teams/ui/work/open.md", "mine, and not saved\n")
+        for n in range(3):
+            note = self.note("ops", "note%d.md" % n)
+            sent = self.saves("ops", note)
+            self.assertIn("left out: %s: the others" % self.PAY, self.words(sent))
+            self.assertEqual(self.there(note), b"n\n")
+            self.nowhere()
+            savesend.pull(self.repo, "ops")
+        self.assertIn(self.PAY, self.git("status", "--porcelain", "-uall"))  # no line here
+        self.git("add", self.PAY)  # now he knows it: that is his word
+        self.assertNotIn("left out", self.words(self.saves("ops")))
+        self.assertEqual(self.there(self.PAY), self.MINE.encode())
+
+    def test_beside_a_commit_of_a_person_nothing_goes(self):
+        """Taken out in one more commit, the text would still go along in the history."""
+        self.made_private()
+        self.put("README.md", "by hand\n")
+        self.git("add", "README.md")
+        self.git("commit", "-q", "-m", "mine", "--", "README.md")
+        for ask in (self.saves, lambda team: savesend.pull(self.repo, team)):
+            said = self.words(ask("ops"))
+            self.assertIn("the others have taken %s out of git" % self.PAY, said)
+            self.assertIn("(mine) waits beside your text", said)
+            self.assertNotIn("stays only in this folder", said)
+            self.nowhere()
+        self.saves("ops", as_one=True)
+        self.assertEqual(self.there("README.md"), b"by hand\n")
+        self.nowhere()
+
+    def test_a_note_that_i_have_moved_there_stays_for_the_others(self):
+        self.he({".gitignore": "archive/\n"})
+        old, new = "teams/ops/work/list.md", "teams/ops/work/archive/list.md"
+        text = self.read(old)
+        os.makedirs(os.path.dirname(self.path(new)))
+        self.move(old, new)
+        said = self.words(self.saves("ops"))
+        self.assertIn("Until then %s stays for the others" % old, said)
+        self.assertEqual((self.there(old), self.there(new)), (text, None))
+        self.assertEqual(self.read(new), text)
+        self.saves("ops")  # his line is here now, and a move behind it may be meant
+        self.assertIn("left out: %s: git ignores it" % new, self.told(self.saved))
+        self.assertEqual(self.read(new), text)
+
+    def test_a_line_that_i_have_taken_out_myself_holds_nothing(self):
+        self.put(".gitignore", "draft.md\n")
+        self.by_hand("a list")
+        self.git("push", "-q")
+        self.put(".gitignore", "x\n")
+        self.git("commit", "-q", "-m", "no longer", "--", ".gitignore")
+        self.assertSent(self.saves("ops", self.note("ops", "draft.md")))
+        self.assertIsNotNone(self.there("teams/ops/work/draft.md"))
+
+    def test_a_new_note_that_a_line_of_theirs_names(self):
+        """It was never there. By hand git would have asked for `add -f`."""
+        self.he({".gitignore": "draft.md\n"})
+        sent = self.saves("ops", self.note("ops", "draft.md"), self.note("ops", "b.md"))
+        self.assertIn("left out: teams/ops/work/draft.md", self.words(sent))
+        self.assertIsNone(self.there("teams/ops/work/draft.md"))
+        self.assertIsNotNone(self.there("teams/ops/work/b.md"))
 
 
 class NewCloneTest(LookTestCase):

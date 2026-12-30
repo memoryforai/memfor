@@ -242,7 +242,7 @@ class PartsAndLastJobTest(unittest.TestCase):
     def part_problems(self, part, body):
         bad = []
         if self.keys(body) != {"name": "part (%s)" % part, "steps": "",
-                               "runs-on": "macos-latest", "timeout-minutes": "45"}:
+                               "runs-on": "macos-latest", "timeout-minutes": "70"}:
             bad.append("%s has the keys %s" % (part, self.keys(body)))
         if tuple(run_lines(body)) != self.SETUP + (
                 "python3 tests/_ci_gate.py --part " + part,):
@@ -314,8 +314,8 @@ class PartsAndLastJobTest(unittest.TestCase):
                  "run: |\n          " + entry + " --part unit\n          true"),
                 # no history, no limit, another machine in one job only
                 (unit, unit.replace("fetch-depth: 0", "fetch-depth: 1")),
-                (unit, unit.replace("    timeout-minutes: 45\n", "")),
-                (unit, unit.replace("timeout-minutes: 45", "timeout-minutes: 90")),
+                (unit, unit.replace("    timeout-minutes: 70\n", "")),
+                (unit, unit.replace("timeout-minutes: 70", "timeout-minutes: 90")),
                 (unit, unit.replace("macos-latest", "ubuntu-24.04")),
                 (unit, unit.replace("'3.13'", "'3.12'"))):
             self.assertEqual(self.text.count(old), 1, old)
@@ -395,7 +395,7 @@ class StartWorkflowTest(unittest.TestCase):
                 ("actions/checkout@v4", "actions/checkout@main"),
                 ("contents: read", "contents: write"),
                 ("contents: read", "contents: read\n  packages: write"),
-                ("    timeout-minutes: 45", "    permissions: write-all"),
+                ("    timeout-minutes: 70", "    permissions: write-all"),
                 ("run: " + self.VERSIONS, "run: |\n          " + self.VERSIONS
                  + "\n          python3 -m unittest tests.x")):
             planted = self.text.replace(old, new)

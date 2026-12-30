@@ -9,8 +9,7 @@ done now (GitError, NotYet, Busy).
 Does NOT own: saving, merging, sending or repairing; whether a login works in this
 environment (agentware_lib.ops.gitlogin); the lock of the index; the git calls on the
 engine's own folder and on code (agentware_lib.core.gitio).
-Layer deps: ops -> core (say, for addresses without a password; filelock; notenames,
-for two names that are one file) and ops (gitindex, gitlists).
+Layer deps: ops -> core (filelock, kblayout, notenames, say) and ops (gitindex, gitlists).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 Why an environment of its own: a project that sets XDG_CONFIG_HOME, GIT_DIR or a
@@ -30,6 +29,7 @@ import threading
 import time
 
 import agentware_lib.core.filelock as filelock
+import agentware_lib.core.kblayout as kblayout
 import agentware_lib.core.notenames as notenames
 import agentware_lib.core.say as say
 import agentware_lib.ops.gitindex as gitindex
@@ -149,8 +149,8 @@ def git(folder, *words, inp=None, ok=True, limit=None, index=None, env=None, lis
     if program is None:
         raise GitError("git was not found on the PATH")
     index = index or gitindex.of(folder)
-    if index:
-        env["GIT_INDEX_FILE"] = index
+    # In a person's own index a question takes no lock: a rebase of his would break off.
+    env.update({"GIT_INDEX_FILE": index} if index else {"GIT_OPTIONAL_LOCKS": "0"})
     mine = gitlists.front(folder, env, lambda words, env: git(
         folder, *words, ok=False, env=env, lists=False).stdout) if folder and lists else ()
     command = [program, *ALWAYS, *mine, *(("-C", folder) if folder else ()), *words]
@@ -460,7 +460,7 @@ class Clone:
         self.top, self.own, common, self.pre = said[:4]
         self.common = os.path.normpath(
             os.path.join(os.path.realpath(folder), common))
-        self.flat = not os.path.isdir(os.path.join(folder, "teams"))
+        self.flat = kblayout.flat(folder)
         self.mem = ([self.pre or "."] if self.flat
                     else [self.pre + "teams", self.pre + "shared"])
         # Shared by all worktrees: the locks, and which branch the memory is on.

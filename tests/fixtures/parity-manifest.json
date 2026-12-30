@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 629,
+    "rows": 632,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 132,
@@ -42,7 +42,7 @@
       "dream_maintenance": 7,
       "env_config": 83,
       "evaluation_quality": 4,
-      "kb_integrity": 64,
+      "kb_integrity": 67,
       "loop_orchestration": 7,
       "modularity": 21,
       "org_team": 7,
@@ -51,13 +51,13 @@
       "test_corpus": 256
     },
     "by_status": {
-      "required": 618,
+      "required": 621,
       "excluded": 5,
       "superseded": 6
     },
     "by_verification": {
       "generated": 485,
-      "curated": 139,
+      "curated": 142,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -3439,6 +3439,27 @@
       }
     },
     {
+      "id": "kb:a-folder-of-teams-alone-makes-no-teams",
+      "dimension": "kb_integrity",
+      "capability": "A memory with its own documents at the top is one without teams, also if a folder `teams` lies in it, until one of them holds what memfor writes into a team (`core.kblayout.flat`)",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.core.test_kblayout",
+        "mutation": "ask only whether the folder is there: a note about football ends every save",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/kblayout.py",
+          "find": "    return not any(os.path.lexists(os.path.join(teams, name, mark))",
+          "replace": "    return False and not any(os.path.lexists(os.path.join(teams, name, mark))"
+        }
+      }
+    },
+    {
       "id": "kb:a-foreign-folder-keeps-what-its-git-ignores",
       "dimension": "kb_integrity",
       "capability": "A command that brings a folder into the memory (`core.foreignfolder`) leaves its `.git`, all that any ignore list in it names and links to other places where they are, and names them; `skill promote` does the same inside the memory",
@@ -3791,6 +3812,48 @@
           "kind": "replace",
           "path": "scripts/agentware_lib/ops/savelists.py",
           "find": "        if kind in kblayout.KNOWLEDGE_SUBDIRS:",
+          "replace": "        if False:"
+        }
+      }
+    },
+    {
+      "id": "kb:a-plan-that-git-ignores-is-not-named",
+      "dimension": "kb_integrity",
+      "capability": "A run on a plan that git ignores leaves its line in `fleet/` and its commit without the name and the title of the plan (`scripts/loop/kbsync.sh`)",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.integration.test_loop_fleet_sink",
+        "mutation": "ask nothing: the title of a private plan is the message of a commit",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/loop/kbsync.sh",
+          "find": "  git -C \"$DOCS_DIR\" check-ignore -q plan.md 2>/dev/null",
+          "replace": "  false"
+        }
+      }
+    },
+    {
+      "id": "kb:a-rebase-never-meets-the-lock",
+      "dimension": "kb_integrity",
+      "capability": "Before memfor takes git's lock it looks whether a rebase of the person is running (`saveindex.Held.take`), for git takes that lock anew for each commit of it",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_saveindex",
+        "mutation": "look only inside the lock: a running rebase breaks off in the middle",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/saveindex.py",
+          "find": "        if work and work.work != \"merge\":",
           "replace": "        if False:"
         }
       }
@@ -4650,7 +4713,7 @@
         "probe": {
           "kind": "replace",
           "path": "scripts/agentware_lib/ops/savelook.py",
-          "find": "    return sorted(files[at] for at in gitenv.in_groups(said.stdout))",
+          "find": "    return sorted(files - _named(clone, look.ours, new) - _named(clone, look.base, new))",
           "replace": "    return []"
         }
       }

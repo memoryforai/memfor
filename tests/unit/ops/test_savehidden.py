@@ -244,6 +244,22 @@ class HereTest(SaverTestCase):
         self.save("ops")
         self.assertIn(mine, self.files())
 
+    def test_a_new_note_of_a_commit_that_was_taken_back(self):
+        """The attack of task 16, round 86: `git reset HEAD~1` and a smaller commit. No save
+        has had the note, so nobody has taken it out of git.
+        """
+        os.unlink(self.path(PAY))
+        self.save("ops", self.note("ops", "first.md"))
+        mine = self.note("ops", "mine.md")
+        self.by_hand("all at once")
+        self.git("reset", "-q", "HEAD~1")
+        self.put("README.md", "a part\n")
+        self.git("add", "README.md")
+        self.git("commit", "-q", "-m", "a part")
+        self.save("ops", self.note("ops", "second.md"))
+        self.save("ops")
+        self.assertIn(mine, self.files())
+
     def test_a_note_with_another_name_leaves_its_old_one_free(self):
         """`git mv` and `git commit`: a new note under the old name is a new note."""
         os.unlink(self.path(PAY))
@@ -316,6 +332,23 @@ class HereTest(SaverTestCase):
         self.git("commit", "-q", "-m", "x", "--", rules)
         self.put(pot, "four words\n")
         self.assertIn("left out: " + pot, self.told(self.save("ops")))
+
+    def test_the_list_of_the_filter_is_deleted(self):
+        """Round 84: git asks the list that its index still has, until the deletion is in."""
+        os.unlink(self.path(PAY))
+        self.git("config", "filter.vault.clean", "tr a-z n-za-m")
+        pot = self.note("ops", "pot.md", "a word\n")
+        self.put(RULES, "pot.md filter=vault\n")
+        self.save("ops")
+        self.assertEqual(self.text(pot), b"n jbeq\n")
+        os.unlink(self.path(RULES))
+        self.put(pot, "two words\n")
+        for n in range(2):
+            other = self.note("ops", "other%d.md" % n)
+            self.assertIn("left out: %s: it is in git through the filter" % pot,
+                          self.told(self.save("ops", other)))
+            self.assertEqual((self.text(pot), self.text(other)), (b"n jbeq\n", b"n\n"))
+        self.assertNotIn(RULES, self.files())
 
     def test_a_file_that_the_filter_makes_empty(self):
         """git has one id for all empty texts: that is no sign of a filter."""

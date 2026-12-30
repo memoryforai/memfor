@@ -2,7 +2,7 @@
 
 Owns: the knowledge-dir-relative layout NAMES — the `.initialized` sentinel, the
 entry document (`MAIN.md`), the derived index (`index.json`), the `.gitignore`
-rules/content, the non-indexed dir tuple and the list of what memfor sends by
+rules/content, whether a memory is one without teams (`flat`), the non-indexed dir tuple and the list of what memfor sends by
 itself (`OWN_DIRS`, `OWN_FILES`) — plus the idempotent
 `_ensure_kb_gitignore` scaffolder and the read-only `kb_pointable` target guard
 that answers "is this directory safe to point the KB pointer at?".
@@ -10,7 +10,7 @@ Does NOT own: config.env values or knowledge-dir resolution (see agentware_lib.c
 repo-root/CLI anchors (see agentware_lib.core.paths), or the index.json SCHEMA and
 its readers/writers (see agentware_lib.knowledge.index, which imports INDEX_REL
 from here so the filename has exactly one definition).
-Layer deps: core -> core only (wholefile, for the .gitignore it writes).
+Layer deps: core -> core only (orgkeys, and wholefile for the .gitignore it writes).
 Fan-in: 12 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 These are STABLE, feature-independent primitives with high potential fan-in:
@@ -25,6 +25,7 @@ the stdlib and nothing else from agentware_lib.
 import json
 import os
 
+import agentware_lib.core.orgkeys as orgkeys
 import agentware_lib.core.wholefile as wholefile
 
 
@@ -185,7 +186,8 @@ def _ensure_kb_gitignore(kdir):
     if not os.path.exists(path):
         wholefile.write_whole(path, KB_GITIGNORE_CONTENT)
         return "created"
-    with open(path, "r", encoding="utf-8", newline="") as f:
+    # git asks for no encoding, and a letter of an old one must stay as it is.
+    with open(path, "r", encoding="utf-8", errors="surrogateescape", newline="") as f:
         existing = f.read()
     # Normalize each line (strip whitespace + trailing slash) so a bare `logs/`
     # or `.loop/` rule is recognized regardless of surrounding formatting.
@@ -194,10 +196,28 @@ def _ensure_kb_gitignore(kdir):
     if not missing:
         return "kept"
     sep = "" if existing.endswith("\n") or existing == "" else "\n"
-    wholefile.write_whole(
-        path, existing + sep + "\n# Local-only run state (added by agentware).\n"
-        + "".join(_gitignore_rule_line(rule) + "\n" for rule in missing))
+    wholefile.write_whole(path, (
+        existing + sep + "\n# Local-only run state (added by agentware).\n" + "".join(
+            _gitignore_rule_line(rule) + "\n" for rule in missing)
+    ).encode("utf-8", "surrogateescape"))
     return "appended"
+
+
+def flat(folder):
+    """Is this the memory of one person or one team, without teams in it?
+
+    A folder `teams` alone does not make it another one: it may be a note about football.
+    With the documents of a memory right in it, it has teams only if one of them holds
+    what memfor writes into a team, or if there is a member list.
+    """
+    teams = os.path.join(folder, orgkeys.ORG_TEAMS_DIR)
+    if not os.path.isdir(teams):
+        return True
+    if (not any(os.path.isfile(os.path.join(folder, name)) for name in (MAIN_REL, SENTINEL_REL))
+            or os.path.lexists(os.path.join(folder, *orgkeys.ORG_REGISTRY_REL.split("/")))):
+        return False
+    return not any(os.path.lexists(os.path.join(teams, name, mark))
+                   for name in os.listdir(teams) for mark in (*OWN_DIRS, *OWN_FILES))
 
 
 def _gitignore_rule_line(rule):
@@ -263,5 +283,6 @@ _EXPORTS = [
     "OWN_DIRS",
     "OWN_FILES",
     "_ensure_kb_gitignore",
+    "flat",
     "_gitignore_rule_line",
 ]

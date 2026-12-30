@@ -159,7 +159,9 @@ class ListedTest(SaverTestCase):
         folder = self.path("teams/ops")
         self.assertEqual(savelist.without_ignored(folder, data), dict(
             version=1, entries=[*rows[1:], dict(id="no path")]))
-        self.assertIs(savelist.without_ignored(self.tmp, data), data)  # no git there
+        self.assertEqual(savelist.without_ignored(self.tmp, data), data)  # no git there
+        self.assertEqual(savelist.ignored(folder, {"work/private-a.md", "work/list.md"}),
+                         {"work/private-a.md"})
 
     def test_what_a_hook_puts_beside_memfor_s_folders(self):
         """Only a person can say yes to it; what git has already may stay."""

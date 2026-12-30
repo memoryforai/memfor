@@ -1,8 +1,9 @@
 """agentware_lib.ops.saverundo — what a killed git or a killed save leaves behind (layer: ops).
 
 Owns: living(), whether a git runs in this clone; free(), the way past the lock file of
-a dead git, and run(), a git call that goes it; opened(), stop() and stopped(), what a person has open
-in git here and why nobody may commit now; cut(), the move of the folder that a kill
+a dead git, and run() and must(), a git call that goes it; own_words(), the words of a person's commit
+that memfor's own would write over; opened(), in_steps(), stop() and stopped(), what a person
+has open in git here and why nobody may commit now; cut(), the move of the folder that a kill
 has cut, and put_back(), which gives its files the text of the branch again.
 Does NOT own: the person's open work itself, which nothing here ends or changes;
 the copy of what is written meanwhile (agentware_lib.ops.saver); the move and when a
@@ -162,6 +163,29 @@ def run(clone, *words, **how):
     return done
 
 
+def must(clone, *words):
+    """The same for a call that may not fail: GitError with git's reason."""
+    done = run(clone, *words)
+    if done.returncode:
+        raise gitenv.GitError(gitenv.why(done))
+
+
+@contextlib.contextmanager
+def own_words(clone):
+    """In here memfor commits. The words of a commit that a person has open in his editor,
+    or that has failed, lie in one file of git, and are there again afterwards.
+    """
+    path = clone.own + "/COMMIT_EDITMSG"
+    before = _read(path)
+    try:
+        yield
+    finally:
+        now = _read(path).decode("utf-8", "replace").split("\n")
+        if before and gitobjects.MARK in now:  # else the person has written there meanwhile
+            with contextlib.suppress(OSError):
+                wholefile.write_whole(path, before)
+
+
 def is_busy(done):
     """Has this answer of run() failed because another git is at work?"""
     return bool(done.returncode) and BUSY.encode() in done.stderr
@@ -215,10 +239,9 @@ def _open_work(work, sign):
         "not in git", reason="you have an open %s in this folder" % work), work, sign)
 
 
-def opened(clone):
-    """What a person has open in git here, or None.
-
-    git's usual way out of it can throw away text that was written meanwhile.
+def in_steps(clone):
+    """The open work that git does commit by commit, or that waits for a person's commit:
+    git leaves a sign of it in its folder (an Opened), or None.
     """
     for name, work in OPEN:
         path = "%s/%s" % (clone.own, name)
@@ -230,6 +253,17 @@ def opened(clone):
         sign = _sign(clone, path, work)
         if sign:
             return _open_work(work, sign)
+    return None
+
+
+def opened(clone):
+    """What a person has open in git here, or None.
+
+    git's usual way out of it can throw away text that was written meanwhile.
+    """
+    work = in_steps(clone)
+    if work:
+        return work
     if os.path.isdir(clone.common + "/reftable"):  # there these two are no files
         for name, work in OPEN[4:6]:
             commit = gitenv.asked(clone.top, "rev-parse", "-q", "--verify", name)
@@ -441,8 +475,11 @@ _EXPORTS = [
     "living",
     "free",
     "run",
+    "must",
+    "own_words",
     "is_busy",
     "unstage",
+    "in_steps",
     "opened",
     "stop",
     "stopped",

@@ -30,6 +30,31 @@ class FetchTest(SendTestCase):
         self.assertEqual(saveserver.fetch(self.clone, self.noted()), now)
         self.assertNotEqual(self.git("rev-parse", "origin/main"), now)
 
+    def test_what_a_person_has_fetched_stays_his(self):
+        """The attack of task 16, round 85: he then types `git merge FETCH_HEAD`."""
+        self.save("ops")
+        self.write(self.clone.own + "/FETCH_HEAD", "his\n")
+        saveserver.fetch(self.clone, self.noted())
+        saveserver.branches(self.clone, self.noted())
+        with open(self.clone.own + "/FETCH_HEAD") as f:
+            self.assertEqual(f.read(), "his\n")
+
+    def test_a_git_that_does_not_know_that_word(self):
+        """Before 2.29 it ends with the list of its options."""
+        self.save("ops")
+        now, asked, real = self.he({OPS_LIST: lines("his")}), [], gitenv.git
+
+        def old(folder, *words, **how):
+            asked.append(words)
+            if "--no-write-fetch-head" in words:
+                return subprocess.CompletedProcess(
+                    words, 129, b"", b"error: unknown option `no-write-fetch-head'\n")
+            return real(folder, *words, **how)
+
+        with mock.patch.object(gitenv, "git", old):
+            self.assertEqual(saveserver.fetch(self.clone, self.noted()), now)
+        self.assertEqual(sum("fetch" in words for words in asked), 2)
+
     def test_a_branch_that_is_not_there(self):
         self.save("ops")
         note = dict(self.noted(), goal="refs/heads/other")

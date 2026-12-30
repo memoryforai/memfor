@@ -68,6 +68,8 @@ _BEFORE_BODY = re.compile(r"\W*(?:[A-Za-z-]+: .*)?")
 #: there one word too many costs nothing. Here a person would be asked about each.
 _ORDINARY = re.compile(r"(?<=[A-Za-z0-9])sk-|\bsk(?:-[a-z]{1,19}|-[0-9]{1,8})+(?![\w-])")
 PASSWORD = "a password"
+#: Stripe's own documents are full of such keys for tests, so nobody is stopped by one.
+_FOR_TESTS = re.compile(r"(?<![A-Za-z0-9])[sr]k_test_[0-9A-Za-z]{20,}")
 #: `DB_PASSWORD=`, `"password": `, `aws_secret_access_key = `: the redaction only knows the
 #: word when it stands alone in front of the sign.
 _SETTING = re.compile(
@@ -156,8 +158,11 @@ def _alone(text):
 
 
 def _maybe(line):
-    line = _in_pieces(_alone(_ORDINARY.sub("", line)))
-    return PASSWORD if _transcript_redact_secrets(line) != line else None
+    return PASSWORD if _hides(_in_pieces(_alone(_ORDINARY.sub("", line)))) else None
+
+
+def _hides(text):
+    return _transcript_redact_secrets(text) != text or bool(_FOR_TESTS.search(text))
 
 
 def _in_blocks(lines):
@@ -181,7 +186,7 @@ def scan(data):
     views = _views(data)
     sure = any(form.search(view) for view in views for _, form in _EXACT)
     pieces = [_in_pieces(_alone(view)) for view in views]
-    if not sure and all(_transcript_redact_secrets(view) == view for view in pieces):
+    if not sure and not any(map(_hides, pieces)):
         return [], []  # as with nearly every note
     exact, maybe, views = [], [], [view.split("\n") for view in views]
     blocks = set().union(*map(_in_blocks, views)) if sure else ()

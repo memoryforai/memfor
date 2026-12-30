@@ -74,6 +74,10 @@ def _gone(path):
         filelock.retry_busy(os.unlink, path)
 
 
+class Open(gitenv.NotYet):
+    """A person has something open that git does step by step, and each needs the lock."""
+
+
 class Held:
     """The lock of the index of one worktree, and the copy in which memfor works.
 
@@ -95,6 +99,9 @@ class Held:
         """The lock is ours, and the copy is there. NotYet if a git is at work."""
         emptymerge.ended(self.clone)  # one that has met the lock of a moment ago
         old = self._left_behind()
+        work = saverundo.in_steps(self.clone)
+        if work and work.work != "merge":  # its next step would meet the lock and break off
+            raise Open(work.refusal.situation, **work.refusal.parts)
         for _ in range(_LOOKS):
             try:
                 self._create()
@@ -358,6 +365,7 @@ _open = {}
 
 
 _EXPORTS = [
+    "Open",
     "Held",
     "alone",
     "place",

@@ -313,7 +313,25 @@ SAVING_PROBES = {
     "kb:what-others-made-private-does-not-come-back": {
         "kind": "replace",
         "path": "scripts/agentware_lib/ops/savelook.py",
-        "find": "    return sorted(files[at] for at in gitenv.in_groups(said.stdout))",
+        "find": "    return sorted(files - _named(clone, look.ours, new) - _named(clone, look.base, new))",
         "replace": "    return []"
+    },
+    "kb:a-folder-of-teams-alone-makes-no-teams": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/core/kblayout.py",
+        "find": "    return not any(os.path.lexists(os.path.join(teams, name, mark))",
+        "replace": "    return False and not any(os.path.lexists(os.path.join(teams, name, mark))"
+    },
+    "kb:a-plan-that-git-ignores-is-not-named": {
+        "kind": "replace",
+        "path": "scripts/loop/kbsync.sh",
+        "find": "  git -C \"$DOCS_DIR\" check-ignore -q plan.md 2>/dev/null",
+        "replace": "  false"
+    },
+    "kb:a-rebase-never-meets-the-lock": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/saveindex.py",
+        "find": "        if work and work.work != \"merge\":",
+        "replace": "        if False:"
     },
 }

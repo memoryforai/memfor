@@ -207,8 +207,8 @@ def branch(folder, name=None, limit=WAIT):
         # A save that is sending keeps the note in mind and writes it once more.
         with gitenv.Lock(clone.send_lock, limit), gitenv.Lock(clone.save_lock, limit):
             every = savebranch.follows(clone)
-            if clone.flat and any(known(clone, rev + ":teams") for rev in
-                                  [*every, *savebranch.mains(clone)]):
+            if clone.flat and not os.path.isdir(clone.on_disk(clone.pre + "teams")) and any(
+                    known(clone, rev + ":teams") for rev in [*every, *savebranch.mains(clone)]):
                 # The open branch holds no memory, another one does.
                 clone.flat, clone.mem = False, [clone.pre + "teams", clone.pre + "shared"]
             if name is None:

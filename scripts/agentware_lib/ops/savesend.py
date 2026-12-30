@@ -147,8 +147,8 @@ class _Send:
         self.view = (fetchedlook.Look(self.clone, base, ours, up, self.runs) if up
                      else None)
         self._member()
-        if self.may_push and ours and (
-                self._locked(base, ours, up) or self._private(base, ours, up)):
+        if ours and (self.may_push and self._locked(base, ours, up)
+                     or self._private(base, ours, up)):
             return False
         self.merge = (self.pushed.again(ours, up) or savemerge.Merge(self.view)) if up else None
         new = self.merge.made or self.merge.commit() if up else ours
@@ -228,16 +228,22 @@ class _Send:
         return False
 
     def _private(self, base, ours, up):
-        """The same for files that the others have taken out of git and ignore. A commit
-        that a person has made is not made anew: one more takes them out.
+        """The same for files that the others have taken out of git and ignore, before a
+        pull too: a merge would bring them back, and the next save would send them.
         """
-        files = savelook.private(self.view) if self.view and base else []
-        if files and self._take_back(
-                ours if savelook.foreign(self.clone, ours, up) else base, ours, files, True):
-            self._say("left out", file=files, why=_PRIVATE)
+        files = (savelook.private(self.view, self.saved.added if self.saved else ())
+                 if self.view and base else [])
+        his = savelook.foreign(self.clone, ours, up) if files else None
+        if his:
+            raise NotYet("private, own commit", path=files[0], commit=his)
+        names = sorted(name for old in saveagain.old_names(
+            self.clone, base, ours, files).values() for name in old)
+        if files and self._take_back(base, ours, [*files, *names], files):
+            self._say("left out, renamed" if names else "left out", file=files,
+                      why=_PRIVATE, notes=names, n=len(names))
         return bool(files)
 
-    def _take_back(self, base, ours, files, leave=False):
+    def _take_back(self, base, ours, files, leave=()):
         done = saveagain.without(self.clone, self.note, base, ours, files,
                                  self.left() or WAIT, leave)
         if done:

@@ -8,9 +8,8 @@ Does NOT own: which answer is true. The caller names it and hands over the parts
 Layer deps: core -> core only (paths, for the full path of our own programs).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
-All sentences stand in one table, so that one situation has one wording and a
-changed command is changed once. A test runs every suggested line, and another
-one makes sure that no line names a git command that can destroy work.
+All sentences stand in one table, so one situation has one wording. A test runs every
+suggested line; another one makes sure that none names a git command that destroys work.
 """
 
 import os
@@ -19,8 +18,7 @@ import shlex
 
 import agentware_lib.core.paths as paths
 
-#: Our own programs. A suggested line names them with the full path, because it
-#: is typed in another terminal, where they need not be on the PATH.
+#: Our own programs. A suggested line has their full path: another terminal may not know it.
 PROGRAMS = ("agentware", "memfor")
 
 
@@ -221,6 +219,10 @@ _SAVED = {
         "saved", "Not sent: {team} is locked by {who} on {computer} since {since}: "
         "\"{reason}\". Your commit {commit} waits beside it, so memfor takes nothing "
         "back. When the lock is gone, the next save sends it."),
+    "private, own commit": (
+        "saved", "Not sent: the others have taken {path} out of git, and a list there names "
+        "it. Your commit {commit} waits beside your text, so memfor takes nothing back. "
+        "This sends all the rest as one commit, and that file stays here:\n  {as_one}"),
     # --- the server, or a hook before a push, says no
     "server refuses": (
         None, "not sent, only in this folder: {file}. The server refuses it: {reason}"),
@@ -514,8 +516,7 @@ def _first(names):
 
 
 def names_files(situation):
-    """Does this sentence begin with the files that a command has written? Whoever
-    knows them hands them over as `file`."""
+    """Does this sentence begin with the files that a command has written (`file`)?"""
     return _SAVED[situation][0] is not None
 
 

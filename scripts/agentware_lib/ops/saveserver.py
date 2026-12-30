@@ -46,16 +46,24 @@ def no_answer(done, limit):
 
 
 # --- looking -----------------------------------------------------------------
+def _fetched(clone, *words, front=(), limit=None):
+    """git's own FETCH_HEAD stays that of the person: he may be about to merge it."""
+    done = saverundo.run(clone, *front, "fetch", "--no-write-fetch-head", *words, limit=limit)
+    if done.returncode and b"no-write-fetch-head" in done.stderr:  # a git before 2.29
+        done = saverundo.run(clone, *front, "fetch", *words, limit=limit)
+    return done
+
+
 def fetch(clone, note, limit=None):
     """The commit at which this branch of the server stands, None if there is none.
 
     It goes into memfor's own name for it, and that one keeps a log: a state that
     this clone has seen is never forgotten.
     """
-    done = saverundo.run(
-        clone, "-c", "core.logAllRefUpdates=always", "fetch", "-q", "--no-tags",
-        "--no-prune", "--no-recurse-submodules", "--refmap=", note["remote"],
-        "+%s:%s" % (note["goal"], SERVER), limit=limit)
+    done = _fetched(
+        clone, "-q", "--no-tags", "--no-prune", "--no-recurse-submodules", "--refmap=",
+        note["remote"], "+%s:%s" % (note["goal"], SERVER),
+        front=("-c", "core.logAllRefUpdates=always"), limit=limit)
     if done.returncode and b"couldn't find remote ref" in done.stderr:
         return None
     if done.returncode:
@@ -81,8 +89,8 @@ def branches(clone, note, limit=None):
         elif name == "HEAD" and value.startswith("ref: " + HEADS):
             main = value[len("ref: " + HEADS):]
     if at:
-        done = saverundo.run(
-            clone, "fetch", "-q", "--no-tags", "--no-prune", "--no-recurse-submodules",
+        done = _fetched(
+            clone, "-q", "--no-tags", "--no-prune", "--no-recurse-submodules",
             "--refmap=", note["remote"], *(HEADS + name for name in at), limit=limit)
         if done.returncode:
             raise no_answer(done, limit)
