@@ -16,7 +16,9 @@ from tests.unit.ops._send_support import SendTestCase
 from tests.unit.ops.test_team import Args, _read, _TeamCase, _write
 
 import agentware_lib.core.config as config  # noqa: E402
+import agentware_lib.core.config.mysettings as mysettings  # noqa: E402
 import agentware_lib.core.filelock as filelock  # noqa: E402
+import agentware_lib.core.typedline as typedline  # noqa: E402
 import agentware_lib.core.wholefile as wholefile  # noqa: E402
 import agentware_lib.ops.gitenv as gitenv  # noqa: E402
 import agentware_lib.ops.saver as saver  # noqa: E402
@@ -120,6 +122,119 @@ class MemberListTest(_TeamCase):
             self.assertEqual(self.config_writes, [], key)
         self.run_cmd(team_cmd="register", name="ui", set_default=True)
         self.assertEqual(self.config_writes[0], ("AGENTWARE_TEAM", "ui"))
+
+
+class SettingsTest(_TeamCase):
+    """With settings on this computer both commands enter the team there, and nowhere else."""
+
+    def setUp(self):
+        super().setUp()
+        for name in ("AGENTWARE_ORG_ROOT", "AGENTWARE_KNOWLEDGE_DIR", "AGENTWARE_TEAM"):
+            os.environ.pop(name, None)      # the home of _TeamCase puts them back
+        self.home = os.path.join(self.root, "home")
+        os.makedirs(self.home)
+        self.rows = {"work": {"folder": self.org, "me": "alice", "teams": {}}}
+
+    def settings(self, **data):
+        _write(mysettings.path(), json.dumps(dict(
+            {"format": 1, "repositories": self.rows}, **data)))
+
+    def teams(self, name="work"):
+        return sorted(mysettings.load()["repositories"][name]["teams"].values())
+
+    def test_without_settings_none_are_made_and_the_next_line_is_said(self):
+        for sub in ("create", "register"):
+            rc, _out, err = self.run_cmd(team_cmd=sub, name="ops", set_default=True)
+            self.assertEqual(rc, 0, err)
+            self.assertIn("type once:  %s setup" % typedline.program("memfor"), err)
+        self.assertFalse(os.path.exists(mysettings.home()))
+
+    def test_the_team_is_entered_with_its_id_and_config_env_stays(self):
+        self.settings(tomorrow=1)
+        rc, _out, err = self.run_cmd(team_cmd="create", name="ops", set_default=True)
+        self.assertEqual((rc, self.config_writes), (0, []))
+        self.assertNotIn("setup", err)
+        got = mysettings.load()
+        self.assertEqual(got["repositories"]["work"]["teams"], {
+            _read(os.path.join(self.org, "teams", "ops", ".team-id")).strip(): "ops"})
+        self.assertEqual((got["tomorrow"], "default" in got), (1, False))
+        self.run_cmd(team_cmd="register", name="ops", handle="bob")
+        self.run_cmd(team_cmd="create", name="ui", handle="bob")
+        self.assertEqual(self.teams(), ["ops"], "the team of a colleague is not mine")
+        self.assertEqual(self.run_cmd(team_cmd="register", name="ui", handle="@alice ")[0], 0)
+        self.assertEqual(self.teams(), ["ops", "ui"])
+
+    def test_the_repository_that_is_typed(self):
+        self.rows["home"] = {"folder": self.home, "me": "alice", "teams": {}}
+        self.settings()
+        rc, _out, err = self.run_cmd(team_cmd="create", name="ops", handle="alice")
+        self.assertEqual(rc, 125)
+        self.assertIn("you have 2 repositories: home, work. Say which one:", err)
+        self.assertIn("agentware team create ops --handle alice --repo NAME\n", err)
+        self.assertIn("Nothing was made.", err)
+        for word, said in (("wrk", 'no repository "wrk"'), ("", 'no repository ""')):
+            rc, _out, err = self.run_cmd(team_cmd="create", name="ops", repo=word)
+            self.assertEqual(rc, 125)
+            self.assertIn(said, err)
+            self.assertIn("Your repositories:  home, work", err)
+        self.assertEqual((os.listdir(self.org), os.listdir(self.home)), ([], []))
+        self.assertEqual(self.run_cmd(team_cmd="create", name="ops", repo="home")[0], 0)
+        self.assertEqual((self.teams("home"), self.teams("work")), (["ops"], []))
+        self.assertEqual(os.listdir(self.org), [])
+
+    def test_the_only_repository_counts_and_a_variable_goes_before_it(self):
+        self.rows["work"]["folder"] = self.home
+        self.settings()
+        self.run_cmd(team_cmd="create", name="ops")
+        self.assertEqual((os.listdir(self.org), self.teams()), ([], ["ops"]))
+        with mock.patch.dict(os.environ, AGENTWARE_ORG_ROOT=self.org):
+            rc, _out, err = self.run_cmd(team_cmd="create", name="ui")
+        self.assertEqual((rc, self.teams()), (0, ["ops"]))
+        self.assertIn("your settings do not know it: they do not hold this repository", err)
+        self.assertIn(typedline.suggest(["memfor", "setup", "repo", "NAME", self.org]), err)
+
+    def test_a_broken_row_of_another_repository_stops_nothing(self):
+        self.rows = {"a": "rubbish", "b": {"folder": os.path.join(self.root, "gone"),
+                                           "me": "alice"}, **self.rows}
+        self.settings()
+        self.assertEqual(self.run_cmd(team_cmd="create", name="ops", repo="work")[0], 0)
+        self.assertEqual(self.teams(), ["ops"])
+        for word in "ab":
+            rc, _out, err = self.run_cmd(team_cmd="create", name="ui", repo=word)
+            self.assertEqual(rc, 125)
+            self.assertIn('the repository "%s" is not at' % word, err)
+
+    def test_settings_that_cannot_decide_make_nothing(self):
+        for text, said in (("{ rubbish", "settings.json cannot be read"),
+                           ('{"format": 2}', "made by a newer memfor"),
+                           ('{"format": 1}', "nothing is set up on this computer yet")):
+            _write(mysettings.path(), text)
+            rc, out, err = self.run_cmd(team_cmd="create", name="ops")
+            self.assertEqual((rc, out), (125, ""))
+            self.assertIn(said, err)
+            self.assertIn("Nothing was changed.", err)
+        os.unlink(mysettings.path())
+        rc, _out, err = self.run_cmd(team_cmd="create", name="ops", repo="work")
+        self.assertEqual(rc, 125)
+        self.assertIn("nothing is set up on this computer yet", err)
+        self.assertEqual(os.listdir(self.org), [])
+
+    def test_a_team_that_cannot_be_entered_is_made_and_the_person_is_told(self):
+        self.settings()
+        with mysettings._locked(), mock.patch.object(mysettings, "LOCK_WAIT_SECONDS", 0.1):
+            rc, out, err = self.run_cmd(team_cmd="create", name="ops")
+        self.assertEqual(rc, 0)
+        self.assertIn("team create: alice -> ops", out)
+        self.assertIn("The team ops stands in the member list, and your settings do not "
+                      "know it: another command is changing them.", err)
+        with mock.patch.object(mysettings.wholefile, "write_whole",
+                               side_effect=OSError(28, "No space left")):
+            said = team._known_from_now_on(self.org, "ops", "alice")
+        self.assertIn("No space left", said[0])
+        with mock.patch.object(team.teamsave, "ids", return_value={}):
+            self.assertIn("it has no id yet", team._known_from_now_on(
+                self.org, "ops", "alice")[0])
+        self.assertEqual(self.teams(), [])
 
 
 class CopyTest(_TeamCase):

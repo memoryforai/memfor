@@ -185,6 +185,11 @@
     {
       "layer": "lib",
       "line_cap": 600,
+      "path": "scripts/agentware_lib/core/config/mysettings.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
       "path": "scripts/agentware_lib/core/config/orgresolve.py"
     },
     {
@@ -3030,6 +3035,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/core/_settings_support.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/core/test_embedderapi.py"
     },
     {
@@ -3066,6 +3076,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/core/test_livingprocs.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/core/test_mysettings.py"
     },
     {
       "layer": "tests",
@@ -5410,6 +5425,66 @@
     },
     {
       "anchor_symbols": [
+        "FORMAT",
+        "Repository",
+        "Team",
+        "Unusable",
+        "_checked",
+        "_locked",
+        "_mine",
+        "_read",
+        "_rows",
+        "_text",
+        "broken_rows",
+        "change",
+        "choose_default",
+        "enter_harness",
+        "enter_repository",
+        "enter_team",
+        "home",
+        "ids_called",
+        "is_shared",
+        "load",
+        "may_name",
+        "moved_to",
+        "others",
+        "path",
+        "proposed_name",
+        "real_folder",
+        "repository_at",
+        "repository_in",
+        "roots",
+        "same_folder",
+        "short_name",
+        "situation",
+        "split_name",
+        "team_at",
+        "teams",
+        "the_repository"
+      ],
+      "depended_on_by": [
+        "agentware_lib.ops.team"
+      ],
+      "dependency_direction": "core -> (nothing above)",
+      "depends_on": [
+        "agentware_lib.core.filelock",
+        "agentware_lib.core.orgkeys",
+        "agentware_lib.core.paths",
+        "agentware_lib.core.say",
+        "agentware_lib.core.teamid",
+        "agentware_lib.core.wholefile"
+      ],
+      "layer": "core",
+      "name": "agentware_lib.core.config.mysettings",
+      "not_owns": "which team a command means; the sentence for a refusal (agentware_lib.core.saystart); when the file is made (`memfor setup`); config.env (…config.configwrite); git, so the caller says whether a repository has a server.",
+      "owns": "`~/.memfor/settings.json`: load(), the one reader, and change(), the ONLY writer; the edits that go through it (enter_repository, enter_team, enter_harness, choose_default); what the file says about teams (teams, short_name, split_name, ids_called, others, team_at, moved_to) and repositories (roots, the_repository, repository_at, repository_in); Repository, one of my repositories as it lies on the disk; and is_shared().",
+      "path": "scripts/agentware_lib/core/config/mysettings.py",
+      "test_file": "tests/unit/core/test_mysettings.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
         "_entry_origin_team",
         "_infer_team_from_kdir",
         "_kdir_is_shared_root",
@@ -5556,6 +5631,7 @@
       ],
       "depended_on_by": [
         "agentware_lib.cli",
+        "agentware_lib.core.config.mysettings",
         "agentware_lib.core.livingprocs",
         "agentware_lib.core.pkghome",
         "agentware_lib.core.pkgstate",
@@ -5987,6 +6063,7 @@
         "_ORG_FRONTMATTER_FIELDS"
       ],
       "depended_on_by": [
+        "agentware_lib.core.config.mysettings",
         "agentware_lib.core.config.orgresolve",
         "agentware_lib.core.frontmatter",
         "agentware_lib.core.kblayout",
@@ -6030,6 +6107,7 @@
       ],
       "depended_on_by": [
         "agentware_lib.core.config.configkeys",
+        "agentware_lib.core.config.mysettings",
         "agentware_lib.core.gitio",
         "agentware_lib.core.pkgchannel",
         "agentware_lib.core.pkgtrust",
@@ -6409,6 +6487,7 @@
       ],
       "depended_on_by": [
         "agentware_lib.cli",
+        "agentware_lib.core.config.mysettings",
         "agentware_lib.core.saystart",
         "agentware_lib.core.sayteam",
         "agentware_lib.core.startrecord",
@@ -6422,6 +6501,7 @@
         "agentware_lib.ops.savebranch",
         "agentware_lib.ops.saveserver",
         "agentware_lib.ops.staging",
+        "agentware_lib.ops.team",
         "agentware_lib.ops.teamsave",
         "agentware_lib.ops.typedword"
       ],
@@ -6468,7 +6548,8 @@
         "told"
       ],
       "depended_on_by": [
-        "agentware_lib.core.startrecord"
+        "agentware_lib.core.startrecord",
+        "agentware_lib.ops.team"
       ],
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [
@@ -6589,6 +6670,7 @@
         "read"
       ],
       "depended_on_by": [
+        "agentware_lib.core.config.mysettings",
         "agentware_lib.core.placecheck",
         "agentware_lib.ops.fetchedlook",
         "agentware_lib.ops.savehidden",
@@ -6681,6 +6763,7 @@
       ],
       "depended_on_by": [
         "agentware_lib.cli",
+        "agentware_lib.core.config.mysettings",
         "agentware_lib.core.foreignfolder",
         "agentware_lib.core.frontmatter",
         "agentware_lib.core.kblayout",
@@ -14060,6 +14143,7 @@
         "_check_registry",
         "_is_known",
         "_is_listed",
+        "_known_from_now_on",
         "_must_be_new",
         "_name_arguments",
         "_name_the_ids",
@@ -14067,6 +14151,7 @@
         "_registry_add_member_locked",
         "_registry_lock",
         "_registry_lock_dir",
+        "_repository_argument",
         "_scaffold_team_dir",
         "_set_default",
         "_team_caller_handle",
@@ -14075,6 +14160,8 @@
         "_team_joined",
         "_team_list",
         "_team_org_root",
+        "_typed_repository",
+        "_with_repository",
         "_write_team",
         "cmd_team",
         "cmd_team_list",
@@ -14089,12 +14176,15 @@
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
+        "agentware_lib.core.config.mysettings",
         "agentware_lib.core.dates",
         "agentware_lib.core.filelock",
         "agentware_lib.core.kblayout",
         "agentware_lib.core.orgkeys",
         "agentware_lib.core.placecheck",
         "agentware_lib.core.routing",
+        "agentware_lib.core.say",
+        "agentware_lib.core.saystart",
         "agentware_lib.core.sayteam",
         "agentware_lib.core.teamname",
         "agentware_lib.core.wholefile",

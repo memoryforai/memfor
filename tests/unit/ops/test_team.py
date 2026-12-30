@@ -54,6 +54,7 @@ if os.path.join(REPO, "scripts") not in sys.path:
 
 import agentware_lib.core.config as config          # noqa: E402
 import agentware_lib.core.filelock as filelock      # noqa: E402
+import agentware_lib.core.typedline as typedline    # noqa: E402
 import agentware_lib.ops.team as team               # noqa: E402
 
 
@@ -91,6 +92,10 @@ class _TeamCase(unittest.TestCase):
                     lambda k, v: self.config_writes.append((k, v)))
         self._patch(team.routing, "resolve_user_handle", lambda: "alice")
         os.environ.pop("USER", None)
+        # ~/.memfor/settings.json decides too, and here is none.
+        home = mock.patch.dict(os.environ, HOME=self.root, USERPROFILE=self.root)
+        home.start()
+        self.addCleanup(home.stop)
 
     def _patch(self, obj, name, value):
         old = getattr(obj, name)
@@ -304,7 +309,9 @@ class TeamJoinTest(_TeamCase):
     def test_create_scaffolds_a_team_that_does_not_exist(self):
         rc, out, err = self.run_cmd(team_cmd="create", name="platform")
         self.assertEqual((rc, err), (
-            0, "memfor: saved: teams/platform/MAIN.md and 3 more.\n"))
+            0, "memfor: saved: teams/platform/MAIN.md and 3 more.\n"
+               "memfor: To open chats with it, type once:  %s setup\n"
+               % typedline.program("memfor")))
         self.assertIn("team create: alice -> platform", out)
         self.assertTrue(os.path.isfile(
             os.path.join(self.org, "teams", "platform", "MAIN.md")))

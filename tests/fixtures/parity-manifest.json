@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 640,
+    "rows": 641,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 133,
@@ -42,7 +42,7 @@
       "dream_maintenance": 7,
       "env_config": 83,
       "evaluation_quality": 4,
-      "kb_integrity": 74,
+      "kb_integrity": 75,
       "loop_orchestration": 7,
       "modularity": 21,
       "org_team": 7,
@@ -51,13 +51,13 @@
       "test_corpus": 256
     },
     "by_status": {
-      "required": 629,
+      "required": 630,
       "excluded": 5,
       "superseded": 6
     },
     "by_verification": {
       "generated": 485,
-      "curated": 150,
+      "curated": 151,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -4361,6 +4361,27 @@
           "path": "scripts/agentware_lib/features/setupcmd.py",
           "find": "    if not (existing and os.path.abspath(existing) != os.path.abspath(kdir)):\n        return None\n",
           "replace": "    if not (existing and os.path.abspath(existing) != os.path.abspath(kdir)\n            and os.path.isfile(os.path.join(existing, kblayout.SENTINEL_REL))):\n        return None\n"
+        }
+      }
+    },
+    {
+      "id": "kb:many-writers-one-settings-file",
+      "dimension": "kb_integrity",
+      "capability": "One file says which repositories and teams are mine (`core.config.mysettings`), with one writer: lock, read anew, move into place; a key that nobody knows stays, a newer file is refused",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.core.test_mysettings",
+        "mutation": "write without the lock: of twenty teams that are entered at once most are missing afterwards",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/config/mysettings.py",
+          "find": "    with _locked():\n        before = load()",
+          "replace": "    if True:\n        before = load()"
         }
       }
     },

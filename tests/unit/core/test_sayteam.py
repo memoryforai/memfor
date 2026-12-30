@@ -12,7 +12,7 @@ import agentware_lib.core.sayteam as sayteam  # noqa: E402
 import agentware_lib.core.typedline as typedline  # noqa: E402
 
 PARTS = {"team": "ui", "why": "it is so", "who": "ben", "other": "ops",
-         "root": "/home/ana/my notes"}
+         "root": "/home/ana/my notes", "n": 2, "names": "home, work", "again": "x"}
 
 
 class SaidTest(unittest.TestCase):

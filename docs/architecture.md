@@ -82,9 +82,9 @@ modules import it, i.e. what a change here ripples into).
 
 <!-- BEGIN GENERATED: module-map (python3 tests/_doc_sync.py --write) -->
 
-_261 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in the [router table](../scripts/agentware_lib/README.md) beside it._
+_262 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in the [router table](../scripts/agentware_lib/README.md) beside it._
 
-#### `core/` — 35 modules
+#### `core/` — 36 modules
 
 | Module | Owning test | Fan-in |
 |--------|-------------|--------|
@@ -93,10 +93,11 @@ _261 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.config.configresolve` | `tests/unit/core/test_configresolve.py` | 0 |
 | `agentware_lib.core.config.configvalidate` | `tests/unit/core/test_configvalidate.py` | 1 |
 | `agentware_lib.core.config.configwrite` | `tests/unit/core/test_configwrite.py` | 0 |
+| `agentware_lib.core.config.mysettings` | `tests/unit/core/test_mysettings.py` | 1 |
 | `agentware_lib.core.config.orgresolve` | `tests/unit/core/test_orgresolve.py` | 0 |
 | `agentware_lib.core.dates` | `tests/unit/core/test_dates.py` | 57 |
 | `agentware_lib.core.embedderapi` | `tests/unit/core/test_embedderapi.py` | 1 |
-| `agentware_lib.core.filelock` | `tests/unit/core/test_filelock.py` | 23 |
+| `agentware_lib.core.filelock` | `tests/unit/core/test_filelock.py` | 24 |
 | `agentware_lib.core.foreignfolder` | `tests/unit/core/test_foreignfolder.py` | 3 |
 | `agentware_lib.core.frontmatter` | `tests/unit/core/test_frontmatter.py` | 34 |
 | `agentware_lib.core.gitio` | `tests/unit/core/test_gitio.py` | 29 |
@@ -105,8 +106,8 @@ _261 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.livingprocs` | `tests/unit/core/test_livingprocs.py` | 1 |
 | `agentware_lib.core.notenames` | `tests/unit/core/test_notenames.py` | 13 |
 | `agentware_lib.core.orgidentity` | `tests/unit/core/test_orgidentity.py` | 2 |
-| `agentware_lib.core.orgkeys` | `tests/unit/core/test_orgkeys.py` | 21 |
-| `agentware_lib.core.paths` | `tests/unit/core/test_paths.py` | 44 |
+| `agentware_lib.core.orgkeys` | `tests/unit/core/test_orgkeys.py` | 22 |
+| `agentware_lib.core.paths` | `tests/unit/core/test_paths.py` | 45 |
 | `agentware_lib.core.personterminal` | `tests/unit/core/test_personterminal.py` | 3 |
 | `agentware_lib.core.pkgchannel` | `tests/unit/core/test_pkgchannel.py` | 6 |
 | `agentware_lib.core.pkghome` | `tests/unit/core/test_pkghome.py` | 10 |
@@ -115,14 +116,14 @@ _261 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.placecheck` | `tests/unit/core/test_placecheck.py` | 5 |
 | `agentware_lib.core.projectcontext` | `tests/unit/core/test_projectcontext.py` | 7 |
 | `agentware_lib.core.routing` | `tests/unit/core/test_routing.py` | 26 |
-| `agentware_lib.core.say` | `tests/unit/core/test_say.py` | 16 |
-| `agentware_lib.core.saystart` | `tests/unit/core/test_saystart.py` | 1 |
+| `agentware_lib.core.say` | `tests/unit/core/test_say.py` | 18 |
+| `agentware_lib.core.saystart` | `tests/unit/core/test_saystart.py` | 2 |
 | `agentware_lib.core.sayteam` | `tests/unit/core/test_sayteam.py` | 4 |
 | `agentware_lib.core.startrecord` | `tests/unit/core/test_startrecord.py` | 0 |
-| `agentware_lib.core.teamid` | `tests/unit/core/test_teamid.py` | 6 |
+| `agentware_lib.core.teamid` | `tests/unit/core/test_teamid.py` | 7 |
 | `agentware_lib.core.teamname` | `tests/unit/core/test_teamname.py` | 2 |
 | `agentware_lib.core.typedline` | `tests/unit/core/test_typedline.py` | 1 |
-| `agentware_lib.core.wholefile` | `tests/unit/core/test_wholefile.py` | 44 |
+| `agentware_lib.core.wholefile` | `tests/unit/core/test_wholefile.py` | 45 |
 
 #### `knowledge/` — 17 modules
 

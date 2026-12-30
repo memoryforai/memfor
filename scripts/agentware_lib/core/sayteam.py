@@ -46,10 +46,17 @@ _SAID = {
     "unreadable": "{root}/teams/registry.json cannot be read: {why}.\nNothing was "
                   "changed.",
     "one more": _BESIDE,
+    "next": "To open chats with it, type once:  {setup}",
+    "not entered": "The team {team} stands in the member list, and your settings do not know "
+                   "it: {why}. This enters it:  {enter}",
+    "which repository": "you have {n} repositories: {names}. Say which one:  {again}\n"
+                        "Nothing was made.",
 }
 _LINES = {
     "new_id": ("agentware", "team", "register", "{team}", "--new-id"),
     "pull": ("agentware", "kb-git", "pull"),
+    "setup": ("memfor", "setup"),
+    "enter": ("memfor", "setup", "repo", "{repository}", "{root}"),
 }
 
 
@@ -61,7 +68,8 @@ def said(situation, **parts):
     """One answer, ready to be printed to the error output. A part that is missing
     raises KeyError.
     """
-    lines = {name: say.suggest([word.format(**{"team": "", **parts}) for word in words])
+    values = {"team": "", "repository": "NAME", "root": "", **parts}
+    lines = {name: say.suggest([word.format(**values) for word in words])
              for name, words in _LINES.items()}
     shown = {name: say.shown(value) for name, value in parts.items()}
     return _whole(_SAID[situation].format(**dict(lines, **shown)))
