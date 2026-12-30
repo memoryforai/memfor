@@ -87,6 +87,16 @@ class PresentCommitTest(unittest.TestCase):
                 self._ledger(row(commit=saved))
                 self._is(self._fixture(), True, False)
 
+    def test_a_saved_row_of_zeros_is_nothing_to_compare_with(self):
+        # Nothing can be worse than 0, so such a row would let every result pass.
+        self._own_gold()
+        zeros = {"recall_at_k": 0, "mrr": 0.0}
+        self._ledger(row(metrics=zeros), row(suite=None, metrics=zeros))
+        self._is(self._fixture(), True, False)
+        self._is(self._full("own-gold"), True, False)
+        self._ledger(row(rel=0, commit="old"), row(commit="here", run=LATER))
+        self._is(self._delta(), True, False)
+
     def test_a_row_of_uncommitted_files_is_not_earlier_code(self):
         # Measured before the commit, it can hold the very change it is compared with.
         for dirty in (True, None):
@@ -132,7 +142,8 @@ class RealCommitTest(unittest.TestCase):
         repo = tempfile.mkdtemp(prefix="aw-gate-commit-")
         self.addCleanup(shutil.rmtree, repo, True)
         git(repo, "init", "-q")
-        path = os.path.join(repo, "a.txt")
+        path = os.path.join(repo, "scripts", "a.txt")
+        os.makedirs(os.path.dirname(path))
         for text in ("one", "two"):
             with open(path, "w", encoding="utf-8") as f:
                 f.write(text)
@@ -155,6 +166,34 @@ class RealCommitTest(unittest.TestCase):
                 self.assertFalse(releasegate._is_present(row(commit=before)))
                 self.assertTrue(releasegate._is_earlier(row(commit=before)))
                 self.assertEqual(releasegate._is_earlier(row(commit=now)), edited)
+
+
+    def test_a_file_beside_the_engine_does_not_make_its_code_another_one(self):
+        repo = tempfile.mkdtemp(prefix="aw-gate-beside-")
+        self.addCleanup(shutil.rmtree, repo, True)
+
+        def write(name):
+            path = os.path.join(repo, *name.split("/"))
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "a", encoding="utf-8") as f:
+                f.write("more\n")
+
+        write("README.md")
+        write("scripts/a.py")
+        git(repo, "init", "-q")
+        git(repo, "add", "-A")
+        git(repo, "commit", "-q", "--no-gpg-sign", "-m", "one")
+        gitio = releasegate._ledger.gitio
+        self.addCleanup(setattr, gitio, "_git_capture", gitio._git_capture)
+        gitio._git_capture = lambda args, env=None: git(repo, *args).strip()
+        self.addCleanup(releasegate._present.cache_clear)
+        here = row(commit=git(repo, "rev-parse", "HEAD").strip())
+        for name, edited in (("notes.txt", False), ("README.md", False),
+                             ("scripts/new.py", True), ("scripts/a.py", True)):
+            write(name)
+            releasegate._present.cache_clear()
+            with self.subTest(name=name):
+                self.assertEqual(releasegate._is_earlier(here), edited)
 
 
 class PrintedCommandTest(unittest.TestCase):

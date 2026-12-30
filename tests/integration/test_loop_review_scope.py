@@ -13,6 +13,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -26,6 +27,16 @@ except ImportError:  # discover -s tests puts tests/ on sys.path
 TOOL = "scripts/tool.sh"
 OTHER = "scripts/other.sh"
 
+# The text a reviewer gets, from the shipped function itself.
+RESOLVE = """import os, sys
+sys.path.insert(0, os.environ["ENGINE_SCRIPTS"])
+from agentware_lib.ops.reviewaudit import _review_resolve_diff
+text = _review_resolve_diff(sys.argv[1], cwd=os.getcwd())
+if text is None:
+    sys.exit(3)
+sys.stdout.buffer.write(text.encode("utf-8"))
+"""
+
 # Answers like cmd_review: the diff of the range, exit 3 when git cannot resolve it, and
 # exit 2 for a range that argparse takes for an option (a dash, and no space in it).
 STAND_IN = r"""#!/usr/bin/env bash
@@ -38,7 +49,7 @@ case "$verb" in
     echo "$range" >> ../review-calls
     if [[ -n "${CRASH:-}" ]]; then exit 1; fi
     if [[ -n "${ANSWER:-}" ]]; then printf '%s' "$ANSWER"; exit 1; fi
-    if ! git diff "$range" >> ../seen 2>/dev/null; then
+    if ! "$PYTHON" -c "$RESOLVE" "$range" >> ../seen; then
       echo "review: cannot resolve --diff-range '$range' (git failed)" >&2
       exit 3
     fi
@@ -102,6 +113,8 @@ class ReviewScopeTest(unittest.TestCase):
             if os.path.exists(path):
                 os.remove(path)
         env = {k: v for k, v in git_env().items() if not k.startswith("AGENTWARE_")}
+        env.update({"PYTHON": sys.executable, "RESOLVE": RESOLVE,
+                    "ENGINE_SCRIPTS": os.path.join(REPO_ROOT, "scripts")})
         env.update(settings)
         proc = subprocess.run(["bash", "-c", DRIVER], cwd=self.repo, env=env,
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -209,14 +222,41 @@ class ReviewScopeTest(unittest.TestCase):
                 self._assert_stops(TOOL, "+echo changed",
                                    AGENTWARE_REVIEW_DIFF_RANGE=name)
 
-    def test_a_snapshot_beside_the_branch_stops_the_run(self):
-        # The stash holds most of the change already, so a comparison with it shows
-        # the last line only, although the file is in its list.
+    def test_one_commit_of_any_kind_is_reviewed(self):
+        # Each is ONE commit: the reviewers get the edits since HEAD as well, so the
+        # change is seen whatever the commit holds. The stash holds most of it already.
+        git(self.repo, "checkout", "-q", "-b", "upstream")
+        self._write("README.md", "news\n")
+        self._commit("news")
+        git(self.repo, "tag", "-a", "-m", "a tag", "v1")
+        git(self.repo, "checkout", "-q", "-")
         self._write(TOOL, "echo first\necho hidden\n")
         git(self.repo, "stash", "-q")
         self._write(TOOL, "echo first\necho hidden\necho last\n")
-        self._assert_stops(TOOL, "+echo hidden",
-                           AGENTWARE_REVIEW_DIFF_RANGE="stash@{0}")
+        for name in ("upstream", "v1", "stash@{0}", "HEAD",
+                     git(self.repo, "rev-parse", "HEAD").strip()):
+            with self.subTest(diff_range=name):
+                self._assert_reviewed("+echo hidden\n+echo last",
+                                      AGENTWARE_REVIEW_DIFF_RANGE=name)
+
+    def test_a_commit_in_the_middle_is_noticed_beside_the_branch_too(self):
+        # `upstream` still differs after that commit, so its own list says nothing.
+        git(self.repo, "checkout", "-q", "-b", "upstream")
+        self._write("README.md", "news\n")
+        self._commit("news")
+        git(self.repo, "checkout", "-q", "-")
+        self._write(TOOL, "echo changed\n")
+        goes_on, out, _ = self._run(COMMIT="1", AGENTWARE_REVIEW_DIFF_RANGE="upstream")
+        self.assertFalse(goes_on, out)
+        self.assertEqual(self._read("outcome"), "blocked-diff-vanished", out)
+
+    def test_what_is_not_one_commit_stops_the_run(self):
+        self._write(TOOL, "echo changed\n")
+        for name in ("^HEAD", "HEAD^{tree}", "HEAD.."):
+            with self.subTest(diff_range=name):
+                out = self._assert_stops(TOOL, "+echo changed",
+                                         AGENTWARE_REVIEW_DIFF_RANGE=name)
+                self.assertIn("not ONE commit", out)
 
     def test_each_kind_of_package_file_is_seen(self):
         for name in ("AGENTS.md", "CLAUDE.md", "agentware.sh", ".claude/rule.md",
@@ -308,16 +348,21 @@ class ReviewScopeTest(unittest.TestCase):
         self._assert_reviewed("+echo older edit\n+echo newer edit",
                               AGENTWARE_REVIEW_DIFF_RANGE="HEAD~1")
 
-    def test_only_the_file_that_is_not_seen_is_named(self):
+    def test_an_older_commit_shows_a_file_that_is_back_at_its_content(self):
         # `scripts/tool.sh` is back at its first content, so a comparison with the
-        # first commit shows the other file only.
+        # first commit alone shows the other file only.
         self._write(TOOL, "echo second\n")
         self._commit("second")
         self._write(TOOL, "echo first\n")
         self._write(OTHER, "echo changed\n")
-        out = self._assert_stops(TOOL, "+echo first",
-                                 AGENTWARE_REVIEW_DIFF_RANGE="HEAD~1")
-        self.assertNotIn(OTHER, out)
+        for text in ("-echo second\n+echo first", "+echo changed"):
+            self._assert_reviewed(text, AGENTWARE_REVIEW_DIFF_RANGE="HEAD~1")
+
+    def test_a_crash_is_not_blamed_on_the_agents(self):
+        self._write(TOOL, "echo changed\n")
+        _, out, _ = self._run(CRASH="1")
+        self.assertIn("the review command itself FAILED (exit 1)", out)
+        self.assertNotIn("agent runtime unreachable", out)
 
     def test_a_change_outside_the_package_does_not_stop_the_run(self):
         self._write(TOOL, "echo changed\n")

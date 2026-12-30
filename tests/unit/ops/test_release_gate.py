@@ -179,8 +179,9 @@ class TestGateReleaseNotChecked(SyntheticKBTestCase):
         for metrics, idle in ((row["metrics"], False), ({}, True)):
             with self.subTest(metrics=bool(metrics)):
                 with open(ledger, "w", encoding="utf-8") as f:
+                    # `dirty` too: this checkout can hold edits while the test runs.
                     f.write(json.dumps(dict(row, metrics=metrics, reliability=100.0,
-                                            commit="0000000"))
+                                            commit="0000000", dirty=False))
                             + "\n")
                 code, out, err = run_cli(
                     ["gate", "release", "--format", "json"], self.kdir)

@@ -156,6 +156,7 @@ if ! run_selfheal_review; then
   echo "Either a confirmed high/medium finding was not fixed, or the review could not run or not see the change. The [review] lines above say which."
   echo "The run is NOT complete: the done-stamp and the KB commit are SKIPPED (R-EXEC-06 escalation)."
   echo "Review the report(s) under $STATE_DIR/ and the worklog call-out, then fix and re-run."
+  echo "$(way_to_review_again)"
   notify "adversarial-review gate BLOCKED — escalated"
   exit 1
 fi

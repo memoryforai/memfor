@@ -91,26 +91,24 @@ run_selfheal_review() {
   # only PROCEED if a non-empty entry diff is STILL non-empty (cross-checked
   # in the _rrc==0 branch). An entry range that resolves empty (or fails to
   # resolve — cmd_review fails closed on that itself) arms no expectation.
-  local _entry_diff_files="" _unseen="" _base_ok=1 _f=""
+  local _entry_diff_files="" _unseen="" _one_commit=0 _shown="$diff_range" _f=""
   # The report below reads these files, so they must be the rounds of THIS run.
   rm -f "$STATE_DIR"/adversarial-{review,remediate}-round-*.json
-  # The reviewers see the PRESENT content of an uncommitted package file only when the
-  # range is ONE commit of this branch (git then compares it with the working tree) and
-  # the file is in its list. `A..B`, a stash, an option or a file name (git takes it too,
-  # so no `--` here) shows less or nothing. A range that git cannot resolve is not
-  # judged here: `review` fails on it with its own message.
-  if [[ "$diff_range" == -* ]] || ! git merge-base --is-ancestor "$diff_range" HEAD 2>/dev/null; then
-    _base_ok=0
+  # ONE commit, of any branch, shows the reviewers each changed file as it is now: `review`
+  # adds the edits since HEAD when it is another one. `A..B`, an option or a file name (git
+  # takes it too, so no `--` here) shows less or nothing. A range that git cannot resolve
+  # is not judged here: `review` fails on it with its own message.
+  if [[ "$diff_range" != -* && "$(git rev-parse --verify --quiet "$diff_range^{commit}" 2>/dev/null)" =~ ^[0-9a-f]{40,}$ ]]; then
+    _one_commit=1
+    # Beside the branch it always differs, so only HEAD tells whether the change is still there.
+    git merge-base --is-ancestor "$diff_range" HEAD 2>/dev/null || _shown=HEAD
   fi
-  if [[ "$diff_range" == -* ]] || _entry_diff_files="$(git diff --name-only "$diff_range" 2>/dev/null)"; then
+  if [[ "$diff_range" == -* ]] || _entry_diff_files="$(git diff --name-only "$_shown" 2>/dev/null)"; then
     while IFS= read -r _f; do
-      [[ "$_f" =~ $_pkg_re ]] || continue
-      # In bash: an empty list is a pattern that `grep -f` may match anywhere.
-      if (( _base_ok )) && [[ $'\n'"$_entry_diff_files"$'\n' == *$'\n'"$_f"$'\n'* ]]; then continue; fi
-      _unseen="$_unseen$_f "
+      if (( ! _one_commit )) && [[ "$_f" =~ $_pkg_re ]]; then _unseen="$_unseen$_f "; fi
     done < <(git diff --name-only HEAD -- 2>/dev/null || true)  # a file can be called HEAD
     if [[ -n "$_unseen" || "$diff_range" == -* ]]; then
-      log "✖ [review] the range '$diff_range' does not show the present content of these changed package files: ${_unseen}— NO reviewer would see it. BLOCKING (fail-closed). Unset AGENTWARE_REVIEW_DIFF_RANGE, or set it to ONE commit of this branch (e.g. HEAD), and re-run."
+      log "✖ [review] AGENTWARE_REVIEW_DIFF_RANGE is '$diff_range'. That is not ONE commit, so the reviewers might not see the present content of these changed package files: ${_unseen}— no reviewer was started. BLOCKING (fail-closed). Type 'unset AGENTWARE_REVIEW_DIFF_RANGE' or set it to ONE commit (e.g. HEAD), then review again as the last lines below say."
       emit_review_report "blocked-diff-incomplete"
       return 1
     fi
@@ -146,9 +144,9 @@ run_selfheal_review() {
       # was never re-audited. Fail CLOSED instead.
       if [[ -n "$_entry_diff_files" ]]; then
         local _live_diff_files=""
-        _live_diff_files="$(git diff --name-only "$diff_range" 2>/dev/null || true)"
+        _live_diff_files="$(git diff --name-only "$_shown" 2>/dev/null || true)"
         if [[ -z "$_live_diff_files" ]]; then
-          log "✖ [review] round $round: the SELF-EXTENSION DIFF VANISHED mid-run — the gate fired on a NON-empty '$diff_range' diff, but this round resolved an EMPTY one (working tree committed/stashed while the gate ran?), so this round's clean verdict covers NOTHING and does NOT clear the original diff. BLOCKING (fail-closed, nothing-skipped). Restore the diff, or point to it with BOTH AGENTWARE_REVIEW_DIFF_RANGE=<the commit before the new one> and AGENTWARE_REVIEW_DIFF_FILES_OVERRIDE=<a changed package file>, so the reviewers can actually see it, then re-run."
+          log "✖ [review] round $round: the SELF-EXTENSION DIFF VANISHED mid-run — the gate fired on a NON-empty '$_shown' diff, but this round resolved an EMPTY one (working tree committed/stashed while the gate ran?), so this round's clean verdict covers NOTHING and does NOT clear the original diff. BLOCKING (fail-closed, nothing-skipped). Restore the diff, or point to it with BOTH AGENTWARE_REVIEW_DIFF_RANGE=<the commit before the new one> and AGENTWARE_REVIEW_DIFF_FILES_OVERRIDE=<a changed package file>, so the reviewers can actually see it, then re-run."
           emit_review_report "blocked-diff-vanished"
           return 1
         fi
@@ -186,7 +184,9 @@ run_selfheal_review() {
       # one WARN line and can never start a new line — so the class predicate
       # MUST be line-anchored. NEVER consume the fenced payload as a predicate
       # (R-SEC-02).
-      if grep -qE '^review: cannot (resolve --diff-range|read --diff-file)' "$review_errlog" 2>/dev/null; then
+      if (( _rrc != 3 )); then
+        log "✖ [review] round $round: the review command itself FAILED (exit $_rrc) and left no result, so nothing counts as reviewed. This is a fault of the command, not of the way to the agents. BLOCKING (fail-closed). Its error stands at the end of $review_errlog"
+      elif grep -qE '^review: cannot (resolve --diff-range|read --diff-file)' "$review_errlog" 2>/dev/null; then
         log "✖ [review] round $round: the adversarial audit COULD NOT RUN — the DIFF SOURCE failed: --diff-range '$diff_range' is unresolvable (gc'd/absent base ref, shallow clone, or git unavailable) or the --diff-file is unreadable, so NO reviewer ever saw the diff. BLOCKING (fail-closed, nothing-skipped). Fix the diff source (fetch/unshallow the base ref or correct AGENTWARE_REVIEW_DIFF_RANGE) and re-run — do NOT bypass: the diff has NOT been audited. Details: $review_errlog"
       elif grep -qE '^review: cannot read --acceptance-file' "$review_errlog" 2>/dev/null; then
         # Remediation round 9: same fail-closed source class as the diff —

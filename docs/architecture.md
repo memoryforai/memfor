@@ -105,7 +105,7 @@ _257 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.notenames` | `tests/unit/core/test_notenames.py` | 12 |
 | `agentware_lib.core.orgidentity` | `tests/unit/core/test_orgidentity.py` | 2 |
 | `agentware_lib.core.orgkeys` | `tests/unit/core/test_orgkeys.py` | 21 |
-| `agentware_lib.core.paths` | `tests/unit/core/test_paths.py` | 43 |
+| `agentware_lib.core.paths` | `tests/unit/core/test_paths.py` | 44 |
 | `agentware_lib.core.personterminal` | `tests/unit/core/test_personterminal.py` | 2 |
 | `agentware_lib.core.pkgchannel` | `tests/unit/core/test_pkgchannel.py` | 6 |
 | `agentware_lib.core.pkghome` | `tests/unit/core/test_pkghome.py` | 10 |

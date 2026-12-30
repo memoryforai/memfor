@@ -480,6 +480,33 @@ class DiffSourceFailClosedTests(unittest.TestCase):
         self.mod._git(self.repo, "mv", "a.txt", "b.txt")
         self.assertIn("+seed", self.mod._review_resolve_diff("HEAD", cwd=self.repo))
 
+    def test_a_text_file_that_an_attribute_calls_binary_shows_its_lines(self):
+        # The run itself can write this attribute, together with the change.
+        self._save("seed\n", name="odd [x].txt", commit="two")
+        for name in ("a.txt", "odd [x].txt"):
+            self._save("seed\nthe changed line in %s\n" % name, name=name)
+        for attribute in ("-diff", "binary"):
+            self._save("*.txt %s\n" % attribute, name=".gitattributes")
+            for base in ("HEAD", "HEAD~1"):
+                with self.subTest(attribute=attribute, base=base):
+                    text = self.mod._review_resolve_diff(base, cwd=self.repo)
+                    self.assertIn("+the changed line in a.txt", text)
+                    self.assertIn("+the changed line in odd [x].txt", text)
+
+    def test_a_taken_away_file_that_an_attribute_calls_binary_shows_its_lines(self):
+        self._save("*.txt -diff\n", name=".gitattributes")
+        self.mod._git(self.repo, "rm", "-q", "a.txt")
+        self.assertIn("-seed", self.mod._review_resolve_diff("HEAD", cwd=self.repo))
+
+    def test_a_real_binary_file_does_not_bury_the_other_changes(self):
+        self._save("PK\0\1 not for reading\n", name="a.bin")
+        self._save("changed\n")
+        text = self.mod._review_resolve_diff("HEAD", cwd=self.repo)
+        self.assertIn("+changed", text)
+        self.assertIn("a.bin differ", text)
+        self.assertNotIn("not for reading", text)
+        self.assertNotIn("\0", text)
+
     def test_resolve_diff_ignores_a_text_filter_from_the_git_settings(self):
         self._save("*.txt diff=quiet\n", name=".gitattributes", commit="filter")
         self.mod._git(self.repo, "config", "diff.quiet.textconv", "true")

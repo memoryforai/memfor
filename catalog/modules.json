@@ -2780,6 +2780,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/integration/test_loop_review_way_out.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/integration/test_loop_selfheal_gate.py"
     },
     {
@@ -5975,6 +5980,7 @@
         "agentware_lib.ops.kbsync",
         "agentware_lib.ops.metricscmd",
         "agentware_lib.ops.planauthor.plankernelpath",
+        "agentware_lib.ops.prefercapture",
         "agentware_lib.ops.releasegate",
         "agentware_lib.ops.releasepreflight",
         "agentware_lib.ops.reviewaudit",
@@ -11582,6 +11588,7 @@
         "_capture_resolve_text",
         "_capture_scope",
         "_capture_tags",
+        "_is_own_loop_file",
         "_names_engine_code",
         "_prefer_archive_md",
         "_prefer_capture",
@@ -11603,6 +11610,7 @@
         "agentware_lib.core.dates",
         "agentware_lib.core.frontmatter",
         "agentware_lib.core.kblayout",
+        "agentware_lib.core.paths",
         "agentware_lib.core.projectcontext",
         "agentware_lib.core.wholefile",
         "agentware_lib.features.curationcmd",
@@ -11973,6 +11981,7 @@
     },
     {
       "anchor_symbols": [
+        "_review_called_binary",
         "_review_fanout_reviewers",
         "_review_print_text",
         "_review_resolve_diff",

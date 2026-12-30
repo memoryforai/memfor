@@ -26,9 +26,19 @@ Done means:
 - [x] A saved rule that names a path of the engine in `scripts/` is refused. Ordinary rules
       are still saved. For the limits see "Left open on purpose".
 - [x] The new tests for each gap fail on the old code and pass on the new code.
-- [x] No existing test is skipped or made weaker.
-- [ ] The same on macOS, Linux and Windows. Tested on Windows so far; the GitHub job runs on
-      macOS.
+- [x] No existing test is skipped or made weaker. Two new tests of this pull request held a
+      stop that the review of 30 December called false. They ask for the opposite now.
+- [ ] The same on macOS, Linux and Windows. The first version was tested on Windows, the repairs
+      of 30 December on Linux; the GitHub job runs on macOS.
+
+## Behaviour change
+
+| Where | Before | Now |
+|---|---|---|
+| Loop, package files changed, and a variable hides one of them from the reviewers | the run went on without a real review | the run stops with exit 1, names the file and says what to type to review again |
+| Loop, the review itself crashes and leaves no result (a review that reports that it could not run stopped the loop before, too) | "all fixed", the run went on | the run stops and says that the review command failed |
+| `prefer capture` with a rule that names the engine's own code | saved | refused |
+| Loop, the engine's `CLAUDE.md` has a change that is not committed, also if it is only a line of one's own from before the run | no review because of it | the review starts, as it always did for `AGENTS.md`. If the reviewers cannot be reached, the run stops with exit 1 |
 
 ## Design
 
@@ -36,25 +46,35 @@ Done means:
   always counts. `AGENTWARE_REVIEW_DIFF_FILES_OVERRIDE` can only add names. It can ask for a
   review and never talk the step out of one.
 - **Review, what the reviewers see:** before the first round, every uncommitted package file
-  must be visible with its present content. That is so only when the range is one commit of the
-  present branch, because git then compares it with the working tree, and when the file is in the
-  list of that range. If not, the run stops with `blocked-diff-incomplete` and names the file. A
-  range that git cannot resolve keeps its own message. The reviewers' text is made without the
-  diff program of a person's git settings.
+  must be visible with its present content. That is so when the range is one commit, of any
+  branch: git compares it with the working tree, and `review` adds the edits since `HEAD` when it
+  is another commit. If the range is anything else, the run stops with `blocked-diff-incomplete`
+  and names the file. A range that git cannot resolve keeps its own message. The reviewers' text
+  is made without the diff program of a person's git settings, and with the lines of a text file
+  that git's attributes call binary.
+- **Review, the way back after a stop:** the stop comes after the last task, because only then is
+  it known which files the run changed. All tasks are ✅ by then, and a new run would end with
+  "nothing to do". So the last lines name two commands that open the last task again and start
+  the run. This holds for every stop of the review step, also the older ones.
 - **Review, when it fails:** a review that ends without a result counts as "could not run" and
-  stops the run. Before, the repair step got an empty list and called it "all fixed".
+  stops the run. Before, the repair step got an empty list and called it "all fixed". If the
+  command itself failed, the message says so and does not speak of the agents.
 - **Release check** (`scripts/agentware_lib/ops/releasegate.py`): a check that compared nothing
   carries `"checked": false` and shows `[NOT CHECKED]`. A line under the headline counts and
   names these checks, and the JSON output lists them in `not_checked`. `passed` and the exit
   code stay, so nothing that calls the command breaks. A comparison needs a saved row that is
   surely of earlier code: its commit is known, nothing was uncommitted when it was measured, and
-  it is another commit or the files were edited since. `reliability-delta` reads saved rows only,
-  so its newest row must be of exactly the present code. During a loop the package files are
-  edited and not committed, so there it says `[NOT CHECKED]`.
+  it is another commit or `scripts/` was edited since. A row of zeros compares nothing either.
+  `reliability-delta` reads saved rows only, so its newest row must be of exactly the present
+  code. During a loop the package files are edited and not committed, so there it says
+  `[NOT CHECKED]`.
 - **Saved rules** (`scripts/agentware_lib/ops/prefercapture.py`): `prefer capture` also refuses
   the engine's other code in `scripts/`. This is asked when a rule is saved and when one is
-  proposed from the queue, never for rules that are saved already. A test reads the folder `scripts/` and fails when something in it is not covered,
-  so the list cannot fall behind again.
+  proposed from the queue, never for rules that are saved already. A test reads the folder
+  `scripts/` and fails when something in it is not covered, so the list cannot fall behind again.
+  Two kinds of rules are about something else and are saved: one with the whole path of a file in
+  a `scripts/loop/` of another folder that the engine does not have, and one that only opens,
+  starts or shows the dashboard. In doubt a rule is refused.
 
 ## Tasks
 
@@ -84,7 +104,8 @@ Done means:
 | Decision | Why |
 |---|---|
 | The variable for the file list stays, but can only add names | Existing tests use it to ask for a review, and that direction does no harm |
-| Comparing file names alone is not enough, the range must be one commit of the branch | With `HEAD~1..HEAD`, `HEAD~1...HEAD` or `HEAD^!` the reviewers got an older edit of the same file. With a file name or `-sSa b` they got no text, with a stash only the last lines. The round still counted as clean |
+| Comparing file names alone is not enough, the range must be one commit | With `HEAD~1..HEAD`, `HEAD~1...HEAD` or `HEAD^!` the reviewers got an older edit of the same file. With a file name or `-sSa b` they got no text. The round still counted as clean. A stash or the tip of another branch is one commit: `review` adds the edits since `HEAD` there, so nothing is missing |
+| No stop before the first task | Which files a run changes is not known then. A run that touches no package file would be stopped for nothing |
 | "Not checked" does not fail the release check | It would stop every new installation. The report and `not_checked` make it visible, and a strict option can be built on them |
 | `gate release` still does not start LongMemEval or the coding test | The first needs a data file of its own, the second starts paid agents. The report prints the command for each |
 | A saved result of the present commit is not a comparison | It is the present code, so a broken search would be as good as itself. A saved row without any numbers counts as "not checked" too, and a check that fails always shows `[FAIL]` |
@@ -100,7 +121,7 @@ judged their findings. So each finding below was tried by hand first.
 
 | Finding | Answer |
 |---|---|
-| High: with a file name, an option such as `-sSa b`, or a stash as the range the reviewers still got no text or a part of it | Fixed, with tests. The range must be one commit of the branch |
+| High: with a file name, an option such as `-sSa b`, or a stash as the range the reviewers still got no text or a part of it | Fixed, with tests. The range must be one commit |
 | High: the tests changed files in `scripts/` only, so nobody would notice if another kind of package file were forgotten | Fixed. `CLAUDE.md` was in fact forgotten, in the review step and in the release check at the end of a run |
 | Medium: the longer list of names also hid rules that were already saved, changed the write sets of plans and stopped the work orders of the review step | Fixed. The names count only when a rule is saved |
 | Medium: `reliability-delta` compared two old rows, and the guide told the publisher to save a row of the very code to be signed | Fixed: rows carry their commit, and the guide names the earlier release |
@@ -174,11 +195,32 @@ variables:
   `scripts/`", is still saved. Other projects have the same names.
 - **A path with Markdown signs or a wildcard inside a name**, such as `scripts/**loop**/`, is still
   saved, and so is any rule that is written with `learn` instead of `prefer capture`.
-- **A binary file** (or one that git takes for binary) shows the reviewers only that it differs.
+- **A binary file** shows the reviewers only that it differs.
 - Whoever controls the computer can always cheat, for example with another `git` on the `PATH` or
   with `GIT_DIR`.
 
-New with this change: a rule about a folder `scripts/loop/` of somebody's own project is refused too.
+New with this change: a rule about a folder `scripts/loop/` of somebody's own project is refused
+when it names only the folder, or a file with a name that the engine has there too, such as
+`common.sh`.
+
+## Repairs after the review of 30 December
+
+A fresh reviewer ran the loop and the commands again and found seven points. `main` was merged in
+first.
+
+| Point | Repair | Test that fails without it |
+|---|---|---|
+| 1. `CLAUDE.md` starts the review, and the table of changes did not say so | No change of the code. It is the fourth row of the table above | none needed |
+| 2. The tip of another branch as the range stopped the run, and the reason was untrue | Any one commit is accepted. If the change is committed in the middle of the review, that is still noticed | `test_loop_review_scope.py` |
+| 3. The way out in the message led to "nothing to do" | The last lines name two commands that work | `test_loop_review_way_out.py` types them in a whole run |
+| 4. A text file that git's attributes call binary was shown without its lines | Its lines are shown | `test_review_failclosed.py` |
+| 5. Rules about somebody's own files were refused | They are saved, see "Saved rules" above | `test_prefer_capture.py` |
+| 6. `[PASS]` although the present code was compared with itself, or with zeros | Only an edit in `scripts/` makes the code another one, and a 0 is no number to compare with | `test_releasegate_commits.py` |
+| 7. A crash of the review was blamed on the agents | The message names the command that failed | `test_loop_review_scope.py` |
+
+The two tests that ask for the opposite now are the one with a stash as the range and the one with
+an older commit whose content is back. The stand-in reviewer of these tests used to run a plain
+`git diff`. Now it gets its text from the function that makes the text for the real reviewers.
 
 ## How to undo it
 

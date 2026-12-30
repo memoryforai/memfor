@@ -101,10 +101,11 @@ def _known(commit):
 
 @functools.lru_cache(maxsize=1)
 def _present():
-    """(commit, are there edits that are not committed?) of this checkout. Asked once per
-    run: it starts git, and a ledger can hold hundreds of rows."""
-    info = _ledger.git_info()
-    return _known(info["commit"]), info["dirty"]
+    """(commit, are there edits of the engine that are not committed?) of this checkout.
+    Only `scripts/` holds what is measured: with a new note beside it the code is still the
+    same. Asked once per run: it starts git, and a ledger can hold hundreds of rows."""
+    edited = _ledger.gitio._git_capture(["status", "--porcelain", "--", "scripts"])
+    return _known(_ledger.git_info()["commit"]), bool(edited)
 
 
 def _is_present(row):
@@ -125,10 +126,10 @@ def _is_earlier(row):
 
 def _compared_search(rows, suite, fingerprint, details):
     """True iff the saved rows hold a search number of EARLIER code. Next to a row of the
-    present code a broken search is as good as itself."""
+    present code a broken search is as good as itself, and nothing is worse than 0."""
     def numbers(some):
-        base = _regressiongate.gate_baseline(some, "bm25", suite, fingerprint)
-        return set(base or ()) - {"reliability"}
+        base = _regressiongate.gate_baseline(some, "bm25", suite, fingerprint) or {}
+        return [n for name, n in base.items() if name != "reliability" and n > 0]
 
     if numbers([r for r in rows if _is_earlier(r)]):
         return True
@@ -183,7 +184,7 @@ def _compared_reliability(rows, latest, details):
         details.append("there are or were edits that are not committed — the present "
                        "code was not measured")
         return False
-    if any(isinstance(r.get("reliability"), (int, float))
+    if any(isinstance(r.get("reliability"), (int, float)) and r["reliability"] > 0
            for r in rows if _is_earlier(r)):
         return True
     details.append("no saved number that is surely of earlier code — compared with itself")

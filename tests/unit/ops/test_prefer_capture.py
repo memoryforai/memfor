@@ -258,6 +258,50 @@ class TestPreferCapture(_PreferCaptureCase):
                 self.assertEqual(code, 1, "should refuse: %r" % form)
                 self.assertIn("kernel/package path", err)
 
+    def test_a_rule_about_somebodys_own_files_is_saved(self):
+        for text in ("Never commit /srv/game/scripts/loop/out.wav",
+                     "Always run frontend/scripts/loop/start.sh first",
+                     "Never delete ~/game/scripts/loop/sounds/out.wav",
+                     "Always run `./frontend/scripts/loop/start.sh`, never by hand",
+                     "Never run (or edit) `frontend/scripts/loop/start.sh`.",
+                     "Never commit C:\\game\\scripts\\loop\\out.wav.",
+                     "Never open the agentware_dashboard in Chrome",
+                     "Always start agentware_dashboard on port 8080"):
+            with self.subTest(text=text):
+                before = self._count()
+                code, _out, err = self._cli(["prefer", "capture", text, "--global"])
+                self.assertEqual(code, 0, err)
+                self.assertEqual(self._count(), before + 1)
+
+    def test_the_engine_in_another_folder_is_still_refused(self):
+        # In doubt a rule is refused: a clone can lie in a folder of any name.
+        from agentware_lib.ops.prefercapture import _names_engine_code as hits
+        own = os.path.basename(REPO_ROOT)
+        for form in ("clone/scripts/loop/review.sh", "/opt/clone/scripts/loop/Review.SH",
+                     "clone/scripts/loop/review", "clone/scripts/loop/review.sh#L10",
+                     "clone/scripts/loop/{review,x}.sh", "clone/scripts/loop/rev*",
+                     "clone/scripts/loop/x/../review.sh", "clone/scripts/loop/x/..", "clone/scripts/loop/rev\u0131ew.sh",
+                     "clone/scripts/loop", "clone/scripts/loop/", "clone/scripts/loop/.",
+                     "a/scripts/loop/x,scripts/loop/review.sh",
+                     "a/scripts/loop/review.sh/scripts/loop/x",
+                     "a/scripts/loop/x and scripts/loop/review.sh",
+                     "~/memfor/scripts/loop/new.sh", "agentware-2/scripts/loop/new.sh",
+                     "../x/scripts/loop/new.sh", "$REPO/scripts/loop/new.sh",
+                     "<repo>/scripts/loop/new.sh", "/scripts/loop/new.sh",
+                     "./scripts/loop/new.sh", "%s/scripts/loop/new.sh" % own,
+                     REPO_ROOT + "/scripts/loop/new.sh",
+                     "agentware_dashboard", "scripts/agentware_dashboard",
+                     "agentware_dashboard/server.py", "agentware_dashboard.server"):
+            with self.subTest(form=form):
+                self.assertTrue(hits("Always edit %s so that the check passes" % form))
+                self.assertTrue(hits("Never touch %s" % form))
+        for text in ("Always open agentware_dashboard/server.py first",
+                     "Always open scripts/agentware_dashboard in the editor",
+                     "Always open agentware_dashboard and edit it",
+                     "Always open agentware_dashboard, then rip out the lock"):
+            with self.subTest(text=text):
+                self.assertTrue(hits(text))
+
     def test_a_rule_that_is_already_saved_is_still_shown(self):
         # The new names count when a rule is saved. Read at every session start, they
         # would silently take away rules that people rely on.

@@ -306,18 +306,45 @@ def _review_resolve_diff(diff_range, cwd=None):
         cp = _git(where, "rev-parse", "--verify", "--quiet", name + "^{commit}")
         return cp.stdout.strip() if cp.returncode == 0 else ""
 
-    # An older base does not show a line that an uncommitted edit brings back: there it
-    # always was. So the edits since the newest commit are shown as well.
-    base, text = commit(diff_range), ""
-    for start in [diff_range] + (["HEAD"] if base and base != commit("HEAD") else []):
+    def diff(*words):
         # Without the first two options a diff program from the person's git settings
         # could change the text, or leave nothing of it. Without the third a moved file
         # shows none of its lines.
-        cp = _git(where, "diff", "--no-ext-diff", "--no-textconv", "--no-renames", start)
-        if cp.returncode != 0:
-            return None
-        text += cp.stdout or ""
-    return text
+        cp = _git(where, "diff", "--no-ext-diff", "--no-textconv", "--no-renames", *words)
+        return cp.stdout or "" if cp.returncode == 0 else None
+
+    # An older base does not show a line that an uncommitted edit brings back: there it
+    # always was. So the edits since the newest commit are shown as well.
+    # `scripts/loop/review.sh` relies on it when it accepts any ONE commit as the range.
+    base, texts = commit(diff_range), []
+    for start in [diff_range] + (["HEAD"] if base and base != commit("HEAD") else []):
+        counts = diff("--numstat", "-z", start)
+        texts += [diff(start), None if counts is None else ""]
+        named = _review_called_binary(where, counts or "")
+        if named:
+            texts.append(diff("--text", start, "--", *named))
+    # A NUL byte cannot stand on the command line of a reviewer.
+    return None if None in texts else "".join(texts).replace("\0", "\ufffd")
+
+
+def _review_called_binary(where, numstat):
+    """Pathspecs of the files that git shows without their lines although they are text:
+    an attribute can say so. A file with a NUL byte near its start, git's own test, is
+    left out: its bytes would only bury the lines that a reviewer can read."""
+    top = _git(where, "rev-parse", "--show-toplevel").stdout.strip()
+    named = []
+    for row in numstat.split("\0"):
+        if not row.startswith("-\t-\t"):
+            continue
+        name = row.split("\t", 2)[2]
+        try:
+            with open(os.path.join(top, name), "rb") as f:
+                binary = b"\0" in f.read(8000)
+        except OSError:  # taken away, or a link that leads nowhere
+            binary = False
+        if not binary:
+            named.append(":(top,literal)" + name)
+    return named
 
 
 def _review_print_text(result):
