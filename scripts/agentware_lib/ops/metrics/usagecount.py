@@ -5,10 +5,11 @@ the metrics (one row for each command that counts); what is a crash of memfor an
 which words about it are kept; the fingerprint of a plan, a note and a memory; writing
 one line into the file of its day, with the age and the size at which such files stop.
 Does NOT own: whether anything is counted, the folder, its lock and state.json
-(the sibling usageswitch); adding up a day (the sibling usageday); the token report and logs/metrics.jsonl (the
+(the sibling usageswitch); adding up a day (the sibling usageday); whether a day is to be
+sent (the sibling usagedue, which is asked after each line); the token report and logs/metrics.jsonl (the
 siblings metricspricing, metricsaggregate, metricsemit).
 Layer deps: ops -> core (config, dates, filelock) and knowledge (curation, index,
-proposals), DOWNWARD; ops.planauthor.planedit and the sibling usageswitch, same layer.
+proposals), DOWNWARD; ops.planauthor.planedit and the siblings usagedue and usageswitch, same layer.
 Fan-in: 4 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 What a line may hold: a time, a word from a fixed list, a yes or no, the id of the
@@ -36,6 +37,7 @@ import agentware_lib.core.filelock as filelock
 import agentware_lib.knowledge.curation as curation
 import agentware_lib.knowledge.index as index
 import agentware_lib.knowledge.proposals as proposals
+import agentware_lib.ops.metrics.usagedue as usagedue
 import agentware_lib.ops.metrics.usageswitch as usageswitch
 import agentware_lib.ops.planauthor.planedit as planedit
 
@@ -250,9 +252,13 @@ def ended(args, code, exc=None):
         event = _event(args, code, exc)
         if event is None:
             return
+        due = False
         with usageswitch.held() as ours:
             if ours:
                 _write(event)
+                due = usagedue.claim()
+        if due:
+            usagedue.start()
     except Exception:  # noqa: BLE001 - a counter must never change a command
         pass
 

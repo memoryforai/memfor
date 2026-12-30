@@ -17,7 +17,7 @@ sending, which does not exist.
 Layer deps: ops -> core (frontmatter, routing) and knowledge.index, DOWNWARD;
 ops.sessionparse and the siblings usagecards, usagechats, usagecount, usagefailures,
 usagejoined, usageloops, usagenotes, usageplans and usageswitch, same layer.
-Fan-in: 1 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
+Fan-in: 3 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 A summary is about ONE memory. The lines of all memories of the PC lie in one folder, and
 each names its own; a line that names none (a crash where no memory is set up) counts in
@@ -358,7 +358,7 @@ def summary(day, kdir):
     searches = [event for event in of_day if event["e"] == "search"]
     created, notes = _saved(kdir, day, since) if kdir else ({}, {})
     collector = usagefailures.Collector(
-        usagenotes.looker(created, usagenotes.shipped()), usagecards.program)
+        usagenotes.looker(created, usagenotes.SHIPPED), usagecards.program)
     counted = state and kdir and _date(since) <= day <= _date(now)
     loops = _loop_numbers(events, day, kdir, state, now, collector) if counted else {}
     failures, used, skills = _action_numbers(collector.chats, created, since, day)

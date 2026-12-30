@@ -14,7 +14,7 @@ finding (ops.reviewschema); reading the log itself (the sibling metricsemit); wh
 is a step or a review, its tokens and the names of the models (the sibling usagechats).
 Layer deps: ops.fleet, ops.reviewschema, ops.sessionparse and the siblings metricsemit,
 metricspricing, usagechats and usagecount, same layer; nothing upward.
-Fan-in: 4 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
+Fan-in: 5 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 It only reads, and no run changes by what happened at or after the moment `until`. So the
 numbers of a day that is over stay the same when more is written later. Only the names of

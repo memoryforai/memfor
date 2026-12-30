@@ -113,16 +113,18 @@ class UsageConfigTest(UsageHomeTestCase):
     # --- the environment goes before the file ---------------------------------
     def test_it_says_so_if_the_environment_decides_otherwise(self):
         self.open_gate()
-        for word, name, value, there in (("on", CHOICE, "no", False),
-                                         ("on", EMIT, "0", False),
-                                         ("off", CHOICE, "yes", True)):
+        for word, name, value, said in (
+                ("on", CHOICE, "no", CHOICE + "=no in the environment"),
+                ("on", EMIT, "0", EMIT + "=0"),
+                # A no holds, whatever the environment says.
+                ("off", CHOICE, "yes", "Nothing is counted, and no numbers are left")):
             with mock.patch.dict(os.environ, {name: value}):
                 code, out, _err = self.set(word)
-                self.assertEqual(usageswitch.counting(), there)
+                self.assertFalse(usageswitch.counting())
             self.assertEqual(code, 0)
-            self.assertIn("%s=%s" % (name, value), out, (word, name))
-            if there:
-                self.assertNotIn("Nothing is counted", out)
+            self.assertIn(said, out, (word, name))
+            self.assertIn("Nothing is counted", out)
+        self.assertFalse(os.path.exists(self.usage))
 
     def test_metrics_switched_off_in_the_file_are_named_too(self):
         self.write(self.home_config, "%s=1\n%s=0\n" % (GATE, EMIT))

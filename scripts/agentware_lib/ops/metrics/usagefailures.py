@@ -14,7 +14,7 @@ sibling usagecards, whose program() it is given too); the crashes of memfor itse
 siblings usagecount and usageday); the proposing of lessons, which reads another log and is not touched.
 Layer deps: ops.sessionparse.minererrors and the sibling usagechats, same layer; nothing
 upward.
-Fan-in: 2 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
+Fan-in: 3 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 It only reads, and nothing it keeps is ever written to a file. No text of a command, an
 answer or an error stays: two of them are compared by their fingerprints. failures() gives

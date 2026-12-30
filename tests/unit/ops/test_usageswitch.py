@@ -88,9 +88,16 @@ class SwitchTest(UsageHomeTestCase):
                              "a slip of the pen must not fall back to a yes")
         with mock.patch.dict(os.environ, {CHOICE: " "}):
             self.assertEqual(usageswitch.choice(), "yes")
-        self.write(self.home_config, CHOICE + "=no\n")
         with mock.patch.dict(os.environ, {CHOICE: "yes"}):
-            self.assertEqual(usageswitch.choice(), "yes")
+            self.write(self.home_config, "")
+            self.assertEqual(usageswitch.choice(), "yes", "nobody was asked yet")
+
+    def test_a_no_in_the_file_holds_whatever_the_environment_says(self):
+        self.write(self.home_config, "%s=1\n%s=no\n" % (GATE, CHOICE))
+        for word in ("yes", "on", "1", "noo", " "):
+            with mock.patch.dict(os.environ, {CHOICE: word}):
+                self.assertEqual(usageswitch.choice(), "no", word)
+                self.assertFalse(usageswitch.counting(), word)
 
     def test_a_file_that_cannot_be_read_is_no_yes(self):
         os.makedirs(self.home_config)
@@ -100,6 +107,81 @@ class SwitchTest(UsageHomeTestCase):
             f.write(b"\xef\xbb\xbf" + CHOICE.encode() + b"=no\r\nNAME=\xff\r\n")
         self.assertEqual(usageswitch.choice(), "no")
 
+    def test_who_is_still_to_be_asked(self):
+        for text, given, asked in (
+                (GATE + "=1\n", {}, True), ("", {GATE: "1"}, True),
+                ("%s=1\n%s=perhaps\n" % (GATE, CHOICE), {}, True),
+                ("", {}, False), ("%s=1\n%s=0\n" % (GATE, EMIT), {}, False),
+                (GATE + "=1\n", {EMIT: "0"}, False),
+                ("%s=1\n%s=yes\n" % (GATE, CHOICE), {}, False),
+                ("%s=1\n%s=no\n" % (GATE, CHOICE), {}, False),
+                (GATE + "=1\n", {CHOICE: "no"}, False),
+                # The answer stands in the file: a slip in a variable asks nobody again.
+                ("%s=1\n%s=yes\n" % (GATE, CHOICE), {CHOICE: "perhaps"}, False)):
+            self.write(self.home_config, text)
+            with mock.patch.dict(os.environ, given):
+                self.assertIs(usageswitch.to_ask(), asked, (text, given))
+
+
+class SendingTest(UsageHomeTestCase):
+    """What the sending asks for. The settings are the real file of a home folder of its own."""
+
+    def setUp(self):
+        super().setUp()
+        self.both_on()
+
+    def test_the_yes_in_the_own_file_is_enough_with_the_main_switch(self):
+        self.assertTrue(usageswitch.sending())
+        self.write(self.home_config, CHOICE + "=yes\n")
+        self.assertFalse(usageswitch.sending())
+        with mock.patch.object(usageswitch, "MAIN_SWITCH", True):
+            self.assertTrue(usageswitch.sending())
+
+    def test_no_variable_can_switch_it_on(self):
+        for left, given in (("", {GATE: "1", CHOICE: "yes"}),
+                            (GATE + "=1\n", {CHOICE: "yes"}),
+                            (CHOICE + "=yes\n", {GATE: "1"}),
+                            ("%s=1\n%s=no\n" % (GATE, CHOICE), {CHOICE: "yes"}),
+                            ("%s=1\n%s=yes\n%s=0\n" % (GATE, CHOICE, EMIT), {EMIT: "1"})):
+            self.write(self.home_config, left)
+            with mock.patch.dict(os.environ, given):
+                self.assertFalse(usageswitch.sending(), (left, given))
+
+    def test_a_variable_can_switch_it_off(self):
+        for name, value in ((GATE, "0"), (CHOICE, "no"), (CHOICE, "noo"), (EMIT, "0")):
+            with mock.patch.dict(os.environ, {name: value}):
+                self.assertFalse(usageswitch.sending(), (name, value))
+
+    def test_another_folder_for_the_settings_sends_nothing(self):
+        other = self.write(os.path.join(self.base, "project", "config.env"),
+                           "%s=1\n%s=yes\n%s=http://127.0.0.1:9/\n"
+                           % (GATE, CHOICE, usageswitch.SERVER_KEY))
+        self.write(self.home_config, CHOICE + "=no\n")
+        with mock.patch.object(config, "HOME_CONFIG", other):
+            self.assertTrue(usageswitch.counting(), "so this test means something")
+            self.assertFalse(usageswitch.sending())
+            self.assertEqual(usageswitch.trial_server(), "")
+            with mock.patch.object(usageswitch, "MAIN_SWITCH", True):
+                self.assertFalse(usageswitch.sending(), "also when it is on for everybody")
+
+    def test_the_trial_address_comes_from_the_own_file_only(self):
+        address = "http://192.168.1.5:8765/v1/reports"
+        with mock.patch.dict(os.environ, {usageswitch.SERVER_KEY: address}):
+            self.assertEqual(usageswitch.trial_server(), "")
+        line = "%s=%s\n" % (usageswitch.SERVER_KEY, address)
+        self.write(self.checkout_config, GATE + "=1\n" + line)
+        self.assertEqual(usageswitch.trial_server(), "")
+        self.write(self.home_config, GATE + "=1\n" + line)
+        with mock.patch.dict(os.environ, {usageswitch.SERVER_KEY: "http://10.0.0.9:1/"}):
+            self.assertEqual(usageswitch.trial_server(), address)
+
+    def test_a_normal_installation_never_reads_the_trial_address(self):
+        self.write(self.home_config, "%s=yes\n%s=http://127.0.0.1:9/\n"
+                   % (CHOICE, usageswitch.SERVER_KEY))
+        with mock.patch.dict(os.environ, {GATE: "1"}), \
+                mock.patch.object(usageswitch, "MAIN_SWITCH", True):
+            self.assertEqual(usageswitch.trial_server(), "")
+
 
 class StateTest(UsageHomeTestCase):
 
@@ -108,7 +190,8 @@ class StateTest(UsageHomeTestCase):
         before = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         usageswitch.switch_on()
         saved = json.loads(self.read(os.path.join(self.usage, "state.json")))
-        self.assertEqual(sorted(saved), ["key", "memories", "since"])
+        self.assertEqual(sorted(saved), ["id", "key", "memories", "since"])
+        self.assertRegex(saved["id"], r"^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$")
         self.assertLessEqual(before, saved["since"])
         self.assertLessEqual(saved["since"],
                              time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
@@ -186,7 +269,7 @@ class StateTest(UsageHomeTestCase):
             json.dumps(dict(good, memories={"1" * 16: memory}))
             for memory in (None, "x", [], {}, {"id": kept["id"]}, {"path": "/x"},
                            dict(kept, id="x"), dict(kept, id=7), dict(kept, path=7))] + [
-            json.dumps(dict(good, memories=[kept])),
+            json.dumps(dict(good, memories=[kept])), json.dumps(dict(good, id="x")),
             json.dumps({"since": good["since"], "key": good["key"], "id": kept["id"]})]
         for text in damaged:
             old = self.write(os.path.join(self.usage, "2026-12-29.jsonl"), "{}\n")
@@ -198,6 +281,21 @@ class StateTest(UsageHomeTestCase):
             self.assertNotEqual(fresh["key"], good["key"], text)
             self.assertEqual(usageswitch.saved_state(), fresh)
             self.assertFalse(os.path.exists(old), text)
+
+    def test_a_state_of_an_earlier_version_gets_the_id_that_it_lacks(self):
+        self.both_on()
+        first = self.state()
+        self.assertEqual(usageswitch.state_to_send(), first, "a whole one stays")
+        old = {name: first[name] for name in ("since", "key", "memories")}
+        self.write(os.path.join(self.usage, "state.json"), json.dumps(old))
+        self.assertEqual(self.state(), old, "an event leaves it as it is")
+        found = usageswitch.state_to_send()
+        self.assertEqual(dict(found, id=None), dict(old, id=None))
+        self.assertNotEqual(found["id"], first["id"])
+        self.assertEqual(usageswitch.saved_state(), found)
+        usageswitch.switch_off()
+        self.assertIsNone(usageswitch.state_to_send())
+        self.assertFalse(os.path.exists(self.usage))
 
     def test_a_state_that_is_only_busy_is_not_damaged(self):
         self.both_on()
@@ -265,7 +363,8 @@ class FolderTest(UsageHomeTestCase):
     def test_off_deletes_only_what_memfor_made(self):
         self.both_on()
         self.state()
-        for name in ("2026-12-28.jsonl", "2026-12-29.jsonl", "state.json.77.new"):
+        for name in ("2026-12-28.jsonl", "2026-12-29.jsonl", "state.json.77.new", "sent.json",
+                     "sent.json.77.new"):
             self.write(os.path.join(self.usage, name), "{}\n")
         kept = [self.write(os.path.join(self.usage, *name), "mine\n") for name in (
             ("notes.txt",), ("2026-12-29.jsonl.bak",), ("old", "2026-12-29.jsonl"),

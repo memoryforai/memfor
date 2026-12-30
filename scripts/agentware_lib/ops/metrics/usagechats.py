@@ -14,7 +14,7 @@ siblings usageloops and usageday); what a collector keeps (the sibling usagefail
 whether an older chat is needed at all (the siblings usagejoined and usageday).
 Layer deps: ops.sessionparse, ops.reviewprompts and the sibling metricspricing, same
 layer; nothing upward.
-Fan-in: 5 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
+Fan-in: 6 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 It only reads. A Chat holds the names of a plan and a folder, so it is never part of a
 summary itself.

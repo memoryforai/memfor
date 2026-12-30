@@ -16,6 +16,7 @@ from tests.unit.ops.test_usagechats import ChatsTestCase, moment, prompts, revie
 from tests.unit.ops.test_usagefailures import (
     DAY, FOUND, FOUND_JSON, FOUND_PLANS, NEXT, call, result, stop)
 
+import agentware_lib.core.paths as paths  # noqa: E402
 import agentware_lib.ops.metrics.usagechats as usagechats  # noqa: E402
 import agentware_lib.ops.metrics.usagefailures as usagefailures  # noqa: E402
 import agentware_lib.ops.metrics.usagenotes as usagenotes  # noqa: E402
@@ -478,10 +479,12 @@ class SkillsTest(NotesTestCase):
             result("a", "10:00:01", "Unknown skill", failed=True)), {})
 
     def test_the_skills_that_memfor_ships(self):
-        shipped = usagenotes.shipped()
-        self.assertIn("onboarding", shipped)
-        self.assertNotIn("README.md", shipped)
-        self.assertNotIn("own", shipped)
+        """The list is written down: somebody can put an own skill into the folder of a
+        checkout, and its name must not get out. A new one of ours has to be added to it."""
+        folder = os.path.join(paths.REPO_ROOT, ".claude", "skills")
+        self.assertEqual(sorted(usagenotes.SHIPPED), sorted(
+            name for name in os.listdir(folder) if os.path.isdir(os.path.join(folder, name))))
+        self.assertNotIn("own", usagenotes.SHIPPED)
 
 
 class CollectorTest(NotesTestCase):

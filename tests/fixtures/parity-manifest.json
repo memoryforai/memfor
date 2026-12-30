@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 586,
+    "rows": 590,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 131,
@@ -44,20 +44,20 @@
       "evaluation_quality": 4,
       "kb_integrity": 13,
       "loop_orchestration": 7,
-      "modularity": 31,
+      "modularity": 35,
       "org_team": 7,
       "retrieval_policy": 7,
       "security_trust": 7,
       "test_corpus": 256
     },
     "by_status": {
-      "required": 577,
+      "required": 581,
       "excluded": 5,
       "superseded": 4
     },
     "by_verification": {
       "generated": 482,
-      "curated": 99,
+      "curated": 103,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -4288,6 +4288,27 @@
       }
     },
     {
+      "id": "mod:unit:usagedue",
+      "dimension": "modularity",
+      "capability": "Which day is sent and when owns its module (`agentware_lib.ops.metrics.usagedue`): a day is over on both clocks, the sending starts at most once a day, and after a no no answer is written",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 73,
+      "evidence": {
+        "test": "tests.unit.ops.test_usagedue",
+        "mutation": "forget the clock of the PC: west of UTC-6 each day would wait until the next one",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/metrics/usagedue.py",
+          "find": "end.replace(tzinfo=_ZONE).astimezone(_UTC)",
+          "replace": "end.replace(tzinfo=_UTC)"
+        }
+      }
+    },
+    {
       "id": "mod:unit:usagefailures",
       "dimension": "modularity",
       "capability": "What the agent did and what failed owns its module (`agentware_lib.ops.metrics.usagefailures`): each action counts once, a no of the person or of a rule is no failure, what the agent sent before it knew of a failure is not what it did next, and no text is kept",
@@ -4351,6 +4372,27 @@
       }
     },
     {
+      "id": "mod:unit:usagemessage",
+      "dimension": "modularity",
+      "capability": "What a daily message may hold owns its module (`agentware_lib.ops.metrics.usagemessage`): every key, word and number stands in one closed form, and a message with anything else is refused as a whole",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 73,
+      "evidence": {
+        "test": "tests.unit.ops.test_usagemessage",
+        "mutation": "leave a key that is not in the form alone: a name could leave the PC in it",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/metrics/usagemessage.py",
+          "find": "name in form and _fits(form[name], found)",
+          "replace": "name not in form or _fits(form[name], found)"
+        }
+      }
+    },
+    {
       "id": "mod:unit:usagenotes",
       "dimension": "modularity",
       "capability": "Which notes and skills were used owns its module (`agentware_lib.ops.metrics.usagenotes`): a note counts as opened only by a piece of a command that reads and does not write, as found only if the agent knew the answer of the search, and no name of a note or of an own skill comes out",
@@ -4372,6 +4414,27 @@
       }
     },
     {
+      "id": "mod:unit:usagenotice",
+      "dimension": "modularity",
+      "capability": "The question about the usage numbers owns its module (`agentware_lib.features.usagenotice`): only a line that a person typed at a terminal is an answer, and nobody is asked while the main switch is off",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 73,
+      "evidence": {
+        "test": "tests.unit.features.test_usagenotice",
+        "mutation": "take the end of the input for Enter: a run without a person would say yes",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/features/usagenotice.py",
+          "find": "            print()\n            return None",
+          "replace": "            line = \"\""
+        }
+      }
+    },
+    {
       "id": "mod:unit:usageplans",
       "dimension": "modularity",
       "capability": "What became of the plans owns its module (`agentware_lib.ops.metrics.usageplans`): each plan is decided once, on one day, by what had happened until then, and its tasks count once however many loops worked on it",
@@ -4389,6 +4452,27 @@
           "path": "scripts/agentware_lib/ops/metrics/usageplans.py",
           "find": "for at, _old, new in changes if at < moment",
           "replace": "for at, _old, new in changes"
+        }
+      }
+    },
+    {
+      "id": "mod:unit:usagesend",
+      "dimension": "modularity",
+      "capability": "Making the daily messages and handing them over owns its module (`agentware_lib.features.usagesend`): right before each message the switches and the id are asked again",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 73,
+      "evidence": {
+        "test": "tests.unit.features.test_usagesend",
+        "mutation": "do not ask for the id again: a message could leave after a no and a new yes",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/features/usagesend.py",
+          "find": "usageswitch.sending() and usagedue.known(own_id)",
+          "replace": "usageswitch.sending()"
         }
       }
     },

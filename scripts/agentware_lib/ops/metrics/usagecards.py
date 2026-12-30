@@ -10,7 +10,7 @@ usagefailures, whose Collector is given program()); how a command is cut into it
 (the sibling usagenotes); the summary (the sibling usageday).
 Layer deps: the siblings usagefailures, usageloops and usagenotes, same layer; nothing
 upward.
-Fan-in: 1 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
+Fan-in: 2 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 It reads no file and writes none: the caller gives the loops and the chats. A card holds
 numbers and words from fixed lists, never a text.

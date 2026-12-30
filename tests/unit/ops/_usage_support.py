@@ -2,7 +2,8 @@
 
 Underscore-prefixed so `unittest discover` never collects it. HOME, USERPROFILE and
 `config.HOME_CONFIG` point into a temporary folder, and every variable the counter
-reads is taken away, so no test sees or changes the settings of the real person.
+reads is taken away, so no test sees or changes the settings of the real person. No counted
+command starts the sending: a test of it takes RUNNING_KEY away itself.
 """
 
 from tests._paths import REPO_ROOT
@@ -18,6 +19,7 @@ if SCRIPTS not in sys.path:
     sys.path.insert(0, SCRIPTS)
 
 import agentware_lib.core.config as config  # noqa: E402
+import agentware_lib.ops.metrics.usagedue as usagedue  # noqa: E402
 import agentware_lib.ops.metrics.usageswitch as usageswitch  # noqa: E402
 
 
@@ -50,8 +52,9 @@ class UsageHomeTestCase(unittest.TestCase):
             patch.start()
             self.addCleanup(patch.stop)
         for key in (usageswitch.GATE_KEY, usageswitch.CHOICE_KEY,
-                    usageswitch.EMIT_KEY):
+                    usageswitch.EMIT_KEY, usageswitch.SERVER_KEY):
             os.environ.pop(key, None)  # mock.patch.dict puts it back
+        os.environ[usagedue.RUNNING_KEY] = "1"
 
     def write(self, path, text):
         os.makedirs(os.path.dirname(path), exist_ok=True)

@@ -264,6 +264,68 @@ class InstallrecordTest(unittest.TestCase):
                 self.assertNotIn(word.lower(), text)
 
 
+    # --- the question about the usage numbers, in front of the record -------------
+    def _screen(self, typed, fmt="text", gate="1", **more):
+        """(exit code, the screen, how much was read) with a person at a terminal, in a
+        fresh installation."""
+        for path in (self.path, self.settings):
+            if os.path.exists(path):
+                os.remove(path)
+        self.sent.clear()
+        os.makedirs(os.path.dirname(self.settings), exist_ok=True)
+        with open(self.settings, "w", encoding="utf-8") as f:
+            f.write("%s=%s\n" % (usageswitch.GATE_KEY, gate))
+        os.environ.pop(usageswitch.EMIT_KEY, None)
+        keys, out = Terminal(typed), Terminal()
+        with mock.patch.object(sys, "stdin", keys), contextlib.redirect_stdout(out):
+            code = installrecord.cmd_register_install(types.SimpleNamespace(
+                **dict({"method": None, "format": fmt, "show": False}, **more)))
+        return code, out.getvalue(), keys.tell()
+
+    def test_the_answer_stands_in_the_record_that_follows(self):
+        for typed, word in (("\n", "yes"), ("n\n", "no"), ("", "not-asked")):
+            with self.subTest(typed):
+                code, out, _ = self._screen(typed)
+                self.assertEqual(code, 0)
+                self.assertTrue(out.startswith("memfor counts how it is used"), out)
+                self.assertTrue(out.endswith("\n\nInstallation successful.\n"), out)
+                self.assertEqual(self._usage(), word)
+                self.assertEqual([r["usageMetrics"] for r, _ in self.sent], [word])
+
+    def test_a_yes_to_the_numbers_is_no_yes_to_the_registration(self):
+        self._screen("y\n")
+        self.assertIsNone(self._saved()["consent"])
+        self.assertEqual([consent for _, consent in self.sent], [None])
+
+    def test_who_answered_is_asked_once(self):
+        self._screen("n\n")
+        self.assertEqual(self._run(), (0, "Installation successful.\n"))
+
+    def test_the_question_does_not_hide_a_missing_program(self):
+        self.present = {"git", "bash"}
+        code, out, _ = self._screen("\n")
+        self.assertEqual(code, 1)
+        self.assertIn("\n\nInstallation not finished. Missing: jq,", out)
+
+    def test_only_the_ordinary_form_asks(self):
+        for more in ({"fmt": "json"}, {"show": True}, {"usage_numbers": True},
+                     {"day": "2026-12-28"}):
+            _, out, read = self._screen("y\n", **more)
+            self.assertEqual(read, 0, more)
+            self.assertNotIn("memfor counts", out)
+            self.assertEqual(usageswitch.choice(), "not-asked")
+
+    def test_with_the_main_switch_off_nobody_is_asked(self):
+        self.assertEqual(self._screen("y\n", gate="0"),
+                         (0, "Installation successful.\n", 0))
+        self.assertEqual(self._usage(), "not-asked")
+
+
+class Terminal(io.StringIO):
+    def isatty(self):
+        return True
+
+
 def platform_node():
     import platform
     return platform.node()

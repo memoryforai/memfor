@@ -54,11 +54,10 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
 - **A counter for memfor's own use is prepared and switched off.** The code can count
   seven things on your computer: searches, saved notes, plans made, the time for a
   plan, failed plan checks, new skills and crashes of memfor. In this version nothing
-  is counted, collected or sent, and it holds no address and no network code. It would
-  count only with a main switch that is off here **and** your yes
-  (`config --set-usage-metrics on|off`; "off" deletes what was counted). `--help` does not
-  show the options while the main switch is off. The record of an installation has a new
-  field `usageMetrics` with your choice: `yes`, `no` or `not-asked`. The whole plan:
+  is counted, collected or sent. It would count only with a main switch that is off here
+  **and** your yes (`config --set-usage-metrics on|off`; "off" deletes what was counted).
+  `--help` does not show the options while the main switch is off. The record of an
+  installation has a new field `usageMetrics` with your choice: `yes`, `no` or `not-asked`. The whole plan:
   [`docs/plans/261229-usage-counter.md`](docs/plans/261229-usage-counter.md).
 - **The summary of that counter also knows loops, plans and models, still switched off.**
   For one day: how the loops ended and how long their parts took, how many tasks were
@@ -92,6 +91,16 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
   23 common ones; any other program is `other`. At most 20 cards a day. Nothing new is
   written, and no error text, command, path or name of a plan is on a card. The whole plan:
   [`docs/plans/261229-failure-card.md`](docs/plans/261229-failure-card.md).
+- **Asking for these numbers and sending them is prepared too, and switched off.** The code
+  that could send the summary of a day to a server of memfor is in this version. Nothing
+  is sent: the main switch is off, the address of the server is empty, and nobody is asked
+  yet. Once all of that changes, `register-install` asks first, and Enter means yes. A day
+  would leave only after a yes in your own settings file, one message for each memory and
+  day, with a random id that stands in no other message. A list in the code says which words
+  and numbers a message may hold; with anything else the whole day stays here. After a no
+  nothing is sent, the record of the installation neither. No file of a checkout and no
+  variable of memfor can switch the sending on. The whole plan:
+  [`docs/plans/261229-usage-sender.md`](docs/plans/261229-usage-sender.md).
 - **Team setup is documented.** The README and `docs/GUIDE.md` now cover org mode:
   per-team folders, joining, the curated shared space, and its current limits.
 - **A layered, stdlib-only package.** All domain code moved out of a single

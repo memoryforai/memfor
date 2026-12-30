@@ -117,12 +117,8 @@ def _checkup_only(args, as_json):
 def _usage_now(wanted):
     """What is true after the choice was saved: the saved word may not decide."""
     if usageswitch.counting():
-        if wanted:
-            return ("memfor counts its own use on this computer, in the folder %s"
-                    % usageswitch.folder())
-        return ("memfor goes on counting: %s=%s in the environment goes before "
-                "this file" % (usageswitch.CHOICE_KEY,
-                               os.environ.get(usageswitch.CHOICE_KEY)))
+        return ("memfor counts its own use on this computer, in the folder %s"
+                % usageswitch.folder())
     if not wanted:
         return "Nothing is counted, and no numbers are left on this computer"
     if not usageswitch.gate_open():

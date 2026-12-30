@@ -67,4 +67,28 @@ USAGE_PROBES = {
         "find": "        if after > NEAR:",
         "replace": "        if False:",
     },
+    "mod:unit:usagemessage": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/metrics/usagemessage.py",
+        "find": "name in form and _fits(form[name], found)",
+        "replace": "name not in form or _fits(form[name], found)",
+    },
+    "mod:unit:usagedue": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/metrics/usagedue.py",
+        "find": "end.replace(tzinfo=_ZONE).astimezone(_UTC)",
+        "replace": "end.replace(tzinfo=_UTC)",
+    },
+    "mod:unit:usagesend": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/features/usagesend.py",
+        "find": "usageswitch.sending() and usagedue.known(own_id)",
+        "replace": "usageswitch.sending()",
+    },
+    "mod:unit:usagenotice": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/features/usagenotice.py",
+        "find": "            print()\n            return None",
+        "replace": "            line = \"\"",
+    },
 }

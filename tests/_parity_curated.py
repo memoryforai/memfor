@@ -27,7 +27,8 @@ to `tests/_parity_merge_rows.py` at task 75 when the table hit its 600-line
 ceiling; what remains here is the half that keeps GROWING, the repository's own
 discipline (documents, evaluation harness, modularity gates, scaffold), which is
 also the half `agentware scaffold new` appends to. Row ORDER is unchanged: the
-merge rows still come first.
+merge rows still come first. The rows of memfor's count of its own use stand in
+`tests/_parity_usage_rows.py`, like their probes in `_parity_usage_probes.py`.
 """
 
 import os
@@ -37,6 +38,7 @@ sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 
 from _parity_merge_rows import (  # noqa: E402
     BOTH, DONOR, LOCAL, MERGE_ROWS, _exrow, _row)
+from _parity_usage_rows import USAGE_ROWS  # noqa: E402
 
 # Re-exported so a reader (and the scaffold's appended row) finds the side
 # constants and the builders in the file R-MOD-08 sends them to.
@@ -496,83 +498,5 @@ CURATED_ROWS = MERGE_ROWS + [
          "`agentware register-install`: the record of an installation, saved beside config.env, and its registration",
          LOCAL, 73, "tests.unit.features.test_installrecord",
          "make a new id on every call: one computer would count as many installations"),
-    _row("mod:unit:usageswitch", "modularity",
-         "The switches of memfor's count of its own use own their module "
-         "(`agentware_lib.ops.metrics.usageswitch`): shipped off, only a yes "
-         "counts, no file of a checkout can switch it on, and switching off "
-         "deletes the numbers and nothing else",
-         LOCAL, 73, "tests.unit.ops.test_usageswitch",
-         "ship the main switch on: people would be counted who were never asked"),
-    _row("mod:unit:usagecount", "modularity",
-         "The counter of memfor's own use owns its module "
-         "(`agentware_lib.ops.metrics.usagecount`): one line for each command that "
-         "counts, no word of the person in it, and a command ends the same way "
-         "whether it was counted or not",
-         LOCAL, 73, "tests.unit.ops.test_usagecount",
-         "write the path of a plan in place of its fingerprint: names of projects "
-         "would lie in the folder"),
-    _row("mod:unit:usageday", "modularity",
-         "The summary of a day of memfor's own use owns its module "
-         "(`agentware_lib.ops.metrics.usageday`): it only reads, breaks of more than "
-         "five minutes are no time of a plan, and a day with a line missing is not "
-         "called complete",
-         LOCAL, 73, "tests.unit.ops.test_usageday",
-         "count the breaks too: a plan left open over lunch would take hours"),
-    _row("mod:unit:usageloops", "modularity",
-         "How the loops of a memory went owns its module "
-         "(`agentware_lib.ops.metrics.usageloops`): each loop that was counted is one "
-         "run with one end, a loop refused before it begins never closes another run, "
-         "and nothing that happened after the day is looked at",
-         LOCAL, 73, "tests.unit.ops.test_usageloops",
-         "let a refused loop end an open run: a loop that went well would be counted "
-         "as refused"),
-    _row("mod:unit:usagechats", "modularity",
-         "Which chat is what owns its module "
-         "(`agentware_lib.ops.metrics.usagechats`): a step of a loop is known by the "
-         "loop's own prompt and the plan named in it, each message counts once with "
-         "the helpers included, and no private name of a model comes out",
-         LOCAL, 73, "tests.unit.ops.test_usagechats",
-         "take a chat for a step of a loop although it names no plan: a person who "
-         "types the same first words would be counted as a loop"),
-    _row("mod:unit:usageplans", "modularity",
-         "What became of the plans owns its module "
-         "(`agentware_lib.ops.metrics.usageplans`): each plan is decided once, on one "
-         "day, by what had happened until then, and its tasks count once however many "
-         "loops worked on it",
-         LOCAL, 73, "tests.unit.ops.test_usageplans",
-         "take the status a plan has today: a plan cancelled later would change a day "
-         "that is over"),
-    _row("mod:unit:usagefailures", "modularity",
-         "What the agent did and what failed owns its module "
-         "(`agentware_lib.ops.metrics.usagefailures`): each action counts once, a no of "
-         "the person or of a rule is no failure, what the agent sent before it knew of a "
-         "failure is not what it did next, and no text is kept",
-         LOCAL, 73, "tests.unit.ops.test_usagefailures",
-         "count a refusal as a failure: a person who says no would look like an agent "
-         "that makes mistakes"),
-    _row("mod:unit:usagenotes", "modularity",
-         "Which notes and skills were used owns its module "
-         "(`agentware_lib.ops.metrics.usagenotes`): a note counts as opened only by a "
-         "piece of a command that reads and does not write, as found only if the agent "
-         "knew the answer of the search, and no name of a note or of an own skill comes "
-         "out",
-         LOCAL, 73, "tests.unit.ops.test_usagenotes",
-         "take a command that writes a note for one that reads it: a memory that is "
-         "only filled would look like one that is used"),
-    _row("mod:unit:usagejoined", "modularity",
-         "The numbers that need two parts of the metrics own their module "
-         "(`agentware_lib.ops.metrics.usagejoined`): a learning of a loop counts as "
-         "opened later only in a chat that began after it was saved, once, on the first "
-         "day, and no name of a note comes out",
-         LOCAL, 73, "tests.unit.ops.test_usagejoined",
-         "count the chat that saved the learning: a loop that reads its own note again "
-         "would look like a memory that helps later"),
-    _row("mod:unit:usagecards", "modularity",
-         "The card of a loop that did not finish owns its module "
-         "(`agentware_lib.ops.metrics.usagecards`): one card for each such loop, a failed "
-         "action stands on it only if the loop ended right after it, and every value is a "
-         "number or a word from a fixed list",
-         LOCAL, 73, "tests.unit.ops.test_usagecards",
-         "name the last failure however long ago it was: the card would give a wrong "
-         "reason for a loop that had repaired it"),
+    *USAGE_ROWS,
 ]

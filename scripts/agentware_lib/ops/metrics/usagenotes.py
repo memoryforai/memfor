@@ -2,15 +2,15 @@
 
 Owns: looker(), which says of one action which notes its answer showed, which it opened
 and which skills it used; what counts as opening a note or a skill, with the Read tool or
-with a shell command; how a command is cut into its pieces; shipped(), the names of the
+with a shell command; how a command is cut into its pieces; SHIPPED, the names of the
 skills of memfor; memory() and skills(), which add it up for one day.
 Does NOT own: the walk through the logs and which chat is a review (the sibling
 usagechats); what an action is, whether it failed and which answer is that of a search
 (the sibling usagefailures); the index and the clock of the PC (the caller gives both);
 the searches and the saved notes that the counter knows (the siblings usagecount and
 usageday).
-Layer deps: ops -> core (paths), DOWNWARD; the sibling usagechats, same layer.
-Fan-in: 3 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
+Layer deps: the sibling usagechats, same layer; nothing upward.
+Fan-in: 4 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 It only reads. The paths of notes stay in the memory of the process: memory() gives
 numbers only, and skills() names no skill that memfor does not ship.
@@ -20,15 +20,22 @@ seen. An agent opens notes with shell commands and hardly ever with the Read too
 """
 
 import collections
-import os
 import re
 
-import agentware_lib.core.paths as paths
 import agentware_lib.ops.metrics.usagechats as usagechats
 
 #: A skill that memfor does not ship. Its name may be private.
 OWN = "own"
 _OURS = "memfor:"
+
+#: The skills that memfor ships, written down. The folder of a checkout is no list of them:
+#: a person can keep an own skill in it.
+SHIPPED = frozenset((
+    "backend-verification", "ci-cd-security-audit", "dependency-supply-chain-audit",
+    "env-doctor", "frontend-design", "git-commit-pr-workflow", "interview",
+    "knowledge-base", "modular-development", "onboarding", "safe-migration", "sast-audit",
+    "secure-by-design", "self-improvement", "skill-creator", "skill-vetter",
+    "systematic-debugging", "test-authoring", "threat-modeling", "ui-verification"))
 
 #: They stand in the index too, but skills are counted by themselves.
 _NO_NOTES = ("skills/", "skills-proposed/")
@@ -169,20 +176,10 @@ def _reads_whole(given):
             and offset <= 1 and limit >= WHOLE)
 
 
-def shipped():
-    """The names of the skills that memfor ships."""
-    folder = os.path.join(paths.REPO_ROOT, ".claude", "skills")
-    try:
-        return {name for name in os.listdir(folder)
-                if os.path.isfile(os.path.join(folder, name, "SKILL.md"))}
-    except OSError:
-        return set()
-
-
 # --- one action --------------------------------------------------------------
 def looker(created, ships):
     """What a Collector asks about each action. `created` is {path in the index: date} and
-    `ships` what shipped() says."""
+    `ships` are the names of our skills, SHIPPED."""
     known = {path for path in created if not path.startswith(_NO_NOTES)}
     depth = max((path.count("/") + 1 for path in known), default=0)
 
@@ -273,11 +270,11 @@ def skills(chats, since, day):
 
 _EXPORTS = [
     "OWN",
+    "SHIPPED",
     "Used",
     "WHOLE",
     "looker",
     "memory",
-    "shipped",
     "skills",
 ]
 __all__ = list(_EXPORTS)

@@ -16,6 +16,7 @@ from tests.unit.ops.test_usageday_loops import LoopDayTestCase
 from tests.unit.ops.test_usagefailures import FOUND, call, result, stop
 from tests.unit.ops.test_usagenotes import printed
 
+import agentware_lib.core.paths as paths  # noqa: E402
 import agentware_lib.ops.metrics.usagechats as usagechats  # noqa: E402
 import agentware_lib.ops.metrics.usagenotes as usagenotes  # noqa: E402
 import agentware_lib.ops.metrics.usageswitch as usageswitch  # noqa: E402
@@ -219,12 +220,21 @@ class WhichNotesTest(ActionDayTestCase):
         self.assertEqual((found["chatsWithOpenedNote"], found["notesReused"]), (1, 2))
 
     def test_the_names_of_the_skills_stand_in_a_fixed_order(self):
-        ships = sorted(usagenotes.shipped())
+        ships = sorted(usagenotes.SHIPPED)
         self.assertGreater(len(ships), 5)
         self.chat("one", user("Hello"), call("a", "10:00:00", command="cat " + " ".join(
             ".claude/skills/%s/SKILL.md" % name for name in reversed(ships))),
             result("a", "10:00:01"))
         self.assertEqual(list(self.day()["skills"]["used"]), ships)
+
+    def test_an_own_skill_in_the_folder_of_the_checkout_has_no_name(self):
+        for name in (SECRET, "onboarding"):
+            self.write(os.path.join(self.base, ".claude", "skills", name, "SKILL.md"), "")
+        self.chat("one", user("Hello"),
+                  call("a", "10:00:00", "Skill", skill=SECRET), result("a", "10:00:01"),
+                  call("b", "10:00:02", "Skill", skill="onboarding"), result("b", "10:00:03"))
+        with mock.patch.object(paths, "REPO_ROOT", self.base):
+            self.assertEqual(self.day()["skills"]["used"], {"onboarding": 1, "own": 1})
 
 
 class CommandTest(ActionDayTestCase):

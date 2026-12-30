@@ -36,7 +36,7 @@ _EXPORTS is imported BY NAME onto the scripts/agentware facade so the parser-gol
 dispatch contract (metrics -> cmd_metrics, dashboard -> cmd_dashboard) + the dashboard
 + load_cli tests reach them as bare names / CLI.<name>. The two registrars are NOT in
 _EXPORTS -- they are declared in this module's `__verbs__`.
-Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
+Fan-in: 1 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 """
 import argparse
 import json
