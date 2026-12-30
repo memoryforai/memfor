@@ -282,13 +282,17 @@ class CommitPathSinkTests(unittest.TestCase):
         for cur, _d, files in os.walk(os.path.join(self.kdir, "work", "auto")):
             plans += [os.path.join(cur, f) for f in files if f == "plan.md"]
         self.assertEqual(len(plans), 1)
-        with open(plans[0], encoding="utf-8") as f:
+        # The queue holds the sentence without the credential; the plan holds neither.
+        with open(os.path.join(self.kdir, self.mod.PREFER_QUEUE_REL),
+                  encoding="utf-8") as f:
             self.assertIn("<redacted>", f.read())
+        with open(plans[0], encoding="utf-8") as f:
+            self.assertNotIn("web console", f.read())
 
     def test_workorder_directory_name_carries_no_secret(self):
-        """The slug is `_slugify(text)[:40]`, so a SHORT prompt puts the
+        """The slug was `_slugify(text)[:40]`, so a SHORT prompt put the
         credential in a committed PATH, where a content scan would not find
-        it."""
+        it. Now no word of the prompt stands there."""
         res = self._mine_and_drain("Always use %s" % PAT)
         self.assertEqual(res.get("proposed"), 1)
         names = os.listdir(os.path.join(self.kdir, "work", "auto"))

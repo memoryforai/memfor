@@ -139,7 +139,7 @@ def _checkup_candidates(agg):
         text = ("Stalled plan %s is running with a claim aged past the %dh "
                 "threshold — investigate or cancel it. Plan title: %s"
                 % (s["rel"], STALLED_CLAIM_HOURS, s.get("title") or "(untitled)"))
-        cands.append({"kind": "stalled", "fp": "stalled:" + s["feature"],
+        cands.append({"kind": "stalled", "fp": "stalled:" + s["feature"], "plan": s["rel"],
                       "trigger": "checkup meta-audit: stalled plan "
                                  "(tier-2 deterministic candidate)", "text": text})
     for fm in agg.get("watcher", {}).get("frozen_metrics", []):

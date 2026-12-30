@@ -16,7 +16,7 @@ the personal-data leak scan (stays in the entrypoint this seam); date primitives
 (agentware_lib.core.dates) or org-identity resolution (agentware_lib.core.config),
 both imported here.
 Layer deps: core -> stdlib (os, re) + agentware_lib.core.orgkeys / .dates / .config
-(core->core, for _ORG_FRONTMATTER_FIELDS ordering, _today, and _entry_origin_team
+/ .wholefile (core->core, for _ORG_FRONTMATTER_FIELDS ordering, _today, and _entry_origin_team
 respectively). Imports nothing above core.
 Fan-in: 21 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 """
@@ -27,6 +27,7 @@ import re
 import agentware_lib.core.orgkeys as orgkeys
 import agentware_lib.core.dates as dates
 import agentware_lib.core.config as config
+import agentware_lib.core.wholefile as wholefile
 
 
 # Per-entry `.md` files carry a leading YAML frontmatter block that is the SOURCE
@@ -560,8 +561,7 @@ def ensure_entry_frontmatter(kdir, entry, author=None,
                 if raw == text else None)
         if text is None:
             return False
-    with open(abs_path, "w", encoding="utf-8", newline="\n") as f:
-        f.write(text)
+    wholefile.write_whole(abs_path, text)
     return True
 
 

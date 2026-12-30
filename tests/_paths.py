@@ -54,6 +54,18 @@ CAN_SYMLINK = _can_symlink()
 CAN_DENY_READ = os.name != "nt" and os.geteuid() != 0
 
 
+def link_folder(target, path):
+    """Make `path` lead to the folder `target`: a link, on Windows a junction, which
+    everybody may make there. Returns `path`.
+    """
+    if os.name == "nt":
+        import _winapi  # what Python's own tests use for this
+        _winapi.CreateJunction(os.path.abspath(target), path)
+    else:
+        os.symlink(target, path)
+    return path
+
+
 def link_or_copy_tree(src, dst):
     """Make the folder `src` available at `dst`, copying where links are refused."""
     if CAN_SYMLINK:

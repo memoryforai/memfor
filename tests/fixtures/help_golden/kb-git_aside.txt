@@ -1,0 +1,6 @@
+usage: agentware kb-git aside [-h] [--path PATH] [--done N|all]
+
+options:
+  -h, --help    show this help message and exit
+  --path PATH   KB repo dir (default: the resolved knowledge dir)
+  --done N|all  clear entry N, or all that lie there now

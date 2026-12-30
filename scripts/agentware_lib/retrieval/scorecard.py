@@ -18,7 +18,7 @@ scorecard regenerators (resident callers) reach these 5 as bare names via the
 entrypoint by-name facade; the eval/recall handlers (later seams /
 resident).
 Layer deps: retrieval -> retrieval (agentware_lib.retrieval.ledger as _ledger,
-referenced by ATTRIBUTE). Imports only stdlib os besides that; nothing in
+referenced by ATTRIBUTE) + core.wholefile. Imports only stdlib os besides that; nothing in
 core/knowledge/ops/features imports from here.
 Fan-in: 5 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
@@ -30,6 +30,8 @@ stays the immutable system of record.
 
 import os
 
+import agentware_lib.core.wholefile as wholefile
+import agentware_lib.knowledge.index as index
 from agentware_lib.retrieval import ledger as _ledger
 
 
@@ -163,14 +165,10 @@ def write_scorecard(kdir):
     """Read the ledger and (over)write SCORECARD.md as a derived VIEW. Returns
     (path, row_count). The ledger is read-only here; only the derived markdown
     view is regenerated."""
-    rows = _ledger._read_ledger(os.path.join(kdir, _ledger.HISTORY_REL))
-    text = render_scorecard(rows)
     path = os.path.join(kdir, SCORECARD_REL)
-    parent = os.path.dirname(path)
-    if parent:
-        os.makedirs(parent, exist_ok=True)
-    with open(path, "w", encoding="utf-8", newline="\n") as f:
-        f.write(text)
+    with index._index_lock(kdir):
+        rows = _ledger._read_ledger(os.path.join(kdir, _ledger.HISTORY_REL))
+        wholefile.write_whole(path, render_scorecard(rows))
     return path, len(rows)
 
 

@@ -144,17 +144,15 @@ class E2ESpineTests(unittest.TestCase):
         self.assertEqual(len(proposed), 1)
         self.assertEqual(rejected[0]["tier"], 3)
 
-        # tier-2 workorder: candidate fenced in Context, never a Verify line
+        # tier-2 workorder: no word of the chat, on no line; the queue keeps it
         wo = proposed[0]["workorder"]
         slug = wo.split("/", 1)[1] if "/" in wo else wo
         plan = os.path.join(self.kdir, "work", "auto", slug, "plan.md")
         with open(plan, encoding="utf-8") as f:
             plan_text = f.read()
-        ctx = plan_text.split("## Context", 1)[1].split("## Target packages", 1)[0]
-        self.assertIn(tier2, ctx)
-        for ln in plan_text.splitlines():
-            if "*Verify:*" in ln:
-                self.assertNotIn(tier2, ln)
+        self.assertNotIn(tier2, plan_text)
+        self.assertIn("prefer review", plan_text)
+        self.assertIn(tier2, proposed[0]["text"])
 
         # --- approve: proposed -> approved, NO source=user pref activated ---
         code, out, err = run_cli(["prefer", "approve", wo], self.kdir)

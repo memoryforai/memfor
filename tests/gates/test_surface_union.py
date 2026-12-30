@@ -158,10 +158,27 @@ class AdjudicationTest(unittest.TestCase):
 
     def test_both_divergences_are_adjudicated_with_a_rationale(self):
         rows = load(UNION_FIXTURE)["adjudications"]
-        self.assertEqual(len(rows), 2)
         for row in rows:
             self.assertTrue(row["rationale"].strip(), row)
-            self.assertIn(row["winner"], ("local", "donor"))
+        self.assertEqual([row["winner"] for row in rows if row["winner"] != "later"],
+                         ["donor", "local"])
+
+    def test_what_changed_after_the_adoption_is_decided_by_name(self):
+        """Both trees agree there, so only the row says that it may differ."""
+        rows = [r for r in load(UNION_FIXTURE)["adjudications"]
+                if r["winner"] == "later"]
+        self.assertEqual([(r["node"], r["dest"], r["field"]) for r in rows],
+                         [(["team", "create"], "name", "required"),
+                          (["team", "register"], "name", "required")])
+        for row in rows:
+            self.assertIs(action_of(load(DONOR_FIXTURE), row["node"],
+                                    row["dest"])[row["field"]], True)
+            tampered = copy.deepcopy(load(UNION_FIXTURE))
+            action_of(tampered, row["node"], row["dest"])[row["field"]] = True
+            problems = UNION.check_values(
+                tampered, load(LOCAL_FIXTURE), load(DONOR_FIXTURE),
+                UNION.load_capture_module())
+            self.assertEqual(len(problems), 1, problems)
 
     def test_token_budget_default_is_the_decided_1500(self):
         """Plan decision: 1500 preserves the R-RET-03/04 stage escalation."""

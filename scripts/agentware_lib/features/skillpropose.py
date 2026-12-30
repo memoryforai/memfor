@@ -56,7 +56,8 @@ surface with the kernel-path hard-refusal small. A candidate that genuinely name
 a kernel segment is REFUSED by the emitter, and that refusal is the desired
 backstop, reported as `blocked:` (PERMANENT) rather than `deferred:` (drainable).
 
-Layer deps: features -> ops (`ops.skillcluster` for detection,
+Layer deps: features -> ops (`ops.skillcluster` for detection, `ops.savelist` for what
+git ignores,
 `ops.planauthor.plannew` for `cmd_plan_new` / `_count_auto_open_workorders` /
 `WORKORDER_DRAFT_CAP`, `ops.planauthor.plankernelpath._pref_hits_kernel` for the
 kernel-path refusal), features -> core (`core.config` for the cap resolver,
@@ -71,6 +72,7 @@ import json
 import os
 import re
 
+import agentware_lib.ops.savelist as savelist
 from agentware_lib.core.config import resolve_skill_promote_cap
 from agentware_lib.core.frontmatter import _entry_list_field
 from agentware_lib.core.paths import REPO_ROOT
@@ -384,6 +386,7 @@ def _skill_promote_run(kdir, data, dry_run=False, cap=None,
     `work/auto/skill-candidate-*/plan.md` drafts. Returns a structured report."""
     cap, edge_min, density_min, separation_min = _resolve_promote_params(
         cap, edge_min, density_min, separation_min)
+    data = savelist.without_ignored(kdir, data)
     clusters = cluster_learnings(kdir, data, edge_min=edge_min,
                                  density_min=density_min,
                                  separation_min=separation_min)

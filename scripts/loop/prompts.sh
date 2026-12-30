@@ -5,9 +5,9 @@
 # Sourced at SOURCE time by agentware.sh AFTER preflight.sh, because every prompt
 # interpolates run-scoped state ($DOCS_DIR, $STATE_DIR, $FEATURE_NAME,
 # $FEATURE_UPPER) at assignment time exactly as the pre-split inline block did.
-# The POST and MERGE prompts live in prompts-post.sh (the 250-line ceiling splits
-# them), and the --pre/--main/--post-prompt append block lives there too so it can
-# run after ALL five constants exist. Ends with `:` — see the note in args.sh.
+# The POST prompt lives in prompts-post.sh (the 250-line ceiling splits them), and
+# the --pre/--main/--post-prompt append block lives there too so it can run after
+# ALL four constants exist. Ends with `:` — see the note in args.sh.
 #
 # All prompts are intentionally cloud-/language-agnostic. Verification language is
 # "use the project's own build/test/health commands". The knowledge base lives at

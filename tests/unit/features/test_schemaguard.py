@@ -27,7 +27,8 @@ Runner: python3 -m unittest tests.unit.features.test_schemaguard -v
 
 from tests.unit.features._schemaguard_support import (  # noqa: F401
     _EXPECTED_INDEX_WRITER_DEFS, _GROUND_TRUTH_WRITERS,
-    _INDEX_WRITER_EXEMPT_COMMANDS, _RETIRED_INTO, _collect_dispatch_funcs,
+    _INDEX_WRITER_EXEMPT_COMMANDS, _LOCK_ONLY_WRITERS, _RETIRED_INTO,
+    _collect_dispatch_funcs,
     _expected_index_writer_defs, _lib_cli, _load, _migrate_mod, argparse,
     build_synthetic_kb, contextlib, io, json, os, run_cli, shutil,
     tempfile, unittest)
@@ -149,8 +150,10 @@ class SchemaGuardTest(unittest.TestCase):
         # dual-mode verbs whose read-only path must never write .schema: cmd_dream
         # (--dry-run) and cmd_prefer (digest/list/scan-queue run at session-start /
         # Stop-hook time). All three still carry version-refusal via the superset.
+        # So do the writers that a loop or a hook runs without a person.
         self.assertEqual(self._registry() - self._autoapply(),
-                         {"cmd_plan_state_backfill", "cmd_dream", "cmd_prefer"})
+                         {"cmd_plan_state_backfill", "cmd_dream", "cmd_prefer"}
+                         | _LOCK_ONLY_WRITERS)
 
     def test_schemaguard_dream_registered_but_not_autoapply(self):
         reg = {f.__name__ for f in self.m._kb_writer_funcs()}
@@ -220,10 +223,9 @@ class SchemaGuardTest(unittest.TestCase):
     def test_schemaguard_a_retired_writer_row_MOVED_it_did_not_vanish(self):
         """Every `_RETIRED_INTO` row is a delegation, proven from the source.
 
-        Deleting the monolith removed two names from the discovered set --
-        `rebuild_kb` and `_dream_step_kb_pull` -- because the monolith's copies
-        performed the index write INLINE while the lib's copies hand it to a
-        callee. Updating the expectation to match a smaller discovered set is
+        Deleting the monolith removed `rebuild_kb` from the discovered set, because
+        the monolith's copy performed the index write INLINE while the lib's copy
+        hands it to a callee. Updating the expectation to match a smaller discovered set is
         the move that quietly turns this completeness gate into a record of
         whatever the scan last happened to find, so the shrink is justified
         HERE, mechanically, instead of in a comment.
@@ -274,10 +276,8 @@ class SchemaGuardTest(unittest.TestCase):
         self.assertTrue(_RETIRED_INTO)
         self.assertEqual(_EXPECTED_INDEX_WRITER_DEFS["_rebuild_kb_locked"], None,
                          "rebuild_kb was a primitive; its successor must be too")
-        self.assertEqual(_EXPECTED_INDEX_WRITER_DEFS["_dream_pull_resolve_derived"],
-                         "cmd_dream",
-                         "_dream_step_kb_pull was owned by cmd_dream; so is its "
-                         "successor")
+        # The night receives through the saver: the lists are made anew by `renew`.
+        self.assertEqual(_EXPECTED_INDEX_WRITER_DEFS["renew"], "cmd_kb_git_pull")
 
     # --- newer-.schema refusal for EVERY writer (older CLI on newer KB) ------
     def test_schemaguard_all_writers_refuse_on_newer_kb(self):

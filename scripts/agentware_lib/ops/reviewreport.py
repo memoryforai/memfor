@@ -45,7 +45,7 @@ the report is all that is left of the distinction.
 Layer deps: ops -> ops (`reviewschema`, `reviewconfig`,
 `planauthor.plannew.cmd_plan_new` for the low-finding workorder,
 `planauthor.planedit._atomic_write` for the report write), ops -> core (`config`,
-`paths`), ops -> knowledge (`curation.curationrender._slugify`), and ops ->
+`paths`, `wholefile`), ops -> knowledge (`curation.curationrender._slugify`), and ops ->
 features (`reviewoutput._review_one_line`,
 `dreamsteps.dreamcapture._dream_capture` -- the capture harness the workorder
 emitter runs `cmd_plan_new` through, the same one `staleproposal` uses). Findings text reaching a workorder is UNTRUSTED and rides
@@ -61,6 +61,8 @@ import re
 import sys
 
 import agentware_lib.core.config as config
+import agentware_lib.core.wholefile as wholefile
+import agentware_lib.knowledge.index as index
 from agentware_lib.core.config import require_knowledge_dir
 from agentware_lib.core.paths import REPO_ROOT
 from agentware_lib.core.capture import _dream_capture
@@ -323,8 +325,7 @@ def _review_append_worklog_callout(worklog_path, findings, stream=None):
         return 0
     blocks = [_review_callout_marker(f) for f in findings]
     try:
-        with open(worklog_path, "a", encoding="utf-8", newline="\n") as fh:
-            fh.write("\n" + "\n".join(blocks))
+        wholefile.append(worklog_path, "\n" + "\n".join(blocks))
     except OSError as exc:
         stream.write("⚠️  WARN [adversarial-review]: could not write "
                      "worklog call-out to %s: %s\n" % (worklog_path, exc))
@@ -412,13 +413,14 @@ def _review_load_round_artifacts(state_dir):
     return rounds
 
 
+@index.memory_writer
 def cmd_review_report(args):
     """`review-report`: consolidate the gate's per-round audit + remediation JSON
     into `<feature>/adversarial-review.md`, append a self-closing worklog call-out
     per MATERIAL (confirmed high/med) finding, and file a follow-up workorder for
     each LOW finding not auto-fixed (SANITIZED `--context` seam). Best-effort +
-    deterministic; ALWAYS returns 0 (a call-out surface must never itself fail the
-    gate). R-SEC-02: finding text is only ever fenced/collapsed — never a
+    deterministic; returns 0 whatever happens to a write (a call-out surface must
+    never itself fail the gate), but a memory that another save holds is refused. R-SEC-02: finding text is only ever fenced/collapsed — never a
     `--target` or a Verify line."""
     rounds = _review_load_round_artifacts(getattr(args, "state_dir", None))
     report = _review_render_report(

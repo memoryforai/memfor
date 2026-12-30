@@ -28,6 +28,7 @@ to fail TWO steps at once, and asserts WHICH one won.
 Hermetic: no git, no subprocess, no tempdir.
 """
 
+import contextlib
 import unittest  # noqa: F401
 
 from tests.unit.features._mqintegrate_support import (  # noqa: F401
@@ -45,6 +46,7 @@ from tests.unit.features._mqintegrate_support import (  # noqa: F401
 # The shared header is imported FIRST: it is what puts `scripts/` on
 # sys.path, so an `agentware_lib` import above it fails on a clean
 # interpreter and passes only when another test file ran first.
+import agentware_lib.core.filelock as filelock
 import agentware_lib.features.fanout as fanout
 import agentware_lib.ops.kbgit as kbgit
 import agentware_lib.features.fanoutmq.mqintegrate as mqi
@@ -61,6 +63,7 @@ class ProcessLaneTest(SeamRestoringTest):
         self.patch(fanout, "save_lanes", lambda reg: self.order.append("save"))
         self.patch(kbgit, "git_is_work_tree", lambda p: True)
         self.patch(kbgit, "git_is_clean", lambda p: True)
+        self.patch(mqi.index, "_index_lock", lambda kb: contextlib.nullcontext())
         self._pkg(("merged", "ok"))
         self._kb(("merged", "ok"))
         self._gates(None)
@@ -154,6 +157,37 @@ class ProcessLaneTest(SeamRestoringTest):
         self.assertEqual(result["detail"], "same-entry conflict in: x.md")
         self.assertEqual(self.order, ["package", "kb"])
         self.assertIn("KB merge prose-conflict", halt)
+
+    def _no_lock(self, tries_before=0):
+        """The memory is free that many times, then another save holds it."""
+        tries = [None] * tries_before
+
+        def _fn(kb_repo):
+            if tries:
+                tries.pop()
+                return contextlib.nullcontext()
+            raise filelock.NoLock("held", kb_repo, seconds=10)
+        self.patch(mqi.index, "_index_lock", _fn)
+
+    def test_a_memory_that_another_save_holds_halts_the_lane(self):
+        self._no_lock()
+        reg = _reg("alpha")
+        (result, halt), _o, _e = self._run(reg)
+        self.assertEqual((result["status"], result["detail"]),
+                         ("halt-kb", "no lock in /kb: held"))
+        self.assertIn("KB merge error", halt)
+        self.assertEqual(self.order, ["package"])
+        self.assertFalse(reg["lanes"]["alpha"].get("merged"))
+
+    def test_files_of_the_gates_that_get_no_lock_halt_the_lane(self):
+        self._no_lock(tries_before=1)
+        self.patch(kbgit, "git_is_clean", lambda p: False)
+        self.patch(mqi.staging, "kb_git_stage_scoped", _raiser("staged"))
+        reg = _reg("alpha")
+        (result, halt), _o, _e = self._run(reg)
+        self.assertEqual(result["status"], "halt-kb")
+        self.assertIn("not committed", halt)
+        self.assertFalse(reg["lanes"]["alpha"].get("merged"))
 
     def test_a_kb_status_outside_the_halt_set_falls_through_to_the_gates(self):
         self._kb(("skipped", "already merged"))

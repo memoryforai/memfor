@@ -24,10 +24,12 @@ accept ``fmt_parent`` for a uniform signature.
 import argparse
 import json
 import os
+import sys
 
 from . import verbs
-from .core import projectcontext
-from .features import migratecmd
+from .core import config, filelock, placecheck, projectcontext, say, sayteam, wholefile
+from .features import aftercommand, migratecmd
+from .ops import kbpull, kbsync, typedword
 
 
 def assemble_parser():
@@ -79,6 +81,24 @@ def build_parser():
     return assemble_parser()
 
 
+#: These go on if the settings lead to no memory: they make one, or name another one.
+#: The pull is for a second computer, whose clone is older than the team.
+_WITHOUT_A_MEMORY = ("init", "config", "team", "setup")
+
+
+def _leads_nowhere(args):
+    """The settings name a folder or a team that is not there, and this command needs
+    one -> the refusal in a sentence, or None.
+    """
+    if args.command in _WITHOUT_A_MEMORY or args.func is kbpull.cmd_kb_git_pull:
+        return None
+    if args.func is kbsync.cmd_kb_git_push and not args.path:
+        typedword.folder_again(config.resolve_knowledge_dir())  # git may have it
+    wrong = placecheck.look()
+    return wrong and sayteam.wrong_place(wrong,
+                                         args.func in migratecmd._kb_writer_funcs())
+
+
 def main(argv=None):
     """Parse ``argv`` and dispatch to the selected verb's handler.
 
@@ -94,13 +114,35 @@ def main(argv=None):
     every lib-routed verb takes — rather than in each handler, exactly as the
     monolith's own dispatch does it, so a writer cannot be ported past the guard
     by forgetting to call it.
+
+    Before all of that: a setting that leads to no memory ends every command that needs
+    one, with exit code 125 and before a file is made. A wrong name makes nothing.
+
+    A writer that gets no lock on the memory ends here too, whichever verb it is:
+    one sentence, exit code 125, and nothing was written.
+
+    A writer that has written a note is followed by one save and one send
+    (``features.aftercommand``), here for the same reason: a command that writes
+    cannot be added without them.
     """
     parser = build_parser()
     args = parser.parse_args(argv)
-    rc = migratecmd._kb_predispatch_gate(args)
-    if rc is not None:
-        return rc
-    return args.func(args)
+    wholefile.begin()
+    refusal = _leads_nowhere(args)
+    if refusal:
+        sys.stderr.write(refusal + "\n")
+        return 125
+    try:
+        rc = migratecmd._kb_predispatch_gate(args)
+        if rc is not None:
+            return rc
+        memory = aftercommand.before(args.func)
+        return aftercommand.after(args.func, args.func(args), memory)
+    except filelock.NoLock as refused:
+        sys.stderr.write(say.no_lock(refused.situation, folder=refused.folder,
+                                     seconds=refused.seconds,
+                                     reason=refused.reason) + "\n")
+        return 125
 
 
 def cmd_whereami(args):

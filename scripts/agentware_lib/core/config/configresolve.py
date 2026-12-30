@@ -202,7 +202,14 @@ def resolve_cli():
 
 
 def require_knowledge_dir():
-    """Resolve the knowledge dir or print a uniform error and return None."""
+    """Resolve the knowledge dir or print a uniform error and return None.
+
+    A setting that leads to no memory ends almost every command before it begins
+    (agentware_lib.cli); here is the same answer for whoever gets past that.
+    """
+    # In here: both stand on this package.
+    import agentware_lib.core.placecheck as placecheck
+    import agentware_lib.core.sayteam as sayteam
     kdir = config.resolve_knowledge_dir()
     if not kdir:
         sys.stderr.write(
@@ -210,10 +217,9 @@ def require_knowledge_dir():
             "  Run: scripts/agentware init --knowledge-dir <path>\n"
             "  Or set the AGENTWARE_KNOWLEDGE_DIR environment variable.\n")
         return None
-    if not os.path.isdir(kdir):
-        sys.stderr.write(
-            "agentware: configured knowledge directory does not exist: %s\n"
-            "  Run: scripts/agentware init --knowledge-dir %s\n" % (kdir, kdir))
+    wrong = placecheck.look()
+    if wrong:
+        sys.stderr.write(sayteam.wrong_place(wrong, False) + "\n")
         return None
     # Source-of-truth guard (only when an org-project key is set): refuse a
     # resolved org root whose standard project markers do NOT declare that

@@ -97,7 +97,8 @@ class KbGitCommitTest(unittest.TestCase):
     def test_dirty_tree_makes_exactly_one_commit(self):
         repo = _init_repo(self._mk("kb"))
         before = _commit_count(repo)
-        with open(os.path.join(repo, "learnings.md"), "w", encoding="utf-8") as f:
+        os.makedirs(os.path.join(repo, "learnings"))
+        with open(os.path.join(repo, "learnings", "note.md"), "w", encoding="utf-8") as f:
             f.write("a new learning\n")
         # The shell strips the leading YYMMDD- date before passing --tag.
         code, out, err = run_cli(
@@ -124,7 +125,8 @@ class KbGitCommitTest(unittest.TestCase):
 
     def test_custom_type_and_message(self):
         repo = _init_repo(self._mk("custom"))
-        with open(os.path.join(repo, "note.md"), "w", encoding="utf-8") as f:
+        os.makedirs(os.path.join(repo, "work"))
+        with open(os.path.join(repo, "work", "note.md"), "w", encoding="utf-8") as f:
             f.write("x\n")
         code, out, err = run_cli(
             ["kb-git", "commit", "--path", repo, "--type", "feat",
@@ -275,12 +277,21 @@ class KbGitPullTest(unittest.TestCase):
         self.assertIn("no upstream", out)
 
     def test_dirty_tree_skips(self):
-        _bare, _seed, clone = self._clone_tracking("dirty")
+        """An open file skips nothing any more: it stays as it is, and the news come."""
+        _bare, seed, clone = self._clone_tracking("dirty")
         with open(os.path.join(clone, "wip.md"), "w", encoding="utf-8") as f:
             f.write("uncommitted work\n")
+        with open(os.path.join(seed, "news.md"), "w", encoding="utf-8") as f:
+            f.write("news\n")
+        _run(seed, "add", "-A")
+        _run(seed, "commit", "-q", "-m", "news")
+        _run(seed, "push", "-q")
         code, out, err = run_cli(["kb-git", "pull", "--path", clone], clone)
-        self.assertEqual(code, 0, err)
-        self.assertIn("uncommitted", out)
+        self.assertEqual((code, out), (0, "kb-git pull: 1 file came\n"), err)
+        self.assertTrue(os.path.exists(os.path.join(clone, "news.md")))
+        with open(os.path.join(clone, "wip.md"), encoding="utf-8") as f:
+            self.assertEqual(f.read(), "uncommitted work\n")
+        self.assertEqual(_run(clone, "ls-files", "wip.md").stdout, "")
 
     def test_clean_up_to_date(self):
         _bare, _seed, clone = self._clone_tracking("uptodate")

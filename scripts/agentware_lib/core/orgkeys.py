@@ -50,7 +50,7 @@ ORG_PROJECT_LEGACY_KEY = "AGENTWARE_ORG_PACKAGE"
 ORG_TEAMS_DIR = "teams"
 ORG_SHARED_DIR = "shared"
 ORG_REGISTRY_REL = "teams/registry.json"
-# Per-team telemetry sink dir (committed, per-USER shards) + the org-wide DENYLIST.
+# Per-team telemetry sink dir (committed, one file per run) + the org-wide DENYLIST.
 ORG_FLEET_DIR = "fleet"
 ORG_DENYLIST_REL = "shared/DENYLIST"
 # Optional frontmatter fields the org model adds. These are IGNORED by the scorer

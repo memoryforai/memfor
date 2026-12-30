@@ -64,7 +64,7 @@ notify "started"
 
 # --- prompts + observability (source-time: they interpolate run state) --------
 source "$LOOP_LIB_DIR/prompts.sh"      # PRE_PROMPT, MAIN_PROMPT, PROMOTE_PROMPT
-source "$LOOP_LIB_DIR/prompts-post.sh" # POST_PROMPT (union), MERGE_PROMPT, extras
+source "$LOOP_LIB_DIR/prompts-post.sh" # POST_PROMPT (union), extras
 source "$LOOP_LIB_DIR/markers.sh"      # open_markers, snapshot_task_states, learnings_promoted
 source "$LOOP_LIB_DIR/metrics.sh"      # METRICS_LOG + per-iteration/task emitters
 source "$LOOP_LIB_DIR/outcome.sh"      # LOOP_OUTCOME state, terminal event, EXIT trap (+ fleet sink)
@@ -185,5 +185,11 @@ fi
 # ledger rows (C-1). Fires on BOTH the post-ran and --skip-post paths (C-2).
 run_kb_sync
 
-log "✓ $FEATURE_NAME fully complete"
-notify "complete!"
+# "Fully complete" is only said when the notes of the run are where they belong.
+if [[ -n "$KB_SYNC_LEFT" ]]; then
+  log "✓ $FEATURE_NAME finished, $KB_SYNC_LEFT: the reason stands above"
+  notify "finished, $KB_SYNC_LEFT"
+else
+  log "✓ $FEATURE_NAME fully complete"
+  notify "complete!"
+fi

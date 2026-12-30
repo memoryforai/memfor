@@ -284,8 +284,9 @@ loop bookkeeping. When set, the loop folds a deterministic git cadence into its
 phases — scoped to **your knowledge repo only** (never your code project, never
 the agentware package):
 
-- **Pre-phase** fast-forwards the KB from upstream at a safe point (clean tree with
-  an upstream). Dirty/offline/no-upstream → a graceful skip that never blocks the run.
+- **Pre-phase** brings the news of the others into your knowledge folder and sends
+  nothing. Text that you have not saved is never touched. Offline or without a server
+  it says so and never blocks the run.
 - **After the post-phase** (not before it), the commit (and optionally push) runs
   as a separate `run_kb_sync` step so the assessment the post-phase just wrote —
   `assessment.md` plus its `benchmarks/history.jsonl` + `SCORECARD.md` ledger rows —
@@ -295,7 +296,7 @@ the agentware package):
   re-checked here in case the post-phase added a marker) does it stage only files
   under the knowledge dir into **one** `feat|chore(<tag>): <message>` commit, then
   push **only if `AGENTWARE_KB_PUSH` is on** (default). When push is off, the loop
-  logs a skip line with instructions to push manually. The `<message>` is derived
+  logs a skip line with the command that sends the notes later. The `<message>` is derived
   **deterministically** (no LLM/network) so the subject says *what was worked on*,
   not a generic file list: `run_kb_sync` reads the plan's one-line title
   (`# Plan: <title>` in `<knowledge-dir>/work/<feature>/plan.md`) and passes it as
@@ -308,17 +309,23 @@ the agentware package):
   topics become the summary; no knowledge either → the legacy `sync <dirs> (N files)`
   dir-list. The whole subject is truncated to one valid line (≤100 chars) that still
   matches the `feat|chore(<tag>): …` format check.
-- **On push conflict**, conflicts in the *derived* files (`index.json`, the
-  `*/index.md` rosters, `FEATURES.md`) are resolved by **rebuilding them from entry
-  frontmatter** (`index rebuild`) — never by an agent. Only a same-entry *prose*
-  conflict invokes a curated `MERGE_PROMPT` (reusing the execution agent), and even
-  then the derived files are rebuilt afterward, not merged.
-- **Before every push**, a mechanical *nothing-lost* gate verifies the merged set of
-  entry IDs is a superset of both parents' and that the index validates; otherwise it
-  aborts and fails loud (with a bounded retry on re-push races).
+- **Two people changed the same line.** The server's line stands, your whole text is
+  kept beside the notes, and the log names the place (`kb-git aside` lists it). All else
+  is sent. No agent takes part, there is no rebase, and nothing stops half-way. The
+  derived files (`index.json`, the `*/index.md` rosters, `FEATURES.md`) are not merged:
+  each computer makes them anew from the entries.
+- **Before every push**, a mechanical *nothing-lost* gate checks that no entry is gone
+  that nobody has deleted; otherwise nothing is sent, and the log says why.
+- **What cannot be sent does not fail the run.** Without a network, or if the server
+  refuses, the work is done and the notes are in git on this computer. The run ends with
+  exit code 0, its last line is `finished, not sent yet` instead of `fully complete`, the
+  reason stands above it, and the next save tries again. The same holds for a file that
+  could not go into git (`not all of its notes are in git yet`).
+- **A run that stops early** (out of iterations, a failed gate) saves one line about
+  itself in a file of its own in `fleet/` with `kb-git commit --only fleet`, and nothing else of its work.
 
-Full details — the `feat/chore(tag)` convention, the `MERGE_PROMPT`, and the
-nothing-lost gate — are in `docs/GUIDE.md` ("Syncing the knowledge base over git").
+Full details — the `feat/chore(tag)` convention, what lies aside, and the nothing-lost
+gate — are in `docs/GUIDE.md` ("Syncing the knowledge base over git").
 The same steps are available as `scripts/agentware kb-git status|pull|commit|push`
 for driving the sync by hand.
 

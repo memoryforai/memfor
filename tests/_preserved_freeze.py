@@ -33,7 +33,7 @@ sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 from _preserved_scan import (  # noqa: E402
     FIXTURE_FAMILIES, TEMPLATE_ANCHORS, collect_node_ids, git_head, module_of,
     relativise, scan_tree, tail_of)
-from _test_layout import resolves  # noqa: E402
+from _test_layout import stands  # noqa: E402
 
 SCHEMA = 1
 
@@ -42,7 +42,7 @@ SCHEMA = 1
 #: derivation and the verification that read it) and re-exported here so every
 #: consumer keeps importing them from where it already does.
 from _preserved_pins import (  # noqa: E402,F401
-    COLLISION_DESTINATIONS, RELAYERING_COLLISIONS)
+    COLLISION_DESTINATIONS, RELAYERING_COLLISIONS, RETIRED_WITH_THEIR_FEATURE)
 
 
 # --------------------------------------------------------------------------
@@ -461,10 +461,10 @@ def diff_node_ids(frozen_local, frozen_donor, pending, live):
     """
     out = []
     for nid in sorted(set(frozen_local)):
-        if not resolves(nid, live):
+        if not stands(nid, live, RETIRED_WITH_THEIR_FEATURE):
             out.append("LOST node id: %s" % nid)
     for nid in sorted(set(frozen_donor) - set(pending)):
-        if not resolves(nid, live):
+        if not stands(nid, live, RETIRED_WITH_THEIR_FEATURE):
             out.append("LOST donor node id: %s" % nid)
     for nid in sorted(set(pending) & set(live)):
         out.append("RATCHET: pending node id now resolves, drop it: %s" % nid)

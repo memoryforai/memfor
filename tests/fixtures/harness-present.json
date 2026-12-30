@@ -1,0 +1,43 @@
+{
+  "schema": "agentware/harness-present@1",
+  "description": "What tests/integration/test_harness_present.py must find: which program is opened, and what its own sandbox does on each system. A different answer is red. `says` is a part of what the program prints when its sandbox does not start.",
+  "programs": {
+    "claude": {
+      "package": "@anthropic-ai/claude-code",
+      "version": "2.1.358",
+      "version_line": "2.1.358 (Claude Code)"
+    },
+    "codex": {
+      "package": "@openai/codex",
+      "version": "0.180.0",
+      "version_line": "codex-cli 0.180.0"
+    }
+  },
+  "sandboxes": {
+    "macos": {
+      "why": "both use the sandbox of macOS itself",
+      "claude": {"answer": "starts"},
+      "codex": {"answer": "starts"}
+    },
+    "linux, the profile for bwrap from Claude Code's manual": {
+      "why": "bwrap and what it starts may make namespaces; start.yml loads this profile",
+      "claude": {"answer": "starts"},
+      "codex": {"answer": "starts"}
+    },
+    "linux, Ubuntu's profile for bwrap": {
+      "why": "AppArmor allows bwrap to make namespaces and takes all powers from what bwrap starts; Claude Code makes a second namespace in there",
+      "claude": {"answer": "does not start", "says": "nested userns is capability-restricted"},
+      "codex": {"answer": "starts"}
+    },
+    "linux, namespaces are closed": {
+      "why": "Ubuntu 24.04 without a profile for bwrap, as GitHub's machine is before start.yml loads one",
+      "claude": {"answer": "does not start", "says": "AppArmor"},
+      "codex": {"answer": "does not start", "says": "loopback: Failed RTM_NEWADDR"}
+    },
+    "windows": {
+      "why": "Claude Code 2.1.358 carries a sandbox for Windows and keeps it switched off",
+      "claude": {"answer": "does not start", "says": "the Windows sandbox is not active on this session"},
+      "codex": {"answer": "starts"}
+    }
+  }
+}

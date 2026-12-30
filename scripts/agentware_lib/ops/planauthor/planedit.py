@@ -24,7 +24,7 @@ _planlint alias). The plan-tainted derive_* reporting family (derive_plan_author
 + _plan_marker_status_counts stay RESIDENT until they move into agentware_lib.ops.derive.
 
 Layer deps: ops.planauthor.planedit -> core (config resolvers, dates._today, filelock,
-routing.resolve_user_handle) + a same-layer ops edge to ops.planlint -- all DOWNWARD or
+routing.resolve_user_handle, wholefile) + a same-layer ops edge to ops.planlint -- all DOWNWARD or
 same-layer. Cross-module FUNCTIONS are reached by ATTRIBUTE through module aliases
 (config / dates / routing / _planlint) so the bytecode global-resolve gate never cascades
 into them; the one planlint CONSTANT read bare (_PLAN_TASK_LINE_RE) is imported BY NAME (a
@@ -56,6 +56,7 @@ import agentware_lib.core.config as config
 import agentware_lib.core.dates as dates
 import agentware_lib.core.filelock as filelock
 import agentware_lib.core.routing as routing
+import agentware_lib.core.wholefile as wholefile
 import agentware_lib.knowledge.index as index
 import agentware_lib.ops.planlint as _planlint
 from agentware_lib.ops.planlint import _PLAN_TASK_LINE_RE
@@ -74,23 +75,12 @@ _PLAN_STATUS_GLYPH = {"todo": "⬜", "wip": "🟡", "done": "✅"}
 
 
 def _atomic_write(path, text):
-    """Write `text` to `path` atomically (temp sibling + os.replace rename).
+    """Write `text` to `path` whole or not at all (core.wholefile).
 
     The single writer all three emitter commands route through, so a crash mid-
     write can never leave a half-written plan.md.
     """
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    tmp = "%s.tmp.%d" % (path, os.getpid())
-    try:
-        with open(tmp, "w", encoding="utf-8", newline="\n") as f:
-            f.write(text)
-        filelock.retry_busy(os.replace, tmp, path)
-    except BaseException:
-        try:
-            os.remove(tmp)
-        except OSError:
-            pass
-        raise
+    wholefile.write_whole(path, text)
 
 
 def _plan_promise(feature):
@@ -125,24 +115,6 @@ def _plan_marker_indices(lines):
     return [i for i, ln in enumerate(lines) if _PLAN_TASK_LINE_RE.match(ln)]
 
 
-def plan_writer(handler):
-    """Make a command that reads, changes and saves a plan or graph run alone.
-
-    Without this, two agents editing one plan each save their own copy: the later
-    save drops the earlier edit, and both are told they claimed the plan. It takes
-    the knowledge dir's index lock, which one process may take again while nested.
-    A missing knowledge dir is left for the handler to report.
-    """
-    @functools.wraps(handler)
-    def locked(args):
-        kdir = config.resolve_knowledge_dir()
-        if not kdir or not os.path.isdir(kdir):
-            return handler(args)
-        with index._index_lock(kdir):
-            return handler(args)
-    return locked
-
-
 def _load_plan_for_edit(kdir, feature):
     """Read a plan for mutation, refusing if it is missing or fails lint.
 
@@ -162,7 +134,7 @@ def _load_plan_for_edit(kdir, feature):
     return text, None
 
 
-@plan_writer
+@index.memory_writer
 def cmd_plan_add_task(args):
     kdir = config.require_knowledge_dir()
     if not kdir:
@@ -205,7 +177,7 @@ def cmd_plan_add_task(args):
     return 0
 
 
-@plan_writer
+@index.memory_writer
 def cmd_plan_set_status(args):
     kdir = config.require_knowledge_dir()
     if not kdir:
@@ -472,7 +444,6 @@ _EXPORTS = [
     "_plan_renumber",
     "_plan_marker_indices",
     "_load_plan_for_edit",
-    "plan_writer",
     "cmd_plan_add_task",
     "cmd_plan_set_status",
     "cmd_plan_target_dirs",

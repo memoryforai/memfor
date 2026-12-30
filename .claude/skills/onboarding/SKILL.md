@@ -480,7 +480,7 @@ If no, skip to 7b. If yes (this concerns the **repo**, not your knowledge dir):
 
 This is about the **external knowledge dir** (`$KDIR`), NOT the repo from 7a.
 With versioning on, agentware can auto-commit your knowledge (learnings, index,
-scorecard, MAIN) after each run, so you never lose context. Push (syncing to the
+scorecard, MAIN) as soon as it is written, so you never lose context. Push (syncing to the
 remote) is separately controllable — you can commit locally without publishing.
 Transcripts in `logs/` are gitignored, so auto-commit only ever versions
 knowledge — never raw session logs.
@@ -495,7 +495,7 @@ Then ask once and persist the answer. The setting resolves env → config →
    KDIR=$(scripts/agentware config --knowledge-dir-only)
    git -C "$KDIR" rev-parse --is-inside-work-tree 2>/dev/null && echo TRACKED || echo UNTRACKED
    ```
-2. Ask: **"Auto-commit your knowledge base after each run? [recommended: yes]"**
+2. Ask: **"Save every note in git as soon as it is written? [recommended: yes]"**
    (Note: this controls local commits; pushing is a separate choice below.)
 3. Persist the choice with the toolkit (the ONLY writer of the setting — accepts
    `on|off|yes|no|1|0|true|false`):

@@ -32,6 +32,7 @@ import os
 import sys
 
 import agentware_lib.core.config as config
+import agentware_lib.knowledge.index as index
 from agentware_lib.core.config import require_knowledge_dir, resolve_knowledge_dir
 from agentware_lib.core.dates import _now_iso
 from agentware_lib.ops.planauthor.planedit import _atomic_write, _plan_path
@@ -51,6 +52,7 @@ from agentware_lib.ops.preferqueue import (
 )
 
 
+@index.memory_writer
 def cmd_prefer_approve(args):
     """`prefer approve <workorder>` — record the operator's approval of a
     dream-proposed steering candidate by flipping its queue record proposed ->
@@ -182,6 +184,7 @@ def _reject_report(args, wo, cancelled, disp):
           "re-emit sentinel)." % (wo, note))
 
 
+@index.memory_writer
 def cmd_prefer_reject(args):
     """`prefer reject <workorder> [--reason …]` — reject a dream-proposed steering
     candidate as NOISE: the governed counterpart to `prefer approve`. Under the queue

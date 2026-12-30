@@ -127,6 +127,8 @@ def _emit_skill_add(fmt, payload, trust, provenance, copied, name, dest_dir,
     print("VET PASS (%s, ref %s)" % (trust, provenance["pinned_ref"]))
     print("%s skill '%s' -> %s%s"
           % ("INSTALLED" if copied else "SKIPPED", name, dest_dir, suffix))
+    if copied and payload.get("note", "copied") != "copied":
+        print("NOTE %s" % payload["note"])  # what stays in the source folder
     if extra_line:
         print(extra_line)
 

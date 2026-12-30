@@ -10,7 +10,7 @@ agentware_lib.features.skills; the index primitives themselves ->
 agentware_lib.knowledge.index; the proposal lifecycle ->
 agentware_lib.features.proposals.
 Layer deps: knowledge -> knowledge (index, a same-layer sibling) + core
-(frontmatter), all DOWNWARD/same-layer. It lives in KNOWLEDGE, not features,
+(frontmatter, wholefile), all DOWNWARD/same-layer. It lives in KNOWLEDGE, not features,
 because what it produces is a knowledge ENTRY — the `features.skills` handler that
 calls it may not import a features SIBLING, and registering an index entry was
 never a features concern in the first place. It imports `features.skills` NOWHERE:
@@ -42,6 +42,7 @@ Stdlib only, no network.
 import os
 
 import agentware_lib.core.frontmatter as frontmatter
+import agentware_lib.core.wholefile as wholefile
 import agentware_lib.knowledge.index as index
 
 # An index summary is a one-line roster cell, not prose. Longer than this and the
@@ -128,8 +129,7 @@ def skill_md_to_lf(dest_dir):
     with open(path, "rb") as f:
         raw = f.read()
     if b"\r\n" in raw:
-        with open(path, "wb") as f:
-            f.write(raw.replace(b"\r\n", b"\n"))
+        wholefile.write_whole(path, raw.replace(b"\r\n", b"\n"))
 
 
 # Explicit facade export list (public AND underscore-private) — the entrypoint

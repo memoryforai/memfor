@@ -73,7 +73,9 @@ floor; there is no exempt row:
   marker-driven, task 20 stripped an internal plan-artifact reference). The
   floor becomes `floor_chars`, pinned at the merged length on the day it was
   adjudicated, so the row still ratchets — it just ratchets against the decision
-  instead of against the body the decision discarded.
+  instead of against the body the decision discarded. If the definition is gone
+  with its feature, the row names the `successor` that does its work now: that one
+  must exist, and it carries the floor.
 * ``deferred``     — the winner's body has NOT landed yet and a named later task
   owns it (`follow_up`). Floored at `floor_chars` so it cannot get worse, and
   reported in its own column. The deferred set is pinned by name in the suite:
@@ -211,7 +213,7 @@ def build_rows(local, donor, adjudications):
 #: Row keys that come from the hand-audited table rather than from either tree.
 #: Everything else on a row is a MEASUREMENT and may only be produced by --write.
 _ADJUDICATED_KEYS = ("adjudication", "host", "floor_chars", "absorbs",
-                     "rationale", "follow_up")
+                     "rationale", "follow_up", "successor")
 
 
 def reapply(fixture, adjudications):
@@ -303,6 +305,8 @@ def available_chars(tree, row):
     split it has nothing to do with.
     """
     lengths = _site_lengths(tree, row["name"])
+    if row.get("successor"):
+        return _absorber_lengths(tree, [row["successor"]])
     if not lengths:
         # A name present in the tree with ZERO sites offers nothing, so the
         # floor comparison must REDDEN -- it must not crash. This returned
@@ -363,7 +367,7 @@ def check(fixture, tree):
             report["deferred"].append(name)
         elif row["adjudication"] == "superseded":
             report["superseded"].append(name)
-        if name not in tree:
+        if (name in tree) == bool(row.get("successor")):  # lost, or back after all
             report["missing"].append(name)
             continue
         checks, missing_abs = obligations(tree, row)

@@ -359,6 +359,16 @@ def resolves(node_id, live):
     return any(candidate in live for candidate in relocate(node_id))
 
 
+def stands(node_id, live, retired):
+    """Does `node_id` still guard something: itself, or the test that replaced it?
+
+    `retired` {frozen id: (reason, id of the new test)}: a test may go only with the
+    feature it was about, and only while its new test is there.
+    """
+    return resolves(node_id, live) or (
+        node_id in retired and retired[node_id][1] in live)
+
+
 #: Directories under `tests/` that hold DATA, not tests. `fixtures/swe_tasks`
 #: ships `test_hidden.py` files that are inputs to the SWE benchmark -- they are
 #: never collected, and counting them as corpus would make the tier and cap

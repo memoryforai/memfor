@@ -32,7 +32,7 @@ in presentation, but two independent computations drift in FACT, and then the
 operator and the automation disagree about whether a run is finished.
 
 Layer deps: features -> features (`graphconst`, `graphmanifest`, `graphstate`),
-features -> ops (`metrics` for the emitter). Writes only the ledger, the
+features -> ops (`metrics` for the emitter), features -> core (`wholefile`). Writes only the ledger, the
 checkpoint log, and metrics -- never the manifest.
 Determinism: the payload is built from derived state and sorted, so two calls
 over unchanged evidence produce identical output (INV-1).
@@ -43,6 +43,9 @@ import os
 import sys
 import time
 
+import agentware_lib.core.filelock as filelock
+import agentware_lib.core.wholefile as wholefile
+import agentware_lib.knowledge.index as index
 from agentware_lib.features.graphdag.graphconst import (
     GRAPH_DEFAULT_CONCURRENCY,
     GRAPH_NODE_DONE,
@@ -78,14 +81,17 @@ def _graph_ledger_path(kdir, name):
 def _graph_ledger_append(kdir, name, record):
     """Append one NON-authoritative event to the graph-run ledger (append-only).
     The ledger records approvals + run outcomes for observability; it is NEVER the
-    source of truth for node state (that is always RECOMPUTED). Best-effort."""
+    source of truth for node state (that is always RECOMPUTED). Best-effort: a run
+    that is under way goes on without the line if another save holds the memory."""
     path = _graph_ledger_path(kdir, name)
     try:
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "a", encoding="utf-8", newline="\n") as f:
-            f.write(json.dumps(record, ensure_ascii=False, sort_keys=True) + "\n")
-    except OSError:
-        pass
+        with index._index_lock(kdir):
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            wholefile.append(path, json.dumps(
+                record, ensure_ascii=False, sort_keys=True) + "\n")
+    except (OSError, filelock.NoLock) as exc:
+        sys.stderr.write("agentware: the log of graph %s lacks one line: %s\n"
+                         % (name, exc))
     return record
 
 

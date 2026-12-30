@@ -30,6 +30,8 @@ What is asserted here is the module's PROMISE, not its shape:
     empty shape rather than raising — the read-only contract (INV-2) — and the
     scaffolder is never reached through it.
 
+Which names are refused, the ids, and the save and the send: `test_team_made.py`.
+
 Hermetic: every org root is a fresh mkdtemp; no live KB, no config writes (the
 config setter is captured, never called for real), no git.
 """
@@ -43,6 +45,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = TESTS_DIR
 REPO = os.path.dirname(HERE)
@@ -50,6 +53,7 @@ if os.path.join(REPO, "scripts") not in sys.path:
     sys.path.insert(0, os.path.join(REPO, "scripts"))
 
 import agentware_lib.core.config as config          # noqa: E402
+import agentware_lib.core.filelock as filelock      # noqa: E402
 import agentware_lib.ops.team as team               # noqa: E402
 
 
@@ -94,7 +98,7 @@ class _TeamCase(unittest.TestCase):
         self.addCleanup(setattr, obj, name, old)
 
     def run_cmd(self, **kw):
-        """Run cmd_team with sensible defaults; returns (rc, stdout, stderr)."""
+        """Run the handler of `team <team_cmd>`; returns (rc, stdout, stderr)."""
         kw.setdefault("format", "text")
         kw.setdefault("name", None)
         kw.setdefault("handle", None)
@@ -103,7 +107,8 @@ class _TeamCase(unittest.TestCase):
         old = sys.stdout, sys.stderr
         sys.stdout, sys.stderr = out, err
         try:
-            rc = team.cmd_team(Args(**kw))
+            run = team.cmd_team_list if kw["team_cmd"] == "list" else team.cmd_team
+            rc = run(Args(**kw))
         finally:
             sys.stdout, sys.stderr = old
         return rc, out.getvalue(), err.getvalue()
@@ -298,7 +303,8 @@ class TeamJoinTest(_TeamCase):
 
     def test_create_scaffolds_a_team_that_does_not_exist(self):
         rc, out, err = self.run_cmd(team_cmd="create", name="platform")
-        self.assertEqual((rc, err), (0, ""))
+        self.assertEqual((rc, err), (
+            0, "memfor: saved: teams/platform/MAIN.md and 3 more.\n"))
         self.assertIn("team create: alice -> platform", out)
         self.assertTrue(os.path.isfile(
             os.path.join(self.org, "teams", "platform", "MAIN.md")))
@@ -447,6 +453,23 @@ class CmdTeamDispatchTest(_TeamCase):
         p = _write(os.path.join(self.org, "teams", "registry.json"), "{not json\n")
         self.run_cmd(team_cmd="list")
         self.assertEqual(_read(p), "{not json\n")
+
+
+class RegistryLockTest(_TeamCase):
+    """REGISTRY/LOCK — no lock, no member: the refusal names the folder that a
+    person knows, and neither the registry nor a new team folder is made."""
+
+    def test_a_held_registry_refuses_and_names_the_org_root(self):
+        with mock.patch.object(filelock, "flock_within", lambda *_a: False):
+            with self.assertRaises(filelock.NoLock) as caught:
+                self.run_cmd(team_cmd="create", name="ops")
+        self.assertEqual(caught.exception.folder, self.org)
+        self.assertEqual(os.listdir(self.org), [])
+
+    def test_listing_the_teams_takes_no_lock(self):
+        with mock.patch.object(filelock, "flock_within", lambda *_a: False):
+            rc, _out, err = self.run_cmd(team_cmd="list")
+        self.assertEqual((rc, err), (0, ""))
 
 
 def _manifest_names(root):

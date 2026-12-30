@@ -20,9 +20,12 @@ from tests._paths import TESTS_DIR
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
+import time
 import unittest
+from unittest import mock
 
 HERE = TESTS_DIR
 REPO = os.path.dirname(HERE)
@@ -178,38 +181,64 @@ class ScopedStagingTests(unittest.TestCase):
 
 
 class PushRetryTests(unittest.TestCase):
-    """(5) Contention retries with bounded backoff."""
+    """(5) Contention retries with bounded backoff: the sender of `ops.savesend`."""
+
+    def waits(self, rounds, pid=1, end=None):
+        """The seconds that a send sleeps which others outrun `rounds` times."""
+        import agentware_lib.ops.savesend as savesend
+        slept = []
+
+        def turn(at_work):
+            at_work.turns += 1
+            return at_work.turns > rounds
+
+        at_work = savesend._Send(None, "ops", None, None, (), True, False)
+        at_work.end = end
+        with mock.patch.object(savesend._Send, "_turn", turn), \
+                mock.patch.object(savesend.time, "sleep", slept.append), \
+                mock.patch.object(savesend.os, "getpid", return_value=pid):
+            at_work.go()
+        return slept
 
     def test_the_retry_budget_and_backoff_are_declared(self):
-        import agentware_lib.ops.staging as staging
-        self.assertGreater(staging.KB_PUSH_MAX_RETRIES, 0)
-        self.assertGreater(staging._KB_PUSH_BACKOFF_CAP, 0)
+        """A send that is always outrun ends, by its rounds and by its time."""
+        import agentware_lib.ops.savesend as savesend
+        self.assertGreater(savesend.WAIT, 0)
+        with self.assertRaises(savesend.NotYet):
+            self.waits(savesend._ROUNDS + 1)
+        with self.assertRaises(savesend.NotYet):
+            self.waits(2, end=time.monotonic() - 1)
 
     def test_backoff_grows_and_is_capped(self):
         """Unbounded backoff is a hang; no backoff is a thundering herd. Both
         are worse than a bounded ramp."""
-        import agentware_lib.ops.staging as staging
-        delays = [staging._kb_push_backoff_delay(i) for i in range(6)]
-        self.assertTrue(all(d >= 0 for d in delays), delays)
-        self.assertTrue(delays[1] >= delays[0], delays)
-        self.assertTrue(max(delays) <= staging._KB_PUSH_BACKOFF_CAP * 2, delays)
+        delays = self.waits(60)
+        self.assertEqual(len(delays), 60)
+        self.assertGreater(delays[0], 0)
+        self.assertEqual(delays, sorted(delays))
+        self.assertGreater(delays[10], delays[0])
+        self.assertLess(max(delays), 2)
+        self.assertEqual(delays[-1], delays[-20], "it still grows")
+
+    def test_two_computers_do_not_wait_alike(self):
+        self.assertEqual(self.waits(5, pid=1), self.waits(5, pid=1))
+        self.assertNotEqual(self.waits(5, pid=1), self.waits(5, pid=2))
 
     def test_a_rejected_push_is_RECOGNISED_as_contention(self):
         """The retry only helps if a non-fast-forward is told apart from a real
         failure — retrying an auth error just fails slower."""
-        import agentware_lib.ops.staging as staging
+        import agentware_lib.ops.saveserver as saveserver
 
-        class CP(object):
-            returncode = 1
-            stdout = ""
-            stderr = "! [rejected] main -> main (non-fast-forward)"
-        self.assertTrue(staging._push_was_rejected(CP()))
+        def answer(code, out, err):
+            return saveserver._answer(
+                subprocess.CompletedProcess([], code, out, err), None)[0]
 
-        class Auth(object):
-            returncode = 128
-            stdout = ""
-            stderr = "fatal: Authentication failed"
-        self.assertFalse(staging._push_was_rejected(Auth()))
+        for why in (b"non-fast-forward", b"fetch first", b"stale info"):
+            self.assertEqual(saveserver.FASTER, answer(
+                1, b"To hub\n!\ta:refs/heads/main\t[rejected] (%s)\nDone\n" % why,
+                b"error: failed to push some refs\n"))
+        self.assertEqual(saveserver.NO_ANSWER, answer(
+            128, b"", b"fatal: Authentication failed\n"))
 
 
 class InjectionRefusalTests(unittest.TestCase):

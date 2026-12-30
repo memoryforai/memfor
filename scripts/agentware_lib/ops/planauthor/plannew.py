@@ -61,6 +61,7 @@ import sys
 
 import agentware_lib.core.config as config
 import agentware_lib.core.routing as routing
+import agentware_lib.knowledge.index as index
 import agentware_lib.ops.planauthor.planedit as planedit
 import agentware_lib.ops.planauthor.plankernelpath as plankernelpath
 import agentware_lib.ops.planauthor.plansanitize as plansanitize
@@ -309,6 +310,17 @@ def _plannew_auto_guards(targets, generated_by, trigger, evidence, kdir):
     return None
 
 
+def _from_home(folder):
+    """The folder with `~` for the home of this person: the plan goes to everybody, and the
+    home bears his name. `plan lint` and the loop read `~`. Elsewhere it stays as it is.
+    """
+    for home, path in ((os.path.expanduser("~"), os.path.abspath(folder)),
+                       (os.path.realpath(os.path.expanduser("~")), os.path.realpath(folder))):
+        if path.startswith(os.path.join(home, "")):
+            return "~/" + os.path.relpath(path, home).replace(os.sep, "/")
+    return folder
+
+
 def _plannew_auto_fields(args, feature, kdir):
     """Resolve the `--auto` machine-plan fields, running every guard.
 
@@ -334,11 +346,11 @@ def _plannew_auto_fields(args, feature, kdir):
     # g2 — neutralize each target with the SAME class of defense the sibling
     # emitted fields get (splitlines-collapse + strip-leading-`>` + forged-
     # header + loose-task-glyph), BEFORE rendering into the Target section. A
-    # legitimate single-line path renders byte-identical. (The default kdir
-    # target is trusted config, not untrusted input, so it needs no sanitize.)
+    # legitimate single-line path renders byte-identical. Without
+    # a target it is the memory itself.
     target_seed = ("\n".join("- %s" % plansanitize._sanitize_target(t)
                              for t in targets)
-                   if targets else "- %s" % kdir)
+                   if targets else "- %s" % _from_home(kdir))
     return {"feature": "auto/" + feature, "origin": "auto",
             "generated_by": generated_by, "trigger": trigger,
             "evidence": evidence, "target_seed": target_seed}, None
@@ -365,7 +377,7 @@ def _plannew_context_seed(args):
     return plansanitize._sanitize_context_block(context_raw), None
 
 
-@planedit.plan_writer
+@index.memory_writer
 def cmd_plan_new(args):
     kdir = config.require_knowledge_dir()
     if not kdir:

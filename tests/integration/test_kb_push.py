@@ -327,7 +327,8 @@ class TestKbPushLoopGate(unittest.TestCase):
 
     def _dirty(self, clone, content="extra content\n"):
         """Create an uncommitted change in the clone."""
-        with open(os.path.join(clone, "changes.md"), "w", encoding="utf-8") as f:
+        os.makedirs(os.path.join(clone, "work"), exist_ok=True)
+        with open(os.path.join(clone, "work", "changes.md"), "w", encoding="utf-8") as f:
             f.write(content)
 
     def test_default_both_unset_commits_and_pushes(self):

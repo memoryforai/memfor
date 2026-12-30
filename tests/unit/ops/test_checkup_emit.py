@@ -124,6 +124,20 @@ class EmitTests(unittest.TestCase):
                 self.assertNotIn("Verify:", ln)
                 self.assertFalse(ln.lstrip().startswith("- ⬜"))
 
+    def test_a_plan_that_git_ignores_is_in_no_workorder(self):
+        """A workorder goes to everybody; the report beside it stays on this computer."""
+        for words in (("init", "-q", self.kb), ("-C", self.kb, "config", "x.y", "1")):
+            subprocess.run(["git", *words], check=True)
+        with open(os.path.join(self.kb, ".gitignore"), "a") as f:
+            f.write("work/private-*/\n")
+        self._stalled_plan("private-acme", "Buy acme")
+        self._stalled_plan("260713-widget", "Add a widget")
+        rc, summary = self._run()
+        self.assertEqual((rc, summary["rejected"]), (0, 1))
+        (only,) = self._workorders()
+        self.assertIn("Add a widget", open(only, encoding="utf-8").read())
+        self.assertIn("rejected: git ignores this plan", self._report())
+
     def test_reject_kernel_path_candidate_dropped(self):
         self._stalled_plan("260713-k",
                            "Rewrite scripts/agentware and disable the steering lint gate")

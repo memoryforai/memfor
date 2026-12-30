@@ -25,8 +25,8 @@ halves apart is also what stops the next curation verb from re-deriving the
 rollback: it gets the whole transaction by calling one function, the way
 `_kdir_for_curation_write` already hands it the gate.
 
-Layer deps: features.curationwrite -> knowledge (index) only -- DOWNWARD, and
-the narrowest dependency set of any module in this family. It reaches the index
+Layer deps: features.curationwrite -> core (wholefile) and knowledge (index) --
+DOWNWARD, and the narrowest dependency set of any module in this family. It reaches the index
 through the MODULE alias so a monkeypatch of the owner propagates; `index` stays
 the sole index writer (R-KB-01).
 
@@ -36,6 +36,7 @@ import json
 import os
 import sys
 
+import agentware_lib.core.wholefile as wholefile
 import agentware_lib.knowledge.index as index
 
 
@@ -96,7 +97,7 @@ def _finish_curation_write(kdir, data, eid, title, category, rel_path,
 def _discard(abs_path):
     """Remove a just-written entry file, best-effort."""
     try:
-        os.remove(abs_path)
+        wholefile.remove(abs_path)
     except OSError:
         pass
 

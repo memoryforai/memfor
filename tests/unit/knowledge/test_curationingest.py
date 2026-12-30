@@ -53,6 +53,7 @@ import sys
 import tempfile
 import types
 import unittest
+from unittest import mock
 
 HERE = TESTS_DIR
 REPO = os.path.dirname(HERE)
@@ -64,6 +65,7 @@ try:
 except ImportError:  # pragma: no cover - direct-run fallback
     from _fixtures import build_synthetic_kb
 
+import agentware_lib.core.linkedpath as linkedpath                 # noqa: E402
 import agentware_lib.knowledge.curation.curationingest as ingest   # noqa: E402
 import agentware_lib.knowledge.index as index                      # noqa: E402
 from agentware_lib.knowledge.curation.curationingest import (      # noqa: E402
@@ -160,6 +162,14 @@ class DispatchAdapterTest(_ScratchIngest):
         cands, rejected, err = _ingest_dispatch_adapter("docs", self.docs, [])
         self.assertIsNone(err)
         self.assertEqual(rejected, [])
+        self.assertEqual(sorted(c["topic"] for c in cands),
+                         ["alpha-note", "beta-note", "gamma-note"])
+
+    def test_a_folder_that_leads_away_is_not_read(self):
+        os.makedirs(os.path.join(self.docs, "his"))
+        self._doc("his/private.md", "# Private\n\nNot mine.\n")
+        with mock.patch.object(linkedpath, "is_link", lambda p: p.endswith("his")):
+            cands, _, _ = _ingest_dispatch_adapter("docs", self.docs, [])
         self.assertEqual(sorted(c["topic"] for c in cands),
                          ["alpha-note", "beta-note", "gamma-note"])
 
@@ -442,7 +452,7 @@ class CmdIngestTest(_ScratchIngest):
         self.assertIn("INGEST DRY-RUN [docs] ", out)
         self.assertEqual(self.ids(), ["learn-cache-echo"])
         self.assertTrue(os.path.exists(os.path.join(
-            self.kdir, "work", "ingest-docs", "candidates.jsonl")))
+            self.kdir, "logs", "ingest-docs", "candidates.jsonl")))
 
     def test_a_commit_registers_the_deduped_subset(self):
         rc, _out, _err = _run(cmd_ingest, _args(path=self.docs, commit=True))

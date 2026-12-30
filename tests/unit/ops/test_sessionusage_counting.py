@@ -333,12 +333,15 @@ class LoopLabelTest(_TranscriptCase):
                 self.assertEqual(self._stage(_user(prompts[var])), stage)
 
     def test_every_prompt_of_the_loop_is_known_here(self):
-        """A new prompt needs a decision: a label, or none like MERGE_PROMPT."""
-        self.assertEqual(set(_loop_prompts()),
-                         set(self.STAGES) | {"MERGE_PROMPT"})
+        """A new prompt needs a decision: a label, or none."""
+        self.assertEqual(set(_loop_prompts()), set(self.STAGES))
 
     def test_the_merge_prompt_is_not_a_step(self):
-        self.assertIsNone(self._stage(_user(_loop_prompts()["MERGE_PROMPT"])))
+        """The loop sends it no more, and older transcripts begin with it."""
+        self.assertIsNone(self._stage(_user(
+            "A knowledge-base git rebase has PAUSED on a same-entry prose\n"
+            "conflict: the SAME knowledge entry was edited two different ways and git could not\n"
+            "merge it automatically.")))
 
     def test_the_marker_at_the_beginning_gives_the_label(self):
         for stage in ("loop-pre", "loop-main", "loop-post"):

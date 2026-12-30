@@ -30,7 +30,8 @@ Conflicts are adjudicated EXPLICITLY
 ------------------------------------
 Where the two trees disagree on a compared field, the deriver refuses to guess:
 the divergence must appear in ``ADJUDICATIONS`` below with a decided value and
-a rationale, or derivation FAILS. A silent side-pick is exactly the failure
+a rationale, or derivation FAILS. A value that was changed on purpose after the
+adoption stands there too, as won by ``later``: it holds although both agree. A silent side-pick is exactly the failure
 mode this migration is most exposed to -- a module landing with the thinner
 body or the foreign literal changes no verb and no count.
 
@@ -136,6 +137,20 @@ ADJUDICATIONS = (
             "stage 2 indistinguishable and silently retires the escalation."
         ),
     },
+) + tuple(
+    {
+        "node": ["team", verb],
+        "dest": "name",
+        "option_strings": ["--name"],
+        "field": "required",
+        "decided": False,
+        "winner": "later",
+        "rationale": (
+            "Decided after the adoption: both trees ask for --name, and the name "
+            "may now stand there without it. It is additive, every line that was "
+            "accepted still is; a line without any name still ends in the usage."
+        ),
+    } for verb in ("create", "register")
 )
 
 # --------------------------------------------------------------------------
@@ -176,6 +191,12 @@ def adjudication_for(path, key, field):
     return None
 
 
+def later_decision(path, key, field):
+    """The row of a value that was changed after the adoption, or None."""
+    row = adjudication_for(path, key, field)
+    return row if row and row["winner"] == "later" else None
+
+
 def exclusion_for(path, key):
     for row in EXCLUSIONS:
         if (tuple(row["node"]) == tuple(path)
@@ -194,6 +215,10 @@ def merge_action(path, key, local_action, donor_action, fields):
     record = {}
     problems = []
     for field in fields:
+        later = later_decision(path, key, field)
+        if later:
+            record[field] = later["decided"]
+            continue
         if local_action is None:
             record[field] = donor_action[field]
             continue
@@ -347,6 +372,12 @@ def _field_value_problems(where, act, lact, dact, path, key, capture):
     problems = []
     for field in capture.ACTION_FIELDS:
         if field in ("dest", "option_strings"):
+            continue
+        later = later_decision(path, key, field)
+        if later:
+            if act[field] != later["decided"]:
+                problems.append(f"{where}: {field} {act[field]!r} != decided "
+                                f"{later['decided']!r}")
             continue
         if lact is None or dact is None:
             want = (dact or lact)[field]

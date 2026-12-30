@@ -174,12 +174,12 @@ touches the agentware package or your code projects.
 
 ### On by default (with a persisted opt-out)
 
-Auto-commit + push is **ON by default**. After a run that wrote to the KB,
-agentware commits the change and pushes it — **but only when your knowledge dir is
-actually a git work tree with an upstream**. A knowledge dir that isn't git-tracked
-(or is offline / has no upstream) is a **clean no-op**: nothing is committed, the
-run is never blocked. So fresh clones whose KB isn't a repo see no behavior change
-until you opt into git; once you do, versioning + backup just happen.
+Auto-commit + push is **ON by default**. Every note is committed as soon as it is
+written, and sent if the repository has a server. Without a server or offline it is
+committed all the same and waits on this computer. A knowledge dir that isn't
+git-tracked is a **clean no-op**: nothing is committed, the run is never blocked. So
+fresh clones whose KB isn't a repo see no behavior change until you opt into git; once
+you do, versioning + backup just happen.
 
 Two independent settings control the behavior, each resolving with this precedence:
 
@@ -231,19 +231,29 @@ The same plumbing is available as direct commands if you'd rather drive it by ha
 
 ```bash
 scripts/agentware kb-git status     # is_work_tree / has_upstream / is_clean
-scripts/agentware kb-git pull        # fast-forward from upstream at a safe point
+scripts/agentware kb-git pull        # bring the news of the others, send nothing
 scripts/agentware kb-git commit      # one feat|chore(tag): commit, KB repo only
-scripts/agentware kb-git push        # push, auto-resolving derived-file conflicts
+scripts/agentware kb-git push        # send all that is in git here, and bring the news
+scripts/agentware kb-git aside       # list the texts that lie aside, outside of git
+scripts/agentware kb-git branch      # on which branch this memory is kept, and where it goes
 ```
+
+**What lies aside.** While you have a rebase, merge or cherry-pick open, git can throw
+away what is written meanwhile. So `kb-git commit` keeps a copy below
+`~/.memfor/private/`, outside every git folder. If a text lies nowhere else any more,
+each save and `kb-git status` end with one sentence about it. `kb-git aside` lists all
+entries with their folder. Put what is missing into the note, then clear the entry with
+`kb-git aside --done <number>`. `--done all` leaves every text that lies nowhere else,
+unless you say yes to its question in a terminal.
 
 ### The cadence
 
-1. **Pull at the start (safe-point fast-forward).** When the tree is a clean work
-   tree with an upstream, the loop fast-forwards your KB from upstream before doing
-   any work, so the run builds on the latest shared knowledge. If the tree is dirty,
-   offline, or has no upstream, the pull is a **graceful skip** — it prints a notice
-   and never blocks the run, and it never pulls onto uncommitted writes
-   (`--ff-only`, so it never invents a merge commit).
+1. **Pull at the start.** The loop brings the news of the others before it does any
+   work. Nothing leaves this computer with a pull. Your own unsent notes are merged
+   with the news in the folder's repository, beside the folder; text that you have not
+   saved is never touched. If a file with news holds unsaved text of yours, the news
+   wait and the file is named. Without a server or a network the pull is a
+   **graceful skip**: it prints why and never blocks the run.
 
 2. **Commit at the end (after learnings are promoted).** When a run wrote to the KB,
    the commit fires at the **tail of the post-phase, only after the zero-knowledge-
@@ -260,43 +270,138 @@ scripts/agentware kb-git push        # push, auto-resolving derived-file conflic
    It can never stage your code project or the agentware package — a scope guard
    refuses if the target's work-tree root is the package repo.
 
-3. **Push (separately gated on `AGENTWARE_KB_PUSH`), resolving derived-file
-   conflicts deterministically.** The push only runs when `AGENTWARE_KB_PUSH` is on
-   (default). When push is off (`AGENTWARE_KB_PUSH=0`), the commit still happens
-   but the push is skipped and the loop logs a line telling you how to push
-   manually (`git -C "$KDIR" push`). On a push that the remote rejects because
-   upstream moved, agentware pulls with `--rebase`. If the only conflicts are in
-   **derived files** (`index.json`, the `*/index.md` rosters, `FEATURES.md`), it
-   discards the textual conflict and **rebuilds those files from the entry
-   frontmatter** (`index rebuild`) — *no agent, no hand-merge*. This is why two
-   agents each adding a *different* learning merge cleanly: their entry files live
-   at distinct paths, and the only collision (the index) is regenerated.
+3. **Push (separately gated on `AGENTWARE_KB_PUSH`).** With the push switched off
+   (`AGENTWARE_KB_PUSH=0`) the commit still happens, and the notes stay on this
+   computer until the next push. A push fetches first, merges beside the folder and
+   sends exactly that commit; if a colleague was faster, it begins again. There is no
+   rebase, and nothing ever stops half-way. The index and the lists are not in git:
+   they are made anew from the entries on each computer. A push that could not happen
+   is said with its reason and is no error; the next save tries again.
 
-### The rare case: the same entry edited two ways
+### Every note is saved and sent by itself
 
-If two sides edited the **same entry's prose**, that can't be regenerated — it needs
-judgment. Here, and only here, agentware reconciles with a curated **`MERGE_PROMPT`**
-that reuses the execution agent (no new agent type): it is told to merge **only** the
-listed entry files, preserve the facts from **both** sides and the YAML frontmatter,
-and **never** touch derived files. After the agent reconciles the prose, the derived
-files are **unconditionally rebuilt** from frontmatter — so the agent literally
-cannot corrupt the index — and the merge continues.
+Not only the loop does this. Each command that writes a note (`learn`, `decide`,
+`relate`, `prefer`, `index add`, `plan new` and the others) saves and sends it when it
+is done, and says so on the error output:
 
-### Nothing-lost guarantee
+```text
+memfor: saved and sent: teams/ops/learnings/kettle.md.
+```
 
-Before any resolved merge is pushed, a **mechanical nothing-lost gate** runs (no
-LLM): it rebuilds + validates the index, then checks that the merged set of entry
-IDs is a **superset of the union** of both parents' entry IDs (read straight from
-each parent commit's frontmatter, no checkout). If any entry ID was dropped or the
-index is invalid, the merge is **aborted and fails loud** — a lossy merge can never
-reach the remote. Re-push races (upstream moving again mid-resolve) retry the whole
-pull→resolve→push cycle a bounded number of times (default 3) and then fail loud
-rather than loop forever.
+*Written* means on this disk, *saved* means in git on this computer (or only on the
+disk, if the folder is in no git repository), and *sent* means that the server has it. `AGENTWARE_KB_AUTOCOMMIT=0` and `AGENTWARE_KB_PUSH=0` switch the
+two halves off. The exit code is 0, or 1 if your text was saved but laid aside, or 125
+if nothing was written. If memfor itself fails, the note is written all the same, the
+command keeps its exit code, and the trace goes to `logs/memfor-errors.log`.
 
-> **Determinism first, agent last, nothing silently lost.** Structured/derived files
-> are *always* regenerated, never merged. An agent is involved *only* for same-entry
-> prose, and even then it can't touch the derived files. Every merge is gated on an
-> entry-ID superset check before it's allowed to leave your machine.
+### The rare case: two people change the same line
+
+The server's line stands, all your other lines are merged, and your whole text lies
+aside. The answer names the place and the line to type (see *What lies aside*). No mark
+of a clash ever gets into a note, and no agent is asked to merge anything.
+
+What was saved once goes along, also if you change it. To send only the last state:
+`agentware kb-git push --as-one`. All that waits then goes out as one commit with the
+last texts; if anything that waits has other text here than in git, it stops and names
+it. If a password was already sent, change the password: it stays in the history.
+
+`kb-git push` sends what is in git here. A note that you have changed by hand and not
+saved is not in git yet; `kb-git commit` saves it.
+
+### On which branch a memory is kept
+
+A memory is kept on one branch. `kb-git branch` names it, with the address where it
+goes. `kb-git branch NAME` notes another one, only when a person types it in a terminal:
+whoever sets it wrongly hides the notes of a whole team from the others.
+
+What you write while another branch is open stays in its file and waits. It goes into git
+at the next save on the branch of the memory. A `kb-git branch NAME` is needed once if
+
+- git does not show which branch is meant, for example because several branches of the
+  clone follow a server;
+- the memory has a new place. Change it in git first, for a fork or a new server with
+  `git remote set-url origin ADDRESS`, then type `kb-git branch NAME`. Until then nothing
+  goes out, so that no note lands on a server that nobody has chosen;
+- the main branch on the server has another name now. The answer then names the two lines
+  to type.
+
+A new server that is still empty is not filled by itself, for somebody may have emptied
+it. If it is yours, type `git push -u origin NAME` once.
+
+### Which files go, and which stay here
+
+| File | What happens |
+|---|---|
+| New, in a folder that memfor makes (`work/`, `learnings/`, `projects/` and so on) | It goes by itself |
+| New, anywhere else in the folder of your team | It stays here and is named. `git add FILE` is your yes |
+| Ignored by git and not in git yet, or in `logs/` | It stays here. A file that git has already goes on being sent, also if you ignore it now: see below |
+| Working files of editors (`.swp`, `~` and so on) | They never go |
+| Larger than 256 KiB, or a type that stays out (archives, films, PDF, `.har`, `.trace`) | It stays here and is named |
+| A name that Windows or Linux cannot hold: `a:b.md`, `aux.md`, a dot or a space at the end, a name that is not UTF-8 | It stays here and is named. Give it another name |
+| Two names that differ only in capital letters | Only one of them goes. The other is named, or lies aside. Give it another name |
+| A new line in it looks like a key | The file stays out of git, all others go |
+| A new line in it may hold a password | It goes, and the line is named once |
+
+**Keys.** memfor knows the usual forms: private keys, and the tokens of AWS, GitHub,
+OpenAI, Anthropic, Slack, Google, Stripe and npm. It does not know every form. A key of
+another company, one that is broken over two lines, and every plain password go into git,
+some of them with a warning. A colleague's note is not looked at, nor what you commit and
+push with git alone. So keep keys out of notes. To show an example of one, write it in two
+parts, like `"npm_" + "abc…"`.
+
+**A file that others must not see.** Type `git rm --cached FILE` and put its name into the
+`.gitignore` in the folder of your team, `teams/NAME/.gitignore`. The next save does the
+rest: the file leaves git for everybody, also the folders of all other computers, and
+stays in yours. What was sent before stays in the history. Do not use the `.gitignore` at
+the top of the repository for this, unless you commit it yourself: it belongs to no team,
+so memfor does not send it. As long as the others do not have that line, the file comes
+back for everybody as soon as one of them has changed it.
+
+**A file that holds up the news of the others.** If a colleague has changed a file and
+yours holds text that is not saved, the news wait, and each save names the file. Mostly
+the next save ends this. It does not end by itself if the file cannot go into git, because
+it is too large or refused: put it right, or move it out of the memory. The same for a file
+of no team, like the `README.md` at the top: commit it yourself, or move your text away.
+
+### Deleting the notes of a team, and bringing them back
+
+If all notes of a team are gone from the folder at once, memfor takes it for a mistake.
+They stay for the others, and the answer has two lines: `kb-git pull` brings them back
+here, and `git commit -m "old notes deleted" -- teams/ops` says that they are meant to go.
+After that commit the next save deletes them for everybody. To bring them back later, take
+that commit back with `git revert COMMIT` and type `kb-git push`.
+
+### If a rebase, a merge or another branch is open
+
+Notes stay in their files and wait; nothing is committed into your open work. Give a rebase
+up with care: `git rebase --abort` throws away what was written into known notes since it
+began. memfor keeps a copy of such text below `~/.memfor/private/`, and `kb-git aside`
+lists and clears it (see *What lies aside*).
+
+While memfor saves it holds git's own lock for a moment. A git command that you type just
+then answers with `index.lock: File exists`. Type it once more, and do not delete that file
+by hand: while memfor saves, this takes the protection away, and what your git command has
+just done can be undone by the save.
+
+### Your git hooks and signatures
+
+The hooks of the memory's own clone run for your notes. Hooks and signing from your
+settings for all repositories do not, because a key that asks for a password would stop
+every save. `git config memfor.hooks true` in the folder of the memory lets all of them
+run, `false` none.
+
+### A memory inside a larger repository
+
+If the repository also holds something else, for example code, memfor commits the notes on
+the open branch and neither fetches nor sends: it cannot do that without deciding about
+your other work. `kb-git pull` and `push` say so too. The notes are commits like all others
+there, so they go out with your own next `git push` of the code. The way out is a repository
+of its own for the memory.
+
+The same holds for a memory of one person that somebody has made at the top of an older folder,
+a code project or a collection of files: memfor commits only its own folders there and sends
+nothing. If all of it is to go to everybody with the notes, type `kb-git branch NAME` once with
+the name of the open branch. A shallow clone, which does not show how the folder began, asks too.
 
 ### Per-user provenance contract (team mode)
 
@@ -342,12 +447,12 @@ Nothing changes for a single-operator install, because every rule here is off un
 ```bash
 scripts/agentware config --set-org-root ~/org-kb   # the clone
 scripts/agentware config --unset-knowledge-dir     # a personal knowledge dir would win over the team
-scripts/agentware team create --name platform      # makes teams/platform/ and adds you to it
-
-git -C ~/org-kb add teams                          # the first commit is made by hand
-git -C ~/org-kb commit -m "chore(kb): start the team knowledge base"
-git -C ~/org-kb push -u origin HEAD
+scripts/agentware team create platform             # makes teams/platform/, adds you, saves and sends it
 ```
+
+The name of a new team has only `a`-`z`, digits and `-`, begins with a letter and has at
+most 40 characters. If a colleague has just made a team of this name, the command says
+who, and makes nothing.
 
 **Join a team.** Each teammate clones the same repository, then:
 
@@ -355,14 +460,22 @@ git -C ~/org-kb push -u origin HEAD
 scripts/agentware config --set-org-root ~/org-kb
 scripts/agentware config --unset-knowledge-dir
 scripts/agentware team list
-scripts/agentware team register --name platform
+scripts/agentware team register platform
 ```
 
-`team create` and `team register` edit `teams/registry.json`, which sits outside
-every team folder, so the automatic commit leaves it alone. Commit and push that
-file yourself. The first agent session in a team folder runs onboarding; when it
+`team create` and `team register` commit and send the team folder and the member list
+`teams/registry.json` by themselves, also as the first commit of a new repository. Both
+write the id of the team into `teams/platform/.team-id`. There is no command that gives a
+team another name. If you have copied a team folder, give the copy an id of its own:
+`scripts/agentware team register COPY --new-id`. The team becomes the default of this
+computer only if it has none yet. The first agent session in a team folder runs onboarding; when it
 asks where the knowledge base lives, give it the team folder that
 `scripts/agentware config --knowledge-dir-only` prints.
+
+**A wrong name makes nothing.** If your settings name a team or a folder that is not
+there, no hook writes a log, and every command that needs a memory ends with exit code
+125, the teams that are there, and the line to type. `kb-git pull` still works: your
+clone may be older than the team.
 
 After that, `learn`, `recall` and the loop work as usual, inside the team folder:
 
@@ -679,12 +792,18 @@ order, each step idempotent and individually skippable:
 
 | Step | What it does | Mutation |
 |---|---|---|
+| **1** kb pull | bring the news of the others, as `kb-git pull` does; sends nothing. A text that loses a clash lies aside and is named in the journal | the memory's folder, through the saver |
+| **2** health-gate | check settings, profile, schedule and structure; fill in a missing setting, a stale schedule, a new template | settings with a default, never which memory is meant |
 | **a** index rebuild | regenerate index.json + rosters + FEATURES + BM25 cache | derived caches (sole writer) |
 | **b** bench redact | scrub `gold_path` PII from the benchmark ledger | ledger `gold_path` only |
 | **c** audit `--with-tests` | full health check (incl. unittest + gate) | none (read-only) |
 | **d** eval `--record` | append ONE reliability row, then redact it | one append-only ledger row |
 | **e** detect & report | `audit --stale` + worklog scan → writes an actionable `logs/dream-report-latest.md` | **none** — REPORTS only |
 | **f** kb-git commit | nightly backup (+ optional push), gated on autocommit; push separately gated on `AGENTWARE_KB_PUSH` | one KB commit |
+
+Steps **1**, **a** and **f** wait while you have a rebase or a merge open in the memory:
+they are skipped, and the journal says why. The night never ends your open work. If the
+server cannot be reached, step 1 is skipped and step f says that nothing was sent.
 
 ```bash
 scripts/agentware dream --dry-run            # show the ordered plan; mutate nothing
@@ -734,17 +853,17 @@ needs no re-derivation.
   `<knowledge-dir>/logs/dream-scheduler.log` (gitignored), whose dir is created on
   install (launchd will not create it itself). A scheduled run that fails is now
   fully recoverable from disk.
-- **Best-effort max-runtime guard (fully offline).** `AGENTWARE_DREAM_MAX_RUNTIME`
+- **Best-effort max-runtime guard.** `AGENTWARE_DREAM_MAX_RUNTIME`
   (default 30m, `off` to disable) caps the cycle's wall-clock so a hung/runaway
   step cannot stack nightly. The guard is a **between-steps** check — it never
   interrupts a step already running (interrupting a sanctioned writer mid-`index
   rebuild`/git-commit risks a torn KB). On trip it stops the remaining steps,
   records a **PARTIAL** cycle + the trip reason to the journal + metric, and exits
   non-zero.
-- **Fully offline — no external monitoring.** Dream makes **no network calls**
-  under any configuration. There is **no** outbound-ping / dead-man's-switch
+- **No external monitoring.** The only server that dream asks is the one of your
+  memory (steps 1 and f), and only if it has one. There is **no** outbound-ping / dead-man's-switch
   integration (e.g. healthchecks.io) anywhere in the code — this was considered
-  and **deliberately dropped** to preserve the offline, no-new-dependency boundary
+  and **deliberately dropped** to preserve the no-new-dependency boundary
   (`R-DEP-01`). The **local** `dream_health` heartbeat (age + outcome) is the
   in-box signal; an operator who wants off-box alerting points **their own**
   monitor at the local artifacts (`logs/metrics.jsonl`, `logs/dream-failures/`).
@@ -789,7 +908,7 @@ shaped this design:
   artifacts above add the structured failure logs + stop discarding scheduler
   output; the max-runtime guard is the timeout; `dream_health` (age + outcome) is
   the **local** heartbeat. The off-box external monitor is intentionally left to the
-  operator to keep dream offline. _(CronBeacon — Cron Job Best Practices,
+  operator. _(CronBeacon — Cron Job Best Practices,
   cronbeacon.dev/guides/cron-job-best-practices.)_
 
 > **Phase 2 (deferred, NOT in Phase 1):** all LLM-driven curation lives behind a
@@ -1087,6 +1206,9 @@ day-to-day work can never silently alter the orchestrator.
 - **It tries to onboard again / says FIRST_RUN** — the knowledge dir isn't
   configured or its `.initialized` sentinel is missing. Run
   `scripts/agentware config` to check; re-run onboarding if needed.
+- **It says NO_MEMORY, or a command ends with exit code 125** — your settings name a
+  folder or a team that is not on this computer. The line names the setting, and any
+  command names the way out. Do not onboard again: nothing is lost.
 - **An alias "command not found"** — run `source ~/.zshrc` (or your rc) or open a
   new terminal; confirm the block between `# >>> agentware aliases >>>` markers
   exists.

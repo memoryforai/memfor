@@ -38,6 +38,9 @@ INDEX_REL; nothing above the knowledge layer).
 from agentware_lib.knowledge.index.indexlock import (
     _index_lock,
     _index_lock_path,
+    lock_if_there,
+    memory_writer,
+    wait_for_turn,
 )
 from agentware_lib.knowledge.index.indexread import (
     CATEGORIES,

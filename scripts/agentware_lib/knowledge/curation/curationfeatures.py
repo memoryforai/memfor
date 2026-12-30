@@ -51,6 +51,7 @@ def _render_features(data):
     return markdown
 
 
+@index.memory_writer
 def cmd_features(args):
     kdir = config.require_knowledge_dir()
     if not kdir:

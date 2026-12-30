@@ -33,8 +33,8 @@ later nobody can tell which diffs were actually reviewed.
 
 Layer deps: ops -> ops (`reviewschema.REVIEW_DIMENSION_KEYS` to validate a
 requested dimension subset, `sessionparse.minerfolds._review_truthy_env` for the
-shared env-flag parse -- both sideways, both acyclic). It reads `os.environ` and appends to the worklog path it
-is handed; it never resolves the knowledge dir itself.
+shared env-flag parse -- both sideways, both acyclic) and ops -> core (`wholefile`).
+It reads `os.environ` and appends to the worklog path it is handed; it never resolves the knowledge dir itself.
 Determinism: `_review_resolve_config` is a pure function of the env mapping it is
 GIVEN (`env=None` defaults to `os.environ`), so tests inject rather than patch.
 """
@@ -42,6 +42,7 @@ GIVEN (`env=None` defaults to `os.environ`), so tests inject rather than patch.
 import os
 import sys
 
+import agentware_lib.core.wholefile as wholefile
 from agentware_lib.ops.reviewschema import REVIEW_DIMENSION_KEYS
 from agentware_lib.ops.sessionparse.minerfolds import _review_truthy_env
 
@@ -186,8 +187,7 @@ def _review_record_skip(worklog_path, reason=None, env=None, stream=None):
     line = ("> DECISION: %s\n> WAIVED: runtime skip — recorded for audit, not a "
             "promotable knowledge decision\n" % decision)
     try:
-        with open(worklog_path, "a", encoding="utf-8", newline="\n") as f:
-            f.write("\n" + line)
+        wholefile.append(worklog_path, "\n" + line)
     except OSError as exc:
         stream.write(
             "⚠️  WARN [adversarial-review]: could not record skip DECISION to "

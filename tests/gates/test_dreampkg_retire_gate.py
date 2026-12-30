@@ -136,11 +136,9 @@ class GatePassesTest(unittest.TestCase):
         self.assertEqual(sorted(set(local) - set(ids)),
                          sorted(gate.PENDING_RESTORE_STEPS))
 
-    def test_dreampkg_the_shared_post_check_survived_the_retirement(self):
-        # The retirement must not take the KB-pull step's post-check with it.
-        sources = gate.function_sources(self.tree)
-        self.assertIn("_dream_pull_post_check", sources)
-        self.assertIn("_dream_step_kb_pull", sources)
+    def test_dreampkg_the_pull_of_the_memory_survived_the_retirement(self):
+        # The retirement must not take the step with it that receives the notes.
+        self.assertIn("_dream_step_kb_pull", gate.function_sources(self.tree))
 
 
 class MutationTest(unittest.TestCase):
