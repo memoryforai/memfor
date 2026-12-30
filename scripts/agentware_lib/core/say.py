@@ -112,6 +112,10 @@ _CLONE_ANEW = (
 _NO_BEGINNING = (
     "somebody has made this memory anew, or this folder was begun on its own. Ask "
     "who did it, and do not mix the two, or all that was taken out comes back. ")
+_HOOK = ("Not in git: the git hook of this memory refuses it: {reason}\n"
+         "Change the text; the next save takes it along.")
+_LEFT_OUT = "left out: {file}: {why}. It stays only in this folder."
+_UNTIL = " Until then {notes} [stays|stay] for the others."
 _TAKEN_BACK = "somebody has taken back what this clone had received from the server ({commit})."
 _BRING_OVER = "To bring them along, type, " + _WHERE + ":  {switch}  then  {merge}"
 _ON_PURPOSE = ("What is missing here may have been taken out on purpose. Copy over "
@@ -319,13 +323,8 @@ _SAVED = {
     "a cut move, one file": (
         "written", "Not in git yet: a move of this folder was cut, and {path} cannot be "
         "written back. The next save tries again."),
-    "hook refuses": (
-        "written", "Not in git: the git hook of this memory refuses it: {reason}\n"
-        "Change the text; the next save takes it along."),
-    "hook refuses, renamed": (
-        "written", "Not in git: the git hook of this memory refuses it: {reason}\n"
-        "Change the text; the next save takes it along. Until then {notes} "
-        "[stays|stay] for the others."),
+    "hook refuses": ("written", _HOOK),
+    "hook refuses, renamed": ("written", _HOOK + _UNTIL),
     "notes gone": (
         None, "{n} notes are gone from {path} at once. Their deletion waits, so they "
         "stay for the others. This brings them back:  {pull}\nAre they meant to go? "
@@ -335,10 +334,11 @@ _SAVED = {
         "they stay for the others. This brings them back:  {pull}\nAre they meant to "
         "go? Then type, " + _WHERE + ":  {old_deleted}"),
     "notes are back": (None, "{n} missing [note is|notes are] back."),
-    "left out": (None, "left out: {file}: {why}. It stays only in this folder."),
-    "left out, renamed": (
-        None, "left out: {file}: {why}. It stays only in this folder. Until then "
-        "{notes} [stays|stay] for the others."),
+    "left out": (None, _LEFT_OUT),
+    "left out, renamed": (None, _LEFT_OUT + _UNTIL),
+    "made private, renamed": (
+        None, _LEFT_OUT + " The next save deletes {notes} for the others: are they to keep "
+        "the text, give {file} another name."),
     "out of git": (
         None, "out of git, for everybody: {file}. It stays in this folder. It goes "
         "from the folders of all other computers, yours too; what was sent before "

@@ -149,6 +149,9 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
   also not after a kill, so a commit of yours right then deletes nothing for the others.
 - **What a hook stages is not your `git add`.** A `post-commit` or `pre-push` hook with
   `git add -A` could give a private file beside memfor's folders the word to go out.
+- **Your `post-commit` hook finds git as after a commit of your own.** During a save git
+  works in a copy of its index, and a `git pull &` or a commit in the hook wrote into that
+  copy. The hook runs now when the index is in its place and git's lock is gone.
 - **memfor puts nothing from outside into a folder that is sent, unless you chose it.** The
   nightly step no longer writes words of your chats into its proposals and its workorder.
   The preview of `ingest` lies in `logs/`, which stays here, not in `work/`; an old preview
@@ -182,7 +185,7 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
   commit nor the line in `fleet/` has its name or its title.
 - **A folder `teams` in a memory of one person changes nothing.** Every save there ended
   without a word: the note stayed on this computer. memfor takes the memory for one with
-  teams only if there is a member list, or something of memfor in one of them.
+  teams only if there is a member list, or a `.team-id` or `.initialized` in one of them.
 - **A rebase of yours is not broken off by a save.** git takes its lock anew for each
   commit, and could meet that of memfor, which only looked. It looks before that now.
 - **What you do by hand in git stays as it is**: `FETCH_HEAD` (from git 2.29 on), so
@@ -195,6 +198,10 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
 - **A pull that a save has cut short stops no save any more.** `git pull --rebase
   --autostash` then left an almost empty folder in `.git`, and memfor took it for an open
   rebase until somebody typed `git rebase --quit`.
+- **After a killed save you can do what git tells you.** If a merge of yours meets the lock
+  that is left, git says that you should remove it and commit the result, and that commit
+  left out all the others had written. The next save makes an ordinary commit of it and
+  says that nothing was merged, as long as you have not pushed it.
 - **After a killed save the next one does not wait for your `git log`.** Only a git that
   memfor has started itself is waited for, not one that stands open in another window.
 - **A note that a program puts aside and writes anew is not deleted for the others** if

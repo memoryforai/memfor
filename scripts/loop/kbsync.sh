@@ -167,7 +167,9 @@ run_kb_sync() {
     FLEET_SINK_COMMITTED=true
 
     log "[kb-sync] scripts/agentware kb-git commit (KB autocommit, tag: $kb_tag)"
-    if ! scripts/agentware kb-git commit --tag "$kb_tag" "${kb_msg_args[@]}"; then
+    # bash 3.2 of the Mac takes an empty list for an unset one under `set -u`.
+    if ! scripts/agentware kb-git commit --tag "$kb_tag" \
+        ${kb_msg_args[@]+"${kb_msg_args[@]}"}; then
       # One file that stays out never stops the others, so what is in git is sent.
       KB_SYNC_LEFT="not all of its notes are in git yet"
       log "[kb-sync] $KB_SYNC_LEFT, see the reason above. The next save tries again."

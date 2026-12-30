@@ -318,6 +318,25 @@ SAVING_ROWS = (
      "again (`ops.hookadds`); what a person had staged stays",
      LOCAL, 22, "tests.unit.ops.test_hookadds",
      "take it for his `git add`: a private file beside memfor's folders goes to all"),
+    ("kb:a-hook-after-the-commit-sees-the-ordinary-state", "kb_integrity",
+     "A post-commit hook of a person's runs when the index is in its place and git's lock "
+     "is gone (`ops.hookadds.PostCommit`), and the other hooks run where git calls them",
+     LOCAL, 22, "tests.unit.ops.test_hookadds",
+     "let git call it: a `git pull &` in there writes the others' news into a copy that is "
+     "thrown away, and the next commit deletes them for all"),
+    ("kb:memfor-s-own-staging-is-no-word", "kb_integrity",
+     "What memfor has staged itself is no longer staged after a kill or an error "
+     "(`ops.hookadds.settle`)",
+     LOCAL, 22, "tests.unit.ops.test_hookadds",
+     "take it for the person's `git add`: a file goes to all that the others have just "
+     "made private"),
+    ("kb:a-merge-that-git-told-him-to-commit-is-undone", "kb_integrity",
+     "After a kill the next save looks at the unsent merges since memfor took the lock. "
+     "One that has left out all of the others' work is made an ordinary commit "
+     "(`ops.emptymerge.committed`)",
+     LOCAL, 22, "tests.unit.ops.test_emptymerge",
+     "leave it: git told the person to remove the lock and to commit, and with his next "
+     "push all of the others' work is gone"),
     ("kb:the-status-says-what-waits", "kb_integrity",
      "What is written and cannot go into git now, and why (`ops.savewaits`), without a "
      "lock and without a change",
@@ -336,8 +355,8 @@ SAVING_ROWS = (
      "merge my change of it: the note that became private is on the server again"),
     ("kb:a-folder-of-teams-alone-makes-no-teams", "kb_integrity",
      "A memory with its own documents at the top is one without teams, also if a folder "
-     "`teams` lies in it, until one of them holds what memfor writes into a team "
-     "(`core.kblayout.flat`)",
+     "`teams` lies in it, with whatever notes, until one of them holds a `.team-id` or "
+     "`.initialized` (`core.kblayout.flat`)",
      LOCAL, 22, "tests.unit.core.test_kblayout",
      "ask only whether the folder is there: a note about football ends every save"),
     ("kb:a-plan-that-git-ignores-is-not-named", "kb_integrity",

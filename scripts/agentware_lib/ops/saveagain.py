@@ -6,7 +6,7 @@ texts, so that what was in between never goes out; named(), the files that a ref
 names, with those that have to stay for the others (old_names()).
 Does NOT own: the answer of the server (agentware_lib.ops.saveserver); when it is
 tried again (agentware_lib.ops.savesend); the sentences (agentware_lib.core.say).
-Layer deps: ops -> ops (gitenv, gitobjects, savebranch, saveindex, savekeys, savelook,
+Layer deps: ops -> ops (gitenv, gitobjects, hookadds, savebranch, saveindex, savekeys, savelook,
 saver, saverundo, saveserver).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
@@ -19,6 +19,7 @@ import re
 
 import agentware_lib.ops.gitenv as gitenv
 import agentware_lib.ops.gitobjects as gitobjects
+import agentware_lib.ops.hookadds as hookadds
 import agentware_lib.ops.savebranch as savebranch
 import agentware_lib.ops.saveindex as saveindex
 import agentware_lib.ops.savekeys as savekeys
@@ -84,7 +85,8 @@ def without(clone, note, base, ours, files, limit, leave=()):
                           [base] if base else [], TITLE)
     if base and not gitobjects.changed(clone.top, base, new):
         new = base
-    with gitenv.Lock(clone.save_lock, limit), saveindex.held(clone):
+    with gitenv.Lock(clone.save_lock, limit), hookadds.own(clone, files), \
+            saveindex.held(clone):
         if saverundo.opened(clone):
             return False
         # The branch first: `files` stay in the folder, and an index that lacks them would

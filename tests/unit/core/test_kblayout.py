@@ -45,14 +45,14 @@ class FlatTest(LayoutTestCase):
             os.makedirs(os.path.join(self.folder, "teams"), exist_ok=True)
             self.assertTrue(kblayout.flat(self.folder))
             self.put("teams/arsenal.md")
-            self.put("teams/arsenal/players.md")
+            for name in ("players.md", "MAIN.md", "learnings/a.md", "projects/b.md", "work/c.md"):
+                self.put("teams/arsenal/" + name)  # round 96: notes about a team
             self.assertTrue(kblayout.flat(self.folder))
             os.unlink(os.path.join(self.folder, mark))
             self.assertFalse(kblayout.flat(self.folder))  # nothing says that it is one
 
     def test_with_real_teams(self):
-        for sign in ("teams/registry.json", "teams/ops/.team-id", "teams/ops/MAIN.md",
-                     "teams/ops/.initialized", "teams/ops/learnings/a.md", "teams/ops/work/b.md"):
+        for sign in ("teams/registry.json", "teams/ops/.team-id", "teams/ops/.initialized"):
             self.put("MAIN.md")
             self.put(sign)
             with self.subTest(sign):

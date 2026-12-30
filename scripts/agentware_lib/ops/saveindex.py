@@ -45,6 +45,9 @@ import agentware_lib.ops.saverundo as saverundo
 #: The lock file begins with it if it is ours; git writes nothing into its own at first.
 _SIGN = b"memfor"
 _COPY, _NOTE, _HOOKS = "/memfor/index", "/memfor/index-held", "/memfor/move-hooks"
+#: The commit at which the lock was taken. It goes after the lock: whoever takes the lock of
+#: a dead memfor away, as git tells people to, does not take this away.
+_TAKEN = "/memfor/index-taken"
 #: git calls it with each step of a change of a branch and names the branches; "prepared" is
 #: the last moment at which the branch is still the old one. It never says no.
 _HOOK = b"""#!/bin/sh
@@ -90,6 +93,7 @@ class Held:
         self.clone, self.was = clone, None
         self.index, self.lock = clone.own + "/index", clone.own + "/index.lock"
         self.copy, self._note = clone.own + _COPY, clone.own + _NOTE
+        self._taken = clone.own + _TAKEN
         self._back, self._placed = self.copy + "-before", False
         self._sign = b"%s %s\n" % (_SIGN, os.urandom(8).hex().encode())
         self._seen = self._made = None
@@ -102,18 +106,13 @@ class Held:
         work = saverundo.in_steps(self.clone)
         if work and work.work != "merge":  # its next step would meet the lock and break off
             raise Open(work.refusal.situation, **work.refusal.parts)
-        for _ in range(_LOOKS):
-            try:
-                self._create()
-                break
-            except FileExistsError:
-                if not saverundo.free(self.clone, self.lock):
-                    raise gitenv.NotYet("not in git", reason=saverundo.BUSY) from None
-        else:
-            raise gitenv.NotYet("not in git", reason=saverundo.BUSY)
+        self._lock(old)
         try:
+            if old and "taken" in old:
+                emptymerge.committed(self.clone, old["taken"], old["since"])
             # Nobody can commit any more, so this is the commit that the index belongs to.
             now = self.clone.head()
+            wholefile.write_whole(self._taken, json.dumps(now))
             self.was = old.get("was", now) if old else now
             emptymerge.begin(self.clone, self.was, min(
                 old["since"] if old else math.inf, os.stat(self.lock).st_mtime_ns))
@@ -123,6 +122,21 @@ class Held:
         except BaseException:
             self.free("was" not in (old or ()))
             raise
+
+    def _lock(self, old):
+        """`old`: what a killed save has left here; then its note of the commit stays."""
+        if not old:
+            wholefile.write_whole(self._taken, json.dumps(self.clone.head()))
+        for _ in range(_LOOKS):
+            try:
+                self._create()
+                return
+            except FileExistsError:
+                if not saverundo.free(self.clone, self.lock):
+                    break
+        if not old:
+            _gone(self._taken)
+        raise gitenv.NotYet("not in git", reason=saverundo.BUSY)
 
     def _behind(self, was):
         """From now on, also after a kill, the index may lack what comes after `was`."""
@@ -143,26 +157,27 @@ class Held:
         return (savelist.read(self.lock) or b"") == self._sign
 
     def _left_behind(self):
-        """{"since": when the lock was taken, "was": the commit of the note, if there is
-        one} of a save that was killed in here, or None. The lock file alone says it too: a
-        merge can have met it. It goes, and no other one: the save lock is ours, so nobody
-        of us can be at work.
+        """{"since": when the lock was taken, "taken": at which commit, "was": the commit of
+        the note; the last two only if they are known} of a save that was killed in here, or
+        None. The lock file alone says it too: a merge can have met it. It goes, and no
+        other one: the save lock is ours, so nobody of us can be at work.
         """
-        text = savelist.read(self._note)
+        text, taken = savelist.read(self._note), savelist.read(self._taken)
         ours = (savelist.read(self.lock) or b"").startswith(_SIGN)
-        if text is None and not ours:
+        if text is None and taken is None and not ours:
             return None
         saverundo.wait_for_git(self.clone)  # one that has outlived it writes into the copy
-        since = os.stat(self.lock).st_mtime_ns if ours else math.inf
+        out = dict(since=min([os.stat(path).st_mtime_ns for path, there in (
+            (self.lock, ours), (self._taken, taken is not None)) if there] or [math.inf]))
         if ours:
             _gone(self.lock)
-        try:
-            was = json.loads(text or b"null")["was"]
-            if was is None or isinstance(was, str):
-                return dict(was=was, since=since)
-        except (ValueError, TypeError, KeyError):  # none, or the disk has lost its text
-            pass
-        return dict(since=since)
+        for name, said in (("was", text), ("taken", taken)):
+            with contextlib.suppress(ValueError, TypeError, KeyError):  # none, or it is lost
+                at = json.loads(said or b"")
+                at = at["was"] if name == "was" else at
+                if at is None or isinstance(at, str):
+                    out[name] = at
+        return out
 
     # --- the copy
     def _fresh(self):
@@ -264,6 +279,7 @@ class Held:
             _gone(path)
         if self._ours():
             _gone(self.lock)
+        _gone(self._taken)
         emptymerge.over(self.clone)
         if done:
             _gone(self._note)

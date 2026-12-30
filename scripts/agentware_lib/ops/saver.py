@@ -1,12 +1,11 @@
 """agentware_lib.ops.saver — save: what a team has written goes into git, on this computer (layer: ops).
 
 Owns: save(), one save under the clone's save lock, and its Answer; what has to
-leave git first (_tidy); the refusal of a hook, looked for by halves (sift);
-and lies(), the sentence about the shelf that ends every answer.
+leave git first (_tidy); and lies(), the sentence about the shelf that ends every answer.
 Does NOT own: which files go and which deletions wait (agentware_lib.ops.savelist);
 what is written and cannot go into git now, asked without a lock
 (agentware_lib.ops.savewaits); the look for keys (agentware_lib.ops.savekeys); what a hook adds to a commit
-(agentware_lib.ops.saveadded); what waits for a person's word (agentware_lib.ops.savehidden);
+(agentware_lib.ops.saveadded), refuses, or does after it (agentware_lib.ops.hookadds); what waits for a person's word (agentware_lib.ops.savehidden);
 the copy of what git may throw away (agentware_lib.ops.savecopy); on which branch
 the memory is kept (agentware_lib.ops.savebranch); sending and receiving; the
 sentences (agentware_lib.core.say); the lock of the index, which the writer holds.
@@ -49,7 +48,6 @@ from agentware_lib.ops.savelist import LITERAL
 
 WAIT = 45           # seconds for another save that is at work
 LOOKS = 5           # so often a list is made again because a file has gone
-_REFUSALS = 15      # so many and no success: it is no matter of one file
 _NOTHING = re.compile(rb"^(nothing to commit|nothing added|no changes added)", re.M)
 FAULT = "memfor itself has failed"
 #: [(kind of error, its trace)] of this process, for whoever writes it into the log.
@@ -115,6 +113,7 @@ class _Job:
         self.stays = {}       # {file: why it cannot go into git}
         self.waits, self.his, self.shut = None, {}, {}  # see savehidden.Waits
         self.held, self.came, self.added = {}, [], ()  # {new file: its text}; see Answer
+        self.after = None     # the person's post-commit hook, if this save commits
 
     def say(self, situation, **parts):
         self.notes.append((situation, parts))
@@ -126,28 +125,6 @@ class _Job:
 
 
 # --- the steps of git --------------------------------------------------------
-def sift(files, go):
-    """go(files) -> None or the reason of a refusal; -> [(file, reason)].
-
-    What is refused is looked for by halves, the large ones first, so that one
-    text does not hold up the others.
-    """
-    todo, no, passed = [files], [], False
-    while todo:
-        part = todo.pop(0)
-        bad = go(part) if part else None
-        if not bad:
-            passed = passed or bool(part)
-        elif len(part) == 1:
-            no.append((part[0], bad))
-        elif not passed and len(no) + len(todo) >= _REFUSALS - 1:
-            raise NotYet("hook refuses", reason=bad)
-        else:
-            middle = len(part) // 2
-            todo += [part[:middle], part[middle:]]
-    return no
-
-
 def _stage(clone, files, front):
     done = saverundo.run(clone, LITERAL, *front, "add", "-f", *FED, inp=feed(files))
     if b"did not match any" in done.stderr:
@@ -159,15 +136,16 @@ def _stage(clone, files, front):
 
 
 def _committer(clone, job, made, front, look):
-    """The function that makes one commit with these files, for sift(). Its title names
+    """The function that makes one commit with these files, for hookadds.sift(). Its title names
     only what goes: a hook may have refused a file for its name. And no key: a file can
     have an old name that looks like one, and the title goes to everybody.
 
     Without LITERAL: git would hand it on to the hooks, and a hook that asks for
     `'*.md'` would see no note at all.
     """
-    front = (*clone.who(), *clone.for_my_text(), *front,
-             "-c", "core.logAllRefUpdates=always")
+    hooks = clone.for_my_text()
+    job.after = after = hookadds.PostCommit(clone, hooks)
+    front = (*clone.who(), *hooks, *front, "-c", "core.logAllRefUpdates=always", *after.front)
 
     def go(files):
         if len(files) < len(made.files):
@@ -180,12 +158,13 @@ def _committer(clone, job, made, front, look):
             with saverundo.own_words(clone):
                 done = saverundo.run(
                     clone, *front, "commit", "-q", "-m", title, "-m", gitobjects.MARK, *FED,
-                    inp=feed(files, b":(literal)"), env=made.environment())
+                    inp=feed(files, b":(literal)"), env={**made.environment(), **after.env})
             if done.returncode in (0, 1) or not emptymerge.ended(clone):
                 break  # else a merge has met our lock right before the commit
         if done.returncode == 1 and _NOTHING.search(done.stdout):
             return None
         if not done.returncode:
+            after.made()
             made.one_more(look)
         return _refusal(clone, done)
 
@@ -274,6 +253,7 @@ def _ready(clone, job):
     if opened is None:
         raise savebranch.elsewhere(clone, None, None)
     job.came = savemove.settle(clone, job.say)
+    hookadds.settle(clone)
     if not savebranch.larger(clone):
         job.on = savebranch.noted(clone)["branch"]
         if opened != job.on:
@@ -298,7 +278,7 @@ def _staged(clone, job, known, names):
             job.title(sorted(go))  # it may say that this save must not be made
         job.held = savecopy.texts(clone, set(go).difference(known))
         try:
-            no += sift(go, lambda part: _stage(clone, part, savelist.must_work(names)))
+            no += hookadds.sift(go, lambda part: _stage(clone, part, savelist.must_work(names)))
             was = _tip(clone, job)  # HEAD can be another branch by now
             if was == job.waits.at:
                 job.waits.note(go, names)
@@ -318,14 +298,14 @@ def _committed(clone, commit, go, held, no):
     """
     gone = savelist.missing(clone, go)
     if not gone:
-        return sift(go, commit)
+        return hookadds.sift(go, commit)
     if commit(go) is None:
         return []
     # Refused: first what is there, then the deletions, without those of a note
     # whose new name was refused.
-    bad = sift([f for f in go if f not in set(gone)], commit)
+    bad = hookadds.sift([f for f in go if f not in set(gone)], commit)
     held.update(savelist.only_renamed(clone, gone, bad))
-    return bad + sift([f for f in gone if f not in held], commit)
+    return bad + hookadds.sift([f for f in gone if f not in held], commit)
 
 
 def _waiting_deletions(clone, job, go, no, known):
@@ -394,16 +374,17 @@ def _commit(clone, job, index):
     go, here, have = _in_the_index(clone, go, no, known, was)
     saverundo.unstage(clone, list(held) + sorted(empty))
     made, refused = saveadded.Commits(clone, was, job.opened, job.area, go, here=here), []
-    if go:
-        made.stays = {f for f, _ in no}
-        made.begin()
-        index.place()
-        refused = _committed(clone, _committer(
-            clone, job, made, savelist.must_work(names), look), go, held, no)
-    saverundo.unstage(clone, [f for f, _ in refused] + list(held))
-    if go:
-        hookadds.put_back(clone, before)
-    index.keep()
+    with hookadds.own(clone, set(here).difference(known, job.added)):
+        if go:
+            made.stays = {f for f, _ in no}
+            made.begin()
+            index.place()
+            refused = _committed(clone, _committer(
+                clone, job, made, savelist.must_work(names), look), go, held, no)
+        saverundo.unstage(clone, [f for f, _ in refused] + list(held))
+        if go:
+            hookadds.put_back(clone, before)
+        index.keep()
     job.commit = _tip(clone, job)
     done = [f for f in go if f not in dict(refused) and f not in held]
     _landed(clone, job, was, done, made)
@@ -512,6 +493,8 @@ def save(folder, team, wrote=None, area=None, title=None, limit=WAIT, beside=())
     began = time.time_ns()
     job = _Job(clone, team, area, title or _plain_title(team), beside)
     answer = _saved(clone, job, wrote, limit)
+    if job.after and job.after.due:  # now that no lock is held any more
+        job.after.run(lambda: gitenv.Lock(clone.save_lock, limit))
     answer.wrote, answer.out, answer.stays = job.wrote, job.out, job.stays
     answer.began, answer.aside, answer.came = began, _lies(clone, team), job.came
     answer.added = job.added
@@ -587,7 +570,6 @@ _EXPORTS = [
     "FAULT",
     "Refused",
     "Answer",
-    "sift",
     "is_engine",
     "reason_of",
     "save",

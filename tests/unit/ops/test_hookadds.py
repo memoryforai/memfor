@@ -3,9 +3,10 @@
 A hook of the person's that types `git add -A` gives no word in his name.
 """
 
+import os
 import unittest
 
-from tests.unit.ops._saver_support import SaverTestCase
+from tests.unit.ops._saver_support import At, SaverTestCase
 from tests.unit.ops._send_support import OPS_LIST, SendTestCase
 
 import agentware_lib.ops.gitenv as gitenv  # noqa: E402
@@ -75,6 +76,158 @@ class AfterTheCommitTest(SaverTestCase):
         self.git("add", PAY)
         self.save("ops", self.note("ops", "more.md"))
         self.assertSaved(self.save("ui"), PAY)
+
+
+class OrdinaryStateTest(SaverTestCase):
+    """The attack of task 16, round 96: the person's index was a copy that is thrown away,
+    and a `git pull &` or a commit in there has written into it.
+    """
+    LOOK = ("{ git diff --cached --name-only; ls .git/index.lock; } > .git/seen 2>/dev/null\n"
+            "echo \"$GIT_INDEX_FILE\" >> .git/seen\n")
+
+    def after(self, text, folder=None):
+        self.hook(folder or self.clone.common + "/hooks", "post-commit", text)
+
+    def seen(self):
+        with open(self.clone.own + "/seen", encoding="utf-8") as f:
+            return f.read().split()
+
+    def test_it_sees_no_lock_and_nothing_staged(self):
+        self.after(self.LOOK)
+        note = self.note("ops", "n.md")
+        self.assertSaved(self.save("ops", note), note)
+        self.assertEqual(self.seen(), [".git/index"])
+        os.unlink(self.clone.own + "/seen")
+        self.assertSaved(self.save("ops"))
+        self.assertFalse(os.path.exists(self.clone.own + "/seen"))  # there was no commit
+
+    def test_what_it_commits_stays(self):
+        self.after("test -e .git/once && exit\n: > .git/once\necho x > by-hook.md\n"
+                   "git add by-hook.md\ngit commit -q -m hook\n")
+        note = self.note("ops", "n.md")
+        self.assertSaved(self.save("ops", note), note)
+        self.assertEqual(self.git("log", "-1", "--format=%s"), "hook")
+        self.assertIn("by-hook.md", self.files())
+        self.assertEqual(self.git("diff", "--cached", "--name-only"), "")
+
+    def test_a_commit_of_it_in_another_repository(self):
+        """The hooks of that one are its own, and memfor's index is not used there."""
+        other = self.folder("an other")
+        gitenv.git(other, "init", "-q")
+        self.hook(other + "/.git/hooks", "pre-commit", "echo its own > .git/ran\n")
+        self.after("d=$PWD\nunset GIT_INDEX_FILE GIT_DIR\ncd '%s' || exit\n"
+                   "cp \"$d/teams/ops/work/n.md\" .\ngit add -A\ngit commit -q -m mirror\n"
+                   % self.slashes(other))
+        note = self.note("ops", "n.md")
+        self.assertSaved(self.save("ops", note), note)
+        self.assertEqual(gitenv.line(other, "ls-tree", "--name-only", "HEAD"), "n.md")
+        self.assertTrue(os.path.exists(other + "/.git/ran"))
+        self.assertIn(note, self.files())
+
+    def test_the_other_hooks_run_as_before(self):
+        """What a hook before the commit stages belongs to it. The folder has a space."""
+        folder = self.folder("my hooks")
+        self.git("config", "core.hooksPath", self.slashes(folder))
+        self.after(self.LOOK, folder)
+        self.hook(folder, "pre-commit", "git diff --cached --name-only > .git/before\n")
+        self.hook(folder, "commit-msg", "echo by-hook >> \"$1\"\n")
+        note = self.note("ops", "n.md")
+        self.assertSaved(self.save("ops", note), note)
+        with open(self.clone.own + "/before", encoding="utf-8") as f:
+            self.assertEqual(f.read().split(), [note])
+        self.assertIn("by-hook", self.git("log", "-1", "--format=%B"))
+        self.assertEqual(self.seen(), [".git/index"])
+        os.unlink(self.slashes(folder) + "/commit-msg")
+        note = self.note("ops", "more.md")
+        self.assertSaved(self.save("ops", note), note)
+        self.assertNotIn("by-hook", self.git("log", "-1", "--format=%B"))
+
+    def test_a_hook_that_a_setting_names(self):
+        """git knows them from 2.54 on; an older one takes no notice, and so does memfor."""
+        self.git("config", "hook.mine.event", "post-commit")
+        self.git("config", "hook.mine.command", "echo set >> .git/set; " + self.LOOK.replace(
+            "\n", ";").rstrip(";"))
+        knows = gitenv.git(self.repo, "hook", "list", "post-commit", ok=False).returncode == 0
+        note = self.note("ops", "n.md")
+        self.assertSaved(self.save("ops", note), note)
+        self.assertEqual(os.path.exists(self.clone.own + "/set"), knows)
+        if knows:
+            self.assertEqual(self.seen(), [".git/index"])
+        self.after("echo file >> .git/file\n")
+        note = self.note("ops", "more.md")
+        self.assertSaved(self.save("ops", note), note)
+        with open(self.clone.own + "/file", encoding="utf-8") as f:
+            self.assertEqual(f.read(), "file\n")  # each runs once
+        if knows:
+            with open(self.clone.own + "/set", encoding="utf-8") as f:
+                self.assertEqual(f.read(), "set\nset\n")
+
+    def test_a_hook_that_fails_or_cannot_start(self):
+        for text in ("exit 3\n", None):
+            self.after(text or "")
+            if text is None:
+                self.write(self.clone.common + "/hooks/post-commit", "#!/no/such/shell\n", 0o755)
+            note = self.note("ops", "n%s.md" % bool(text))
+            self.assertSaved(self.save("ops", note), note)
+
+
+class OwnWordTest(SaverTestCase):
+    """What memfor has staged itself, and a kill or an error has left there."""
+    HERS = "teams/ops/work/private.md"
+
+    def left(self):
+        self.put(self.HERS, "1000\n")
+        with self.assertRaises(KeyError), hookadds.own(self.clone, [self.HERS]):
+            self.git("add", self.HERS)
+            raise KeyError
+
+    def test_it_is_no_longer_staged(self):
+        self.left()
+        self.put(PAY, "2000\n")
+        self.git("add", PAY)
+        hookadds.settle(self.clone)
+        self.assertEqual(self.git("diff", "--cached", "--name-only"), PAY)
+        self.git("add", self.HERS)  # now it is a word
+        hookadds.settle(self.clone)
+        self.assertEqual(self.git("diff", "--cached", "--name-only").split(),
+                         [self.HERS, PAY])
+
+    def test_what_is_in_git_since_stays(self):
+        self.left()
+        self.git("commit", "-q", "-m", "mine")
+        self.put(self.HERS, "1001\n")
+        self.git("add", self.HERS)
+        hookadds.settle(self.clone)
+        self.assertEqual(self.git("diff", "--cached", "--name-only"), self.HERS)
+
+    def test_two_after_one_another(self):
+        self.left()
+        first, self.HERS = self.HERS, "teams/ops/work/second.md"
+        self.left()
+        hookadds.settle(self.clone)
+        self.assertEqual(self.git("diff", "--cached", "--name-only"), "")
+        self.assertTrue(os.path.exists(self.path(first)))
+
+    def test_a_note_that_has_lost_its_text(self):
+        self.left()
+        self.write(self.clone.own + "/memfor/own-staged", "")
+        hookadds.settle(self.clone)
+        self.assertFalse(os.path.exists(self.clone.own + "/memfor/own-staged"))
+
+    def test_a_kill_right_before_the_commit(self):
+        """The others make its name private meanwhile: then it stays here."""
+        self.put(self.HERS, "1000\n")
+        with At(before=lambda w: "commit" in w, do=self.stop), \
+                self.assertRaises(KeyboardInterrupt):
+            self.save("ops")
+        self.git("add", self.HERS)  # so it lies there after a real kill, too
+        self.put(".gitignore", "/teams/*/logs/\nprivate.md\n")
+        self.save("ops")
+        self.assertNotIn(self.HERS, self.files())
+        self.assertEqual(self.git("diff", "--cached", "--name-only"), "")
+
+    def stop(self):
+        raise KeyboardInterrupt
 
 
 class BeforeThePushTest(SendTestCase):

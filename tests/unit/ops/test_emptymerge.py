@@ -111,6 +111,91 @@ class EndedTest(EmptyMergeTestCase):
             self.assertFalse(emptymerge.ended(self.clone))
 
 
+class CommittedTest(EmptyMergeTestCase):
+    """The attack of task 16, round 96. memfor is killed with the lock, the merge of a
+    person meets it, and he does what git tells him: remove the lock, and commit.
+    """
+    WORK = "teams/ops/work/mine.md"
+
+    def setUp(self):
+        super().setUp()
+        self.git("switch", "-q", "his")
+        self.git("rm", "-q", "README.md")
+        self.git("commit", "-q", "-m", "no clash")
+        self.git("switch", "-q", "main")
+        self.begun, self.since = self.clone.head(), time.time_ns()
+
+    def advice(self):
+        self.write(self.lock, "")
+        self.met()
+        os.unlink(self.lock)
+        self.person("commit", "-q", "-m", "merge")
+        self.assertNotIn(HIS, self.files())
+
+    def committed(self):
+        emptymerge.committed(self.clone, self.begun, self.since)
+        told = []
+        emptymerge.tell(self.clone, told.append)
+        return told
+
+    def test_it_is_no_merge_any_more(self):
+        self.advice()
+        self.assertEqual(self.committed(), ["nothing merged"])
+        self.assertEqual(self.clone.head(), self.begun)
+        self.assertEqual(self.merge().returncode, 0)
+        self.assertEqual(self.text(HIS), b"his note\n")
+
+    def test_what_he_has_committed_with_it_and_after_it_stays(self):
+        self.write(self.lock, "")
+        self.met()
+        os.unlink(self.lock)
+        self.git("add", self.put(self.WORK, "1\n"))
+        self.person("commit", "-q", "-m", "merge")
+        self.put(self.WORK, "2\n")
+        self.person("commit", "-q", "-a", "-m", "later\n\nits second part")
+        files = self.files()
+        self.assertEqual(self.committed(), ["nothing merged"])
+        self.assertEqual(self.git("log", "--format=%s", self.begun + ".."), "later\nmerge")
+        self.assertIn("its second part", self.git("log", "-1", "--format=%B"))
+        self.assertEqual(self.git("rev-list", "--merges", self.begun + ".."), "")
+        self.assertEqual((self.files(), self.staged()), (files, []))
+        self.assertEqual(self.text(self.WORK, "HEAD~1"), b"1\n")
+        self.assertEqual(self.merge().returncode, 0)
+        self.assertEqual(self.text(HIS), b"his note\n")
+
+    def test_a_real_merge_stays(self):
+        self.assertEqual(self.merge().returncode, 0)
+        self.put(self.WORK)
+        self.by_hand("later")
+        now = self.clone.head()
+        self.assertEqual((self.committed(), self.clone.head()), ([], now))
+
+    def test_one_that_the_server_has_stays(self):
+        self.advice()
+        self.git("push", "-q", "origin", "main")
+        now = self.clone.head()
+        self.assertEqual((self.committed(), self.clone.head()), ([], now))
+
+    def test_one_from_before_stays(self):
+        self.merge("-s", "ours")
+        self.begun = now = self.clone.head()
+        self.assertEqual((self.committed(), self.clone.head()), ([], now))
+
+        self.begun, self.since = self.git("rev-parse", "HEAD^"), self.since + 60 * 10 ** 9
+        self.assertEqual((self.committed(), self.clone.head()), ([], now))
+
+    def test_a_commit_that_is_gone(self):
+        self.advice()
+        self.begun = "1" * 40
+        now = self.clone.head()
+        self.assertEqual((self.committed(), self.clone.head()), ([], now))
+
+    def test_a_repository_without_a_commit(self):
+        self.git("switch", "-q", "--orphan", "empty")
+        self.begun = None
+        self.assertEqual(self.committed(), [])
+
+
 class SaveTest(EmptyMergeTestCase):
 
     def test_the_save_goes_on(self):

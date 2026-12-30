@@ -304,6 +304,24 @@ SAVING_PROBES = {
         "find": "    return path if folder and top and _one(folder) == _one(top) else None",
         "replace": "    return None"
     },
+    "kb:a-hook-after-the-commit-sees-the-ordinary-state": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/hookadds.py",
+        "find": "        if self._file or self._listed:",
+        "replace": "        if False:"
+    },
+    "kb:memfor-s-own-staging-is-no-word": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/hookadds.py",
+        "find": "    saverundo.unstage(clone, sorted(_own(clone).intersection(new)))",
+        "replace": "    del new"
+    },
+    "kb:a-merge-that-git-told-him-to-commit-is-undone": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/emptymerge.py",
+        "find": "        if _brings_nothing(clone.top, commit, *parents):",
+        "replace": "        if False:"
+    },
     "kb:the-status-says-what-waits": {
         "kind": "replace",
         "path": "scripts/agentware_lib/ops/savewaits.py",

@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 632,
+    "rows": 635,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 132,
@@ -42,7 +42,7 @@
       "dream_maintenance": 7,
       "env_config": 83,
       "evaluation_quality": 4,
-      "kb_integrity": 67,
+      "kb_integrity": 70,
       "loop_orchestration": 7,
       "modularity": 21,
       "org_team": 7,
@@ -51,13 +51,13 @@
       "test_corpus": 256
     },
     "by_status": {
-      "required": 621,
+      "required": 624,
       "excluded": 5,
       "superseded": 6
     },
     "by_verification": {
       "generated": 485,
-      "curated": 142,
+      "curated": 145,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -3441,7 +3441,7 @@
     {
       "id": "kb:a-folder-of-teams-alone-makes-no-teams",
       "dimension": "kb_integrity",
-      "capability": "A memory with its own documents at the top is one without teams, also if a folder `teams` lies in it, until one of them holds what memfor writes into a team (`core.kblayout.flat`)",
+      "capability": "A memory with its own documents at the top is one without teams, also if a folder `teams` lies in it, with whatever notes, until one of them holds a `.team-id` or `.initialized` (`core.kblayout.flat`)",
       "sides": [
         "local"
       ],
@@ -3498,6 +3498,27 @@
           "path": "scripts/agentware_lib/ops/saveadded.py",
           "find": "            if self.made == 1 and not away and not self._suspicious(look, rows):",
           "replace": "            if True:"
+        }
+      }
+    },
+    {
+      "id": "kb:a-hook-after-the-commit-sees-the-ordinary-state",
+      "dimension": "kb_integrity",
+      "capability": "A post-commit hook of a person's runs when the index is in its place and git's lock is gone (`ops.hookadds.PostCommit`), and the other hooks run where git calls them",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_hookadds",
+        "mutation": "let git call it: a `git pull &` in there writes the others' news into a copy that is thrown away, and the next commit deletes them for all",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/hookadds.py",
+          "find": "        if self._file or self._listed:",
+          "replace": "        if False:"
         }
       }
     },
@@ -3666,6 +3687,27 @@
           "path": "scripts/agentware_lib/ops/savemerge.py",
           "find": "                log = path.endswith(_LOGS) and all(only_added(old, t)\n                                                   for t in (here, there))",
           "replace": "                log = path.endswith(_LOGS)"
+        }
+      }
+    },
+    {
+      "id": "kb:a-merge-that-git-told-him-to-commit-is-undone",
+      "dimension": "kb_integrity",
+      "capability": "After a kill the next save looks at the unsent merges since memfor took the lock. One that has left out all of the others' work is made an ordinary commit (`ops.emptymerge.committed`)",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_emptymerge",
+        "mutation": "leave it: git told the person to remove the lock and to commit, and with his next push all of the others' work is gone",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/emptymerge.py",
+          "find": "        if _brings_nothing(clone.top, commit, *parents):",
+          "replace": "        if False:"
         }
       }
     },
@@ -4214,6 +4256,27 @@
           "path": "scripts/agentware_lib/features/setupcmd.py",
           "find": "    if not (existing and os.path.abspath(existing) != os.path.abspath(kdir)):\n        return None\n",
           "replace": "    if not (existing and os.path.abspath(existing) != os.path.abspath(kdir)\n            and os.path.isfile(os.path.join(existing, kblayout.SENTINEL_REL))):\n        return None\n"
+        }
+      }
+    },
+    {
+      "id": "kb:memfor-s-own-staging-is-no-word",
+      "dimension": "kb_integrity",
+      "capability": "What memfor has staged itself is no longer staged after a kill or an error (`ops.hookadds.settle`)",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_hookadds",
+        "mutation": "take it for the person's `git add`: a file goes to all that the others have just made private",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/hookadds.py",
+          "find": "    saverundo.unstage(clone, sorted(_own(clone).intersection(new)))",
+          "replace": "    del new"
         }
       }
     },

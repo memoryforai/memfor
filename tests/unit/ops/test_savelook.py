@@ -293,7 +293,7 @@ class PrivateTest(LookTestCase):
                                    "teams/ops/work/.gitignore")):
             with self.subTest(place):
                 pay = "teams/ops/work/pay%d.md" % n
-                self.assertIn("left out: %s: the others have taken it out of git" % pay,
+                self.assertIn("left out: %s: the others have made it private" % pay,
                               self.ends(place, pay))
                 self.assertNotIn(pay, self.files())
                 self.assertNotIn("ana earns", self.server("log", "-p", "--all"))
@@ -362,17 +362,19 @@ class PrivateTest(LookTestCase):
         self.assertEqual(self.there("README.md"), b"by hand\n")
         self.nowhere()
 
-    def test_a_note_that_i_have_moved_there_stays_for_the_others(self):
+    def test_a_note_that_i_have_moved_there_goes_with_the_next_save(self):
         self.he({".gitignore": "archive/\n"})
         old, new = "teams/ops/work/list.md", "teams/ops/work/archive/list.md"
         text = self.read(old)
         os.makedirs(os.path.dirname(self.path(new)))
         self.move(old, new)
         said = self.words(self.saves("ops"))
-        self.assertIn("Until then %s stays for the others" % old, said)
+        self.assertIn("The next save deletes %s for the others" % old, said)
+        self.assertIn("give %s another name" % new, said)
         self.assertEqual((self.there(old), self.there(new)), (text, None))
         self.assertEqual(self.read(new), text)
         self.saves("ops")  # his line is here now, and a move behind it may be meant
+        self.assertIsNone(self.there(old))
         self.assertIn("left out: %s: git ignores it" % new, self.told(self.saved))
         self.assertEqual(self.read(new), text)
 

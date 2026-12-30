@@ -52,8 +52,8 @@ _LEFT_OVER = 600     # seconds after which a killed merge's files are cleared
 _FASTER = "others are sending"
 _WHO = {saveserver.REFUSED: "the server",
         saveserver.HOOK: "the hook before a push of this clone"}
-_PRIVATE = ("the others have taken it out of git, and a list of ignored files names it "
-            "there")
+_PRIVATE = ("the others have made it private: a list of ignored files that they have sent "
+            "names it")
 _SAYS_NO = {saveserver.REFUSED: "server refuses", saveserver.HOOK: "push hook refuses"}
 
 
@@ -239,7 +239,7 @@ class _Send:
         names = sorted(name for old in saveagain.old_names(
             self.clone, base, ours, files).values() for name in old)
         if files and self._take_back(base, ours, [*files, *names], files):
-            self._say("left out, renamed" if names else "left out", file=files,
+            self._say("made private, renamed" if names else "left out", file=files,
                       why=_PRIVATE, notes=names, n=len(names))
         return bool(files)
 

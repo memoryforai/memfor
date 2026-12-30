@@ -5650,6 +5650,7 @@
         "agentware_lib.ops.checkuphealth",
         "agentware_lib.ops.fleet.fleetshard",
         "agentware_lib.ops.gitguards",
+        "agentware_lib.ops.hookadds",
         "agentware_lib.ops.kbgit",
         "agentware_lib.ops.kbpull",
         "agentware_lib.ops.kbstage",
@@ -6404,6 +6405,7 @@
         "agentware_lib.knowledge.index.indexwrite",
         "agentware_lib.knowledge.relatecmd",
         "agentware_lib.knowledge.skillentry",
+        "agentware_lib.ops.hookadds",
         "agentware_lib.ops.kbstage",
         "agentware_lib.ops.orgmigrate",
         "agentware_lib.ops.planauthor.planedit",
@@ -9853,9 +9855,11 @@
     {
       "anchor_symbols": [
         "_Span",
+        "_brings_nothing",
         "_others",
         "based",
         "begin",
+        "committed",
         "ended",
         "over",
         "tell"
@@ -9869,12 +9873,13 @@
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
         "agentware_lib.ops.gitenv",
-        "agentware_lib.ops.gitobjects"
+        "agentware_lib.ops.gitobjects",
+        "agentware_lib.ops.saverundo"
       ],
       "layer": "ops",
       "name": "agentware_lib.ops.emptymerge",
       "not_owns": "the lock (agentware_lib.ops.saveindex); what a person has open besides (agentware_lib.ops.saverundo), which nobody here touches.",
-      "owns": "ended(), which finds such a merge and closes it; tell(), the sentence about it; and begin(), based() and over(), by which the holder of the lock says since when he holds it, to which commit the person's index belongs, and that he holds it no longer.",
+      "owns": "ended(), which finds such a merge and closes it; committed(), which takes it out of the commits of a person who has closed it himself; tell(), the sentence about it; and begin(), based() and over(), by which the holder of the lock says since when he holds it, to which commit the person's index belongs, and that he holds it no longer.",
       "path": "scripts/agentware_lib/ops/emptymerge.py",
       "test_file": "tests/unit/ops/test_emptymerge.py",
       "test_file_present": true,
@@ -10370,16 +10375,26 @@
     },
     {
       "anchor_symbols": [
+        "PostCommit",
+        "_no_word",
+        "_own",
+        "_start",
         "around_push",
+        "own",
         "put_back",
+        "settle",
+        "sift",
         "staged"
       ],
       "depended_on_by": [
+        "agentware_lib.ops.saveagain",
         "agentware_lib.ops.saver",
         "agentware_lib.ops.savesend"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
+        "agentware_lib.core.gitio",
+        "agentware_lib.core.wholefile",
         "agentware_lib.ops.gitenv",
         "agentware_lib.ops.gitobjects",
         "agentware_lib.ops.savehidden",
@@ -10389,7 +10404,7 @@
       "layer": "ops",
       "name": "agentware_lib.ops.hookadds",
       "not_owns": "what a hook adds to a commit itself (agentware_lib.ops.saveadded); which files wait for a word (agentware_lib.ops.savehidden).",
-      "owns": "staged(), what the index has beside the last commit; put_back(), which takes out of the index what a hook has put there during memfor's commits; and around_push(), which does it for the files that would wait for a person's word, after a push.",
+      "owns": "staged(), what the index has beside the last commit; put_back(), which takes out of the index what a hook has put there during memfor's commits; around_push(), which does it for the files that would wait for a person's word, after a push; PostCommit, the hook after a commit, which runs when all is in place; sift(), the look for the file that a hook refuses; and own() and settle(): what memfor itself has staged is no word either, also if it is killed before the commit.",
       "path": "scripts/agentware_lib/ops/hookadds.py",
       "test_file": "tests/unit/ops/test_hookadds.py",
       "test_file_present": true,
@@ -12127,6 +12142,7 @@
       "depends_on": [
         "agentware_lib.ops.gitenv",
         "agentware_lib.ops.gitobjects",
+        "agentware_lib.ops.hookadds",
         "agentware_lib.ops.savebranch",
         "agentware_lib.ops.saveindex",
         "agentware_lib.ops.savekeys",
@@ -12687,8 +12703,7 @@
         "is_engine",
         "lies",
         "reason_of",
-        "save",
-        "sift"
+        "save"
       ],
       "depended_on_by": [
         "agentware_lib.features.aftercommand",
@@ -12727,8 +12742,8 @@
       ],
       "layer": "ops",
       "name": "agentware_lib.ops.saver",
-      "not_owns": "which files go and which deletions wait (agentware_lib.ops.savelist); what is written and cannot go into git now, asked without a lock (agentware_lib.ops.savewaits); the look for keys (agentware_lib.ops.savekeys); what a hook adds to a commit (agentware_lib.ops.saveadded); what waits for a person's word (agentware_lib.ops.savehidden); the copy of what git may throw away (agentware_lib.ops.savecopy); on which branch the memory is kept (agentware_lib.ops.savebranch); sending and receiving; the sentences (agentware_lib.core.say); the lock of the index, which the writer holds.",
-      "owns": "save(), one save under the clone's save lock, and its Answer; what has to leave git first (_tidy); the refusal of a hook, looked for by halves (sift); and lies(), the sentence about the shelf that ends every answer.",
+      "not_owns": "which files go and which deletions wait (agentware_lib.ops.savelist); what is written and cannot go into git now, asked without a lock (agentware_lib.ops.savewaits); the look for keys (agentware_lib.ops.savekeys); what a hook adds to a commit (agentware_lib.ops.saveadded), refuses, or does after it (agentware_lib.ops.hookadds); what waits for a person's word (agentware_lib.ops.savehidden); the copy of what git may throw away (agentware_lib.ops.savecopy); on which branch the memory is kept (agentware_lib.ops.savebranch); sending and receiving; the sentences (agentware_lib.core.say); the lock of the index, which the writer holds.",
+      "owns": "save(), one save under the clone's save lock, and its Answer; what has to leave git first (_tidy); and lies(), the sentence about the shelf that ends every answer.",
       "path": "scripts/agentware_lib/ops/saver.py",
       "test_file": "tests/unit/ops/test_saver.py",
       "test_file_present": true,
@@ -12772,6 +12787,7 @@
       "depended_on_by": [
         "agentware_lib.features.dreamsteps.dreamgit",
         "agentware_lib.ops.asideword",
+        "agentware_lib.ops.emptymerge",
         "agentware_lib.ops.hookadds",
         "agentware_lib.ops.saveadded",
         "agentware_lib.ops.saveagain",

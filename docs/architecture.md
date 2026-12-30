@@ -99,7 +99,7 @@ _256 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.filelock` | `tests/unit/core/test_filelock.py` | 22 |
 | `agentware_lib.core.foreignfolder` | `tests/unit/core/test_foreignfolder.py` | 3 |
 | `agentware_lib.core.frontmatter` | `tests/unit/core/test_frontmatter.py` | 34 |
-| `agentware_lib.core.gitio` | `tests/unit/core/test_gitio.py` | 27 |
+| `agentware_lib.core.gitio` | `tests/unit/core/test_gitio.py` | 28 |
 | `agentware_lib.core.kblayout` | `tests/unit/core/test_kblayout.py` | 25 |
 | `agentware_lib.core.linkedpath` | `tests/unit/core/test_linkedpath.py` | 7 |
 | `agentware_lib.core.notenames` | `tests/unit/core/test_notenames.py` | 12 |
@@ -118,7 +118,7 @@ _256 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.sayteam` | `tests/unit/core/test_sayteam.py` | 4 |
 | `agentware_lib.core.teamid` | `tests/unit/core/test_teamid.py` | 6 |
 | `agentware_lib.core.teamname` | `tests/unit/core/test_teamname.py` | 2 |
-| `agentware_lib.core.wholefile` | `tests/unit/core/test_wholefile.py` | 40 |
+| `agentware_lib.core.wholefile` | `tests/unit/core/test_wholefile.py` | 41 |
 
 #### `knowledge/` — 17 modules
 
@@ -199,7 +199,7 @@ _256 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.ops.gitlists` | `tests/unit/ops/test_gitlists.py` | 3 |
 | `agentware_lib.ops.gitlogin` | `tests/unit/ops/test_gitlogin.py` | 0 |
 | `agentware_lib.ops.gitobjects` | `tests/unit/ops/test_gitobjects.py` | 24 |
-| `agentware_lib.ops.hookadds` | `tests/unit/ops/test_hookadds.py` | 2 |
+| `agentware_lib.ops.hookadds` | `tests/unit/ops/test_hookadds.py` | 3 |
 | `agentware_lib.ops.kbgit` | `tests/unit/ops/test_kbgit.py` | 10 |
 | `agentware_lib.ops.kbpull` | `tests/unit/ops/test_kbpull.py` | 3 |
 | `agentware_lib.ops.kbstage` | `tests/unit/ops/test_kbstage.py` | 2 |
@@ -257,7 +257,7 @@ _256 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.ops.savemerge` | `tests/unit/ops/test_savemerge.py` | 3 |
 | `agentware_lib.ops.savemove` | `tests/unit/ops/test_savemove.py` | 3 |
 | `agentware_lib.ops.saver` | `tests/unit/ops/test_saver.py` | 11 |
-| `agentware_lib.ops.saverundo` | `tests/unit/ops/test_saverundo.py` | 14 |
+| `agentware_lib.ops.saverundo` | `tests/unit/ops/test_saverundo.py` | 15 |
 | `agentware_lib.ops.savesend` | `tests/unit/ops/test_savesend.py` | 3 |
 | `agentware_lib.ops.saveserver` | `tests/unit/ops/test_saveserver.py` | 3 |
 | `agentware_lib.ops.savewaits` | `tests/unit/ops/test_savewaits.py` | 1 |

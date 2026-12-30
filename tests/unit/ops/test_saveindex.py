@@ -402,6 +402,25 @@ with saveindex.held(clone):
     def test_a_merge_that_met_such_a_lock_without_its_note(self):
         self.meets_the_lock_of_a_dead_save(False)
 
+    def test_a_merge_that_a_person_has_closed_since(self):
+        """git says "remove the file manually" and "commit the result": see ops.emptymerge."""
+        his = "teams/ui/learnings/his.md"
+        self.git("switch", "-q", "-c", "his")
+        self.put(his, "his note\n")
+        self.by_hand("his")
+        self.git("switch", "-q", "main")
+        self.put("README.md", "mine\n")
+        self.by_hand("mine")
+        self.killed("added")
+        self.met()
+        os.unlink(self.lock)
+        self.person("commit", "-q", "-m", "merge")
+        self.assertEqual([s for s, _ in self.save("ops").notes], ["nothing merged"])
+        self.assertIn(NOTE, self.files())
+        self.assertEqual(self.person("merge", "his").returncode, 0)
+        self.assertIn(his, self.files())
+        self.nothing_left()
+
     def test_the_lock_file_of_another_git_is_not_ours(self):
         self.killed("committed")
         self.write(self.lock, "")

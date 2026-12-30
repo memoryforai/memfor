@@ -206,9 +206,9 @@ def _ensure_kb_gitignore(kdir):
 def flat(folder):
     """Is this the memory of one person or one team, without teams in it?
 
-    A folder `teams` alone does not make it another one: it may be a note about football.
-    With the documents of a memory right in it, it has teams only if one of them holds
-    what memfor writes into a team, or if there is a member list.
+    With the documents of a memory right in it, it has teams only if there is a member list,
+    or in one of them a file that nobody else writes. Folders with the names of memfor's own
+    are no sign: a person can keep notes about the teams of his company there.
     """
     teams = os.path.join(folder, orgkeys.ORG_TEAMS_DIR)
     if not os.path.isdir(teams):
@@ -217,7 +217,7 @@ def flat(folder):
             or os.path.lexists(os.path.join(folder, *orgkeys.ORG_REGISTRY_REL.split("/")))):
         return False
     return not any(os.path.lexists(os.path.join(teams, name, mark))
-                   for name in os.listdir(teams) for mark in (*OWN_DIRS, *OWN_FILES))
+                   for name in os.listdir(teams) for mark in (".team-id", SENTINEL_REL))
 
 
 def _gitignore_rule_line(rule):
