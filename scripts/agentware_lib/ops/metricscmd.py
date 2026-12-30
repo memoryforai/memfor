@@ -241,8 +241,10 @@ def _print_day(report):
         if isinstance(value, dict):
             groups[:0] = [("%s.%s" % (name, key), value[key]) for key in value]
         elif isinstance(value, list):
-            groups[:0] = [("%s.%s %s" % (name, row["place"], row["error"]),
-                           row["count"]) for row in value]
+            groups[:0] = [  # the crashes, or the cards of the loops that did not finish
+                ("%s.%s %s" % (name, row["place"], row["error"]), row["count"])
+                if "place" in row else ("%s.%d" % (name, number), row)
+                for number, row in enumerate(value, 1)]
         else:
             print("  %s: %s" % (name, value))
 

@@ -5,15 +5,16 @@ each action only what is needed; which tool belongs to which group; how an answe
 Claude Code says that an action failed, that a person or a rule refused it, or that the
 chat was stopped from outside; when a failure is the same again; what the agent did next;
 searches(), which knows the answer of a search in the memory and whether it found nothing;
-failures(), which adds all of it up for one day.
+failures(), which adds all of it up for one day; the exit code of a failed command.
 Does NOT own: the walk through the logs and which chat is a review (the sibling
 usagechats); which line of an answer names the error, and what in it changes each time
 (ops.sessionparse.minererrors); which notes and skills an action used (the sibling
-usagenotes, whose looker() the Collector is given); the crashes of memfor itself (the
+usagenotes, whose looker() the Collector is given); which program a command calls (the
+sibling usagecards, whose program() it is given too); the crashes of memfor itself (the
 siblings usagecount and usageday); the proposing of lessons, which reads another log and is not touched.
 Layer deps: ops.sessionparse.minererrors and the sibling usagechats, same layer; nothing
 upward.
-Fan-in: 1 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
+Fan-in: 2 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 It only reads, and nothing it keeps is ever written to a file. No text of a command, an
 answer or an error stays: two of them are compared by their fingerprints. failures() gives
@@ -74,6 +75,10 @@ STOPS = {
     "cloud_credential_error": "login", "account_on_hold": "login",
     "overloaded": "network", "server_error": "network"}
 
+#: How the answer to a command names its exit code, and the greatest one there is.
+_EXIT = re.compile(r"Exit code (-?\d+)")
+_LAST_CODE = 255
+
 #: Of a longer line the search for the error takes seconds, and it keeps less than this.
 _LINE = 500
 
@@ -92,8 +97,11 @@ _OVER = re.compile(r'^  note: \d+ ranked entr', re.M)
 #: lines of its log, `came` the time of the answer; both are None if there is none.
 #: `refused` is True or False. `kind` and `error`, a fingerprint too, are None if it did not
 #: fail. `searched` is what searches() says of the answer, and `used` what the looker says.
+#: `ended` is (exit code, program) of a command that failed, else None. `asked` is the time
+#: of the call.
 Action = collections.namedtuple(
-    "Action", "tool call message sent answered came refused kind error searched used")
+    "Action", "tool call message sent answered came refused kind error searched used ended "
+    "asked", defaults=(None, None))
 #: `part` and `begun` are those of usagechats. `logs` has the actions of each log in the
 #: order in which they were sent, and `stops` is [(time, what it was)]. `folder` is the name
 #: of its folder, never printed: usagechats has it for the same chat too.
@@ -117,6 +125,16 @@ def _begin(text):
 
 def _kind(text):
     return next((kind for kind, begins in _KINDS if begins.match(_begin(text))), OTHER)
+
+
+def _exit_code(text):
+    """The exit code that the answer to a command names: 0 to 255, OTHER for any other
+    number, None if it names none."""
+    code = _EXIT.match(_begin(text))
+    if code is None:
+        return None
+    number = code[1]
+    return int(number) if len(number) <= 3 and 0 <= int(number) <= _LAST_CODE else OTHER
 
 
 def _error(name, given, text):
@@ -149,10 +167,12 @@ class Collector:
     Each reading begins with empty(): the same chats can be read again from an earlier
     day on, and only the last reading counts. The `looker` is asked once for each action
     that has an answer, look(tool, input, answer, searches, went well), while its texts are there.
+    `program` is asked for each command that failed, program(command), and gives a word from
+    a fixed list; without it that word is None.
     """
 
-    def __init__(self, looker=None):
-        self.looker = looker
+    def __init__(self, looker=None, program=None):
+        self.looker, self.program = looker, program
         self.empty()
 
     def empty(self):
@@ -178,7 +198,7 @@ class Collector:
             if not isinstance(block, dict):
                 continue
             if kind == "assistant" and block.get("type") == "tool_use":
-                self._note_call(block, message)
+                self._note_call(block, message, moment)
             elif kind == "user" and block.get("type") == "tool_result":
                 self._note_answer(block, moment)
 
@@ -195,7 +215,7 @@ class Collector:
                 (moment, STOPS.get(word, OTHER) if isinstance(word, str) else OTHER))
         self._stopped = stopped
 
-    def _note_call(self, block, message):
+    def _note_call(self, block, message, moment):
         key, name, given = block.get("id"), block.get("name"), block.get("input")
         if not isinstance(key, str) or not isinstance(name, str) or key in self._ids:
             return
@@ -206,7 +226,14 @@ class Collector:
         actions = self._logs[-1]
         self._waiting[key] = (len(actions), name, given)
         actions.append(Action(_tool(name), call, message.get("id") or self._line,
-                              self._line, None, None, False, None, None, [], None))
+                              self._line, None, None, False, None, None, [], None,
+                              asked=moment))
+
+    def _ended(self, given, text):
+        """(exit code, program) of a command that failed."""
+        command = given.get("command")
+        return _exit_code(text), self.program and self.program(
+            command if isinstance(command, str) else "")
 
     def _note_answer(self, block, moment):
         key = block.get("tool_use_id")
@@ -223,7 +250,9 @@ class Collector:
             kind=_kind(text) if failed else None,
             error=_error(name, given, text) if failed else None,
             searched=found,
-            used=self.looker and self.looker(name, given, text, found, not wrong))
+            used=self.looker and self.looker(name, given, text, found, not wrong),
+            ended=(self._ended(given, text) if failed and _tool(name) == "command"
+                   else None))
 
 
 # --- one day -----------------------------------------------------------------

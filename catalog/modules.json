@@ -900,6 +900,11 @@
     {
       "layer": "lib",
       "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/metrics/usagecards.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
       "path": "scripts/agentware_lib/ops/metrics/usagechats.py"
     },
     {
@@ -3805,6 +3810,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/ops/test_usagecards.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/ops/test_usagechats.py"
     },
     {
@@ -3826,6 +3836,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/ops/test_usageday.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/ops/test_usageday_cards.py"
     },
     {
       "layer": "tests",
@@ -9374,6 +9389,40 @@
     },
     {
       "anchor_symbols": [
+        "MOST",
+        "NEAR",
+        "PROGRAMS",
+        "_card",
+        "_empty_at_the_end",
+        "_failure",
+        "_first_word",
+        "_in_order",
+        "_last_chat",
+        "_last_failure",
+        "_part",
+        "cards",
+        "program"
+      ],
+      "depended_on_by": [
+        "agentware_lib.ops.metrics.usageday"
+      ],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [
+        "agentware_lib.ops.metrics.usagefailures",
+        "agentware_lib.ops.metrics.usageloops",
+        "agentware_lib.ops.metrics.usagenotes"
+      ],
+      "layer": "ops",
+      "name": "agentware_lib.ops.metrics.usagecards",
+      "not_owns": "when a loop ended and how, and what is a try or an empty step (the sibling usageloops); what an action is, whether it failed and its exit code (the sibling usagefailures, whose Collector is given program()); how a command is cut into its pieces (the sibling usagenotes); the summary (the sibling usageday).",
+      "owns": "cards(), which gives for each loop that ended on a day without finishing how it ended, in which part, with how many open tasks, after how many tries and empty steps, with which model, and its last failed action if the loop ended right after it; program(), which says which of the PROGRAMS a command calls, and that list.",
+      "path": "scripts/agentware_lib/ops/metrics/usagecards.py",
+      "test_file": "tests/unit/ops/test_usagecards.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
         "Chat",
         "OTHER",
         "REVIEW",
@@ -9495,6 +9544,7 @@
       "depends_on": [
         "agentware_lib.core.frontmatter",
         "agentware_lib.core.routing",
+        "agentware_lib.ops.metrics.usagecards",
         "agentware_lib.ops.metrics.usagechats",
         "agentware_lib.ops.metrics.usagecount",
         "agentware_lib.ops.metrics.usagefailures",
@@ -9506,8 +9556,8 @@
       ],
       "layer": "ops",
       "name": "agentware_lib.ops.metrics.usageday",
-      "not_owns": "writing the lines (the sibling usagecount); whether anything is counted, the folder and state.json (the sibling usageswitch); the option `metrics --summary` and its text (the CLI module of the metrics); the files of a chat (the sibling usagechats); how a loop went and what a model did (the sibling usageloops); what became of a plan (the sibling usageplans); what an agent did and what failed (the sibling usagefailures); which notes and skills it used (the sibling usagenotes); the numbers that need two of these (the sibling usagejoined); sending, which does not exist.",
-      "owns": "summary(), which adds up the lines, the notes, the plans, the loops, the models, the failures, the use of the memory and what it did for the loops of one day into the form of the daily message; which line is damaged, and which belongs to the memory; when a day is complete; how long a plan took without the breaks; which notes of a memory a person saved on a day; how far back the logs of the chats are read.",
+      "not_owns": "writing the lines (the sibling usagecount); whether anything is counted, the folder and state.json (the sibling usageswitch); the option `metrics --summary` and its text (the CLI module of the metrics); the files of a chat (the sibling usagechats); how a loop went and what a model did (the sibling usageloops); what became of a plan (the sibling usageplans); what an agent did and what failed (the sibling usagefailures); which notes and skills it used (the sibling usagenotes); the numbers that need two of these (the sibling usagejoined); what stands on a card (the sibling usagecards); sending, which does not exist.",
+      "owns": "summary(), which adds up the lines, the notes, the plans, the loops, the models, the failures, the use of the memory and what it did for the loops of one day, with the cards of the loops that did not finish, into the form of the daily message; which line is damaged, and which belongs to the memory; when a day is complete; how long a plan took without the breaks; which notes of a memory a person saved on a day; how far back the logs of the chats are read.",
       "path": "scripts/agentware_lib/ops/metrics/usageday.py",
       "test_file": "tests/unit/ops/test_usageday.py",
       "test_file_present": true,
@@ -9523,6 +9573,7 @@
         "_after",
         "_begin",
         "_error",
+        "_exit_code",
         "_kind",
         "_mark",
         "_on",
@@ -9532,6 +9583,7 @@
         "searches"
       ],
       "depended_on_by": [
+        "agentware_lib.ops.metrics.usagecards",
         "agentware_lib.ops.metrics.usageday"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
@@ -9541,8 +9593,8 @@
       ],
       "layer": "ops",
       "name": "agentware_lib.ops.metrics.usagefailures",
-      "not_owns": "the walk through the logs and which chat is a review (the sibling usagechats); which line of an answer names the error, and what in it changes each time (ops.sessionparse.minererrors); which notes and skills an action used (the sibling usagenotes, whose looker() the Collector is given); the crashes of memfor itself (the siblings usagecount and usageday); the proposing of lessons, which reads another log and is not touched.",
-      "owns": "Collector, which is given each line of the one walk through the chats and keeps of each action only what is needed; which tool belongs to which group; how an answer of Claude Code says that an action failed, that a person or a rule refused it, or that the chat was stopped from outside; when a failure is the same again; what the agent did next; searches(), which knows the answer of a search in the memory and whether it found nothing; failures(), which adds all of it up for one day.",
+      "not_owns": "the walk through the logs and which chat is a review (the sibling usagechats); which line of an answer names the error, and what in it changes each time (ops.sessionparse.minererrors); which notes and skills an action used (the sibling usagenotes, whose looker() the Collector is given); which program a command calls (the sibling usagecards, whose program() it is given too); the crashes of memfor itself (the siblings usagecount and usageday); the proposing of lessons, which reads another log and is not touched.",
+      "owns": "Collector, which is given each line of the one walk through the chats and keeps of each action only what is needed; which tool belongs to which group; how an answer of Claude Code says that an action failed, that a person or a rule refused it, or that the chat was stopped from outside; when a failure is the same again; what the agent did next; searches(), which knows the answer of a search in the memory and whether it found nothing; failures(), which adds all of it up for one day; the exit code of a failed command.",
       "path": "scripts/agentware_lib/ops/metrics/usagefailures.py",
       "test_file": "tests/unit/ops/test_usagefailures.py",
       "test_file_present": true,
@@ -9622,6 +9674,7 @@
         "work"
       ],
       "depended_on_by": [
+        "agentware_lib.ops.metrics.usagecards",
         "agentware_lib.ops.metrics.usageday",
         "agentware_lib.ops.metrics.usagejoined",
         "agentware_lib.ops.metrics.usageplans"
@@ -9668,6 +9721,7 @@
         "skills"
       ],
       "depended_on_by": [
+        "agentware_lib.ops.metrics.usagecards",
         "agentware_lib.ops.metrics.usageday",
         "agentware_lib.ops.metrics.usagejoined"
       ],

@@ -85,6 +85,13 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
   so with two memories on one computer each counts only its own. No name of a note, skill,
   plan or chat is in the summary. The whole plan:
   [`docs/plans/261229-joined-numbers.md`](docs/plans/261229-joined-numbers.md).
+- **The summary also has a card for each loop that did not finish, still switched off.** It
+  says how the loop ended, in which part, how many tasks were open, after how many tries and
+  empty steps, and with which model. If an action failed right before the end, it says the
+  group of the tool, the kind of the failure, the exit code, and the program if it is one of
+  23 common ones; any other program is `other`. At most 20 cards a day. Nothing new is
+  written, and no error text, command, path or name of a plan is on a card. The whole plan:
+  [`docs/plans/261229-failure-card.md`](docs/plans/261229-failure-card.md).
 - **Team setup is documented.** The README and `docs/GUIDE.md` now cover org mode:
   per-team folders, joining, the curated shared space, and its current limits.
 - **A layered, stdlib-only package.** All domain code moved out of a single

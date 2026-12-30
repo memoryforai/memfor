@@ -120,6 +120,8 @@ class JoinedDayTestCase(ActionDayTestCase, LoopDayTestCase):
                 "new": 800, "cached": 8000, "written": 80}},
             "loopLearnings": 2,  # NEW and ALSO
             "loopLearningsOpened": 2},  # OLD in "s2", NEW in "now"; FAR was ten days ago
+        "failedLoops": [{"outcome": "blocked_on_ambiguity", "part": "tasks", "openTasks": 1,
+                         "tries": 1, "emptySteps": 0, "model": HAIKU}],
         "failures": {"total": 9}}
 
 

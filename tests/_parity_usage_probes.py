@@ -61,4 +61,10 @@ USAGE_PROBES = {
         "find": "if mark in written and chat.begun > written[mark]:",
         "replace": "if mark in written:",
     },
+    "mod:unit:usagecards": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/metrics/usagecards.py",
+        "find": "        if after > NEAR:",
+        "replace": "        if False:",
+    },
 }

@@ -10,7 +10,7 @@ usagechats); what an action is, whether it failed and which answer is that of a 
 the searches and the saved notes that the counter knows (the siblings usagecount and
 usageday).
 Layer deps: ops -> core (paths), DOWNWARD; the sibling usagechats, same layer.
-Fan-in: 2 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
+Fan-in: 3 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 It only reads. The paths of notes stay in the memory of the process: memory() gives
 numbers only, and skills() names no skill that memfor does not ship.

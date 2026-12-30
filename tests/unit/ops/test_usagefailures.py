@@ -236,6 +236,23 @@ class OnceTest(ActionsTestCase):
         self.assertEqual([(chat.part, chat.begun) for chat in collector.chats], [
             (None, moment("09:00:00")), ("review", moment("08:00:00"))])
 
+    def test_a_failed_command_keeps_its_exit_code_and_what_the_program_was_called(self):
+        """Nothing else does, and without somebody to ask the program is not known."""
+        self.log(call("a", "10:00:00", command="make x"),
+                 result("a", "10:00:01", "Exit code 2\nerror", True),
+                 call("b", "10:00:02", command="make x"), result("b", "10:00:03"),
+                 call("c", "10:00:04", command="make x"),
+                 result("c", "10:00:05", "Permission to use Bash was denied", True),
+                 call("d", "10:00:06", "Read"), result("d", "10:00:07", "Exit code 2", True),
+                 call("e", "10:00:08", command="make x"))
+        for program, name in ((str.upper, "MAKE X"), (None, None)):
+            collector = usagefailures.Collector(program=program)
+            usagechats.chats(self.kdir, moment("2026-12-01T00:00:00"),
+                             moment(NEXT + "T00:00:00"), collector)
+            [actions] = collector.chats[0].logs
+            self.assertEqual([action.ended for action in actions],
+                             [(2, name), None, None, None, None])
+
     def test_the_failures_of_a_review_count(self):
         self.assertEqual(self.numbers(
             user(reviews()[0]), call("a", "10:01:00"),

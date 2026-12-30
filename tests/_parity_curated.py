@@ -567,4 +567,12 @@ CURATED_ROWS = MERGE_ROWS + [
          LOCAL, 73, "tests.unit.ops.test_usagejoined",
          "count the chat that saved the learning: a loop that reads its own note again "
          "would look like a memory that helps later"),
+    _row("mod:unit:usagecards", "modularity",
+         "The card of a loop that did not finish owns its module "
+         "(`agentware_lib.ops.metrics.usagecards`): one card for each such loop, a failed "
+         "action stands on it only if the loop ended right after it, and every value is a "
+         "number or a word from a fixed list",
+         LOCAL, 73, "tests.unit.ops.test_usagecards",
+         "name the last failure however long ago it was: the card would give a wrong "
+         "reason for a loop that had repaired it"),
 ]

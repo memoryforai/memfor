@@ -157,7 +157,11 @@ class LoopDayTestCase(DayTestCase):
         "unfinished": {"tokens": {"new": 40, "cached": 400, "written": 4}},
         "startText": {"chats": {"count": 2, "middle": 8500},
                       # 220, 440; 1100, 2200, 3300, 4400, 5500, 6600
-                      "steps": {"count": 8, "middle": 2750}}}
+                      "steps": {"count": 8, "middle": 2750}},
+        "failedLoops": [
+            {"outcome": "blocked_on_ambiguity", "part": "tasks", "openTasks": 3, "tries": 1,
+             "emptySteps": 0, "model": OPUS},
+            {"outcome": "pre_hook_abort", "part": "start", "tries": 0, "emptySteps": 0}]}
 
 
 class WholeDayTest(LoopDayTestCase):

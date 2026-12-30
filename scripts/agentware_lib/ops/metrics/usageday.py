@@ -1,20 +1,22 @@
 """agentware_lib.ops.metrics.usageday — what memfor counted on one day (layer: ops).
 
 Owns: summary(), which adds up the lines, the notes, the plans, the loops, the models, the
-failures, the use of the memory and what it did for the loops of one day into the form of
-the daily message; which line is damaged, and which belongs to the memory; when a day is
-complete; how long a plan took without the breaks; which notes of a memory a person saved on
-a day; how far back the logs of the chats are read.
+failures, the use of the memory and what it did for the loops of one day, with the cards of
+the loops that did not finish, into the form of the daily message; which line is damaged,
+and which belongs to the memory; when a day is complete; how long a plan took without the
+breaks; which notes of a memory a person saved on a day; how far back the logs of the chats
+are read.
 Does NOT own: writing the lines (the sibling usagecount); whether anything is counted,
 the folder and state.json (the sibling usageswitch); the option `metrics --summary`
 and its text (the CLI module of the metrics); the files of a chat (the sibling
 usagechats); how a loop went and what a model did (the sibling usageloops); what became
 of a plan (the sibling usageplans); what an agent did and what failed (the sibling
 usagefailures); which notes and skills it used (the sibling usagenotes); the numbers that
-need two of these (the sibling usagejoined); sending, which does not exist.
+need two of these (the sibling usagejoined); what stands on a card (the sibling usagecards);
+sending, which does not exist.
 Layer deps: ops -> core (frontmatter, routing) and knowledge.index, DOWNWARD;
-ops.sessionparse and the siblings usagechats, usagecount, usagefailures, usagejoined,
-usageloops, usagenotes, usageplans and usageswitch, same layer.
+ops.sessionparse and the siblings usagecards, usagechats, usagecount, usagefailures,
+usagejoined, usageloops, usagenotes, usageplans and usageswitch, same layer.
 Fan-in: 1 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 A summary is about ONE memory. The lines of all memories of the PC lie in one folder, and
@@ -41,6 +43,7 @@ import re
 import agentware_lib.core.frontmatter as frontmatter
 import agentware_lib.core.routing as routing
 import agentware_lib.knowledge.index as index
+import agentware_lib.ops.metrics.usagecards as usagecards
 import agentware_lib.ops.metrics.usagechats as usagechats
 import agentware_lib.ops.metrics.usagecount as usagecount
 import agentware_lib.ops.metrics.usagefailures as usagefailures
@@ -292,9 +295,9 @@ def _loop_notes(events, day, kdir, key, since, oldest, until, collector):
 
 
 def _loop_numbers(events, day, kdir, state, now, collector):
-    """The parts of the summary about loops, plans in loops, and models, and what notes
-    and skills did in loops. The `collector` is given each line of the chats on the way:
-    they are read only once."""
+    """The parts of the summary about loops, plans in loops, and models, what notes and
+    skills did in loops, and the cards of the loops that did not finish. The `collector`
+    is given each line of the chats on the way: they are read only once."""
     since, key = _moment(state["since"]), state["key"]
     midnight = _moment(day + "T00:00:00Z")
     until = min(now, midnight + datetime.timedelta(days=1))
@@ -310,6 +313,7 @@ def _loop_numbers(events, day, kdir, state, now, collector):
         "aroundTasks": _happened(**usageloops.around(found, day)),
         "unfinished": usageloops.unfinished(found, day),
         "startText": usageloops.start_text(found, chats, since, day),
+        **usagecards.cards(found, collector.chats, day),
         "memory": _happened(
             stepNotes=usagejoined.step_notes(found, collector.chats, since, day)),
         "skills": _happened(
@@ -353,7 +357,8 @@ def summary(day, kdir):
     of_day = [event for event in events if _date(event["t"]) == day]
     searches = [event for event in of_day if event["e"] == "search"]
     created, notes = _saved(kdir, day, since) if kdir else ({}, {})
-    collector = usagefailures.Collector(usagenotes.looker(created, usagenotes.shipped()))
+    collector = usagefailures.Collector(
+        usagenotes.looker(created, usagenotes.shipped()), usagecards.program)
     counted = state and kdir and _date(since) <= day <= _date(now)
     loops = _loop_numbers(events, day, kdir, state, now, collector) if counted else {}
     failures, used, skills = _action_numbers(collector.chats, created, since, day)
