@@ -100,13 +100,12 @@ class CoverageIngestionTest(unittest.TestCase):
 
     def test_a_missing_package_dir_is_swallowed_rather_than_raised(self):
         seen, add = self._sink()
-        real = skillpropose.REPO_ROOT
-        try:
-            skillpropose.REPO_ROOT = tempfile.mkdtemp(prefix="aw-norepo-")
-            skillpropose._coverage_from_skills_dir(add)
-        finally:
-            shutil.rmtree(skillpropose.REPO_ROOT, ignore_errors=True)
-            skillpropose.REPO_ROOT = real
+        # Deleted by its own name: REPO_ROOT is the engine itself while no folder is made.
+        empty = tempfile.mkdtemp(prefix="aw-norepo-")
+        self.addCleanup(shutil.rmtree, empty, True)
+        self.addCleanup(setattr, skillpropose, "REPO_ROOT", skillpropose.REPO_ROOT)
+        skillpropose.REPO_ROOT = empty
+        skillpropose._coverage_from_skills_dir(add)
         self.assertEqual(seen, {})
 
     def test_the_catalog_source_contributes_names_and_tags(self):
@@ -413,6 +412,20 @@ class SkillPromoteRunTest(unittest.TestCase):
         report, _f = self.run_promote([_cluster("a")], cap=explicit)
         self.assertEqual(report["cap"], explicit)
         self.assertNotEqual(report["cap"], default)
+
+
+class NoTemporaryFolderTest(unittest.TestCase):
+
+    def test_no_test_of_this_file_deletes_the_engine(self):
+        """A full disk or a TMPDIR that is gone must never cost the engine's own folder."""
+        suite = unittest.TestSuite(
+            unittest.defaultTestLoader.loadTestsFromTestCase(case) for case in (
+                CoverageIngestionTest, ExistingSkillCoverageTest, SkillPromoteRunTest))
+        with mock.patch("tempfile.mkdtemp", side_effect=OSError("no space")), \
+                mock.patch("shutil.rmtree") as rmtree:
+            suite.run(unittest.TestResult())
+        gone = [os.path.realpath(call.args[0]) for call in rmtree.call_args_list]
+        self.assertNotIn(os.path.realpath(skillpropose.REPO_ROOT), gone)
 
 
 if __name__ == "__main__":
