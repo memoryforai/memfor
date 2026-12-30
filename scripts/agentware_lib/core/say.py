@@ -1,25 +1,20 @@
 """agentware_lib.core.say — the sentences that memfor says, word for word (layer: core).
 
 Owns: the answers after a save (saved(), the table _SAVED) and the refusal of a
-writer that got no lock (no_lock(), the table _NO_LOCK); suggest(), the one
-function that builds a line for a person to type; and how a name or an address
+writer that got no lock (no_lock(), the table _NO_LOCK); and how a name or an address
 may be shown (shown, without_login).
-Does NOT own: which answer is true. The caller names it and hands over the parts.
-Layer deps: core -> core only (paths, for the full path of our own programs).
+Does NOT own: which answer is true. The caller names it and hands over the parts; the
+lines that a person types (agentware_lib.core.typedline, whose names are handed on here).
+Layer deps: core -> core only (typedline).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 All sentences stand in one table, so one situation has one wording. A test runs every
 suggested line; another one makes sure that none names a git command that destroys work.
 """
 
-import os
 import re
-import shlex
 
-import agentware_lib.core.paths as paths
-
-#: Our own programs. A suggested line has their full path: another terminal may not know it.
-PROGRAMS = ("agentware", "memfor")
+from agentware_lib.core.typedline import PROGRAMS, place, program, quote, suggest
 
 
 def shown(text):
@@ -36,28 +31,6 @@ def without_login(address):
     """An address, or a text with addresses, without a password or a token."""
     text = re.sub(r"(?i)\b((?:https?|ftps?)://)[^/\s]*@", r"\1", str(address))
     return re.sub(r"(://[^/\s:@]*):[^/\s]*@", r"\1@", text)
-
-
-def quote(word):
-    """One word for the shell (bash, zsh, Git Bash), a sign that cannot be seen too."""
-    if word.isprintable():
-        return shlex.quote(word)
-    signs = {"\\": "\\\\", "'": "\\'"}
-    return "$'%s'" % "".join(
-        signs.get(c, c) if c.isprintable()
-        else "".join("\\x%02x" % b for b in os.fsencode(c)) for c in word)
-
-
-def suggest(words, elsewhere=True):
-    """The complete line that a person is to type, quoted for the shell.
-
-    The caller changes only the word that was wrong. `elsewhere`: it is typed in
-    another terminal, so our own program stands there with its full path.
-    """
-    words = [str(w) for w in words]
-    if elsewhere and words[0] in PROGRAMS:
-        words[0] = os.path.join(paths.REPO_ROOT, "scripts", words[0])
-    return " ".join(quote(w) for w in words)
 
 
 # --- after a save ------------------------------------------------------------
@@ -590,6 +563,8 @@ _EXPORTS = [
     "shown",
     "without_login",
     "quote",
+    "place",
+    "program",
     "suggest",
     "names_files",
     "saved",

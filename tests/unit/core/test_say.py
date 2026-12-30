@@ -9,7 +9,6 @@ from tests._paths import REPO_ROOT
 
 import os
 import re
-import subprocess
 import sys
 import unittest
 from unittest import mock
@@ -19,10 +18,8 @@ if SCRIPTS not in sys.path:
     sys.path.insert(0, SCRIPTS)
 
 import agentware_lib.core.say as say  # noqa: E402
-from agentware_lib.core.gitio import git_bash  # noqa: E402
-
-BASH = git_bash() if os.name == "nt" else "bash"
-ENGINE = os.path.join(REPO_ROOT, "scripts", "agentware")
+import agentware_lib.core.typedline as typedline  # noqa: E402
+from tests.unit.core.test_typedline import read_back, typed_into  # noqa: E402
 
 #: One value for every part that a sentence can ask for.
 PARTS = {
@@ -49,7 +46,7 @@ PARTS = {
 
 def every_sentence(**change):
     """Our program stands in /here: a clone's own path may hold any word."""
-    with mock.patch.object(say.paths, "REPO_ROOT", "/here"):
+    with mock.patch.object(typedline.paths, "REPO_ROOT", "/here"):
         return {name: say.saved(name, **dict(PARTS, **change)) for name in say._SAVED}
 
 
@@ -75,7 +72,7 @@ class SavedTest(unittest.TestCase):
         said = say.saved("waiting", file="a.md", reason="no network").split("\n")
         self.assertEqual(said[0], "memfor: saved: a.md. Not sent yet: no network. "
                                   "The next save sends it.")
-        self.assertEqual(said[-1], "        %s kb-git push --as-one" % say.quote(ENGINE))
+        self.assertEqual(said[-1], "        %s kb-git push --as-one" % say.program("agentware"))
 
     def test_a_typed_push_wrote_no_file(self):
         said = say.saved("waiting", reason="no network")
@@ -135,7 +132,7 @@ class SavedTest(unittest.TestCase):
         several = {"news, other team", "news, no team", "shared"}
         for name, said in every_sentence(path="notes", shared="s").items():
             if name not in several:
-                said = re.sub(r"agentware'? team register|\.team-id", "", said)
+                said = re.sub(r"agentware'?( --repo '[^']+')? team register|\.team-id", "", said)
                 self.assertNotRegex(said, r"\bteams?\b", name)
 
 
@@ -162,28 +159,19 @@ class NoLockTest(unittest.TestCase):
         self.assertIn("/m\\nmemfor: sent", said)
 
 
-class SuggestTest(unittest.TestCase):
+class LinesTest(unittest.TestCase):
 
-    def words(self, line):
-        """What a real shell makes of the line."""
-        # Through its input, like typed: Windows changes the words of a command.
-        out = subprocess.run([BASH], input=os.fsencode("printf '%s\\0' " + line + "\n"),
-                             stdout=subprocess.PIPE, check=True).stdout
-        return [os.fsdecode(w) for w in out.split(b"\0")[:-1]]
-
-    def test_a_shell_reads_the_same_words(self):
-        words = ["git", "a b", "it's", "$HOME", "`x`", "*", "", "a;b", "ü", "a\\b",
-                 "x\ny", "\x1b[31m'\\"]
-        line = say.suggest(words)
-        self.assertEqual(self.words(line), words)
-        self.assertTrue(line.isprintable(), "it is one line, and steers no terminal")
+    def setUp(self):
+        patch = typed_into(False)
+        patch.start()
+        self.addCleanup(patch.stop)
 
     def test_every_line_of_every_sentence(self):
         for name, words in say._LINES.items():
             meant = [say._PART_RE.sub(lambda m: str(dict(PARTS, pointer="--set-org-root")
                                                     [m.group(1)]), w) for w in words]
             with self.subTest(line=name):
-                got = self.words(say.suggest(meant))
+                got = read_back(say.suggest(meant))
                 self.assertEqual(got[1:], meant[1:])
                 self.assertEqual(os.path.basename(got[0]), words[0])
 
@@ -199,12 +187,6 @@ class SuggestTest(unittest.TestCase):
         self.assertTrue(said.endswith(
             "To stay with /srv/my notes:  git remote add origin '/srv/my notes'  then  "
             "git config branch.main.remote origin"), said)
-
-    def test_the_full_path_only_for_another_terminal(self):
-        self.assertEqual(self.words(say.suggest(["agentware", "x"])), [ENGINE, "x"])
-        self.assertEqual(say.suggest(["agentware", "x"], elsewhere=False), "agentware x")
-        self.assertEqual(say.suggest(["git", "x"]), "git x")
-
 
 class ShownTest(unittest.TestCase):
 

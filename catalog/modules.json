@@ -300,7 +300,17 @@
     {
       "layer": "lib",
       "line_cap": 600,
+      "path": "scripts/agentware_lib/core/saystart.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
       "path": "scripts/agentware_lib/core/sayteam.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
+      "path": "scripts/agentware_lib/core/startrecord.py"
     },
     {
       "layer": "lib",
@@ -311,6 +321,11 @@
       "layer": "lib",
       "line_cap": 600,
       "path": "scripts/agentware_lib/core/teamname.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
+      "path": "scripts/agentware_lib/core/typedline.py"
     },
     {
       "layer": "lib",
@@ -3005,6 +3020,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/core/_record_support.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/core/_session_support.py"
     },
     {
@@ -3080,7 +3100,17 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/core/test_saystart.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/core/test_sayteam.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/core/test_startrecord.py"
     },
     {
       "layer": "tests",
@@ -3091,6 +3121,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/core/test_teamname.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/core/test_typedline.py"
     },
     {
       "layer": "tests",
@@ -5855,7 +5890,9 @@
         "namespace",
         "processes"
       ],
-      "depended_on_by": [],
+      "depended_on_by": [
+        "agentware_lib.core.startrecord"
+      ],
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [
         "agentware_lib.core.filelock",
@@ -5880,6 +5917,7 @@
       ],
       "depended_on_by": [
         "agentware_lib.core.placecheck",
+        "agentware_lib.core.saystart",
         "agentware_lib.core.teamname",
         "agentware_lib.features.aftercommand",
         "agentware_lib.knowledge.index.indexrebuild",
@@ -5987,14 +6025,16 @@
         "CLI_SELF",
         "REPO_ROOT",
         "_find_repo_root",
-        "cli_argv"
+        "cli_argv",
+        "memfor_home"
       ],
       "depended_on_by": [
         "agentware_lib.core.config.configkeys",
         "agentware_lib.core.gitio",
         "agentware_lib.core.pkgchannel",
         "agentware_lib.core.pkgtrust",
-        "agentware_lib.core.say",
+        "agentware_lib.core.startrecord",
+        "agentware_lib.core.typedline",
         "agentware_lib.features.dreamsched",
         "agentware_lib.features.dreamsteps.dreamcapture",
         "agentware_lib.features.dreamsteps.stephealthgate",
@@ -6039,7 +6079,7 @@
       "layer": "core",
       "name": "agentware_lib.core.paths",
       "not_owns": "config values or git runners — see agentware_lib.core.config and agentware_lib.core.gitio.",
-      "owns": "the REPO_ROOT marker-walk and the CLI_SELF entrypoint-path constant.",
+      "owns": "the REPO_ROOT marker-walk, the CLI_SELF entrypoint-path constant, and memfor_home(), memfor's own folder of this person.",
       "path": "scripts/agentware_lib/core/paths.py",
       "test_file": "tests/unit/core/test_paths.py",
       "test_file_present": false,
@@ -6048,11 +6088,13 @@
     {
       "anchor_symbols": [
         "CHAT_MARKS",
-        "_is_terminal",
+        "_is_console",
         "asked",
-        "is_person_terminal"
+        "is_person_terminal",
+        "is_terminal"
       ],
       "depended_on_by": [
+        "agentware_lib.core.typedline",
         "agentware_lib.ops.asideword",
         "agentware_lib.ops.kbsync"
       ],
@@ -6061,7 +6103,7 @@
       "layer": "core",
       "name": "agentware_lib.core.personterminal",
       "not_owns": "what only a person may do (each command says so itself), nor the sentences (agentware_lib.core.say).",
-      "owns": "is_person_terminal(), the one answer to that question; and asked(), which puts a question to that person.",
+      "owns": "is_person_terminal(), the one answer to that question; is_terminal(), the same for one stream; and asked(), which puts a question to that person.",
       "path": "scripts/agentware_lib/core/personterminal.py",
       "test_file": "tests/unit/core/test_personterminal.py",
       "test_file_present": true,
@@ -6357,6 +6399,8 @@
         "login_needs",
         "names_files",
         "no_lock",
+        "place",
+        "program",
         "quote",
         "saved",
         "shown",
@@ -6365,7 +6409,9 @@
       ],
       "depended_on_by": [
         "agentware_lib.cli",
+        "agentware_lib.core.saystart",
         "agentware_lib.core.sayteam",
+        "agentware_lib.core.startrecord",
         "agentware_lib.features.aftercommand",
         "agentware_lib.features.dreamsteps.dreamgit",
         "agentware_lib.ops.asideword",
@@ -6381,14 +6427,60 @@
       ],
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [
-        "agentware_lib.core.paths"
+        "agentware_lib.core.typedline"
       ],
       "layer": "core",
       "name": "agentware_lib.core.say",
-      "not_owns": "which answer is true. The caller names it and hands over the parts.",
-      "owns": "the answers after a save (saved(), the table _SAVED) and the refusal of a writer that got no lock (no_lock(), the table _NO_LOCK); suggest(), the one function that builds a line for a person to type; and how a name or an address may be shown (shown, without_login).",
+      "not_owns": "which answer is true. The caller names it and hands over the parts; the lines that a person types (agentware_lib.core.typedline, whose names are handed on here).",
+      "owns": "the answers after a save (saved(), the table _SAVED) and the refusal of a writer that got no lock (no_lock(), the table _NO_LOCK); and how a name or an address may be shown (shown, without_login).",
       "path": "scripts/agentware_lib/core/say.py",
       "test_file": "tests/unit/core/test_say.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "ASK",
+        "HARNESSES",
+        "READ",
+        "REASONS",
+        "RESERVED",
+        "RUN",
+        "SAVE",
+        "SETUP",
+        "START",
+        "TOOL",
+        "_filled",
+        "_line",
+        "_ours",
+        "_own",
+        "_printed",
+        "_rows",
+        "_suggest",
+        "_values",
+        "asked_for",
+        "locked_to",
+        "may_be_called",
+        "notes_line",
+        "refused",
+        "retyped",
+        "start_line",
+        "told"
+      ],
+      "depended_on_by": [
+        "agentware_lib.core.startrecord"
+      ],
+      "dependency_direction": "core -> (nothing above)",
+      "depends_on": [
+        "agentware_lib.core.notenames",
+        "agentware_lib.core.say"
+      ],
+      "layer": "core",
+      "name": "agentware_lib.core.saystart",
+      "not_owns": "which answer is true (the caller names it; core.startrecord.Refused carries the parts until the sentence is printed); the answers after a save (agentware_lib.core.say), and the quoting of a line (agentware_lib.core.typedline).",
+      "owns": "why a command, a session or a start does not go on (refused(), the table _REFUSED, and asked_for() and locked_to(), two of its parts); the start line of a chat (start_line, notes_line, REASONS); retyped(), which changes one word of the line that was typed; and the words that memfor keeps for itself (RESERVED, may_be_called).",
+      "path": "scripts/agentware_lib/core/saystart.py",
+      "test_file": "tests/unit/core/test_saystart.py",
       "test_file_present": true,
       "verbs": []
     },
@@ -6421,6 +6513,68 @@
       "owns": "wrong_place(), the refusal of every command whose settings lead to no memory (M3 and M16 of the design); said(), the answers of `team create` and `team register`.",
       "path": "scripts/agentware_lib/core/sayteam.py",
       "test_file": "tests/unit/core/test_sayteam.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "ELSEWHERE",
+        "ENDED",
+        "FORMAT",
+        "GIT_PASS",
+        "GIT_PASS_LINUX",
+        "ID_SHAPE",
+        "MINE",
+        "Record",
+        "Refused",
+        "UNKNOWN",
+        "VARIABLE",
+        "_chat_path",
+        "_faults",
+        "_is_starts",
+        "_lines",
+        "_no_start",
+        "_own_file",
+        "_private",
+        "_text",
+        "add_living",
+        "alive",
+        "any_start_alive",
+        "chat",
+        "chat_began",
+        "chats",
+        "clean_up",
+        "current",
+        "forget",
+        "handover",
+        "has_file",
+        "has_parent",
+        "home",
+        "living",
+        "living_run",
+        "look",
+        "new_id",
+        "note_chat",
+        "read",
+        "records",
+        "starts",
+        "write"
+      ],
+      "depended_on_by": [],
+      "dependency_direction": "core -> (nothing above)",
+      "depends_on": [
+        "agentware_lib.core.livingprocs",
+        "agentware_lib.core.paths",
+        "agentware_lib.core.say",
+        "agentware_lib.core.saystart",
+        "agentware_lib.core.wholefile"
+      ],
+      "layer": "core",
+      "name": "agentware_lib.core.startrecord",
+      "not_owns": "which team a start takes, and which folder a session may use; how processes are listed (core.livingprocs); the sentences (core.saystart).",
+      "owns": "the start record `~/.memfor/starts/<id>.env`: write(), read(), current(), records(), clean_up(), forget(), and handover(), the variables that a start hands to its harness; `<id>.live-<number>-<start time>`, one empty file for each harness process of a session (add_living); alive(), is that session mine; the chat files `~/.memfor/chats/<number>` (chat, note_chat); has_parent(), does this program belong to a living session that it cannot name; Refused, what every check raises.",
+      "path": "scripts/agentware_lib/core/startrecord.py",
+      "test_file": "tests/unit/core/test_startrecord.py",
       "test_file_present": true,
       "verbs": []
     },
@@ -6478,6 +6632,35 @@
     },
     {
       "anchor_symbols": [
+        "PROGRAMS",
+        "_in_git_bash",
+        "_powershell",
+        "_quote_powershell",
+        "_started",
+        "place",
+        "program",
+        "quote",
+        "suggest"
+      ],
+      "depended_on_by": [
+        "agentware_lib.core.say"
+      ],
+      "dependency_direction": "core -> (nothing above)",
+      "depends_on": [
+        "agentware_lib.core.paths",
+        "agentware_lib.core.personterminal"
+      ],
+      "layer": "core",
+      "name": "agentware_lib.core.typedline",
+      "not_owns": "which line helps; the sentences around it (agentware_lib.core.say, which hands these names on, saystart and saysetup).",
+      "owns": "suggest(), the one function that builds such a line; quote(), place() and program(), its words; and PROGRAMS, the names of our own programs.",
+      "path": "scripts/agentware_lib/core/typedline.py",
+      "test_file": "tests/unit/core/test_typedline.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
         "_files_below",
         "_flush",
         "_mode_of",
@@ -6503,6 +6686,7 @@
         "agentware_lib.core.kblayout",
         "agentware_lib.core.livingprocs",
         "agentware_lib.core.placecheck",
+        "agentware_lib.core.startrecord",
         "agentware_lib.features.aftercommand",
         "agentware_lib.features.curationcmd",
         "agentware_lib.features.curationwrite",

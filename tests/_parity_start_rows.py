@@ -1,4 +1,4 @@
-"""The parity rows of ONE START: which processes live, and on which computer.
+"""The parity rows of ONE START: which processes live, and the record.
 
 Rows and probes in one file, as in `_parity_saving_rows.py`, whose words on the
 grammar and on the number 22 hold here too. This file imports nothing.
@@ -14,6 +14,13 @@ START_ROWS = (
      LOCAL, 22, "tests.unit.core.test_livingprocs",
      "take a program that has ended and is not cleared away for a living one: an "
      "ended session looks like somebody else's, and every command is refused"),
+    ("kb:a-record-is-whole-and-mine-or-refused", "kb_integrity",
+     "One file says what a start has decided (`core.startrecord`): written whole, "
+     "never changed, refused if it is half, planted, somebody else's or from a newer "
+     "memfor; `alive` tells the own session from another one and from an ended one",
+     LOCAL, 22, "tests.unit.core.test_startrecord",
+     "take a record that others can write: another user of this computer then chooses "
+     "where the notes go"),
 )
 
 START_PROBES = {
@@ -22,5 +29,11 @@ START_PROBES = {
         "path": "scripts/agentware_lib/core/livingprocs.py",
         "find": "    if words[0] in (b\"Z\", b\"X\", b\"x\"):",
         "replace": "    if False:"
+    },
+    "kb:a-record-is-whole-and-mine-or-refused": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/core/startrecord.py",
+        "find": "            if not _private(about):",
+        "replace": "            if False:"
     },
 }
