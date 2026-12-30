@@ -2380,6 +2380,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/gates/test_facade_names.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/gates/test_g1harden.py"
     },
     {
@@ -5489,7 +5494,7 @@
         "NoAnswer",
         "_Lists",
         "_NoGit",
-        "_git",
+        "_ask_git",
         "_ignored",
         "_in",
         "_inside",

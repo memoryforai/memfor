@@ -343,8 +343,7 @@ class NonUtf8DiffResolutionTests(unittest.TestCase):
         for args in (("init",), ("config", "user.email", "t@example.com"),
                      ("config", "user.name", "t")):
             cp = self.mod._git(self.repo, *args)
-            if cp.returncode != 0:
-                self.skipTest("git unavailable: %s" % cp.stderr)
+            self.assertEqual(cp.returncode, 0, cp.stderr)
         path = os.path.join(self.repo, "latin1.txt")
         with open(path, "wb") as f:
             f.write(b"caf\xe9 before\n")

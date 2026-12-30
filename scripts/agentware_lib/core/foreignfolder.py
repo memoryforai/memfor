@@ -61,7 +61,7 @@ class _NoGit(Exception):
     """There is no git on this computer."""
 
 
-def _git(*words, given=b"", **more):
+def _ask_git(*words, given=b"", **more):
     """git, without the variables of a hook that has called memfor, but with those that
     name the person's settings.
     """
@@ -118,7 +118,7 @@ class _Lists:
         self.repo, self.tree = os.path.join(empty, "git"), os.path.join(empty, "tree")
         self.own = os.path.join(empty, "own")
         os.makedirs(_in(self.tree, _name(folder, top)))
-        self._made(_git("init", "-q", "--bare", self.repo))
+        self._made(_ask_git("init", "-q", "--bare", self.repo))
         self.kept = set()   # what git has it does not ignore, whatever a list says
         self.front = ()
         above, at = [], folder
@@ -149,7 +149,7 @@ class _Lists:
 
     def _of_the_repository(self, place):
         """Its info/exclude; what it tracks and the list that its settings name are noted."""
-        done = _git("-C", place, "rev-parse", "--git-path", "info/exclude")
+        done = _ask_git("-C", place, "rev-parse", "--git-path", "info/exclude")
         if done.returncode and any(
                 words in done.stderr.decode("utf-8", "replace") for words in _NO_REPOSITORY):
             return b""
@@ -158,7 +158,7 @@ class _Lists:
         below = _name(inside, self.folder)
         self.kept.update(filter(None, (
             (below + "/" if below else "") + name for name in _said(
-                _git("-C", inside, "ls-files", "-z", "--", "."), place))))
+                _ask_git("-C", inside, "ls-files", "-z", "--", "."), place))))
         if place == self.top:
             self.front = (*self._setting(place, "--path", "core.excludesFile"),
                           *self._setting(place, "--bool", "core.ignoreCase"))
@@ -170,7 +170,7 @@ class _Lists:
 
     def _setting(self, place, kind, name):
         """The words that give this setting of a project to our git."""
-        said = _said(_git("-C", place, "config", "-z", kind, name), place, (0, 1))
+        said = _said(_ask_git("-C", place, "config", "-z", kind, name), place, (0, 1))
         if not said:
             return ()
         value = os.path.join(place, said[-1]) if kind == "--path" else said[-1]
@@ -179,7 +179,7 @@ class _Lists:
     def _ask(self, names, *how):
         given = b"".join(os.fsencode(_name(_in(self.folder, n), self.top) or ".") + b"\0"
                          for n in names)
-        return _said(_git(
+        return _said(_ask_git(
             *self.front, "-C", self.tree, "check-ignore", "-z", "--stdin", *how, given=given,
             GIT_DIR=self.repo, GIT_WORK_TREE=self.tree), self.folder, (0, 1))
 
