@@ -113,7 +113,7 @@ class TwoComputersTest(TwoClonesTestCase):
                 said = child.communicate(timeout=120)[0].decode()
                 self.assertEqual(said.strip(), "kb-git push: pushed", who.name)
         for who in (self.ana, self.ben):
-            self.assertEqual(who.save(), ("", "up to date, the server has all of it"))
+            self.assertEqual(who.save(), ("", "up to date, the server has all that is in git here"))
             for folder, name in zip(self.folders, (b"ana", b"ben")):
                 for day in range(3):
                     self.assertEqual(who.read(folder + "work/p/%d.md" % day), name)

@@ -2,15 +2,15 @@
 
 Owns: listed(), the files of one team that may go into git and those that are left
 out, each with its reason; which deletions wait: only_renamed(), carried_away(),
-named_badly(), emptied(), lost_id(); hidden(), what git ignores and holds the text of a missing note;
+named_badly(), emptied(), lost_id(); old_name(), the folder that a renamed team has left; hidden(), what git ignores and holds the text of a missing note;
 may_stay(), which of the files that a hook has added may stay in the commit; and
 filters(), the filters of this clone, which have to work for each file, and
 filters_now(), which one each file has.
 Does NOT own: types, sizes and sinks (agentware_lib.ops.kbstage, asked here); names
 (agentware_lib.core.notenames); the commit (agentware_lib.ops.saver). It only looks,
 and writes nothing but the list of the deletions that wait.
-Layer deps: ops -> core (kblayout, linkedpath, notenames, teamid, wholefile) and ops (gitenv,
-gitobjects, kbstage).
+Layer deps: ops -> core (kblayout, linkedpath, notenames, teamid, wholefile) and ops
+(fetchedlook, gitenv, gitobjects, kbstage).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 One file never stops the others: what cannot go is left out and named. And a note
@@ -27,6 +27,7 @@ import agentware_lib.core.linkedpath as linkedpath
 import agentware_lib.core.notenames as notenames
 import agentware_lib.core.teamid as teamid
 import agentware_lib.core.wholefile as wholefile
+import agentware_lib.ops.fetchedlook as fetchedlook
 import agentware_lib.ops.gitenv as gitenv
 import agentware_lib.ops.gitobjects as gitobjects
 import agentware_lib.ops.kbstage as kbstage
@@ -193,7 +194,9 @@ def _pending(clone, area, beside=()):
 def _may_go(clone, path):
     """Neither a local file nor half of a write, and it belongs to the memory."""
     inner = clone.inner(path)
-    return bool(inner) and not notenames.local(inner) and not wholefile.is_side_file(path)
+    return (bool(inner) and not notenames.local(inner) and not wholefile.is_side_file(path)
+            and (clone.mem == ["."] or any((path + "/").startswith(part.rstrip("/") + "/")
+                                           for part in clone.mem)))
 
 
 def _as_a_link(clone, path):
@@ -444,7 +447,23 @@ def may_stay(clone, area, rows):
     return out - set(_unfiltered(clone, sorted(out), filters(clone)))
 
 
-# --- a folder that was emptied ------------------------------------------------
+# --- a folder that was emptied, or has a new name ------------------------------
+def old_name(clone, team, known):
+    """The files of the folder that this team had before a person has renamed it, with
+    `git mv` or in another way, and has not committed that yet: they go with the same save,
+    or the others have the team twice. `known`: see listed().
+    """
+    path = clone.folder(team) + teamid.FILE if team and not clone.flat else None
+    if not path or path in known or not is_file(clone, path):
+        return []
+    number = teamid.first_line(read(clone.on_disk(path)) or b"")
+    old = [clone.folder(t.name) for t in fetchedlook.teams(clone, clone.head())
+           if t.id == number and t.name != team]
+    if len(old) != 1 or os.path.lexists(clone.on_disk(old[0] + teamid.FILE)):
+        return []
+    return missing(clone, [f for f in known if f.startswith(old[0])])
+
+
 def lost_id(clone, team):
     """git has the id of this team, and its folder has not: it was emptied, and
     nobody can say which deletion is meant.
@@ -524,6 +543,7 @@ _EXPORTS = [
     "ignored",
     "without_ignored",
     "may_stay",
+    "old_name",
     "lost_id",
     "emptied",
 ]

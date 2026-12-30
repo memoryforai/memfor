@@ -33,7 +33,7 @@ import agentware_lib.ops.kbgit as kbgit
 import agentware_lib.ops.staging as staging
 import agentware_lib.ops.typedword as typedword
 
-from agentware_lib.core.gitio import DREAM_PULL_TIMEOUT, _git_head
+from agentware_lib.core.gitio import DREAM_PULL_TIMEOUT, _git, _git_head
 
 from .dreamgit import _dream_open_work, _dream_said
 
@@ -61,6 +61,12 @@ def _dream_send(kdir, result):
     return word.said
 
 
+def _dream_waits(kdir):
+    """Is something in git here that no server is known to have? A day without a network."""
+    said = _git(kdir, "rev-list", "--count", "HEAD", "--not", "--remotes")
+    return said.returncode == 0 and said.stdout.strip() != "0"
+
+
 def _dream_step_kb_git(kdir, dry_run):
     """Step f — nightly backup: kb-git commit (+ optional push), gated on
     autocommit; push is separately gated on AGENTWARE_KB_PUSH (default ON).
@@ -86,7 +92,7 @@ def _dream_step_kb_git(kdir, dry_run):
     committed = bool(after) and after != before
     result = {"status": "ok" if rc == 0 else "fail", "committed": committed,
               "sha": after[:9] if committed else "-", "pushed": False}
-    if committed and kbgit.git_has_server(kdir):
+    if (committed or _dream_waits(kdir)) and kbgit.git_has_server(kdir):
         said += _dream_send(kdir, result)
     if said:
         result["said"] = _dream_said(dict.fromkeys(said))
@@ -96,5 +102,6 @@ def _dream_step_kb_git(kdir, dry_run):
 _EXPORTS = [
     "_dream_commit",
     "_dream_send",
+    "_dream_waits",
     "_dream_step_kb_git",
 ]

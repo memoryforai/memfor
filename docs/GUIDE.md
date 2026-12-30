@@ -174,12 +174,12 @@ touches the agentware package or your code projects.
 
 ### On by default (with a persisted opt-out)
 
-Auto-commit + push is **ON by default**. After a run that wrote to the KB,
-agentware commits the change and pushes it — **but only when your knowledge dir is
-actually a git work tree with an upstream**. A knowledge dir that isn't git-tracked
-(or is offline / has no upstream) is a **clean no-op**: nothing is committed, the
-run is never blocked. So fresh clones whose KB isn't a repo see no behavior change
-until you opt into git; once you do, versioning + backup just happen.
+Auto-commit + push is **ON by default**. Every note is committed as soon as it is
+written, and sent if the repository has a server. Without a server or offline it is
+committed all the same and waits on this computer. A knowledge dir that isn't
+git-tracked is a **clean no-op**: nothing is committed, the run is never blocked. So
+fresh clones whose KB isn't a repo see no behavior change until you opt into git; once
+you do, versioning + backup just happen.
 
 Two independent settings control the behavior, each resolving with this precedence:
 
@@ -243,7 +243,8 @@ away what is written meanwhile. So `kb-git commit` keeps a copy below
 `~/.memfor/private/`, outside every git folder. If a text lies nowhere else any more,
 each save and `kb-git status` end with one sentence about it. `kb-git aside` lists all
 entries with their folder. Put what is missing into the note, then clear the entry with
-`kb-git aside --done <number>`. `--done all` leaves every text that lies nowhere else.
+`kb-git aside --done <number>`. `--done all` leaves every text that lies nowhere else,
+unless you say yes to its question in a terminal.
 
 ### The cadence
 
@@ -287,8 +288,8 @@ is done, and says so on the error output:
 memfor: saved and sent: teams/ops/learnings/kettle.md.
 ```
 
-*Written* means on this disk, *saved* means in git on this computer, and *sent* means
-that the server has it. `AGENTWARE_KB_AUTOCOMMIT=0` and `AGENTWARE_KB_PUSH=0` switch the
+*Written* means on this disk, *saved* means in git on this computer (or only on the
+disk, if the folder is in no git repository), and *sent* means that the server has it. `AGENTWARE_KB_AUTOCOMMIT=0` and `AGENTWARE_KB_PUSH=0` switch the
 two halves off. The exit code is 0, or 1 if your text was saved but laid aside, or 125
 if nothing was written. If memfor itself fails, the note is written all the same, the
 command keeps its exit code, and the trace goes to `logs/memfor-errors.log`.
@@ -304,6 +305,9 @@ What was saved once goes along, also if you change it. To send only the last sta
 last texts; if anything that waits has other text here than in git, it stops and names
 it. If a password was already sent, change the password: it stays in the history.
 
+`kb-git push` sends what is in git here. A note that you have changed by hand and not
+saved is not in git yet; `kb-git commit` saves it.
+
 ### On which branch a memory is kept
 
 A memory is kept on one branch. `kb-git branch` names it, with the address where it
@@ -313,8 +317,8 @@ whoever sets it wrongly hides the notes of a whole team from the others.
 What you write while another branch is open stays in its file and waits. It goes into git
 at the next save on the branch of the memory. A `kb-git branch NAME` is needed once if
 
-- git does not show which branch is meant: the clone has two servers, or several of its
-  branches follow one;
+- git does not show which branch is meant, for example because several branches of the
+  clone follow a server;
 - the memory has a new place. Change it in git first, for a fork or a new server with
   `git remote set-url origin ADDRESS`, then type `kb-git branch NAME`. Until then nothing
   goes out, so that no note lands on a server that nobody has chosen;
@@ -322,7 +326,7 @@ at the next save on the branch of the memory. A `kb-git branch NAME` is needed o
   to type.
 
 A new server that is still empty is not filled by itself, for somebody may have emptied
-it. If it is yours, type `git push origin NAME` once.
+it. If it is yours, type `git push -u origin NAME` once.
 
 ### Which files go, and which stay here
 
@@ -330,10 +334,11 @@ it. If it is yours, type `git push origin NAME` once.
 |---|---|
 | New, in a folder that memfor makes (`work/`, `learnings/`, `projects/` and so on) | It goes by itself |
 | New, anywhere else in the folder of your team | It stays here and is named. `git add FILE` is your yes |
-| Ignored by git, or in `logs/` | It stays here |
+| Ignored by git and not in git yet, or in `logs/` | It stays here. A file that git has already goes on being sent, also if you ignore it now: see below |
 | Working files of editors (`.swp`, `~` and so on) | They never go |
 | Larger than 256 KiB, or a type that stays out (archives, films, PDF, `.har`, `.trace`) | It stays here and is named |
-| A name that Windows or Linux cannot hold: `a:b.md`, `aux.md`, a dot or a space at the end, two names that differ only in capital letters, a name that is not UTF-8 | It stays here and is named. Give it another name |
+| A name that Windows or Linux cannot hold: `a:b.md`, `aux.md`, a dot or a space at the end, a name that is not UTF-8 | It stays here and is named. Give it another name |
+| Two names that differ only in capital letters | Only one of them goes. The other is named, or lies aside. Give it another name |
 | A new line in it looks like a key | The file stays out of git, all others go |
 | A new line in it may hold a password | It goes, and the line is named once |
 
@@ -344,10 +349,13 @@ some of them with a warning. A colleague's note is not looked at, nor what you c
 push with git alone. So keep keys out of notes. To show an example of one, write it in two
 parts, like `"npm_" + "abc…"`.
 
-**A file that others must not see.** Type `git rm --cached FILE` and put its name into
-`.gitignore`. The next save does the rest: the file leaves git for everybody, also the
-folders of all other computers, and stays in yours. What was sent before stays in the
-history.
+**A file that others must not see.** Type `git rm --cached FILE` and put its name into the
+`.gitignore` in the folder of your team, `teams/NAME/.gitignore`. The next save does the
+rest: the file leaves git for everybody, also the folders of all other computers, and
+stays in yours. What was sent before stays in the history. Do not use the `.gitignore` at
+the top of the repository for this, unless you commit it yourself: it belongs to no team,
+so memfor does not send it. As long as the others do not have that line, the file comes
+back for everybody as soon as one of them has changed it.
 
 **A file that holds up the news of the others.** If a colleague has changed a file and
 yours holds text that is not saved, the news wait, and each save names the file. Mostly
@@ -386,8 +394,14 @@ run, `false` none.
 
 If the repository also holds something else, for example code, memfor commits the notes on
 the open branch and neither fetches nor sends: it cannot do that without deciding about
-your other work. `kb-git pull` and `push` say so too. The way out is a repository of its
-own for the memory.
+your other work. `kb-git pull` and `push` say so too. The notes are commits like all others
+there, so they go out with your own next `git push` of the code. The way out is a repository
+of its own for the memory.
+
+The same holds for a memory of one person that somebody has made at the top of an older folder,
+a code project or a collection of files: memfor commits only its own folders there and sends
+nothing. If all of it is to go to everybody with the notes, type `kb-git branch NAME` once with
+the name of the open branch. A shallow clone, which does not show how the folder began, asks too.
 
 ### Per-user provenance contract (team mode)
 
@@ -451,8 +465,8 @@ scripts/agentware team register platform
 
 `team create` and `team register` commit and send the team folder and the member list
 `teams/registry.json` by themselves, also as the first commit of a new repository. Both
-write the id of the team into `teams/platform/.team-id`: a team is known by it, also
-after a new name. If you have copied a team folder, give the copy an id of its own:
+write the id of the team into `teams/platform/.team-id`. There is no command that gives a
+team another name. If you have copied a team folder, give the copy an id of its own:
 `scripts/agentware team register COPY --new-id`. The team becomes the default of this
 computer only if it has none yet. The first agent session in a team folder runs onboarding; when it
 asks where the knowledge base lives, give it the team folder that

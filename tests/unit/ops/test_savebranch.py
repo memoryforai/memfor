@@ -264,5 +264,80 @@ class LargerTest(SaverTestCase):
         self.assertEqual(savebranch.where(clone), self.slashes(big) + "/docs/memory")
 
 
+class OnePersonTest(SaverTestCase):
+    """The memory of one person at the top of a repository. If other work was there first,
+    memfor sends nothing until he has said so; else he keeps there what he wants."""
+
+    def made(self, *commits):
+        """A repository with these commits, each a list of files -> its clone."""
+        folder = self.folder("one%d" % len(os.listdir(self.tmp)))
+        gitenv.git(folder, "init", "-q", "-b", "main")
+        for files in commits:
+            self.add(folder, *files)
+        return gitenv.Clone(folder)
+
+    def add(self, folder, *files):
+        for name in files:
+            path = os.path.join(folder, *name.split("/"))
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            self.write(path, "x\n")
+        gitenv.git(folder, "add", "-A")
+        gitenv.git(folder, "commit", "-q", "-m", "x")
+
+    def test_older_work(self):
+        code, notes = ["README.md", "src/app.py"], ["MAIN.md", "learnings/a.md"]
+        for name, commits, more in (
+                ("a code project", [code, notes], "src"),
+                ("only its learnings are in git", [code, ["learnings/a.md"]], "src"),
+                ("no note is in git yet", [code], "src"),
+                ("he keeps more there later", [notes, ["src/app.py", "Projects/x.txt"]], None),
+                ("all in one commit", [code + notes], None),
+                ("a new repository of GitHub",
+                 [["README.md", "LICENSE", ".gitignore"], notes, ["src/a.py"]], None),
+                ("an older engine began it",
+                 [["index.json", "templates/a.md"], notes, ["src/a.py"]], None),
+                ("a folder of memfor's own name was there", [["work/a.txt"], notes], None),
+                ("the older work is gone", [code, notes], None)):
+            with self.subTest(name):
+                clone = self.made(*commits)
+                if "gone" in name:
+                    gitenv.git(clone.top, "rm", "-rq", "src")
+                    gitenv.git(clone.top, "commit", "-q", "-m", "x")
+                self.assertEqual(savebranch.larger(clone), more)
+                savebranch.narrow(clone)
+                self.assertEqual(clone.mem == ["."], more is None, clone.mem)
+
+    def test_which_folders_are_the_memory(self):
+        """One that the project had before belongs to the project."""
+        clone = self.made(["src/app.py", "templates/page.html"], ["MAIN.md"])
+        savebranch.narrow(clone)
+        self.assertNotIn("templates", clone.mem)
+        self.assertLessEqual({"MAIN.md", "learnings", "work"}, set(clone.mem))
+
+    def test_a_person_has_said_it(self):
+        clone = self.made(["src/app.py"], ["MAIN.md"])
+        self.assertIsNone(savebranch.beside(clone, "HEAD", word=True))
+        savebranch.begin(clone, savebranch.now(clone, MAIN, []))
+        self.assertIsNone(savebranch.larger(clone))
+        savebranch.narrow(clone)
+        self.assertEqual(clone.mem, ["."])
+
+    def test_a_shallow_clone_does_not_show_what_was_first(self):
+        whole = self.made(["src/app.py"], ["MAIN.md"])
+        there = os.path.join(self.tmp, "shallow")
+        gitenv.git(self.tmp, "clone", "-q", "--depth", "1",
+                   "file://" + self.slashes(whole.top), there)
+        self.assertEqual(savebranch.larger(gitenv.Clone(there)), "src")
+
+    def test_the_sentence(self):
+        clone = self.made(["src/app.py"], ["MAIN.md"])
+        why = savebranch.not_sent(clone, "src")
+        said = say.saved(why.situation, **why.parts)
+        self.assertIn("this folder held src before the memory was made in it", said)
+        self.assertIn("kb-git branch main", said)
+        why = savebranch.not_sent(self.clone, "src")
+        self.assertIn("this repository also holds src", say.saved(why.situation, **why.parts))
+
+
 if __name__ == "__main__":
     unittest.main()

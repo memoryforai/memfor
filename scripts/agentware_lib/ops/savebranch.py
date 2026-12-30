@@ -4,10 +4,10 @@ Owns: memfor's note of that branch (written, note, begin, keep), what is obvious
 without a note (obvious, home, noted), the question if nothing is (unknown), the
 refusal on another branch (elsewhere), the place of a memory (lead, spot), another
 one that git pushes to (pushes), and whether the memory lies in a larger repository
-(beside, larger).
+(beside, larger, not_sent, narrow).
 Does NOT own: the word `kb-git branch` (agentware_lib.ops.branchword); commits
 (agentware_lib.ops.saver); any question to a server, for none is asked here.
-Layer deps: ops -> core (say, wholefile) and ops.gitenv.
+Layer deps: ops -> core (kblayout, say, wholefile) and ops.gitenv.
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 The branch is never guessed. It is noted, or it is obvious, or a person says it
@@ -22,6 +22,7 @@ import json
 import os
 import re
 
+import agentware_lib.core.kblayout as kblayout
 import agentware_lib.core.say as say
 import agentware_lib.core.wholefile as wholefile
 import agentware_lib.ops.gitenv as gitenv
@@ -32,6 +33,11 @@ REMOTES = "refs/remotes/"
 SERVER = "refs/memfor/server"
 #: Beside a memory these are no other work: `logs` and `index.json` of an old one.
 _NO_WORK = ("LICENSE", "logs", "index.json")
+#: Every memory has some of these and hardly anything else has: with the first of them the
+#: memory of one person has begun.
+_BEGINS = (kblayout.MAIN_REL, kblayout.SENTINEL_REL, kblayout.SCHEMA_REL, "learnings",
+           "decisions")
+_OWN = kblayout.OWN_DIRS + kblayout.OWN_FILES
 _KEYS = ("branch", "remote", "goal", "place")
 
 
@@ -51,19 +57,66 @@ def holds(clone, rev):
     return known(clone, "%s:%s" % (rev, "" if clone.flat else clone.mem[0])) is not None
 
 
-def beside(clone, rev):
+def _at_the_top(clone, tree):
+    """The names in this tree that can be other work."""
+    return [name for name in gitenv.names(
+        clone.top, "ls-tree", "-z", "--full-tree", "--name-only", tree)
+        if not (name[0] == "." or name.endswith(".md") or name in _NO_WORK)]
+
+
+def _before(clone, rev):
+    """The state in which the memory of one person was made, at the top of a repository that
+    had other work: a commit; "" if it began with the repository; None if a shallow clone
+    does not show it.
+    """
+    first = gitenv.line(clone.top, "log", "--format=%H", rev, "--", *_BEGINS).split("\n")[-1]
+    if not first:
+        return rev  # not in git yet
+    return known(clone, first + "^") or (None if gitenv.asked(
+        clone.top, "rev-parse", "--is-shallow-repository") == "true" else "")
+
+
+def _older_work(clone, rev):
+    """What was at the top of the repository before somebody made his memory there, a code
+    project for instance -> a name, or None. After it he can keep there what he wants.
+    """
+    names = [name for name in _at_the_top(clone, rev) if name not in _OWN]
+    was = _before(clone, rev) if names else ""
+    if was:
+        have = _at_the_top(clone, was)
+        names = [name for name in names if name in have]
+    return names[0] if names and was != "" else None
+
+
+def narrow(clone):
+    """At the top of a repository with older work, only memfor's own folders and files are
+    the memory, and of these none that was there before. Else the save of a note would
+    commit what the person has open in his code.
+    """
+    if not clone.known or not clone.flat or clone.pre or not beside(clone, "HEAD"):
+        return
+    was = _before(clone, "HEAD")
+    have = gitenv.names(clone.top, "ls-tree", "-z", "--full-tree", "--name-only",
+                        was) if was else ()
+    clone.mem = [name for name in _OWN if name not in have]
+
+
+def beside(clone, rev, word=False):
     """A path in `rev` that is no memory, or None if the repository is its own.
 
-    Looked for at the top and in each folder on the way to the memory.
+    Looked for at the top and in each folder on the way to the memory. The memory of one
+    person at the top of a repository that had other work is such a case until a person has
+    said on which branch it is kept. `word`: he says it now.
     """
+    if clone.flat and not clone.pre:
+        return (None if word or not known(clone, rev) or written(clone)
+                else _older_work(clone, rev))
     at = ""
     for part in clone.pre.split("/")[:-1] + [None]:
         tree = "%s:%s" % (rev, at)
         if known(clone, tree):
-            for name in gitenv.names(clone.top, "ls-tree", "-z", "--full-tree",
-                                     "--name-only", tree):
-                if not (_is_memory(clone, name, part) or name[0] == "."
-                        or name.endswith(".md") or name in _NO_WORK):
+            for name in _at_the_top(clone, tree):
+                if not _is_memory(clone, name, part):
                     return at + name
         at += (part or "") + "/"
     return None
@@ -103,7 +156,17 @@ def larger(clone):
     kept = home(clone).get("branch")
     if kept:
         return None if kept != clone.branch() and not beside(clone, kept) else more
+    if clone.flat and not clone.pre:
+        return more
     return None if written(clone) or alone(clone, more) else more
+
+
+def not_sent(clone, more):
+    """Why nothing goes out of a repository that holds `more` beside the memory: a NotYet."""
+    return gitenv.NotYet(
+        "larger repository, one person" if clone.flat and not clone.pre else
+        "larger repository", path=more, open=short(clone.branch() or "(none)"),
+        folder=where(clone))
 
 
 # --- where git sends a branch ------------------------------------------------
@@ -465,8 +528,10 @@ _EXPORTS = [
     "known",
     "holds",
     "beside",
+    "narrow",
     "alone",
     "larger",
+    "not_sent",
     "follows",
     "lead",
     "pushes",

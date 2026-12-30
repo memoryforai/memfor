@@ -13,7 +13,8 @@ from unittest import mock
 from tests.unit.ops._kbsync_support import (  # noqa: F401
     SeamRestoringTest, _Args, _capture, _raiser, kbgit, kbsync, os, typedword,
     unittest)
-from tests.unit.ops._send_support import SendTestCase
+from tests.unit.ops._gitenv_support import gitenv
+from tests.unit.ops._send_support import OPS_LIST, SendTestCase, lines
 
 #: Absolute on every platform: on Windows `/kb` has no drive.
 KB = os.path.abspath("/kb")
@@ -219,6 +220,22 @@ class CmdKbGitMergeContinueTest(SeamRestoringTest):
         self.assertEqual(
             _capture(kbsync.cmd_kb_git_merge_continue, _Args(path=KB)),
             (0, "kb-git merge-continue: nothing to continue\n", ""))
+
+
+class OldRebaseTest(SendTestCase):
+
+    def test_the_way_out_of_a_rebase_that_an_older_engine_has_left(self):
+        """It had named this word. "Nothing to continue" left every note waiting."""
+        self.he({OPS_LIST: lines("his")})
+        self.put(OPS_LIST, lines("mine"))
+        self.git("commit", "-q", "-am", "mine")
+        self.git("fetch", "-q")
+        gitenv.git(self.repo, "rebase", "origin/main", ok=False)
+        rc, out, _err = _capture(kbsync.cmd_kb_git_merge_continue,
+                                 _Args(path=self.path("teams/ops")))
+        self.assertEqual(rc, 1)
+        self.assertIn("git rebase --continue", out)
+        self.assertTrue(os.path.isdir(self.path(".git/rebase-merge")))
 
 
 class CmdKbGitBranchTest(SendTestCase):

@@ -239,7 +239,7 @@ class PushTest(WordTestCase):
         self.assertEqual(self.push(), ("pushed", ""))
         self.assertEqual(self.there(name), b"n\n")
         self.assertEqual(self.there(OPS_LIST), lines())
-        self.assertEqual(self.push(), ("up to date, the server has all of it", ""))
+        self.assertEqual(self.push(), ("up to date, the server has all that is in git here", ""))
 
     def test_as_one(self):
         name = self.unsent("hunter2\n")

@@ -170,6 +170,37 @@ class CommittedTest(EmptyMergeTestCase):
         now = self.clone.head()
         self.assertEqual((self.committed(), self.clone.head()), ([], now))
 
+    def test_a_later_merge_does_not_say_that_all_is_in_it(self):
+        """The review before the merge: he pulls once more, and the first note was gone."""
+        self.advice()
+        self.git("switch", "-q", "his")
+        self.put("teams/ui/learnings/his2.md", "his second\n")
+        self.by_hand("second")
+        self.git("switch", "-q", "main")
+        self.assertEqual(self.merge().returncode, 0)
+        files = self.files()
+        self.assertNotIn(HIS, files)
+        self.assertEqual(self.committed(), ["nothing merged"])
+        self.assertEqual((self.files(), self.staged()), (files, []))
+        self.assertEqual(self.git("rev-list", "--merges", self.begun + ".."), "")
+        self.assertEqual(self.merge().returncode, 0)
+        self.assertEqual(self.text(HIS), b"his note\n")
+        self.assertEqual(self.text("teams/ui/learnings/his2.md"), b"his second\n")
+
+    def test_a_clash_that_he_has_resolved_for_himself_stays(self):
+        """Only what the others alone have changed shows that git has merged nothing."""
+        self.git("switch", "-q", "-c", "clash", "his~2")
+        self.put("README.md", "theirs\n")
+        self.by_hand("theirs")
+        self.git("switch", "-q", "main")
+        self.assertNotEqual(self.person("merge", "clash").returncode, 0)
+        self.put("README.md", "mine\n")
+        self.git("add", "README.md")
+        self.person("commit", "-q", "-m", "mine stands")
+        now = self.clone.head()
+        self.assertEqual(self.git("rev-list", "--merges", self.begun + "..").split(), [now])
+        self.assertEqual((self.committed(), self.clone.head()), ([], now))
+
     def test_one_that_the_server_has_stays(self):
         self.advice()
         self.git("push", "-q", "origin", "main")

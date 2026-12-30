@@ -13,7 +13,8 @@ of entry ids (agentware_lib.ops.staging); the read-only git state
 (agentware_lib.ops.kbgit); the index rebuild the gate calls (knowledge.index).
 
 Layer deps: ops.kbsync -> core (config/paths/personterminal/say) + knowledge.index +
-the same-layer siblings asideword, branchword, kbgit, staging and typedword.
+the same-layer siblings asideword, branchword, gitenv, kbgit, saverundo, staging and
+typedword.
 
 Determinism: no agent, no LLM, no RNG (INV-1).
 
@@ -33,7 +34,9 @@ import agentware_lib.core.say as say
 import agentware_lib.knowledge.index as index
 import agentware_lib.ops.asideword as asideword
 import agentware_lib.ops.branchword as branchword
+import agentware_lib.ops.gitenv as gitenv
 import agentware_lib.ops.kbgit as kbgit
+import agentware_lib.ops.saverundo as saverundo
 import agentware_lib.ops.staging as staging
 import agentware_lib.ops.typedword as typedword
 from agentware_lib.core.paths import REPO_ROOT
@@ -175,13 +178,21 @@ def cmd_kb_git_push(args):
 def cmd_kb_git_merge_continue(args):
     """There is nothing to continue any more: no merge ever stops half-way here.
 
-    The word still answers, for a loop script of an older day calls it. Same guards
-    as push, through the SAME `_resolve_sync_target`.
+    The word still answers, for a loop script of an older day calls it. An older engine
+    can have left a rebase open and named this word as the way out: then it says how git
+    ends it. Same guards as push, through the SAME `_resolve_sync_target`.
     """
     target, rc = _resolve_sync_target(args, "kb-git merge-continue",
                                       "nothing to continue")
     if target is None:
         return rc
+    clone = gitenv.Clone(target)
+    work = saverundo.opened(clone) if clone.known else None
+    if work and work.work:
+        print("kb-git merge-continue: a %s is open here, and git ends it. In %s, for each "
+              "file with both texts:  git add FILE  and then:  git %s --continue"
+              % (work.work, clone.top, work.work))
+        return 1
     print("kb-git merge-continue: nothing to continue")
     return 0
 

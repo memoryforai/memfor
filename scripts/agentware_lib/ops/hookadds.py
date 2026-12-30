@@ -2,14 +2,15 @@
 
 Owns: staged(), what the index has beside the last commit; put_back(), which takes out of
 the index what a hook has put there during memfor's commits; around_push(), which
-does it for the files that would wait for a person's word, after a push; PostCommit, the
-hook after a commit, which runs when all is in place; sift(), the look for the file
+does it for the files that would wait for a person's word, after a push; PostCommit, which
+hands git's settings without memfor's to the hooks of a commit, and runs the one after it
+when all is in place; sift(), the look for the file
 that a hook refuses; and own() and settle(): what memfor itself has staged is no word
 either, also if it is killed before the commit.
 Does NOT own: what a hook adds to a commit itself (agentware_lib.ops.saveadded); which
 files wait for a word (agentware_lib.ops.savehidden).
-Layer deps: ops -> core (gitio, wholefile) and ops (gitenv, gitobjects, savehidden,
-savelist, saverundo).
+Layer deps: ops -> core (gitio, wholefile) and ops (gitenv, gitlists, gitobjects,
+savehidden, savelist, saverundo).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 A person's `git add` is the word that a file goes to everybody. A hook that ends with
@@ -29,6 +30,7 @@ import subprocess
 import agentware_lib.core.gitio as gitio
 import agentware_lib.core.wholefile as wholefile
 import agentware_lib.ops.gitenv as gitenv
+import agentware_lib.ops.gitlists as gitlists
 import agentware_lib.ops.gitobjects as gitobjects
 import agentware_lib.ops.savehidden as savehidden
 import agentware_lib.ops.savelist as savelist
@@ -39,16 +41,17 @@ _AFTER = "post-commit"
 _OFF = "hook.%s.enabled" % _AFTER
 # Both below the git folder of this one worktree.
 _FOLDER, _NOTE = "/memfor/commit-hooks", "/memfor/own-staged"
-#: git calls it for each other hook of a commit of memfor's, and it calls the person's.
-#: That one gets git's settings without this folder: it may commit in another repository.
+#: git calls it for each hook of a commit of memfor's, and it calls the person's. That one
+#: gets none of memfor's settings, above all not this folder: it may commit in another
+#: repository, and there the hooks of the memory would run, and call themselves.
 _HAND_ON = b"""#!/bin/sh
-ours=" '%s"
-GIT_CONFIG_PARAMETERS=${GIT_CONFIG_PARAMETERS%%"$ours"*}
+GIT_CONFIG_PARAMETERS=$MEMFOR_LISTS
 export GIT_CONFIG_PARAMETERS
+[ -n "$MEMFOR_LISTS" ] || unset GIT_CONFIG_PARAMETERS
 hook=$MEMFOR_HOOKS/${0##*/}
-unset MEMFOR_HOOKS
+unset MEMFOR_HOOKS MEMFOR_LISTS
 exec "$hook" "$@"
-""" % _OFF.encode()
+"""
 
 
 def staged(clone):
@@ -144,11 +147,21 @@ def settle(clone):
     os.unlink(path)
 
 
-class PostCommit:
-    """The person's hook after a commit. git leaves it out of memfor's commits, and run()
-    calls it once, when files, index and branch are in place and no lock is held.
+def _lists(clone):
+    """The person's own lists of ignored files, which memfor's git gets as settings, in the
+    form in which git hands settings on to a hook.
+    """
+    words = gitlists.front(clone.top, gitenv.environment(), lambda words, env: gitenv.git(
+        clone.top, *words, ok=False, env=env, lists=False).stdout)
+    return " ".join("'%s'" % word.replace("'", "'\\''") for word in words[1::2])
 
-    front, env  for the `git commit`: words and variables. Empty if there is no such hook
+
+class PostCommit:
+    """The hooks of a person at a commit of memfor's. git leaves out the one after the
+    commit, and run() calls it once, when files, index and branch are in place and no lock
+    is held.
+
+    front, env  for the `git commit`: words and variables. Empty if there are no hooks
     due         True as soon as git has made a commit without it: see made()
     """
 
@@ -164,11 +177,11 @@ class PostCommit:
         self._listed = (any(row.endswith(" " + _AFTER) for row in said.split("\n"))
                         and not gitenv.git(clone.top, "hook", "list", _AFTER,
                                            ok=False).returncode)
-        if self._file or self._listed:
+        if hooks or self._file or self._listed:
             self._hand_on(hooks)
 
     def made(self):
-        self.due = bool(self.front)
+        self.due = bool(self._file or self._listed)
 
     def _hooks(self):
         """{name of a hook: its file}, those that git would run."""
@@ -190,9 +203,8 @@ class PostCommit:
             if savelist.read(path) != _HAND_ON:
                 wholefile.write_whole(path, _HAND_ON)
             os.chmod(path, 0o755)
-        # _OFF first: _HAND_ON takes away all that begins with it.
         self.front = ("-c", _OFF + "=false", "-c", "core.hooksPath=" + ours)
-        self.env = {"MEMFOR_HOOKS": self._folder}
+        self.env = {"MEMFOR_HOOKS": self._folder, "MEMFOR_LISTS": _lists(self.clone)}
 
     def run(self, lock):
         """Call it as git does. Like git, memfor asks not how it has ended. `lock()`: the
@@ -202,6 +214,9 @@ class PostCommit:
         near = os.path.realpath(own) == os.path.realpath(top + "/.git")
         env = dict(gitenv.environment(), GIT_EDITOR=":", GIT_PREFIX="",
                    GIT_INDEX_FILE=(".git" if near else own) + "/index")
+        lists = _lists(self.clone)
+        if lists:
+            env["GIT_CONFIG_PARAMETERS"] = lists
         shell = [gitio.git_bash() or "bash"] if os.name == "nt" else []
         with contextlib.suppress(OSError, gitenv.GitError), _no_word(self.clone, lock):
             command = ([gitenv.find_git(env), "hook", "run", "--ignore-missing", _AFTER]

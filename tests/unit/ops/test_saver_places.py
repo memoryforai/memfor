@@ -94,6 +94,24 @@ class PlacesOfAMemoryTest(SaverTestCase):
                          ["docs/memory/teams/ops/work/a.md", "src/app.py"])
         self.assertIn("M src/app.py", gitenv.line(big, "status", "--porcelain"))
 
+    def test_a_flat_memory_at_the_top_of_a_code_project(self):
+        """Neither what is open there nor what is staged goes into the commit."""
+        big = self.folder("big")
+        gitenv.git(big, "init", "-q", "-b", "main")
+        for name in ("src/app.py", "src/new.py", "MAIN.md", "learnings/a.md"):
+            os.makedirs(os.path.dirname(os.path.join(big, name)), exist_ok=True)
+            self.write(os.path.join(big, name), "x\n")
+        gitenv.git(big, "add", "src/app.py")
+        gitenv.git(big, "commit", "-q", "-m", "code")
+        self.write(os.path.join(big, "src", "app.py"), "at work\n")
+        gitenv.git(big, "add", "src/new.py")
+        answer = saver.save(big, None)
+        self.assertEqual((self.told(answer), answer.state), ("", "here"))
+        self.assertEqual(gitenv.names(big, "ls-tree", "-r", "-z", "--name-only", "main"),
+                         ["MAIN.md", "learnings/a.md", "src/app.py"])
+        self.assertEqual(gitenv.line(big, "status", "--porcelain").split("\n"),
+                         ["M src/app.py", "A  src/new.py"])
+
     def test_the_repository_of_the_program_is_refused(self):
         note = self.note("ops", "a.md")
         with mock.patch.object(paths, "REPO_ROOT", self.repo):

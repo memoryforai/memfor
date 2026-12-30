@@ -273,7 +273,7 @@ def pushed(target, as_one=False, limit=None):
     elif sent.why:
         line = "skipped — %s (not sent; not blocking work)" % _reason(sent)
     else:
-        line = "pushed" if sent.pushes else "up to date, the server has all of it"
+        line = "pushed" if sent.pushes else "up to date, the server has all that is in git here"
     return _word(line, went, sent, said)
 
 

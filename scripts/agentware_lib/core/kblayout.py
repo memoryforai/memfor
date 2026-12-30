@@ -2,7 +2,7 @@
 
 Owns: the knowledge-dir-relative layout NAMES — the `.initialized` sentinel, the
 entry document (`MAIN.md`), the derived index (`index.json`), the `.gitignore`
-rules/content, whether a memory is one without teams (`flat`), the non-indexed dir tuple and the list of what memfor sends by
+rules/content, whether a memory is one without teams (`flat`, `has_teams`), the non-indexed dir tuple and the list of what memfor sends by
 itself (`OWN_DIRS`, `OWN_FILES`) — plus the idempotent
 `_ensure_kb_gitignore` scaffolder and the read-only `kb_pointable` target guard
 that answers "is this directory safe to point the KB pointer at?".
@@ -203,6 +203,17 @@ def _ensure_kb_gitignore(kdir):
     return "appended"
 
 
+#: The folders that somebody has used as a memory with teams, in this process.
+_WITH_TEAMS = set()
+
+
+def has_teams(folder):
+    """Whoever works for `teams/<name>` of this memory says so: it has teams then, also if
+    nothing in the folders of an older one shows it.
+    """
+    _WITH_TEAMS.add(os.path.realpath(folder))
+
+
 def flat(folder):
     """Is this the memory of one person or one team, without teams in it?
 
@@ -213,6 +224,8 @@ def flat(folder):
     teams = os.path.join(folder, orgkeys.ORG_TEAMS_DIR)
     if not os.path.isdir(teams):
         return True
+    if os.path.realpath(folder) in _WITH_TEAMS:
+        return False
     if (not any(os.path.isfile(os.path.join(folder, name)) for name in (MAIN_REL, SENTINEL_REL))
             or os.path.lexists(os.path.join(folder, *orgkeys.ORG_REGISTRY_REL.split("/")))):
         return False
@@ -283,6 +296,7 @@ _EXPORTS = [
     "OWN_DIRS",
     "OWN_FILES",
     "_ensure_kb_gitignore",
+    "has_teams",
     "flat",
     "_gitignore_rule_line",
 ]

@@ -5,6 +5,7 @@ answers.
 """
 
 import os
+import shutil
 import unittest
 from unittest import mock
 
@@ -184,6 +185,27 @@ class ListedTest(SaverTestCase):
             self.assertFalse(own(self.clone, OPS + "Private/a.md"))
         same.assert_called_once_with(self.clone.on_disk(OPS + "Learnings"),
                                      self.clone.on_disk(OPS + "learnings"))
+
+
+class OldNameTest(SaverTestCase):
+
+    def old_name(self, team):
+        return sorted(savelist.old_name(self.clone, team, self.files()))
+
+    def test_a_team_that_was_renamed_in_the_folder(self):
+        old = ["teams/ui/.team-id", "teams/ui/work/list.md"]
+        self.assertEqual(self.old_name("ui"), [])
+        self.move("teams/ui", "teams/ux")
+        self.assertEqual((self.old_name("ux"), self.old_name("ops")), (old, []))
+        self.git("add", "-A")
+        self.assertEqual(self.old_name("ux"), old, "as `git mv` leaves it")
+        self.git("commit", "-q", "-m", "ux")
+        self.assertEqual(self.old_name("ux"), [])
+
+    def test_a_copy_and_a_new_team(self):
+        shutil.copytree(self.path("teams/ui"), self.path("teams/copy"))
+        self.note("new", ".team-id", "id-new\n")
+        self.assertEqual((self.old_name("copy"), self.old_name("new")), ([], []))
 
 
 class HeldTest(SaverTestCase):

@@ -226,6 +226,8 @@ def branch(folder, name=None, limit=WAIT):
 
 def _said(clone, every):
     more = savebranch.larger(clone)
+    if more and clone.flat and not clone.pre:
+        raise savebranch.not_sent(clone, more)
     if more:
         return REFUSED, [("branch, larger repository", dict(path=more))]
     data = savebranch.home(clone)
@@ -241,7 +243,7 @@ def _noted(clone, every, new):
     if new not in every:
         return REFUSED, [("no such branch", dict(
             branch=short(new), branches=sorted(short(b) for b in every)))]
-    more = savebranch.beside(clone, new) if known(clone, new) else None
+    more = savebranch.beside(clone, new, word=True) if known(clone, new) else None
     if more:
         return _beside_other_work(clone, every, new, data, more)
     others = [b for b in [*every, *savebranch.mains(clone)] if b != new]

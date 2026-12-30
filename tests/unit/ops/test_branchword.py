@@ -4,6 +4,7 @@ A person says on which branch the memory is kept. Notes that lie only on another
 branch are named, and a line of git is printed only if nothing comes back with it.
 """
 
+import shutil
 import unittest
 
 from tests.unit.ops._gitenv_support import gitenv
@@ -154,6 +155,19 @@ class NotedTest(WordCase):
         code, said = self.word("main")
         self.assertEqual(code, 0)
         self.assertIn("git merge --ff --no-edit 'x;y'", said)
+
+    def test_the_memory_of_one_person_beside_older_work(self):
+        """The question names what would go out; his word answers it."""
+        shutil.rmtree(self.path("teams"))
+        self.put("src/app.py")
+        self.by_hand("code")
+        self.put("MAIN.md")
+        self.by_hand("a memory")
+        self.clone = gitenv.Clone(self.repo)
+        self.assertTrue(self.clone.flat)
+        self.assertIn("this folder held src before the memory was made in it", self.word()[1])
+        self.assertEqual((self.word("main")[0], self.kept_on()), (0, "main"))
+        self.assertEqual(self.word()[0], 0)
 
     def test_beside_other_work(self):
         """Without a name, and for a branch with code, the word names what is there."""

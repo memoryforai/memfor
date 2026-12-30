@@ -277,7 +277,7 @@ class WordsTest(WritersTestCase):
                                     "--max-retries", "0"), (0, "kb-git push: pushed\n", ""))
         self.assertEqual(self.there(OPS + "learnings/a.md"), b"a\n")
         self.assertEqual(self.words("push", "--on-prose-conflict", "abort"), (
-            0, "kb-git push: up to date, the server has all of it\n", ""))
+            0, "kb-git push: up to date, the server has all that is in git here\n", ""))
         self.assertEqual(self.words("pull"), (0, "kb-git pull: up to date\n", ""))
         self.assertEqual(self.words("merge-continue"), (
             0, "kb-git merge-continue: nothing to continue\n", ""))

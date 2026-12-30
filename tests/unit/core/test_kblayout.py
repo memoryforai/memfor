@@ -61,6 +61,16 @@ class FlatTest(LayoutTestCase):
             os.makedirs(os.path.join(self.folder, "teams", "arsenal"))
             self.assertTrue(kblayout.flat(self.folder))
 
+    def test_an_older_one_in_which_somebody_works_for_a_team(self):
+        """Nothing in its folders shows the teams: whoever names one of them does."""
+        self.put("MAIN.md")
+        self.put("teams/ops/MAIN.md")
+        self.assertTrue(kblayout.flat(self.folder))
+        self.addCleanup(kblayout._WITH_TEAMS.clear)
+        kblayout.has_teams(self.folder + os.sep)
+        self.assertFalse(kblayout.flat(self.folder))
+        self.assertTrue(kblayout.flat(os.path.join(self.folder, "teams", "ops")))
+
 
 class GitignoreTest(LayoutTestCase):
 

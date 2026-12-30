@@ -2,13 +2,13 @@
 
 Owns: look(), asked after every fetch and before anything is merged or sent: does the
 server still have all that this clone has had from it, is it the same memory, and is
-it only a memory; private(), what may not go back there; seen(), those states; the
+it only a memory; view(), those questions with my names of the teams; private(), what may not go back there; seen(), those states; the
 lines for a new clone.
 Does NOT own: the fetch (agentware_lib.ops.saveserver); teams, locks and members in
 the fetched state (agentware_lib.ops.fetchedlook); the note of the branch
 (agentware_lib.ops.savebranch); the sentences (agentware_lib.core.say).
-Layer deps: ops -> core (config) and ops (branchword, gitenv, gitobjects, savebranch,
-saveserver).
+Layer deps: ops -> core (config) and ops (branchword, fetchedlook, gitenv, gitobjects,
+savebranch, saveserver).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 Somebody who takes a password out of a memory makes its history anew. The old one
@@ -23,6 +23,7 @@ import tempfile
 
 import agentware_lib.core.config as config
 import agentware_lib.ops.branchword as branchword
+import agentware_lib.ops.fetchedlook as fetchedlook
 import agentware_lib.ops.gitenv as gitenv
 import agentware_lib.ops.gitobjects as gitobjects
 import agentware_lib.ops.savebranch as savebranch
@@ -133,6 +134,35 @@ def _named(clone, rev, files):
     if said.returncode not in (0, 1):
         raise gitenv.GitError(gitenv.why(said))
     return set(gitenv.in_groups(said.stdout))
+
+
+def view(clone, base, ours, up, runs):
+    """The look into the state `up` of the server -> fetchedlook.Look.
+
+    If a team has got a new name here, and the server has news, both states are taken as if
+    the team had been called so there: what a colleague has written into the old folder
+    meanwhile stands in the new one then. The state of the server with the new name is a
+    commit of its own, and the merge stands on it.
+    """
+    look = fetchedlook.Look(clone, base, ours, up, runs)
+    if not look.called or gitobjects.contains(clone.top, ours, up):
+        return look
+    return fetchedlook.Look(clone, _called(clone, base, look.called), ours,
+                            _called(clone, up, look.called), runs, look.called)
+
+
+def _called(clone, rev, names):
+    """A commit on `rev`, in which these teams have their new names. A file whose place is
+    taken there keeps the old one.
+    """
+    have, new = gitobjects.entries(clone.top, rev), {}
+    for path, entry in have.items():
+        name = names.get(clone.team_of(path))
+        to = name and clone.folder(name) + clone.inner(path)
+        if to and to not in have:
+            new.update({path: None, to: entry})
+    return gitobjects.make(clone, rev, new, [rev], "chore(kb): %s" % ", ".join(
+        "teams/%s is called %s now" % pair for pair in sorted(names.items())))
 
 
 def private(look, added=()):

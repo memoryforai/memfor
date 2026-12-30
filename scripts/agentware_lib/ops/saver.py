@@ -100,6 +100,7 @@ class _Job:
 
     def __init__(self, clone, team, area, title, beside=()):
         self.team, self.title, self.beside = team, title, beside
+        savebranch.narrow(clone)
         # Not only a part of the team's folder, nor all teams at once.
         self.whole = area is None and bool(team or clone.flat)
         self.area = (clone.folder(team) if self.whole
@@ -364,6 +365,7 @@ def _commit(clone, job, index):
     """
     _ready(clone, job)
     known = _tidy(clone, job)
+    job.beside = [*job.beside, *savelist.old_name(clone, job.team, known)]
     before = hookadds.staged(clone)
     names = savelist.filters(clone)
     go, no, look, was = _staged(clone, job, known, names)

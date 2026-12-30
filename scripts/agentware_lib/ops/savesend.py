@@ -144,8 +144,7 @@ class _Send:
 
     def _merged(self, base, ours, up):
         """The second half of a round: the server's state may be merged."""
-        self.view = (fetchedlook.Look(self.clone, base, ours, up, self.runs) if up
-                     else None)
+        self.view = savelook.view(self.clone, base, ours, up, self.runs) if up else None
         self._member()
         if ours and (self.may_push and self._locked(base, ours, up)
                      or self._private(base, ours, up)):
@@ -213,6 +212,7 @@ class _Send:
         hit = {}
         for path in gitobjects.changed(self.clone.top, base, ours) if shut else ():
             team = self.clone.team_of(self.view.follow(path) or "")
+            team = self.view.called.get(team, team)
             if team in shut:
                 hit.setdefault(team, []).append(path)
         for team, files in sorted(hit.items()):
@@ -261,7 +261,7 @@ class _Send:
         if found:
             raise NotYet(found[0], **found[1])
         if up:
-            self._nothing_lost(base, ours, up, new)
+            self._nothing_lost(self.view.base, ours, self.view.up, new)
 
     def _nothing_lost(self, base, ours, up, new):
         """No entry may be gone that neither side has deleted or laid on the shelf."""
@@ -521,8 +521,7 @@ def _rounds(at_work, limit):
     clone, began = at_work.clone, time.monotonic()
     more = savebranch.larger(clone)
     if more:
-        raise NotYet("larger repository", path=more,
-                     open=short(clone.branch() or "(none)"))
+        raise savebranch.not_sent(clone, more)
     home = savebranch.home(clone)
     if not home:
         raise savebranch.unknown(clone)

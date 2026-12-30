@@ -100,7 +100,7 @@ _257 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.foreignfolder` | `tests/unit/core/test_foreignfolder.py` | 3 |
 | `agentware_lib.core.frontmatter` | `tests/unit/core/test_frontmatter.py` | 34 |
 | `agentware_lib.core.gitio` | `tests/unit/core/test_gitio.py` | 29 |
-| `agentware_lib.core.kblayout` | `tests/unit/core/test_kblayout.py` | 25 |
+| `agentware_lib.core.kblayout` | `tests/unit/core/test_kblayout.py` | 27 |
 | `agentware_lib.core.linkedpath` | `tests/unit/core/test_linkedpath.py` | 7 |
 | `agentware_lib.core.notenames` | `tests/unit/core/test_notenames.py` | 12 |
 | `agentware_lib.core.orgidentity` | `tests/unit/core/test_orgidentity.py` | 2 |
@@ -187,16 +187,16 @@ _257 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.ops.deriveretrieval` | `tests/unit/ops/test_deriveretrieval.py` | 2 |
 | `agentware_lib.ops.emptymerge` | `tests/unit/ops/test_emptymerge.py` | 4 |
 | `agentware_lib.ops.failureladder` | `tests/unit/ops/test_failureladder.py` | 0 |
-| `agentware_lib.ops.fetchedlook` | `tests/unit/ops/test_fetchedlook.py` | 7 |
+| `agentware_lib.ops.fetchedlook` | `tests/unit/ops/test_fetchedlook.py` | 9 |
 | `agentware_lib.ops.fleet.fleetguard` | `tests/unit/ops/test_fleetguard.py` | 0 |
 | `agentware_lib.ops.fleet.fleetreport` | `tests/unit/ops/test_fleetreport.py` | 0 |
 | `agentware_lib.ops.fleet.fleetshard` | `tests/unit/ops/test_fleetshard.py` | 2 |
 | `agentware_lib.ops.fleet.fleettemplates` | `tests/unit/ops/test_fleettemplates.py` | 0 |
 | `agentware_lib.ops.freshness` | `tests/unit/ops/test_freshness.py` | 5 |
-| `agentware_lib.ops.gitenv` | `tests/unit/ops/test_gitenv.py` | 33 |
+| `agentware_lib.ops.gitenv` | `tests/unit/ops/test_gitenv.py` | 34 |
 | `agentware_lib.ops.gitguards` | `tests/unit/ops/test_gitguards.py` | 1 |
 | `agentware_lib.ops.gitindex` | `tests/unit/ops/test_gitindex.py` | 2 |
-| `agentware_lib.ops.gitlists` | `tests/unit/ops/test_gitlists.py` | 3 |
+| `agentware_lib.ops.gitlists` | `tests/unit/ops/test_gitlists.py` | 4 |
 | `agentware_lib.ops.gitlogin` | `tests/unit/ops/test_gitlogin.py` | 0 |
 | `agentware_lib.ops.gitobjects` | `tests/unit/ops/test_gitobjects.py` | 24 |
 | `agentware_lib.ops.hookadds` | `tests/unit/ops/test_hookadds.py` | 3 |
@@ -257,7 +257,7 @@ _257 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.ops.savemerge` | `tests/unit/ops/test_savemerge.py` | 3 |
 | `agentware_lib.ops.savemove` | `tests/unit/ops/test_savemove.py` | 3 |
 | `agentware_lib.ops.saver` | `tests/unit/ops/test_saver.py` | 11 |
-| `agentware_lib.ops.saverundo` | `tests/unit/ops/test_saverundo.py` | 15 |
+| `agentware_lib.ops.saverundo` | `tests/unit/ops/test_saverundo.py` | 16 |
 | `agentware_lib.ops.savesend` | `tests/unit/ops/test_savesend.py` | 3 |
 | `agentware_lib.ops.saveserver` | `tests/unit/ops/test_saveserver.py` | 3 |
 | `agentware_lib.ops.savewaits` | `tests/unit/ops/test_savewaits.py` | 1 |

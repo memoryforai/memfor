@@ -34,6 +34,7 @@ import sys
 
 import agentware_lib.core.config as config
 import agentware_lib.core.frontmatter as frontmatter
+import agentware_lib.core.kblayout as kblayout
 import agentware_lib.core.orgkeys as orgkeys
 import agentware_lib.core.say as say
 # The staging ALLOWLIST moved to its own module when this file crossed the 600-line
@@ -194,6 +195,7 @@ def _memory_of(target):
         above = os.path.dirname(here)
         team = re.search(r"(?:^|/)%s/([^/]+)/$" % orgkeys.ORG_TEAMS_DIR, clone.pre)
         if team:
+            kblayout.has_teams(os.path.dirname(above))
             return os.path.dirname(above), team.group(1), None
         if (os.path.basename(here) == orgkeys.ORG_SHARED_DIR and clone.pre
                 and os.path.isdir(os.path.join(above, orgkeys.ORG_TEAMS_DIR))):

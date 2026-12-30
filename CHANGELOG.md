@@ -24,7 +24,9 @@ out.
   uncommitted. `agentware config --set-push off` keeps notes on this computer.
 - **A memory inside a larger repository**, for example beside code, is only committed
   there. It is no longer fetched, merged or sent, neither by a save nor by `kb-git pull`
-  and `kb-git push`. The way out is a repository of its own.
+  and `kb-git push`. The way out is a repository of its own. The same holds for a memory of
+  one person that was made at the top of an older folder with other files, which was sent
+  whole until now: type `agentware kb-git branch NAME` once if that is what you want.
 - **A file that you take out of git by hand leaves it for everybody** at the next save,
   also from the folders of all other computers. Working files of editors are never sent.
 - **A memory is kept on one branch.** What is written while another one is open waits and
@@ -57,7 +59,7 @@ They can delete unfinished work. This is not new, and a later version refuses th
 memory with teams. `docs/plans/261226-one-start.md` has the full list.
 
 - **README, SECURITY and the guide say "100% private memory"** in place of "no
-  account, no telemetry". Nothing is sent anywhere as of this change.
+  account, no telemetry". Nothing is sent to memfor as of this change.
 
 ### Fixed
 
@@ -104,6 +106,8 @@ memory with teams. `docs/plans/261226-one-start.md` has the full list.
   line, the server's line stands and your whole text lies aside, with its place named.
   `kb-git merge-continue` still answers and has nothing to do; `--on-prose-conflict` and
   `--max-retries` are accepted and have no effect.
+  If the server refuses or cannot be reached, `kb-git push` says so and ends with exit
+  code 0: the notes are safe in git here. A script of yours has to read the answer.
 - **`kb-git pull` brings the news beside your own unsent notes**, and sends nothing.
   It used to skip as soon as both sides had something new. `pull` and `push` also bring
   back what is missing in a team folder that has lost its `.team-id`.
@@ -168,8 +172,8 @@ memory with teams. `docs/plans/261226-one-start.md` has the full list.
   `.gitignore` was gone. Now a new file goes by itself only from a folder that memfor
   makes (`work/`, `learnings/`, `projects/` and the others that its commands write into),
   and memfor's own files at the top of the team. Every other new file stays here and is
-  named, with what to type: `git add` for that one file. `kb-git status` lists all that
-  wait. It stops neither the other notes nor a loop. Files that git has already go as
+  named, with what to type: `git add` for that one file. If several wait, the answer names
+  the first and their number; `git status` lists all. It stops neither the other notes nor a loop. Files that git has already go as
   before, and if you move a note to such a place, the old one stays for the others until
   you have decided. Who puts a private file into one of memfor's folders sends it, unless
   git ignores it there.
@@ -213,7 +217,8 @@ memory with teams. `docs/plans/261226-one-start.md` has the full list.
   `GIT_CONFIG_GLOBAL` names. If git cannot answer, nothing is brought in. `skill promote` leaves
   what git ignores in the old folder too and names it.
 - **A renamed team takes its rules along.** What git ignored or encrypted under the old name
-  of a team stays here under the new one too, also if two teams swap their names.
+  of a team stays here under the new one too, also if two teams swap their names. Who renames
+  the team himself changes the old name in his `.gitignore` himself, before the next save.
 - **All notes gone at once always stops the save**, also if one of them is held for another
   reason. And a deletion is held for a copy only if the two have a line in common.
 - **A note that was taken out of git, deleted and written anew goes out again**, as soon
@@ -362,7 +367,7 @@ memory with teams. `docs/plans/261226-one-start.md` has the full list.
   `~/.memfor/private/`. It goes by itself when it is no longer needed. **`kb-git
   aside`** lists what lies there and `kb-git aside --done N` clears one entry; a text
   that lies nowhere else never goes without your word.
-- **`kb-git status` says what waits and why**: on stderr, in words, beside the
+- **`kb-git status` says that something waits, and why**: on stderr, in words, beside the
   unchanged fields and the unchanged `--format json`.
 - **An installation ends with a clear word.** `agentware register-install` is the
   last step of the onboarding. It checks that git, bash, jq and Claude Code or

@@ -14,6 +14,7 @@ from tests.unit.ops._gitenv_support import gitenv
 from tests.unit.ops._send_support import OPS_LIST, SendTestCase, lines
 
 import agentware_lib.core.config as config  # noqa: E402
+import agentware_lib.ops.fetchedlook as fetchedlook  # noqa: E402
 import agentware_lib.ops.savebranch as savebranch  # noqa: E402
 import agentware_lib.ops.savelook as savelook  # noqa: E402
 import agentware_lib.ops.savesend as savesend  # noqa: E402
@@ -263,6 +264,72 @@ class BeginningsTest(LookTestCase):
         self.save("ops", self.note("ops", "o.md"))
         self.assertRegex(savelook.foreign(self.clone, "HEAD", up),
                          r"^[0-9a-f]{7,} \(my own\)$")
+
+
+class RenamedHereTest(LookTestCase):
+    """I give a team another name, and the others do not know that yet."""
+
+    def renamed(self, how="commit"):
+        self.first_save()
+        self.git("mv", "teams/ui", "teams/ux")
+        if how == "commit":
+            self.git("commit", "-q", "-m", "ui is ux")
+
+    def on_the_server(self, *more):
+        names = self.server("ls-tree", "-r", "--name-only", "main").split("\n")
+        self.assertEqual([n for n in names if n.startswith("teams/u")],
+                         sorted(["teams/ux/.team-id", "teams/ux/work/list.md", *more]))
+
+    def test_the_new_name_goes_to_the_others(self):
+        for how in ("commit", "only staged"):
+            with self.subTest(how):
+                self.renamed(how)
+                self.assertSent(self.saves("ux", self.note("ux", "a.md")), "teams/ux/work/a.md")
+                self.on_the_server("teams/ux/work/a.md")
+            SendTestCase.setUp(self)
+
+    def test_what_a_colleague_writes_meanwhile_stands_in_the_new_folder(self):
+        self.renamed()
+        self.he({"teams/ui/work/list.md": lines("his"), "teams/ui/work/his.md": "his\n"})
+        self.put("teams/ux/work/list.md", lines("one", "mine"))
+        self.assertSent(self.saves("ux", "teams/ux/work/list.md"))
+        self.on_the_server("teams/ux/work/his.md")
+        self.assertEqual(self.there("teams/ux/work/list.md"), lines("his", "mine"))
+        self.assertEqual(self.read("teams/ux/work/his.md"), b"his\n")
+        self.assertFalse(os.path.exists(self.path("teams/ui/work/his.md")))
+        self.he({"teams/ux/work/more.md": "more\n"})  # his next pull is an ordinary one
+
+    def test_both_have_renamed_it(self):
+        """The name that reached the server first stands."""
+        self.renamed()
+        gitenv.git(self.his, "pull", "-q", "--ff-only")
+        gitenv.git(self.his, "mv", "teams/ui", "teams/web")
+        self.he({"teams/web/work/his.md": "his\n"})
+        self.saves("ops", self.note("ops", "b.md"))
+        self.assertEqual(self.sent.state, "sent", self.words(self.sent))
+        names = self.server("ls-tree", "-r", "--name-only", "main")
+        self.assertIn("teams/web/work/list.md", names)
+        self.assertNotIn("teams/ui/", names)
+        self.assertNotIn("teams/ux/", names)
+
+    def test_a_locked_team_is_found_under_its_new_name(self):
+        self.renamed()
+        self.he({"teams/ui/.memory-lock.json": '{"who": "ben", "computer": "b", '
+                 '"since": "2026-12-26T09:12:00Z", "why": "moving", "start": ""}'})
+        note = self.note("ux", "a.md")
+        sent = self.saves("ux", note, me=fetchedlook.Me("ana", "macbook", ""))
+        self.assertIn("ben", self.words(sent))
+        self.assertIsNone(self.there(note))
+        self.assertEqual(self.read(note), b"n\n")
+
+    def test_a_file_whose_place_is_taken_keeps_the_old_one(self):
+        self.put("teams/ux/work/list.md", "another\n")
+        self.by_hand()
+        rev = savelook._called(self.clone, self.git("rev-parse", "HEAD"), {"ui": "ux"})
+        self.assertEqual((self.text("teams/ui/work/list.md", rev),
+                          self.text("teams/ux/work/list.md", rev),
+                          self.text("teams/ux/.team-id", rev)),
+                         (lines(), b"another\n", b"id-ui\n"))
 
 
 class PrivateTest(LookTestCase):

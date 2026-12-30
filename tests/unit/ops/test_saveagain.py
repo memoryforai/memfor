@@ -150,6 +150,13 @@ class AsOneTest(AgainTestCase):
         self.put(ONE, "newer\n")
         self.stops("as-one stops", file=ONE)
 
+    def test_a_file_at_the_top_counts_too(self):
+        """Review of pull request 1: what he had just taken out went to the server."""
+        self.put("README.md", "secret\n")
+        self.by_hand("my own")
+        self.put("README.md", "taken out\n")
+        self.stops("as-one stops", file="README.md")
+
     def test_a_key_in_the_last_text(self):
         self.wait(ONE)
         self.put(TWO, "a line\n" + KEY)

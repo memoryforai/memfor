@@ -5,6 +5,7 @@ A hook of the person's that types `git add -A` gives no word in his name.
 
 import os
 import unittest
+from unittest import mock
 
 from tests.unit.ops._saver_support import At, SaverTestCase
 from tests.unit.ops._send_support import OPS_LIST, SendTestCase
@@ -123,6 +124,54 @@ class OrdinaryStateTest(SaverTestCase):
         self.assertEqual(gitenv.line(other, "ls-tree", "--name-only", "HEAD"), "n.md")
         self.assertTrue(os.path.exists(other + "/.git/ran"))
         self.assertIn(note, self.files())
+
+    def test_a_hook_before_the_commit_that_commits_in_another_repository(self):
+        """The review before the merge: with memfor's `core.hooksPath` the hook of the memory
+        ran there too, and called itself without an end. DEPTH ends that here.
+        """
+        other = self.folder("an other")
+        gitenv.git(other, "init", "-q")
+        self.hook(other + "/.git/hooks", "pre-commit", "echo its own >> .git/ran\n")
+        text = ("[ -n \"$DEPTH\" ] && { : > '%s/again'; exit 0; }\nexport DEPTH=1\n"
+                "unset GIT_INDEX_FILE GIT_DIR\ncd '%s' || exit 1\necho x >> n.md\n"
+                "git add -A\ngit commit -q -m \"seen:$(git config core.hooksPath)\"\nexit 0\n"
+                % (self.slashes(self.clone.own), self.slashes(other)))
+        n = 0
+        for after in ("", "exit 0\n"):
+            if after:
+                self.after(after)
+            for name in ("pre-commit", "prepare-commit-msg", "commit-msg"):
+                n += 1
+                with self.subTest(name, after=bool(after)):
+                    self.hook(self.clone.common + "/hooks", name, text)
+                    note = self.note("ops", "n%d.md" % n)
+                    self.assertSaved(self.save("ops", note), note)
+                    os.unlink(self.clone.common + "/hooks/" + name)
+                    self.assertFalse(os.path.exists(self.clone.own + "/again"))
+                    with open(other + "/.git/ran", encoding="utf-8") as f:
+                        self.assertEqual(f.read(), "its own\n" * n)
+        self.assertEqual(gitenv.line(other, "log", "-1", "--format=%s"), "seen:")
+
+    def test_a_hook_gets_the_person_s_lists_and_nothing_else_of_memfor_s(self):
+        lists = self.folder("it's mine")
+        os.makedirs(lists + "/git")
+        self.write(lists + "/git/ignore", "secret.md\n")
+        look = ("{ git config --get-all core.symlinks; git config core.hooksPath; "
+                "git config core.excludesFile; git check-ignore secret.md; "
+                "echo \"$MEMFOR_HOOKS$MEMFOR_LISTS.\"; } > '%s/%s' 2>&1\nexit 0\n")
+        for name in ("pre-commit", "post-commit"):
+            self.hook(self.clone.common + "/hooks", name,
+                      look % (self.slashes(self.clone.own), name))
+        with mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": lists}):
+            note = self.note("ops", "n.md")
+            self.assertSaved(self.save("ops", note), note)
+        by_hand = self.git("config", "--local", "--get-all", "core.symlinks", ok=False)
+        for name in ("pre-commit", "post-commit"):
+            with open(self.clone.own + "/" + name, encoding="utf-8") as f:
+                said = f.read().split("\n")
+            with self.subTest(name):
+                self.assertEqual(said, [*filter(None, [by_hand]), lists + "/git/ignore",
+                                        "secret.md", ".", ""])
 
     def test_the_other_hooks_run_as_before(self):
         """What a hook before the commit stages belongs to it. The folder has a space."""

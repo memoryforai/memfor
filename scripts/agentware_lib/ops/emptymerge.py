@@ -97,15 +97,16 @@ def ended(clone):
 def _brings_nothing(top, commit, first=None, *others):
     """Do the `others` have something new that this merge has left out, and is nothing of
     theirs in it? Also true for `merge -s ours`: only for a time in which memfor held the
-    lock it is to be taken for an accident.
+    lock it is to be taken for an accident. Only what they alone have changed shows it: in a
+    file that both have changed, his own line can be what he has decided.
     """
     changed = gitobjects.changed(top, first, commit)
     for other in others:
         begun = gitenv.asked(top, "merge-base", first, other)
         mine = gitobjects.changed(top, begun, first) if begun else {}
         new = {path for path, (old, now) in gitobjects.changed(top, begun, other).items()
-               if mine.get(path, (old, old))[1] != now} if begun else ()
-        if not new or new.intersection(changed):
+               if mine.get(path, (old, old))[1] != now} if begun else set()
+        if not new.difference(mine) or new.intersection(changed):
             return False
     return bool(others)
 
@@ -114,7 +115,9 @@ def committed(clone, begun, since):
     """Those that a person has closed with a commit after the commit `begun` and the time
     `since`, in nanoseconds, are no merges any more: the commits that are not sent yet are
     made anew without them. What else he has committed stays, word for word, and no file
-    changes. The index is ours.
+    changes. A later merge on top of one says that all of the others' work is in it, and
+    what the first has left out is not: it becomes an ordinary commit, and the next save
+    merges. The index is ours.
     """
     now, new = clone.head(), {}
     if not now:
@@ -131,7 +134,7 @@ def committed(clone, begun, since):
                            if gitobjects.changed(clone.top, parents[0], commit) else first)
         elif any(parent in new for parent in parents):
             new[commit] = gitobjects.once_more(
-                clone, commit, {}, [new.get(parent, parent) for parent in parents])
+                clone, commit, {}, [new.get(parents[0], parents[0])])
     if now in new:
         saverundo.must(clone, "update-ref", "-m", "memfor save", "HEAD", new[now], now)
         _found.add(clone.own)

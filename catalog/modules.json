@@ -5740,6 +5740,7 @@
         "_gitignore_rule_line",
         "_kb_schema_read",
         "flat",
+        "has_teams",
         "kb_pointable"
       ],
       "depended_on_by": [
@@ -5761,11 +5762,13 @@
         "agentware_lib.ops.orgmigrate",
         "agentware_lib.ops.planlint",
         "agentware_lib.ops.prefercapture",
+        "agentware_lib.ops.savebranch",
         "agentware_lib.ops.savelist",
         "agentware_lib.ops.savelists",
         "agentware_lib.ops.savemove",
         "agentware_lib.ops.saver",
         "agentware_lib.ops.savewritten",
+        "agentware_lib.ops.staging",
         "agentware_lib.ops.team",
         "agentware_lib.retrieval.vectorcache"
       ],
@@ -5777,7 +5780,7 @@
       "layer": "core",
       "name": "agentware_lib.core.kblayout",
       "not_owns": "config.env values or knowledge-dir resolution (see agentware_lib.core.config), repo-root/CLI anchors (see agentware_lib.core.paths), or the index.json SCHEMA and its readers/writers (see agentware_lib.knowledge.index, which imports INDEX_REL from here so the filename has exactly one definition).",
-      "owns": "the knowledge-dir-relative layout NAMES — the `.initialized` sentinel, the entry document (`MAIN.md`), the derived index (`index.json`), the `.gitignore` rules/content, whether a memory is one without teams (`flat`), the non-indexed dir tuple and the list of what memfor sends by itself (`OWN_DIRS`, `OWN_FILES`) — plus the idempotent `_ensure_kb_gitignore` scaffolder and the read-only `kb_pointable` target guard that answers \"is this directory safe to point the KB pointer at?\".",
+      "owns": "the knowledge-dir-relative layout NAMES — the `.initialized` sentinel, the entry document (`MAIN.md`), the derived index (`index.json`), the `.gitignore` rules/content, whether a memory is one without teams (`flat`, `has_teams`), the non-indexed dir tuple and the list of what memfor sends by itself (`OWN_DIRS`, `OWN_FILES`) — plus the idempotent `_ensure_kb_gitignore` scaffolder and the read-only `kb_pointable` target guard that answers \"is this directory safe to point the KB pointer at?\".",
       "path": "scripts/agentware_lib/core/kblayout.py",
       "test_file": "tests/unit/core/test_kblayout.py",
       "test_file_present": true,
@@ -7307,7 +7310,8 @@
       "anchor_symbols": [
         "_dream_commit",
         "_dream_send",
-        "_dream_step_kb_git"
+        "_dream_step_kb_git",
+        "_dream_waits"
       ],
       "depended_on_by": [
         "agentware_lib.features.dreamsteps.registry"
@@ -10026,6 +10030,7 @@
         "_join_fields",
         "_join_rows",
         "_key",
+        "_my_name",
         "_name_of",
         "_renamed",
         "_rows",
@@ -10033,6 +10038,7 @@
         "_untouched",
         "_was_a_copy",
         "_word",
+        "called_here",
         "is_mine",
         "join_registry",
         "memory_lock",
@@ -10043,6 +10049,8 @@
       "depended_on_by": [
         "agentware_lib.ops.saveanswer",
         "agentware_lib.ops.savehidden",
+        "agentware_lib.ops.savelist",
+        "agentware_lib.ops.savelook",
         "agentware_lib.ops.savemerge",
         "agentware_lib.ops.savemove",
         "agentware_lib.ops.savesend",
@@ -10059,7 +10067,7 @@
       "layer": "ops",
       "name": "agentware_lib.ops.fetchedlook",
       "not_owns": "fetching, merging or sending; any file: it only reads. What a person is told, and the shelf, are the caller's. It writes no `run.json` and no lock.",
-      "owns": "Look, the questions to a fetched commit: which teams have moved or gone (moved, follow), who has locked a team (locks), whether a person is still a member (membership), which plans another run holds (held); and join_registry(), which joins the member list row by row.",
+      "owns": "Look, the questions to a fetched commit: which teams have moved or gone (moved, called_here, follow), who has locked a team (locks), whether a person is still a member (membership), which plans another run holds (held); and join_registry(), which joins the member list row by row.",
       "path": "scripts/agentware_lib/ops/fetchedlook.py",
       "test_file": "tests/unit/ops/test_fetchedlook.py",
       "test_file_present": true,
@@ -10272,6 +10280,7 @@
         "agentware_lib.ops.gitobjects",
         "agentware_lib.ops.hookadds",
         "agentware_lib.ops.kbgit",
+        "agentware_lib.ops.kbsync",
         "agentware_lib.ops.saveadded",
         "agentware_lib.ops.saveagain",
         "agentware_lib.ops.saveanswer",
@@ -10372,6 +10381,7 @@
       "depended_on_by": [
         "agentware_lib.features.dreamsched",
         "agentware_lib.ops.gitenv",
+        "agentware_lib.ops.hookadds",
         "agentware_lib.ops.tickcmd"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
@@ -10467,6 +10477,7 @@
     {
       "anchor_symbols": [
         "PostCommit",
+        "_lists",
         "_no_word",
         "_own",
         "_start",
@@ -10487,6 +10498,7 @@
         "agentware_lib.core.gitio",
         "agentware_lib.core.wholefile",
         "agentware_lib.ops.gitenv",
+        "agentware_lib.ops.gitlists",
         "agentware_lib.ops.gitobjects",
         "agentware_lib.ops.savehidden",
         "agentware_lib.ops.savelist",
@@ -10495,7 +10507,7 @@
       "layer": "ops",
       "name": "agentware_lib.ops.hookadds",
       "not_owns": "what a hook adds to a commit itself (agentware_lib.ops.saveadded); which files wait for a word (agentware_lib.ops.savehidden).",
-      "owns": "staged(), what the index has beside the last commit; put_back(), which takes out of the index what a hook has put there during memfor's commits; around_push(), which does it for the files that would wait for a person's word, after a push; PostCommit, the hook after a commit, which runs when all is in place; sift(), the look for the file that a hook refuses; and own() and settle(): what memfor itself has staged is no word either, also if it is killed before the commit.",
+      "owns": "staged(), what the index has beside the last commit; put_back(), which takes out of the index what a hook has put there during memfor's commits; around_push(), which does it for the files that would wait for a person's word, after a push; PostCommit, which hands git's settings without memfor's to the hooks of a commit, and runs the one after it when all is in place; sift(), the look for the file that a hook refuses; and own() and settle(): what memfor itself has staged is no word either, also if it is killed before the commit.",
       "path": "scripts/agentware_lib/ops/hookadds.py",
       "test_file": "tests/unit/ops/test_hookadds.py",
       "test_file_present": true,
@@ -10634,7 +10646,9 @@
         "agentware_lib.core.say",
         "agentware_lib.ops.asideword",
         "agentware_lib.ops.branchword",
+        "agentware_lib.ops.gitenv",
         "agentware_lib.ops.kbgit",
+        "agentware_lib.ops.saverundo",
         "agentware_lib.ops.staging",
         "agentware_lib.ops.typedword"
       ],
@@ -12309,10 +12323,13 @@
         "REMOTES",
         "SERVER",
         "_as_it_is_called",
+        "_at_the_top",
+        "_before",
         "_candidate",
         "_had",
         "_is_memory",
         "_moved_here",
+        "_older_work",
         "_on_disk",
         "_one_place",
         "_pushed_as",
@@ -12332,6 +12349,8 @@
         "lead",
         "leads_on",
         "mains",
+        "narrow",
+        "not_sent",
         "note",
         "noted",
         "now",
@@ -12359,6 +12378,7 @@
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
+        "agentware_lib.core.kblayout",
         "agentware_lib.core.say",
         "agentware_lib.core.wholefile",
         "agentware_lib.ops.gitenv"
@@ -12366,7 +12386,7 @@
       "layer": "ops",
       "name": "agentware_lib.ops.savebranch",
       "not_owns": "the word `kb-git branch` (agentware_lib.ops.branchword); commits (agentware_lib.ops.saver); any question to a server, for none is asked here.",
-      "owns": "memfor's note of that branch (written, note, begin, keep), what is obvious without a note (obvious, home, noted), the question if nothing is (unknown), the refusal on another branch (elsewhere), the place of a memory (lead, spot), another one that git pushes to (pushes), and whether the memory lies in a larger repository (beside, larger).",
+      "owns": "memfor's note of that branch (written, note, begin, keep), what is obvious without a note (obvious, home, noted), the question if nothing is (unknown), the refusal on another branch (elsewhere), the place of a memory (lead, spot), another one that git pushes to (pushes), and whether the memory lies in a larger repository (beside, larger, not_sent, narrow).",
       "path": "scripts/agentware_lib/ops/savebranch.py",
       "test_file": "tests/unit/ops/test_savebranch.py",
       "test_file_present": true,
@@ -12565,6 +12585,7 @@
         "must_work",
         "named_badly",
         "not_taken",
+        "old_name",
         "only_renamed",
         "own",
         "read",
@@ -12596,6 +12617,7 @@
         "agentware_lib.core.notenames",
         "agentware_lib.core.teamid",
         "agentware_lib.core.wholefile",
+        "agentware_lib.ops.fetchedlook",
         "agentware_lib.ops.gitenv",
         "agentware_lib.ops.gitobjects",
         "agentware_lib.ops.kbstage"
@@ -12603,7 +12625,7 @@
       "layer": "ops",
       "name": "agentware_lib.ops.savelist",
       "not_owns": "types, sizes and sinks (agentware_lib.ops.kbstage, asked here); names (agentware_lib.core.notenames); the commit (agentware_lib.ops.saver). It only looks, and writes nothing but the list of the deletions that wait.",
-      "owns": "listed(), the files of one team that may go into git and those that are left out, each with its reason; which deletions wait: only_renamed(), carried_away(), named_badly(), emptied(), lost_id(); hidden(), what git ignores and holds the text of a missing note; may_stay(), which of the files that a hook has added may stay in the commit; and filters(), the filters of this clone, which have to work for each file, and filters_now(), which one each file has.",
+      "owns": "listed(), the files of one team that may go into git and those that are left out, each with its reason; which deletions wait: only_renamed(), carried_away(), named_badly(), emptied(), lost_id(); old_name(), the folder that a renamed team has left; hidden(), what git ignores and holds the text of a missing note; may_stay(), which of the files that a hook has added may stay in the commit; and filters(), the filters of this clone, which have to work for each file, and filters_now(), which one each file has.",
       "path": "scripts/agentware_lib/ops/savelist.py",
       "test_file": "tests/unit/ops/test_savelist.py",
       "test_file_present": true,
@@ -12640,6 +12662,7 @@
       "anchor_symbols": [
         "_another_clone",
         "_before",
+        "_called",
         "_commits",
         "_had_a_branch",
         "_kept",
@@ -12659,7 +12682,8 @@
         "made_anew",
         "new_clone",
         "private",
-        "seen"
+        "seen",
+        "view"
       ],
       "depended_on_by": [
         "agentware_lib.ops.saveagain",
@@ -12668,6 +12692,7 @@
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
         "agentware_lib.ops.branchword",
+        "agentware_lib.ops.fetchedlook",
         "agentware_lib.ops.gitenv",
         "agentware_lib.ops.gitobjects",
         "agentware_lib.ops.savebranch",
@@ -12676,7 +12701,7 @@
       "layer": "ops",
       "name": "agentware_lib.ops.savelook",
       "not_owns": "the fetch (agentware_lib.ops.saveserver); teams, locks and members in the fetched state (agentware_lib.ops.fetchedlook); the note of the branch (agentware_lib.ops.savebranch); the sentences (agentware_lib.core.say).",
-      "owns": "look(), asked after every fetch and before anything is merged or sent: does the server still have all that this clone has had from it, is it the same memory, and is it only a memory; private(), what may not go back there; seen(), those states; the lines for a new clone.",
+      "owns": "look(), asked after every fetch and before anything is merged or sent: does the server still have all that this clone has had from it, is it the same memory, and is it only a memory; view(), those questions with my names of the teams; private(), what may not go back there; seen(), those states; the lines for a new clone.",
       "path": "scripts/agentware_lib/ops/savelook.py",
       "test_file": "tests/unit/ops/test_savelook.py",
       "test_file_present": true,
@@ -12889,6 +12914,7 @@
         "agentware_lib.ops.asideword",
         "agentware_lib.ops.emptymerge",
         "agentware_lib.ops.hookadds",
+        "agentware_lib.ops.kbsync",
         "agentware_lib.ops.saveadded",
         "agentware_lib.ops.saveagain",
         "agentware_lib.ops.savecopy",
@@ -13712,6 +13738,7 @@
       "depends_on": [
         "agentware_lib.core.frontmatter",
         "agentware_lib.core.gitio",
+        "agentware_lib.core.kblayout",
         "agentware_lib.core.orgkeys",
         "agentware_lib.core.paths",
         "agentware_lib.core.say",

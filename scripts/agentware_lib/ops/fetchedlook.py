@@ -1,7 +1,7 @@
 """agentware_lib.ops.fetchedlook — the look into the server's state before anything is merged (layer: ops).
 
 Owns: Look, the questions to a fetched commit: which teams have moved or gone
-(moved, follow), who has locked a team (locks), whether a person is still a member
+(moved, called_here, follow), who has locked a team (locks), whether a person is still a member
 (membership), which plans another run holds (held); and join_registry(), which joins
 the member list row by row.
 Does NOT own: fetching, merging or sending; any file: it only reads. What a person is
@@ -117,16 +117,39 @@ def moved(mine, theirs, base=None):
     one. Until then its name says which of the two it is.
     """
     here, there, had = _ids(mine), _ids(theirs), _ids(base or ())
-    out = {}
+    own, out = called_here(mine, theirs, base), {}
     for name, id_ in here.items():
         now = there.get(name)
-        if now == id_ or _was_a_copy(had, name, id_, now):
+        if now == id_ or _my_name(own, had, there, name, id_) or _was_a_copy(
+                had, name, id_, now):
             continue
         copy = list(here.values()).count(id_) > 1
         its_name = _name_of(id_, there, here if copy else ())
         new = name not in had if copy else id_ not in had.values() and not its_name
         if not (new and now is None and base is not None):
             out[name] = its_name
+    return out
+
+
+def _my_name(own, had, there, name, id_):
+    """I have given this name: to a team of old, or to a new one, as it has become free."""
+    return name in own.values() or (
+        name in own and id_ not in {*had.values(), *there.values()})
+
+
+def called_here(mine, theirs, base):
+    """{the name of a team there: my name for it}, for each team that has got a new name
+    here, and the others still have the old one. That name goes to them. If somebody else
+    has given it another name too, his stands: see moved().
+    """
+    here, there, had = _ids(mine), _ids(theirs), _ids(base or ())
+    out = {}
+    for name, id_ in here.items():
+        old = _name_of(id_, had, ())
+        if (old and there.get(old) == id_ and here.get(old) != id_
+                and name not in there and name not in had
+                and all(list(ids.values()).count(id_) == 1 for ids in (here, there, had))):
+            out[old] = name
     return out
 
 
@@ -153,13 +176,16 @@ class Look:
 
     `base` is the commit that both sides had, None without one; `ours` and `up` are
     my commit and the server's; `runs` the numbers of the runs of this computer.
+    `called`: see called_here(); given, `base` and `up` have these names already.
     """
 
-    def __init__(self, clone, base, ours, up, runs=()):
+    def __init__(self, clone, base, ours, up, runs=(), called=None):
         self.clone, self.base, self.ours, self.up = clone, base, ours, up
         self.runs = frozenset(runs)
         self.mine, self.theirs = teams(clone, ours), teams(clone, up)
-        self.moved = moved(self.mine, self.theirs, teams(clone, base))
+        had = teams(clone, base)
+        self.moved = moved(self.mine, self.theirs, had)
+        self.called = called or called_here(self.mine, self.theirs, had)
         self.unreadable = []  # run.json files that cannot be read, after held()
 
     def follow(self, path):
@@ -171,8 +197,10 @@ class Look:
         return name and self.clone.folder(name) + self.clone.inner(path)
 
     def locks(self, me=None):
-        """{team there: MemoryLock}, those that somebody else holds."""
-        return {t.name: t.lock for t in self.theirs
+        """{team there: MemoryLock}, those that somebody else holds. A team that has got
+        a new name here stands under that one.
+        """
+        return {self.called.get(t.name, t.name): t.lock for t in self.theirs
                 if t.lock and not is_mine(t.lock, me)}
 
     # --- the member list
@@ -422,6 +450,7 @@ _EXPORTS = [
     "memory_lock",
     "is_mine",
     "teams",
+    "called_here",
     "moved",
     "Look",
     "join_registry",

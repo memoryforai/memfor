@@ -25,8 +25,10 @@ What was wrong before:
 ## Does the engine behave differently?
 
 Yes, and that is the purpose. `CHANGELOG.md` begins with what everybody who shares a memory has to
-know. The words, options and exit codes of `kb-git` stay; `--on-prose-conflict` and `--max-retries`
-are accepted and have no effect. An older engine can work beside this one in the same memory.
+know. The words and options of `kb-git` stay; `--on-prose-conflict` and `--max-retries` are accepted
+and have no effect. One exit code is new: a `kb-git push` that the server refuses ends with 0 and says
+"not sent yet" with the reason, where it ended with 1. The notes are safe here, and the next save tries
+again. A script has to read the answer. An older engine can work beside this one in the same memory.
 
 **One change was asked for separately, because it is about private files.** memfor sends by itself
 only what lies in the folders it makes (`work/`, `learnings/`, `projects/` and so on). Any other new
@@ -69,7 +71,7 @@ Other changes to what is sent:
 | # | Task | Checked by |
 |---|---|---|
 | 1 | Tests run in an empty environment with a throw-away home: `tests/clean.sh` | `tests/gates/test_clean_wrapper.py` with planted variables that lead to a decoy |
-| 2 | Tools for this work: checksums of the live settings, a look for private names before each push | Planted faults, each has to be found |
+| 2 | Tools for this work: a check that the tests change no settings, and one that no private name is pushed | Planted faults, each has to be found |
 | 3 | Jobs on macOS, Linux and Windows: `.github/workflows/start.yml` | The jobs themselves |
 | 4 | Git gets a fixed environment, files are written whole, all sentences in one place | `test_gitenv.py`, `test_wholefile.py`, `test_say.py` |
 | 5 | No lock, no write | `test_no_lock_no_write.py`: a row for every command |
@@ -84,7 +86,7 @@ Other changes to what is sent:
 | 14 | Teams with ids; `team create` and `team register` save by themselves | `test_teamid.py`, `test_team_made.py` |
 | 15 | One file per run in `fleet/` | `test_fleetshard.py`, `test_day_of_change.py` |
 | 16 | The older engine beside the new one; load; attacks | `test_older_engine.py`, `tests/load/`, see below |
-| 17 | Rehearsal of the day of the change | `test_day_of_change.py`, and a rehearsal on a copy of a real memory |
+| 17 | Rehearsal of the day of the change | `test_day_of_change.py`, and a rehearsal on a copy of a memory in use |
 | 18 | This document, the guide, the changelog, all checks on one commit | The checks named below |
 
 ## Decisions
@@ -127,15 +129,16 @@ The results for exactly the commit that is offered stand in the text of the pull
 | Check | What it does |
 |---|---|
 | Full test | All tests, all gates of `tests/_ci_gate.py`. A skipped test that is not on a fixed list is red |
-| Load | 301 cases, and nine series: among them a kill after every step, two and more computers at once, a full disk, slow and refusing servers, a person who types git at every step |
+| Load | 305 cases, and nine series: among them a kill after every step, two and more computers at once, a full disk, slow and refusing servers, a person who types git at every step |
 | `tests/load/` | Many saves at once, with a kill (at least 290 of them), with disturbances, and by hand |
 | Three systems | The jobs `start` on macOS, Linux and Windows; the full test on macOS; load on macOS |
 | The older engine | The engine of `c8ca279` and this one save and send in turn on two clones |
-| Rehearsal | Copies of a real memory: the day of the change, with a loop of the old engine at work, and the way back |
+| Rehearsal | Copies of a memory in use: the day of the change, with a loop of the old engine at work, and the way back |
 | Two versions of git | 2.43 and 2.56 |
 
-No test was skipped or made weaker for this. 109 tests described the old way with its rebase. 89 of
-them are gone with it, and what they protected has tests of the new way.
+No test was skipped or made weaker for this. Before there were 7,676 tests, now there are 8,892. 116
+are gone: most of them described the old way with its rebase, the others functions that nothing calls
+any more. What they protected has tests of the new way.
 
 ## What turned out differently
 
@@ -169,6 +172,21 @@ real Codex model: the tests use the real Codex program with a stand-in for the m
   the pull once more instead.
 - **A hook that reads its words from a variable of your shell** lets everything pass, for memfor's git
   does not get that variable. Keep the list in a file.
+- **After a kill, do not end a merge that brought nothing.** If memfor is killed while it holds git's
+  lock and git (older than 2.46) then says "commit the result", type the pull again instead. memfor
+  puts such a commit right with its next save, but not if you have pushed it yourself before: then the
+  news of the others are gone from the branch and stand only in its history.
+- **Two teams that swap their names in one commit that was not sent yet** are swapped back, with all
+  their notes. Take a third name in between, and let memfor send each step.
+- **A hook that a setting of git names** (from git 2.54 on) and that runs before the commit gets
+  memfor's own settings of git.
+- **There is no command to rename a team.** And who renames the folder by hand has to change the old
+  name in his `.gitignore` himself.
+- `kb-git status` names no single file that waits; `git status` does.
+- `skill promote` takes a file along that you have taken out of git without ignoring it.
+- `ingest` reads hidden folders too, for example the bin of an Obsidian vault. Look at the preview.
+- The name of a plan or note that memfor holds back can stand in the plans of the night, in the title
+  of a commit of the loop and in `fleet/`. Its text does not.
 - The look for keys does not know every form: a key of another company, in base64, in a packed file, or
   broken over two lines goes in. A test key of Stripe and what may be a password are only named.
 - A rebase of yours with `--autostash` that ends just while memfor saves can break off at its last step:
@@ -186,8 +204,11 @@ real Codex model: the tests use the real Codex program with a stand-in for the m
 
 1. In every clone: `agentware kb-git push` has to say that all is sent, and `agentware kb-git aside`
    that nothing lies aside. The older engine knows neither the shelf nor `--as-one`.
-2. Take the jobs `start (…)` out of the required checks, if they were made required.
-3. Revert the merge commit of this pull request.
+2. **In every clone, look at `git status` and move every file that must not go to the others out of the
+   memory, or ignore it.** The older engine sends every new file at its next save: also those that this
+   version has kept back and named, for example a private file or a note with a key.
+3. Take the jobs `start (…)` out of the required checks, if they were made required.
+4. Revert the merge commit of this pull request.
 
 Nothing was converted, so there is nothing to convert back: the history is plain git. `.team-id` and
 the ids in the member list stay, and the older engine ignores them. It will send working files of

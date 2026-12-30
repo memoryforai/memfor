@@ -307,8 +307,20 @@ SAVING_PROBES = {
     "kb:a-hook-after-the-commit-sees-the-ordinary-state": {
         "kind": "replace",
         "path": "scripts/agentware_lib/ops/hookadds.py",
-        "find": "        if self._file or self._listed:",
+        "find": "        if hooks or self._file or self._listed:",
         "replace": "        if False:"
+    },
+    "kb:a-project-that-was-there-first-is-no-memory": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/savebranch.py",
+        "find": "    clone.mem = [name for name in _OWN if name not in have]",
+        "replace": "    del have"
+    },
+    "kb:a-team-s-new-name-goes-to-the-others": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/savelook.py",
+        "find": "    if not look.called or gitobjects.contains(clone.top, ours, up):",
+        "replace": "    if look:"
     },
     "kb:memfor-s-own-staging-is-no-word": {
         "kind": "replace",

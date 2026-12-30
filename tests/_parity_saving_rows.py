@@ -324,6 +324,19 @@ SAVING_ROWS = (
      LOCAL, 22, "tests.unit.ops.test_hookadds",
      "let git call it: a `git pull &` in there writes the others' news into a copy that is "
      "thrown away, and the next commit deletes them for all"),
+    ("kb:a-project-that-was-there-first-is-no-memory", "kb_integrity",
+     "The memory of one person at the top of a repository that had other work before "
+     "(`ops.savebranch.narrow`): memfor commits only its own folders and files, and sends "
+     "nothing until a person has said it",
+     LOCAL, 22, "tests.unit.ops.test_saver_places",
+     "take the whole repository for the memory: what is open in the code is committed with "
+     "the next note, and goes out"),
+    ("kb:a-team-s-new-name-goes-to-the-others", "kb_integrity",
+     "A team that has got another name here takes along what the others write into the old "
+     "folder meanwhile (`ops.savelook.view`)",
+     LOCAL, 22, "tests.unit.ops.test_savelook",
+     "take their old name for the newer one: my rename is undone here, or the team stands "
+     "there twice"),
     ("kb:memfor-s-own-staging-is-no-word", "kb_integrity",
      "What memfor has staged itself is no longer staged after a kill or an error "
      "(`ops.hookadds.settle`)",

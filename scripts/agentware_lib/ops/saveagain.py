@@ -130,8 +130,8 @@ def as_one(clone, note, ours, limit):
             raise savelook.made_anew(clone, note)
         base = gitenv.asked(clone.top, "merge-base", ours, up) if up else None
     waits = gitobjects.changed(clone.top, base, ours)
-    for path in gitenv.names(clone.top, "diff", "-z", "--name-only", "--no-renames",
-                             "HEAD", "--", *clone.mem):
+    # Of the whole repository: a README.md at the top that he has committed waits too.
+    for path in gitenv.names(clone.top, "diff", "-z", "--name-only", "--no-renames", "HEAD"):
         if path in waits:
             raise NotYet("as-one stops", file=path)
     found = savekeys.in_change(clone, base, ours)

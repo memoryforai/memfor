@@ -29,6 +29,17 @@ class KbGitTest(NightTestCase):
         self.assertEqual(self.step(), {"status": "ok", "committed": False, "sha": "-",
                                        "pushed": False})
 
+    def test_what_was_written_without_a_network_goes_too(self):
+        """Review of pull request 1: with nothing new to commit it waited on, unsaid."""
+        self.put(ONE)
+        os.rename(self.hub, self.hub + ".off")
+        self.step()
+        os.rename(self.hub + ".off", self.hub)
+        result = self.step()
+        self.assertEqual((result["status"], result["committed"], result["pushed"]),
+                         ("ok", False, True), result)
+        self.assertEqual(self.there(ONE), b"n\n")
+
     def test_what_is_not_sent_is_not_called_sent(self):
         self.put(ONE)
         os.rename(self.hub, self.hub + ".off")

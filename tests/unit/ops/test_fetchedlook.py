@@ -137,10 +137,36 @@ class TeamsTest(LookTestCase):
                  {"ops": None}),
                 ("no copy: I made another team of this name", {"ops": "n"}, one, one,
                  {"ops": None}),
+                ("I have renamed it, and he has not", {"core": "x"}, one, one, {}),
+                ("and I made a new team of the old name", {"core": "x", "ops": "n"}, one,
+                 one, {}),
+                ("both have renamed it, and his stands", {"core": "x"}, {"run": "x"}, one,
+                 {"core": "run"}),
+                ("I have renamed it, and he took it away", {"core": "x"}, {}, one,
+                 {"core": None}),
                 ("no copy: two have swapped their names", {"a": "x", "b": "y"},
                  {"a": "y", "b": "x"}, {"a": "x", "b": "y"}, {"a": "b", "b": "a"})):
             with self.subTest(text_):
                 self.assertEqual(self.copies(mine, theirs, base), want)
+
+    def test_a_name_that_i_have_given(self):
+        one = {"ops": "x"}
+        for text_, mine, theirs, base, want in (
+                ("he has the old one", {"core": "x"}, one, one, {"ops": "core"}),
+                ("a new team has the old one here", {"core": "x", "ops": "n"}, one, one,
+                 {"ops": "core"}),
+                ("he has given another one", {"core": "x"}, {"run": "x"}, one, {}),
+                ("he has the new one already", {"core": "x"}, {"core": "x"}, one, {}),
+                ("he has another team of that name", {"core": "x"},
+                 {"ops": "x", "core": "n"}, one, {}),
+                ("two have swapped their names", {"a": "y", "b": "x"},
+                 {"a": "x", "b": "y"}, {"a": "x", "b": "y"}, {}),
+                ("a copy of a folder", {"core": "x", "ops": "x"}, one, one, {}),
+                ("nobody had it before", {"core": "x"}, one, {}, {})):
+            with self.subTest(text_):
+                teams = ([fetchedlook.Team(n, i, None) for n, i in side.items()]
+                         for side in (mine, theirs, base))
+                self.assertEqual(fetchedlook.called_here(*teams), want)
 
     def test_without_a_common_state(self):
         self.on_their_side()

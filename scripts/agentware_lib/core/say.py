@@ -115,6 +115,8 @@ _NO_BEGINNING = (
 _HOOK = ("Not in git: the git hook of this memory refuses it: {reason}\n"
          "Change the text; the next save takes it along.")
 _LEFT_OUT = "left out: {file}: {why}. It stays only in this folder."
+_ALSO_HOLDS = "this repository also holds {path}, which is no memory"
+_BESIDE_WORK = _ALSO_HOLDS + ": memfor commits its files on the open branch and sends nothing."
 _UNTIL = " Until then {notes} [stays|stay] for the others."
 _TAKEN_BACK = "somebody has taken back what this clone had received from the server ({commit})."
 _BRING_OVER = "To bring them along, type, " + _WHERE + ":  {switch}  then  {merge}"
@@ -157,9 +159,12 @@ _SAVED = {
     "not sent, other branch": ("saved", "Not sent yet: " + _KEPT_ELSEWHERE
                                + ". The next save there sends it."),
     "larger repository": (
-        "saved", "It is in git on branch {open}, not sent: this repository also "
-        "holds {path}, which is no memory.\nmemfor sends and fetches nothing here. "
-        "Take it out, or give the memory a repository of its own."),
+        "saved", "It is in git on branch {open}, not sent: " + _ALSO_HOLDS + ".\nmemfor "
+        "sends and fetches nothing here. Take it out, or give the memory a repository of its own."),
+    "larger repository, one person": (
+        "saved", "It is in git on branch {open}, not sent: this folder held {path} before the "
+        "memory was made in it. Is all of it to go to everybody with the notes? Then say it once, "
+        + _WHERE + ":\n  {keep_open}\nElse give the memory a repository of its own."),
     "taken back": (
         "saved", "Not sent: " + _TAKEN_BACK + "\nAsk who did it. Until then nothing "
         "is mixed or sent. If it was meant so: clone the memory again beside this "
@@ -243,8 +248,8 @@ _SAVED = {
         "commit {commit} waits beside it, so memfor takes nothing back. Put that "
         "right, then:\n  {as_one}"),
     "as-one stops": (
-        None, "not sent: {file} has text here that is not in git yet, so an older text "
-        "of it would go out.\nSave it first, or move it out of the memory."),
+        None, "not sent: {file} has text here that is not in git yet, and an older one would "
+        "go out.\nSave it. If it cannot be saved: copy it elsewhere, then  git restore {file}"),
     # --- keys and passwords: file, line and kind, never the text
     "looks like a key": (
         "written", "Not in git: line {line} looks like a key ({what}). Take it out, "
@@ -296,8 +301,8 @@ _SAVED = {
         "written", "Not in git yet: something else was opened in git during this save, "
         "and this memory is kept on branch {branch}. A copy lies in {shelf}."),
     "open work": (
-        "written", "Not in git yet: you have an open {work} in this folder. If you give "
-        "it up, git may throw away what was written meanwhile: a copy lies in {shelf}."),
+        "written", "Not in git yet: you have an open {work} here. Finish it: if you give it up, "
+        "git may throw away all notes since then, and a copy lies in {shelf} only of these."),
     "no copy": (None, "no copy was made of {file}: {why}."),
     "lost then": (
         None, "{first} no longer holds what was written while {when}. It is kept in "
@@ -444,14 +449,11 @@ _SAVED = {
     "other notes, on purpose": (None, _BRANCH_HAS_MORE + _ON_PURPOSE),
     "other notes, two beginnings": (None, _BRANCH_HAS_MORE + _TWO_BEGINNINGS),
     "other notes wait in several": (None, _BRANCH_HOLDS + _ALSO + _BRING_OVER),
-    "other notes wait in several, on purpose": (
-        None, _BRANCH_HOLDS + _ALSO + _ON_PURPOSE),
+    "other notes wait in several, on purpose": (None, _BRANCH_HOLDS + _ALSO + _ON_PURPOSE),
     "other notes wait in several, two beginnings": (
         None, _BRANCH_HOLDS + _ALSO + _TWO_BEGINNINGS),
     "kept on, larger": (
-        None, "this memory is kept on branch {branch} from now on. But this repository "
-        "also holds {path}, which is no memory: memfor commits its files on the open "
-        "branch and sends nothing."),
+        None, "this memory is kept on branch {branch} from now on. But " + _BESIDE_WORK),
     "a person says this": (
         None, "only a person says this. Type it in a terminal of your own:  {keep}"),
     "no such branch": (
@@ -462,9 +464,7 @@ _SAVED = {
     "branch with other work": (
         None, "branch {branch} also holds {path}, which is no memory. Nothing was "
         "changed."),
-    "branch, larger repository": (
-        None, "this repository also holds {path}, which is no memory: memfor commits "
-        "its files on the open branch and sends nothing."),
+    "branch, larger repository": (None, _BESIDE_WORK),
     "branch refused, notes wait": (
         None, _BRANCH_HOLDS + "Nothing was changed.\n" + _BRING_OVER),
     "branch refused, two beginnings": (

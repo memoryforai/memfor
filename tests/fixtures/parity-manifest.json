@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 636,
+    "rows": 638,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 133,
@@ -42,7 +42,7 @@
       "dream_maintenance": 7,
       "env_config": 83,
       "evaluation_quality": 4,
-      "kb_integrity": 70,
+      "kb_integrity": 72,
       "loop_orchestration": 7,
       "modularity": 21,
       "org_team": 7,
@@ -51,13 +51,13 @@
       "test_corpus": 256
     },
     "by_status": {
-      "required": 625,
+      "required": 627,
       "excluded": 5,
       "superseded": 6
     },
     "by_verification": {
       "generated": 485,
-      "curated": 146,
+      "curated": 148,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -3538,7 +3538,7 @@
         "probe": {
           "kind": "replace",
           "path": "scripts/agentware_lib/ops/hookadds.py",
-          "find": "        if self._file or self._listed:",
+          "find": "        if hooks or self._file or self._listed:",
           "replace": "        if False:"
         }
       }
@@ -3901,6 +3901,27 @@
       }
     },
     {
+      "id": "kb:a-project-that-was-there-first-is-no-memory",
+      "dimension": "kb_integrity",
+      "capability": "The memory of one person at the top of a repository that had other work before (`ops.savebranch.narrow`): memfor commits only its own folders and files, and sends nothing until a person has said it",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_saver_places",
+        "mutation": "take the whole repository for the memory: what is open in the code is committed with the next note, and goes out",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/savebranch.py",
+          "find": "    clone.mem = [name for name in _OWN if name not in have]",
+          "replace": "    del have"
+        }
+      }
+    },
+    {
       "id": "kb:a-rebase-never-meets-the-lock",
       "dimension": "kb_integrity",
       "capability": "Before memfor takes git's lock it looks whether a rebase of the person is running (`saveindex.Held.take`), for git takes that lock anew for each commit of it",
@@ -4002,6 +4023,27 @@
           "path": "scripts/agentware_lib/ops/fetchedlook.py",
           "find": "        if not (new and now is None and base is not None):",
           "replace": "        if True:"
+        }
+      }
+    },
+    {
+      "id": "kb:a-team-s-new-name-goes-to-the-others",
+      "dimension": "kb_integrity",
+      "capability": "A team that has got another name here takes along what the others write into the old folder meanwhile (`ops.savelook.view`)",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_savelook",
+        "mutation": "take their old name for the newer one: my rename is undone here, or the team stands there twice",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/savelook.py",
+          "find": "    if not look.called or gitobjects.contains(clone.top, ours, up):",
+          "replace": "    if look:"
         }
       }
     },
