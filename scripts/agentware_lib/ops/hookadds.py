@@ -148,11 +148,12 @@ def settle(clone):
 
 
 def _lists(clone):
-    """The person's own lists of ignored files, which memfor's git gets as settings, in the
-    form in which git hands settings on to a hook.
+    """The person's own lists of ignored files, and the name that he has not given to git:
+    memfor's git gets both as settings. In the form in which git hands settings on to a hook.
     """
-    words = gitlists.front(clone.top, gitenv.environment(), lambda words, env: gitenv.git(
-        clone.top, *words, ok=False, env=env, lists=False).stdout)
+    words = [*clone.who(), *gitlists.front(
+        clone.top, gitenv.environment(), lambda words, env: gitenv.git(
+            clone.top, *words, ok=False, env=env, lists=False).stdout)]
     return " ".join("'%s'" % word.replace("'", "'\\''") for word in words[1::2])
 
 

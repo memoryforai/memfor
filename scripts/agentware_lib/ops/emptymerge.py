@@ -97,16 +97,17 @@ def ended(clone):
 def _brings_nothing(top, commit, first=None, *others):
     """Do the `others` have something new that this merge has left out, and is nothing of
     theirs in it? Also true for `merge -s ours`: only for a time in which memfor held the
-    lock it is to be taken for an accident. Only what they alone have changed shows it: in a
-    file that both have changed, his own line can be what he has decided.
+    lock it is to be taken for an accident. Nor can a clash that he has resolved with
+    nothing but his own lines be told from one. Then the next save merges anew, and lays his
+    text aside; the other way round theirs would be gone for everybody without a word.
     """
     changed = gitobjects.changed(top, first, commit)
     for other in others:
         begun = gitenv.asked(top, "merge-base", first, other)
         mine = gitobjects.changed(top, begun, first) if begun else {}
         new = {path for path, (old, now) in gitobjects.changed(top, begun, other).items()
-               if mine.get(path, (old, old))[1] != now} if begun else set()
-        if not new.difference(mine) or new.intersection(changed):
+               if mine.get(path, (old, old))[1] != now} if begun else ()
+        if not new or new.intersection(changed):
             return False
     return bool(others)
 

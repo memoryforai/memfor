@@ -189,7 +189,7 @@ def cmd_kb_git_merge_continue(args):
     clone = gitenv.Clone(target)
     work = saverundo.opened(clone) if clone.known else None
     if work and work.work:
-        print("kb-git merge-continue: a %s is open here, and git ends it. In %s, for each "
+        print("kb-git merge-continue: %s is open here, and git ends it. In %s, for each "
               "file with both texts:  git add FILE  and then:  git %s --continue"
               % (work.work, clone.top, work.work))
         return 1

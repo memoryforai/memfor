@@ -111,7 +111,12 @@ class G1HardenTest(unittest.TestCase):
 
     def test_g1harden_tilde_expansion_refused(self):
         # The gate runs with a throw-away home, so the test makes its own: the folder
-        # that the package lies in. It never skips.
+        # that the package lies in. It never skips. And it runs elsewhere, for in the
+        # package itself `~/name` is a path below it, also if nobody expands it.
+        tmp = tempfile.mkdtemp(prefix="g1harden-home-")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(tmp)
         home, name = os.path.split(self.repo)
         with mock.patch.dict(os.environ, HOME=home, USERPROFILE=home):
             self.assertEqual(os.path.normcase(os.path.expanduser("~/" + name)),

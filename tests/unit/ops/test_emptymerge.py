@@ -187,18 +187,31 @@ class CommittedTest(EmptyMergeTestCase):
         self.assertEqual(self.text(HIS), b"his note\n")
         self.assertEqual(self.text("teams/ui/learnings/his2.md"), b"his second\n")
 
-    def test_a_clash_that_he_has_resolved_for_himself_stays(self):
-        """Only what the others alone have changed shows that git has merged nothing."""
+    def _clash(self, text):
+        """Both have changed one file; he resolves it with `text` and commits."""
         self.git("switch", "-q", "-c", "clash", "his~2")
         self.put("README.md", "theirs\n")
         self.by_hand("theirs")
         self.git("switch", "-q", "main")
         self.assertNotEqual(self.person("merge", "clash").returncode, 0)
-        self.put("README.md", "mine\n")
+        self.put("README.md", text)
         self.git("add", "README.md")
-        self.person("commit", "-q", "-m", "mine stands")
+        self.person("commit", "-q", "-m", "resolved")
+        self.assertEqual(self.git("rev-list", "--merges", self.begun + "..").split(),
+                         [self.clone.head()])
+
+    def test_one_with_only_his_own_text_in_a_file_of_both_is_none(self):
+        """It looks like the merge that git calls open although it has merged nothing, and
+        that one would take the others' line away from everybody without a word.
+        """
+        self._clash("mine\n")
+        self.assertEqual(self.committed(), ["nothing merged"])
+        self.assertEqual(self.git("rev-list", "--merges", self.begun + ".."), "")
+        self.assertEqual(self.text("README.md"), b"mine\n")
+
+    def test_a_clash_that_he_has_resolved_with_a_new_text_stays(self):
+        self._clash("both\n")
         now = self.clone.head()
-        self.assertEqual(self.git("rev-list", "--merges", self.begun + "..").split(), [now])
         self.assertEqual((self.committed(), self.clone.head()), ([], now))
 
     def test_one_that_the_server_has_stays(self):

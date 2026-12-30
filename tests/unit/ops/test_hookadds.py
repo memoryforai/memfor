@@ -173,6 +173,20 @@ class OrdinaryStateTest(SaverTestCase):
                 self.assertEqual(said, [*filter(None, [by_hand]), lists + "/git/ignore",
                                         "secret.md", ".", ""])
 
+    def test_a_hook_gets_the_name_that_git_lacks(self):
+        """memfor puts one in for its commit, and a hook that asks for it refused each one."""
+        self.write(os.path.join(self.home, ".gitconfig"), "")
+        for name in ("prepare-commit-msg", "post-commit"):
+            self.hook(self.clone.common + "/hooks", name,
+                      "{ git config user.name; git config user.email; } > .git/%s\n"
+                      "test -s .git/%s\n" % (name, name))
+        with mock.patch.dict(os.environ, {"USER": "ana"}):
+            note = self.note("ops", "n.md")
+            self.assertSaved(self.save("ops", note), note)
+        for name in ("prepare-commit-msg", "post-commit"):
+            with self.subTest(name), open(self.clone.own + "/" + name, encoding="utf-8") as f:
+                self.assertEqual(f.read(), "ana\nana@memfor.invalid\n")
+
     def test_the_other_hooks_run_as_before(self):
         """What a hook before the commit stages belongs to it. The folder has a space."""
         folder = self.folder("my hooks")

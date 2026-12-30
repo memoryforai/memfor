@@ -136,7 +136,7 @@ The results for exactly the commit that is offered stand in the text of the pull
 | Rehearsal | Copies of a memory in use: the day of the change, with a loop of the old engine at work, and the way back |
 | Two versions of git | 2.43 and 2.56 |
 
-No test was skipped or made weaker for this. Before there were 7,676 tests, now there are 8,892. 116
+No test was skipped or made weaker for this. Before there were 7,676 tests, now there are 8,894. 116
 are gone: most of them described the old way with its rebase, the others functions that nothing calls
 any more. What they protected has tests of the new way.
 
@@ -176,12 +176,18 @@ real Codex model: the tests use the real Codex program with a stand-in for the m
   lock and git (older than 2.46) then says "commit the result", type the pull again instead. memfor
   puts such a commit right with its next save, but not if you have pushed it yourself before: then the
   news of the others are gone from the branch and stand only in its history.
+- **After a kill, a real clash that you resolve with nothing but your own text** looks like the merge of
+  the line above. With the next save the text of the others stands in the memory, and yours lies aside.
+- After a kill, a note that a colleague deletes just then can come back if you commit git's empty merge
+  as git advises and pull once more before memfor's next save. Nothing is lost.
 - **Two teams that swap their names in one commit that was not sent yet** are swapped back, with all
   their notes. Take a third name in between, and let memfor send each step.
 - **A hook that a setting of git names** (from git 2.54 on) and that runs before the commit gets
   memfor's own settings of git.
 - **There is no command to rename a team.** And who renames the folder by hand has to change the old
   name in his `.gitignore` himself.
+- The night sends nothing by itself if a second server, to which somebody has pushed by hand, already has
+  it.
 - `kb-git status` names no single file that waits; `git status` does.
 - `skill promote` takes a file along that you have taken out of git without ignoring it.
 - `ingest` reads hidden folders too, for example the bin of an Obsidian vault. Look at the preview.

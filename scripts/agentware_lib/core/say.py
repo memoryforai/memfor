@@ -248,8 +248,8 @@ _SAVED = {
         "commit {commit} waits beside it, so memfor takes nothing back. Put that "
         "right, then:\n  {as_one}"),
     "as-one stops": (
-        None, "not sent: {file} has text here that is not in git yet, and an older one would "
-        "go out.\nSave it. If it cannot be saved: copy it elsewhere, then  git restore {file}"),
+        None, "not sent: {file} has text here that is not in git yet, and an older one would go "
+        "out.\nSave it, or copy it elsewhere and then:\n  git restore -SW -- \"{file}\""),
     # --- keys and passwords: file, line and kind, never the text
     "looks like a key": (
         "written", "Not in git: line {line} looks like a key ({what}). Take it out, "
@@ -302,7 +302,7 @@ _SAVED = {
         "and this memory is kept on branch {branch}. A copy lies in {shelf}."),
     "open work": (
         "written", "Not in git yet: you have an open {work} here. Finish it: if you give it up, "
-        "git may throw away all notes since then, and a copy lies in {shelf} only of these."),
+        "git may throw away all notes since then. Of this save a copy lies in {shelf}."),
     "no copy": (None, "no copy was made of {file}: {why}."),
     "lost then": (
         None, "{first} no longer holds what was written while {when}. It is kept in "
