@@ -15,6 +15,47 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
 
 ### Changed
 
+**If you share a memory, read this first: everybody who shares it should update.** An
+older engine goes on working beside this one, but it does not know the new rules: it
+rebases, sends the working files of editors, and can bring back what somebody has taken
+out.
+
+- **Every note is now committed and sent at once.** The first one takes along what lay
+  uncommitted. `agentware config --set-push off` keeps notes on this computer.
+- **A memory inside a larger repository**, for example beside code, is only committed
+  there. It is no longer fetched, merged or sent, neither by a save nor by `kb-git pull`
+  and `kb-git push`. The way out is a repository of its own.
+- **A file that you take out of git by hand leaves it for everybody** at the next save,
+  also from the folders of all other computers. Working files of editors are never sent.
+- **A memory is kept on one branch.** What is written while another one is open waits and
+  goes in on that branch. If git does not show which branch that is (two servers, or
+  several branches that follow one), or if git now sends it to another server than before
+  (a fork, a new address), notes wait until a person types `agentware kb-git branch NAME`
+  once.
+- **If all notes of a team are gone from the folder at once**, they are not deleted for
+  the others until somebody does it in git.
+- **End a rebase that an older engine has left open with care.** `git rebase --abort`
+  throws away what was written since. memfor keeps a copy (`agentware kb-git aside`).
+- **Hooks and signing from your settings for all repositories do not run for notes**, only
+  the hooks of the memory's own clone. `git config memfor.hooks true` in the memory changes
+  that. If a save was killed, a merge commit and later commits that were not sent yet can be
+  made anew: they get a new number, and a signature on them is lost.
+- **memfor keeps a note with a known form of a key out of git, and only warns of what may
+  be a password.** It does not know every form: a key of another company, or one that is
+  broken over two lines, goes in. If a password was sent, change the password.
+- **While memfor saves, a git command that you type can answer `index.lock: File exists`.**
+  Type it once more. Do not delete that file by hand while memfor saves.
+- **An older schedule for the night has to be made anew** if you use `GIT_CONFIG_GLOBAL`,
+  `GIT_CONFIG_COUNT` or `XDG_CONFIG_HOME`.
+
+**What no person has tried:** Windows and macOS by hand (both were tested by programs on
+GitHub's computers only), and a chat with a real Codex model (the tests use the real Codex
+program with a stand-in for the model).
+
+**Known faults:** do not use `graph resume` and `fanout merge-queue` on a memory you need.
+They can delete unfinished work. This is not new, and a later version refuses them in a
+memory with teams. `docs/plans/261226-one-start.md` has the full list.
+
 - **README, SECURITY and the guide say "100% private memory"** in place of "no
   account, no telemetry". Nothing is sent anywhere as of this change.
 

@@ -299,15 +299,95 @@ The server's line stands, all your other lines are merged, and your whole text l
 aside. The answer names the place and the line to type (see *What lies aside*). No mark
 of a clash ever gets into a note, and no agent is asked to merge anything.
 
-If a word that must not go out was already saved but not sent, take it out of the note
-and type `kb-git push --as-one`: all that waits goes out as one commit with the last
-texts. If anything that waits has other text here than in git, it stops and names it.
+What was saved once goes along, also if you change it. To send only the last state:
+`agentware kb-git push --as-one`. All that waits then goes out as one commit with the
+last texts; if anything that waits has other text here than in git, it stops and names
+it. If a password was already sent, change the password: it stays in the history.
 
 ### On which branch a memory is kept
 
 A memory is kept on one branch. `kb-git branch` names it, with the address where it
 goes. `kb-git branch NAME` notes another one, only when a person types it in a terminal:
 whoever sets it wrongly hides the notes of a whole team from the others.
+
+What you write while another branch is open stays in its file and waits. It goes into git
+at the next save on the branch of the memory. A `kb-git branch NAME` is needed once if
+
+- git does not show which branch is meant: the clone has two servers, or several of its
+  branches follow one;
+- the memory has a new place. Change it in git first, for a fork or a new server with
+  `git remote set-url origin ADDRESS`, then type `kb-git branch NAME`. Until then nothing
+  goes out, so that no note lands on a server that nobody has chosen;
+- the main branch on the server has another name now. The answer then names the two lines
+  to type.
+
+A new server that is still empty is not filled by itself, for somebody may have emptied
+it. If it is yours, type `git push origin NAME` once.
+
+### Which files go, and which stay here
+
+| File | What happens |
+|---|---|
+| New, in a folder that memfor makes (`work/`, `learnings/`, `projects/` and so on) | It goes by itself |
+| New, anywhere else in the folder of your team | It stays here and is named. `git add FILE` is your yes |
+| Ignored by git, or in `logs/` | It stays here |
+| Working files of editors (`.swp`, `~` and so on) | They never go |
+| Larger than 256 KiB, or a type that stays out (archives, films, PDF, `.har`, `.trace`) | It stays here and is named |
+| A name that Windows or Linux cannot hold: `a:b.md`, `aux.md`, a dot or a space at the end, two names that differ only in capital letters, a name that is not UTF-8 | It stays here and is named. Give it another name |
+| A new line in it looks like a key | The file stays out of git, all others go |
+| A new line in it may hold a password | It goes, and the line is named once |
+
+**Keys.** memfor knows the usual forms: private keys, and the tokens of AWS, GitHub,
+OpenAI, Anthropic, Slack, Google, Stripe and npm. It does not know every form. A key of
+another company, one that is broken over two lines, and every plain password go into git,
+some of them with a warning. A colleague's note is not looked at, nor what you commit and
+push with git alone. So keep keys out of notes. To show an example of one, write it in two
+parts, like `"npm_" + "abc…"`.
+
+**A file that others must not see.** Type `git rm --cached FILE` and put its name into
+`.gitignore`. The next save does the rest: the file leaves git for everybody, also the
+folders of all other computers, and stays in yours. What was sent before stays in the
+history.
+
+**A file that holds up the news of the others.** If a colleague has changed a file and
+yours holds text that is not saved, the news wait, and each save names the file. Mostly
+the next save ends this. It does not end by itself if the file cannot go into git, because
+it is too large or refused: put it right, or move it out of the memory. The same for a file
+of no team, like the `README.md` at the top: commit it yourself, or move your text away.
+
+### Deleting the notes of a team, and bringing them back
+
+If all notes of a team are gone from the folder at once, memfor takes it for a mistake.
+They stay for the others, and the answer has two lines: `kb-git pull` brings them back
+here, and `git commit -m "old notes deleted" -- teams/ops` says that they are meant to go.
+After that commit the next save deletes them for everybody. To bring them back later, take
+that commit back with `git revert COMMIT` and type `kb-git push`.
+
+### If a rebase, a merge or another branch is open
+
+Notes stay in their files and wait; nothing is committed into your open work. Give a rebase
+up with care: `git rebase --abort` throws away what was written into known notes since it
+began. memfor keeps a copy of such text below `~/.memfor/private/`, and `kb-git aside`
+lists and clears it (see *What lies aside*).
+
+While memfor saves it holds git's own lock for a moment. A git command that you type just
+then answers with `index.lock: File exists`. Type it once more, and do not delete that file
+by hand: while memfor saves, this takes the protection away, and what your git command has
+just done can be undone by the save.
+
+### Your git hooks and signatures
+
+The hooks of the memory's own clone run for your notes. Hooks and signing from your
+settings for all repositories do not, because a key that asks for a password would stop
+every save. `git config memfor.hooks true` in the folder of the memory lets all of them
+run, `false` none.
+
+### A memory inside a larger repository
+
+If the repository also holds something else, for example code, memfor commits the notes on
+the open branch and neither fetches nor sends: it cannot do that without deciding about
+your other work. `kb-git pull` and `push` say so too. The way out is a repository of its
+own for the memory.
 
 ### Per-user provenance contract (team mode)
 
