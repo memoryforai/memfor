@@ -4,6 +4,7 @@ A hook of the person's that types `git add -A` gives no word in his name.
 """
 
 import os
+import subprocess
 import unittest
 from unittest import mock
 
@@ -165,12 +166,15 @@ class OrdinaryStateTest(SaverTestCase):
         with mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": lists}):
             note = self.note("ops", "n.md")
             self.assertSaved(self.save("ops", note), note)
-        by_hand = self.git("config", "--local", "--get-all", "core.symlinks", ok=False)
+        # As the person's git says it: Git for Windows has one for the whole computer too.
+        by_hand = subprocess.run(
+            ["git", "config", "--get-all", "core.symlinks"], cwd=self.repo,
+            stdout=subprocess.PIPE, encoding="utf-8").stdout.split()
         for name in ("pre-commit", "post-commit"):
             with open(self.clone.own + "/" + name, encoding="utf-8") as f:
-                said = f.read().split("\n")
+                said = f.read().replace(os.sep, "/").split("\n")
             with self.subTest(name):
-                self.assertEqual(said, [*filter(None, [by_hand]), lists + "/git/ignore",
+                self.assertEqual(said, [*by_hand, self.slashes(lists) + "/git/ignore",
                                         "secret.md", ".", ""])
 
     def test_a_hook_gets_the_name_that_git_lacks(self):
