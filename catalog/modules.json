@@ -10290,6 +10290,7 @@
         "agentware_lib.ops.saveindex",
         "agentware_lib.ops.savekeys",
         "agentware_lib.ops.savelist",
+        "agentware_lib.ops.savelists",
         "agentware_lib.ops.savelook",
         "agentware_lib.ops.savemerge",
         "agentware_lib.ops.savemove",
@@ -12646,6 +12647,7 @@
       "depends_on": [
         "agentware_lib.core.kblayout",
         "agentware_lib.knowledge.index.indexrebuild",
+        "agentware_lib.ops.gitenv",
         "agentware_lib.ops.kbpull",
         "agentware_lib.ops.saver"
       ],

@@ -193,7 +193,7 @@ _257 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.ops.fleet.fleetshard` | `tests/unit/ops/test_fleetshard.py` | 2 |
 | `agentware_lib.ops.fleet.fleettemplates` | `tests/unit/ops/test_fleettemplates.py` | 0 |
 | `agentware_lib.ops.freshness` | `tests/unit/ops/test_freshness.py` | 5 |
-| `agentware_lib.ops.gitenv` | `tests/unit/ops/test_gitenv.py` | 34 |
+| `agentware_lib.ops.gitenv` | `tests/unit/ops/test_gitenv.py` | 35 |
 | `agentware_lib.ops.gitguards` | `tests/unit/ops/test_gitguards.py` | 1 |
 | `agentware_lib.ops.gitindex` | `tests/unit/ops/test_gitindex.py` | 2 |
 | `agentware_lib.ops.gitlists` | `tests/unit/ops/test_gitlists.py` | 4 |

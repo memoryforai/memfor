@@ -52,6 +52,20 @@ class RenewTest(SaverTestCase):
         self.assertEqual(savelists.renew(self.clone, {"teams/old/": True}), [])
         self.assertFalse(os.path.exists(self.path("teams/old")))
 
+    def test_a_folder_that_git_has_emptied_gets_no_lists(self):
+        """The sceptic of the review: the team was renamed, and memfor's new `.gitignore`
+        lay in the way of all news when the old name was used again.
+        """
+        self.git("mv", "teams/ops", "teams/kitchen")
+        self.by_hand("ops is kitchen")
+        os.makedirs(self.path("teams/ops"), exist_ok=True)
+        with open(self.path("teams/ops/index.json"), "w", encoding="utf-8") as f:
+            f.write("{}")
+        self.assertEqual(savelists.renew(
+            self.clone, {"teams/ops/": True, "teams/kitchen/": False}), [])
+        self.assertEqual(os.listdir(self.path("teams/ops")), ["index.json"])
+        self.assertTrue(os.path.exists(self.path("teams/kitchen/index.json")))
+
     def test_whatever_fails_is_named_and_the_next_folder_is_done(self):
         done = []
 
