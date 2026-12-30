@@ -270,7 +270,8 @@ class InstallrecordTest(unittest.TestCase):
     # --- the question about the usage numbers, in front of the record -------------
     def _screen(self, typed, fmt="text", gate="1", **more):
         """(exit code, the screen, how much was read) with a person at a terminal, in a
-        fresh installation."""
+        fresh installation. Only a real terminal has keys that were typed too early:
+        test_usagenotice proves with one that they are thrown away."""
         for path in (self.path, self.settings):
             if os.path.exists(path):
                 os.remove(path)
@@ -280,7 +281,8 @@ class InstallrecordTest(unittest.TestCase):
             f.write("%s=%s\n" % (usageswitch.GATE_KEY, gate))
         os.environ.pop(usageswitch.EMIT_KEY, None)
         keys, out = Terminal(typed), Terminal()
-        with mock.patch.object(sys, "stdin", keys), contextlib.redirect_stdout(out):
+        with mock.patch.object(sys, "stdin", keys), contextlib.redirect_stdout(out), \
+                mock.patch.object(installrecord.usagenotice, "_forget_typed"):
             code = installrecord.cmd_register_install(types.SimpleNamespace(
                 **dict({"method": None, "format": fmt, "show": False}, **more)))
         return code, out.getvalue(), keys.tell()

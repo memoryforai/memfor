@@ -82,8 +82,8 @@ USAGE_PROBES = {
     "mod:unit:usagesource": {
         "kind": "replace",
         "path": "scripts/agentware_lib/ops/metrics/usagesource.py",
-        "find": "_PUBLIC.fullmatch(origin)",
-        "replace": "_PUBLIC.match(origin)",
+        "find": "_PUBLIC.fullmatch(address.lower())",
+        "replace": "_PUBLIC.match(address.lower())",
     },
     "mod:unit:usagedue": {
         "kind": "replace",
