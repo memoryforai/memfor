@@ -9,7 +9,7 @@ filters_now(), which one each file has.
 Does NOT own: types, sizes and sinks (agentware_lib.ops.kbstage, asked here); names
 (agentware_lib.core.notenames); the commit (agentware_lib.ops.saver). It only looks,
 and writes nothing but the list of the deletions that wait.
-Layer deps: ops -> core (linkedpath, notenames, teamid, wholefile) and ops (gitenv,
+Layer deps: ops -> core (kblayout, linkedpath, notenames, teamid, wholefile) and ops (gitenv,
 gitobjects, kbstage).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
@@ -22,6 +22,7 @@ import collections
 import json
 import os
 
+import agentware_lib.core.kblayout as kblayout
 import agentware_lib.core.linkedpath as linkedpath
 import agentware_lib.core.notenames as notenames
 import agentware_lib.core.teamid as teamid
@@ -260,8 +261,9 @@ def _judged(clone, path, have, double):
 
 def not_taken(clone, path, text):
     """Why a text that was written has not gone into git, though nothing has refused it."""
-    if gitenv.asked(clone.top, "check-ignore", "--no-index", "--", path):
-        return IGNORED
+    link = _link(clone, path)[0]  # behind one git gives no answer at all
+    if link or gitenv.asked(clone.top, "check-ignore", "--no-index", "--", path):
+        return link or IGNORED
     here = read(clone.on_disk(path))
     if gitobjects.same(here) != gitobjects.same(text):
         return "somebody has written another text there since"
@@ -329,10 +331,16 @@ def only_renamed(clone, gone, no):
     return {**_carried_off(clone, notes, [f for f, why in no if why == OUTSIDE]), **out}
 
 
+def _says_something(line):
+    """More than a heading, a mark or a `key: value` that many notes have."""
+    return not line.startswith((b"#", b"-" * 3, b"`" * 3)) and len(line.split()) > 2
+
+
 def _carried_off(clone, notes, files):
-    """{note: the file outside of memfor's folders that is probably the same}: it has its
-    name or most of its lines. Whoever moves a note can also write in it, and nothing but
-    a word of that person brings the file to the others again.
+    """{note: the file outside of memfor's folders that is probably the same}: it has most
+    of its lines, or its name and one line that says something. Whoever moves a note can
+    also write in it, and nothing but a word of that person brings the file to the others
+    again. A name alone says nothing: each skill has a SKILL.md.
     """
     names, lines, out = {}, {}, {}
     for note, text in notes.items():
@@ -343,10 +351,14 @@ def _carried_off(clone, notes, files):
     for path in files:
         same = names.get(notenames.same_name(path.rsplit("/", 1)[-1]), [])
         if (_size(clone.on_disk(path))[0] or 0) < _READ_AT_MOST:
-            found = collections.Counter(
-                note for line in {*gitobjects.lines(read(clone.on_disk(path)))}
-                for note in lines.get(line, ()))
-            same = same + [note for note, n in found.items() if 2 * n > size[note]]
+            texts = {*gitobjects.lines(read(clone.on_disk(path)))}
+            found = collections.Counter(note for line in texts for note in lines.get(line, ()))
+            says = {note for line in texts if _says_something(line)
+                    for note in lines.get(line, ())}
+            same = [note for note in same if note in says] + [
+                note for note, n in found.items() if 2 * n > size[note]]
+        else:  # too large to be read here
+            same = [note for note in same if clone.team_of(note) == clone.team_of(path)]
         for note in same:
             out.setdefault(note, path)
     return out
@@ -457,7 +469,8 @@ def emptied(clone, team, area, go, known, wrote, whole):
     if not whole:
         return hold
     old = [f for f in known if f not in wrote and f.startswith(area)
-           and not clone.inner(f).startswith(".")]
+           and not clone.inner(f).startswith((".", "fleet/"))
+           and clone.inner(f) not in kblayout.OWN_FILES]  # memfor makes that one itself
     if len(old) > 1 and gone.issuperset(old) and set(old) - _put_in_order(clone, go, old):
         hold = gone
     now = [f for f in before if clone.team_of(f) != team] + sorted(hold)

@@ -10,7 +10,7 @@ Does NOT own: saving, merging, sending or repairing; whether a login works in th
 environment (agentware_lib.ops.gitlogin); the lock of the index; the git calls on the
 engine's own folder and on code (agentware_lib.core.gitio).
 Layer deps: ops -> core (say, for addresses without a password; filelock; notenames,
-for two names that are one file) and ops.gitlists.
+for two names that are one file) and ops (gitindex, gitlists).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 Why an environment of its own: a project that sets XDG_CONFIG_HOME, GIT_DIR or a
@@ -32,6 +32,7 @@ import time
 import agentware_lib.core.filelock as filelock
 import agentware_lib.core.notenames as notenames
 import agentware_lib.core.say as say
+import agentware_lib.ops.gitindex as gitindex
 import agentware_lib.ops.gitlists as gitlists
 
 try:
@@ -110,8 +111,7 @@ def environment(source=None):
 def _windows_home(source):
     """The home folder that git itself would take, HOMEDRIVE before USERPROFILE.
 
-    git gets neither HOMEDRIVE nor HOMEPATH, and would else read other settings
-    than in the person's terminal if the two lead to different folders.
+    git gets neither HOMEDRIVE nor HOMEPATH, and would else read other settings.
     """
     home = (source.get("HOMEDRIVE") or "") + (source.get("HOMEPATH") or "")
     return home if home and os.path.isdir(home) else source.get("USERPROFILE")
@@ -122,8 +122,7 @@ def find_git(env=None):
 
     Only in folders with a full path. Windows would else look into the folder
     that happens to be open first, and a project could bring a git of its own.
-    There it has to be git.exe: a git.cmd is read by cmd, which would run a part
-    of a branch name like `a&b` as a command.
+    There it has to be git.exe: cmd would run a part of a branch name like `a&b`.
     """
     env = environment() if env is None else env
     name = "git.exe" if os.name == "nt" else "git"
@@ -137,9 +136,9 @@ def find_git(env=None):
 def git(folder, *words, inp=None, ok=True, limit=None, index=None, env=None, lists=True):
     """Run git in `folder`: a CompletedProcess with bytes.
 
-    `inp`: its input. `ok`: a failure raises GitError with git's reason. `limit`:
-    after so many seconds git and all that it started are ended, code 124.
-    `index`: an index file of its own. `env`: see environment(). `lists` False: without
+    `inp`: its input. `ok`: a failure raises GitError with git's reason. `limit`: after so
+    many seconds git and all that it started are ended, code 124.
+    `index`: an index file of its own, else see gitindex. `env`: see environment(). `lists` False: without
     the person's own lists of the files that git ignores, see gitlists.
 
     The answers go into files, not pipes: a program that a hook leaves behind, or
@@ -149,6 +148,7 @@ def git(folder, *words, inp=None, ok=True, limit=None, index=None, env=None, lis
     program = find_git(env)
     if program is None:
         raise GitError("git was not found on the PATH")
+    index = index or gitindex.of(folder)
     if index:
         env["GIT_INDEX_FILE"] = index
     mine = gitlists.front(folder, env, lambda words, env: git(
@@ -359,15 +359,15 @@ def names(folder, *words, **how):
 
 def in_groups(said):
     """The words of an answer with -z that come in twos, threes or fours. An empty one
-    counts: the value of `filter=` is one, and without it all that follow would belong
-    to the wrong file.
+    counts: without the value of `filter=` all that follow would belong to the wrong file.
     """
-    return [os.fsdecode(word) for word in said.split(b"\0")[:-1]]
+    # Not fsdecode: on Windows one old name that is no UTF-8 would end every save.
+    return [word.decode("utf-8", "surrogateescape") for word in said.split(b"\0")[:-1]]
 
 
 def feed(files, front=b""):
     """Names of files as the input of a command with FED or `-z --stdin`."""
-    return b"".join(front + os.fsencode(f) + b"\0" for f in files)
+    return b"".join(front + f.encode("utf-8", "surrogateescape") + b"\0" for f in files)
 
 
 def too_old(env=None):

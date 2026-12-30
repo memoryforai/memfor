@@ -41,6 +41,11 @@ def files_for_git(clone, folder):
         full = os.path.join(os.path.realpath(above), name)
         if full.startswith(top.rstrip(os.sep) + os.sep):
             out[os.path.relpath(full, top).replace(os.sep, "/")] = text
+        elif clone.known and path.startswith(os.path.join(os.path.abspath(folder), "")):
+            # Behind a link that leads out of the memory: git cannot have it, and the save
+            # says so.
+            out[clone.pre + os.path.relpath(
+                path, os.path.abspath(folder)).replace(os.sep, "/")] = text
     return out
 
 

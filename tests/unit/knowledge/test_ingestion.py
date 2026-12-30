@@ -161,7 +161,7 @@ class IngestDryRunTest(SyntheticKBTestCase):
             self.assertTrue(payload["dry_run"])
             after = self._index_snapshot()
             self.assertEqual(before, after)  # index.json byte-unchanged
-            staging = os.path.join(self.kdir, "work", "ingest-docs")
+            staging = os.path.join(self.kdir, "logs", "ingest-docs")
             self.assertTrue(os.path.isfile(
                 os.path.join(staging, "candidates.jsonl")))
             self.assertTrue(os.path.isdir(os.path.join(staging, "previews")))

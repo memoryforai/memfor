@@ -1,10 +1,8 @@
 """The parity rows of SAVING: a note is written whole, git is asked in one way.
 
-Rows and probes in one file, because `_parity_mutation_rows.py` is nearly full
-and these grow together. `_parity_curated.py` makes the rows with `_row(*r)`,
-`_parity_mutation_rows.py` merges the probes into `MUTATION_PROBES`. Same
-grammar, same rule: `python3 tests/_parity_sweep.py --row <id>` must print
-`PASS`. This file imports nothing, so neither of the two makes a circle.
+`_parity_curated.py` makes the rows with `_row(*r)`. Each has its probe in
+`_parity_saving_probes.py`: `python3 tests/_parity_sweep.py --row <id>` must print
+`PASS`. This file imports nothing, so nobody makes a circle.
 
 The number 22 is the task of the merge that landed the durable index write; these
 rows widen the same promise to every note.
@@ -296,275 +294,37 @@ SAVING_ROWS = (
      "first has the name, and the other one is told who it is",
      LOCAL, 22, "tests.unit.ops.test_teamsave",
      "do not look: two people believe that they have made the same team"),
+    ("kb:git-s-own-lock-is-held-while-memfor-works", "kb_integrity",
+     "While memfor saves or moves the folder it holds git's own lock of the index and "
+     "works in a copy (`ops.saveindex`), so no git of a person's gets in between; what a "
+     "kill leaves there the next save clears up",
+     LOCAL, 22, "tests.unit.ops.test_saveindex",
+     "look for open work and then begin: a pull that starts between the two loses what "
+     "the others have written"),
+    ("kb:git-s-calls-work-in-the-copy", "kb_integrity",
+     "Which index a call of git uses is asked in one place (`ops.gitindex`), for this "
+     "thread and this repository",
+     LOCAL, 22, "tests.unit.ops.test_gitindex",
+     "forget one call: it waits for the lock that memfor itself holds"),
+    ("kb:a-merge-that-merged-nothing-is-closed", "kb_integrity",
+     "A merge of a person's that has met memfor's lock is open for git and holds nothing "
+     "of the others. `ops.emptymerge` closes that one, says so, and touches no other",
+     LOCAL, 22, "tests.unit.ops.test_emptymerge",
+     "leave it open: the person commits, as git tells him to, and all of the others' "
+     "work is gone with his push"),
+    ("kb:a-hook-gives-no-word-for-a-person", "kb_integrity",
+     "What a git hook stages during memfor's commit or push is taken out of the index "
+     "again (`ops.hookadds`); what a person had staged stays",
+     LOCAL, 22, "tests.unit.ops.test_hookadds",
+     "take it for his `git add`: a private file beside memfor's folders goes to all"),
+    ("kb:the-status-says-what-waits", "kb_integrity",
+     "What is written and cannot go into git now, and why (`ops.savewaits`), without a "
+     "lock and without a change",
+     LOCAL, 22, "tests.unit.ops.test_savewaits",
+     "say nothing: a person believes that a note with a key in it was sent"),
+    ("kb:a-foreign-folder-keeps-what-its-git-ignores", "kb_integrity",
+     "A command that brings a folder into the memory (`core.foreignfolder`) leaves its "
+     "`.git` and all that its git ignores where they are, and names them",
+     LOCAL, 22, "tests.unit.core.test_foreignfolder",
+     "copy the folder as it is: the `.env` in it goes to everybody"),
 )
-
-SAVING_PROBES = {
-    "kb:every-note-is-written-whole": {
-        "kind": "replace",
-        "path": "scripts/agentware_lib/core/wholefile.py",
-        "find": "    side = os.path.join(folder, \".tmp-\" + uuid.uuid4().hex[:8])",
-        "replace": "    side = \"%s.tmp-%s\" % (path, uuid.uuid4().hex[:8])"
-    },
-    "kb:git-gets-only-the-listed-variables": {
-        "kind": "replace",
-        "path": "scripts/agentware_lib/ops/gitenv.py",
-        "find": "    env = {n: look(n) for n in names if look(n) is not None}",
-        "replace": "    env = dict(source)"
-    },
-    "kb:one-table-of-sentences": {
-        "kind": "replace",
-        "path": "scripts/agentware_lib/core/say.py",
-        "find": "    return \" \".join(quote(w) for w in words)",
-        "replace": "    return \" \".join(words)"
-    },
-    "kb:no-lock-no-write": {
-        "kind": "replace",
-        "path": "scripts/agentware_lib/knowledge/index/indexlock.py",
-        "find": "        raise filelock.NoLock(\"no locks\", folder, "
-                "reason=\"this Python has none\")",
-        "replace": "        return None"
-    },
-    "kb:a-local-file-never-goes-out": {
-        "kind": "replace",
-        "path": "scripts/agentware_lib/core/notenames.py",
-        "find": "    if any(_NOT_ON_WINDOWS.search(p) for p in parts):",
-        "replace": "    if False:"
-    },
-    "kb:a-team-has-one-id-everywhere": {
-        "kind": "replace",
-        "path": "scripts/agentware_lib/core/teamid.py",
-        "find": "    if shallow:\n"
-                "        raise Shallow()\n",
-        "replace": ""
-    },
-    "kb:a-save-takes-one-team-and-stops-for-no-file": {
-        "kind": "replace",
-        "path": "scripts/agentware_lib/ops/saver.py",
-        "find": "            todo += [part[:middle], part[middle:]]",
-        "replace": "            no += [(name, bad) for name in part]"
-    },
-    "kb:a-note-never-vanishes-for-the-others": {
-        "kind": "replace",
-        "path": "scripts/agentware_lib/ops/savelist.py",
-        "find": "                out.setdefault(note, path)",
-        "replace": "                pass"
-    },
-    "kb:a-memory-has-one-branch": {
-        "kind": "replace",
-        "path": "scripts/agentware_lib/ops/savebranch.py",
-        "find": "    return (fresh[\"goal\"], spot(fresh[\"place\"])) == (\n"
-                "        noted_[\"goal\"], spot(noted_[\"place\"]))",
-        "replace": "    return fresh[\"goal\"] == noted_[\"goal\"]"
-    },
-    "kb:the-word-for-the-branch-brings-nothing-back": {
-        "kind": "replace",
-        "path": "scripts/agentware_lib/ops/branchword.py",
-        "find": "    if not holds_all(clone, old, branch):\n",
-        "replace": "    if False:\n"
-    },
-    "kb:open-work-of-a-person-is-never-ended": {
-        "kind": "replace",
-        "path": "scripts/agentware_lib/ops/saverundo.py",
-        "find": "        if time.monotonic() - start > LEFT_OVER and not (there and there & living(clone)):",
-        "replace": "        if time.monotonic() - start > LEFT_OVER:"
-    },
-    "kb:a-cut-move-is-put-right-before-anything-is-saved": {
-        "kind": "replace",
-        "path": "scripts/agentware_lib/ops/saverundo.py",
-        "find": "            raise _stuck(min(differ))",
-        "replace": "            pass"
-    },
-    "kb:what-git-may-throw-away-has-a-second-place": {
-        "kind": "replace",
-        "path": "scripts/agentware_lib/ops/savecopy.py",
-        "find": "        if not why or path in know and why != \"behind a link\":",
-        "replace": "        if not why:"
-    },
-    "kb:a-commit-is-made-beside-the-folder": {
-        "kind": "replace",
-        "path": "scripts/agentware_lib/ops/gitobjects.py",
-        "find": "        out.append(said[at:at + size] if head[-2] == b\"blob\" else None)",
-        "replace": "        out.append(said[at:at + size])"
-    },
-    "kb:a-login-that-needs-more-is-named": {
-        "kind": "replace",
-        "path": "scripts/agentware_lib/ops/gitlogin.py",
-        "find": "        return Reach(False, gitenv.why(first), True, _needed(works, sorted(more)))",
-        "replace": "        return Reach(False, gitenv.why(first), True, [])"
-    },
-    "kb:a-new-entry-knows-its-team": {
-        "kind": "replace",
-        "path": "scripts/agentware_lib/knowledge/index/indexwrite.py",
-        "find": "        entry[\"team\"] = team\n",
-        "replace": "        pass\n"
-    },
-    "kb:a-key-is-known-by-its-form": {
-        "kind": "replace",
-        "path": "scripts/agentware_lib/ops/keyscan.py",
-        "find": "     r\"~sk-(?=[A-Za-z0-9_-]{32})(?:[A-Za-z0-9_-]*[A-Za-z0-9]{20}\"",
-        "replace": "     r\"~sk-(?=[A-Za-z0-9_-]{32})(?:[A-Za-z0-9_-]*\""
-    },
-    "kb:a-key-stays-out-of-git": {
-        "kind": "replace",
-        "path": "scripts/agentware_lib/ops/savekeys.py",
-        "find": "        return self._judge({path: text or b\"\" for path, text in texts}, before)",
-        "replace": "        return set()"
-    },
-    "kb:what-the-person-ignores-everywhere-stays-here": {
-        "kind": "replace",
-        "path": "scripts/agentware_lib/ops/gitlists.py",
-        "find": "    if not own and not more:",
-        "replace": "    if True:"
-    },
-    "kb:a-new-file-goes-by-itself-only-from-memfor-s-folders": {
-        "kind": "replace",
-        "path": "scripts/agentware_lib/core/notenames.py",
-        "find": "    return first in (kblayout.OWN_DIRS if below else kblayout.OWN_FILES)",
-        "replace": "    return True"
-    },
-    "kb:a-hook-adds-nothing-that-nobody-has-seen": {
-        "kind": "replace",
-        "path": "scripts/agentware_lib/ops/saveadded.py",
-        "find": "            if self.made == 1 and not self._suspicious(look, now):",
-        "replace": "            if True:"
-    },
-    "kb:a-text-that-git-does-not-have-lies-on-the-shelf": {
-        "kind": "replace",
-        "path": "scripts/agentware_lib/ops/shelf.py",
-        "find": "    if not _PLAIN_ID.fullmatch(number) or notenames.bad_name(number):",
-        "replace": "    if False:"
-    },
-    "kb:a-copy-goes-when-the-server-has-its-text": {
-        "kind": "replace",
-        "path": "scripts/agentware_lib/ops/shelfcopy.py",
-        "find": "           and _covers(s, files, new, stop)]",
-        "replace": "           ]"
-    },
-    "kb:nothing-that-lies-nowhere-else-goes-without-a-yes": {
-        "kind": "replace",
-        "path": "scripts/agentware_lib/ops/asideword.py",
-        "find": "        elif which == ALL and entry.lost and entry.folder not in sure:",
-        "replace": "        elif False:"
-    },
-    "kb:a-team-is-found-by-its-id-in-the-news": {
-        "kind": "replace",
-        "path": "scripts/agentware_lib/ops/fetchedlook.py",
-        "find": "        if not (new and now is None and base is not None):",
-        "replace": "        if True:"
-    },
-    "kb:a-merge-never-loses-a-text": {
-        "kind": "replace",
-        "path": "scripts/agentware_lib/ops/savemerge.py",
-        "find": "                log = path.endswith(_LOGS) and all(only_added(old, t)\n"
-                "                                                   for t in (here, there))",
-        "replace": "                log = path.endswith(_LOGS)"
-    },
-    "kb:the-folder-gets-all-the-news-or-none": {
-        "kind": "replace",
-        "path": "scripts/agentware_lib/ops/savemove.py",
-        "find": "        if here(path):  # a missing file has no text, it comes back",
-        "replace": "        if True:"
-    },
-    "kb:the-server-is-asked-for-one-branch": {
-        "kind": "replace",
-        "path": "scripts/agentware_lib/ops/saveserver.py",
-        "find": "    if up and not gitobjects.contains(clone.top, new, up):",
-        "replace": "    if False:"
-    },
-    "kb:what-was-taken-out-never-comes-back": {
-        "kind": "replace",
-        "path": "scripts/agentware_lib/ops/savelook.py",
-        "find": "    if back and up:",
-        "replace": "    if False:"
-    },
-    "kb:a-file-that-may-not-go-out-stays-here": {
-        "kind": "replace",
-        "path": "scripts/agentware_lib/ops/saveagain.py",
-        "find": "    if found:",
-        "replace": "    if False:"
-    },
-    "kb:sent-is-only-said-of-what-is-there": {
-        "kind": "replace",
-        "path": "scripts/agentware_lib/ops/savesend.py",
-        "find": "        if self.merge and not self.unsure:",
-        "replace": "        if self.merge:"
-    },
-    "kb:a-note-that-came-is-found-at-once": {
-        "kind": "replace",
-        "path": "scripts/agentware_lib/ops/savelists.py",
-        "find": "        if kind in kblayout.KNOWLEDGE_SUBDIRS:",
-        "replace": "        if False:"
-    },
-    "kb:a-note-is-saved-and-sent-by-itself": {
-        "kind": "replace",
-        "path": "scripts/agentware_lib/features/aftercommand.py",
-        "find": "    return (func in migratecmd._kb_writer_funcs()",
-        "replace": "    return (False"
-    },
-    "kb:every-writer-names-its-files": {
-        "kind": "replace",
-        "path": "scripts/agentware_lib/core/wholefile.py",
-        "find": "    os.remove(path)\n    _note(path, None)\n",
-        "replace": "    os.remove(path)\n"
-    },
-    "kb:sent-is-not-said-of-a-text-that-lies-aside": {
-        "kind": "replace",
-        "path": "scripts/agentware_lib/ops/saveanswer.py",
-        "find": "        gone = [f for f in here if f not in sent.out and f not in laid]",
-        "replace": "        gone = [f for f in here if f not in sent.out]"
-    },
-    "kb:a-lost-folder-comes-back-with-one-word": {
-        "kind": "replace",
-        "path": "scripts/agentware_lib/ops/typedword.py",
-        "find": "            if savelist.lost_id(clone, t.name)]",
-        "replace": "            if False]"
-    },
-    "kb:only-a-person-names-the-branch": {
-        "kind": "replace",
-        "path": "scripts/agentware_lib/core/personterminal.py",
-        "find": "            and not any(os.environ.get(mark) for mark in CHAT_MARKS))",
-        "replace": "            )"
-    },
-    "kb:one-place-writes-git": {
-        "kind": "replace",
-        "path": "scripts/loop/hooks.sh",
-        "find": "    scripts/agentware kb-git pull || true",
-        "replace": "    git pull || true"
-    },
-    "kb:the-night-goes-through-the-saver": {
-        "kind": "replace",
-        "path": "scripts/agentware_lib/features/dreamsteps/stepkbgit.py",
-        "find": "    result[\"pushed\"] = word.went",
-        "replace": "    result[\"pushed\"] = True"
-    },
-    "kb:a-wrong-name-makes-nothing": {
-        "kind": "replace",
-        "path": "scripts/agentware_lib/core/placecheck.py",
-        "find": "                    and not notenames.local(front + name)):",
-        "replace": "                    ):"
-    },
-    "kb:a-refused-name-is-followed-by-the-line-that-helps": {
-        "kind": "replace",
-        "path": "scripts/agentware_lib/core/sayteam.py",
-        "find": "    if wrong.by_env:",
-        "replace": "    if False:"
-    },
-    "kb:a-new-team-has-a-name-for-every-system": {
-        "kind": "replace",
-        "path": "scripts/agentware_lib/core/teamname.py",
-        "find": "    if name in RESERVED:",
-        "replace": "    if False:"
-    },
-    "kb:the-member-list-goes-along": {
-        "kind": "replace",
-        "path": "scripts/agentware_lib/ops/savewritten.py",
-        "find": "title=self.title or _title(clone), beside=self.beside)",
-        "replace": "title=self.title or _title(clone))"
-    },
-    "kb:two-teams-of-one-name-never-share-a-folder": {
-        "kind": "replace",
-        "path": "scripts/agentware_lib/ops/teamsave.py",
-        "find": "        if ids_there.get(team, made) != made:",
-        "replace": "        if False:"
-    },
-}

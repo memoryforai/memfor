@@ -24,7 +24,7 @@ handlers in agentware_lib.features.proposals (wave-6 seam 21), reaching this mod
 catalog handlers via the `_skills` sibling alias; it is declared in that module's
 `__verbs__` and resolved by the assembler from there, NOT re-exported.
 
-Layer deps: features.skills -> core (config, frontmatter, paths, gitio._git,
+Layer deps: features.skills -> core (config, foreignfolder, frontmatter, paths, gitio._git,
 wholefile) + knowledge (index) + features.skillmanifest (sideways, one-way), all DOWNWARD.
 read_skill_frontmatter is CONSUMED UP by knowledge (build_index_from_frontmatter
 -> rebuild_kb) and by features.proposals (near_duplicate_proposal) via a
@@ -54,6 +54,7 @@ import subprocess  # noqa: F401 -- resolves the by-name-imported gitio._git's LO
 import sys
 
 import agentware_lib.core.config as config
+import agentware_lib.core.foreignfolder as foreignfolder
 import agentware_lib.core.frontmatter as frontmatter
 import agentware_lib.core.paths as paths
 import agentware_lib.core.wholefile as wholefile
@@ -345,25 +346,22 @@ def cmd_skill_validate(args):
 
 def _copy_skill_tree(src_dir, dest_dir):
     """Copy a skill folder src_dir -> dest_dir, never clobbering an existing
-    SKILL.md (idempotent; protects operator edits). Returns (copied_bool, note)."""
-    dest_md = os.path.join(dest_dir, "SKILL.md")
-    if os.path.exists(dest_md):
+    SKILL.md (idempotent; protects operator edits). Returns (copied_bool, note).
+
+    A COPY, never a move: the catalog keeps its source. What the git of the source
+    ignores stays there and is named, and no `.git` comes along: with one of its own
+    the memory's git would never see the skill. SKILL.md is what the person has named."""
+    if os.path.exists(os.path.join(dest_dir, "SKILL.md")):
         return False, "already installed at %s (left untouched)" % dest_dir
-    os.makedirs(os.path.dirname(dest_dir) or ".", exist_ok=True)
-    # py3.7.16 has no shutil.copytree(dirs_exist_ok=) (a 3.8+ kwarg that raises
-    # TypeError on this floor). Merge-copy by hand, preserving
-    # copytree(dirs_exist_ok=True) semantics: recurse the source tree, mirror
-    # every (incl. empty) subdir into a possibly pre-existing dest, and copy each
-    # file with metadata via copy2. This is a COPY (never shutil.move, which the
-    # promote path at cmd_skill_promote uses and would DELETE the catalog source);
-    # the SKILL.md guard above keeps it a no-clobber, idempotent install.
-    for root, _dirs, files in os.walk(src_dir):
-        rel = os.path.relpath(root, src_dir)
-        target_root = dest_dir if rel == "." else os.path.join(dest_dir, rel)
-        os.makedirs(target_root, exist_ok=True)
-        for fn in files:
-            wholefile.copy(os.path.join(root, fn), os.path.join(target_root, fn))
-    return True, "copied"
+    there = foreignfolder.look(src_dir)
+    for rel in [".", *there.folders]:
+        os.makedirs(os.path.join(dest_dir, *rel.split("/")), exist_ok=True)
+    stays = [rel for rel in there.ignored if rel != "SKILL.md"]
+    for rel in sorted({*there.files, *there.ignored}.difference(stays)):
+        wholefile.copy(os.path.join(src_dir, *rel.split("/")),
+                       os.path.join(dest_dir, *rel.split("/")))
+    return True, "copied" + (
+        "; left out, because git ignores it there: " + ", ".join(stays) if stays else "")
 
 
 def _vet_or_refuse(skill_dir, name):

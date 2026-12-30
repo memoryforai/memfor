@@ -9,8 +9,8 @@ Does NOT own: the commit that it goes to (agentware_lib.ops.savemerge); which fi
 a cut move gets which text (agentware_lib.ops.saverundo); the lists of a team, which are
 built anew afterwards; the sentences (agentware_lib.core.say).
 Layer deps: ops -> core (filelock, kblayout, notenames, wholefile), knowledge (index.indexlock, the lock
-of every writer) and ops (fetchedlook, gitenv, gitobjects, savehidden, savelist, savemerge,
-saverundo, shelf).
+of every writer) and ops (emptymerge, fetchedlook, gitenv, gitobjects,
+savehidden, saveindex, savelist, savemerge, saverundo, shelf).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 Only files that nobody has open are written: git compares them once more itself, and
@@ -28,10 +28,12 @@ import agentware_lib.core.kblayout as kblayout
 import agentware_lib.core.notenames as notenames
 import agentware_lib.core.wholefile as wholefile
 import agentware_lib.knowledge.index.indexlock as indexlock
+import agentware_lib.ops.emptymerge as emptymerge
 import agentware_lib.ops.fetchedlook as fetchedlook
 import agentware_lib.ops.gitenv as gitenv
 import agentware_lib.ops.gitobjects as gitobjects
 import agentware_lib.ops.savehidden as savehidden
+import agentware_lib.ops.saveindex as saveindex
 import agentware_lib.ops.savelist as savelist
 import agentware_lib.ops.savemerge as savemerge
 import agentware_lib.ops.saverundo as saverundo
@@ -54,11 +56,8 @@ def news(clone, team, path, how, stays):
     `team`: whose save this is. `stays`: {file: why it cannot go into git}, what the
     save has found out already.
     """
-    why = stays.get(path) or savelist.left_out(clone, path)
-    if not why and gitenv.asked(clone.top, "check-ignore", "--", path) is not None:
-        why = savelist.IGNORED
-    why = why or savelist.flagged(clone, path)
     owner, parts = clone.team_of(path), dict(file=path, how=how)
+    why = stays.get(path) or _never_goes(clone, path, owner)
     if why:
         return "news, for good", dict(parts, why=why)
     if not owner and (not clone.flat or clone.inner(path) is None):
@@ -66,6 +65,17 @@ def news(clone, team, path, how, stays):
     if owner and owner != team:
         return "news, other team", dict(parts, team=owner)
     return "news, next save", parts
+
+
+def _never_goes(clone, path, owner):
+    """Why no save takes this file along, or None."""
+    why = savelist.left_out(clone, path)
+    if not why and gitenv.asked(clone.top, "check-ignore", "--", path) is not None:
+        why = savelist.IGNORED
+    why = why or savelist.flagged(clone, path)
+    if owner and not why:  # it can wait for a person's `git add`
+        why = savehidden.Waits(clone).hold([path]).get(path)
+    return why
 
 
 def _several_teams(clone):
@@ -122,8 +132,21 @@ def _writers_wait(clone, files):
 
 
 # --- the move -----------------------------------------------------------------
-def move(clone, to, team, say, stays=None):
-    """The folder goes from its branch's commit to `to`, which contains it.
+def _nothing_open(clone, branch=None):
+    """NotYet if a person has begun something since the last look, or opened another
+    branch than `branch`. The index is ours: from here on nobody can.
+    """
+    emptymerge.ended(clone)
+    work = saverundo.opened(clone)
+    if work:
+        raise work.refusal
+    if branch and clone.branch() != branch:
+        raise gitenv.NotYet("not in git", reason="another branch was opened just now")
+
+
+def move(clone, to, team, say, stays=None, branch=None):
+    """The folder goes from its branch's commit to `to`, which contains it. `branch`: the
+    one that has to be open.
 
     -> None: it is there; AGAIN; or (situation, parts), why the news wait. What was
     laid aside on the way is told with say(situation, **parts).
@@ -135,12 +158,19 @@ def move(clone, to, team, say, stays=None):
         return AGAIN
     came = gitobjects.changed(clone.top, now, to)
     try:
-        with _writers_wait(clone, came):
+        with _writers_wait(clone, came), saveindex.held(clone):
+            _nothing_open(clone, branch)
+            if clone.head() != now:
+                return AGAIN
             return _moved(clone, now, to, came, say,
                           lambda path, how: news(clone, team, path, how, stays or {}))
     except filelock.NoLock as exc:
         if exc.situation == "held":
             return "news, others write", dict(n=1)
+        return "news, git", dict(reason=str(exc))
+    except gitenv.NotYet as exc:
+        if str(exc) != saverundo.BUSY:
+            raise  # what a person has begun: see savesend._as_news()
         return "news, git", dict(reason=str(exc))
 
 
@@ -164,7 +194,10 @@ def _moved(clone, now, to, came, say, waits):
     in_the_way = [path for path, (old, _) in came.items() if not old and here(path)]
     if in_the_way and not now:  # there git would write over an ignored file
         return waits(in_the_way[0], IN_THE_WAY)
-    savehidden.Waits(clone, now).note((), savelist.filters(clone))  # the news can end one
+    waits_here = savehidden.Waits(clone, now)
+    waits_here.goes_to(to)
+    waits_here.note((), savelist.filters(clone))  # the news can end one
+    saveindex.alone(clone)
     wholefile.write_whole(clone.moving, json.dumps(
         {"from": now, "to": to, "here": in_the_way}))
     done = _git_moves(clone, to)
@@ -195,7 +228,8 @@ def settle(clone, say):
     saverundo.wait_for_git(clone)
     came = gitobjects.changed(clone.top, found.before, found.to)
     try:
-        with _writers_wait(clone, came):
+        with _writers_wait(clone, came), saveindex.held(clone):
+            _nothing_open(clone)
             return list(came) if _put_right(clone, found, came, say, True) else []
     except filelock.NoLock as exc:
         raise gitenv.NotYet("not in git", reason=(
@@ -266,9 +300,15 @@ def follow(clone, now, to, say):
     """
     if not now:
         return
-    for team, name in fetchedlook.moved(fetchedlook.teams(clone, now),
-                                        fetchedlook.teams(clone, to)).items():
-        _Following(clone, now, to, team, name).go(say)
+    todo = [_Following(clone, now, to, team, name) for team, name in fetchedlook.moved(
+        fetchedlook.teams(clone, now), fetchedlook.teams(clone, to)).items()]
+    for one in todo:  # all look first: then none takes what another one has just brought
+        one.look()
+    while todo:
+        old = {one.folder for one in todo}
+        # Into a folder that is still to be emptied goes nobody, but for two that swap.
+        todo.sort(key=lambda one: one.name is not None and clone.folder(one.name) in old)
+        todo.pop(0).go(say)
 
 
 class _Following:
@@ -279,31 +319,36 @@ class _Following:
         self.folder, self.name = clone.folder(team), name
         self.aside = {}   # {situation: [files]}
         self.gone = []    # files whose text has another place now
+        self.files, self.known, self.ignored = [], [], []
 
     def _new(self, *how):
         return gitenv.names(self.clone.top, LITERAL, "ls-files", "-z", "-o", *how,
                             "--", self.folder)
 
-    def go(self, say):
+    def look(self):
+        """What lies here that is not saved."""
         clone = self.clone
         # What a person has added, and what waits for that, is no new file for git: it
         # goes along as one. His word was for the file in the old place.
         saverundo.unstage(clone, gitenv.names(
             clone.top, LITERAL, "diff", "--cached", "-z", "--name-only", "--no-renames",
             "HEAD", "--", self.folder))
-        known = gitenv.names(clone.top, LITERAL, "diff", "-z", "--name-only",
+        self.known = gitenv.names(clone.top, LITERAL, "diff", "-z", "--name-only",
                              "--no-renames", "--", self.folder)
-        files = known + [path for path in self._new("--exclude-standard")
-                         if not notenames.local(clone.inner(path))]
+        self.files = self.known + [path for path in self._new("--exclude-standard")
+                                   if not notenames.local(clone.inner(path))]
         # The rest was never in the memory: of a gone team it stays here.
-        ignored = sorted(set(self._new()) - set(files)) if self.name else []
-        self._bring(files)
-        for path in ignored:
+        self.ignored = sorted(set(self._new()) - set(self.files)) if self.name else []
+
+    def go(self, say):
+        clone = self.clone
+        self._bring(self.files)
+        for path in self.ignored:
             # The lists are made anew in each folder, and the lock is ours just now.
             if clone.inner(path) not in _MADE_HERE and not path.endswith("/"):
                 self._rename(path)
         self._lay_aside(say)
-        back = [path for path in known if path in self.gone]
+        back = [path for path in self.known if path in self.gone]
         if back:  # another team has this name now: its files get git's text
             saverundo.run(clone, "checkout-index", "-q", "-f", "-u", "-z", "--stdin",
                           inp=gitenv.feed(back))

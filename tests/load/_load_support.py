@@ -1,4 +1,4 @@
-"""Computers, a server and a judge for the three load programs in this folder.
+"""Computers, a server and a judge for the load programs in this folder.
 
 They are no unit tests: each takes minutes, so they are run by hand before a release,
 through `tests/clean.sh`, on macOS or Linux. Notes are written by the real program, one

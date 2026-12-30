@@ -197,7 +197,7 @@ scripts/agentware audit --with-tests
 
 ## Load tests
 
-`tests/load/` holds three programs that write notes with the real command line until
+`tests/load/` holds four programs that write notes with the real command line until
 something gives. They take minutes, so no job runs them: start them by hand before a
 release, on Linux or macOS. Each judges its own minimum, and its last line and exit code
 are the result.
@@ -206,6 +206,7 @@ are the result.
 tests/clean.sh python3 tests/load/load_push.py       # 60 writers, 20 computers in one second
 tests/clean.sh python3 tests/load/load_kill.py       # kill -9, mostly while the folder moves
 tests/clean.sh python3 tests/load/load_disturbed.py  # defaults and team names change meanwhile
+tests/clean.sh python3 tests/load/load_by_hand.py    # a person types git meanwhile
 ```
 
 ## How it works

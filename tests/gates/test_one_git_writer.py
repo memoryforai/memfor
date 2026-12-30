@@ -28,6 +28,7 @@ SAY = "scripts/agentware_lib/core/say.py"
 
 #: The saver: which verbs stand in which of its files. A verb that goes is taken out here.
 SAVER = {
+    OPS + "emptymerge.py": {"merge"},  # `merge --quit`: it writes no commit
     OPS + "gitobjects.py": {"commit", "commit-tree"},  # `hash-object -t commit`
     OPS + "saveadded.py": {"update-ref"},
     OPS + "saveagain.py": {"update-ref"},

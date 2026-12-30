@@ -118,17 +118,18 @@ def _say_what_waits(target):
     # Function-local: the saver stands on kbstage, and that on this module.
     import agentware_lib.ops.branchword as branchword
     import agentware_lib.ops.saver as saver
+    import agentware_lib.ops.savewaits as savewaits
     import agentware_lib.ops.staging as staging
     import agentware_lib.ops.typedword as typedword
     folder, team, area = staging._memory_of(target)
     if not git_is_work_tree(target) or saver.is_engine(gitenv.Clone(folder)):
         return
-    waits = _refusal(saver.waiting(folder, team, area))
+    waits = _refusal(savewaits.waiting(folder, team, area))
     # If it is not known on which branch the memory is, both have the same answer.
     said = [line for line in (say.saved(s, **parts) for s, parts in
                               branchword.branch(folder)[1]) if line not in waits]
     said += waits + [say.saved(s, **parts) for s, parts in
-                     saver.keys_waiting(folder, team, area)
+                     savewaits.keys_waiting(folder, team, area)
                      + typedword.what_waits(target)]
     aside = saver.lies(folder, team)
     if aside:
@@ -138,7 +139,7 @@ def _say_what_waits(target):
 
 
 def _refusal(waits):
-    """The lines for the answer of saver.waiting()."""
+    """The lines for the answer of savewaits.waiting()."""
     if waits is None:
         return []
     refusal, files = waits

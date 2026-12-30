@@ -10,8 +10,8 @@ Does NOT own: sending and receiving (agentware_lib.ops.savesend); the save
 (agentware_lib.ops.saver); the sentences (agentware_lib.core.say); the parser and the
 target of a word (agentware_lib.ops.kbsync, agentware_lib.ops.kbpull).
 Layer deps: ops -> core (orgkeys, say, wholefile) and ops (fetchedlook, gitenv,
-gitobjects, saveadded, saveanswer, savebranch, savelist, savelists, savemove, saver, saverundo,
-savesend, staging).
+gitobjects, saveadded, saveanswer, savebranch, saveindex, savelist, savelists, savemove,
+saver, saverundo, savesend, staging).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 A typed word waits as long as it takes. It never ends with an error because something
@@ -34,6 +34,7 @@ import agentware_lib.ops.gitobjects as gitobjects
 import agentware_lib.ops.saveadded as saveadded
 import agentware_lib.ops.saveanswer as saveanswer
 import agentware_lib.ops.savebranch as savebranch
+import agentware_lib.ops.saveindex as saveindex
 import agentware_lib.ops.savelist as savelist
 import agentware_lib.ops.savelists as savelists
 import agentware_lib.ops.savemove as savemove
@@ -98,7 +99,7 @@ def _first(clone, team):
         return []
     job, back = saver._Job(clone, team, None, None), []
     try:
-        with gitenv.Lock(clone.save_lock, WAIT):
+        with gitenv.Lock(clone.save_lock, WAIT), saveindex.held(clone):
             if not clone.head() or saverundo.stopped(clone):
                 return []
             back = savemove.settle(clone, job.say)

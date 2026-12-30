@@ -58,6 +58,18 @@ class NewsTest(MoveTestCase):
         self.mine({LIST: tag(l1=" a")})
         self.assertIs(self.move(), savemove.AGAIN)
 
+    def test_a_person_has_opened_another_branch_at_this_moment(self):
+        self.news()
+        self.git("switch", "-q", "-c", "other")
+        for branch, moves in (("refs/heads/main", False), ("refs/heads/other", True)):
+            how = dict(branch=branch)
+            if moves:
+                self.assertIsNone(savemove.move(self.clone, self.up, "ops", self.fail, **how))
+            else:
+                with self.assertRaises(gitenv.NotYet) as said:
+                    savemove.move(self.clone, self.up, "ops", self.fail, **how)
+                self.assertIn("another branch was opened", str(said.exception))
+
     def test_a_missing_file_holds_nothing_up(self):
         self.news({UI_LIST: tag(l8=" b")})
         os.unlink(self.path(UI_LIST))

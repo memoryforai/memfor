@@ -13,6 +13,7 @@ from tests.unit.ops._saver_support import At, SaverTestCase
 import agentware_lib.ops.keyscan as keyscan  # noqa: E402
 import agentware_lib.ops.savekeys as savekeys  # noqa: E402
 import agentware_lib.ops.saver as saver  # noqa: E402
+import agentware_lib.ops.savewaits as savewaits  # noqa: E402
 
 KEY = FORMS["an AWS key"][0]
 
@@ -168,10 +169,10 @@ class KeyStaysOutTest(KeyTestCase):
             self.assertNoPart(out + err, KEY)
             self.save("ops")
         self.note("ops", "key.md", "gone\n")
-        self.assertEqual(saver.keys_waiting(self.repo, "ops"), [])
+        self.assertEqual(savewaits.keys_waiting(self.repo, "ops"), [])
 
     def test_nothing_is_asked_for_a_folder_without_git(self):
-        self.assertEqual(saver.keys_waiting(self.home, None), [])
+        self.assertEqual(savewaits.keys_waiting(self.home, None), [])
 
 
 class CommitsTest(KeyTestCase):

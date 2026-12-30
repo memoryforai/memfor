@@ -1,7 +1,7 @@
 """agentware_lib.ops.saverundo — what a killed git or a killed save leaves behind (layer: ops).
 
-Owns: living(), whether a git runs in this clone; run(), a git call that gets past
-the lock file of a dead git; opened(), stop() and stopped(), what a person has open
+Owns: living(), whether a git runs in this clone; free(), the way past the lock file of
+a dead git, and run(), a git call that goes it; opened(), stop() and stopped(), what a person has open
 in git here and why nobody may commit now; cut(), the move of the folder that a kill
 has cut, and put_back(), which gives its files the text of the branch again.
 Does NOT own: the person's open work itself, which nothing here ends or changes;
@@ -105,7 +105,7 @@ def _identity(path):
     return s.st_ino, s.st_mtime_ns
 
 
-def _clear(clone, lock):
+def free(clone, lock):
     """True if git's lock file is out of the way.
 
     While a git lives in this clone it is waited for. Without one, a file that
@@ -139,7 +139,7 @@ def run(clone, *words, **how):
         lock = _LOCKED.search(said)
         if lock is None:
             return done
-        if not _clear(clone, lock.group(1)):
+        if not free(clone, lock.group(1)):
             break
     done.stderr = BUSY.encode() + b"\n"
     return done
@@ -323,9 +323,13 @@ def put_back(clone, found, came, head, lay=None):
     person's. None: git was stopped just now, so nobody has had the time.
     """
     files = [path for path in came if path not in set(found.here)]
+    old = gitobjects.texts(clone.top, head, files)
+    # What a person has taken out of git since is his alone now.
+    have = set(gitenv.names(clone.top, "ls-files", "-z"))
+    files = [path for path in files if old[path] is None or path in have
+             or not os.path.lexists(clone.on_disk(path))]
     if not files:
         return
-    old = gitobjects.texts(clone.top, head, files)
     new = gitobjects.texts(clone.top, found.to, files)
     done = run(clone, LITERAL, "reset", "-q", *gitenv.FED, inp=gitenv.feed(files))
     if done.returncode:
@@ -333,6 +337,11 @@ def put_back(clone, found, came, head, lay=None):
     half = _half(clone, files, old, new) if lay else None
     if half:
         lay(half)
+    _as_they_were(clone, files, old, new)
+
+
+def _as_they_were(clone, files, old, new):
+    """The files of a cut move get their `old` text again; what was new there goes."""
     # New names first: one of them may lie where a folder was, or be the same file
     # as an old one that differs only in case.
     for path in [path for path in files if old[path] is None]:
@@ -399,6 +408,7 @@ _EXPORTS = [
     "BUSY",
     "Opened",
     "living",
+    "free",
     "run",
     "is_busy",
     "unstage",

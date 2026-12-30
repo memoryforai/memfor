@@ -14,6 +14,7 @@ from tests.unit.ops._saver_support import LIST, At, SaverTestCase, plain_git
 from tests.unit.ops._send_support import OPS_LIST, SendTestCase, lines
 
 import agentware_lib.ops.saver as saver  # noqa: E402
+import agentware_lib.ops.savewaits as savewaits  # noqa: E402
 import agentware_lib.ops.savesend as savesend  # noqa: E402
 import agentware_lib.ops.shelfcopy as shelfcopy  # noqa: E402
 
@@ -30,10 +31,10 @@ class BranchTest(SaverTestCase):
         self.refused(self.save("ops", note), "branch topic is open", "kept on branch main")
         self.assertEqual(self.git("rev-parse", "topic"), top)
         self.assertEqual(self.git("diff", "--cached", "--name-only"), "")
-        refusal, files = saver.waiting(self.repo, "ops")
+        refusal, files = savewaits.waiting(self.repo, "ops")
         self.assertEqual((refusal.situation, files), ("other branch", [note]))
         self.git("switch", "-q", "main")
-        self.assertIsNone(saver.waiting(self.repo, "ops"))
+        self.assertIsNone(savewaits.waiting(self.repo, "ops"))
         self.assertSaved(self.save("ops"), note)
 
     def test_another_branch_is_opened_at_the_commit(self):
@@ -166,7 +167,7 @@ class CutMoveTest(SendTestCase):
         note = self.note("ops", "next.md")
         self.put("notes.txt", b"staged\n")
         self.git("add", "notes.txt")
-        self.assertIsNone(saver.waiting(self.repo, "ops"))
+        self.assertIsNone(savewaits.waiting(self.repo, "ops"))
         self.assertSent(self.saves("ops", note), note, "teams/ops/work/mine.md")
         self.assertEqual(self.git("diff", "--cached", "--name-only"), "notes.txt")
         self.git("rm", "-q", "--cached", "notes.txt")
@@ -213,7 +214,7 @@ class CutMoveTest(SendTestCase):
         note = self.note("ops", "next.md")
         self.refused(self.save("ops", note), "memfor's note of it cannot be read: "
                      + self.clone.moving, "git status", "delete that note")
-        refusal, files = saver.waiting(self.repo, "ops")
+        refusal, files = savewaits.waiting(self.repo, "ops")
         self.assertEqual(refusal.situation, "a cut move")
         self.assertIn(note, files)
         with open(self.clone.moving, "wb") as f:
@@ -275,7 +276,7 @@ class GitThatFailsTest(SaverTestCase):
         answer = self.save("ops", note)
         self.assertEqual((answer.state, answer.failed), ("folder", True))
         self.assertIn("not in git yet: ", self.told(answer))
-        self.assertEqual(saver.waiting(self.repo, "ops")[1], [])
+        self.assertEqual(savewaits.waiting(self.repo, "ops")[1], [])
 
     def test_a_fault_of_memfor_itself(self):
         note = self.note("ops", "n.md")

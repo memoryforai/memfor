@@ -8,7 +8,7 @@ was killed in between.
 Does NOT own: which of the files may stay (agentware_lib.ops.savelist); what a key is
 (agentware_lib.ops.savekeys); the commit itself (agentware_lib.ops.saver).
 Layer deps: ops -> core (wholefile) and ops (gitenv, gitobjects, keyscan, savehidden,
-savekeys, savelist, saverundo).
+saveindex, savekeys, savelist, saverundo).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 A hook that ends with `git add -A` takes along all that lies there: the open text of
@@ -25,6 +25,7 @@ import agentware_lib.ops.gitenv as gitenv
 import agentware_lib.ops.gitobjects as gitobjects
 import agentware_lib.ops.keyscan as keyscan
 import agentware_lib.ops.savehidden as savehidden
+import agentware_lib.ops.saveindex as saveindex
 import agentware_lib.ops.savekeys as savekeys
 import agentware_lib.ops.savelist as savelist
 import agentware_lib.ops.saverundo as saverundo
@@ -213,11 +214,15 @@ def settle(clone, say):
     except (ValueError, TypeError, KeyError):  # none, or the disk has lost its text
         return
     saverundo.wait_for_git(clone)
-    if made.branch == clone.branch():
-        made.look_back(savekeys.Look(clone))
-    for situation, parts in made.strays():
-        say(situation, **parts)
-    made.end()
+    with saveindex.held(clone):
+        work = saverundo.opened(clone)
+        if work:  # begun since the last look: the next save does it
+            raise work.refusal
+        if made.branch == clone.branch():
+            made.look_back(savekeys.Look(clone))
+        for situation, parts in made.strays():
+            say(situation, **parts)
+        made.end()
 
 
 _EXPORTS = [

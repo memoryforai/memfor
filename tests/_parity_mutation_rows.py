@@ -55,7 +55,7 @@ _OVER_CAP_FUNCTION = (
 
 
 from _parity_history_probes import HISTORY_PROBES  # noqa: E402
-from _parity_saving_rows import SAVING_PROBES  # noqa: E402
+from _parity_saving_probes import SAVING_PROBES  # noqa: E402
 
 #: {row id: mutation spec}. Every entry is verified by the sweep; a row without
 #: one fails `python3 tests/_parity_sweep.py --check`.

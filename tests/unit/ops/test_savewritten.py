@@ -8,6 +8,7 @@ import os
 import unittest
 from unittest import mock
 
+from tests._paths import link_folder
 from tests.unit.ops._send_support import OPS_LIST, SendTestCase, lines
 
 import agentware_lib.core.wholefile as wholefile  # noqa: E402
@@ -38,6 +39,15 @@ class SavewrittenTest(SendTestCase):
         self.assertEqual(savewritten.files_for_git(self.clone, self.repo), {ONE: b"n\n"})
         self.assertEqual(savewritten.files_for_git(gitenv.Clone(self.home), self.home),
                          {"x.md": b"x"})
+
+    def test_a_file_behind_a_link_that_leads_out_is_named(self):
+        """git cannot have it, so the save has to say so."""
+        out = os.path.join(self.tmp, "elsewhere")
+        os.makedirs(out)
+        os.makedirs(self.path("teams/ops"), exist_ok=True)
+        link_folder(out, self.path("teams/ops/learnings"))
+        self.writes(ONE)
+        self.assertEqual(savewritten.files_for_git(self.clone, self.repo), {ONE: b"n\n"})
 
     def test_a_note_is_named_before_the_lists(self):
         self.assertEqual(savewritten.note_first(["teams/ops/.schema", OPS_LIST, ONE]),

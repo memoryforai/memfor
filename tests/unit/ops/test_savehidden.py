@@ -15,6 +15,7 @@ from tests.unit.ops._send_support import SendTestCase
 import agentware_lib.core.wholefile as wholefile  # noqa: E402
 import agentware_lib.ops.savehidden as savehidden  # noqa: E402
 import agentware_lib.ops.saver as saver  # noqa: E402
+import agentware_lib.ops.savewaits as savewaits  # noqa: E402
 import agentware_lib.ops.typedword as typedword  # noqa: E402
 
 PAY, RULES = "teams/ops/private/pay.md", "teams/ops/.gitattributes"
@@ -168,6 +169,17 @@ class HereTest(SaverTestCase):
         wholefile.write_whole(self.path(again), "new\n")
         self.assertSaved(self.save("ops", again), again)
 
+    def test_once_it_is_gone_here_too_its_name_is_free(self):
+        os.unlink(self.path(PAY))
+        mine = self.note("ops", "mine.md")
+        self.save("ops")
+        self.git("rm", "-q", "--cached", mine)
+        self.git("commit", "-q", "-m", "mine only")
+        self.assertIn("you have taken it out of git", self.told(self.save("ops")))
+        os.unlink(self.path(mine))
+        self.save("ops")
+        self.assertSaved(self.save("ops", self.note("ops", "mine.md", "new\n")), mine)
+
     def test_a_commit_by_hand_is_known_without_a_name(self):
         """The attack of task 16: his e-mail stood where memfor does not look. Without a log
         of git the file stays here too.
@@ -182,9 +194,9 @@ class HereTest(SaverTestCase):
                 self.assertNotIn(mine, self.files())
 
     def test_nobody_is_told_of_it_as_waiting(self):
-        self.assertEqual(saver.keys_waiting(self.repo, "ops"), [])
+        self.assertEqual(savewaits.keys_waiting(self.repo, "ops"), [])
         self.git("switch", "-q", "-c", "other")
-        self.assertIsNone(saver.waiting(self.repo, "ops"))
+        self.assertIsNone(savewaits.waiting(self.repo, "ops"))
 
     def test_another_team_keeps_its_own(self):
         self.save("ui", self.note("ui", "n.md"))

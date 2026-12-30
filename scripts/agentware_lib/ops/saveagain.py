@@ -6,8 +6,8 @@ texts, so that what was in between never goes out; named(), the files that a ref
 names, with those that have to stay for the others.
 Does NOT own: the answer of the server (agentware_lib.ops.saveserver); when it is
 tried again (agentware_lib.ops.savesend); the sentences (agentware_lib.core.say).
-Layer deps: ops -> ops (gitenv, gitobjects, savebranch, savekeys, savelook, saver,
-saverundo, saveserver).
+Layer deps: ops -> ops (gitenv, gitobjects, savebranch, saveindex, savekeys, savelook,
+saver, saverundo, saveserver).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 The folder is never touched: what does not go out stays there as it is. A commit
@@ -19,6 +19,7 @@ import re
 import agentware_lib.ops.gitenv as gitenv
 import agentware_lib.ops.gitobjects as gitobjects
 import agentware_lib.ops.savebranch as savebranch
+import agentware_lib.ops.saveindex as saveindex
 import agentware_lib.ops.savekeys as savekeys
 import agentware_lib.ops.savelook as savelook
 import agentware_lib.ops.saver as saver
@@ -57,14 +58,17 @@ def named(clone, base, ours, reason):
 def without(clone, note, base, ours, files, limit):
     """My unsent commits as one, from the text that was committed, without `files`.
 
-    False: somebody has committed at this moment. `base` is what both sides had.
+    False: somebody has committed at this moment, or has begun a rebase or a merge: it
+    would never come to its end if its branch went on. `base` is what both sides had.
     """
     old = gitobjects.changed(clone.top, base, ours)
     new = gitobjects.make(clone, ours, {path: old[path][0] for path in files},
                           [base] if base else [], TITLE)
     if base and not gitobjects.changed(clone.top, base, new):
         new = base
-    with gitenv.Lock(clone.save_lock, limit):
+    with gitenv.Lock(clone.save_lock, limit), saveindex.held(clone):
+        if saverundo.opened(clone):
+            return False
         if saverundo.run(clone, "update-ref", "-m", TITLE, note["branch"], new,
                          ours).returncode:
             return False

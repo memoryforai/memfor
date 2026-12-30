@@ -5,6 +5,7 @@ and `ui`, each with its id and a list; `hub.git` is the server, and `self.repo` 
 its branch main from there.
 """
 
+import contextlib
 import os
 import shutil
 import subprocess
@@ -113,6 +114,13 @@ class SaverTestCase(GitTestCase):
         self.assertFalse(answer.failed)
         for name in files:
             self.assertEqual(self.text(name), self.read(name), name)
+
+    def by_force(self, *words):
+        """What a person types while memfor works: git finds the lock file and says "remove
+        the file manually to continue", and he does."""
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(self.clone.own + "/index.lock")
+        return plain_git(self.repo, *words)
 
     def refused(self, answer, *words):
         self.assertEqual(answer.state, "folder", self.told(answer))

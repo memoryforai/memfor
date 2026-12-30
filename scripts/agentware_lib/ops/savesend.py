@@ -7,7 +7,7 @@ may be merged (agentware_lib.ops.savelook); the merge (agentware_lib.ops.savemer
 and the move (agentware_lib.ops.savemove); commits made again
 (agentware_lib.ops.saveagain); the lists afterwards (agentware_lib.ops.savelists);
 the commit of the notes (agentware_lib.ops.saver).
-Layer deps: ops -> ops (branchword, fetchedlook, gitenv, gitobjects, saveadded, saveagain,
+Layer deps: ops -> ops (branchword, emptymerge, fetchedlook, gitenv, gitobjects, hookadds, saveadded, saveagain,
 savebranch, savekeys, savelists, savelook, savemerge, savemove, saver, saverundo,
 saveserver, shelf, shelfcopy, and inside one function kbsync, staging).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
@@ -24,9 +24,11 @@ import shutil
 import time
 
 import agentware_lib.ops.branchword as branchword
+import agentware_lib.ops.emptymerge as emptymerge
 import agentware_lib.ops.fetchedlook as fetchedlook
 import agentware_lib.ops.gitenv as gitenv
 import agentware_lib.ops.gitobjects as gitobjects
+import agentware_lib.ops.hookadds as hookadds
 import agentware_lib.ops.saveadded as saveadded
 import agentware_lib.ops.saveagain as saveagain
 import agentware_lib.ops.savebranch as savebranch
@@ -169,6 +171,7 @@ class _Send:
         the person's half done. The save lock is held.
         """
         clone, kept = self.clone, self.note["branch"]
+        emptymerge.ended(clone)
         opened = clone.branch()
         bad = saverundo.stopped(clone, opened)
         if not bad:
@@ -276,7 +279,8 @@ class _Send:
         other = savebranch.pushes(clone, self.note["remote"])  # not after the push: see _arrived
         sent.pushes += 1
         self.unsure = new, base
-        how, reason = saveserver.push(clone, self.note, new, up, self.left())
+        with hookadds.around_push(clone, self._folder_lock):
+            how, reason = saveserver.push(clone, self.note, new, up, self.left())
         self.refusals[up] = self.refusals.get(up, 0) + 1
         self.last = _FASTER if how == saveserver.FASTER else saveserver.shown(reason)
         if how == saveserver.NO_ANSWER:
@@ -373,7 +377,8 @@ class _Send:
         with self._folder_lock():
             self._undisturbed()
             before = clone.head()
-            bad = savemove.move(clone, to, self.team, self._say, self.stays)
+            bad = savemove.move(clone, to, self.team, self._say, self.stays,
+                                self.note["branch"])
             if bad:
                 return bad
             with contextlib.suppress(OSError, gitenv.GitError):  # it is all here
@@ -547,6 +552,7 @@ def send(folder, team=None, saved=None, me=None, runs=(), limit=WAIT, may_push=T
         out.why = "waiting", dict(reason=saver.reason_of(exc))
     finally:
         at_work.forget()
+    emptymerge.tell(clone, at_work._say)
     out.notes += savelists.renew(clone, at_work.moved)
     out.rebuilt = bool(at_work.moved)
     return out

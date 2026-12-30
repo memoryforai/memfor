@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 622,
+    "rows": 628,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 132,
@@ -42,7 +42,7 @@
       "dream_maintenance": 7,
       "env_config": 83,
       "evaluation_quality": 4,
-      "kb_integrity": 57,
+      "kb_integrity": 63,
       "loop_orchestration": 7,
       "modularity": 21,
       "org_team": 7,
@@ -51,13 +51,13 @@
       "test_corpus": 256
     },
     "by_status": {
-      "required": 611,
+      "required": 617,
       "excluded": 5,
       "superseded": 6
     },
     "by_verification": {
       "generated": 485,
-      "curated": 132,
+      "curated": 138,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -3439,6 +3439,27 @@
       }
     },
     {
+      "id": "kb:a-foreign-folder-keeps-what-its-git-ignores",
+      "dimension": "kb_integrity",
+      "capability": "A command that brings a folder into the memory (`core.foreignfolder`) leaves its `.git` and all that its git ignores where they are, and names them",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.core.test_foreignfolder",
+        "mutation": "copy the folder as it is: the `.env` in it goes to everybody",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/foreignfolder.py",
+          "find": "            (stay if name in no else go).append(front + name)",
+          "replace": "            go.append(front + name)"
+        }
+      }
+    },
+    {
       "id": "kb:a-hook-adds-nothing-that-nobody-has-seen",
       "dimension": "kb_integrity",
       "capability": "What a hook has added to the commits of a save (`ops.saveadded`) leaves them again if it may not stay, also after a kill in between; words, author and the commits of a person stay",
@@ -3456,6 +3477,27 @@
           "path": "scripts/agentware_lib/ops/saveadded.py",
           "find": "            if self.made == 1 and not self._suspicious(look, now):",
           "replace": "            if True:"
+        }
+      }
+    },
+    {
+      "id": "kb:a-hook-gives-no-word-for-a-person",
+      "dimension": "kb_integrity",
+      "capability": "What a git hook stages during memfor's commit or push is taken out of the index again (`ops.hookadds`); what a person had staged stays",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_hookadds",
+        "mutation": "take it for his `git add`: a private file beside memfor's folders goes to all",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/hookadds.py",
+          "find": "    saverundo.unstage(clone, sorted(set(now) - set(before)))",
+          "replace": "    saverundo.unstage(clone, [])"
         }
       }
     },
@@ -3603,6 +3645,27 @@
           "path": "scripts/agentware_lib/ops/savemerge.py",
           "find": "                log = path.endswith(_LOGS) and all(only_added(old, t)\n                                                   for t in (here, there))",
           "replace": "                log = path.endswith(_LOGS)"
+        }
+      }
+    },
+    {
+      "id": "kb:a-merge-that-merged-nothing-is-closed",
+      "dimension": "kb_integrity",
+      "capability": "A merge of a person's that has met memfor's lock is open for git and holds nothing of the others. `ops.emptymerge` closes that one, says so, and touches no other",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_emptymerge",
+        "mutation": "leave it open: the person commits, as git tells him to, and all of the others' work is gone with his push",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/emptymerge.py",
+          "find": "    if not others or others.intersection(here):",
+          "replace": "    if True:"
         }
       }
     },
@@ -4028,6 +4091,48 @@
       }
     },
     {
+      "id": "kb:git-s-calls-work-in-the-copy",
+      "dimension": "kb_integrity",
+      "capability": "Which index a call of git uses is asked in one place (`ops.gitindex`), for this thread and this repository",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_gitindex",
+        "mutation": "forget one call: it waits for the lock that memfor itself holds",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/gitindex.py",
+          "find": "    return path if folder and folder == top else None",
+          "replace": "    return None"
+        }
+      }
+    },
+    {
+      "id": "kb:git-s-own-lock-is-held-while-memfor-works",
+      "dimension": "kb_integrity",
+      "capability": "While memfor saves or moves the folder it holds git's own lock of the index and works in a copy (`ops.saveindex`), so no git of a person's gets in between; what a kill leaves there the next save clears up",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_saveindex",
+        "mutation": "look for open work and then begin: a pull that starts between the two loses what the others have written",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/saveindex.py",
+          "find": "        fd = os.open(self.lock, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)",
+          "replace": "        fd = os.open(self.lock, os.O_WRONLY | os.O_CREAT, 0o666)"
+        }
+      }
+    },
+    {
       "id": "kb:init-clobber-guard-union",
       "dimension": "kb_integrity",
       "capability": "The `init` clobber guard as the UNION: the wider trigger (the config already points elsewhere, sentinel or not) with this tree's exit code 3 and its structured `kb-already-configured` JSON payload",
@@ -4425,6 +4530,27 @@
           "path": "scripts/agentware_lib/ops/saveserver.py",
           "find": "    if up and not gitobjects.contains(clone.top, new, up):",
           "replace": "    if False:"
+        }
+      }
+    },
+    {
+      "id": "kb:the-status-says-what-waits",
+      "dimension": "kb_integrity",
+      "capability": "What is written and cannot go into git now, and why (`ops.savewaits`), without a lock and without a change",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_savewaits",
+        "mutation": "say nothing: a person believes that a note with a key in it was sent",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/savewaits.py",
+          "find": "        return (bad, files) if files else None",
+          "replace": "        return None"
         }
       }
     },

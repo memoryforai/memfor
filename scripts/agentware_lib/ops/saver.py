@@ -2,17 +2,17 @@
 
 Owns: save(), one save under the clone's save lock, and its Answer; what has to
 leave git first (_tidy); the refusal of a hook, looked for by halves (sift);
-waiting(), what is written and cannot go into git now, asked without a lock; and
-lies(), the sentence about the shelf that ends every answer.
+and lies(), the sentence about the shelf that ends every answer.
 Does NOT own: which files go and which deletions wait (agentware_lib.ops.savelist);
-the look for keys (agentware_lib.ops.savekeys); what a hook adds to a commit
+what is written and cannot go into git now, asked without a lock
+(agentware_lib.ops.savewaits); the look for keys (agentware_lib.ops.savekeys); what a hook adds to a commit
 (agentware_lib.ops.saveadded); what waits for a person's word (agentware_lib.ops.savehidden);
 the copy of what git may throw away (agentware_lib.ops.savecopy); on which branch
 the memory is kept (agentware_lib.ops.savebranch); sending and receiving; the
 sentences (agentware_lib.core.say); the lock of the index, which the writer holds.
-Layer deps: ops -> core (kblayout, notenames, paths) and ops (gitenv, gitobjects,
-keyscan, saveadded, savebranch, savecopy, savehidden, savekeys, savelist, savemove, saverundo,
-shelf, shelfcopy).
+Layer deps: ops -> core (kblayout, notenames, paths) and ops (emptymerge, gitenv,
+gitobjects, hookadds, keyscan, saveadded, savebranch, savecopy, savehidden, saveindex, savekeys,
+savelist, savemove, saverundo, shelf, shelfcopy).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 A save never raises for something that git, a hook or the disk says no to: the note
@@ -28,13 +28,16 @@ import traceback
 import agentware_lib.core.kblayout as kblayout
 import agentware_lib.core.notenames as notenames
 import agentware_lib.core.paths as paths
+import agentware_lib.ops.emptymerge as emptymerge
 import agentware_lib.ops.gitenv as gitenv
 import agentware_lib.ops.gitobjects as gitobjects
 import agentware_lib.ops.keyscan as keyscan
 import agentware_lib.ops.saveadded as saveadded
 import agentware_lib.ops.savebranch as savebranch
 import agentware_lib.ops.savecopy as savecopy
+import agentware_lib.ops.hookadds as hookadds
 import agentware_lib.ops.savehidden as savehidden
+import agentware_lib.ops.saveindex as saveindex
 import agentware_lib.ops.savekeys as savekeys
 import agentware_lib.ops.savelist as savelist
 import agentware_lib.ops.savemove as savemove
@@ -59,6 +62,13 @@ class Refused(Exception):
 
 class _GoneAgain(Exception):
     """A listed file is no longer there."""
+
+
+class _Begun(NotYet):
+    """A person has begun something in the middle of this save."""
+
+    def __init__(self):
+        super().__init__("not in git", reason=saverundo.BUSY)
 
 
 class Answer:
@@ -163,18 +173,33 @@ def _committer(clone, job, made, front, look):
         if len(files) < len(made.files):
             made.begin(files)
         title = keyscan.without(job.title(sorted(files)))
-        done = saverundo.run(clone, *front, "commit", "-q", "-m", title, "-m", gitobjects.MARK,
-                             *FED, inp=feed(files, b":(literal)"), env=made.environment())
+        for _ in range(LOOKS):
+            if saverundo.opened(clone) and not emptymerge.ended(clone):
+                raise _Begun()
+            saveindex.alone(clone)
+            done = saverundo.run(
+                clone, *front, "commit", "-q", "-m", title, "-m", gitobjects.MARK, *FED,
+                inp=feed(files, b":(literal)"), env=made.environment())
+            if done.returncode in (0, 1) or not emptymerge.ended(clone):
+                break  # else a merge has met our lock right before the commit
         if done.returncode == 1 and _NOTHING.search(done.stdout):
             return None
         if not done.returncode:
             made.one_more(look)
-        # git ends with 1 if a hook says no. All else is no matter of the text.
-        if done.returncode not in (0, 1) or saverundo.is_busy(done):
-            raise NotYet("not in git", reason=gitenv.why(done))
-        return gitenv.why(done) if done.returncode else None
+        return _refusal(clone, done)
 
     return go
+
+
+def _refusal(clone, done):
+    """Why a hook says no, None if git has made the commit. git ends with 1 for a hook; all
+    else is no matter of the text, and nothing goes now.
+    """
+    if done.returncode not in (0, 1) or saverundo.is_busy(done):
+        if saverundo.opened(clone):
+            raise _Begun()
+        raise NotYet("not in git", reason=gitenv.why(done))
+    return gitenv.why(done) if done.returncode else None
 
 
 # --- before anything is added ------------------------------------------------
@@ -227,13 +252,19 @@ def _emptied(clone, job, go, known):
     return hold
 
 
-def _ready(clone, job):
-    """Nothing stands in the way -> the memory's branch, None in a larger repository."""
+def _nothing_open(clone, job):
+    """NotYet if a person has something open; what this save has goes to the shelf then."""
+    emptymerge.ended(clone)
     work = saverundo.opened(clone)
     if work:
         refusal, without = savecopy.meanwhile(clone, job.team, job.area, work)
         job.no_copy(without)
         raise refusal
+
+
+def _ready(clone, job):
+    """Nothing stands in the way -> the memory's branch, None in a larger repository."""
+    _nothing_open(clone, job)
     opened = job.opened = clone.branch()
     if opened is None:
         raise savebranch.elsewhere(clone, None, None)
@@ -300,7 +331,9 @@ def _waiting_deletions(clone, job, go, no, known):
     no += savelist.carried_away(clone, job.area, gone)
     held = dict(savelist.named_badly(clone, gone, no, known))
     held.update(savelist.only_renamed(clone, gone, no))
-    return held, set() if held else _emptied(clone, job, go, known)
+    # That all are gone at once is asked about all of them, whatever holds one or two.
+    return held, set() if gone and held.keys() >= set(gone) else _emptied(
+        clone, job, go, known)
 
 
 def _tip(clone, job):
@@ -338,10 +371,13 @@ def _landed(clone, job, was, done, made):
             raise refusal
 
 
-def _commit(clone, job):
-    """All that this team has changed goes into git. The save lock is held."""
+def _commit(clone, job, index):
+    """All that this team has changed goes into git. The save lock is held, and the index
+    is ours: see saveindex.held().
+    """
     _ready(clone, job)
     known = _tidy(clone, job)
+    before = hookadds.staged(clone)
     names = savelist.filters(clone)
     go, no, look, was = _staged(clone, job, known, names)
     held, empty = _waiting_deletions(clone, job, go, no, known)
@@ -355,9 +391,10 @@ def _commit(clone, job):
         made.begin()
         refused = _committed(clone, _committer(
             clone, job, made, savelist.must_work(names), look), go, held, no)
-    # What waits and is staged only now was staged by a hook: that is no person's word.
-    hooks = [f for f in job.shut if f not in job.his] if go else []
-    saverundo.unstage(clone, [f for f, _ in refused] + list(held) + sorted(empty) + hooks)
+    saverundo.unstage(clone, [f for f, _ in refused] + list(held) + sorted(empty))
+    if go:
+        hookadds.put_back(clone, before)
+    index.keep()
     job.commit = _tip(clone, job)
     done = [f for f in go if f not in dict(refused) and f not in held]
     _landed(clone, job, was, done, made)
@@ -475,7 +512,12 @@ def _commit_and_look(clone, job):
     """The commit, then the copies on the shelf: has git their text by now?"""
     late = None
     try:
-        _commit(clone, job)
+        try:
+            with saveindex.held(clone) as index:
+                _commit(clone, job, index)
+        except _Begun:  # the copy of the index is gone, so git has nothing of this save
+            _nothing_open(clone, job)
+            raise
     except NotYet as exc:
         late = exc
     job.no_copy(savecopy.vanished(clone, job.team, {**job.held, **job.wrote}, job.before,
@@ -484,6 +526,7 @@ def _commit_and_look(clone, job):
         shelfcopy.look(clone, job.team, job.say)
     except Exception as exc:  # whatever it is, the commit is made all the same
         job.say("shelf fails", reason=reason_of(exc))
+    emptymerge.tell(clone, job.say)
     if late:
         raise late
 
@@ -530,60 +573,6 @@ def lies(folder, team):
     return _lies(clone, team) if clone.known else None
 
 
-def _would_go(clone, job):
-    files = savelist.listed(clone, job.area, gitenv.names(
-        clone.top, "ls-files", "-z", "--", *clone.mem))[0]
-    return sorted(set(files).difference(savehidden.Waits(clone).hold(files)))
-
-
-def waiting(folder, team, area=None):
-    """What is written and cannot go into git now: (NotYet, [files]), or None.
-
-    It asks no server, takes no lock and changes nothing. No files: git itself
-    gives no answer.
-    """
-    clone = gitenv.Clone(folder)
-    if not clone.known:
-        return (NotYet("not in git", reason=clone.broken), []) if clone.broken else None
-    try:
-        bad = _stands_in_the_way(clone)
-        if bad is None:
-            return None
-        files = _would_go(clone, _Job(clone, team, area, None))
-        return (bad, files) if files else None
-    except (gitenv.GitError, OSError) as exc:
-        return NotYet("not in git", reason=reason_of(exc)), []
-
-
-def keys_waiting(folder, team, area=None):
-    """The notes that stay out because they look like a key -> [(situation, parts)].
-    Like waiting(): no server, no lock, no change.
-    """
-    clone = gitenv.Clone(folder)
-    if not clone.known:
-        return []
-    try:
-        files = _would_go(clone, _Job(clone, team, area, None))
-        return savekeys.look(clone, files).key_notes()
-    except (gitenv.GitError, OSError):  # waiting() has told the reason
-        return []
-
-
-def _stands_in_the_way(clone):
-    bad = saverundo.stopped(clone)
-    if bad:
-        return bad
-    try:
-        saverundo.cut(clone)  # one that can be read is put right by the next save
-    except NotYet as exc:
-        return exc
-    kept, opened = savebranch.home(clone).get("branch"), clone.branch()
-    if kept == opened or savebranch.larger(clone):
-        return None
-    return (savebranch.elsewhere(clone, opened, kept) if kept
-            else savebranch.unknown(clone))
-
-
 _EXPORTS = [
     "FAULT",
     "Refused",
@@ -593,8 +582,6 @@ _EXPORTS = [
     "reason_of",
     "save",
     "lies",
-    "waiting",
-    "keys_waiting",
 ]
 
 __all__ = list(_EXPORTS)

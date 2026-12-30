@@ -91,6 +91,10 @@ class CommitOfATeamTest(SaverTestCase):
         self.assertEqual(self.files() & {good, "teams/ops/work/film.har",
                                          "teams/ops/work/new/big.md"}, {good})
         self.assertEqual(self.commit()[1].strip(),
+                         "kb-git commit: nothing to commit — what is left out stands above.")
+        for name in ("film.har", "new/big.md"):
+            os.unlink(self.path("teams/ops/work/" + name))
+        self.assertEqual(self.commit()[1].strip(),
                          "kb-git commit: nothing to commit — work tree clean.")
 
     def test_what_cannot_be_committed_is_a_failure(self):

@@ -391,6 +391,16 @@ class WhatWaitsTest(WordTestCase):
         [(situation, parts)] = typedword.what_waits(self.ops)
         self.assertEqual((situation, parts["file"]), ("news, for good", name))
 
+    def test_a_file_that_waits_for_a_word_lies_in_the_way(self):
+        """No later save takes it along, so nobody promises that."""
+        name = "teams/ui/private/his.md"
+        self.put(name, "mine\n")
+        self.he({name: "his\n"})
+        self.assertFalse(self.pull()[0][1])
+        [(situation, parts)] = typedword.what_waits(self.ops)
+        self.assertEqual((situation, parts["file"]), ("news, for good", name))
+        self.assertIn("git add", parts["why"])
+
     def test_git_does_not_answer(self):
         with mock.patch.object(typedword.savebranch, "known",
                                side_effect=gitenv.GitError("no")):

@@ -48,6 +48,18 @@ def not_own(repo, names):
     return out
 
 
+def names_the_home(memory, names):
+    """Those that go to everybody and name the home folder of this person."""
+    clone, out = gitenv.Clone(memory.repo), []
+    for name in names:
+        inner = clone.inner(name)
+        if inner and not notenames.local(inner) and inner.split("/")[0] not in _OF_THE_TEST:
+            with open(os.path.join(memory.repo, name), encoding="utf-8", errors="replace") as f:
+                if memory.home in f.read():
+                    out.append(name)
+    return out
+
+
 def every_file(repo):
     """All that lies in the memory, also what git ignores."""
     out = set()
@@ -77,6 +89,7 @@ class OwnPlacesTest(unittest.TestCase):
                 new = every_file(memory.repo) - before
                 wrote += bool(new)
                 self.assertEqual(not_own(memory.repo, sorted(new)), [])
+                self.assertEqual(names_the_home(memory, sorted(new)), [])
         self.assertGreater(wrote, 20, "the commands have written nothing")
 
     def test_the_folders_of_a_new_team_are_on_the_list(self):

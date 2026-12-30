@@ -1,5 +1,7 @@
 """The forms of a key for the tests, put together here: no file holds a whole one."""
 
+import base64
+
 _LETTERS = "Ab3dEf6hIj9lMn2pQr5tUv8xYz1BcD4fGh7jKl0nOp"  # 42, made up
 
 
@@ -14,12 +16,17 @@ def _block(words):
 #: {kind: its forms}, the kinds as `keyscan` names them.
 FORMS = {
     "a private key": [_block("PRIVATE" + " KEY"), _block("RSA PRIVATE" + " KEY"),
-                      _block("PGP PRIVATE" + " KEY BLOCK")],
+                      _block("PGP PRIVATE" + " KEY BLOCK"),
+                      *(base64.b64encode((_block(kind + "PRIVATE" + " KEY") + "\n" + _of(64))
+                                         .encode()).decode()
+                        for kind in ("", "RSA ", "EC ", "OPENSSH ", "ENCRYPTED "))],
     "an AWS key": ["AK" + "IA" + _of(16).upper(), "AS" + "IA" + _of(16).upper(),
                    "AB" + "SK" + _of(90)],
     "a GitHub token": [front + "_" + _of(36) for front in
                        ("gh" + "p", "gh" + "o", "gh" + "u", "gh" + "s", "gh" + "r")]
-    + ["github" + "_pat_" + _of(60)],
+    + ["github" + "_pat_" + _of(60),
+       # Since October 2026: the number of the app and a signed text in three parts.
+       "gh" + "s_1234567_" + ".".join(["ey" + "J" + _of(30), "ey" + "J" + _of(50), _of(90)])],
     "an OpenAI or Anthropic key": [
         "sk" + "-" + _of(48), "sk" + "-proj-" + _of(48),
         "sk" + "-ant-api03-" + "-".join([_of(12)] * 4),
@@ -27,8 +34,9 @@ FORMS = {
     "a Slack token": ["xo" + "x" + kind + "-" + _of(24) for kind in "abcdeoprs"]
     + ["xa" + "pp-1-" + _of(11) + "-" + _of(24)],
     "a Google key": ["AI" + "za" + _of(35), "AI" + "za" + _of(34) + "-",
-                     "GOC" + "SPX-" + _of(28), "ya" + "29." + _of(60)],
-    "a Stripe key": ["sk" + "_live_" + _of(24), "rk" + "_live_" + _of(24),
+                     "GOC" + "SPX-" + _of(28), "ya" + "29." + _of(60),
+                     "ya" + "29.c.c0" + _of(90), "A" + "Q.Ab8" + _of(47)],
+    "a Stripe key": ["sk" + "_org_live_" + _of(24), "sk" + "_live_" + _of(24), "rk" + "_live_" + _of(24),
                      "wh" + "sec_" + _of(32)],
     "an npm token": ["np" + "m_" + _of(36)],
 }
@@ -39,5 +47,12 @@ ORDINARY = [
     "the branch feat/sk-login-page-remembers-the-last-team",
     "see work/task-key-scan-proposal-for-the-next-week.md",
     "the disk-usage-report-of-the-old-computers and the risk-table-for-next-year",
+    "the script ghs_backup and ghs_... are names, as in ghs_nightly.sh or ghs_old-files",
+    "FAQ. AQ.this-is-an-ordinary-heading-of-a-page-without-an-end and AQ.2026-12-30",
+    "the video ya29.c.com and sk_org_live_ alone, with nothing behind it",
+    "certificate-authority-data: " + base64.b64encode(
+        (_block("CERTIFICATE") + "\n" + _of(90)).encode()).decode(),
+    "key: " + base64.b64encode((_block("PUBLIC" + " KEY") + "\n").encode()).decode(),
+    "a word like MAKIAVELLIAN and the disk-project-of-2026-for-the-old-Computers-in-ops",
     "public keys begin with ssh-ed25519, and a block with BEGIN PUBLIC KEY",
 ]

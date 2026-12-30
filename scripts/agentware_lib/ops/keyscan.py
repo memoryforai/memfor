@@ -12,6 +12,7 @@ Pure: text in, line numbers and kinds out. What is found is never handed back, n
 even a part of it, so no message and no log can hold it.
 """
 
+import base64
 import html
 import re
 
@@ -22,23 +23,32 @@ from agentware_lib.ops.sessionparse.minerextract import _transcript_redact_secre
 #: `~` is where such a key may begin: not inside a word, but also behind what only looks
 #: like the end of one: `\n` and `\u003d` in a JSON line, `%3D` in a link, `=3D` in the
 #: source of a mail, a colour. GitHub's and Slack's may begin anywhere: no word holds them.
+#: Amazon's stands behind a small letter too, and one of a named kind of `sk-` anywhere.
 #: `!` is the end of a key of one length. An underscore ends it too: `__KEY__` is bold.
 _BEGINS = (r"(?:(?<![A-Za-z0-9])|(?<=\\[abefnrtv0])|(?<=\\x[0-9A-Fa-f]{2})"
            r"|(?<=\\u[0-9A-Fa-f]{4})|(?<=[%=][0-9A-Fa-f]{2})|(?<=[\[;0-9]m))")
 _ENDS = r"(?![0-9A-Za-z])"
+#: The first line of a private key block in base64, as a kubeconfig holds it. That of a
+#: certificate or of a public key begins in the same way: so the whole words.
+_WRAPPED = "|".join(re.escape(base64.b64encode(
+    ("-----BEGIN %sPRIVATE KEY" % kind).encode())[:-4].decode()) for kind in (
+        "", "RSA ", "EC ", "DSA ", "OPENSSH ", "ENCRYPTED ", "PGP "))
 _EXACT = tuple((kind, re.compile(form.replace("!", _ENDS).replace("~", _BEGINS), re.ASCII))
                for kind, form in (
     ("a private key", r"-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----"
-     r"|PuTTY-User-Key-File-[0-9]:"),
-    ("an AWS key", r"~A[KS]IA[0-9A-Z]{16}!|~ABSK[A-Za-z0-9+/]{60,}"),
-    ("a GitHub token", r"gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{50,}"),
+     r"|PuTTY-User-Key-File-[0-9]:|(?:" + _WRAPPED + r")[A-Za-z0-9+/]*={0,2}"),
+    ("an AWS key", r"(?:~|(?<=[a-z]))A[KS]IA[0-9A-Z]{16}!|~ABSK[A-Za-z0-9+/]{60,}"),
+    ("a GitHub token", r"gh[pousr]_[A-Za-z0-9]{36,}|ghs_[A-Za-z0-9._-]{36,}"
+     r"|github_pat_[A-Za-z0-9_]{50,}"),
     ("an OpenAI or Anthropic key",
      r"~sk-(?=[A-Za-z0-9_-]{32})(?:[A-Za-z0-9_-]*[A-Za-z0-9]{20}"
-     r"|(?=[a-z0-9_-]*[A-Z])(?=[A-Za-z_-]*[0-9])[A-Za-z0-9_-]{32})"),
+     r"|(?=[a-z0-9_-]*[A-Z])(?=[A-Za-z_-]*[0-9])[A-Za-z0-9_-]{32})"
+     r"|sk-(?:ant|proj)-[A-Za-z0-9_-]*[A-Za-z0-9]{20}"),
     ("a Slack token", r"(?:xox[a-z]|xapp)-[A-Za-z0-9%+/=-]{20,}"),
     ("a Google key", r"~AIza[0-9A-Za-z_-]{35}!|~GOCSPX-[A-Za-z0-9_-]{28}!"
-     r"|~ya29\.[A-Za-z0-9_-]{40,}"),
-    ("a Stripe key", r"~[sr]k_live_[0-9A-Za-z]{20,}|~whsec_[A-Za-z0-9+/]{32,}"),
+     r"|~ya29\.(?:[a-z]{1,3}\.)?[A-Za-z0-9_-]{40,}"
+     r"|~AQ\.(?=[a-z0-9_-]*[A-Z])(?=[A-Za-z_-]*[0-9])[A-Za-z0-9_-]{35,}"),
+    ("a Stripe key", r"~(?:[sr]k|sk_org)_live_[0-9A-Za-z]{20,}|~whsec_[A-Za-z0-9+/]{32,}"),
     ("an npm token", r"~npm_[A-Za-z0-9]{36}!"),
 ))
 #: In a private key block each line of the key itself counts, not only the first one:

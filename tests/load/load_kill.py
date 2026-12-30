@@ -5,11 +5,12 @@ commands write notes at the same moment, so the save has much to bring into the 
 One of them is killed with `kill -9`, alone or with every git that it has started, mostly
 while the folder moves; sometimes all three are. Then somebody writes on.
 
-The minimum: no note is lost, no file is half or old anywhere, no commit mixes two
-teams, no save is stuck, no git is left behind, and at least 50 of the kills have hit a save while it moved
+The minimum: no note is lost, no file is half or old anywhere, only half files lie aside,
+no commit mixes two teams, no save is stuck, no git is left behind, and at least 50 of the kills have hit a save while it moved
 the folder.
 """
 
+import glob
 import os
 import random
 import signal
@@ -61,7 +62,7 @@ class Series:
         self.places = {t: environment(os.path.join(folder, "pc1", "home"), self.ana, t)
                        for t in TEAMS}
         self.moving = os.path.join(self.ana, ".git", "memfor", "moving")
-        self.kills = self.hit = self.half = 0
+        self.kills = self.hit = self.half = self.aside = 0
         self.notes, self.faults = {}, []
 
     def colleague(self, day):
@@ -113,6 +114,34 @@ class Series:
         if os.path.exists(self.moving):
             self.faults.append("day %d: the note of the move is still there" % day)
 
+    def shelf(self, day):
+        """What may lie aside: a file that the kill has left half. The save cannot know
+        whether a person has shortened it, so it lays a copy there and says so. Anything
+        else is a fault, for nobody has changed what another one has.
+        """
+        wrong = []
+        for entry in sorted(glob.glob(os.path.join(
+                self.places["ops"]["HOME"], ".memfor", "private", "*", "aside", "[0-9]*"))):
+            texts = {os.path.relpath(os.path.join(folder, f), entry).replace(os.sep, "/")
+                     for folder, _, files in os.walk(entry) for f in files} - {".copy"}
+            for name in sorted(texts):
+                of = [big(i)[1] for i in range(FILES) if big(i)[0] == name]
+                got = read(os.path.join(entry, *name.split("/")))
+                if not of or not any(got != text(d, of[0]) and text(d, of[0]).startswith(got)
+                                     for d in (day, day - 1)):
+                    wrong.append("not the beginning of a colleague's text: " + name)
+            self.aside += len(texts)
+            number = os.path.basename(entry)
+            said = [answer(start(env, "kb-git", "aside", "--done", number))
+                    for env in self.places.values()]
+            if os.path.exists(entry):
+                wrong.append("%s does not go: %s" % (number, said))
+        for env in self.places.values():
+            code, said = answer(start(env, "kb-git", "aside"))
+            if code != 0 or "nothing lies aside" not in said:
+                wrong.append("%s %s" % (code, said))
+        return wrong
+
     def round(self, day):
         self.colleague(day)
         marks = ["note-%03d-%d" % (day, i) for i in range(3)]
@@ -128,12 +157,7 @@ class Series:
         self.look(day, self.server.files())
         self.faults += ["day %d: this git is left behind: %s" % (day, x)
                         for x in gits_left(self.ana)]
-        # Nobody has changed what another one has: a text on the shelf is a half file
-        # that a save took for the person's own.
-        for env in self.places.values():
-            code, said = answer(start(env, "kb-git", "aside"))
-            if code != 0 or "nothing lies aside" not in said:
-                self.faults.append("day %d: aside: %s %s" % (day, code, said))
+        self.faults += ["day %d: aside: %s" % (day, x) for x in self.shelf(day)]
 
     def judge(self):
         """A note that lies whole on the disk, or was called saved, is on the server."""
@@ -165,9 +189,9 @@ def one(folder, seed, rounds):
     except Exception as exc:  # a fault of one series does not hide the others
         series.faults.append("%s: %s" % (type(exc).__name__, exc))
     print("series %d: %d notes, %d kills, %d while the folder moved, %d left a file that "
-          "was half or missing, %d faults" % (
+          "was half or missing, %d half files aside, %d faults" % (
               seed, len(series.notes), series.kills, series.hit, series.half,
-              len(series.faults)), flush=True)
+              series.aside, len(series.faults)), flush=True)
     return (len(series.notes), series.kills, series.hit, series.half,
             ["series %d: %s" % (seed, x) for x in series.faults])
 

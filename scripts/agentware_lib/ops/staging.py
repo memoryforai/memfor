@@ -272,7 +272,8 @@ def cmd_kb_git_commit(args):
             target, "log", "-1", "--abbrev=9", "--format=%h%x00%s",
             answer.commit).split("\0")))
     elif not answer.failed:
-        print("kb-git commit: nothing to commit — work tree clean.")
+        print("kb-git commit: nothing to commit — %s." % (
+            "what is left out stands above" if answer.out else "work tree clean"))
     return 1 if answer.failed else 0
 
 

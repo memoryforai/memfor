@@ -9,6 +9,7 @@ from unittest import mock
 
 from tests.unit.ops._merge_support import UI_LIST, MoveTestCase, tag
 
+import agentware_lib.ops.savehidden as savehidden  # noqa: E402
 import agentware_lib.ops.savemove as savemove  # noqa: E402
 
 
@@ -118,6 +119,56 @@ class MovedTeamTest(MoveTestCase):
         self.assertEqual(self.read(UI_LIST), tag())
         self.assertEqual(self.git("status", "--porcelain", "-uno").split(),
                          ["M", "teams/ux/work/list.md"])
+
+    def test_one_team_takes_the_name_of_the_next(self):
+        """ui -> ux and ops -> ui: what is open in both goes where its own team is."""
+        self.news(moves=[("teams/ui", "teams/ux"), ("teams/ops", "teams/ui")])
+        for team in ("ops", "ui"):
+            self.put("teams/%s/work/open.md" % team, team.encode())
+        self.assertIsNone(self.move())
+        self.assertEqual((self.read("teams/ux/work/open.md"), self.read("teams/ui/work/open.md")),
+                         (b"ui", b"ops"))
+        self.assertEqual((self.notes, self.folders()), ([], []))
+
+    def test_two_teams_change_names(self):
+        """One text of each lies aside or in its own team, never in the other one."""
+        self.news(moves=[("teams/ui", "teams/tmp"), ("teams/ops", "teams/ui"),
+                         ("teams/tmp", "teams/ops")])
+        for team in ("ops", "ui"):
+            self.put("teams/%s/work/%s.md" % (team, team), team.encode())
+        self.assertIsNone(self.move())
+        self.assertEqual((self.read("teams/ui/work/ops.md"), self.read("teams/ops/work/ui.md")),
+                         (b"ops", b"ui"))
+
+    def test_what_git_ignored_in_the_old_folder(self):
+        """Its line has the old name, and memfor has moved the file: it stays here."""
+        self.write(self.clone.common + "/info/exclude",
+                   "teams/ui/work/pay.md\nlocal.md\n")
+        self.renamed()
+        for name in ("pay.md", "local.md", "open.md"):
+            self.put("teams/ui/work/" + name, name.encode())
+        self.assertIsNone(self.move())
+        new = "teams/ux/work/pay.md"
+        waits = savehidden.Waits(self.clone)
+        self.assertEqual(waits.moved, {new: ""})
+        held = waits.hold(["teams/ux/work/open.md", new])
+        self.assertEqual(list(held), [new])
+        self.assertIn("git ignored it until its team got another name", held[new])
+        self.git("add", new)
+        self.assertEqual(savehidden.Waits(self.clone).hold([new]), {})
+
+    def test_what_a_filter_encrypted_in_the_old_folder(self):
+        self.write(self.clone.common + "/info/attributes",
+                   "teams/ui/work/pay.md filter=secret\n*.key filter=secret\n")
+        self.person("[filter \"secret\"]\n\tclean = rev\n\tsmudge = rev\n")
+        self.renamed()
+        for name in ("pay.md", "b.key"):
+            self.put("teams/ui/work/" + name, b"abc\n")
+        self.assertIsNone(self.move())
+        new = "teams/ux/work/pay.md"
+        held = savehidden.Waits(self.clone).hold([new, "teams/ux/work/b.key"])
+        self.assertEqual(list(held), [new])
+        self.assertIn("the filter `secret` encrypted it", held[new])
 
     def test_only_the_case_of_the_teams_name(self):
         """On some systems both are one folder. The text must be there in any case."""

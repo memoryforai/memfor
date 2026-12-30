@@ -40,7 +40,7 @@ class ExactTest(unittest.TestCase):
         body = ("Ab3+" * 16, "x9/Z" * 12 + "Qw==")
         for front, more in (("", ()), ("    ", ()), ("> ", ()), ("", ("", "Version: 1", ""))):
             for (block, last), end in (((form, form.replace("BEGIN", "END")), eol)
-                                       for form in FORMS["a private key"]
+                                       for form in FORMS["a private key"] if " " in form
                                        for eol in ("\n", "\r\n")):
                 lines = ["# Key", block, *more, *body, last, "", "a" * 40, *body]
                 text = end.join(front + line for line in lines)

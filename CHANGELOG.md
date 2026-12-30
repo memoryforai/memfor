@@ -138,6 +138,26 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
 - **A key that a hook has put into a branch of yours is named.** memfor takes it out of
   its own commit; a branch that you opened in that moment still had it, without a word.
 - **A conflict in your other clone is not called one of this clone.** Both have one shelf.
+- **Git that you type while memfor saves waits for its turn.** memfor looked first whether
+  you had something open, and then worked: a pull, a `git rm --cached` or a `git stash` that
+  began between the two could drop the work of the others, or come back undone. Now memfor
+  holds git's own lock of the index meanwhile and works in a copy. Git answers with
+  `index.lock: File exists` for this moment; type the command once more. A merge that git
+  calls open although it could not merge anything is closed again, and memfor says so.
+- **What a hook stages is not your `git add`.** A `post-commit` or `pre-push` hook with
+  `git add -A` could give a private file beside memfor's folders the word to go out.
+- **memfor puts nothing from outside into a folder that is sent, unless you chose it.** The
+  nightly step no longer writes words of your chats into its proposals and its workorder.
+  The preview of `ingest` lies in `logs/`, which stays here, not in `work/`; an old preview
+  is removed at the next run. `ingest` rejects what the git of that folder ignores.
+- **`skill add --source` leaves `.git` and ignored files where they are** and names them. A
+  skill out of a clone used to stay unsent for good, and an `.env` in it went along.
+- **A renamed team takes its rules along.** What git ignored or encrypted under the old name
+  of a team stays here under the new one too, also if two teams swap their names.
+- **All notes gone at once always stops the save**, also if one of them is held for another
+  reason. And a deletion is held for a copy only if the two have a line in common.
+- **A note that was taken out of git, deleted and written anew goes out again.**
+- **More forms of keys are known** and stay out of git.
 - **A file that a git filter encrypts does not go out in plain text** when its line in
   `.gitattributes` is gone, changed or loses a conflict. It is left out and named too,
   also if the git of a colleague has sent an older text of it in plain meanwhile.

@@ -170,8 +170,8 @@ class ListedTest(SaverTestCase):
         with mock.patch.object(savelist.os.path, "samefile", return_value=True) as same:
             self.assertTrue(own(self.clone, OPS + "Learnings/a.md"))
             self.assertFalse(own(self.clone, OPS + "Private/a.md"))
-        same.assert_called_once_with(self.path(OPS + "Learnings"),
-                                     self.path(OPS + "learnings"))
+        same.assert_called_once_with(self.clone.on_disk(OPS + "Learnings"),
+                                     self.clone.on_disk(OPS + "learnings"))
 
 
 class HeldTest(SaverTestCase):
@@ -181,18 +181,24 @@ class HeldTest(SaverTestCase):
                                      [(f, savelist.OUTSIDE) for f in files])
 
     def test_a_note_that_was_carried_off_and_changed(self):
-        """Its place says nothing about it: the name or most of its lines do."""
-        note = OPS + "work/list.md"
+        """Its place says nothing about it: most of its lines do, or its name and one line
+        that says something. A name alone does not: each skill has a SKILL.md."""
+        long = b"# Plan\ntype: note\nit goes on like this\n" + LIST
+        note = self.note("ops", "list.md", long)
+        self.by_hand()
         for name, text, found in (
-                ("private/LIST.md", "quite another text\n", True),
-                ("private/b.md", LIST + b"a line of today\n", True),
-                ("private/b.md", b"one\ntwo\nelse\n", True),
+                ("private/LIST.md", "quite another text\n", False),
+                ("private/LIST.md", b"# Plan\ntype: note\none\nother\n", False),
+                ("private/LIST.md", b"it goes on like this\nother\nmore\n", True),
+                ("private/b.md", b"it goes on like this\nother\nmore\n", False),
+                ("private/b.md", long + b"a line of today\n", True),
+                ("private/b.md", b"# Plan\none\ntwo\nthree\nelse\n", True),
                 ("private/b.md", b"one\nelse\n", False),
                 ("private/b.md", b"", False)):
             with self.subTest(name=name, text=text):
                 there = self.note("ops", name, text)
                 self.assertEqual(self.held(there), {note: there} if found else {})
-        same, like = self.note("ops", "private/z.md", LIST), self.note("ops", "a/list.md", "x")
+        same, like = self.note("ops", "private/z.md", long), self.note("ops", "a/list.md", "x")
         self.assertEqual(self.held(like, same), {note: same}, "the whole text counts first")
 
     def test_a_note_that_lies_with_another_team_now(self):
@@ -227,6 +233,24 @@ class HeldTest(SaverTestCase):
         self.assertEqual(savelist.named_badly(self.clone, gone, [(new, "x")], []),
                          {OPS + "work/list.md": new})
         self.assertEqual(savelist.named_badly(self.clone, gone, [(new, "x")], [new]), {})
+
+    def test_a_large_file_is_known_by_its_name_only_in_its_own_team(self):
+        note = OPS + "work/list.md"
+        mine, his = (self.note(team, "private/list.md", "x\n") for team in ("ops", "ui"))
+        with mock.patch.object(savelist, "_READ_AT_MOST", 1):
+            self.assertEqual(self.held(mine), {note: mine})
+            self.assertEqual(self.held(his), {})
+
+    def test_the_file_that_memfor_makes_itself_is_no_note(self):
+        """`MAIN.md` lies there anew, and all that a person has written is gone."""
+        known = [OPS + f for f in ("work/a.md", "work/b.md", "MAIN.md", "fleet/x.jsonl")]
+        for name in known:
+            self.put(name)
+        self.by_hand()
+        for name in known[:2]:
+            os.unlink(self.path(name))
+        self.assertEqual(savelist.emptied(self.clone, "ops", OPS, known[:2], known, {}, True),
+                         set(known[:2]))
 
     def test_a_waiting_list_that_cannot_be_read_is_empty(self):
         os.makedirs(os.path.dirname(self.clone.missing), exist_ok=True)

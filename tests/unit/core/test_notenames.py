@@ -61,7 +61,7 @@ class BadNameTest(unittest.TestCase):
 
     def test_a_name_from_an_old_archive(self):
         """The attack of task 16, round 37: the index could not be written with it."""
-        name = os.fsdecode(b"work/caf\xe9.md")
+        name = b"work/caf\xe9.md".decode("utf-8", "surrogateescape")
         self.assertFalse(notenames.readable(name))
         self.assertIn("UTF-8", notenames.bad_name(name))
         self.assertTrue(notenames.readable("work/caf\u00e9.md"))

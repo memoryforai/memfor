@@ -452,7 +452,7 @@ class CmdIngestTest(_ScratchIngest):
         self.assertIn("INGEST DRY-RUN [docs] ", out)
         self.assertEqual(self.ids(), ["learn-cache-echo"])
         self.assertTrue(os.path.exists(os.path.join(
-            self.kdir, "work", "ingest-docs", "candidates.jsonl")))
+            self.kdir, "logs", "ingest-docs", "candidates.jsonl")))
 
     def test_a_commit_registers_the_deduped_subset(self):
         rc, _out, _err = _run(cmd_ingest, _args(path=self.docs, commit=True))

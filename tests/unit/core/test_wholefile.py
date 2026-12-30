@@ -366,9 +366,10 @@ class EveryWriterTest(Folder):
                     found.add(os.path.relpath(path, lib).replace(os.sep, "/"))
         # These move no new text into place. Two move something away before they delete
         # it: dreamgate its own lock file, the shelf an entry that a person has cleared.
-        # savemove takes a person's own file along to the new folder of its team.
+        # savemove takes a person's own file along to the new folder of its team. saveindex
+        # puts git's own index into place, a file of git's that no writer of notes knows.
         self.assertEqual(found - {"features/dreamgate.py", "ops/shelf.py",
-                                  "ops/savemove.py"}, MOVERS)
+                                  "ops/savemove.py", "ops/saveindex.py"}, MOVERS)
 
 
 if __name__ == "__main__":

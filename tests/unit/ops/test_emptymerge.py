@@ -1,0 +1,142 @@
+"""A merge of a person that has met memfor's lock: agentware_lib.ops.emptymerge.
+
+Run: python3 -m unittest tests.unit.ops.test_emptymerge -v
+"""
+
+import os
+import time
+import unittest
+from unittest import mock
+
+from tests.unit.ops._gitenv_support import gitenv
+from tests.unit.ops._saver_support import At
+from tests.unit.ops.test_saveindex import NOTE, IndexTestCase
+
+import agentware_lib.ops.emptymerge as emptymerge  # noqa: E402
+import agentware_lib.ops.saveindex as saveindex  # noqa: E402
+
+HIS = "teams/ui/learnings/his.md"
+
+
+class EmptyMergeTestCase(IndexTestCase):
+    """The branch `his` has a note of a colleague, and another README.md if it clashes."""
+
+    def setUp(self):
+        super().setUp()
+        self.git("switch", "-q", "-c", "his")
+        self.put(HIS, "his note\n")
+        self.put("README.md", "his\n")
+        self.by_hand("his")
+        self.git("switch", "-q", "main")
+        self.put("README.md", "mine\n")
+        self.by_hand("mine")
+        self.merging = self.clone.own + "/MERGE_HEAD"
+
+    def merge(self, *more):
+        return self.person("merge", *more, "his")
+
+    def is_open(self):
+        return os.path.exists(self.merging)
+
+
+class EndedTest(EmptyMergeTestCase):
+
+    def test_what_git_does_itself(self):
+        """The reason for all of this: a commit now would drop the note of the colleague."""
+        self.write(self.lock, "")
+        said = self.merge().stdout.decode()
+        os.unlink(self.lock)
+        self.assertIn("Unable to write index", said)
+        self.assertIn("then commit the result", said)
+        self.assertTrue(self.is_open())
+        self.person("commit", "-q", "-m", "merge")
+        self.assertNotIn(HIS, self.files())
+        self.assertIn("his", self.person("branch", "--merged").stdout.decode())
+
+    def test_with_the_lock_held(self):
+        with saveindex.held(self.clone):
+            self.merge()
+            self.assertTrue(self.is_open())
+        self.assertFalse(self.is_open())
+        self.assertIn(b"CONFLICT", self.merge().stdout)
+        self.assertTrue(self.is_open())
+        self.assertFalse(emptymerge.ended(self.clone))  # this one is real
+        self.assertTrue(self.is_open())
+
+    def test_a_moment_later(self):
+        """git writes the open merge down after the lock has gone."""
+        with saveindex.held(self.clone):
+            self.merge()
+            text = self.read(".git/MERGE_HEAD").decode()
+            os.unlink(self.merging)
+        self.write(self.merging, text)
+        told = []
+        emptymerge.tell(self.clone, told.append)
+        emptymerge.tell(self.clone, told.append)
+        self.assertEqual(told, ["nothing merged"])
+        self.assertFalse(self.is_open())
+
+    def test_long_after_it_is_no_matter_of_ours(self):
+        """`merge -s ours --no-commit`: that nothing of it is there is what he wants."""
+        with saveindex.held(self.clone):
+            pass
+        later = time.time() + 60
+        self.merge("-s", "ours", "--no-commit")
+        os.utime(self.merging, (later, later))
+        self.assertFalse(emptymerge.ended(self.clone))
+        self.assertTrue(self.is_open())
+
+    def test_one_that_was_there_before(self):
+        self.merge("-s", "ours", "--no-commit")
+        old = time.time() - 60
+        os.utime(self.merging, (old, old))
+        with saveindex.held(self.clone):
+            self.assertFalse(emptymerge.ended(self.clone))
+        self.assertTrue(self.is_open())
+
+    def test_one_that_had_written_the_index_already(self):
+        """The clash, or the whole merge, is in the index; MERGE_HEAD comes afterwards."""
+        for more in ((), ("--no-commit", "-X", "ours")):
+            with self.subTest(more):
+                self.merge(*more)
+                text = self.read(".git/MERGE_HEAD").decode()
+                os.unlink(self.merging)
+                with saveindex.held(self.clone):
+                    self.write(self.merging, text)
+                self.assertTrue(self.is_open())
+                self.person("reset", "-q", "--hard")
+
+    def test_the_index_is_behind_the_last_commit(self):
+        """memfor has just committed the same file, and only the copy knows it."""
+        self.put("README.md", "newer\n")
+        with saveindex.held(self.clone):
+            self.git("commit", "-q", "-m", "one", "--", "README.md")
+            self.write(self.merging, self.person("rev-parse", "his").stdout.decode())
+            self.assertTrue(emptymerge.ended(self.clone))
+
+    def test_without_an_open_merge_nothing_is_asked(self):
+        with mock.patch.object(gitenv, "git", side_effect=AssertionError):
+            self.assertFalse(emptymerge.ended(self.clone))
+
+
+class SaveTest(EmptyMergeTestCase):
+
+    def test_the_save_goes_on(self):
+        for moment in ("diff-index", "add", "commit", "ls-files"):
+            with self.subTest(moment):
+                note = NOTE.replace("new", moment)  # with an edited one git ends at once
+                self.put(note)
+                said = []
+                with At(lambda: said.append(self.merge().stdout),
+                        before=lambda w: moment in w and os.path.exists(self.lock)):
+                    answer = self.save("ops")
+                self.assertIn(b"Automatic merge failed", said[0])
+                self.assertEqual([s for s, _ in answer.notes], ["nothing merged"])
+                self.assertIn(note, self.files())
+                self.assertEqual(self.staged(), [])
+                self.assertFalse(self.is_open())
+        self.assertIn(b"CONFLICT", self.merge().stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

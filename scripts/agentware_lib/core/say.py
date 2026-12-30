@@ -209,8 +209,7 @@ _SAVED = {
     "other work there": (
         "saved", "Not sent: the server's state also holds {path}, which is no memory. "
         "Until somebody takes it out, nothing is mixed or sent."),
-    "nothing there": (
-        None, "nothing is in git yet, neither here nor on the server."),
+    "nothing there": (None, "nothing is in git yet, neither here nor on the server."),
     "no longer a member": (
         "saved", "Not sent: you are no longer a member of {team}. Somebody has taken "
         "you out of the member list on the server. Nothing is mixed or sent."),
@@ -382,6 +381,9 @@ _SAVED = {
     "lost a conflict": (
         None, "{file}: somebody changed the same line. Their line stands. Your whole "
         "text is kept:\n  {shelf}\n" + _PUT_BACK),
+    "nothing merged": (
+        None, "git could not merge while memfor worked here, and nothing was merged. Type "
+        "your pull or merge once more."),
     "cut move, kept": (
         None, "{file}: a move of this folder was cut, and nobody can tell whether this "
         "text is yours or only half of the new one. The text of git stands. The other "
@@ -453,10 +455,8 @@ _SAVED = {
     "no such branch": (
         None, "there is no branch {branch} here. Nothing was changed. "
         "(here: {branches})"),
-    "branch without memory": (
-        None, "branch {branch} holds no memory. Nothing was changed."),
-    "branch, save at work": (
-        None, "another save is at work ({holder}). Nothing was changed."),
+    "branch without memory": (None, "branch {branch} holds no memory. Nothing was changed."),
+    "branch, save at work": (None, "another save is at work ({holder}). Nothing was changed."),
     "branch with other work": (
         None, "branch {branch} also holds {path}, which is no memory. Nothing was "
         "changed."),
@@ -515,8 +515,7 @@ def _first(names):
 
 def names_files(situation):
     """Does this sentence begin with the files that a command has written? Whoever
-    knows them hands them over as `file`.
-    """
+    knows them hands them over as `file`."""
     return _SAVED[situation][0] is not None
 
 

@@ -69,6 +69,16 @@ class WithoutTest(AgainTestCase):
         return saveagain.without(self.clone, self.noted(), base or self.base,
                                  self.head(), files, 5)
 
+    def test_a_person_has_something_open(self):
+        """The branch stays where it is, or his rebase could never end."""
+        self.wait(ONE)
+        was = self.head()
+        self.write(self.clone.own + "/MERGE_HEAD", was + "\n")
+        self.assertFalse(self.without(ONE))
+        self.assertEqual(self.head(), was)
+        os.unlink(self.clone.own + "/MERGE_HEAD")
+        self.assertTrue(self.without(ONE))
+
     def test_one_commit_without_these_files(self):
         self.wait(ONE, TWO)
         self.put(ONE, "open text\n")

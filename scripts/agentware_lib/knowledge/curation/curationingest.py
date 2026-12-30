@@ -9,7 +9,7 @@ content-level dedup pair (_ingest_fingerprint / _ingest_extract_body /
 _ingest_existing_dedup); the single registration path (_ingest_register, which
 funnels through build_entry_frontmatter -> _render_learning -> _do_add and NEVER
 writes index.json directly, R-KB-01); the dry-run staging writer
-(_ingest_write_staging, `work/` only) and the Rule-7 metric append
+(_ingest_write_staging, `logs/` only) and the Rule-7 metric append
 (_ingest_emit_metric); the four stages cmd_ingest is assembled from -- the
 closed-set adapter dispatch (_ingest_dispatch_adapter), the `--only` selection
 (_ingest_select), the index critical section (_ingest_commit: load -> three-way
@@ -22,13 +22,14 @@ agentware_lib.knowledge.curation.curationrender (reached through the
 FEATURES.md renderer + handler -> agentware_lib.knowledge.curation.curationfeatures;
 the index CRUD/validate/rebuild core -> agentware_lib.knowledge.index; the
 learn/decide HANDLERS -> agentware_lib.features.curationcmd.
-Layer deps: knowledge -> core (config, dates, frontmatter, linkedpath, wholefile) + knowledge (index) +
+Layer deps: knowledge -> core (config, dates, foreignfolder, frontmatter, linkedpath, wholefile) + knowledge (index) +
 the SAME-PACKAGE sink sibling curationrender, all DOWNWARD. Never imports
 ops/retrieval/features or the entrypoint (no upward/forward edges); curationrender
 imports nothing from this package, so there is no cycle.
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 """
 
+import contextlib
 import json
 import os
 import re
@@ -36,6 +37,7 @@ import sys
 
 import agentware_lib.core.config as config
 import agentware_lib.core.dates as dates
+import agentware_lib.core.foreignfolder as foreignfolder
 import agentware_lib.core.frontmatter as frontmatter
 import agentware_lib.core.linkedpath as linkedpath
 import agentware_lib.core.wholefile as wholefile
@@ -121,11 +123,15 @@ def _ingest_docs_adapter(path, extra_tags=None):
     READ-ONLY on the source (INV-2). Topic slug derives from the first `#`
     heading (else the filename stem); first paragraph -> summary; the relative
     directory segments -> tags. Returns (candidates, rejected) with each rejected
-    item `{source_ref, reason}`. Raises ValueError if `path` is not a directory.
+    item `{source_ref, reason}`; what the git of that folder ignores is one, unless
+    it ignores `path` itself. Raises ValueError if `path` is not a directory.
     """
     if not os.path.isdir(path):
         raise ValueError("docs source path is not a directory: %s" % path)
     candidates, rejected, found = [], [], []
+    there = foreignfolder.look(path)  # NoAnswer is a ValueError
+    stays = () if there.itself else {
+        os.path.normpath(os.path.join(path, f)) for f in there.ignored}
     for root, dirs, files in linkedpath.walk(path):
         dirs.sort()
         for fn in sorted(files):
@@ -133,6 +139,9 @@ def _ingest_docs_adapter(path, extra_tags=None):
                 found.append(os.path.join(root, fn))
     for abs_path in sorted(found):
         rel = os.path.relpath(abs_path, path).replace(os.sep, "/")
+        if os.path.normpath(abs_path) in stays:
+            rejected.append({"source_ref": rel, "reason": "git ignores it there"})
+            continue
         try:
             with open(abs_path, "r", encoding="utf-8") as f:
                 text = f.read()
@@ -309,11 +318,19 @@ def _ingest_register(kdir, data, candidate):
 def _ingest_write_staging(kdir, source, candidates):
     """Write the dry-run staging area: candidates.jsonl + per-candidate previews.
 
-    Lives under `work/ingest-<source>/` (a NON_INDEXED dir, so it never pollutes
-    the index). Rewritten deterministically each run. Writes ONLY under `work/`
-    (never the index). Returns the staging dir (knowledge-dir-relative).
+    Lives under `logs/ingest-<source>/`: nobody has chosen these texts yet, and
+    `logs/` never leaves this computer. Rewritten deterministically each run; what
+    an older memfor has put below `work/`, which goes to everybody, is taken away.
+    Returns the staging dir (knowledge-dir-relative).
     """
-    rel_dir = os.path.join("work", "ingest-%s" % source)
+    name = "ingest-%s" % source
+    before = os.path.join(kdir, "work", name)
+    if os.path.isfile(os.path.join(before, "candidates.jsonl")):
+        wholefile.remove(os.path.join(before, "candidates.jsonl"))
+        wholefile.remove_tree(os.path.join(before, "previews"), ignore_errors=True)
+        with contextlib.suppress(OSError):  # something else lies there
+            os.rmdir(before)
+    rel_dir = os.path.join("logs", name)
     abs_dir = os.path.join(kdir, rel_dir)
     previews = os.path.join(abs_dir, "previews")
     if os.path.isdir(previews):
@@ -461,7 +478,7 @@ def _ingest_print_text(source, path, do_commit, counts, committed, rejected,
 def cmd_ingest(args):
     """Deterministic curated capture from a LOCAL source artifact.
 
-    Dry-run by default (writes staging under `work/`, registers nothing);
+    Dry-run by default (writes staging under `logs/`, registers nothing);
     `--commit` registers the reviewed subset with `source: imported`, skipping
     duplicates. Never fetches the network (the operator produces the local
     export). The CLI stays the sole index writer.

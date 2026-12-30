@@ -288,6 +288,15 @@ class PutBackTest(MergeTestCase):
         self.assertEqual(self.read(LIST), tag(l3=" his and mine"))
         self.assertAsBefore(LIST)
 
+    def test_a_file_that_a_person_has_taken_out_of_git_since(self):
+        self.cut_short({LIST: tag(l3=" his")})
+        self.git("rm", "-q", "--cached", LIST)
+        found = saverundo.cut(self.clone)
+        saverundo.put_back(self.clone, found, gitobjects.changed(
+            self.clone.top, found.before, found.to), self.clone.head())
+        self.assertNotIn(LIST, gitenv.names(self.repo, "ls-files", "-z"))
+        self.assertTrue(os.path.exists(self.path(LIST)))
+
     def test_other_open_and_staged_files_are_not_touched(self):
         self.cut_short({})
         self.put("teams/ops/work/other.md", b"open\n")

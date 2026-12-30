@@ -2,7 +2,8 @@
 
 What a team has written goes into git, and only that. What cannot go is named and
 stops nothing else, and no note is lost or put into git against a person's will.
-What stands in the way of a whole save: `test_saver_stopped.py`.
+What stands in the way of a whole save: `test_saver_stopped.py`. Where a memory can lie:
+`test_saver_places.py`.
 """
 
 import os
@@ -14,7 +15,6 @@ from tests.unit.ops._gitenv_support import gitenv
 from tests.unit.ops._saver_support import (
     BAD_NAME, BAD_NAME_WHY, LIST, At, SaverTestCase, plain_git)
 
-import agentware_lib.core.paths as paths  # noqa: E402
 import agentware_lib.ops.saver as saver  # noqa: E402
 
 
@@ -74,78 +74,6 @@ class OnlyMyTeamTest(SaverTestCase):
     def test_no_team_folder_is_an_error_of_the_caller(self):
         with self.assertRaises(FileNotFoundError):
             self.save("nobody")
-
-
-class PlacesOfAMemoryTest(SaverTestCase):
-
-    def test_a_flat_memory(self):
-        flat = self.folder("flat")
-        gitenv.git(flat, "init", "-q", "-b", "main")
-        os.makedirs(os.path.join(flat, "learnings", "logs"))
-        for name in ("MAIN.md", "index.json", "learnings/logs/keep.md"):
-            self.write(os.path.join(flat, *name.split("/")), "x\n")
-        self.assertEqual(self.told(saver.save(flat, None)), "")
-        self.assertEqual(gitenv.names(flat, "ls-files", "-z"),
-                         ["MAIN.md", "learnings/logs/keep.md"])
-
-    def test_first_save_in_new_repository(self):
-        """S2, its half on this computer: nothing was in git before."""
-        new = self.folder("new")
-        gitenv.git(new, "init", "-q", "-b", "main")
-        os.makedirs(os.path.join(new, "teams", "ops", "work"))
-        self.write(os.path.join(new, "teams", "ops", "work", "a.md"), "x\n")
-        answer = saver.save(new, "ops")
-        self.assertEqual((self.told(answer), answer.state, answer.new), ("", "here", True))
-        self.assertEqual(gitenv.names(new, "ls-files", "-z"), ["teams/ops/work/a.md"])
-
-    def test_no_repository_is_no_failure(self):
-        plain = self.folder("plain")
-        os.makedirs(os.path.join(plain, "teams", "ops"))
-        answer = saver.save(plain, "ops")
-        self.assertEqual((answer.state, answer.failed, answer.commit),
-                         ("here", False, None))
-        self.assertIsNone(saver.waiting(plain, "ops"))
-
-    def test_a_memory_in_a_linked_worktree(self):
-        there = os.path.join(self.tmp, "second")
-        self.save("ops", self.note("ops", "first.md"))
-        self.git("worktree", "add", "-q", "-b", "side", there)
-        with open(os.path.join(there, "teams", "ops", "work", "b.md"), "w") as f:
-            f.write("x\n")
-        answer = saver.save(there, "ops")
-        self.refused(answer, "branch side is open", "kept on branch main",
-                     "open in the folder")
-        # The person says so: then the worktree is where the memory goes on.
-        self.git("switch", "-q", "-c", "other")
-        gitenv.git(there, "switch", "-q", "main")
-        self.assertEqual(self.told(saver.save(there, "ops")), "")
-        self.assertIn("teams/ops/work/b.md", self.files("main"))
-
-    def test_a_memory_in_a_subfolder_of_a_larger_repository(self):
-        """Beside other work memfor commits its own files on the open branch."""
-        big = self.folder("big")
-        gitenv.git(big, "init", "-q", "-b", "main")
-        os.makedirs(os.path.join(big, "docs", "memory", "teams", "ops", "work"))
-        os.makedirs(os.path.join(big, "src"))
-        self.write(os.path.join(big, "src", "app.py"), "code\n")
-        gitenv.git(big, "add", "-A")
-        gitenv.git(big, "commit", "-q", "-m", "code")
-        gitenv.git(big, "switch", "-q", "-c", "topic")
-        self.write(os.path.join(big, "src", "app.py"), "code at work\n")
-        note = os.path.join(big, "docs", "memory", "teams", "ops", "work", "a.md")
-        self.write(note, "x\n")
-        answer = saver.save(os.path.join(big, "docs", "memory"), "ops")
-        self.assertEqual((self.told(answer), answer.state), ("", "here"))
-        self.assertEqual(gitenv.names(big, "ls-tree", "-r", "-z", "--name-only", "topic"),
-                         ["docs/memory/teams/ops/work/a.md", "src/app.py"])
-        self.assertIn("M src/app.py", gitenv.line(big, "status", "--porcelain"))
-
-    def test_the_repository_of_the_program_is_refused(self):
-        note = self.note("ops", "a.md")
-        with mock.patch.object(paths, "REPO_ROOT", self.repo):
-            answer = self.save("ops", note)
-        self.assertEqual((answer.state, answer.failed), ("refused", True))
-        self.assertNotIn(note, self.files())
 
 
 class NameAndHookTest(SaverTestCase):
@@ -242,7 +170,7 @@ class NameAndHookTest(SaverTestCase):
             for calls in range(1, 60):
                 seen = []
                 with self.subTest(branch=branch, calls=calls), \
-                        At(lambda: self.git("switch", "-q", branch),
+                        At(lambda: self.by_force("switch", "-q", branch),
                            before=lambda _: seen.append(1) or len(seen) == calls) as at:
                     self.save("ops")
                     self.assertEqual(self.git("rev-parse", "main"), main)
@@ -525,6 +453,17 @@ class DeletionThatWaitsTest(SaverTestCase):
                  self.old, "teams/ops/work/list.md")
         self.assertSaved(self.save("ops"))
         self.assertNotIn(self.old, self.files())
+
+    def test_all_are_gone_and_one_of_them_lies_elsewhere(self):
+        """That one is held for another reason; the question is about all of them."""
+        text = self.read(self.plan)
+        for name in (self.plan, self.old, "teams/ops/work/list.md"):
+            os.unlink(self.path(name))
+        there = self.put("teams/ui/drafts/plan.md", text)
+        told = self.told(self.save("ops"))
+        self.assertIn("3 notes are gone from teams/ops at once", told)
+        self.assertIn(there, told)
+        self.assertLessEqual({self.plan, self.old}, self.files())
 
     def test_a_folder_put_in_order_is_not_emptied(self):
         for name in ("plan.md", "old.md", "list.md"):
