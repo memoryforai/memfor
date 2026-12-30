@@ -174,8 +174,8 @@ class BesideALoopTest(ActionDayTestCase, LoopDayTestCase):
     def test_logs_that_are_read_twice_count_once(self):
         """A loop from days before is still open, so its older logs are read as well."""
         self.a_day()
-        self.start("2026-12-26T12:00:00Z")
-        for day in ("2026-12-27", BEFORE, DAY):
+        self.start("2026-12-22T12:00:00Z")
+        for day in ("2026-12-24", BEFORE, DAY):
             self.step(day + "T11:00:00")
         with mock.patch.object(usagechats, "chats", wraps=usagechats.chats) as read:
             report = self.day()

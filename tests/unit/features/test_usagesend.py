@@ -13,7 +13,7 @@ import unittest
 from unittest import mock
 
 from tests._fixtures import build_synthetic_kb, run_cli
-from tests.unit.ops._usage_support import config, usageswitch
+from tests.unit.ops._usage_support import config, usageconsent, usageswitch
 from tests.unit.ops.test_usageday import DAY, KEY, DayTestCase, moment
 
 import agentware_lib.features.installrecord as installrecord  # noqa: E402
@@ -26,11 +26,11 @@ import agentware_lib.ops.metrics.usagemessage as usagemessage  # noqa: E402
 FIRST = "8fa26415-0fe4-4860-89e3-87a62d6c2603"
 SECOND = "9ab26415-0fe4-4860-89e3-87a62d6c2603"
 NOBODY = "7cd26415-0fe4-4860-89e3-87a62d6c2603"
-RECORD = {"installId": "5f0c9c1e-7d1e-4a55-9a53-0d3c0b7f2a11", "packageVersion": "0.0.1",
+RECORD = {"installId": "5f0c9c1e-7d1e-4a55-9a53-0d3c0b7f2a11", "packageVersion": "main@0a1b2c3",
           "platform": "windows", "architecture": "x64", "harnessInstalled": ["claude"],
           "pythonVersion": "3.12"}
-CLIENT = {"version": "0.0.1", "platform": "windows", "architecture": "x64",
-          "harness": ["claude"]}
+#: Less than the record has: no exact version and no kind of processor.
+CLIENT = {"version": "0.0.2", "platform": "windows", "harness": ["claude"]}
 
 
 class SendTestCase(DayTestCase):
@@ -43,6 +43,9 @@ class SendTestCase(DayTestCase):
         os.makedirs(self.other)
         for kdir in (self.kdir, self.other):
             build_synthetic_kb(kdir)
+        patch = mock.patch.object(usagesend.usagesource, "release", lambda _target: "0.0.2")
+        patch.start()
+        self.addCleanup(patch.stop)
         self.second = usagecount._fingerprint(self.other, KEY)
         self.yes_on("2026-12-27T12:00:00Z")
         self.given, self.answers = [], []
@@ -143,6 +146,21 @@ class MessageTest(SendTestCase):
         self.search(DAY, memory=self.second)
         self.assertEqual(self.send(), [(SECOND, DAY)])
 
+    def test_a_renamed_memory_is_not_sent_a_second_time(self):
+        """Its chats came along, and under its old name they were sent already."""
+        self.search("2026-12-28", DAY)
+        self.assertEqual(len(self.send()), 2)
+        renamed = os.path.join(self.base, "renamed")
+        os.rename(self.kdir, renamed)
+        name = usagecount._fingerprint(renamed, KEY)
+        with usageswitch.held():
+            usageswitch.add_memory(usageswitch.current_state(), name, renamed, "2026-12-30")
+        self.search("2026-12-30", "2026-12-31", memory=name)
+        self.clock("2027-01-01T12:00:00Z")
+        new_id = usageswitch.saved_state()["memories"][name]["id"]
+        self.assertEqual(self.send(), [(new_id, "2026-12-31")])
+        self.assertIs(usageday.summary("2026-12-30", renamed)["complete"], False)
+
     def test_a_state_of_an_earlier_version(self):
         self.crash(DAY)
         self.yes_on("2026-12-27T12:00:00Z", id=None)
@@ -186,6 +204,15 @@ class DayOnceTest(SendTestCase):
         self.assertEqual(self.end, (14, "enough"))
         self.assertEqual(self.send(), [(FIRST, days[14])])
 
+    def test_fourteen_also_if_the_server_wants_none_of_them(self):
+        days = ["2026-12-%02d" % day for day in range(1, 30)]
+        self.search(*days)
+        self.yes_on("2026-11-30T12:00:00Z")
+        self.answers = ["rejected"] * 40
+        self.assertEqual(self.send(), [(FIRST, day) for day in days[:14]])
+        self.assertEqual(self.end, (0, "enough"))
+        self.assertEqual(self.send(), [(FIRST, day) for day in days[14:28]])
+
     def test_not_older_than_thirty_days(self):
         self.yes_on("2026-11-01T12:00:00Z")
         self.search("2026-11-29", "2026-11-30")
@@ -209,8 +236,62 @@ class DayOnceTest(SendTestCase):
         with mock.patch.object(usageday, "summary", summary):
             self.assertRaises(KeyError, self.send)
         self.assertEqual([m["day"] for m in self.given], [DAY])
-        self.assertNotIn("2026-12-28", self.words())
+        self.assertEqual(self.words()["2026-12-28"], "tried 2026-12-30")
         self.assertEqual(self.send(), [(FIRST, "2026-12-28")])
+
+    def test_a_day_that_never_works_out_is_one_crash_and_then_given_up(self):
+        self.search(DAY)
+        really = usageday.summary
+
+        def summary(day, kdir):
+            if day == DAY and kdir == self.kdir:
+                raise KeyError("x")
+            return really(day, kdir)
+
+        with mock.patch.object(usageday, "summary", summary):
+            self.assertRaises(KeyError, self.send)
+            for now in ("2026-12-30T18:00:00Z", "2026-12-31T12:00:00Z", "2027-01-01T12:00:00Z"):
+                self.clock(now)
+                self.assertEqual(self.send(), [])
+        self.assertEqual(self.words()[DAY], "failed")
+        self.assertEqual(self.send(), [])
+
+    def test_its_crash_counts_also_if_the_server_gives_no_answer(self):
+        self.search("2026-12-28", DAY)
+        really = usageday.summary
+        self.answers = ["no answer"]
+        with mock.patch.object(usageday, "summary", lambda day, kdir: (
+                {}["x"] if (day, kdir) == ("2026-12-28", self.kdir) else really(day, kdir))):
+            self.assertRaises(KeyError, self.send)
+        self.assertEqual(self.words(), {"2026-12-28": "tried 2026-12-30"})
+
+    def live(self, *times):
+        """The actions of an answer, each written down at once."""
+        path = self.write(os.path.join(self.kdir, "logs", "sessions", "open", "live.jsonl"),
+                          "".join(json.dumps({"ts": when}) + "\n" for when in times))
+        os.utime(path, (moment(times[-1]).timestamp(),) * 2)
+
+    def test_a_day_waits_for_an_answer_that_is_open_over_night(self):
+        self.search("2026-12-28", DAY)
+        self.live(DAY + "T23:00:00Z", "2026-12-30T08:00:00Z")
+        self.assertEqual(self.send(), [(FIRST, "2026-12-28")])
+        self.assertNotIn(DAY, self.words(), "so it is asked again")
+        self.assertEqual(self.words(SECOND)[DAY], "empty", "the other memory has none open")
+        self.assertEqual(usagesend.messages(DAY, lambda: RECORD)[1][0], (self.kdir, "waiting"))
+        copied = self.write(os.path.join(
+            self.kdir, "logs", "sessions", "open", "main.jsonl"), json.dumps(
+                {"type": "user", "timestamp": DAY + "T22:59:00Z", "message": {}}) + "\n")
+        os.utime(copied, (moment("2026-12-30T12:30:00Z").timestamp(),) * 2)
+        self.clock("2026-12-30T13:00:00Z")
+        self.assertEqual(self.send(), [(FIRST, DAY)])
+
+    def test_a_day_does_not_wait_for_ever(self):
+        self.search(DAY)
+        self.live(DAY + "T23:00:00Z")
+        self.clock("2027-01-01T23:00:00Z")
+        self.assertEqual(self.send(), [])
+        self.clock("2027-01-02T07:00:00Z")
+        self.assertEqual(self.send(), [(FIRST, DAY)])
 
 
 class AnswerTest(SendTestCase):
@@ -250,12 +331,12 @@ class AnswerTest(SendTestCase):
         self.assertFalse(usageswitch.sending(), "so no record leaves either")
         self.assertEqual(self.send(), [])
         self.assertEqual(self.end, (0, "no-consent"))
-        usageswitch.switch_on()  # the choice was yes all the time
+        usageconsent.switch_on()  # the choice was yes all the time
         self.assertEqual(self.send(), self.all[1:])
 
     def test_a_no_between_a_message_and_its_answer(self):
         def no():
-            self.assertTrue(usageswitch.switch_off())
+            self.assertEqual(usageconsent.switch_off(), "")
             return "stored"
 
         self.answers = [no]
@@ -267,7 +348,7 @@ class AnswerTest(SendTestCase):
 
         def summary(day, kdir):
             found = really(day, kdir)
-            usageswitch.switch_off()
+            usageconsent.switch_off()
             return found
 
         with mock.patch.object(usageday, "summary", summary):
@@ -290,9 +371,9 @@ class AnswerTest(SendTestCase):
         self.assertTrue(usagedue.known(FIRST), "nothing was deleted, only the yes is gone")
 
     def no_and_yes(self):
-        usageswitch.switch_off()
+        usageconsent.switch_off()
         self.write(self.home_config, usageswitch.GATE_KEY + "=1\n")
-        usageswitch.switch_on()
+        usageconsent.switch_on()
 
     def old_answer(self, word):
         def again():
@@ -377,8 +458,10 @@ class CommandTest(SendTestCase):
             "with open(%r, 'a') as f:\n"
             "    f.write(json.dumps(given) + '\\n')\n"
             "print(json.dumps({'state': 'stored'}))\n") % self.got)
-        for name, value in (("SENDER", program), ("_package_version", lambda: "0.0.1")):
-            patch = mock.patch.object(installrecord, name, value)
+        for owner, name, value in (
+                (installrecord, "SENDER", program),
+                (installrecord.usagesource, "version", lambda _target: "main@0a1b2c3")):
+            patch = mock.patch.object(owner, name, value)
             patch.start()
             self.addCleanup(patch.stop)
 
@@ -433,6 +516,11 @@ class CommandTest(SendTestCase):
                 self.assertIn(words, out)
         self.write(self.home_config, gate + "=1\n")
         with mock.patch.dict(os.environ, {choice: "yes"}):
+            self.assertIn("switched off", self.run_it("--usage-numbers")[1])
+        self.yes_on("2026-12-27T12:00:00Z")  # the no above deleted it
+        self.write(self.home_config, choice + "=yes\n")
+        with mock.patch.dict(os.environ, {gate: "1"}):
+            self.assertTrue(usageswitch.counting(), "so this test means something")
             self.assertIn("Nothing is sent", self.run_it("--usage-numbers")[1])
         self.assertEqual(self.got_lines(), [])
         self.assertEqual(self.words(), {})

@@ -133,8 +133,9 @@ class ModelsTest(TokensTestCase):
         self.step("10:10:00", seconds=600)
         self.chat("10:00:05", "10:09:55", tokens={"m": 5})
         self.assertEqual((self.models(), self.unfinished()), ({}, {}))
-        self.assertEqual(self.unfinished(NEXT), {"tokens": used(5)})
-        self.assertEqual(self.models(NEXT)["m"]["failedTries"], 1)
+        given_up = "2027-01-02"
+        self.assertEqual(self.unfinished(given_up), {"tokens": used(5)})
+        self.assertEqual(self.models(given_up)["m"]["failedTries"], 1)
 
     def test_the_last_chat_of_a_step_says_which_model_it_was(self):
         """AGENTWARE_MAIN_FALLBACK: a step that did nothing is run again by Claude."""
@@ -288,10 +289,26 @@ class AroundTest(TokensTestCase):
     def test_an_empty_step_is_nowhere(self):
         self.step("10:01:00", part="pre", seconds=60)
         self.chat("10:00:10", "10:00:50", part="pre")
-        self.step("10:20:00", seconds=1000)
+        self.step("10:20:00", seconds=59)
         self.end("10:21:00", "unknown")
         self.assertEqual((self.models(), self.unfinished()), ({}, {}))
         self.assertEqual(self.around()["minutes"], 1)
+
+    def test_a_try_with_codex_beside_steps_with_claude(self):
+        self.step("10:01:00", part="pre", seconds=60)
+        self.chat("10:00:10", "10:00:50", part="pre")
+        self.step("10:20:00", seconds=1000)
+        self.end("10:21:00", "unknown")
+        self.assertEqual(self.models(), {"unknown": {
+            "done": 0, "firstTry": 0, "failedTries": 1, "tokens": "none"}})
+        self.assertEqual(self.unfinished(), {"tokens": "none"}, "nobody knows them")
+
+    def test_the_review_of_a_loop_that_left_out_the_part_after(self):
+        self.step("10:20:00", seconds=890, done=1, delta=1)
+        self.chat("10:05:15", "10:19:55", tokens={"m": 1})
+        self.chat("10:20:30", "10:44:00", part=REVIEW, tokens={"m": 80})
+        self.end("10:45:00")
+        self.assertEqual(self.around(), {"tokens": used(80), "minutes": 25})
 
 
 class StartTextTest(TokensTestCase):

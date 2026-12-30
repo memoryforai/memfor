@@ -30,7 +30,7 @@ Each of these handlers is the monolith's block verbatim: the same strict parse, 
 bare token for shell consumers. `_set_usage_metrics` is newer than the monolith.
 
 Layer deps: features.configcmd.cfgsettings -> core (config), ops (checkupconfig,
-      gitguards, metrics.usageswitch), features (pkgupdater) -- all DOWNWARD or same-layer.
+      gitguards, metrics.usageconsent, metrics.usageswitch), features (pkgupdater) -- all DOWNWARD or same-layer.
 """
 
 import json
@@ -38,6 +38,7 @@ import os
 import sys
 
 import agentware_lib.core.config as config
+import agentware_lib.ops.metrics.usageconsent as usageconsent
 import agentware_lib.ops.metrics.usageswitch as usageswitch
 from agentware_lib.core.config.configvalidate import (
     _parse_skill_promote_cap, _parse_skill_promote_strict, _parse_unit_threshold)
@@ -130,11 +131,22 @@ def _usage_now(wanted):
             % (usageswitch.CHOICE_KEY, os.environ.get(usageswitch.CHOICE_KEY)))
 
 
+def _usage_problem(wrong):
+    """The sentences about what did not work; '' if everything did."""
+    if not usageswitch.own_file():
+        wrong = ("%s This concerns only %s. Your own settings are unchanged; for them run the "
+                 "command without AGENTWARE_CONFIG_HOME." % (wrong, config.HOME_CONFIG)).strip()
+    if wrong and usageswitch.counting():
+        wrong += " memfor goes on counting."
+    return wrong
+
+
 def _set_usage_metrics(args, as_json):
     """--set-usage-metrics on|off: may memfor count its own use on this computer.
 
-    `off` also deletes what was counted. If something of it is left (Windows does
-    not let go of a file that is open), the no is saved, and the exit code is 1.
+    `off` also deletes what was counted. If something did not work (a file that is open or
+    cannot be written, a folder that is not ours, the settings of another folder), a sentence
+    says so, and the exit code is 1.
     """
     val = getattr(args, "set_usage_metrics", None)
     norm = config._parse_autocommit_strict(val)
@@ -143,26 +155,22 @@ def _set_usage_metrics(args, as_json):
             "agentware: invalid --set-usage-metrics value %r (use "
             "on|off|1|0|yes|no)\n" % val)
         return 2
-    wanted = norm == "1"
+    wanted, sent_before = norm == "1", usageswitch.sending()
+    problem = _usage_problem(
+        usageconsent.switch_on() if wanted else usageconsent.switch_off())
     word = "yes" if wanted else "no"
-    left = False
-    if wanted:
-        usageswitch.switch_on()
-    else:
-        left = not usageswitch.switch_off()
-    if left:
-        sys.stderr.write(
-            "agentware: %s=no is saved, but not all numbers could be deleted. "
-            "Run the command again, or delete this folder: %s\n"
-            % (usageswitch.CHOICE_KEY, usageswitch.folder()))
+    if problem:
+        sys.stderr.write("agentware: %s\n" % problem)
         if not as_json:
             return 1
-    _emit_set(
-        as_json, {"ok": not left, "usage_metrics": word,
-                  "counting": usageswitch.counting(), "numbers_left": left},
-        "Set %s=%s in %s. %s."
-        % (usageswitch.CHOICE_KEY, word, config.HOME_CONFIG, _usage_now(wanted)))
-    return 1 if left else 0
+    now = _usage_now(wanted)
+    if sent_before and not wanted:
+        now += ". A message that was just on its way can still arrive"
+    payload = {"ok": not problem, "usage_metrics": word, "counting": usageswitch.counting(),
+               "numbers_left": not wanted and usageconsent.numbers_left()}
+    _emit_set(as_json, dict(payload, problem=problem) if problem else payload,
+              "Set %s=%s in %s. %s." % (usageswitch.CHOICE_KEY, word, config.HOME_CONFIG, now))
+    return 1 if problem else 0
 
 
 def _set_skill_promote(args, as_json):

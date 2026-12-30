@@ -104,7 +104,8 @@ class TriesTest(WorkTestCase):
 
 
 class EmptyTest(WorkTestCase):
-    """At the usage limit Claude Code copies no chat, and the model did nothing."""
+    """At the usage limit Claude Code copies no chat, and the model did nothing. That takes
+    seconds. Codex copies none either, but it worked: each step is looked at alone."""
 
     def test_without_any_chat_the_seconds_decide(self):
         self.step("10:10:00", seconds=59)
@@ -112,18 +113,39 @@ class EmptyTest(WorkTestCase):
         self.step("10:20:00", seconds=60)
         self.assertEqual(self.work(), ([], 1, 0, 1))
 
-    def test_with_a_chat_elsewhere_in_the_run_it_is_empty(self):
+    def test_a_chat_elsewhere_in_the_run_changes_nothing(self):
         self.step("10:01:00", part="pre", seconds=60)
         self.step("10:20:00", seconds=600)
-        self.assertEqual(self.work(), ([], 1, 1, 0))
+        self.step("10:20:10", seconds=8)
+        self.assertEqual(self.work(), ([], 1, 1, 1))
         self.chat("10:00:10", "10:00:50", part="pre")
-        self.assertEqual(self.work(), ([], 0, 1, 1))
+        self.assertEqual(self.work(), ([], 1, 1, 1))
 
-    def test_a_chat_of_a_step_without_a_line_shows_that_there_are_logs(self):
+    def test_nor_does_the_chat_of_a_step_without_a_line(self):
         self.step("10:20:00", seconds=600)
         self.chat("10:20:08", "10:25:00")
         self.end("10:26:00", "blocked_on_ambiguity")
-        self.assertEqual(self.work(), ([], 1, 0, 1))
+        self.assertEqual(self.work(), ([], 2, 0, 0))
+
+    def test_claude_before_and_after_and_codex_for_the_tasks(self):
+        self.step("10:05:00", part="pre", seconds=300)
+        self.chat("10:00:05", "10:04:55", part="pre")
+        for when, done in (("10:25:00", 0), ("10:45:00", 0), ("11:05:00", 1)):
+            self.step(when, seconds=1200, done=done, delta=done)
+        self.step("11:10:00", part="post", seconds=300, done=1)
+        self.chat("11:05:05", "11:09:55", part="post")
+        self.end("11:10:05")
+        self.assertEqual(self.work(), ([(1, [1200] * 3)], 0, 2, 0))
+
+    def test_codex_and_one_step_with_claude_that_saves_a_learning(self):
+        self.step("10:20:00", seconds=1200)
+        self.step("10:40:00", seconds=1185, done=1, delta=1)
+        self.step("11:00:00", seconds=1200, done=1)
+        self.step("11:19:00", seconds=1140, done=2, delta=1)
+        self.step("11:22:00", seconds=180, done=2, heals=1)
+        self.chat("11:19:05", "11:21:55", promotes=True)
+        self.end("11:22:05")
+        self.assertEqual(self.work(), ([(1, [1200, 1185]), (1, [1200, 1140])], 0, 1, 0))
 
     def test_with_a_chat_of_its_own_it_is_a_try(self):
         self.step("10:10:00", seconds=20)
@@ -281,41 +303,51 @@ class ChatsTest(WorkTestCase):
         self.assertEqual((self.owners(), self.work()), before)
 
     def test_the_lines_of_its_chats_keep_a_run_alive(self):
-        self.chat("10:00:10", "20:00:00", NEXT + "T12:00:00")
-        self.end(NEXT + "T20:00:00")
-        self.assertEqual(self.runs("2026-12-31T00:00:00"),
-                         [("29T10:00:00", "30T20:00:00", "completed")])
-        self.assertEqual(self.runs(NEXT + "T11:00:00"),
-                         [("29T10:00:00", None, None)])
+        self.chat("10:00:10", "2027-01-01T00:00:00", "2027-01-04T12:00:00")
+        self.end("2027-01-07T20:00:00")
+        late = "2027-01-08T00:00:00"
+        self.assertEqual(self.runs(late), [("29T10:00:00", "07T20:00:00", "completed")])
+        self.assertEqual(self.runs("2027-01-04T11:00:00"), [("29T10:00:00", None, None)])
         self.chats = [self.chats[0]._replace(plan=B)]
-        self.assertEqual(self.runs("2026-12-31T00:00:00"),
-                         [("29T10:00:00", "30T10:00:00", "interrupted")])
+        self.assertEqual(self.runs(late), [("29T10:00:00", "02T10:00:00", "interrupted")])
 
     def test_a_chat_from_before_the_start_is_no_sign_of_life(self):
         self.chat("09:00:00", "20:00:00")
-        self.assertEqual(self.runs("2026-12-31T00:00:00"),
-                         [("29T10:00:00", "30T10:00:00", "interrupted")])
+        self.assertEqual(self.runs("2027-01-03T00:00:00"),
+                         [("29T10:00:00", "02T10:00:00", "interrupted")])
 
     def test_the_review_keeps_the_run_alive_whose_part_after_ended_last(self):
+        late = "2027-01-06T00:00:00"
         self.step("10:30:00", part="post")
-        self.chat("10:31:00", NEXT + "T09:00:00", part=usagechats.REVIEW)
-        self.end(NEXT + "T12:00:00")
-        completed = [("29T10:00:00", "30T12:00:00", "completed")]
-        self.assertEqual(self.runs("2026-12-31T00:00:00"), completed)
+        self.chat("10:31:00", "2027-01-01T09:00:00", part=usagechats.REVIEW)
+        self.end("2027-01-05T08:00:00")
+        completed = [("29T10:00:00", "05T08:00:00", "completed")]
+        self.assertEqual(self.runs(late), completed)
         self.step("10:30:30", plan=B, part="main")
         self.step("10:31:30", plan=B, part="post")
-        self.assertEqual(self.runs("2026-12-31T00:00:00"), completed)
+        self.assertEqual(self.runs(late), completed)
         self.step("10:30:40", plan=B, part="post")
-        self.assertEqual(self.runs("2026-12-31T00:00:00"),
-                         [("29T10:00:00", "30T10:30:00", "interrupted")])
+        self.assertEqual(self.runs(late), [("29T10:00:00", "02T10:30:00", "interrupted")])
+        self.end("10:30:50", plan=B)
+        self.assertEqual(self.runs(late), completed, "B was over")
+
+    def test_so_does_the_review_of_a_run_that_left_out_the_part_after(self):
+        late = "2027-01-06T00:00:00"
+        self.step("10:30:00")
+        self.end("2027-01-05T08:00:00")
+        self.assertEqual(self.runs(late), [("29T10:00:00", "02T10:30:00", "interrupted")])
+        self.chat("10:31:00", "2027-01-01T09:00:00", part=usagechats.REVIEW)
+        self.assertEqual(self.runs(late), [("29T10:00:00", "05T08:00:00", "completed")])
 
     def test_steps_and_chats_together_keep_it_alive(self):
         self.step("10:30:00")
-        self.step(NEXT + "T15:00:00")
-        self.end(NEXT + "T16:00:00")
-        self.chat("10:00:10", "20:00:00")
-        self.assertEqual(self.runs("2026-12-31T00:00:00"),
-                         [("29T10:00:00", "30T16:00:00", "completed")])
+        self.step("2027-01-05T15:00:00")
+        self.end("2027-01-05T16:00:00")
+        self.assertEqual(self.runs("2027-01-06T00:00:00"),
+                         [("29T10:00:00", "02T10:30:00", "interrupted")])
+        self.chat("10:00:10", "2027-01-01T20:00:00")
+        self.assertEqual(self.runs("2027-01-06T00:00:00"),
+                         [("29T10:00:00", "05T16:00:00", "completed")])
 
 
 class RepairTest(WorkTestCase):
@@ -388,11 +420,14 @@ class TimesTest(WorkTestCase):
         self.assertEqual(self.times(NEXT)["minutes"], {}, "they ended the day before")
 
     def test_the_part_after_is_missing(self):
-        """Then nobody knows when the review began."""
+        """The review began after the last step, if there was one."""
         self.step("10:20:00", seconds=600)
-        self.end("10:40:00", "hit_max_iterations")
+        self.end("10:45:00", "hit_max_iterations")
         self.assertEqual(self.times()["partMinutes"], {"tasks": 10})
         self.assertEqual(self.times()["minutes"]["total"], 10)
+        self.chat("10:21:00", "10:44:55", part=usagechats.REVIEW)
+        self.assertEqual(self.times()["partMinutes"], {"tasks": 10, "review": 25})
+        self.assertEqual(self.times()["minutes"]["total"], 35)
 
     def test_the_review_begins_after_the_last_step_of_the_part_after(self):
         self.step("10:20:00", part="post", seconds=300)
@@ -485,10 +520,20 @@ class TimesTest(WorkTestCase):
     def test_the_review_of_a_loop_that_still_runs(self):
         self.step("10:20:00")
         self.chat("10:25:00", "10:26:00", part=usagechats.REVIEW)
-        self.assertEqual(self.reviews(), [[]], "no part after, so it is of nobody")
+        self.assertEqual(self.reviews(), [["10:25:00"]], "the part after can be left out")
         self.step("10:30:00", part="post")
         self.chat("10:35:00", "10:36:00", part=usagechats.REVIEW)
-        self.assertEqual(self.reviews(), [["10:35:00"]])
+        self.assertEqual(self.reviews(), [["10:35:00"]], "it was not, so that was no review")
+
+    def test_a_loop_in_its_review_beside_one_with_its_tasks(self):
+        """A left out the part after. The steps of B that come later show that B worked."""
+        self.start("10:01:00", B)
+        self.step("10:30:00")
+        self.step("10:30:30", plan=B)
+        self.chat("10:31:00", "10:40:00", part=usagechats.REVIEW)
+        self.step("10:50:00", plan=B)
+        self.end("10:55:00")
+        self.assertEqual(self.reviews(), [["10:31:00"], []])
 
 
 if __name__ == "__main__":

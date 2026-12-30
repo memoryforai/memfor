@@ -14,7 +14,8 @@ import unittest
 
 from tests.unit.ops.test_usagechats import ChatsTestCase, moment, prompts, reviews, user
 from tests.unit.ops.test_usagefailures import (
-    DAY, FOUND, FOUND_JSON, FOUND_PLANS, NEXT, call, result, stop)
+    DAY, FOUND, FOUND_JSON, FOUND_PLANS, NEXT, call, result, search,
+    stop)
 
 import agentware_lib.core.paths as paths  # noqa: E402
 import agentware_lib.ops.metrics.usagechats as usagechats  # noqa: E402
@@ -143,6 +144,23 @@ class OpenedTest(NotesTestCase):
                 self.assertEqual(
                     self.opened("cat " + OLD, tool, file_path=OLD, path=OLD), [])
 
+    def test_what_a_grep_looks_for_is_no_file_that_it_opens(self):
+        for command in (
+                "grep -rn '%s' docs/", "rg -l %s .", "cat plan.md | grep %s", "grep %s",
+                "grep -e %s docs/x.md", "grep -A 3 -rn %s docs/", "rg -g '*.md' %s",
+                "rg --glob '*.md' -C2 %s docs", "grep --include=*.md -r %s .",
+                "/usr/bin/grep -c \"%s\" x", "grep -rne %s .", "grep --regexp %s x",
+                "rg -tmd -A 2 -- %s x", "grep -m 1 %s x"):
+            with self.subTest(command):
+                self.assertEqual(self.opened(command % OLD), [])
+        for command in (
+                "grep -rn x docs/ %s", "rg -l x %s", "grep -A 3 -n x %s", "grep -e x %s",
+                "grep -ex %s", "rg -e x -e y %s", "grep --regexp=x %s", "grep -r x %s",
+                "grep -nA3 x %s", "rg --max-count 1 x %s", "grep -f words.txt %s",
+                "grep --files-with-matches x %s", "grep 'a b' '%s'", "grep -- -x %s"):
+            with self.subTest(command):
+                self.assertEqual(self.opened(command % OLD), [OLD])
+
     def test_what_is_no_text_behind_two_signs(self):
         """A shift, a text on the same line, and a beginning without an end."""
         for command in ("echo $((1 << 2)); cat %s", "cat <<< 'x'\ncat %s", "cat <<< x\ncat %s\nx",
@@ -198,7 +216,7 @@ class FoundTest(NotesTestCase):
     def found(self, *later, text=None, first=()):
         """Does the chat count as one in which a found note was opened?"""
         return self.memory(
-            *first, call("s", "10:00:00", command="recall x"),
+            *first, search("s", "10:00:00"),
             result("s", "10:00:01", answered(OLD) if text is None else text), *later
         ).get("chatsWithOpenedNote", 0)
 
@@ -216,6 +234,45 @@ class FoundTest(NotesTestCase):
             result("s", "10:00:01", [{"type": "text", "text": answered(OLD, text=FOUND_JSON)}]),
             call("a", "10:00:02", "Read", file_path=KB + OLD), result("a", "10:00:03")),
             {"chats": 1, "chatsWithOpenedNote": 1, "notesReused": 1})
+
+    def test_only_a_search_itself_is_one(self):
+        """The same words in a log, a worklog, a page or the report of a helper."""
+        for tool, given, wanted in (
+                ("Bash", "scripts/agentware recall x", True),
+                ("PowerShell", "python C:\\x\\scripts\\agentware recall x", True),
+                ("Bash", 'cd /x && "$ROOT/scripts/agentware" recall "a b" | head -5', True),
+                ("Bash", "$AW recall cat photos", True), ("Bash", '"$AW" recall x', True),
+                ("Bash", "x=$(agentware.py recall --top-k 10 x)", True),
+                ("Bash", "for q in a b; do scripts/agentware recall $q; done", True),
+                ("Bash", "cat worklog.md", False), ("Bash", "cat recall.md", False),
+                ("Bash", "grep -n recall scripts/agentware", False),
+                ("Bash", "cat scripts/agentware recall", False),
+                ("Bash", "echo 'scripts/agentware recall x'", False),
+                ("Bash", 'echo "scripts/agentware recall x"', False),
+                ("Bash", "bash -c 'cd /k && scripts/agentware recall x'", True),
+                ("Bash", '/bin/bash -lc "\\"$AW\\" recall x | head -3"', True),
+                ("Bash", 'eval "scripts/agentware recall x"', True),
+                ("Bash", 'echo "$(scripts/agentware recall x | head -3)"', True),
+                ("Bash", 'found="$(cd /k && ./scripts/agentware recall "a b")"', True),
+                ("Bash", "echo '$(scripts/agentware recall x)'", False),
+                ("Bash", 'git commit -m "scripts/agentware recall x"', False),
+                ("Bash", 'bash x.sh "scripts/agentware recall x"', False),
+                ("Bash", 'echo "$(cat worklog.md) recall x"', False),
+                ("Bash", 'echo "$(grep \'agentware recall x\' worklog.md)"', False),
+                ("Bash", "cat <<'E'\nscripts/agentware recall x\nE", False),
+                ("Bash", "recall x", False), ("Bash", "scripts/agentware query recall-x", False),
+                ("Bash", None, False), ("Bash", ["agentware recall"], False),
+                ("Read", "scripts/agentware recall x", False), ("Agent", None, False),
+                ("mcp__kb__recall", None, True), ("mcp__kb__query", None, False)):
+            with self.subTest(tool=tool, given=given):
+                self.assertIs(usagenotes.is_search(tool, {"command": given}), wanted)
+        for command, chats in (("scripts/agentware recall x", 1), ("cat worklog.md", 0)):
+            self.assertEqual(self.memory(
+                call("s", "10:00:00", command=command),
+                result("s", "10:00:01", answered(OLD) + "\n" + printed()),
+                call("a", "10:00:02", command="cat " + OLD), result("a", "10:00:03")),
+                dict({"chats": 1, "notesReused": 1},
+                     **({"chatsWithOpenedNote": 1, "emptySearches": 1} if chats else {})))
 
     def test_found_and_not_opened(self):
         self.assertEqual(self.found(), 0)
@@ -235,44 +292,52 @@ class FoundTest(NotesTestCase):
 
     def test_sent_before_the_answer_was_there(self):
         self.assertEqual(self.memory(
-            call("s", "10:00:00"), call("a", "10:00:01", command="cat " + OLD),
+            search("s", "10:00:00"), call("a", "10:00:01", command="cat " + OLD),
             result("s", "10:00:02", answered(OLD)), result("a", "10:00:03")),
             {"chats": 1, "notesReused": 1})
 
     def test_two_sent_at_once_of_which_the_second_is_a_search(self):
         self.assertEqual(self.memory(
             call("a", "10:00:00", message="m", command="cat " + OLD),
-            call("s", "10:00:00", message="m"),
+            search("s", "10:00:00", message="m"),
             result("a", "10:00:01"), result("s", "10:00:02", answered(OLD))),
             {"chats": 1, "notesReused": 1})
 
+    def test_a_second_search_of_another_message_counts(self):
+        self.assertEqual(self.memory(
+            search("s", "10:00:00", message="m"), result("s", "10:00:01", answered(OLD)),
+            search("t", "10:00:02", message="n"), result("t", "10:00:03", answered(OLD)),
+            call("a", "10:00:04", message="m", command="cat " + OLD),
+            result("a", "10:00:05")),
+            {"chats": 1, "chatsWithOpenedNote": 1, "notesReused": 1})
+
     def test_the_same_message_around_the_answer_of_the_search(self):
         self.assertEqual(self.memory(
-            call("s", "10:00:00", message="m"), result("s", "10:00:01", answered(OLD)),
+            search("s", "10:00:00", message="m"), result("s", "10:00:01", answered(OLD)),
             call("a", "10:00:02", message="m", command="cat " + OLD),
             result("a", "10:00:03")), {"chats": 1, "notesReused": 1})
 
     def test_a_search_of_the_chat_and_an_opening_by_a_helper(self):
-        self.log(call("s", "10:00:00"), result("s", "10:00:01", answered(OLD)))
+        self.log(search("s", "10:00:00"), result("s", "10:00:01", answered(OLD)))
         self.log(call("a", "10:00:02", command="cat " + OLD), result("a", "10:00:03"),
                  file="subagents/agent-1.jsonl")
         self.assertEqual(self.memory(), {"chats": 1, "notesReused": 1})
 
     def test_the_day_of_the_opening_counts(self):
-        self.log(call("s", "23:59:00"), result("s", "23:59:01", answered(OLD)),
+        self.log(search("s", "23:59:00"), result("s", "23:59:01", answered(OLD)),
                  call("a", "23:59:58", command="cat " + OLD),
                  result("a", NEXT + "T00:00:01"))
         self.assertEqual(self.memory(), {"chats": 1})
         self.assertEqual(self.memory(day=NEXT),
                          {"chats": 1, "chatsWithOpenedNote": 1, "notesReused": 1})
-        self.log(call("s", "10:00:00"), result("s", "10:00:01", answered(OLD)),
+        self.log(search("s", "10:00:00"), result("s", "10:00:01", answered(OLD)),
                  call("a", "10:00:02", command="cat " + OLD), result("a", "10:00:03"),
                  call("b", NEXT + "T10:00:00"), result("b", NEXT + "T10:00:01"))
         self.assertEqual(self.memory(day=NEXT), {"chats": 1})
 
     def test_a_search_from_before_the_switching_on(self):
         self.assertEqual(self.memory(
-            call("s", "10:00:00"), result("s", "10:00:01", answered(OLD)),
+            search("s", "10:00:00"), result("s", "10:00:01", answered(OLD)),
             call("a", "10:00:02", command="cat " + OLD), result("a", "10:00:03"),
             since=DAY + "T10:00:02"), {"chats": 1, "notesReused": 1})
         self.assertEqual(self.memory(since=DAY + "T10:00:03"),
@@ -283,7 +348,7 @@ class FoundTest(NotesTestCase):
 class EmptyTest(NotesTestCase):
 
     def empty(self, text):
-        return self.memory(call("s", "10:00:00"), result("s", "10:00:01", text)).get(
+        return self.memory(search("s", "10:00:00"), result("s", "10:00:01", text)).get(
             "emptySearches", 0)
 
     def test_what_the_search_itself_prints(self):
@@ -328,14 +393,14 @@ class EmptyTest(NotesTestCase):
 
     def test_searches_of_a_review_count_and_its_chat_does_not(self):
         self.assertEqual(self.memory(
-            user(reviews()[0]), call("s", "10:00:01"), result("s", "10:00:02", printed()),
-            call("t", "10:00:03"), result("t", "10:00:04", answered(OLD)),
+            user(reviews()[0]), search("s", "10:00:01"), result("s", "10:00:02", printed()),
+            search("t", "10:00:03"), result("t", "10:00:04", answered(OLD)),
             call("a", "10:00:05", command="cat %s %s" % (OLD, SKILL)),
             result("a", "10:00:06")), {"emptySearches": 1})
         self.assertEqual(self.skills(), {})
 
     def test_the_day_and_the_switching_on(self):
-        self.log(call("s", "23:59:59"), result("s", NEXT + "T00:00:00", printed()))
+        self.log(search("s", "23:59:59"), result("s", NEXT + "T00:00:00", printed()))
         self.assertEqual(self.memory(), {})
         self.assertEqual(self.memory(day=NEXT), {"chats": 1, "emptySearches": 1})
         self.assertEqual(self.memory(day=NEXT, since=NEXT + "T00:00:01"), {})
@@ -499,7 +564,7 @@ class CollectorTest(NotesTestCase):
 
     def test_only_what_a_search_showed_is_kept(self):
         [chat] = self.read(call("a", "10:00:00"), result("a", "10:00:01", "cat " + OLD),
-                           call("s", "10:00:02"), result("s", "10:00:03", answered(OLD)))
+                           search("s", "10:00:02"), result("s", "10:00:03", answered(OLD)))
         self.assertEqual([action.used.shown for action in chat.logs[0]], [set(), {OLD}])
 
     def test_without_the_looker_nothing_is_looked_at(self):

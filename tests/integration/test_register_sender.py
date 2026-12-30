@@ -204,11 +204,21 @@ class RegisterSenderTest(SenderTestCase):
                              (json.dumps({"state": state}) + "\n", ""))
         self.assertEqual(self.server.got, [("/install", INSTALL), ("/install", DAY)])
 
-    def run_command(self, home, **variables):
+    def environment(self, variables):
         env = dict(os.environ, **variables)
         for name in ("AGENTWARE_USAGE_METRICS", "AGENTWARE_USAGE_GATE",
                      "AGENTWARE_METRICS_EMIT"):
             env.pop(name, None)
+        return env
+
+    def run_config(self, word, **variables):
+        subprocess.run(
+            [sys.executable, os.path.join(REPO_ROOT, "scripts", "agentware"),
+             "config", "--set-usage-metrics", word], check=True,
+            stdout=subprocess.DEVNULL, env=self.environment(variables))
+
+    def run_command(self, home, **variables):
+        env = self.environment(variables)
         done = subprocess.run(
             [sys.executable, os.path.join(REPO_ROOT, "scripts", "agentware"),
              "register-install", "--method", "npm", "--format", "json"],
@@ -235,11 +245,14 @@ class RegisterSenderTest(SenderTestCase):
             os.environ.pop("AGENTWARE_CONFIG_HOME", None)
             with open(os.path.join(home, "install.json"), "w", encoding="utf-8") as f:
                 json.dump({"consent": True}, f)
+            # The third is a yes that somebody typed into the file: nobody was asked.
             for word, state, arrived in (("", "no-consent", 0), ("no", "no-consent", 0),
-                                         ("yes", "registered", 1)):
+                                         ("yes", "no-consent", 0), (None, "registered", 1)):
                 with open(os.path.join(home, "config.env"), "w", encoding="utf-8") as f:
                     f.write("AGENTWARE_USAGE_GATE=1\nAGENTWARE_USAGE_METRICS=%s\n"
-                            "AGENTWARE_USAGE_SERVER=%s\n" % (word, self.address))
+                            "AGENTWARE_USAGE_SERVER=%s\n" % (word or "", self.address))
+                if word is None:
+                    self.run_config("on", HOME=base, USERPROFILE=base)
                 found, saved = self.run_command(home, HOME=base, USERPROFILE=base)
                 self.assertEqual((found, len(self.server.got)), (state, arrived), word)
         arrived = self.server.got[0][1]

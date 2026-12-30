@@ -8,7 +8,7 @@ options of the usage numbers.
 Does NOT own: sending (the separate program scripts/agentware_register.py, which
 holds the address and the list of fields that may leave), the
 settings file config.env (agentware_lib.core.config), the version of the package
-(agentware_lib.features.pkgapply), the daily messages
+(agentware_lib.ops.metrics.usagesource), the daily messages
 (agentware_lib.features.usagesend), the question about the usage numbers
 (agentware_lib.features.usagenotice), the answer to it
 (agentware_lib.ops.metrics.usageswitch; the record only repeats it).
@@ -23,7 +23,6 @@ import argparse
 import json
 import os
 import platform
-import re
 import shutil
 import subprocess
 import sys
@@ -32,13 +31,13 @@ import uuid
 
 import agentware_lib.core.config as config
 import agentware_lib.core.dates as dates
-import agentware_lib.features.pkgapply as pkgapply
 import agentware_lib.features.usagenotice as usagenotice
 import agentware_lib.features.usagesend as usagesend
 import agentware_lib.ops.metrics.usagedue as usagedue
+import agentware_lib.ops.metrics.usagesource as usagesource
 import agentware_lib.ops.metrics.usageswitch as usageswitch
 import agentware_lib.ops.metricscmd as metricscmd
-from agentware_lib.core.gitio import _git, _is_ancestor, git_bash
+from agentware_lib.core.gitio import git_bash
 from agentware_lib.core.paths import REPO_ROOT
 
 
@@ -59,11 +58,6 @@ PROGRAMS = ("git", "bash", "jq")
 
 _ARCHITECTURES = {"amd64": "x64", "x86_64": "x64", "x64": "x64",
                   "arm64": "arm64", "aarch64": "arm64"}
-
-_PUBLIC_REPOSITORY = "github.com/memoryforai/memfor"
-
-#: `X.Y.Z`, or `X.Y.Z-N` for a test version.
-_NUMBER = re.compile(r"\d+\.\d+\.\d+(-\d+)?")
 
 #: A program of its own: no network code may enter this package (INV-1).
 SENDER = os.path.join(REPO_ROOT, "scripts", "agentware_register.py")
@@ -92,40 +86,6 @@ def _architecture():
     # A 32-bit program on 64-bit Windows is told the wrong one, except here.
     name = os.environ.get("PROCESSOR_ARCHITEW6432") or platform.machine()
     return _ARCHITECTURES.get(name.lower(), "other")
-
-
-def _number_in_file(target):
-    """The number in the file VERSION of an installed copy, else `unknown`."""
-    try:
-        with open(os.path.join(target, "VERSION"), encoding="utf-8") as f:
-            number = f.read(64).strip()
-    except (OSError, ValueError):
-        return "unknown"
-    return number if _NUMBER.fullmatch(number) else "unknown"
-
-
-def _package_version(target=None):
-    """A release number, else `main@<commit>`, else `changed`.
-
-    An installed copy has no git of its own: its number stands in VERSION. Git is
-    not asked there, because it would answer for a home folder that is kept in git.
-
-    The commit of a private copy could point to one person, so a commit is named
-    only when it lies on the public main branch and nothing was edited.
-    """
-    target = target or REPO_ROOT
-    if not os.path.exists(os.path.join(target, ".git")):
-        return _number_in_file(target)
-    version = pkgapply._pkg_version(target)
-    if version:
-        return version
-    origin = _git(target, "remote", "get-url", "origin").stdout.strip().lower()
-    public = (_PUBLIC_REPOSITORY in origin.replace(":", "/")
-              and _is_ancestor(target, "HEAD", "refs/remotes/origin/main")
-              and _git(target, "diff", "--quiet", "HEAD").returncode == 0)
-    if not public:
-        return "changed"
-    return "main@" + _git(target, "rev-parse", "--short=7", "HEAD").stdout.strip()
 
 
 def _has(program):
@@ -172,7 +132,7 @@ def build_record(saved, method):
         "installedAt": before.get("installedAt") or (None if missing else dates._today()),
         "platform": _platform(),
         "architecture": _architecture(),
-        "packageVersion": _package_version(),
+        "packageVersion": usagesource.version(REPO_ROOT),
         "pythonVersion": "%d.%d" % sys.version_info[:2],
         "harnessInstalled": harnesses,
         "installMethod": method or before.get("installMethod") or "clone",

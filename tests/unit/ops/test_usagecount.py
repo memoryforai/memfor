@@ -18,10 +18,12 @@ import unittest
 from unittest import mock
 
 from tests._fixtures import build_synthetic_kb, run_cli
-from tests.unit.ops._usage_support import SCRIPTS, UsageHomeTestCase, config, usageswitch
+from tests.unit.ops._usage_support import (
+    SCRIPTS, UsageHomeTestCase, config, usageconsent, usageswitch)
 
 import agentware_lib.core.dates as dates  # noqa: E402
 import agentware_lib.core.filelock as filelock  # noqa: E402
+import agentware_lib.features.curationcmd  # noqa: E402,F401 - takes a function that crash() replaces
 import agentware_lib.features.pkgapply as pkgapply  # noqa: E402
 import agentware_lib.ops.metrics.usagecount as usagecount  # noqa: E402
 
@@ -148,8 +150,8 @@ class TableTest(CountTestCase):
         self.new_plan("290101-two")
         one, two = [line["plan"] for line in self.lines()]
         self.assertNotEqual(one, two)
-        usageswitch.switch_off()
-        usageswitch.switch_on()
+        usageconsent.switch_off()
+        usageconsent.switch_on()
         self.run_ok("plan", "lint", "--path", path)
         self.assertNotIn(self.lines()[0]["plan"], (one, two))
 
@@ -212,18 +214,27 @@ class TableTest(CountTestCase):
 
     def test_the_trial_after_an_update_is_no_search_of_a_person(self):
         environment = {"AGENTWARE_CONFIG_HOME": self.settings}
+        before = usageswitch.saved_state()
         cli = pkgapply.paths.cli_argv(os.path.join(SCRIPTS, "agentware"))
         with mock.patch.dict(os.environ, environment):
             rc, detail = pkgapply._pkg_run_bounded(
                 cli + ["recall", "smoke canary liveness probe", "--format", "json"],
                 os.path.dirname(SCRIPTS), self.kdir, 120)
             self.assertEqual(rc, 0, detail)
-            self.assertFalse(os.path.exists(self.usage))
+            self.assertEqual(self.day_files(), [])
+            self.assertEqual(usageswitch.saved_state(), before,
+                             "and it is no no of a person: the day of the update counts")
             subprocess.run(cli + ["recall", "geofence"], check=True,
                            stdout=subprocess.DEVNULL,
                            env=dict(os.environ, AGENTWARE_KNOWLEDGE_DIR=self.kdir))
-        self.assertEqual(self.events(), [{"e": "search"}],
-                         "the same command of a person counts, so this means something")
+            self.assertEqual(self.events(), [{"e": "search"}],
+                             "the same command of a person counts, so this means something")
+            os.environ[usageswitch.CHOICE_KEY] = "no"
+            self.assertEqual(pkgapply._pkg_run_bounded(
+                cli + ["index", "validate"], os.path.dirname(SCRIPTS), self.kdir, 120)[0], 0)
+        self.assertEqual(len(self.lines()), 1)
+        self.assertNotEqual(usageswitch.saved_state()["memories"][self.memory()]["off"], [],
+                            "a trial never hides the no of a person")
 
 
 class LoopStartTest(CountTestCase):
@@ -357,8 +368,10 @@ class CrashTest(CountTestCase):
 class NeverInTheWayTest(CountTestCase):
 
     def test_as_shipped_and_without_a_yes_nothing_is_written(self):
+        self.assertEqual(usageconsent.switch_off(), "")
         for text in ("", usageswitch.CHOICE_KEY + "=yes\n",
                      usageswitch.GATE_KEY + "=1\n",
+                     "%s=1\n%s=yes\n" % (usageswitch.GATE_KEY, usageswitch.CHOICE_KEY),
                      "%s=1\n%s=no\n" % (usageswitch.GATE_KEY, usageswitch.CHOICE_KEY)):
             self.write(self.home_config, text)
             self.run_ok("recall", "geofence")
@@ -379,6 +392,9 @@ class NeverInTheWayTest(CountTestCase):
         self.assertEqual(counted[0], 0)
 
     def test_a_folder_that_cannot_be_written(self):
+        usageconsent.switch_off()
+        self.write(self.home_config, "%s=1\n%s=yes\n" % (
+            usageswitch.GATE_KEY, usageswitch.CHOICE_KEY))
         self.write(self.usage, "a file where the folder should be")
         self.same_as_uncounted()
         self.assertEqual(self.read(self.usage), "a file where the folder should be")
@@ -389,12 +405,11 @@ class NeverInTheWayTest(CountTestCase):
                                side_effect=OSError(errno.ENOSPC, "full")):
             self.same_as_uncounted()
 
-    def test_a_damaged_state_begins_anew(self):
+    def test_a_damaged_state_counts_nothing_and_no_event_makes_a_new_one(self):
         self.write(os.path.join(self.usage, "state.json"), "{")
-        self.write(os.path.join(self.usage, "2026-12-01.jsonl"), "{}\n")
         self.same_as_uncounted()
-        self.assertEqual(self.events(), [{"e": "search"}])
-        self.assertIsNotNone(usageswitch.saved_state())
+        self.assertEqual(self.day_files(), [])
+        self.assertIsNone(usageswitch.saved_state())
 
     def test_a_held_lock_drops_the_line_after_a_short_wait(self):
         self.state()
@@ -478,12 +493,26 @@ class FileTest(CountTestCase):
         self.assertIn(names[0], self.day_files(), "only the first line of a day looks")
         self.assertTrue(os.path.exists(os.path.join(self.usage, "notes.txt")))
 
+    def test_one_command_while_the_clock_is_ahead_deletes_nothing(self):
+        self.state()
+        names = ["2026-12-28.jsonl", "2026-12-29.jsonl"]
+        for name in names:
+            self.write(os.path.join(self.usage, name), "{}\n")
+        with self.at("2027-02-08T10:00:00Z"):
+            usagecount.ended(SEARCH, 0)
+        self.assertEqual(self.day_files(), names + ["2027-02-08.jsonl"])
+        with self.at("2027-02-09T10:00:00Z"):  # it was right after all
+            usagecount.ended(SEARCH, 0)
+        self.assertEqual(self.day_files(), ["2027-02-08.jsonl", "2027-02-09.jsonl"])
+
     def test_an_old_file_that_cannot_be_deleted_costs_no_line(self):
         self.state()
-        self.write(os.path.join(self.usage, "2026-01-01.jsonl"), "{}\n")
-        with mock.patch.object(usagecount.os, "remove", side_effect=PermissionError), \
+        for name in ("2026-01-01.jsonl", "2026-12-28.jsonl"):
+            self.write(os.path.join(self.usage, name), "{}\n")
+        with mock.patch.object(usagecount.os, "remove", side_effect=PermissionError) as gone, \
                 self.at("2026-12-29T10:00:00Z"):
             usagecount.ended(SEARCH, 0)
+        self.assertEqual(gone.call_count, 1)
         self.assertIn("2026-12-29.jsonl", self.day_files())
 
     def test_a_file_stops_at_one_megabyte(self):

@@ -5,11 +5,13 @@ the metrics (one row for each command that counts); what is a crash of memfor an
 which words about it are kept; the fingerprint of a plan, a note and a memory; writing
 one line into the file of its day, with the age and the size at which such files stop.
 Does NOT own: whether anything is counted, the folder, its lock and state.json
-(the sibling usageswitch); adding up a day (the sibling usageday); whether a day is to be
-sent (the sibling usagedue, which is asked after each line); the token report and logs/metrics.jsonl (the
-siblings metricspricing, metricsaggregate, metricsemit).
+(the sibling usageswitch); what a yes and a no do (the sibling usageconsent); adding up
+a day (the sibling usageday); whether a day is to be sent (the sibling usagedue, which is
+asked after each line); the token report and logs/metrics.jsonl (the siblings
+metricspricing, metricsaggregate, metricsemit).
 Layer deps: ops -> core (config, dates, filelock) and knowledge (curation, index,
-proposals), DOWNWARD; ops.planauthor.planedit and the siblings usagedue and usageswitch, same layer.
+proposals), DOWNWARD; ops.planauthor.planedit and the siblings usageconsent, usagedue and
+usageswitch, same layer.
 Fan-in: 4 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 What a line may hold: a time, a word from a fixed list, a yes or no, the id of the
@@ -37,6 +39,7 @@ import agentware_lib.core.filelock as filelock
 import agentware_lib.knowledge.curation as curation
 import agentware_lib.knowledge.index as index
 import agentware_lib.knowledge.proposals as proposals
+import agentware_lib.ops.metrics.usageconsent as usageconsent
 import agentware_lib.ops.metrics.usagedue as usagedue
 import agentware_lib.ops.metrics.usageswitch as usageswitch
 import agentware_lib.ops.planauthor.planedit as planedit
@@ -45,8 +48,13 @@ import agentware_lib.ops.planauthor.planedit as planedit
 #: may lack lines, and a smaller one does not.
 DAY_BYTES = 1024 * 1024
 KEEP_DAYS = 35
+#: A file of so many days before says that the clock is right, so old ones may go.
+SURE_DAYS = 7
 
 _CHAT_KEY = "CLAUDE_CODE_SESSION_ID"
+#: Set for memfor's own trial of a new version (features.pkgapply): its search is no search
+#: of a person. It hides only the line of that command, never a no.
+TRIAL_KEY = "AGENTWARE_USAGE_TRIAL"
 _CHAT = re.compile(r"[0-9A-Za-z_-]{1,64}")
 
 #: A topic that `learn` takes for the name of the file as it is: SLUG_RE of
@@ -206,9 +214,17 @@ def _memory():
 
 
 def _forget_old(day):
-    oldest = datetime.date.fromisoformat(day) - datetime.timedelta(days=KEEP_DAYS)
-    for path in usageswitch.day_files():
-        if os.path.basename(path) < oldest.isoformat():
+    """Delete the files that are too old on `day`, the first line of which is written now. Only
+    if there is one of the days before it: else the clock may be wrong, and the next day
+    does it."""
+    def before(days):
+        return (datetime.date.fromisoformat(day) - datetime.timedelta(days=days)).isoformat()
+
+    files = {path: os.path.basename(path)[:10] for path in usageswitch.day_files()}
+    if not any(before(SURE_DAYS) <= name < day for name in files.values()):
+        return
+    for path, name in files.items():
+        if name < before(KEEP_DAYS):
             try:
                 os.remove(path)
             except OSError:
@@ -241,13 +257,31 @@ def _write(event):
     finally:
         os.close(fd)
     if memory is not None:  # after the line: if this fails, the next line does it
-        usageswitch.add_memory(state, event["memory"], memory)
+        usageswitch.add_memory(state, event["memory"], memory, max(usagedue.days_of_now()))
+
+
+def _without_a_yes():
+    """This command is not counted. After a no in the person's file nothing of before stays. If
+    something else says no while the yes stands, for example a variable, the chat of this
+    command lies in the memory all the same: so its days are noted, and never sent.
+    """
+    state = usageswitch.saved_state()
+    if state is None or usageswitch.own_choice() == usageswitch.NO:
+        usageconsent.clean_up()
+    else:
+        memory = _memory()
+        usageswitch.add_pause(memory and _fingerprint(memory, state["key"]),
+                              usagedue.days_of_now())
 
 
 def ended(args, code, exc=None):
     """A command ended with `code`, or with the error `exc`. Never raises or prints."""
     try:
         if not usageswitch.counting():
+            if usageswitch.gate_open():
+                _without_a_yes()
+            return
+        if os.environ.get(TRIAL_KEY):
             return
         event = _event(args, code, exc)
         if event is None:
@@ -267,6 +301,7 @@ _EXPORTS = [
     "DAY_BYTES",
     "KEEP_DAYS",
     "TABLE",
+    "TRIAL_KEY",
     "ended",
 ]
 __all__ = list(_EXPORTS)

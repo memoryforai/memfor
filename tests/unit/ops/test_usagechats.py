@@ -197,6 +197,43 @@ class WhichChatsTest(ChatsTestCase):
                 self.assertEqual(chat.tokens[OPUS]["new"], 5)
                 self.assertEqual(chat.times, [moment("10:00:00"), moment("10:01:00")])
 
+    def test_the_holes_around_damaged_lines(self):
+        """From the last whole line before to the first one after; at the end of a log until
+        it was written."""
+        written = moment("12:00:00")
+        good = [user("x", "10:0%d:00" % minute) for minute in range(4)]
+        at = [moment("10:0%d:00" % minute) for minute in range(4)]
+        for lines, holes in (
+                (good, []),
+                ([good[0], "", good[1]], []),
+                ([good[0], "{", good[1]], [(at[0], at[1])]),
+                (["{", good[1]], [(at[1], at[1])]),
+                ([good[0], "{", "7", good[1], good[2], "{"],
+                 [(at[0], at[1]), (at[2], written)]),
+                ([good[0], "{", line("user", None, content="no time"), good[3]],
+                 [(at[0], at[3])]),
+                ([good[3], "{", good[0]], [(at[0], at[3])]),
+                (["{"], [(written, written)]),
+                ([], [(written, written)])):
+            path = self.log(*lines)
+            os.utime(path, (written.timestamp(),) * 2)
+            found = []
+            for whole, _moment in usagechats.without_damaged(path, found):
+                self.assertIsInstance(whole, dict)
+            self.assertEqual(found, holes, lines)
+
+    def test_the_times_that_can_be_right(self):
+        for text, wanted in (
+                ("2026-12-29T10:00:00Z", moment("10:00:00")),
+                ("2026-12-29T10:00:00.000Z", moment("10:00:00")),
+                ("2026-12-29T15:30:00+05:30", moment("10:00:00")),
+                ("2020-01-01T00:00:00Z", moment("2020-01-01T00:00:00")),
+                ("2019-12-31T23:59:59Z", None), ("2100-01-01T00:00:00Z", None),
+                ("0001-01-01T00:00:00+14:00", None), ("9999-12-31T23:59:59-12:00", None),
+                ("2026-12-29T10:00:00", None), ("", None), (None, None), (7, None),
+                (["x"], None)):
+            self.assertEqual(usagechats.moment_of(text), wanted, text)
+
     def test_bytes_that_are_no_text_are_skipped(self):
         path = self.log(user("Hello"), answer("a", new=5))
         with open(path, "ab") as f:
@@ -298,6 +335,12 @@ class TokensTest(ChatsTestCase):
 
     def test_the_price_table_gives_the_names(self):
         self.assertIn(OPUS, metricspricing._DEFAULT_PRICES)
+
+    def test_a_large_message_is_believed_and_an_impossible_one_not(self):
+        for cached, found in ((99999999, 99999999), (100000000, 0)):
+            chat = self.chat(user("Hello"), answer("a", new=1),
+                             answer("b", "10:02:00", cached=cached))
+            self.assertEqual(chat.tokens[OPUS]["cached"], found)
 
     def test_the_start_text(self):
         """The input side of the first answer that has tokens."""

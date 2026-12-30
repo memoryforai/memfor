@@ -9,13 +9,15 @@ import json
 import os
 import subprocess
 import sys
+import threading
 import time
 import types
 import unittest
 import uuid
 from unittest import mock
 
-from tests.unit.ops._usage_support import SCRIPTS, UsageHomeTestCase, config, usageswitch
+from tests.unit.ops._usage_support import (
+    SCRIPTS, UsageHomeTestCase, config, usageconsent, usageswitch)
 
 import agentware_lib.ops.metrics.usagecount as usagecount  # noqa: E402
 import agentware_lib.ops.metrics.usagedue as usagedue  # noqa: E402
@@ -136,11 +138,42 @@ class WhenTest(DueTestCase):
         self.assertTrue(self.claim())
         self.assertEqual(self.sent()["next"], "2026-12-30T06:30:00Z")
 
+    def test_a_next_time_within_two_days_can_be_right(self):
+        self.sent(next="2027-01-01T12:00:00Z")
+        self.assertFalse(self.claim())
+
     def test_a_next_time_that_is_damaged_or_far_away_does_not_stop_it_for_ever(self):
-        for wrong in ("", "tomorrow", 7, None, [], "2031-01-01T00:00:00Z"):
+        for wrong in ("", "tomorrow", 7, None, [], "2031-01-01T00:00:00Z",
+                      "2027-01-01T12:00:01Z"):
             self.sent(next=wrong)
             self.assertTrue(self.claim(), wrong)
             self.assertEqual(self.sent()["next"], "2026-12-31T06:30:00Z")
+
+    def test_a_clock_that_was_40_days_ahead_costs_no_day(self):
+        """What was written then about days that are not over goes; the rest stays."""
+        kept = {"2026-12-28": "stored", "2026-12-29": "empty"}
+        self.clock("2027-02-08T12:00:00Z")
+        self.sent(days={HALF_PAST: dict(kept, **{
+            "2026-12-30": "empty", "2027-02-07": "empty", "no date": "stored"}), NONE: kept})
+        self.assertTrue(self.claim())
+        self.clock("2026-12-30T12:00:00Z")
+        self.assertTrue(self.claim())
+        self.assertEqual(self.sent(), {"days": {HALF_PAST: kept, NONE: kept},
+                                       "next": "2026-12-31T06:30:00Z"})
+        self.clock("2026-12-31T12:00:00Z")
+        self.assertIn("2026-12-30", self.days())
+
+    def test_a_clock_that_was_behind_sends_no_day_twice(self):
+        """What the server has it keeps, whatever the clock says. The rest is looked at anew."""
+        self.sent(next="2026-12-30T06:30:00Z", days={HALF_PAST: {
+            "2026-12-20": "stored", "2026-12-28": "stored", "2026-12-29": "rejected"}})
+        self.clock("2026-12-19T12:00:00Z")
+        self.claim()
+        self.assertEqual(self.sent()["days"][HALF_PAST],
+                         {"2026-12-20": "stored", "2026-12-28": "stored"})
+        self.clock("2026-12-30T12:00:00Z")
+        self.assertEqual([day for day in self.days() if day >= "2026-12-20"], [
+            "2026-12-%d" % day for day in range(20, 30) if day not in (20, 28)])
 
     def test_a_damaged_sent_json_begins_anew(self):
         for text in ("", "{", "[]", "7", '{"days": 7}', '{"days": {"x": 7}}',
@@ -174,7 +207,7 @@ class ConditionTest(DueTestCase):
         self.sent(stop=True, days={HALF_PAST: {"2026-12-28": "stored"}})
         self.assertFalse(usageswitch.sending())
         self.assertFalse(self.claim())
-        usageswitch.switch_on()  # the choice was yes all the time
+        usageconsent.switch_on()  # the choice was yes all the time
         self.assertTrue(usageswitch.sending())
         self.assertEqual(self.sent(), {"days": {HALF_PAST: {"2026-12-28": "stored"}}})
         self.assertTrue(self.claim())
@@ -184,9 +217,9 @@ class ConditionTest(DueTestCase):
         self.write(other, self.read(self.home_config))
         self.write(self.home_config, usageswitch.CHOICE_KEY + "=no\n")
         with mock.patch.object(config, "HOME_CONFIG", other):
-            self.assertTrue(usageswitch.counting(), "so this test means something")
             self.write(os.path.join(usageswitch.folder(), "state.json"),
                        self.read(os.path.join(self.usage, "state.json")))
+            self.assertTrue(usageswitch.counting(), "so this test means something")
             self.assertEqual(usagedue.usageswitch.saved_state(), json.loads(
                 self.read(os.path.join(self.usage, "state.json"))))
             self.assertFalse(self.claim())
@@ -214,6 +247,9 @@ class WhichTest(DueTestCase):
         self.save_state("2026-12-27T20:00:00Z")  # the 28th there
         self.clock("2026-12-30T12:00:00Z", 9)
         self.assertEqual(self.days(), ["2026-12-29"])
+        self.save_state("2026-12-28T01:00:00Z")  # 20:00 on the 27th there
+        self.clock("2026-12-30T12:00:00Z", -5)
+        self.assertEqual(self.days(), ["2026-12-29"], "and that of the log neither")
 
     def test_a_day_that_is_not_over_on_the_pc_comes_again(self):
         self.save_state("2026-12-28T12:00:00Z")
@@ -230,6 +266,20 @@ class WhichTest(DueTestCase):
             self.assertTrue(usagedue.note(HALF_PAST, day, word))
         self.assertEqual(self.days(), ["2026-12-29"])
         self.assertEqual(len(self.days(NONE)), 6, "each id for itself")
+
+    def test_a_memory_only_after_the_day_of_its_first_line(self):
+        """Under the name it had before, its days were sent already."""
+        self.save_state("2026-12-25T12:00:00Z")
+        with usageswitch.held():
+            usageswitch.add_memory(usageswitch.current_state(), "b" * 16, self.base,
+                                   "2026-12-27")
+        state = usageswitch.saved_state()
+        own_id = state["memories"]["b" * 16]["id"]
+        self.assertEqual(self.days(own_id), ["2026-12-28", "2026-12-29"])
+        self.assertEqual(len(self.days()), 4)
+        self.assertEqual([len(usagedue.sources(state, *day)) for day in (
+            (), ("2026-12-25",), ("2026-12-26",), ("2026-12-27",), ("2026-12-28",))],
+            [3, 0, 2, 2, 3])
 
     def test_the_oldest_day_first_and_the_memories_in_turn(self):
         gone = os.path.join(self.base, "gone")
@@ -254,30 +304,66 @@ class NoteTest(DueTestCase):
         self.assertEqual(self.sent(), {"next": "2026-12-31T06:30:00Z", "days": {
             HALF_PAST: {"2026-11-25": "stored", "2026-12-29": "stored"}}})
 
+    def test_a_day_that_cannot_be_worked_out_is_tried_on_three_days(self):
+        day = "2026-12-29"
+        for now, first, word in (
+                ("2026-12-30T12:00:00Z", True, "tried 2026-12-30"),
+                ("2026-12-30T23:00:00Z", False, "tried 2026-12-30"),
+                ("2026-12-31T12:00:00Z", False, "tried 2026-12-30 2026-12-31"),
+                ("2027-01-01T12:00:00Z", False, usagedue.FAILED)):
+            self.clock(now)
+            self.assertIn(day, self.days())
+            self.assertIs(usagedue.failed(HALF_PAST, day), first, now)
+            self.assertEqual(self.sent()["days"][HALF_PAST], {day: word})
+        self.assertNotIn(day, self.days())
+        self.assertIn(day, self.days(NONE), "each id for itself")
+
+    def test_after_a_no_a_failed_day_is_not_written(self):
+        usageconsent.switch_off()
+        self.assertIs(usagedue.failed(HALF_PAST, "2026-12-29"), False)
+        self.assertFalse(os.path.exists(self.usage))
+
     def test_a_stop_marks_no_day(self):
         self.assertTrue(usagedue.note(HALF_PAST, "2026-12-29", usageswitch.STOP))
         self.assertEqual(self.sent(), {"stop": True, "days": {}})
 
     def test_after_a_no_nothing_is_written_and_the_folder_stays_gone(self):
-        self.assertTrue(usageswitch.switch_off())
+        self.assertEqual(usageconsent.switch_off(), "")
         self.assertFalse(os.path.exists(self.usage))
         begin = time.monotonic()
         self.assertFalse(usagedue.note(HALF_PAST, "2026-12-29", "stored"))
         self.assertLess(time.monotonic() - begin, 2, "there is nothing to wait for")
         self.assertFalse(os.path.exists(self.usage))
 
+    def test_a_word_waits_for_a_lock_that_somebody_has_for_a_second(self):
+        """An answer that is not written lets the same day go out again."""
+        has_it = threading.Event()
+
+        def hold():
+            with usageswitch.held() as ours:
+                self.assertTrue(ours)
+                has_it.set()
+                time.sleep(1)
+        other = threading.Thread(target=hold)
+        other.start()
+        self.addCleanup(other.join)
+        self.assertTrue(has_it.wait(10))
+        self.assertTrue(usagedue.note(HALF_PAST, "2026-12-29", "stored"))
+        self.assertEqual(self.sent()["days"][HALF_PAST], {"2026-12-29": "stored"})
+
     def test_a_lock_file_that_a_no_has_just_deleted_does_not_come_back(self):
         lock = os.path.join(self.usage, ".lock")
-        os.remove(lock)  # the no deletes it last, right before the folder
+        for name in ("state.json", ".lock"):  # the last two, right before the folder
+            os.remove(os.path.join(self.usage, name))
         self.assertFalse(usagedue.note(HALF_PAST, "2026-12-29", "stored"))
         self.assertFalse(os.path.exists(lock), "else the folder could not be deleted")
-        self.assertTrue(usageswitch.switch_off())
-        self.assertFalse(os.path.exists(self.usage))
+        self.assertEqual(usageconsent.switch_off(), "")
+        os.rmdir(self.usage)  # what the no does last; it fails if anything came back
 
     def test_after_a_no_and_a_new_yes_the_old_answer_is_not_written(self):
-        usageswitch.switch_off()
+        usageconsent.switch_off()
         self.write(self.home_config, usageswitch.GATE_KEY + "=1\n")
-        usageswitch.switch_on()
+        usageconsent.switch_on()
         for word in ("stored", usageswitch.STOP):
             self.assertFalse(usagedue.note(HALF_PAST, "2026-12-29", word))
         self.assertEqual(self.sent(), {})
@@ -286,7 +372,8 @@ class NoteTest(DueTestCase):
     def test_a_damaged_state_takes_what_was_sent_with_it(self):
         self.sent(days={HALF_PAST: {"2026-12-28": "stored"}})
         self.write(os.path.join(self.usage, "state.json"), "{")
-        self.state()
+        self.assertFalse(usageswitch.sending())
+        self.assertEqual(usageconsent.switch_on(), "")
         self.assertFalse(os.path.exists(os.path.join(self.usage, "sent.json")))
 
 
@@ -331,12 +418,14 @@ class StartTest(DueTestCase):
                 "import json, os, sys\n"
                 "with open(%r, 'w') as f:\n"
                 "    json.dump([sys.argv[1:], os.getcwd(), os.environ.get(%r),\n"
-                "               sys.stdin.read()], f)\n"
+                "               sys.stdin.read(), os.environ.get('GIT_DIR')], f)\n"
                 "os.rename(%r, %r)\n" % (said + ".new", usagedue.RUNNING_KEY,
-                                         said + ".new", said)):
+                                         said + ".new", said)), \
+                mock.patch.dict(os.environ, {"GIT_DIR": "/of/a/hook"}):
             usagedue.start()
             self.wait_for(said)
-        argv, place, running, given = json.loads(self.read(said))
+        argv, place, running, given, git = json.loads(self.read(said))
+        self.assertIsNone(git, "else git would answer for the project of the hook")
         self.assertEqual(argv, ["register-install", "--usage-numbers"])
         self.assertEqual(os.path.realpath(place), self.base, "the home folder")
         self.assertEqual((running, given), ("1", ""))

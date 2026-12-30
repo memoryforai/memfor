@@ -71,21 +71,37 @@ class RunTest(LoopsTestCase):
             ("29T10:10:00", "29T10:10:00", "pre_hook_abort"),
             ("29T10:11:00", "29T10:11:00", "premise_falsified")])
 
-    def test_24_hours_after_the_last_sign_of_life(self):
+    def test_four_days_after_the_last_sign_of_life(self):
         self.start("10:00:00")
         self.step("11:00:00")
         still = ("29T10:00:00", None, None)
-        self.assertEqual(self.runs(NEXT + "T10:00:00"), [still], "23 hours")
-        self.assertEqual(self.runs(NEXT + "T11:00:00"), [still], "not yet over")
-        given_up = ("29T10:00:00", "30T11:00:00", "interrupted")
-        self.assertEqual(self.runs(NEXT + "T12:00:00"), [given_up], "25 hours")
+        self.assertEqual(self.runs("2027-01-02T10:00:00"), [still], "an hour less")
+        self.assertEqual(self.runs("2027-01-02T11:00:00"), [still], "not yet over")
+        given_up = ("29T10:00:00", "02T11:00:00", "interrupted")
+        self.assertEqual(self.runs("2027-01-02T12:00:00"), [given_up], "an hour more")
         self.assertEqual(self.loops(), {"started": 1, "ended": {}})
-        self.assertEqual(self.loops(NEXT), {"started": 0, "ended": {"interrupted": 1}})
+        self.assertEqual(self.loops("2027-01-02"),
+                         {"started": 0, "ended": {"interrupted": 1}})
+
+    def test_a_laptop_that_sleeps_over_a_weekend(self):
+        """From Friday, 18 December, to Monday, in the middle of the second step."""
+        self.start("2026-12-18T15:00:00")
+        self.step("2026-12-18T15:50:00", done=1, delta=1)
+        self.step("2026-12-21T08:20:00", done=2, delta=1)
+        self.step("2026-12-21T08:38:00", done=3, delta=1)
+        self.end("2026-12-21T08:40:00")
+        monday = self.found("2026-12-22T00:00:00")
+        self.assertEqual([(run.end, run.outcome, len(run.steps)) for run in monday],
+                         [(moment("2026-12-21T08:40:00"), "completed", 3)])
+        done = usageloops.work(monday[0])
+        self.assertEqual((len(done.tasks), done.unfinished), (3, []))
+        for day in ("2026-12-18", "2026-12-19", "2026-12-20"):
+            self.assertEqual(self.loops(day)["ended"], {}, day)
 
     def test_a_start_alone_is_a_sign_of_life(self):
         self.start("10:00:00")
-        self.assertEqual(self.runs(NEXT + "T12:00:00"),
-                         [("29T10:00:00", "30T10:00:00", "interrupted")])
+        self.assertEqual(self.runs("2027-01-02T12:00:00"),
+                         [("29T10:00:00", "02T10:00:00", "interrupted")])
 
     def test_each_step_keeps_a_long_run_alive(self):
         self.start("10:00:00")
@@ -103,19 +119,20 @@ class RunTest(LoopsTestCase):
             ("29T10:00:00", "29T12:00:00", "interrupted"),
             ("29T12:00:00", "29T13:00:00", "completed")])
 
-    def test_a_second_start_after_the_24_hours_changes_nothing(self):
+    def test_a_second_start_after_the_four_days_changes_nothing(self):
         self.start("10:00:00")
-        before = self.runs("2026-12-31T00:00:00")
-        self.start("2026-12-31T10:00:00")
-        self.assertEqual(self.runs("2026-12-31T12:00:00"),
-                         before + [("31T10:00:00", None, None)])
+        before = self.runs("2027-01-03T00:00:00")
+        self.assertEqual(before, [("29T10:00:00", "02T10:00:00", "interrupted")])
+        self.start("2027-01-03T10:00:00")
+        self.assertEqual(self.runs("2027-01-03T12:00:00"),
+                         before + [("03T10:00:00", None, None)])
 
     def test_an_end_after_the_run_was_given_up_gives_no_second_end(self):
         self.start("10:00:00")
-        self.end("2026-12-31T10:00:00")
-        self.assertEqual(self.runs("2027-01-01T00:00:00"),
-                         [("29T10:00:00", "30T10:00:00", "interrupted")])
-        self.assertEqual(self.loops("2026-12-31"), {"started": 0, "ended": {}})
+        self.end("2027-01-03T10:00:00")
+        self.assertEqual(self.runs("2027-01-04T00:00:00"),
+                         [("29T10:00:00", "02T10:00:00", "interrupted")])
+        self.assertEqual(self.loops("2027-01-03"), {"started": 0, "ended": {}})
 
     def test_two_plans_at_once(self):
         self.start("10:00:00")
@@ -180,17 +197,17 @@ class RunTest(LoopsTestCase):
         """They are of loops whose start was not counted."""
         self.step("2026-12-28T12:00:00")
         self.start("10:00:00")
-        self.assertEqual(self.runs(NEXT + "T10:00:00"), [("29T10:00:00", None, None)])
+        self.assertEqual(self.runs("2027-01-02T10:00:00"), [("29T10:00:00", None, None)])
         self.end("10:30:00")
         self.step("2026-12-31T12:00:00")
         self.assertEqual(self.runs("2027-01-05T00:00:00"),
                          [("29T10:00:00", "29T10:30:00", "completed")])
 
-    def test_an_end_exactly_24_hours_later_is_the_end(self):
+    def test_an_end_exactly_four_days_later_is_the_end(self):
         self.start("10:00:00")
-        self.end(NEXT + "T10:00:00")
-        self.assertEqual(self.runs("2026-12-31T00:00:00"),
-                         [("29T10:00:00", "30T10:00:00", "completed")])
+        self.end("2027-01-02T10:00:00")
+        self.assertEqual(self.runs("2027-01-03T00:00:00"),
+                         [("29T10:00:00", "02T10:00:00", "completed")])
 
 
 class BelongsTest(LoopsTestCase):
@@ -362,9 +379,16 @@ class ReviewTest(LoopsTestCase):
         self.review("13:30:00", plan="auto/290101-c")
         self.assertEqual(self.reviews()[0], 1)
 
-    def test_a_loop_without_the_part_after_has_no_review(self):
+    def test_a_loop_that_left_out_the_part_after(self):
         self.start("13:00:00", B)
         self.step("13:20:00", B)
+        self.end("13:40:00", plan=B)
+        for when, rounds in (("13:19:59", 0), ("13:30:00", 1), ("13:40:01", 0)):
+            self.review(when, plan=B)
+            self.assertEqual(self.reviews()[0], rounds, when)
+
+    def test_a_loop_without_any_step_has_no_review(self):
+        self.start("13:00:00", B)
         self.end("13:40:00", plan=B)
         self.review("13:30:00", plan=B)
         self.assertEqual(self.reviews()[0], 0)
@@ -447,19 +471,19 @@ class LogTest(LoopsTestCase):
 
     def test_only_lines_of_a_step_are_a_sign_of_life(self):
         self.start("10:00:00")
-        late = NEXT + "T09:00:00"
+        late = "2027-01-02T09:00:00"
         for line in ({"event": "task_transition", "stage": "loop-main"},
                      {"event": "done_stamp_failed", "phase": "main"},
                      {"phase": "dream"}, {"phase": ["main"]}, {"stage": "loop-main"}):
             self.step(late, **dict({"phase": None}, **line))
         self.step(late, B)
-        self.assertEqual(self.runs("2026-12-31T00:00:00"),
-                         [("29T10:00:00", "30T10:00:00", "interrupted")])
+        self.assertEqual(self.runs("2027-01-03T00:00:00"),
+                         [("29T10:00:00", "02T10:00:00", "interrupted")])
         for part in ("pre", "main", "post"):
             with self.subTest(part):
                 self.empty_log()
                 self.step(late, part=part)
-                self.assertEqual(self.runs("2026-12-31T00:00:00"),
+                self.assertEqual(self.runs("2027-01-03T00:00:00"),
                                  [("29T10:00:00", None, None)])
 
     def test_a_line_with_a_damaged_number_is_skipped(self):

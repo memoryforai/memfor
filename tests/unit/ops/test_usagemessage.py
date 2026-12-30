@@ -16,7 +16,7 @@ import unittest
 import uuid
 from unittest import mock
 
-from tests.unit.ops._usage_support import UsageHomeTestCase
+from tests.unit.ops._usage_support import UsageHomeTestCase, names_on_disk
 from tests.unit.ops.test_usagechats import HAIKU, OPUS
 from tests.unit.ops.test_usageday import DAY, DayTestCase
 from tests.unit.ops.test_usageday_cards import CardDayTestCase
@@ -25,6 +25,7 @@ from tests.unit.ops.test_usageday_joined import JoinedDayTestCase
 from tests.unit.ops.test_usageday_loops import LoopDayTestCase
 
 import agentware_lib.features.installrecord as installrecord  # noqa: E402
+import agentware_lib.features.usagesend as usagesend  # noqa: E402
 import agentware_lib.ops.fleet as fleet  # noqa: E402
 import agentware_lib.ops.metrics.usagecards as usagecards  # noqa: E402
 import agentware_lib.ops.metrics.usagecount as usagecount  # noqa: E402
@@ -42,7 +43,7 @@ DONE = {"done": 3, "firstTry": 2, "tokens": TOKENS}
 CRASH = {"place": "retrieval.recallcmd:cmd_recall", "error": "KeyError", "count": 1}
 
 TOP = {"schema": 1, "type": "daily", "id": "8fa26415-0fe4-4860-89e3-87a62d6c2603",
-       "client": {"version": "0.0.1", "platform": "windows", "architecture": "x64",
+       "client": {"version": "0.0.1", "platform": "windows",
                   "harness": ["claude", "codex"]}}
 
 #: Every field that a message can have. test_the_full_message_has_every_field compares it
@@ -108,6 +109,12 @@ def with_value(way, value):
 
 
 class MessageTestCase(unittest.TestCase):
+
+    def setUp(self):
+        patch = mock.patch.object(usagemessage.usagesource, "names",
+                                  lambda _target: names_on_disk())
+        patch.start()
+        self.addCleanup(patch.stop)
 
     def passes(self, given, why=None):
         self.assertIs(usagemessage.allowed(given), True, why or given)
@@ -241,26 +248,22 @@ class WordsTest(MessageTestCase):
 
     def test_the_client(self):
         self.check(("client", "version"), (
-            "0.0.1", "10.20.300", "0.0.1-7", "main@0a1b2c3", "main@0a1b2c3d4e5f", "changed",
-            "unknown"), (
+            "0.0.1", "10.20.300", "0.0.1-7", "unreleased"), (
             "v0.0.1", "0.0", "0.0.1.2", "0.0.1-beta", "0.0.1-7-g1234567", "main@", "main@0a1b2c",
             "main@0a1b2c3d4e5f6", "main@zebrafi", "main@0A1B2C3", "\u0660.0.1", None, 1,
-            "123456789012.0.1"))
+            "123456789012.0.1", "main@0a1b2c3", "main@0a1b2c3d4e5f", "changed", "unknown"))
         self.check(("client", "harness"), ([], ["codex"]), (
             "claude", ["cursor"], ["claude", "claude"], ["claude", "codex", "claude"], None))
         self.check(("client", "platform"), ("windows", "mac", "linux", "wsl", "other"),
                    ("Windows", "darwin"))
-        self.check(("client", "architecture"), ("x64", "arm64", "other"), ("AMD64",))
+        for word in ("x64", "arm64", "other"):  # with it the record could be found
+            self.refuses(dict(message(), client=dict(TOP["client"], architecture=word)))
 
     def test_the_client_has_the_words_of_the_installation_record(self):
         for harness in installrecord.HARNESSES:
             self.passes(with_value(("client", "harness"), [harness]))
-        for name in installrecord._ARCHITECTURES.values():
-            self.passes(with_value(("client", "architecture"), name))
         record = installrecord.build_record({}, None)
-        self.passes(dict(message(), client={
-            "version": record["packageVersion"], "platform": record["platform"],
-            "architecture": record["architecture"], "harness": record["harnessInstalled"]}))
+        self.passes(dict(message(), client=usagesend._client(record)))
 
     def test_models_skills_and_programs_that_are_not_ours(self):
         for way in (("models",), ("memory", "stepNotes")):
@@ -382,21 +385,6 @@ class CrashTest(MessageTestCase):
             self.passes(without)
 
 
-class SourceTest(UsageHomeTestCase):
-
-    def test_what_stands_in_a_package(self):
-        for file, text in (
-                ("one/__init__.py", "def f():\n    return lambda: 1\n"),
-                ("one/two.py", "class A:\n    async def g(self):\n"
-                               "        def h(): return [x for x in ()]\n"),
-                ("one/words.txt", "def no(): pass\n"),
-                ("damaged.py", "def no(:\n")):
-            self.write(os.path.join(self.base, "lib", *file.split("/")), text)
-        self.assertEqual(usagemessage._names_in(os.path.join(self.base, "lib")), (
-            {"one:<module>", "one:f", "one:<lambda>", "one.two:<module>", "one.two:A",
-             "one.two:g", "one.two:h", "one.two:<listcomp>"}, {"A"}))
-
-
 class SizeTest(MessageTestCase):
 
     def of_size(self, size):
@@ -486,7 +474,7 @@ class EveryWordTest(MessageTestCase):
         for way, found, value in (
                 (("plans", "ended"), self.words(usageplans._without_loop)
                  | {"stopped", "finished"}, 1),
-                (("failures", "after"), self.words(usagefailures._after), 1),
+                (("failures", "after"), self.words(usagefailures._Next.after), 1),
                 (("memory", "stepNotes", OPUS), self.words(usagejoined._furthest), TRIES),
                 (("failures", "stoppedBy"), set(usagefailures.STOPS.values()) | {"other"}, 1),
                 (("failures", "actions"), set(usagefailures._TOOLS.values())

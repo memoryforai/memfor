@@ -255,6 +255,12 @@ class StepNotesTest(TriesTestCase):
         self.did("10:00:10", "10:09:00", "opened")
         self.assertEqual(self.word("searched"), "opened")
 
+    def test_a_step_that_went_on_with_another_model(self):
+        self.did("10:00:10", "10:09:00", "opened", model=HAIKU)
+        self.step("10:30:00", seconds=1790, done=1, delta=1)
+        self.did("10:10:00", "10:29:55", "ls")
+        self.assertEqual(self.notes(), {OPUS: {"opened": {"tries": 1, "finished": 1}}})
+
     def test_a_try_without_a_chat_is_left_out(self):
         self.step("10:30:00", seconds=1790, done=1, delta=1)
         self.tried(11, "shown", done=2, delta=1)

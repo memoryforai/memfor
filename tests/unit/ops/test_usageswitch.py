@@ -15,7 +15,7 @@ import unittest
 from unittest import mock
 
 from tests.unit.ops._usage_support import (
-    SCRIPTS, UsageHomeTestCase, config, link_folder, usageswitch)
+    SCRIPTS, UsageHomeTestCase, config, usageconsent, usageswitch)
 
 GATE, CHOICE, EMIT = (usageswitch.GATE_KEY, usageswitch.CHOICE_KEY,
                       usageswitch.EMIT_KEY)
@@ -44,9 +44,24 @@ class SwitchTest(UsageHomeTestCase):
         self.assertTrue(usageswitch.counting())
 
     def test_the_constant_opens_it_for_everybody(self):
+        self.both_on()
         self.write(self.home_config, CHOICE + "=yes\n")
+        self.assertFalse(usageswitch.counting())
         with mock.patch.object(usageswitch, "MAIN_SWITCH", True):
             self.assertTrue(usageswitch.counting())
+
+    def test_a_yes_without_its_proof_counts_nothing(self):
+        self.both_on()
+        path = os.path.join(self.usage, "state.json")
+        for text in (None, "", "{", '{"since": "2026-12-01T00:00:00Z"}'):
+            self.write(path, text or "")
+            if text is None:
+                os.remove(path)
+            self.assertEqual(usageswitch.choice(), "not-asked", text)
+            self.assertFalse(usageswitch.counting() or usageswitch.sending(), text)
+            self.assertTrue(usageswitch.to_ask(), text)
+            self.assertIsNone(self.state_without_lock())
+            self.assertEqual(os.path.exists(path), text is not None, "no event makes it")
 
     def test_each_switch_alone_keeps_it_off(self):
         for name, value in ((GATE, "0"), (GATE, "yes"), (CHOICE, "no"),
@@ -74,13 +89,14 @@ class SwitchTest(UsageHomeTestCase):
         for word, meaning in (("yes", "yes"), ("on", "yes"), ("1", "yes"),
                               ('"yes"', "yes"), ("no", "no"), ("OFF", "no"),
                               ("0", "no"), ("", "not-asked"), ("yess", "not-asked")):
+            self.both_on()
             self.write(self.home_config, "# a note\n%s = %s\n" % (CHOICE, word))
             self.assertEqual(usageswitch.choice(), meaning, word)
         os.remove(self.home_config)
         self.assertEqual(usageswitch.choice(), "not-asked")
 
-    def test_the_environment_goes_before_the_file(self):
-        self.write(self.home_config, CHOICE + "=yes\n")
+    def test_a_variable_can_only_say_no(self):
+        self.both_on()
         with mock.patch.dict(os.environ, {CHOICE: "no"}):
             self.assertEqual(usageswitch.choice(), "no")
         with mock.patch.dict(os.environ, {CHOICE: "noo"}):
@@ -88,9 +104,15 @@ class SwitchTest(UsageHomeTestCase):
                              "a slip of the pen must not fall back to a yes")
         with mock.patch.dict(os.environ, {CHOICE: " "}):
             self.assertEqual(usageswitch.choice(), "yes")
-        with mock.patch.dict(os.environ, {CHOICE: "yes"}):
-            self.write(self.home_config, "")
-            self.assertEqual(usageswitch.choice(), "yes", "nobody was asked yet")
+        for word in ("yes", "on", "1"):
+            with mock.patch.dict(os.environ, {CHOICE: word}):
+                self.assertEqual(usageswitch.choice(), "yes")
+                for text in ("", CHOICE + "=perhaps\n", CHOICE + "=\n"):
+                    self.write(self.home_config, GATE + "=1\n" + text)
+                    self.assertEqual(usageswitch.choice(), "not-asked", "nobody was asked yet")
+                    self.assertFalse(usageswitch.counting())
+                    self.assertTrue(usageswitch.to_ask(), "and it does not stop the question")
+                self.both_on()
 
     def test_a_no_in_the_file_holds_whatever_the_environment_says(self):
         self.write(self.home_config, "%s=1\n%s=no\n" % (GATE, CHOICE))
@@ -107,20 +129,72 @@ class SwitchTest(UsageHomeTestCase):
             f.write(b"\xef\xbb\xbf" + CHOICE.encode() + b"=no\r\nNAME=\xff\r\n")
         self.assertEqual(usageswitch.choice(), "no")
 
+    def test_every_line_about_it_is_read(self):
+        """A no wins wherever it stands, and a yes needs that no line says anything else."""
+        self.both_on()
+        for words, meaning in ((("yes", "no"), "no"), (("no", "yes"), "no"),
+                               (("yes", "no", "yes"), "no"), (("yes", "on"), "yes"),
+                               (("yes", "yess"), "not-asked"), (("", "yes"), "not-asked")):
+            self.write(self.home_config, GATE + "=1\n" + "".join(
+                "%s=%s\n" % (CHOICE, word) for word in words))
+            self.assertEqual(usageswitch.choice(), meaning, words)
+        self.both_on()
+        for more in (EMIT + "=1\n%s=0\n" % EMIT, GATE + "=0\n"):
+            self.write(self.home_config, "%s=1\n%s=yes\n%s" % (GATE, CHOICE, more))
+            self.assertFalse(usageswitch.counting(), more)
+            with mock.patch.dict(os.environ, {EMIT: "1"}):
+                self.assertFalse(usageswitch.counting(), more)
+
+    def test_a_no_in_the_words_of_another_program_is_a_no(self):
+        """And a line about it that nobody understands is at least no yes."""
+        self.both_on()
+        yes = "%s=1\n%s=yes\n" % (GATE, CHOICE)
+        for form in ("set %s=no", "$env:%s = \"no\";", "%s: no", "setx %s off", "  export %s='0'",
+                     "%s=off # stop it", "%s=no;", "A=1; %s=no", "set A=1&& set %s=no",
+                     "export A=1 %s=no",
+                     "[Environment]::SetEnvironmentVariable(\"%s\", \"no\")"):
+            for name in (CHOICE, CHOICE.lower()):
+                self.write(self.home_config, yes + form % name + "\n")
+                self.assertEqual(usageswitch.own_choice(), "no", form)
+            self.write(self.home_config, yes + form % EMIT + "\n")
+            self.assertFalse(usageswitch.counting(), form)
+        for line in ("unset " + CHOICE, "set %s=noo" % CHOICE, CHOICE + "=yes no",
+                     CHOICE.lower() + "=yes", CHOICE + ": yes", "set %s=" % CHOICE, "A=1; %s: yes" % CHOICE):
+            self.write(self.home_config, yes + line + "\n")
+            self.assertEqual(usageswitch.own_choice(), "not-asked", line)
+            self.assertFalse(usageswitch.counting(), line)
+        for line in ("; %s=no" % CHOICE, "\ufeff // %s=no" % CHOICE, "NOTE=about " + CHOICE,
+                     "NAME=x#" + CHOICE, "NOTE=%s: yes" % CHOICE,
+                     "# %s=no" % CHOICE, "\ufeff# set %s=no" % CHOICE, "X_%s=no" % CHOICE,
+                     CHOICE + "_X=no", "OTHER=1  # not %s" % CHOICE, "#%s: no" % CHOICE):
+            self.write(self.home_config, yes + line + "\n")
+            self.assertTrue(usageswitch.counting(), line)
+
+    def test_a_file_that_is_busy_now_is_no_yes_and_no_no(self):
+        self.both_on()
+        with mock.patch.object(usageswitch, "open", create=True,
+                               side_effect=PermissionError(errno.EACCES, "busy")):
+            self.assertEqual(usageswitch.own_choice(), "not-asked")
+            self.assertFalse(usageswitch.counting())
+        self.assertTrue(usageswitch.counting())
+
     def test_who_is_still_to_be_asked(self):
         for text, given, asked in (
                 (GATE + "=1\n", {}, True), ("", {GATE: "1"}, True),
                 ("%s=1\n%s=perhaps\n" % (GATE, CHOICE), {}, True),
                 ("", {}, False), ("%s=1\n%s=0\n" % (GATE, EMIT), {}, False),
                 (GATE + "=1\n", {EMIT: "0"}, False),
-                ("%s=1\n%s=yes\n" % (GATE, CHOICE), {}, False),
+                ("%s=1\n%s=yes\n" % (GATE, CHOICE), {}, True),
                 ("%s=1\n%s=no\n" % (GATE, CHOICE), {}, False),
                 (GATE + "=1\n", {CHOICE: "no"}, False),
-                # The answer stands in the file: a slip in a variable asks nobody again.
-                ("%s=1\n%s=yes\n" % (GATE, CHOICE), {CHOICE: "perhaps"}, False)):
+                (GATE + "=1\n", {CHOICE: "yes"}, True)):
             self.write(self.home_config, text)
             with mock.patch.dict(os.environ, given):
                 self.assertIs(usageswitch.to_ask(), asked, (text, given))
+        self.both_on()
+        for given in ({}, {CHOICE: "no"}, {CHOICE: "perhaps"}, {EMIT: "0"}):
+            with mock.patch.dict(os.environ, given):  # the answer stands in the file
+                self.assertIs(usageswitch.to_ask(), False, given)
 
 
 class SendingTest(UsageHomeTestCase):
@@ -152,12 +226,20 @@ class SendingTest(UsageHomeTestCase):
             with mock.patch.dict(os.environ, {name: value}):
                 self.assertFalse(usageswitch.sending(), (name, value))
 
+    def test_what_the_server_said_cannot_be_read_now(self):
+        self.assertTrue(usageswitch.sending())
+        with mock.patch.object(usageswitch, "read_sent", side_effect=PermissionError):
+            self.assertFalse(usageswitch.sending())
+
     def test_another_folder_for_the_settings_sends_nothing(self):
         other = self.write(os.path.join(self.base, "project", "config.env"),
                            "%s=1\n%s=yes\n%s=http://127.0.0.1:9/\n"
                            % (GATE, CHOICE, usageswitch.SERVER_KEY))
         self.write(self.home_config, CHOICE + "=no\n")
+        self.assertTrue(usageswitch.own_file())
         with mock.patch.object(config, "HOME_CONFIG", other):
+            self.assertEqual(usageconsent.switch_on(), "")
+            self.assertFalse(usageswitch.own_file())
             self.assertTrue(usageswitch.counting(), "so this test means something")
             self.assertFalse(usageswitch.sending())
             self.assertEqual(usageswitch.trial_server(), "")
@@ -185,21 +267,6 @@ class SendingTest(UsageHomeTestCase):
 
 class StateTest(UsageHomeTestCase):
 
-    def test_switching_on_makes_a_state(self):
-        self.write(self.home_config, GATE + "=1\n")
-        before = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-        usageswitch.switch_on()
-        saved = json.loads(self.read(os.path.join(self.usage, "state.json")))
-        self.assertEqual(sorted(saved), ["id", "key", "memories", "since"])
-        self.assertRegex(saved["id"], r"^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$")
-        self.assertLessEqual(before, saved["since"])
-        self.assertLessEqual(saved["since"],
-                             time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
-        self.assertEqual(saved["memories"], {}, "the first line of a memory adds it")
-        self.assertRegex(saved["key"], r"^[0-9a-f]{64}$")
-        self.assertIn(CHOICE + "=yes", self.read(self.home_config))
-        self.assertEqual(usageswitch.saved_state(), saved)
-
     def test_the_folder_and_its_files_are_for_this_person_only(self):
         asked = {}
         really_open, really_makedirs = os.open, os.makedirs
@@ -212,10 +279,10 @@ class StateTest(UsageHomeTestCase):
             asked[os.path.basename(path)] = mode
             return really_makedirs(path, mode, exist_ok)
 
-        self.both_on()
+        self.write(self.home_config, GATE + "=1\n")
         with mock.patch.object(os, "open", watch_open), \
                 mock.patch.object(os, "makedirs", watch_makedirs):
-            self.state()
+            self.assertEqual(usageconsent._prove(), "")
         self.assertEqual(asked.pop("usage"), 0o700)
         self.assertEqual(set(asked.values()), {0o600}, asked)
         if os.name != "nt":  # Windows keeps rights in the home folder's own list
@@ -223,64 +290,39 @@ class StateTest(UsageHomeTestCase):
                 found = os.stat(os.path.join(self.usage, name)).st_mode & 0o777
                 self.assertEqual(found, mode, name)
 
-    def test_on_twice_changes_nothing_and_on_again_begins_anew(self):
-        self.write(self.home_config, GATE + "=1\n")
-        usageswitch.switch_on()
-        first = usageswitch.saved_state()
-        usageswitch.switch_on()
-        self.assertEqual(usageswitch.saved_state(), first)
-        self.assertTrue(usageswitch.switch_off())
-        self.assertFalse(os.path.exists(self.usage))
-        self.assertIn(CHOICE + "=no", self.read(self.home_config))
-        usageswitch.switch_on()
-        second = usageswitch.saved_state()
-        self.assertNotEqual(second["key"], first["key"])
-
-    def test_a_no_written_by_hand_and_then_on_begins_anew(self):
-        self.both_on()
-        first = self.state()
-        old = self.write(os.path.join(self.usage, "2026-12-01.jsonl"), "{}\n")
-        self.write(self.home_config, "%s=1\n%s=no\n" % (GATE, CHOICE))
-        usageswitch.switch_on()
-        self.assertNotEqual(usageswitch.saved_state()["key"], first["key"])
-        self.assertFalse(os.path.exists(old))
-
-    def test_on_while_the_main_switch_is_off_only_saves_the_choice(self):
-        usageswitch.switch_on()
-        self.assertEqual(usageswitch.choice(), "yes")
-        self.assertFalse(os.path.exists(self.usage))
-        with mock.patch.dict(os.environ, {GATE: "1"}):
-            self.assertIsNotNone(self.state())
-
-    def test_a_missing_or_damaged_state_begins_anew_and_drops_the_old_lines(self):
+    def test_a_missing_or_damaged_state_is_no_proof(self):
         kept = {"path": "/home/x/kb", "id": "0f0e1c52-0f43-4f0c-9d55-1f6c1d5a7a11"}
         good = {"since": "2026-12-29T03:20:11Z", "key": "ab" * 32,
                 "memories": {"1" * 16: kept}}
         path = os.path.join(self.usage, "state.json")
         self.both_on()
-        self.write(path, json.dumps(good))
-        self.assertEqual(self.state(), good, "a good one stays")
-        more = dict(good, another="field")
-        self.write(path, json.dumps(more))
-        self.assertEqual(self.state(), more, "one with a field of a later version too")
-        damaged = [None, "", "{", "[]", "\x00\x00"] + [
+        for more in ({}, {"another": "field"}, {"off": ["2026-12-30"]},
+                     {"memories": {"1" * 16: dict(kept, off=["2026-12-30"])}}):
+            found = dict(good, **more)  # a field of a later version too
+            self.write(path, json.dumps(found))
+            self.assertEqual(self.state(), found, "a good one stays")
+        damaged = [None, "", "{", "[]", "\x00\x00", "[" * 100000] + [
             json.dumps(dict(good, **{field: value}))
             for field in good for value in ("", None, 7, "x")] + [
             json.dumps(dict(good, memories={"1" * 16: memory}))
             for memory in (None, "x", [], {}, {"id": kept["id"]}, {"path": "/x"},
-                           dict(kept, id="x"), dict(kept, id=7), dict(kept, path=7))] + [
+                           dict(kept, id="x"), dict(kept, id=7), dict(kept, path=7),
+                           dict(kept, off=7), dict(kept, off=[7]))] + [
             json.dumps(dict(good, memories=[kept])), json.dumps(dict(good, id="x")),
+            json.dumps(dict(good, off="2026-12-30")),
             json.dumps({"since": good["since"], "key": good["key"], "id": kept["id"]})]
         for text in damaged:
-            old = self.write(os.path.join(self.usage, "2026-12-29.jsonl"), "{}\n")
+            old = self.write(os.path.join(self.usage, "2026-12-29.jsonl"), '{"t": "x"}\n')
             if text is None:
                 os.remove(path)
             else:
                 self.write(path, text)
-            fresh = self.state()
-            self.assertNotEqual(fresh["key"], good["key"], text)
-            self.assertEqual(usageswitch.saved_state(), fresh)
-            self.assertFalse(os.path.exists(old), text)
+            self.assertIsNone(usageswitch.saved_state(), text)
+            self.assertFalse(usageswitch.counting(), text)
+            self.assertIsNone(self.state(), text)
+            self.assertEqual(usageconsent.switch_on(), "", text)
+            self.assertNotEqual(self.state()["key"], good["key"], text)
+            self.assertFalse(os.path.exists(old), "its lines do not fit the new key")
 
     def test_a_state_of_an_earlier_version_gets_the_id_that_it_lacks(self):
         self.both_on()
@@ -293,7 +335,7 @@ class StateTest(UsageHomeTestCase):
         self.assertEqual(dict(found, id=None), dict(old, id=None))
         self.assertNotEqual(found["id"], first["id"])
         self.assertEqual(usageswitch.saved_state(), found)
-        usageswitch.switch_off()
+        self.assertEqual(usageconsent.switch_off(), "")
         self.assertIsNone(usageswitch.state_to_send())
         self.assertFalse(os.path.exists(self.usage))
 
@@ -310,17 +352,16 @@ class StateTest(UsageHomeTestCase):
         self.assertEqual(self.state(), first)
         self.assertTrue(os.path.exists(old))
 
-    def test_two_processes_at_the_first_event_make_one_state(self):
-        self.both_on()
+    def test_two_yes_at_the_same_moment_make_one_proof(self):
+        self.write(self.home_config, GATE + "=1\n")
         program = (
             "import os, sys, time\n"
             "sys.path.insert(0, sys.argv[1])\n"
+            "import agentware_lib.ops.metrics.usageconsent as c\n"
             "import agentware_lib.ops.metrics.usageswitch as u\n"
-            "u.LOCK_SECONDS = 30\n"
             "open(sys.argv[2] + '.' + sys.argv[3], 'w').close()\n"
             "while not os.path.exists(sys.argv[2]): time.sleep(0.001)\n"
-            "with u.held() as ours:\n"
-            "    print(ours and u.current_state()['key'])\n")
+            "print(c._prove() + (u.saved_state() or {}).get('key', ''))\n")
         start = os.path.join(self.base, "start")
         environment = dict(os.environ, AGENTWARE_CONFIG_HOME=self.settings)
         running = [subprocess.Popen(
@@ -337,87 +378,82 @@ class StateTest(UsageHomeTestCase):
         self.assertEqual({out.strip() for out, _err in answers},
                          {usageswitch.saved_state()["key"]})
 
+    def test_a_day_with_a_no_is_noted_for_its_memory_once(self):
+        self.both_on()
+        one, two = "1" * 16, "2" * 16
+        with usageswitch.held():
+            for name in (one, two):
+                usageswitch.add_memory(usageswitch.current_state(), name, "/x/" + name,
+                                       "2026-12-27")
+        with mock.patch.object(usageswitch, "_write_state",
+                               wraps=usageswitch._write_state) as written:
+            for name, days in ((one, {"2026-12-30"}), (one, {"2026-12-30"}),
+                               (one, {"2026-12-29", "2026-12-30"}), (None, {"2026-12-28"}),
+                               ("3" * 16, {"2026-12-28"}), (one, set())):
+                usageswitch.add_pause(name, days)
+        self.assertEqual(written.call_count, 3, "only what is new, and no unknown memory")
+        saved = usageswitch.saved_state()
+        self.assertEqual(saved["memories"][one]["off"], ["2026-12-29", "2026-12-30"])
+        self.assertNotIn("off", saved["memories"][two])
+        self.assertEqual(saved["off"], ["2026-12-28"])
+        self.assertEqual(sorted(saved["memories"]), [one, two])
+        usageswitch.add_pause(one, {"2025-01-%02d" % day for day in range(1, 32)}
+                              | {"2025-03-%02d" % day for day in range(1, 32)})
+        kept = usageswitch.saved_state()["memories"][one]["off"]
+        self.assertEqual((len(kept), kept[-1]), (60, "2026-12-30"), "the latest ones stay")
+
+    def test_without_a_state_a_day_with_a_no_leaves_no_trace(self):
+        usageswitch.add_pause(None, {"2026-12-28"})
+        self.assertFalse(os.path.exists(self.usage))
+
     def test_a_memory_is_added_once_with_an_id_of_its_own(self):
         self.both_on()
         one, two = "1" * 16, "2" * 16
         self.state()
         with usageswitch.held(), mock.patch.object(
                 usageswitch, "_write_state", wraps=usageswitch._write_state) as written:
-            for name, path in ((one, "/x/one"), (one, "/x/one"), (two, "/x/\u00e4"),
-                               (one, "/x/one")):
-                usageswitch.add_memory(usageswitch.current_state(), name, path)
-        self.assertEqual(written.call_count, 2)
+            for name, path, day in (
+                    (one, "/x/one", "2027-02-08"), (one, "/x/one", "2026-12-30"),
+                    (two, "/x/\u00e4", "2026-12-30"), (one, "/x/one", "2026-12-31")):
+                usageswitch.add_memory(usageswitch.current_state(), name, path, day)
+        self.assertEqual(written.call_count, 3, "once more after a clock that was ahead")
         saved = usageswitch.saved_state()["memories"]
-        self.assertEqual({name: saved[name]["path"] for name in saved},
-                         {one: "/x/one", two: "/x/\u00e4"})
+        self.assertEqual({name: (saved[name]["path"], saved[name]["first"]) for name in saved},
+                         {one: ("/x/one", "2026-12-30"), two: ("/x/\u00e4", "2026-12-30")})
         for memory in saved.values():
             self.assertRegex(memory["id"], r"^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$")
         self.assertNotEqual(saved[one]["id"], saved[two]["id"])
-        self.assertTrue(usageswitch.switch_off())
-        usageswitch.switch_on()
+        self.assertEqual(usageconsent.switch_off(), "")
+        usageconsent.switch_on()
         self.assertEqual(usageswitch.saved_state()["memories"], {}, "a no forgets them")
 
 
 class FolderTest(UsageHomeTestCase):
 
-    def test_off_deletes_only_what_memfor_made(self):
-        self.both_on()
-        self.state()
-        for name in ("2026-12-28.jsonl", "2026-12-29.jsonl", "state.json.77.new", "sent.json",
-                     "sent.json.77.new"):
-            self.write(os.path.join(self.usage, name), "{}\n")
-        kept = [self.write(os.path.join(self.usage, *name), "mine\n") for name in (
-            ("notes.txt",), ("2026-12-29.jsonl.bak",), ("old", "2026-12-29.jsonl"),
-            ("2026-12-30.jsonl", "a folder with such a name"))]
-        beside = self.write(os.path.join(self.settings, "install.json"), "{}\n")
-        self.assertTrue(usageswitch.switch_off())
-        self.assertEqual(sorted(os.listdir(self.usage)),
-                         ["2026-12-29.jsonl.bak", "2026-12-30.jsonl", "notes.txt",
-                          "old"])
-        for path in kept:
-            self.assertEqual(self.read(path), "mine\n")
-        self.assertTrue(os.path.exists(beside))
-
-    def test_off_never_follows_a_link_out_of_the_folder(self):
-        outside = os.path.join(self.base, "outside")
-        victim = self.write(os.path.join(outside, "2026-12-29.jsonl"), "theirs\n")
-        self.both_on()
-        self.state()
-        link_folder(outside, os.path.join(self.usage, "2026-12-29.jsonl"))
-        self.assertTrue(usageswitch.switch_off())
-        self.assertEqual(self.read(victim), "theirs\n")
-
-    def test_a_folder_that_is_itself_a_link_is_not_used_and_not_emptied(self):
-        outside = os.path.join(self.base, "outside")
-        victim = self.write(os.path.join(outside, "state.json"), "theirs\n")
-        self.both_on()
-        link_folder(outside, self.usage)
-        with usageswitch.held() as ours:
-            self.assertFalse(ours)
-        usageswitch.switch_off()
-        self.assertEqual(os.listdir(outside), ["state.json"])
-        self.assertEqual(self.read(victim), "theirs\n")
-
-    def test_off_without_a_folder_is_fine(self):
-        self.assertTrue(usageswitch.switch_off())
-        self.assertEqual(usageswitch.choice(), "no")
-        self.assertFalse(os.path.exists(self.usage))
-
-    def test_off_says_so_if_numbers_are_left(self):
-        self.both_on()
-        self.state()
-        with mock.patch.object(usageswitch.filelock, "BUSY_WAITS", ()), \
-                mock.patch.object(os, "remove", side_effect=PermissionError):
-            self.assertFalse(usageswitch.switch_off())
-        self.assertEqual(usageswitch.choice(), "no", "nothing more is counted")
-        self.assertTrue(usageswitch.switch_off())
-
     def test_who_waited_while_it_was_switched_off_writes_nothing(self):
         self.both_on()
-        with usageswitch.held():
+        with usageswitch.held() as ours:
+            self.assertTrue(ours)
+            self.assertIsNotNone(usageswitch.current_state())
             self.write(self.home_config, "%s=1\n%s=no\n" % (GATE, CHOICE))
             self.assertIsNone(usageswitch.current_state())
-        self.assertFalse(os.path.exists(os.path.join(self.usage, "state.json")))
+
+    def test_only_a_yes_makes_the_folder(self):
+        self.write(self.home_config, "%s=1\n%s=yes\n" % (GATE, CHOICE))
+        with usageswitch.held() as ours:
+            self.assertFalse(ours)
+        self.assertFalse(os.path.exists(self.usage), "who comes after a no brings nothing back")
+        os.makedirs(self.usage)
+        with usageswitch.held() as ours:
+            self.assertFalse(ours)
+        self.assertEqual(os.listdir(self.usage), [])
+
+    def test_a_lock_file_that_somebody_deleted_comes_back(self):
+        self.both_on()
+        os.remove(os.path.join(self.usage, ".lock"))
+        with usageswitch.held() as ours:
+            self.assertTrue(ours)
+        self.assertEqual(sorted(os.listdir(self.usage)), [".lock", "state.json"])
 
     def test_a_held_lock_is_waited_for_only_so_long(self):
         self.both_on()
@@ -440,10 +476,10 @@ class FolderTest(UsageHomeTestCase):
             self.assertTrue(ours)
 
     def test_a_folder_that_cannot_be_made_gives_no_lock_and_no_error(self):
-        self.both_on()
         self.write(self.usage, "a file where the folder should be")
-        with usageswitch.held(0.05) as ours:
-            self.assertFalse(ours)
+        for make in (False, True):
+            with usageswitch.held(0.05, make) as ours:
+                self.assertFalse(ours)
 
 
 if __name__ == "__main__":

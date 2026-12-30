@@ -56,6 +56,8 @@ import agentware_lib.ops.sessionparse as sessionparse
 
 #: A longer time between two lines of a chat is a break.
 BREAK_SECONDS = 5 * 60
+#: So long after its end a day waits for an answer that is still open.
+WAIT = datetime.timedelta(days=3)
 
 _UTC = datetime.timezone.utc
 _ZONE = None  # the clock of the PC; a test puts another one here
@@ -120,7 +122,7 @@ def _event(raw, day):
                 and ("chat" not in line or _has(line, "chat", _CHAT))
                 and ("memory" not in line or _has(line, "memory", _FINGERPRINT))):
             return line
-    except (ValueError, KeyError, TypeError):
+    except (ValueError, KeyError, TypeError, RecursionError):
         pass
     return None
 
@@ -166,39 +168,96 @@ def _can_be_whole(day, since, now):
             and day < min(_date(now), _date_here(now)))
 
 
+def _counted(state, kdir, day):
+    """Was this memory counted on the whole `day`? Not if something ran under a no: its chat
+    lies there too. And not before the day after its first line: under another name it can
+    have sent those days already."""
+    place = state or {}
+    if kdir:
+        place = place.get("memories", {}).get(
+            usagecount._fingerprint(kdir, state["key"]) if state else None, {})
+    return day not in place.get("off", ()) and day > place.get("first", "")
+
+
+def waits(day, kdir):
+    """Can the numbers of `day` still grow, because an answer that worked on it is not over?
+    Not for ever: a chat that died looks the same."""
+    begin = _moment(day + "T00:00:00Z")
+    end = begin + datetime.timedelta(days=1)
+    return kdir is not None and _now() < end + WAIT and usagechats.is_open(kdir, begin, end)
+
+
+def _is_complete(day, since, now, state, kdir, holes):
+    """Is nothing of `day` missing, and can nothing of it still come? Around each of the
+    `holes` something is missing."""
+    return (_can_be_whole(day, since, now) and _counted(state, kdir, day)
+            and not any(_date(begin) <= day <= _date(end) for begin, end in holes)
+            and not waits(day, kdir))
+
+
 # --- the notes ---------------------------------------------------------------
+def _is_row(row):
+    return (isinstance(row, dict) and isinstance(row.get("path"), str) and row["path"] != ""
+            and isinstance(row.get("created"), (str, type(None))))
+
+
+def _rows(kdir):
+    """(the rows of the index, is none of them missing?)"""
+    try:
+        data, _error = index.load_index(kdir, _allow_rebuild=False)
+        rows = data["entries"]
+        good = [row for row in rows if _is_row(row)]
+    except (ValueError, KeyError, TypeError, RecursionError):
+        rows, good = None, []
+    if isinstance(rows, list) and len(good) == len(rows):
+        return rows, True
+    # Missing or damaged: the same rows from the notes, and nothing is written.
+    try:
+        return index.build_index_from_frontmatter(kdir)[0]["entries"], True
+    except ValueError:  # one note has a byte that is no text
+        return good, False
+
+
 def _entries(kdir):
-    """What the index says about each note."""
-    data, error = index.load_index(kdir, _allow_rebuild=False)
-    if error:  # missing or damaged: the same rows from the notes, nothing is written
-        data, _problems = index.build_index_from_frontmatter(kdir)
-    return data["entries"]
+    """({path of a note: when it was made, None if nobody knows}, is none of them missing?)"""
+    rows, whole = _rows(kdir)
+    return {row["path"].replace("\\", "/"): row.get("created") for row in rows}, whole
+
+
+def _header(path):
+    """The header of a note; {} if there is none. One odd byte in the text of a note does not
+    change what stands in its header."""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            text = f.read()
+    except (OSError, ValueError):  # ValueError: a path that no file can have
+        return {}
+    fields, _text = frontmatter.split_frontmatter(text)
+    return frontmatter._parse_legacy_header(text) if fields is None else fields
 
 
 def _notes(kdir, entries, day):
     """How many notes this person saved on `day`, by kind. The header decides."""
     person = routing.resolve_user_handle() or frontmatter._operator_handle(kdir)
     kinds = collections.Counter()
-    for entry in entries:
-        path = entry.get("path") or ""
-        if entry.get("created") != day or path.startswith(_SKILL_FOLDERS):
+    for path, created in entries.items():
+        if created != day or path.startswith(_SKILL_FOLDERS):
             continue
-        header = frontmatter.read_entry_frontmatter(os.path.join(kdir, path))
+        header = _header(os.path.join(kdir, path))
         if header.get("created") == day and header.get("author") == person:
-            tags = frontmatter._entry_list_field(header, "tags")
-            kinds["preference" if "preference" in tags
-                  else _KINDS.get(header.get("category"), "other")] += 1
+            tags, category = frontmatter._entry_list_field(header, "tags"), header.get("category")
+            kinds["preference" if "preference" in tags else _KINDS.get(category, "other")
+                  if isinstance(category, str) else "other"] += 1
     return dict(kinds)
 
 
 def _saved(kdir, day, since):
-    """When each note was made, by its path, and how many this person saved on `day`."""
-    entries = _entries(kdir)
+    """When each note was made, by its path, how many this person saved on `day`, and
+    whether all notes are known."""
+    entries, whole = _entries(kdir)
     # A header has no time, so on the day of switching on nobody knows which notes
     # were saved before it.
-    notes = _notes(kdir, entries, day) if day > _date_here(since) else {}
-    return {entry["path"].replace("\\", "/"): entry.get("created")
-            for entry in entries if entry.get("path")}, notes
+    return entries, _notes(kdir, entries, day) if day > _date_here(since) else {}, whole
 
 
 # --- the plans ---------------------------------------------------------------
@@ -356,15 +415,17 @@ def summary(day, kdir):
     events = _of_memory(events, kdir, state)
     of_day = [event for event in events if _date(event["t"]) == day]
     searches = [event for event in of_day if event["e"] == "search"]
-    created, notes = _saved(kdir, day, since) if kdir else ({}, {})
+    created, notes, all_notes = _saved(kdir, day, since) if kdir else ({}, {}, True)
     collector = usagefailures.Collector(
         usagenotes.looker(created, usagenotes.SHIPPED), usagecards.program)
     counted = state and kdir and _date(since) <= day <= _date(now)
     loops = _loop_numbers(events, day, kdir, state, now, collector) if counted else {}
     failures, used, skills = _action_numbers(collector.chats, created, since, day)
     in_loops, with_skill = loops.pop("memory", {}), loops.pop("skills", {})
+    holes = collector.holes + (usageloops.holes(kdir) if counted else [])
     return dict(
-        day=day, complete=whole and _can_be_whole(day, since, now),
+        day=day, complete=all((whole, all_notes, _is_complete(
+            day, since, now, state, kdir, holes))),
         **_happened(
             memory=_happened(
                 searches=len(searches),
@@ -380,7 +441,9 @@ def summary(day, kdir):
 
 _EXPORTS = [
     "BREAK_SECONDS",
+    "WAIT",
     "summary",
     "today",
+    "waits",
 ]
 __all__ = list(_EXPORTS)

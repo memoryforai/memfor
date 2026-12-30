@@ -2,29 +2,35 @@
 
 Owns: the two switches (MAIN_SWITCH, which is ours and shipped OFF, and the choice
 of the person), counting(), whether the person is still to be asked (to_ask()), what the
-sending asks for (sending(), trial_server()), the
-folder `usage/` beside config.env with its lock,
-its `state.json` (since when, a random key, and of each memory the path and a random
-id), reading and writing its `sent.json`, and deleting all of it.
-Does NOT own: which command counts as what, and writing the lines of a day (the
-sibling usagecount, which imports this module and never the other way round); what stands
-in sent.json and when something is sent (the sibling usagedue); the option
+sending asks for (sending(), trial_server()), the folder `usage/` beside config.env with
+its lock and whether it is ours (trouble()), its `state.json` (since when, a random key, of
+each memory the path and a random id, and the days with a no: add_pause()), and reading and
+writing its `sent.json`.
+Does NOT own: what a yes and a no do, and deleting (the sibling usageconsent); which
+command counts as what, and writing the lines of a day (the sibling usagecount, which
+imports this module and never the other way round); what stands in sent.json and when
+something is sent (the sibling usagedue); the option
 `config --set-usage-metrics` (agentware_lib.features.configcmd); the writer of
 config.env (agentware_lib.core.config); the token report and logs/metrics.jsonl
 (the siblings metricspricing, metricsaggregate, metricsemit).
-Layer deps: ops -> core (config, dates, filelock), all DOWNWARD; no sibling import.
+Layer deps: ops -> core (config), DOWNWARD; no sibling import.
 Fan-in: 8 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 It counts only if the main switch is on AND the person said yes AND
 AGENTWARE_METRICS_EMIT is not 0. Not asked yet is not a yes.
 
+A YES NEEDS ITS PROOF. The word in config.env can stand there by accident, come back when two
+programs write the file, or be impossible to take out. So it counts only together with a valid
+state.json, and only usageconsent.switch_on() makes that file: for the question and for
+`config --set-usage-metrics on`. A no deletes it. No event ever makes it.
+
 The switches are read from the environment and from the person's own config.env,
 never through `config._read_config_key`: that one also reads the config.env of the
 checkout, and a file in a project must not switch the counting on for somebody.
-Sending is stricter: only the file ~/.agentware/config.env can allow it. A project can
-set variables for the programs that Claude Code starts there, so a variable, and also
-another folder for the settings (AGENTWARE_CONFIG_HOME), can only prevent it.
-A no in the person's file holds, whatever the environment says.
+A project can set variables for the programs that Claude Code starts there, so a variable can
+only say no. A no anywhere in the person's file holds, whatever else says yes.
+Sending is stricter: only the file ~/.agentware/config.env can allow it, and never another
+folder for the settings (AGENTWARE_CONFIG_HOME).
 
 Everything in the folder is written under one lock with a short wait. Who gets no
 lock drops the line: the command of the person goes first.
@@ -41,8 +47,6 @@ import time
 import uuid
 
 import agentware_lib.core.config as config
-import agentware_lib.core.dates as dates
-import agentware_lib.core.filelock as filelock
 
 try:
     import fcntl as _locks
@@ -79,26 +83,65 @@ STOP = "stop"
 
 _LOCK_NAME = ".lock"
 _DAY = re.compile(r"\d{4}-\d{2}-\d{2}\.jsonl")
-_SENT = re.compile(r"sent\.json")
 _NUMBERS = re.compile(_DAY.pattern + r"|(state|sent)\.json(\.\d+\.new)?")
+#: How each file begins that memfor wrote, with a 0 for each hexadecimal digit: a line of a day
+#: (the sibling usagecount), and the state and what was sent.
+_ID = b"00000000-0000-0000-0000-000000000000"
+_DAY_BEGINS = (b'{"t": "',)
+_FILE_BEGINS = (b'{"id": "%s", "key": "' % _ID, b'{"key": "' + b"0" * 64,
+                b'{"since": "0000-00-00T', b'{"days": {"%s": {' % _ID, b'{"days": {}',
+                b'{"next": "0000-00-00T', b'{"stop": ', b"{}")
+#: Every field of these two, and the most that is read to see whose a file is.
+_FIELDS = {"id", "key", "memories", "off", "since", "days", "next", STOP}
+_MOST_BYTES = 10 ** 6
+
+#: `NAME = value`. PowerShell's `>>` adds text with a zero after each letter, and an editor can
+#: put a mark in front: a no that was typed that way is a no.
+_SETTING = re.compile(r"[\s\ufeff\ufffd]*(?:export\s+)?(\w+)\s*=(.*)")
+_COMMENT = re.compile(r"(?:^|[\s\ufeff\ufffd])#.*|^[\s\ufeff\ufffd]*(?:;|//).*")
+#: So many days with a no are kept, more than any day is waited for.
+_PAUSES = 60
 
 
 # --- the switches ------------------------------------------------------------
-def _file_setting(key):
-    """The value of `key` in the person's own config.env, else ''."""
+def _value_in(line, key):
+    """What this line of config.env says about `key`, or None if it is about something else.
+
+    A no is one in the words of another program too: `set NAME=no`, `$env:NAME="no"`,
+    `NAME: no`. Any other line that names the key is `?`: not understood, so at least no yes.
+    Only in the value of another setting it is a word like any other.
+    """
+    text = _COMMENT.sub("", line)
+    named = re.search(r"(?i)(?<!\w)%s(?!\w)(.*)" % key, text)
+    value = named[1].strip(" \t\r\n:=,;()\"'") if named else ""
+    if _word(value) == NO:
+        return value
+    found = _SETTING.match(line)
+    if found and found[1] == key:
+        return found[2].strip().strip('"').strip("'")
+    return "?" if named and "=" not in re.split("[;&|]", text[:named.start()])[-1] else None
+
+
+def _file_settings(key):
+    """Every value that `key` has in the person's own config.env, in the order of its lines."""
+    if not os.path.isabs(config.HOME_CONFIG):
+        return []  # without a home folder it would be a file of the project
     try:
-        with open(config.HOME_CONFIG, encoding="utf-8-sig", errors="replace") as f:
-            for line in f:
-                name, equals, value = line.partition("=")
-                if equals and name.strip() == key:
-                    return value.strip().strip('"').strip("'")
+        with open(config.HOME_CONFIG, encoding="utf-8", errors="replace") as f:
+            values = [_value_in(line.replace("\0", ""), key) for line in f]
     except OSError:
-        pass
-    return ""
+        return []
+    return [value for value in values if value is not None]
 
 
-def _setting(key):
-    return (os.environ.get(key) or "").strip() or _file_setting(key)
+def _file_setting(key):
+    """The value of `key` in the person's own config.env, '' if two lines do not agree."""
+    values = set(_file_settings(key))
+    return values.pop() if len(values) == 1 else ""
+
+
+def _variable(key):
+    return (os.environ.get(key) or "").strip()
 
 
 def _word(raw):
@@ -108,50 +151,67 @@ def _word(raw):
 
 def gate_open():
     """The main switch."""
-    return MAIN_SWITCH or _setting(GATE_KEY) == "1"
+    return MAIN_SWITCH or (_variable(GATE_KEY) or _file_setting(GATE_KEY)) == "1"
 
 
 def own_choice():
-    """What stands in the person's own file: yes, no or not-asked."""
-    return _word(_file_setting(CHOICE_KEY))
+    """What stands in the person's own file: a no wherever it stands, a yes if every line
+    about it says so, else not-asked."""
+    words = {_word(value) for value in _file_settings(CHOICE_KEY)}
+    if NO in words:
+        return NO
+    return YES if words == {YES} else NOT_ASKED
 
 
 def choice():
-    """What the person chose: yes, no or not-asked. The environment goes before the file,
-    but it cannot turn a no of the person into a yes."""
-    if own_choice() == NO:
+    """What the person chose: yes, no or not-asked. A yes only with its proof. The environment
+    can say no and never yes; a slip in it is no yes either."""
+    given, own = _variable(CHOICE_KEY), own_choice()
+    if NO in (own, _word(given)):
         return NO
-    return _word(_setting(CHOICE_KEY))
+    if own != YES or (given and _word(given) != YES) or saved_state() is None:
+        return NOT_ASKED
+    return YES
+
+
+def _all_metrics_off():
+    """AGENTWARE_METRICS_EMIT=0, as a variable or in the person's own file."""
+    return NO in map(_word, [_variable(EMIT_KEY)] + _file_settings(EMIT_KEY))
 
 
 def counting():
     """Is anything counted on this computer now?"""
-    return gate_open() and choice() == YES and _setting(EMIT_KEY) != "0"
+    return gate_open() and choice() == YES and not _all_metrics_off()
 
 
 def to_ask():
     """Is the person still to be asked? Not while an answer would change nothing."""
-    return (gate_open() and _setting(EMIT_KEY) != "0"
-            and choice() == own_choice() == NOT_ASKED)
+    own = own_choice()
+    return (gate_open() and not _all_metrics_off() and not trouble()
+            and NO not in (own, _word(_variable(CHOICE_KEY)))
+            and not (own == YES and saved_state() is not None))
 
 
-def _own_file():
+def _home_config():
+    return os.path.join(os.path.expanduser("~"), ".agentware", "config.env")
+
+
+def own_file():
     """Is the settings file the one in the home folder of the person?"""
-    own = os.path.join(os.path.expanduser("~"), ".agentware", "config.env")
-    return os.path.normcase(os.path.abspath(config.HOME_CONFIG)) == (
-        os.path.normcase(os.path.abspath(own)))
+    return os.path.isabs(config.HOME_CONFIG) and (
+        os.path.normcase(os.path.abspath(config.HOME_CONFIG))
+        == os.path.normcase(os.path.abspath(_home_config())))
 
 
 def _own_gate():
-    return _own_file() and _file_setting(GATE_KEY) == "1"
+    return own_file() and _file_setting(GATE_KEY) == "1"
 
 
 def sending():
-    """May anything leave this computer now? The yes has to stand in the person's own file,
+    """May anything leave this computer now? The settings have to be the person's own file,
     and the server must not have said that it wants nothing more."""
-    return (counting() and (MAIN_SWITCH or _own_gate()) and _own_file()
-            and own_choice() == YES
-            and _file_setting(EMIT_KEY) != "0" and not _stopped())
+    return (counting() and own_file() and (MAIN_SWITCH or _own_gate())
+            and not _stopped())
 
 
 def trial_server():
@@ -181,6 +241,64 @@ def _is_link(path):
         == getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", -1))
 
 
+def _shape(text):
+    return re.sub(rb"[0-9a-f]", b"0", text)
+
+
+def _has_ours(path, beginnings):
+    """Does this file begin like one of ours? None if nothing says no and nothing yes: a power
+    cut emptied it or filled it with zeros. In a whole one each field has to be ours too, and
+    then it does not matter how an editor saved it."""
+    with open(path, "rb") as f:
+        text = f.read(_MOST_BYTES).strip(b"\0")
+    try:
+        whole = json.loads(text.decode("utf-8-sig"))
+    except (ValueError, RecursionError):
+        whole = None
+    if isinstance(whole, dict) and beginnings is _FILE_BEGINS:
+        if not _FIELDS.issuperset(whole):
+            return False
+        text = json.dumps(whole, sort_keys=True).encode()
+    text = _shape(text[:150])
+    # As far as both go: it can have been cut.
+    return any(text[:len(one)] == one[:len(text)]
+               for one in map(_shape, beginnings)) if text else None
+
+
+def _made_by_us():
+    """Is everything in the folder ours? A valid state says so. Without one: every name is one
+    of ours, our lock file is there and empty, and every file begins like one of ours. A state
+    with damage at its beginning needs a line of a day beside it that is ours."""
+    try:
+        names = os.listdir(folder())
+        if not names or _read_state() is not None:
+            return True
+        if _LOCK_NAME not in names or not all(
+                name == _LOCK_NAME or _NUMBERS.fullmatch(name) for name in names):
+            return False
+        paths = set(day_files())
+        days = [_has_ours(path, _DAY_BEGINS) for path in paths]
+        others = [_has_ours(path, _FILE_BEGINS) for path in _files(_NUMBERS)
+                  if path not in paths]
+        return (os.path.getsize(os.path.join(folder(), _LOCK_NAME)) == 0
+                and False not in days and (True in days or False not in others))
+    except FileNotFoundError:
+        return True
+    except OSError:
+        return False
+
+
+def trouble():
+    """Why nothing may be written or deleted in the folder, as a sentence, else ''."""
+    if not os.path.isabs(config.HOME_CONFIG):
+        return "The folder of your settings has no full path: %s." % config.HOME_CONFIG
+    if _is_link(folder()):
+        return "%s is a link, and memfor does not follow it." % folder()
+    if not _made_by_us():
+        return "%s was not made by memfor, so nothing in it is touched." % folder()
+    return ""
+
+
 def _lock_now(fd):
     """Take the lock of `fd`; OSError if it is held."""
     if _locks is not None:
@@ -193,6 +311,7 @@ def _lock_now(fd):
 def _try_lock(make):
     """An open lock file whose lock is ours. OSError if that is not possible now."""
     path = os.path.join(folder(), _LOCK_NAME)
+    make = make or os.path.exists(_state_path())  # somebody deleted only the lock file
     fd = os.open(path, os.O_RDWR | (os.O_CREAT if make else 0), 0o600)
     try:
         _lock_now(fd)
@@ -224,11 +343,11 @@ def _take(seconds, make):
 
 
 @contextlib.contextmanager
-def held(seconds=None, make=True):
+def held(seconds=None, make=False):
     """The lock of the folder for a `with` block; gives False if it is not ours.
 
-    Without `make` neither the folder nor the lock file is made: who comes after a no must
-    not bring them back.
+    Only usageconsent.switch_on() may `make` the folder: who comes after a no must not bring
+    it back.
     """
     fd = _take(LOCK_SECONDS if seconds is None else seconds, make)
     try:
@@ -242,16 +361,21 @@ def held(seconds=None, make=True):
 
 
 # --- the state ---------------------------------------------------------------
+def _are_days(found):
+    return isinstance(found, list) and all(isinstance(day, str) for day in found)
+
+
 def _is_state(saved):
     try:
         datetime.datetime.strptime(saved["since"], "%Y-%m-%dT%H:%M:%SZ")
         for memory in saved["memories"].values():
             uuid.UUID(memory["id"])
-            if not isinstance(memory["path"], str):
+            if not (isinstance(memory["path"], str) and isinstance(memory.get("first", ""), str)
+                    and _are_days(memory.get("off", []))):
                 return False
         if "id" in saved:  # a state of an earlier version has none
             uuid.UUID(saved["id"])
-        return len(bytes.fromhex(saved["key"])) == 32
+        return _are_days(saved.get("off", [])) and len(bytes.fromhex(saved["key"])) == 32
     except (KeyError, TypeError, ValueError, AttributeError):
         return False
 
@@ -261,7 +385,7 @@ def _read_state():
     try:
         with open(_state_path(), encoding="utf-8") as f:
             saved = json.load(f)
-    except (FileNotFoundError, ValueError):
+    except (FileNotFoundError, NotADirectoryError, ValueError, RecursionError):
         return None
     return saved if _is_state(saved) else None
 
@@ -275,23 +399,12 @@ def saved_state():
 
 
 def current_state():
-    """The state for an event, made if it is missing or damaged. Only inside held().
+    """The state for an event, or None if nothing is counted. Only inside held().
 
-    None if nothing is counted: that is asked again here, because it may have been
-    switched off while the caller waited for the lock. A state that is there but
-    cannot be read now raises OSError, so a busy file never costs the old lines.
+    That is asked again here, because it may have been switched off while the caller
+    waited for the lock. OSError if the state cannot be read now.
     """
-    if not counting():
-        return None
-    saved = _read_state()
-    if saved is None:
-        # Their fingerprints do not fit a new key, nor what was sent the new ids.
-        for path in day_files() + _files(_SENT):
-            os.remove(path)
-        saved = {"since": dates.utc_now_iso(), "key": os.urandom(32).hex(),
-                 "id": str(uuid.uuid4()), "memories": {}}
-        _write_state(saved)
-    return saved
+    return _read_state() if counting() else None
 
 
 def state_to_send():
@@ -305,15 +418,41 @@ def state_to_send():
     return state
 
 
-def add_memory(state, name, path):
-    """Note where the memory with the fingerprint `name` lies, unless `state` knows it.
+def add_memory(state, name, path, first):
+    """Note where the memory with the fingerprint `name` lies, unless `state` knows it, and
+    the day of its `first` line, or of this one if the clock was ahead at that time.
 
     Only inside held(), with the state that current_state() gave in it. The path is
     nowhere else, so switching off deletes it with the numbers.
     """
-    if name not in state["memories"]:
-        state["memories"][name] = {"path": path, "id": str(uuid.uuid4())}
-        _write_state(state)
+    known = state["memories"].get(name)
+    if known is None:
+        known = state["memories"][name] = {"path": path, "id": str(uuid.uuid4())}
+    elif known.get("first", "") <= first:
+        return
+    known["first"] = first
+    _write_state(state)
+
+
+def add_pause(name, days):
+    """Note that a command ran under a no on these `days`: nothing of them is ever sent.
+
+    `name` is the fingerprint of its memory, or None if it has none. One that `state.json`
+    does not know needs no note: its days count only from the first line on. Only if there
+    is something new it takes the lock and writes.
+    """
+    def place(state):
+        return state if name is None or state is None else state["memories"].get(name)
+
+    found = place(saved_state())
+    if found is None or set(days) <= set(found.get("off", [])):
+        return
+    with held() as ours:
+        state = _read_state() if ours else None
+        found = place(state)
+        if found is not None:
+            found["off"] = sorted({*found.get("off", []), *days})[-_PAUSES:]
+            _write_state(state)
 
 
 def _write_state(saved):
@@ -363,20 +502,12 @@ def _stopped():
         return True  # nobody knows, so not now
 
 
-def _go_on():
-    """A new yes of the person ends the stop of the server."""
-    if not _stopped():
-        return
-    with held(CLEAR_SECONDS, make=False) as ours:
-        if ours:
-            saved = read_sent()
-            saved.pop(STOP, None)
-            write_sent(saved)
-
-
-# --- deleting, and the choice ------------------------------------------------
+# --- its files ---------------------------------------------------------------
 def _files(names):
-    """The real files of the folder whose whole name fits; no links, no folders."""
+    """The real files of the folder whose whole name fits; no links, no folders. Nothing if
+    the folder itself is a link: it can have become one since trouble() looked."""
+    if _is_link(folder()):
+        return []
     try:
         with os.scandir(folder()) as found:
             return [entry.path for entry in found
@@ -389,52 +520,6 @@ def _files(names):
 def day_files():
     """The files with the lines of a day."""
     return _files(_DAY)
-
-
-def _forget():
-    """Delete everything that was counted; True if nothing of it is left.
-
-    Without the lock it deletes too: a promise to delete does not depend on it.
-    """
-    if _is_link(folder()) or not os.path.isdir(folder()):
-        return True
-    done = True
-    with held(CLEAR_SECONDS, make=False):
-        for path in _files(_NUMBERS):
-            try:
-                filelock.retry_busy(os.remove, path)
-            except FileNotFoundError:
-                pass
-            except OSError:
-                done = False
-    try:
-        with contextlib.suppress(FileNotFoundError):
-            filelock.retry_busy(os.remove, os.path.join(folder(), _LOCK_NAME))
-        os.rmdir(folder())
-    except OSError:
-        pass  # something that is not ours lies there, or somebody waits for the lock
-    return done
-
-
-def switch_on():
-    """Save the yes. A new yes begins anew; a yes that was there only ends a stop of the
-    server."""
-    if YES not in (choice(), own_choice()):
-        _forget()
-    config._set_config_value(CHOICE_KEY, YES)
-    try:
-        _go_on()
-        with held() if counting() else contextlib.nullcontext(False) as ours:
-            if ours:
-                current_state()
-    except OSError:
-        pass  # the first event makes it
-
-
-def switch_off():
-    """Save the no, then delete the numbers; True if none are left."""
-    config._set_config_value(CHOICE_KEY, NO)
-    return _forget()
 
 
 _EXPORTS = [
@@ -451,18 +536,19 @@ _EXPORTS = [
     "choice",
     "counting",
     "to_ask",
+    "own_file",
     "sending",
     "trial_server",
     "folder",
+    "trouble",
     "held",
     "saved_state",
     "current_state",
     "state_to_send",
     "add_memory",
+    "add_pause",
     "read_sent",
     "write_sent",
     "day_files",
-    "switch_on",
-    "switch_off",
 ]
 __all__ = list(_EXPORTS)

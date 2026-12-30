@@ -1,6 +1,7 @@
 """agentware_lib.ops.metrics.usagedue — which day is sent, and when (layer: ops).
 
-Owns: when a day is over for good and when the next sending begins; claim(), which says
+Owns: when a day is over for good, to which days a moment can belong (days_of_now()), and when
+the next sending begins; claim(), which says
 whether a counted command starts it and writes the next time down; start(), the process in
 the background; waiting(), the days of each memory that have no answer yet; note(), what the
 file `usage/sent.json` remembers of a day.
@@ -41,6 +42,13 @@ _MINUTES = 120
 #: How far back a day is sent, and how long its word is kept (as long as its lines are).
 _SEND_DAYS, _KEEP_DAYS = 30, 35
 
+#: The word of a day that could not be worked out, and before that the word with the dates
+#: on which it was tried.
+FAILED, _TRIED = "failed", "tried"
+#: The word of a day that the server has (scripts/agentware_register.py says it).
+_STORED = "stored"
+_TRIES = 3
+
 _DAY = datetime.timedelta(days=1)
 _FORM = "%Y-%m-%dT%H:%M:%SZ"
 _UTC = datetime.timezone.utc
@@ -53,6 +61,14 @@ def _now():
 
 def _moment(text):
     return datetime.datetime.strptime(text, _FORM).replace(tzinfo=_UTC)
+
+
+def days_of_now():
+    """The dates that what happens now can belong to: the one in UTC, the one of an answer that
+    began before midnight, and the one of the PC, which the notes have."""
+    now = _now()
+    return {moment.date().isoformat() for moment in (
+        now, now - _AFTER_THE_END, now.astimezone(_ZONE))}
 
 
 # --- when --------------------------------------------------------------------
@@ -70,14 +86,17 @@ def first_day(state):
 
 
 def _ids(state):
-    """(id, folder) of each memory, and at the end of the lines that name none, with None."""
-    found = [(memory["id"], memory["path"]) for memory in state["memories"].values()]
-    return found + ([(state["id"], None)] if "id" in state else [])
+    """(id, folder, the day of the first line) of each memory, and at the end of the lines that
+    name none, without a folder. Nothing is sent of a memory before the day after its first
+    line: under another name, or on another PC, it can have been sent already."""
+    found = [(memory["id"], memory["path"], memory.get("first", ""))
+             for memory in state["memories"].values()]
+    return found + ([(state["id"], None, "")] if "id" in state else [])
 
 
 def _begins(state, day):
     """When the sending of the date `day` begins on this PC."""
-    ids = [own_id for own_id, _path in _ids(state)]
+    ids = [found[0] for found in _ids(state)]
     minute = uuid.UUID(min(ids)).int % _MINUTES if ids else 0
     return _over(day) + datetime.timedelta(minutes=minute)
 
@@ -92,13 +111,34 @@ def _written_down(sent, now):
     return saved if saved <= now + 2 * _DAY else None
 
 
+def _is_right(day, word, now):
+    """Not about a day that is not over: that was written while the clock of the PC was ahead,
+    and the day would never be sent. Or the clock is behind now: what the server has stays."""
+    try:
+        return _over(datetime.date.fromisoformat(day)) <= now or word == _STORED
+    except (ValueError, OverflowError):  # no date at all
+        return False
+
+
+def _without_early_words(sent, now):
+    """`sent` with the words that are right."""
+    days = {own_id: {day: word for day, word in words.items() if _is_right(day, word, now)}
+            for own_id, words in sent.get("days", {}).items()}
+    if days == sent.get("days", {}):
+        return sent
+    sent = dict(sent, days=days)
+    usageswitch.write_sent(sent)
+    return sent
+
+
 def claim():
     """Does this command start the sending? Then the next time is written down already, so
     that it starts only once, also if it fails. Only inside usageswitch.held()."""
     state = usageswitch.saved_state()
     if state is None or os.environ.get(RUNNING_KEY):
         return False
-    sent, now = usageswitch.read_sent(), _now()
+    now = _now()
+    sent = _without_early_words(usageswitch.read_sent(), now)
     if now < (_written_down(sent, now) or _begins(state, first_day(state))):
         return False
     if not usageswitch.sending():
@@ -120,31 +160,37 @@ def start():
                | subprocess.BELOW_NORMAL_PRIORITY_CLASS}
     else:
         how = {"start_new_session": True}
+    env = {name: value for name, value in os.environ.items()
+           if not name.upper().startswith("GIT_")}  # of the project it was started in
     begun = subprocess.Popen(
         [sys.executable, _PROGRAM, "register-install", "--usage-numbers"],
         # Who reads the output of the command to its end would wait for an open one.
         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         close_fds=True, cwd=os.path.expanduser("~"),
-        env=dict(os.environ, **{RUNNING_KEY: "1"}), **how)
+        env=dict(env, **{RUNNING_KEY: "1"}), **how)
     begun.returncode = 0  # else Python warns that nobody waited for it
 
 
 # --- which -------------------------------------------------------------------
-def sources(state):
-    """[(id, folder)] of what has a message of its own: each memory whose folder is there, and
-    the lines that name none, with None as their folder."""
-    return [(own_id, path) for own_id, path in _ids(state)
-            if path is None or os.path.isdir(path)]
+def sources(state, day=None):
+    """[(id, folder)] of what has messages of its own: each memory whose folder is there, and
+    the lines that name none, with None as their folder. Only those that were counted on the
+    whole `day`, if one is given."""
+    if day is not None and day < first_day(state).isoformat():
+        return []
+    return [(own_id, path) for own_id, path, first in _ids(state)
+            if (day is None or day > first) and (path is None or os.path.isdir(path))]
 
 
 def waiting(state):
-    """[(id, folder, day)] of all days of the sources() without a word, the oldest first."""
-    now, answered = _now(), usageswitch.read_sent().get("days", {})
-    day = max(first_day(state), now.date() - _SEND_DAYS * _DAY)
-    there, found = sources(state), []
+    """[(id, folder, day)] of all days of the sources() that still have to be tried, the oldest
+    first."""
+    now, words = _now(), usageswitch.read_sent().get("days", {})
+    day, found = max(first_day(state), now.date() - _SEND_DAYS * _DAY), []
     while _over(day) <= now:
-        found += [(own_id, path, day.isoformat()) for own_id, path in there
-                  if day.isoformat() not in answered.get(own_id, {})]
+        text = day.isoformat()
+        found += [(own_id, path, text) for own_id, path in sources(state, text)
+                  if words.get(own_id, {}).get(text, _TRIED).startswith(_TRIED)]
         day += _DAY
     return found
 
@@ -152,7 +198,17 @@ def waiting(state):
 def known(own_id):
     """Does the state still hold this id? After a no it is gone, also if a new yes came."""
     state = usageswitch.saved_state()
-    return state is not None and own_id in [found for found, _path in _ids(state)]
+    return state is not None and own_id in [found[0] for found in _ids(state)]
+
+
+def failed(own_id, day):
+    """This day could not be worked out. True for the first time, so that its error is counted
+    once. It is tried again on other days, and on the third one it has the word FAILED."""
+    word = usageswitch.read_sent().get("days", {}).get(own_id, {}).get(day, _TRIED)
+    before = word.split()[1:]
+    dates = sorted(set(before) | {_now().date().isoformat()})
+    word = " ".join([_TRIED] + dates) if len(dates) < _TRIES else FAILED
+    return note(own_id, day, word) and not before
 
 
 def note(own_id, day, word):
@@ -174,13 +230,16 @@ def note(own_id, day, word):
 
 
 _EXPORTS = [
+    "FAILED",
     "RUNNING_KEY",
+    "days_of_now",
     "first_day",
     "claim",
     "start",
     "sources",
     "waiting",
     "known",
+    "failed",
     "note",
 ]
 __all__ = list(_EXPORTS)

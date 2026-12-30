@@ -185,16 +185,16 @@ class LoopedTest(PlansTestCase):
         self.assertEqual(self.decided(), {DAY_14: {"stopped": 1}})
 
     def test_an_interrupted_loop_and_an_end_that_comes_late(self):
-        """The run was given up after 24 hours, but the plan is finished."""
+        """The run was given up after four days, but the plan is finished."""
         self.start("10:00:00")
-        self.assertEqual(self.decided(), {DAY_15: {"stopped": 1}})
-        self.end("2026-12-31T10:00:00")
-        self.assertEqual(self.decided(), {"2026-12-31": {"finished": 1}})
+        self.assertEqual(self.decided(), {"2027-01-16": {"stopped": 1}})
+        self.end("2027-01-03T10:00:00")
+        self.assertEqual(self.decided(), {"2027-01-03": {"finished": 1}})
 
     def test_the_14_days_begin_when_a_loop_that_was_given_up_stops_after_all(self):
         self.start("10:00:00")
-        self.end("2026-12-31T10:00:00", "hit_max_iterations")
-        self.assertEqual(self.decided(), {"2027-01-14": {"stopped": 1}})
+        self.end("2027-01-03T10:00:00", "hit_max_iterations")
+        self.assertEqual(self.decided(), {"2027-01-17": {"stopped": 1}})
 
     def test_a_plan_finished_before_the_switching_on(self):
         self.end("2026-11-01T10:00:00")

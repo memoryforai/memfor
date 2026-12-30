@@ -13,6 +13,12 @@ USAGE_PROBES = {
         "find": "MAIN_SWITCH = False",
         "replace": "MAIN_SWITCH = True",
     },
+    "mod:unit:usageconsent": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/metrics/usageconsent.py",
+        "find": "usageswitch.own_choice() == usageswitch.NO and numbers_left()",
+        "replace": "numbers_left()",
+    },
     "mod:unit:usagecount": {
         "kind": "replace",
         "path": "scripts/agentware_lib/ops/metrics/usagecount.py",
@@ -72,6 +78,12 @@ USAGE_PROBES = {
         "path": "scripts/agentware_lib/ops/metrics/usagemessage.py",
         "find": "name in form and _fits(form[name], found)",
         "replace": "name not in form or _fits(form[name], found)",
+    },
+    "mod:unit:usagesource": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/metrics/usagesource.py",
+        "find": "_PUBLIC.fullmatch(origin)",
+        "replace": "_PUBLIC.match(origin)",
     },
     "mod:unit:usagedue": {
         "kind": "replace",

@@ -20,6 +20,8 @@ from tests.unit.ops.test_usagefailures import FOUND, call, result, said
 import agentware_lib.ops.metrics.usagechats as usagechats  # noqa: E402
 import agentware_lib.ops.metrics.usagecount as usagecount  # noqa: E402
 
+#: What logs() calls the log of the loops.
+LOOP_LOG = ""
 FAR, ALSO = "learnings/far-%s.md" % SECRET, "learnings/also-%s.md" % SECRET
 
 
@@ -196,7 +198,8 @@ class OpenedLaterTest(JoinedDayTestCase):
 class WhichLogsTest(JoinedDayTestCase):
 
     def logs(self):
-        """The chats of the logs that one summary reads, each as often as it was read."""
+        """The chats of the logs that one summary reads, each as often as it was read, and
+        LOOP_LOG for the log of the loops."""
         with mock.patch.object(usagechats, "log_lines", wraps=usagechats.log_lines) as read:
             self.day()
         return sorted(os.path.basename(os.path.dirname(call.args[0]))[:-len(SECRET) - 1]
@@ -205,7 +208,8 @@ class WhichLogsTest(JoinedDayTestCase):
     def test_each_log_is_read_once(self):
         self.a_day()
         self.opens("without-the-name", "2026-12-22T09:00:00", path=ALSO)
-        self.assertEqual(self.logs(), ["early", "now", "other", "s1", "s2", "s3", "s4"])
+        self.assertEqual(self.logs(),
+                         [LOOP_LOG, "early", "now", "other", "s1", "s2", "s3", "s4"])
 
     def test_no_older_chat_without_a_need(self):
         self.opens("early", "2026-12-19T09:00:00")

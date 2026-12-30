@@ -116,7 +116,8 @@ class HowItEndedTest(CardsTestCase):
         self.assertEqual(self.cards(), [])
         card = {"outcome": "interrupted", "part": "tasks", "tries": 1, "emptySteps": 0,
                 "model": OPUS}
-        self.assertEqual(self.card(NEXT), card)
+        self.assertEqual(self.cards(NEXT), [])
+        self.assertEqual(self.card("2027-01-02"), card)
         self.start("12:00:00")
         self.assertEqual(self.card(), card)
 
@@ -340,6 +341,25 @@ class LastChatTest(CardsTestCase):
         self.assertEqual(self.last_action(), PUSH)
         self.assertEqual(self.card()["emptySteps"], 1)
 
+    def test_a_last_step_without_a_chat_that_was_not_empty(self):
+        """Claude before the tasks and Codex for them: nobody knows what came last."""
+        self.did("10:00:15", "10:04:00", *failed("x", "10:03:59"), prompt="PRE_PROMPT")
+        self.step("10:05:00", part="pre", seconds=290)
+        for when in ("10:23:00", "10:41:00", "10:59:00"):
+            self.step(when, seconds=1080)
+        self.end("11:00:00", "hit_max_iterations")
+        self.assertEqual(self.card(), {
+            "outcome": "hit_max_iterations", "part": "tasks", "openTasks": 9, "tries": 3,
+            "emptySteps": 0})
+        self.step("10:59:30", seconds=8)
+        self.assertEqual((self.card()["emptySteps"], "model" in self.card()), (1, False))
+
+    def test_a_review_after_a_step_without_a_chat(self):
+        self.step("10:23:00", seconds=1080, done=9)
+        self.did("10:24:00", "10:30:00", *failed("x", "10:29:59"), prompt=None, model=HAIKU)
+        self.end("10:31:00", "adversarial_review_blocked")
+        self.assertEqual((self.card()["model"], self.last_action()), (HAIKU, PUSH))
+
     def test_a_lost_step_and_a_review(self):
         self.step("10:05:00", part="post", seconds=100, done=9)
         self.did("10:06:00", "10:07:00", *failed("x", "10:06:30"), prompt=None,
@@ -361,6 +381,14 @@ class LastChatTest(CardsTestCase):
         self.assertEqual(self.last_action(), {})
         self.did("10:06:01", "10:08:00", *push, prompt=None, name="c")
         self.assertEqual(self.last_action(), PUSH)
+
+    def test_two_reviews_at_the_same_time(self):
+        """The one that was over last counts, not the one that began last."""
+        self.step("10:05:00", part="post", seconds=100, done=9)
+        self.end("10:20:00", "adversarial_review_blocked")
+        self.did("10:06:00", "10:12:00", *failed("x", "10:11:59"), prompt=None, model=HAIKU)
+        self.did("10:07:00", "10:09:00", prompt=None)
+        self.assertEqual((self.card()["model"], self.last_action()), (HAIKU, PUSH))
 
     def test_no_chat_at_all(self):
         """Codex writes none, and a loop can end before the first one."""
@@ -431,7 +459,19 @@ class ProgramTest(unittest.TestCase):
                 ("\"C:/Program Files/Git/bin/git.exe\" x", "other"),
                 ("echo 'a; git b'", "other"), ("echo \"a && git b\"", "other"),
                 ("& \"git\" x", "other"), ("cat <<'END'\ngit\nEND", "other"),
-                ("timeout 9 python x", "other"), ("if true; then git x", "other"),
+                ("timeout 9 python x", "python"), ("timeout 60 npm test", "npm"),
+                ("timeout -k 5 --foreground 1.5m git push", "git"),
+                ("timeout -s KILL 9 zebrafish git", "other"), ("timeout 9", "other"),
+                ("timeout $T git x", "other"), ("sudo git a", "git"),
+                ("sudo -E -u git zebrafish", "other"), ("sudo -u me docker ps", "docker"),
+                ("time -p make", "make"), ("env A=1 B=2 node x", "node"),
+                ("env -i -u A node x", "node"), ("nohup node x &", "node"),
+                ("sudo env A=1 timeout 9 make", "make"), ("sudo", "other"),
+                ("env", "other"), ("timeout git", "git"), ("if true; then git x", "git"),
+                ("if ! git diff --quiet; then npm x; fi", "git"), ("{ make; }", "make"),
+                ("for git in *; do python $git; done", "python"), ("then", "other"),
+                ("while sleep 1; do timeout 9 docker ps; done", "docker"),
+                ("test x || { echo git; }", "other"), ("done git", "other"),
                 ("zebrafish --git git", "other"), ("zebrafish-git", "other"),
                 ("git-zebrafish", "other"), ("", "other"), (" ;; && ", "other")):
             with self.subTest(command):

@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 590,
+    "rows": 592,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 131,
@@ -44,20 +44,20 @@
       "evaluation_quality": 4,
       "kb_integrity": 13,
       "loop_orchestration": 7,
-      "modularity": 35,
+      "modularity": 37,
       "org_team": 7,
       "retrieval_policy": 7,
       "security_trust": 7,
       "test_corpus": 256
     },
     "by_status": {
-      "required": 581,
+      "required": 583,
       "excluded": 5,
       "superseded": 4
     },
     "by_verification": {
       "generated": 482,
-      "curated": 103,
+      "curated": 105,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -4246,6 +4246,27 @@
       }
     },
     {
+      "id": "mod:unit:usageconsent",
+      "dimension": "modularity",
+      "capability": "What a yes and a no about the usage numbers do owns its module (`agentware_lib.ops.metrics.usageconsent`): a no holds wherever it stands and whatever goes wrong while it is saved, only a clear no deletes, and only what memfor made",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 73,
+      "evidence": {
+        "test": "tests.unit.ops.test_usageconsent",
+        "mutation": "delete although no clear no stands there: a slip in the file would cost the numbers",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/metrics/usageconsent.py",
+          "find": "usageswitch.own_choice() == usageswitch.NO and numbers_left()",
+          "replace": "numbers_left()"
+        }
+      }
+    },
+    {
       "id": "mod:unit:usagecount",
       "dimension": "modularity",
       "capability": "The counter of memfor's own use owns its module (`agentware_lib.ops.metrics.usagecount`): one line for each command that counts, no word of the person in it, and a command ends the same way whether it was counted or not",
@@ -4477,9 +4498,30 @@
       }
     },
     {
+      "id": "mod:unit:usagesource",
+      "dimension": "modularity",
+      "capability": "What of a copy of memfor is public owns its module (`agentware_lib.ops.metrics.usagesource`): a name or a number leaves the PC only if it stands in a commit of our public main branch, whatever the person changed, added or tagged",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 73,
+      "evidence": {
+        "test": "tests.unit.ops.test_usagesource",
+        "mutation": "look for the address of our repository only at the beginning: the names of a private one that is called alike would leave the PC",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/metrics/usagesource.py",
+          "find": "_PUBLIC.fullmatch(origin)",
+          "replace": "_PUBLIC.match(origin)"
+        }
+      }
+    },
+    {
       "id": "mod:unit:usageswitch",
       "dimension": "modularity",
-      "capability": "The switches of memfor's count of its own use own their module (`agentware_lib.ops.metrics.usageswitch`): shipped off, only a yes counts, no file of a checkout can switch it on, and switching off deletes the numbers and nothing else",
+      "capability": "The switches of memfor's count of its own use own their module (`agentware_lib.ops.metrics.usageswitch`): shipped off, only a yes with its proof counts, no variable and no file of a checkout can switch it on, and a folder that memfor did not make is never used",
       "sides": [
         "local"
       ],

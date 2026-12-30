@@ -3,10 +3,10 @@
 Owns: ask(), which shows what memfor counts and asks the person whether that is all right;
 the words of it; which typed answer means what; what is shown where nobody can answer.
 Does NOT own: whether somebody is still to be asked, and what a yes or a no does
-(agentware_lib.ops.metrics.usageswitch); the option that changes the answer later
+(agentware_lib.ops.metrics.usageswitch and usageconsent); the option that changes the answer later
 (agentware_lib.features.configcmd); the yes to the registration (`consent` in the record of
 agentware_lib.features.installrecord, which calls this module and is not imported here).
-Layer deps: features -> ops.metrics (usageswitch), DOWNWARD.
+Layer deps: features -> ops.metrics (usageconsent, usageswitch), DOWNWARD.
 Fan-in: 1 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 Yes is preset: Enter means yes. So only a line that a person typed is an answer, and
@@ -18,7 +18,15 @@ While the main switch is off nothing here prints or reads anything.
 
 import sys
 
+import agentware_lib.ops.metrics.usageconsent as usageconsent
 import agentware_lib.ops.metrics.usageswitch as usageswitch
+
+try:
+    import msvcrt as _console
+    _terminal = None
+except ImportError:  # macOS and Linux
+    _console = None
+    import termios as _terminal
 
 #: Needs a yes of the makers of memfor, word by word, before the main switch is on. A test
 #: holds a copy.
@@ -50,10 +58,24 @@ def _somebody_there():
         return False
 
 
+def _forget_typed():
+    """Throw away what was typed before the question stood there: an Enter that was meant for
+    something else would be a yes."""
+    if _console is not None:
+        while _console.kbhit():
+            _console.getwch()
+        return
+    try:
+        _terminal.tcflush(sys.stdin.fileno(), _terminal.TCIFLUSH)
+    except _terminal.error as exc:  # not an OSError
+        raise OSError(str(exc)) from exc
+
+
 def _typed():
     """yes or no, or None if there is no clear answer. Asks twice at most."""
     for again in (True, False):
         try:
+            _forget_typed()
             line = input(QUESTION + " [Y/n] ")
         except (EOFError, KeyboardInterrupt, OSError, ValueError):
             print()
@@ -65,14 +87,13 @@ def _typed():
 
 
 def _saved(answer):
-    """Save it; True if it stands in the person's file now. The rest of switching on or off
-    may fail: the first event makes the folder, and after a no nothing is counted."""
+    """Save it; True if it holds now: a yes with its proof, a no in the person's file. The
+    deleting after a no may fail: nothing is counted any more, and the next command goes on."""
+    if answer == usageswitch.YES:
+        return usageconsent.switch_on() == ""
     try:
-        if answer == usageswitch.YES:
-            usageswitch.switch_on()
-        else:
-            usageswitch.switch_off()
-    except (OSError, ValueError):
+        usageconsent.switch_off()
+    except OSError:
         pass
     return usageswitch.own_choice() == answer
 

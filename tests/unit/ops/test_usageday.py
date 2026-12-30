@@ -13,7 +13,7 @@ import unittest
 from unittest import mock
 
 from tests._fixtures import build_synthetic_kb, run_cli
-from tests.unit.ops._usage_support import UsageHomeTestCase, usageswitch
+from tests.unit.ops._usage_support import UsageHomeTestCase, usageconsent, usageswitch
 
 import agentware_lib.ops.metrics.usagecount as usagecount  # noqa: E402
 import agentware_lib.ops.metrics.usageday as usageday  # noqa: E402
@@ -372,6 +372,27 @@ class CompleteTest(DayTestCase):
         self.assertEqual(self.day("2026-12-30")["memory"],
                          {"notesSaved": {"learning": 1}})
 
+    def test_a_day_with_a_no_is_never_complete_in_its_memory(self):
+        other = os.path.join(self.base, "other")
+        os.makedirs(other)
+        with usageswitch.held() as ours:
+            self.assertTrue(ours)
+            usageswitch.add_memory(
+                usageswitch.current_state(), usagecount._fingerprint(other, KEY), other,
+                "2026-12-26")
+        days = ("2026-12-27", "2026-12-28", DAY)
+
+        def complete():
+            return [[usageday.summary(day, kdir)["complete"] for day in days]
+                    for kdir in (self.kdir, other, None)]
+
+        everything = [True, True, True]
+        self.assertEqual(complete(), [everything] * 3)
+        usageswitch.add_pause(self.memory, {"2026-12-28"})
+        self.assertEqual(complete(), [[True, False, True], everything, everything])
+        usageswitch.add_pause(None, {DAY})  # no memory was found for that command
+        self.assertEqual(complete(), [[True, False, True], everything, [True, True, False]])
+
     def test_a_damaged_line_costs_only_itself(self):
         good = {"t": DAY + "T08:00:00Z", "e": "search", "memory": self.memory}
         self.raw(DAY, json.dumps(good))
@@ -481,6 +502,7 @@ class CommandTest(DayTestCase):
                                  emit + "=0")):
             with self.subTest(settings), mock.patch.object(
                     usageday, "summary", side_effect=AssertionError):
+                self.both_on()
                 self.write(self.home_config, settings)
                 for more in ((), ("--format", "json"), ("--day", "no-day")):
                     out, err = self.metrics("--summary", *more,
@@ -502,7 +524,7 @@ class CommandTest(DayTestCase):
         self.assertNotIn("--day", text())
 
     def test_switched_off_it_makes_no_folder(self):
-        usageswitch.switch_off()
+        usageconsent.switch_off()
         self.metrics("--summary")
         self.assertFalse(os.path.exists(self.usage))
 

@@ -20,14 +20,16 @@ byte-identically after the split, and so does every existing monkeypatch target
   * `metricsemit`      — both ends of the logs/metrics.jsonl emission channel
                          (_read_metrics_jsonl + emit_onboarding_metric).
 
-Twelve more modules live here and are NOT re-exported: `usageswitch`, the switches and
-the folder of memfor's count of its own use, `usagecount`, which command counts as
-what, `usageday`, which adds up a day, `usageloops`, how the loops went,
+Fourteen more modules live here and are NOT re-exported: `usageswitch`, the switches and
+the folder of memfor's count of its own use, `usageconsent`, what a yes and a no do,
+`usagecount`, which command counts as what, `usageday`, which adds up a day,
+`usageloops`, how the loops went,
 `usageplans`, what became of the plans, `usagechats`, which chat is what,
 `usagefailures`, what the agent did and what failed, `usagenotes`, which notes and
 skills were used, `usagejoined`, the numbers that need two of these parts,
 `usagecards`, the card of a loop that did not finish, `usagemessage`, the closed form
-of the daily message, and `usagedue`, which day is sent and when. Import them by their full names.
+of the daily message, `usagesource`, what of this copy is public, and `usagedue`, which
+day is sent and when. Import them by their full names.
 
 Owns: nothing of its own — only the re-export surface that keeps the pre-split
 import path and every alias target resolving unchanged. It deliberately carries

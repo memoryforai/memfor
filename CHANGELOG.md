@@ -56,6 +56,7 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
   plan, failed plan checks, new skills and crashes of memfor. In this version nothing
   is counted, collected or sent. It would count only with a main switch that is off here
   **and** your yes (`config --set-usage-metrics on|off`; "off" deletes what was counted).
+  No variable can say yes for you.
   `--help` does not show the options while the main switch is off. The record of an
   installation has a new field `usageMetrics` with your choice: `yes`, `no` or `not-asked`. The whole plan:
   [`docs/plans/261229-usage-counter.md`](docs/plans/261229-usage-counter.md).
@@ -101,6 +102,12 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
   nothing is sent, the record of the installation neither. No file of a checkout and no
   variable of memfor can switch the sending on. The whole plan:
   [`docs/plans/261229-usage-sender.md`](docs/plans/261229-usage-sender.md).
+- **All of that was reviewed and repaired before it is ever switched on.** A yes counts only
+  with its proof, which only the question and the option make, and a no holds however it was
+  given. A message names only versions, places and errors of the public code of memfor. A
+  damaged file costs only itself, a day is sent when it is really over, and loops, reviews,
+  refusals and searches are counted as what they are. The whole plan, with the limits that
+  stay: [`docs/plans/261230-metrics-repairs.md`](docs/plans/261230-metrics-repairs.md).
 - **Team setup is documented.** The README and `docs/GUIDE.md` now cover org mode:
   per-team folders, joining, the curated shared space, and its current limits.
 - **A layered, stdlib-only package.** All domain code moved out of a single

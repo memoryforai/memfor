@@ -14,7 +14,8 @@ from unittest import mock
 
 from tests._fixtures import run_cli
 from tests._paths import REPO_ROOT
-from tests.unit.ops._usage_support import UsageHomeTestCase, usageswitch
+from tests.unit.ops._usage_support import (
+    UsageHomeTestCase, config, usageconsent, usageswitch)
 
 GATE, CHOICE, EMIT = (usageswitch.GATE_KEY, usageswitch.CHOICE_KEY,
                       usageswitch.EMIT_KEY)
@@ -86,7 +87,8 @@ class UsageConfigTest(UsageHomeTestCase):
     def test_off_says_so_if_numbers_are_left(self):
         self.open_gate()
         self.set("on")
-        with mock.patch.object(usageswitch, "_forget", return_value=False):
+        self.write(os.path.join(self.usage, "2026-12-29.jsonl"), "{}\n")
+        with mock.patch.object(usageconsent, "_forget", return_value=False):
             code, out, err = self.set("off")
             as_json = self.set("off", "--format", "json")
         self.assertEqual(code, 1)
@@ -97,6 +99,58 @@ class UsageConfigTest(UsageHomeTestCase):
         answer = json.loads(as_json[1])
         self.assertFalse(answer["ok"])
         self.assertTrue(answer["numbers_left"])
+        self.assertIn(self.usage, answer["problem"])
+
+    def test_off_says_that_a_message_on_its_way_can_still_arrive(self):
+        self.open_gate()
+        self.assertNotIn("on its way", self.set("off")[1], "nothing can have been sent")
+        self.set("on")
+        self.assertIn("A message that was just on its way can still arrive", self.set("off")[1])
+
+    def test_a_no_that_cannot_be_written_is_said_and_holds(self):
+        self.open_gate()
+        self.set("on")
+        with open(self.home_config, "ab") as f:
+            f.write(b"NAME=\xff\n")
+        code, out, err = self.set("off")
+        self.assertEqual((code, out), (1, ""))
+        self.assertIn("%s could not be written" % self.home_config, err)
+        self.assertNotIn("goes on counting", err)
+        self.assertFalse(usageswitch.counting())
+        self.assertFalse(os.path.exists(self.usage))
+
+    def test_if_nothing_works_it_says_that_it_goes_on(self):
+        self.open_gate()
+        self.set("on")
+        with mock.patch.object(config, "_set_config_value", side_effect=OSError), \
+                mock.patch.object(usageconsent, "_forget", return_value=False):
+            code, out, err = self.set("off")
+        self.assertEqual((code, out), (1, ""))
+        self.assertIn("memfor goes on counting", err)
+
+    # --- another folder for the settings, and one that is not ours ---------------
+    def test_with_another_folder_it_says_that_the_own_settings_are_unchanged(self):
+        self.both_on()
+        other = os.path.join(self.base, "project", "config.env")
+        for word in ("off", "on"):
+            with mock.patch.object(config, "HOME_CONFIG", other):
+                code, out, err = self.set(word)
+                as_json = json.loads(self.set(word, "--format", "json")[1])
+            self.assertEqual((code, out), (1, ""), word)
+            self.assertIn("This concerns only %s" % other, err)
+            self.assertIn("AGENTWARE_CONFIG_HOME", err)
+            self.assertFalse(as_json["ok"])
+        self.assertTrue(usageswitch.counting())
+
+    def test_a_folder_of_somebody_else_is_left_alone_and_named(self):
+        """Also as shipped, with the main switch off."""
+        theirs = self.write(os.path.join(self.usage, "2026-01-05.jsonl"), "theirs\n")
+        for word in ("on", "off"):
+            code, out, err = self.set(word)
+            self.assertEqual((code, out), (1, ""), word)
+            self.assertIn("%s was not made by memfor" % self.usage, err)
+            self.assertEqual(self.read(theirs), "theirs\n")
+        self.assertEqual(self.saved(), [CHOICE + "=no"], "the no counts all the same")
 
     # --- a wrong value -------------------------------------------------------
     def test_a_wrong_value_is_refused_and_changes_nothing(self):

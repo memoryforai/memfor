@@ -16,11 +16,19 @@ from _parity_merge_rows import LOCAL, _row  # noqa: E402
 USAGE_ROWS = [
     _row("mod:unit:usageswitch", "modularity",
          "The switches of memfor's count of its own use own their module "
-         "(`agentware_lib.ops.metrics.usageswitch`): shipped off, only a yes "
-         "counts, no file of a checkout can switch it on, and switching off "
-         "deletes the numbers and nothing else",
+         "(`agentware_lib.ops.metrics.usageswitch`): shipped off, only a yes with its "
+         "proof counts, no variable and no file of a checkout can switch it on, and a "
+         "folder that memfor did not make is never used",
          LOCAL, 73, "tests.unit.ops.test_usageswitch",
          "ship the main switch on: people would be counted who were never asked"),
+    _row("mod:unit:usageconsent", "modularity",
+         "What a yes and a no about the usage numbers do owns its module "
+         "(`agentware_lib.ops.metrics.usageconsent`): a no holds wherever it stands and "
+         "whatever goes wrong while it is saved, only a clear no deletes, and only what "
+         "memfor made",
+         LOCAL, 73, "tests.unit.ops.test_usageconsent",
+         "delete although no clear no stands there: a slip in the file would cost the "
+         "numbers"),
     _row("mod:unit:usagecount", "modularity",
          "The counter of memfor's own use owns its module "
          "(`agentware_lib.ops.metrics.usagecount`): one line for each command that "
@@ -99,6 +107,14 @@ USAGE_ROWS = [
          "one closed form, and a message with anything else is refused as a whole",
          LOCAL, 73, "tests.unit.ops.test_usagemessage",
          "leave a key that is not in the form alone: a name could leave the PC in it"),
+    _row("mod:unit:usagesource", "modularity",
+         "What of a copy of memfor is public owns its module "
+         "(`agentware_lib.ops.metrics.usagesource`): a name or a number leaves the PC only "
+         "if it stands in a commit of our public main branch, whatever the person changed, "
+         "added or tagged",
+         LOCAL, 73, "tests.unit.ops.test_usagesource",
+         "look for the address of our repository only at the beginning: the names of a "
+         "private one that is called alike would leave the PC"),
     _row("mod:unit:usagedue", "modularity",
          "Which day is sent and when owns its module (`agentware_lib.ops.metrics.usagedue`): "
          "a day is over on both clocks, the sending starts at most once a day, and after a no "

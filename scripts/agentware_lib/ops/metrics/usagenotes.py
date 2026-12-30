@@ -2,10 +2,11 @@
 
 Owns: looker(), which says of one action which notes its answer showed, which it opened
 and which skills it used; what counts as opening a note or a skill, with the Read tool or
-with a shell command; how a command is cut into its pieces; SHIPPED, the names of the
-skills of memfor; memory() and skills(), which add it up for one day.
+with a shell command, where a path that a `grep` looks for is none; is_search(), which says
+whether an action searches in the memory; how a command is cut into its pieces; SHIPPED, the
+names of the skills of memfor; memory() and skills(), which add it up for one day.
 Does NOT own: the walk through the logs and which chat is a review (the sibling
-usagechats); what an action is, whether it failed and which answer is that of a search
+usagechats); what an action is, whether it failed and how the answer of a search looks
 (the sibling usagefailures); the index and the clock of the PC (the caller gives both);
 the searches and the saved notes that the counter knows (the siblings usagecount and
 usageday).
@@ -56,9 +57,26 @@ _WRITES = re.compile(r">|(?:^|[(\s])(?:tee|mv|cp|rm|sed -i|Set-Content|Add-Conte
 _NOWHERE = re.compile(r">>?&?\s*(?:/dev/null|\$null|NUL\b)|>&\d")
 _WORD = re.compile(r"[\w./-]+")
 
+_SHELLS = ("Bash", "PowerShell")
+#: The program in front of the word `recall`: by its name, in quotes or in a variable.
+_MEMFOR = re.compile(r"""(?:^|[/\\(])agentware(?:\.\w+)?$|^""$|^\$""")
+
+#: These carry out a text: `bash -c "…"`, also with other options before it, and `eval "…"`.
+_RUNS_TEXT = re.compile(r"\s*(?:(?:\S*/)?(?:ba|z|da)?sh(?:\.exe)?(?:\s+-\w+)*\s+-\w*c|eval)\s")
+
+#: A word of a command, with its quotes.
+_SHELL_WORD = re.compile(r"""(?:'[^']*'|"(?:\\.|[^"\\])*"|\\.|[^\s'"\\])+""", re.S)
+#: The options of these two that have a word of their own behind them; -e and -f say what to
+#: look for. In `grep` -r is another one than in `rg`.
+_SHORT_WITH_WORD = {"grep": "ABCmdDef", "rg": "ABCmdgtTjMrEef"}
+_LONG_WITH_WORD = frozenset((
+    "--regexp", "--file", "--glob", "--iglob", "--type", "--type-not", "--max-count",
+    "--context", "--after-context", "--before-context", "--include", "--exclude",
+    "--exclude-dir", "--max-depth"))
+
 _SHOWS_ALL = re.compile(r"\s*(?:cat|Get-Content)\s"
                         r"(?!.*\s-(?:TotalCount|Head|First|Tail|Last)\b)", re.S)
-_SHOWS_FIRST = re.compile(r"""\s*(?:sed -n ['"]?1,(\d+)p|head -(?:n ?)?(\d+)\b)""")
+_SHOWS_FIRST = re.compile(r"""\s*(?:sed -n ['"]?1,(\d{1,9})p|head -(?:n ?)?(\d{1,9})\b)""")
 
 #: `shown` and `opened` are sets of paths as in the index, `skills` one of names.
 Used = collections.namedtuple("Used", "shown opened skills")
@@ -109,6 +127,72 @@ def _pieces(command):
 
 def _reads(piece):
     return bool(_READS.search(piece.bare)) and not _WRITES.search(piece.bare)
+
+
+def _carried_out(piece):
+    """What a shell carries out inside the quotes of this piece: all of it for `bash -c "…"`
+    and `eval "…"`, and each `$(…)` between two `"`."""
+    texts = [sign["quoted"] for sign in _SIGNS.finditer(piece.text) if sign["quoted"]]
+    if _RUNS_TEXT.match(piece.bare):
+        return [text[1:-1].replace('\\"', '"') for text in texts]
+    return [part for text in texts if text[0] == '"' for part in text[1:-1].split("$(")[1:]]
+
+
+def _searches(command, depth=2):
+    if "recall" not in command:
+        return False
+    for piece in _pieces(command):
+        words = piece.bare.split()
+        if ("recall" in words and not _READS.match(piece.bare.strip())
+                and any(map(_MEMFOR.search, words[:words.index("recall")]))):
+            return True
+        if depth and any(_searches(text, depth - 1) for text in _carried_out(piece)):
+            return True
+    return False
+
+
+def is_search(name, given):
+    """Does this action search in the memory? The answer alone does not say it: the same words
+    stand in a log or a worklog that somebody opens."""
+    command = given.get("command")
+    if name not in _SHELLS or not isinstance(command, str):
+        return name.startswith("mcp__") and name.endswith("__recall")
+    return _searches(command)
+
+
+# --- what a command opens ----------------------------------------------------
+def _option(word, name):
+    """(does this option of `grep` or `rg` say what to look for, does the word after it belong
+    to it?) Short ones can stand together, up to the first that has a word of its own."""
+    if word.startswith("--"):
+        return word.partition("=")[0] in ("--regexp", "--file"), word in _LONG_WITH_WORD
+    place = next((number for number, letter in enumerate(word)
+                  if letter in _SHORT_WITH_WORD[name]), None)
+    return (False, False) if place is None else (word[place] in "ef", place == len(word) - 1)
+
+
+def _what_it_opens(text):
+    """The text of a piece. That of a `grep` or `rg` without what it looks for: a path there
+    is no file that it opens."""
+    words = _SHELL_WORD.findall(text)
+    names = [word.rpartition("/")[2] for word in words]
+    place = next((names.index(name) for name in _SHORT_WITH_WORD if name in names), None)
+    if place is None:
+        return text
+    opened, pattern, options, rest = [], False, True, iter(words[place + 1:])
+    for word in rest:
+        if options and word == "--":
+            options = False
+        elif options and word.startswith("-"):
+            says_it, has_word = _option(word, names[place])
+            pattern = pattern or says_it
+            if has_word:
+                next(rest, None)
+        elif pattern:
+            opened.append(word)
+        else:
+            pattern = True
+    return " ".join(opened)
 
 
 # --- notes -------------------------------------------------------------------
@@ -191,9 +275,9 @@ def looker(created, ships):
         if name == "Read" and isinstance(path, str):
             return (_notes(path, known, depth),
                     _skill_files(path, ships) if _reads_whole(given) else set())
-        if name in ("Bash", "PowerShell") and isinstance(command, str):
+        if name in _SHELLS and isinstance(command, str):
             pieces = _pieces(command)
-            read = "\n".join(piece.text for piece in pieces if _reads(piece))
+            read = "\n".join(_what_it_opens(piece.text) for piece in pieces if _reads(piece))
             return _notes(read, known, depth), _skills_of_command(pieces, ships)
         return set(), set()
 
@@ -214,14 +298,29 @@ def _counted(actions, since):
             if action.came is not None and action.came >= since]
 
 
+def _first_shown(actions):
+    """{note: (the search that showed it first, the first one of another message)}, the second
+    None if there is none. No other search of a long chat matters."""
+    first = {}
+    for search in sorted((action for action in actions if action.searched),
+                         key=lambda search: search.answered):
+        for note in search.used.shown:
+            before = first.get(note)
+            if before is None:
+                first[note] = (search, None)
+            elif before[1] is None and before[0].message != search.message:
+                first[note] = (before[0], search)
+    return first
+
+
 def _found_and_opened(actions, day):
     """Was a note opened on `day` by an action that was sent when the agent knew the
     answer of a search that showed it? The others of its message were written before."""
-    searches = [action for action in actions if action.searched]
-    return any(action.used.opened & search.used.shown
+    shown = _first_shown(actions)
+    return any(search is not None and search.answered < action.sent
+               and search.message != action.message
                for action in actions if action.used.opened and _on(action.came, day)
-               for search in searches
-               if search.answered < action.sent and search.message != action.message)
+               for note in action.used.opened for search in shown.get(note, ()))
 
 
 def _first_times(chat, since, field):
@@ -273,6 +372,7 @@ _EXPORTS = [
     "SHIPPED",
     "Used",
     "WHOLE",
+    "is_search",
     "looker",
     "memory",
     "skills",

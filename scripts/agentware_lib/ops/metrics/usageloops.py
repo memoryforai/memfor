@@ -29,15 +29,15 @@ import os
 import re
 
 import agentware_lib.ops.fleet as fleet
-import agentware_lib.ops.metrics.metricsemit as metricsemit
 import agentware_lib.ops.metrics.metricspricing as metricspricing
 import agentware_lib.ops.metrics.usagechats as usagechats
 import agentware_lib.ops.metrics.usagecount as usagecount
 import agentware_lib.ops.reviewschema as reviewschema
 import agentware_lib.ops.sessionparse as sessionparse
 
-#: A loop without an end is given up this long after its last sign of life.
-GIVEN_UP = datetime.timedelta(hours=24)
+#: A loop without an end is given up this long after its last sign of life. A laptop can
+#: sleep over a long weekend.
+GIVEN_UP = datetime.timedelta(days=4)
 
 #: The loop ended before it claimed its plan, so the counter saw no start.
 REFUSED = ("pre_hook_abort", "premise_falsified")
@@ -58,10 +58,14 @@ _AUTO = "auto"
 _LATE = datetime.timedelta(seconds=20)
 #: A longer silence in the chats of a step is a PC asleep.
 SLEEP_SECONDS = 60 * 60
-#: A step without a chat that took less did nothing, also if there are no chats at all.
+_EVER = datetime.datetime(2020, 1, 1, tzinfo=datetime.timezone.utc)
+
+#: A step without a chat that took less did nothing: at the usage limit no chat is copied. A
+#: longer one was a try, because Codex writes no chats at all.
 _EMPTY_SECONDS = 60
-#: More than any step takes and any plan has. Such a number in the log is damaged.
-_TOO_MUCH = 10 ** 8
+#: More seconds than a step takes, and more tasks than a plan has. Such a number in the log
+#: is damaged.
+_TOO_LONG, _TOO_MANY = 10 ** 6, 10 ** 4
 
 #: `plan` is the name of the plan as _plan() writes it, and `at` when the step ended.
 #: `total` and `done` are the tasks of the whole plan after it. `finished` is how many of
@@ -96,30 +100,61 @@ def _numbers(line):
     found = [line.get(name) for name in (
         "phase_wall_s", "tasks_total", "tasks_remaining", "tasks_done_delta",
         "self_heal_count")]
-    if all(type(number) is int and 0 <= number < _TOO_MUCH for number in found):
+    if all(type(number) is int and 0 <= number < most for number, most in zip(
+            found, (_TOO_LONG,) + (_TOO_MANY,) * 4)):
         return found
     return None
 
 
+def _lines(path, holes):
+    """The lines of the log with a time. Around the damaged ones something is missing, and
+    these times go to `holes`. An empty log has lost everything: it begins with a line."""
+    try:
+        if os.path.getsize(path) == 0:
+            holes.append((_EVER, usagechats._written(path)))
+            return
+        for line, at in usagechats.without_damaged(path, holes, "ts"):
+            if at is not None:
+                yield line, at
+    except OSError:  # no loop ran yet
+        return
+
+
 def _read_log(kdir):
-    """The steps and the ends in the log, by time. Every other line is left out."""
-    steps, ends = [], []
-    for line in metricsemit._read_metrics_jsonl(kdir):
-        name, at = line.get("feature"), sessionparse._parse_iso(line.get("ts"))
-        if (not isinstance(name, str) or not _NAME.fullmatch(name)
-                or at is None or at.tzinfo is None):
+    """The steps and the ends in the log, by time, and the holes() in it. Every other line
+    is left out."""
+    path = os.path.join(kdir, "logs", "metrics.jsonl")
+    return sessionparse._cached_by_key(
+        ("usage_loops", path), sessionparse._file_key(path), lambda: _read_lines(path))
+
+
+def _read_lines(path):
+    steps, ends, holes = [], [], []
+    for line, at in _lines(path, holes):
+        name = line.get("feature")
+        if not all(isinstance(line.get(field), (str, type(None)))
+                   for field in ("feature", "event", "phase")):
+            holes.append((at, at))
+            continue
+        if name is None or not _NAME.fullmatch(name):
             continue
         if line.get("event") == "terminal":
             ends.append(End(_plan(name), at, _outcome(line.get("outcome"))))
         elif not line.get("event") and line.get("phase") in _PARTS:
             numbers = _numbers(line)
             if numbers is None:
+                holes.append((at, at))
                 continue
             seconds, total, still_open, finished, repairs = numbers
             steps.append(Step(_plan(name), at, line["phase"], seconds, total,
                               total - still_open, finished, repairs, []))
     return (sorted(steps, key=lambda step: step.at),
-            sorted(ends, key=lambda end: end.at))
+            sorted(ends, key=lambda end: end.at), holes)
+
+
+def holes(kdir):
+    """[(from when, until when)]: something of the log is missing there."""
+    return _read_log(kdir)[2]
 
 
 # --- whose start it is -------------------------------------------------------
@@ -168,10 +203,18 @@ def _step_of(chat, steps, until):
     return max(fitting, key=shared, default=None)
 
 
-def _reviewed(chat, steps):
-    """The plan whose part "after" ended last before the review `chat` began."""
-    before = [step for step in steps if step.part == "post" and step.at <= chat.times[0]]
-    return before[-1].plan if before else None
+def _waits_for_review(step):
+    """The greatest of these is the last step of the loop that is in its review: one that
+    ended its part "after", which can be left out, before any other."""
+    return step.part == "post", step.at
+
+
+def _reviewed(chat, lines):
+    """The plan that was in its review when `chat` began. `lines` are all steps and ends, by
+    time: a plan whose last line before it is an end was over."""
+    last = {line.plan: line for line in lines if line.at <= chat.times[0]}
+    waiting = [line for line in last.values() if isinstance(line, Step)]
+    return max(waiting, key=_waits_for_review).plan if waiting else None
 
 
 def _awake(begin, end, chats):
@@ -214,15 +257,15 @@ def _with_steps(run, steps, chats, until):
 
 
 def _with_reviews(found, chats):
-    """Give each chat of a review to the run whose part "after" ended last before it,
-    out of those that were not over yet."""
+    """Give each chat of a review to the run that was in its review: all of its steps were
+    over, and it was not."""
     for chat in chats:
         if chat.part != usagechats.REVIEW:
             continue
         begun = _second(chat.times[0])
-        fitting = [(step.at, number) for number, run in enumerate(found)
-                   for step in run.steps if step.part == "post" and step.at <= begun
-                   and (run.end is None or begun <= run.end)]
+        fitting = [(_waits_for_review(run.steps[-1]), number)
+                   for number, run in enumerate(found) if run.steps
+                   and run.steps[-1].at <= begun and (run.end is None or begun <= run.end)]
         if fitting:
             found[max(fitting)[1]].reviews.append(chat)
     return found
@@ -269,15 +312,16 @@ def runs(kdir, starts, since, until, key, chats=()):
     the same `until`; without them a run has no chats, and its lines are its only signs
     of life.
     """
-    steps, ends = _read_log(kdir)
+    steps, ends, _holes = _read_log(kdir)
     found = [Run(end.plan, end.at, end.at, end.outcome, [], [], []) for end in ends
              if end.outcome in REFUSED and since <= end.at < until]
     starts = [line for line in starts if since <= line["t"] < until]
     begun = _begun(kdir, starts, {line.plan for line in steps + ends}, key)
     chats_of = collections.defaultdict(list)
+    lines = sorted(steps + ends, key=lambda line: line.at)
     for chat in chats:
         if chat.part is not None:
-            chats_of[_reviewed(chat, steps) if chat.part == usagechats.REVIEW
+            chats_of[_reviewed(chat, lines) if chat.part == usagechats.REVIEW
                      else _plan(chat.plan)].append(chat)
     for plan, times in begun.items():
         own_steps = [step for step in steps if step.plan == plan]
@@ -297,7 +341,6 @@ def runs(kdir, starts, since, until, key, chats=()):
 def work(run):
     """What became of the steps of `run`: the tasks they finished, the tries without a
     result, the steps around the tasks, and the empty ones."""
-    has_chats = bool(run.lost) or any(step.chats for step in run.steps)
     tasks, tries, around, empty = [], [], [], []
     for step in run.steps + run.lost:
         if step.part != "main" or (step.repairs and not step.finished):
@@ -305,8 +348,8 @@ def work(run):
         elif step.finished:
             tasks.append(Task(step.at, step.finished, tries + [step]))
             tries = []
-        elif not step.chats and (has_chats or step.seconds < _EMPTY_SECONDS):
-            empty.append(step)  # at the usage limit no chat is copied
+        elif not step.chats and step.seconds < _EMPTY_SECONDS:
+            empty.append(step)
         else:
             tries.append(step)
     return Work(tasks, tries, around, empty)
@@ -319,9 +362,9 @@ def _part_seconds(run):
     seconds = {name: sum(step.seconds for step in run.steps if step.part == part)
                for name, part in (("before", "pre"), ("tasks", "main"),
                                   ("after", "post"))}
-    after = [step.at for step in run.steps if step.part == "post"]
-    if after:  # the review writes no time of its own
-        seconds["review"] = _awake(after[-1], run.end, run.reviews)
+    if run.reviews or (run.steps and run.steps[-1].part == "post"):
+        # The review writes no time of its own.
+        seconds["review"] = _awake(run.steps[-1].at, run.end, run.reviews)
     return seconds
 
 
@@ -422,7 +465,7 @@ def unfinished(found, day):
     if not tries:
         return {}
     return {"tokens": _tokens(_chats(step for _run, step in tries),
-                              [run for run, _step in tries])}
+                              [run for run, _step in tries]) or NO_TOKENS}
 
 
 def _over(chat, run):
@@ -472,14 +515,13 @@ def _review_files(kdir, run):
     The next run of the plan writes over them, so their time decides. The log has whole
     seconds, and the end is often written in the same second as the file.
     """
-    after = [step.at for step in run.steps if step.part == "post"]
-    if not after:
+    if not run.steps:
         return []
     folders = [os.path.join(kdir, "work", *parts, ".loop")
                for parts in ((run.plan,), (_AUTO, run.plan))]
     return [path for folder in folders for path in glob.glob(
                 os.path.join(glob.escape(folder), "adversarial-review-round-*.json"))
-            if after[-1].timestamp() <= int(os.path.getmtime(path))
+            if run.steps[-1].at.timestamp() <= int(os.path.getmtime(path))
             <= run.end.timestamp()]
 
 
@@ -530,6 +572,7 @@ _EXPORTS = [
     "SLEEP_SECONDS",
     "UNKNOWN",
     "around",
+    "holes",
     "loops",
     "models",
     "reviews",

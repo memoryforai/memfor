@@ -23,19 +23,12 @@ if os.path.join(REPO_ROOT, "scripts") not in sys.path:
     sys.path.insert(0, os.path.join(REPO_ROOT, "scripts"))
 
 import agentware_lib.features.installrecord as installrecord  # noqa: E402
+import agentware_lib.ops.metrics.usageconsent as usageconsent  # noqa: E402
 import agentware_lib.ops.metrics.usageswitch as usageswitch  # noqa: E402
 
 FIELDS = {"installId", "installedAt", "platform", "architecture",
           "packageVersion", "pythonVersion", "harnessInstalled",
           "installMethod", "result", "missingPrograms", "usageMetrics"}
-
-
-def _git_answers(origin="https://github.com/memoryforai/memfor.git", clean=0):
-    def answer(_target, *args, **_kwargs):
-        text = {"remote": origin, "rev-parse": "de34e10"}.get(args[0], "")
-        return types.SimpleNamespace(returncode=clean if args[0] == "diff" else 0,
-                                     stdout=text + "\n")
-    return answer
 
 
 class InstallrecordTest(unittest.TestCase):
@@ -49,11 +42,14 @@ class InstallrecordTest(unittest.TestCase):
         for name, value in (
                 ("record_path", lambda: self.path),
                 ("_has", lambda program: program in self.present),
-                ("_package_version", lambda target=None: "main@de34e10"),
                 ("_hand_over", self._hand_over)):
             patch = mock.patch.object(installrecord, name, value)
             patch.start()
             self.addCleanup(patch.stop)
+        patch = mock.patch.object(installrecord.usagesource, "version",
+                                  lambda _target: "main@de34e10")
+        patch.start()
+        self.addCleanup(patch.stop)
         self.state = "off"
         # The choice about the usage numbers is read for real, from this folder only.
         self.settings = os.path.join(os.path.dirname(self.path), "config.env")
@@ -64,10 +60,12 @@ class InstallrecordTest(unittest.TestCase):
         os.environ.pop(usageswitch.CHOICE_KEY, None)
         os.environ.pop(usageswitch.GATE_KEY, None)
 
-    def _choose(self, word):
+    def _choose(self, word, proof=True):
         os.makedirs(os.path.dirname(self.settings), exist_ok=True)
         with open(self.settings, "w", encoding="utf-8") as f:
             f.write("%s=%s\n" % (usageswitch.CHOICE_KEY, word) if word else "")
+        if word == "yes" and proof:
+            self.assertEqual(usageconsent._prove(), "")
 
     def _usage(self):
         return self._saved()["record"]["usageMetrics"]
@@ -181,6 +179,11 @@ class InstallrecordTest(unittest.TestCase):
                 self._run()
                 self.assertEqual(self._usage(), value)
 
+    def test_a_yes_that_nobody_was_asked_for_is_no_answer(self):
+        self._choose("yes", proof=False)
+        self._run()
+        self.assertEqual(self._usage(), "not-asked")
+
     def test_a_yes_or_a_no_stays_after_a_later_change(self):
         for first, later in (("yes", "no"), ("no", "yes"), ("yes", None), ("no", None)):
             with self.subTest((first, later)):
@@ -238,7 +241,7 @@ class InstallrecordTest(unittest.TestCase):
                 "registration": "off"}, word)
 
     def test_the_record_makes_no_folder_for_the_numbers(self):
-        self._choose("yes")
+        self._choose("yes", proof=False)
         self._run()
         self.assertEqual(sorted(os.listdir(os.path.dirname(self.path))),
                          ["config.env", "install.json"])
@@ -351,42 +354,6 @@ class ComputerTest(unittest.TestCase):
                     mock.patch.dict(os.environ):
                 os.environ.pop("PROCESSOR_ARCHITEW6432", None)
                 self.assertEqual(installrecord._architecture(), word, name)
-
-    def test_only_a_public_unchanged_commit_is_named(self):
-        cases = (
-            ("1.2.3", _git_answers(), True, "1.2.3"),
-            (None, _git_answers(), True, "main@de34e10"),
-            (None, _git_answers("git@github.com:memoryforai/memfor.git"), True,
-             "main@de34e10"),
-            (None, _git_answers("https://github.com/somebody/memfor.git"), True,
-             "changed"),
-            (None, _git_answers(), False, "changed"),
-            (None, _git_answers(clean=1), True, "changed"))
-        for version, answer, public, word in cases:
-            with mock.patch.object(installrecord.pkgapply, "_pkg_version",
-                                   lambda _t: version), \
-                    mock.patch.object(installrecord, "_git", answer), \
-                    mock.patch.object(installrecord, "_is_ancestor",
-                                      lambda *_a: public):
-                self.assertEqual(installrecord._package_version(), word)
-
-    def test_a_copy_without_git_names_the_number_in_its_version_file(self):
-        def never(*_args, **_kwargs):
-            self.fail("git was asked about a folder that is no checkout")
-        with tempfile.TemporaryDirectory() as home, \
-                mock.patch.object(installrecord, "_git", never), \
-                mock.patch.object(installrecord.pkgapply, "_pkg_version", never):
-            os.mkdir(os.path.join(home, ".git"))  # a home folder kept in git
-            engine = os.path.join(home, "0.0.1")
-            os.mkdir(engine)
-            self.assertEqual(installrecord._package_version(engine), "unknown")
-            for text, word in (("0.0.1\n", "0.0.1"), ("0.0.1-10\r\n", "0.0.1-10"),
-                               ("v0.0.1\n", "unknown"), ("0.0.1-rc1\n", "unknown"),
-                               ("0.0.1+C:/home/somebody\n", "unknown"), ("", "unknown")):
-                with open(os.path.join(engine, "VERSION"), "w", encoding="utf-8",
-                          newline="") as f:
-                    f.write(text)
-                self.assertEqual(installrecord._package_version(engine), word, text)
 
     def test_a_broken_sender_is_a_failed_registration_and_no_error(self):
         for program in (os.devnull, os.path.join("no", "such", "file.py")):

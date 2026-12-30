@@ -21,10 +21,10 @@ import datetime
 import os
 import re
 
+import agentware_lib.ops.metrics.usagechats as usagechats
 import agentware_lib.ops.metrics.usageloops as usageloops
 import agentware_lib.ops.planauthor.planstate as planstate
 import agentware_lib.ops.planmarkers as planmarkers
-import agentware_lib.ops.sessionparse as sessionparse
 
 #: So long nothing happens before a plan counts as stopped or as never started.
 QUIET = datetime.timedelta(days=14)
@@ -39,8 +39,8 @@ def _status(text, moment):
     """The status of the plan `text` at `moment`. The header has the one of today."""
     changes = []
     for time, old, new in _STATUS_LINE.findall(text.partition(_STATUS_LOG)[2]):
-        at = sessionparse._parse_iso(time)
-        if at is not None and at.tzinfo is not None:
+        at = usagechats.moment_of(time)
+        if at is not None:
             changes.append((at, old, new))
     changes.sort(key=lambda change: change[0])
     before = [new for at, _old, new in changes if at < moment]
@@ -116,7 +116,7 @@ def plans(kdir, made, found, since, until, key, day):
     `made` are the lines `plan-new` of the counter, their time as a datetime, `found` the
     runs that usageloops worked out with the same `since`, `until` and `key`.
     """
-    steps, ends = usageloops._read_log(kdir)
+    steps, ends, _holes = usageloops._read_log(kdir)
     lines_of, runs_of = collections.defaultdict(list), collections.defaultdict(list)
     for line in steps + ends:
         lines_of[line.plan].append(line)

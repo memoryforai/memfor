@@ -27,6 +27,11 @@ def call(key, at, tool="Bash", message=None, **given):
         {"type": "tool_use", "id": key, "name": tool, "input": given}])
 
 
+def search(key, at, **more):
+    """An action that searches in the memory."""
+    return call(key, at, command="scripts/agentware recall x", **more)
+
+
 def result(key, at, text="fine", failed=False):
     return line("user", at, content=[
         {"type": "tool_result", "tool_use_id": key, "content": text, "is_error": failed}])
@@ -102,6 +107,17 @@ class ToolsAndKindsTest(ActionsTestCase):
                 ("Exit code 1", "exit-code"),
                 ("Exit code 127\nbash: foo: command not found", "not-found"),
                 ("Exit code 1270", "exit-code"),
+                ("Exit code 127", "exit-code"),  # a Windows program that ended with -1
+                ("Exit code 127\nTraceback: x", "exit-code"),
+                ("Exit code 127\n/x/run.sh: line 3: ./y: No such file or directory",
+                 "not-found"),
+                ("Exit code 1\njqq : The term 'jqq' is not recognized as the name of a cmdlet,"
+                 " function, script file", "not-found"),
+                ("Exit code 1\nmore\njqq: The term 'jqq' is not recognized as a name of a\n"
+                 "cmdlet, function", "not-found"),
+                ("Exit code 1\n'jqq' is not recognized as an internal or external command,",
+                 "not-found"),
+                ("Exit code 1\nThe format is not recognized as valid", "exit-code"),
                 ("Command timed out after 2m 0s", "timeout"),
                 ("Exit code 143\nCommand timed out after 2m 0s Working", "timeout"),
                 ("Exit code 1\nThe Command timed out after a while", "exit-code"),
@@ -141,7 +157,14 @@ class ToolsAndKindsTest(ActionsTestCase):
                 "This command passes a secret on",
                 "Dangerous rm operation on a critical path",
                 "Dangerous rmdir operation on a critical path",
-                "<tool_use_error>Permission to use Read has been denied"):
+                "<tool_use_error>Permission to use Read has been denied",
+                "Claude requested permissions to use a tool, but you haven't granted it yet.",
+                "PreToolUse:mcp__x__y hook error: no",
+                "[Tool call not completed: your task was stopped. The call may have run in",
+                "[Tool call did not complete: the turn was ended to deliver the message",
+                "[Tool call interrupted: the session ended before this call's result was",
+                "ls in 'C:\\x' was blocked. For security, Claude Code may only read files in",
+                *(example for _begins, example in usagefailures.REFUSED)):
             with self.subTest(text):
                 self.assertEqual(self.failed(text), (1, {}))
         found = self.numbers()
@@ -152,7 +175,12 @@ class ToolsAndKindsTest(ActionsTestCase):
                 ("Exit code 1\nls: Permission to use x: Permission denied", "Bash",
                  {"command": {"exit-code": 1}}),
                 ("Access denied. Permission to use this page", "WebFetch",
-                 {"web": {"other": 1}})):
+                 {"web": {"other": 1}}),
+                ("Exit code 1\n/x was blocked. For security, Claude Code may only y", "Bash",
+                 {"command": {"exit-code": 1}}),
+                ("The hook says: This command requires approval", "Bash",
+                 {"command": {"other": 1}}),
+                ("[Tool call log] x", "Bash", {"command": {"other": 1}})):
             with self.subTest(text):
                 self.assertEqual(self.failed(text, tool), (0, expected))
 
@@ -166,7 +194,7 @@ class ToolsAndKindsTest(ActionsTestCase):
 
     def test_an_answer_in_blocks(self):
         self.assertEqual(self.failed([
-            {"type": "image"}, {"type": "text", "text": "Exit code 127\nx"}]),
+            {"type": "image"}, {"type": "text", "text": "Exit code 127\nx: not found"}]),
             (0, {"command": {"not-found": 1}}))
 
 
@@ -335,10 +363,12 @@ class AfterTest(ActionsTestCase):
                 ([call("b", "10:00:05", "WebSearch"), result("b", "10:00:06")], "web"),
                 ([call("b", "10:00:05", command="make", description="Again")], "same"),
                 ([call("b", "10:00:05", "PowerShell", command="make")], "other"),
-                ([call("b", "10:00:05"), result("b", "10:00:06", "x\n" + FOUND)], "note"),
-                ([call("b", "10:00:05"), result("b", "10:00:06", FOUND_JSON)], "note"),
-                ([call("b", "10:00:05"), result("b", "10:00:06", FOUND_PLANS)], "other"),
-                ([call("b", "10:00:05", command="recall x")], "other")):
+                ([search("b", "10:00:05"), result("b", "10:00:06", "x\n" + FOUND)], "note"),
+                ([search("b", "10:00:05"), result("b", "10:00:06", FOUND_JSON)], "note"),
+                ([search("b", "10:00:05"), result("b", "10:00:06", FOUND_PLANS)], "other"),
+                ([call("b", "10:00:05", command="cat x"), result("b", "10:00:06", FOUND)],
+                 "other"),
+                ([search("b", "10:00:05")], "other")):
             with self.subTest(word, later=later):
                 self.assertEqual(self.after(*later), word)
 
@@ -372,8 +402,9 @@ class AfterTest(ActionsTestCase):
         again = ("d", "Bash", {"command": "make"})
         self.assertEqual(self.after(*together(ls, again)), "same")
         self.assertEqual(self.after(*together(ls, again, web)), "web")
+        found = ("b", "Bash", {"command": "scripts/agentware recall x"})
         self.assertEqual(self.after(
-            *together(ls, again, web), result("b", "10:00:06", FOUND)), "note")
+            *together(found, again, web), result("b", "10:00:06", FOUND)), "note")
 
     def test_the_answer_of_the_first_stands_between_two_sent_together(self):
         self.assertEqual(self.after(
@@ -388,7 +419,7 @@ class AfterTest(ActionsTestCase):
             result("a", "10:00:01", "Exit code 1", True),
             call("c", "10:00:02", "WebSearch", message="m"),
             result("b", "10:00:03"), result("c", "10:00:03"),
-            call("d", "10:00:04"), result("d", "10:00:05", FOUND))
+            search("d", "10:00:04"), result("d", "10:00:05", FOUND))
         self.assertEqual(found["after"], {"note": 1})
 
     def test_a_helper_and_its_chat_have_nothing_to_do_with_each_other(self):
@@ -474,7 +505,7 @@ class WhichDayTest(ActionsTestCase):
 
     def test_a_search_that_ended_after_midnight(self):
         self.log(call("a", "23:59:00"), result("a", "23:59:01", "Exit code 1", True),
-                 call("b", "23:59:59", command="recall x"),
+                 search("b", "23:59:59"),
                  result("b", NEXT + "T00:00:01", FOUND))
         self.assertEqual(self.numbers()["after"], {"other": 1})
 

@@ -2,15 +2,15 @@
 
 Owns: the closed form of the daily message, with every key, every word and the limit of every
 number; allowed(), which says whether a message has exactly this form and is small enough;
-which places in our source and which classes of errors exist; with_known_names(), which puts
-`other` for those that an update took away.
+which classes of errors Python has; with_known_names(), which puts `other` for each name in a
+crash that is not public.
 Does NOT own: working out a day (the sibling usageday); the id of a memory (the sibling
-usageswitch); making the message and deciding when it goes; sending, for which this package
-has no code at all; the words of the other parts (their modules have them, here they are only
-put together).
+usageswitch); which names and numbers of this copy are public (the sibling usagesource);
+making the message and deciding when it goes; sending, for which this package has no code at
+all; the words of the other parts (their modules have them, here they are only put together).
 Layer deps: ops -> core (paths), DOWNWARD; ops.fleet, ops.reviewschema and the siblings
-metricspricing, usagecards, usagechats, usageday, usagefailures, usageloops and usagenotes,
-same layer.
+metricspricing, usagecards, usagechats, usageday, usagefailures, usageloops, usagenotes and
+usagesource, same layer.
 Fan-in: 1 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 WHAT IS NOT IN THE FORM DOES NOT LEAVE. One thing that is not in it, and the whole message is
@@ -20,13 +20,10 @@ summary needs a place here, or no day is sent any more; a test compares the two.
 It loads all parts of the summary, so the counter (usagecount, usagedue) does not import it.
 """
 
-import ast
 import builtins
 import collections
 import datetime
-import functools
 import json
-import os
 import re
 import uuid
 
@@ -39,6 +36,7 @@ import agentware_lib.ops.metrics.usageday as usageday
 import agentware_lib.ops.metrics.usagefailures as usagefailures
 import agentware_lib.ops.metrics.usageloops as usageloops
 import agentware_lib.ops.metrics.usagenotes as usagenotes
+import agentware_lib.ops.metrics.usagesource as usagesource
 import agentware_lib.ops.reviewschema as reviewschema
 
 #: The most bytes of a message, written as JSON the way the sender writes it.
@@ -90,44 +88,10 @@ def _words(*words):
     return frozenset(words)
 
 
-# --- our own source ----------------------------------------------------------
-_NAMED = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
-_INNER = {ast.Lambda: "<lambda>", ast.GeneratorExp: "<genexpr>", ast.ListComp: "<listcomp>",
-          ast.DictComp: "<dictcomp>", ast.SetComp: "<setcomp>"}
-
-
-def _names_in(package):
-    """({module:function}, {class}) of the source in the folder `package`, named the way a
-    crash names them. A module can be a package itself: its `__init__.py`."""
-    found, classes = set(), set()
-    for folder, _folders, files in os.walk(package):
-        for file in files:
-            path = os.path.join(folder, file)
-            parts = os.path.relpath(path, package)[:-len(".py")].split(os.sep)
-            module = ".".join(parts[:-1] if parts[-1] == "__init__" else parts)
-            if not file.endswith(".py") or not module:
-                continue
-            try:
-                with open(path, encoding="utf-8") as f:
-                    tree = ast.parse(f.read())
-            except (OSError, ValueError, SyntaxError):
-                continue
-            names = {"<module>"}
-            for node in ast.walk(tree):
-                if isinstance(node, ast.ClassDef):
-                    classes.add(node.name)
-                if isinstance(node, _NAMED):
-                    names.add(node.name)
-                elif type(node) in _INNER:
-                    names.add(_INNER[type(node)])
-            found.update("%s:%s" % (module, name) for name in names)
-    return found, classes
-
-
-@functools.lru_cache(maxsize=None)
+# --- the names in a crash ----------------------------------------------------
 def _ours():
-    """What _names_in() says of our package. Read once, and only if there was a crash."""
-    return _names_in(os.path.join(paths.REPO_ROOT, "scripts", "agentware_lib"))
+    """({module:function}, {class}) of our own source, as far as it is public."""
+    return usagesource.names(paths.REPO_ROOT)
 
 
 #: The classes of errors in Python's own modules, those of usagecount._PYTHON. A crash has
@@ -166,9 +130,6 @@ def _is_error(value):
 
 # --- single values -----------------------------------------------------------
 _DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
-#: A release, a test version, a commit of the public main branch, or one of two words.
-_VERSION = re.compile(r"[0-9]{1,5}(?:\.[0-9]{1,5}){2}(?:-[0-9]{1,8})?|main@[0-9a-f]{7,12}"
-                      r"|changed|unknown")
 
 
 def _is_day(value):
@@ -191,7 +152,9 @@ def _is_id(value):
 
 
 def _is_version(value):
-    return type(value) is str and _VERSION.fullmatch(value) is not None
+    """The number of a release or a test version, or `unreleased`: never a commit."""
+    return type(value) is str and (
+        value == usagesource.UNRELEASED or usagesource.NUMBER.fullmatch(value) is not None)
 
 
 def _are_harnesses(value):
@@ -234,7 +197,6 @@ _MESSAGE = _Fields({
     "client": _Fields({
         "version": _is_version,
         "platform": _words("windows", "mac", "linux", "wsl", OTHER),
-        "architecture": _words("x64", "arm64", OTHER),
         "harness": _are_harnesses}, {}),
 }, {
     "team": _words("1", "2-5", "6-20", "21+"),
@@ -291,9 +253,9 @@ def allowed(message):
 
 
 def with_known_names(summary):
-    """`summary` with `other` for each place and class of a crash that this version does not
-    know. A crash is counted with the names of that day, and one that an update took away
-    would cost the whole day. The `summary` itself stays as it is."""
+    """`summary` with `other` for each place and class of a crash that is not public. A crash
+    is counted with the names of that day: one can be of the person's own code, or gone since
+    an update, and would cost the whole day. The `summary` itself stays as it is."""
     crashes = summary.get("failures", {}).get("crashes")
     if not crashes:
         return summary

@@ -329,8 +329,8 @@ class OverMidnightTest(LoopDayTestCase):
         self.assertEqual(self.both("startText", "steps", "count"), (1, None))
 
     def test_an_interrupted_loop(self):
-        self.start("10:00:00")
-        self.step("10:10:00", seconds=590)
+        self.start("2026-12-26T10:00:00Z")
+        self.step("2026-12-26T10:10:00Z", seconds=590)
         self.assertEqual(self.both("loops", "ended"), (None, {"interrupted": 1}))
 
     def test_a_plan_from_before_the_switching_on_is_not_a_new_one(self):
@@ -357,15 +357,15 @@ class WhichLogsTest(LoopDayTestCase):
         self.start("2026-12-20T10:00:00Z")
         self.end("2026-12-20T11:00:00Z")
         self.start("10:00:00")
-        self.assertEqual(self.read_since(), [moment(BEFORE + "T00:00:00")])
-        self.start(BEFORE + "T01:00:00", B)
+        four_days = moment("2026-12-25T00:00:00")
+        self.assertEqual(self.read_since(), [four_days])
+        self.start("2026-12-25T01:00:00Z", B)
         self.step("08:00:00", plan=B)
-        self.assertEqual(self.read_since(), [moment(BEFORE + "T00:00:00")])
-        self.start("2026-12-26T12:00:00Z", C)
-        for day in ("2026-12-27", BEFORE, DAY):
+        self.assertEqual(self.read_since(), [four_days])
+        self.start("2026-12-22T12:00:00Z", C)
+        for day in ("2026-12-24", BEFORE, DAY):
             self.step(day + "T11:00:00", plan=C)
-        self.assertEqual(self.read_since(), [moment(BEFORE + "T00:00:00"),
-                                             moment("2026-12-26T12:00:00Z")])
+        self.assertEqual(self.read_since(), [four_days, moment("2026-12-22T12:00:00Z")])
 
     def test_a_task_that_began_days_before_has_all_its_tokens(self):
         self.start("2026-12-26T12:00:00Z")
@@ -379,10 +379,10 @@ class WhichLogsTest(LoopDayTestCase):
 
     def test_a_chat_alone_keeps_a_loop_alive(self):
         """Its lines alone would give the loop up on the 28th."""
-        self.start("2026-12-27T08:00:00Z")
-        self.chat("2026-12-27T08:00:05Z", "2026-12-27T08:01:00Z", BEFORE + "T07:00:00",
+        self.start("2026-12-24T08:00:00Z")
+        self.chat("2026-12-24T08:00:05Z", "2026-12-24T08:01:00Z", "2026-12-26T07:00:00Z",
                   "06:00:00", "09:00:00", part="main", new=5)
-        self.step("09:00:10", seconds=176400, done=1, delta=1)
+        self.step("09:00:10", seconds=435600, done=1, delta=1)
         self.end("09:10:00")
         self.assertNotIn("loops", self.day(BEFORE))
         self.assertEqual(self.day()["loops"]["ended"], {"completed": 1})

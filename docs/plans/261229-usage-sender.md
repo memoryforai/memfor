@@ -5,6 +5,8 @@
 - **Type:** change to the package itself (self-extension)
 - **This pull request delivers:** part 7 of 7 of the metrics. It is built on part 6,
   `261229-failure-card`
+- **Changed later:** the form of the message and the rules of the yes, by
+  [`261230-metrics-repairs`](261230-metrics-repairs.md)
 
 ## Goal
 

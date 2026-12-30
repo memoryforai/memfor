@@ -14,7 +14,8 @@ import unittest
 from unittest import mock
 
 from tests._fixtures import build_synthetic_kb, run_cli
-from tests.unit.ops._usage_support import SCRIPTS, config, link_folder, usageswitch
+from tests.unit.ops._usage_support import (
+    SCRIPTS, config, link_folder, usageconsent, usageswitch)
 from tests.unit.ops import test_usagecount
 from tests.unit.ops.test_usagecount import LIVE_LOG, SEARCH, STAGE, CountTestCase
 
@@ -71,8 +72,10 @@ class EachLineTest(MemoryTestCase):
                  "loop-note", "crash"]
         self.assertEqual((self.of(one), self.of(two), self.of(None)), (kinds, kinds, []))
         self.assertEqual(self.paths(), {self.memory(one): one, self.memory(two): two})
-        ids = [m["id"] for m in usageswitch.saved_state()["memories"].values()]
-        self.assertEqual(len(set(ids)), 2)
+        memories = usageswitch.saved_state()["memories"].values()
+        self.assertEqual(len({memory["id"] for memory in memories}), 2)
+        for memory in memories:
+            self.assertRegex(memory["first"], r"^20\d\d-\d\d-\d\d$")
 
     def test_a_memory_over_a_link_or_in_capital_letters_is_one(self):
         link = os.path.join(self.base, "a-link")
@@ -87,7 +90,7 @@ class EachLineTest(MemoryTestCase):
                 self.assertEqual(run_cli(["recall", "geofence"], spelling)[0], 0)
         self.assertEqual(self.events(), [{"e": "search"}] * len(spellings))
         self.assertEqual(self.paths(), {self.memory(): self.kdir})
-        self.assertEqual(written.call_count, 2, "the new state, and the new memory")
+        self.assertEqual(written.call_count, 1, "the new memory")
 
     def test_a_memory_seen_first_over_a_link_is_saved_where_it_really_lies(self):
         """The link may lead somewhere else tomorrow, and the fingerprint would not fit."""
@@ -96,12 +99,16 @@ class EachLineTest(MemoryTestCase):
         self.assertEqual(run_cli(["recall", "geofence"], link)[0], 0)
         self.assertEqual(self.paths(), {self.memory(): self.kdir})
 
-    def test_a_state_of_the_version_before_begins_anew(self):
+    def test_a_state_of_the_version_before_is_no_proof_and_a_new_yes_begins_anew(self):
         path = os.path.join(self.usage, "state.json")
         self.write(path, json.dumps({"since": "2026-12-01T08:00:00Z", "key": "ab" * 32,
                                      "id": "8fa26415-0fe4-4860-89e3-87a62d6c2603"}))
         self.write(os.path.join(self.usage, "2026-12-01.jsonl"),
                    '{"t": "2026-12-01T09:00:00Z", "e": "search"}\n')
+        self.run_ok("recall", "geofence")
+        self.assertEqual(len(self.lines()), 1, "it knows no memories, so nothing is counted")
+        self.assertTrue(usageswitch.to_ask())
+        self.assertEqual(usageconsent.switch_on(), "")
         self.run_ok("recall", "geofence")
         self.assertEqual(self.events(), [{"e": "search"}])
         self.assertNotEqual(usageswitch.saved_state()["key"], "ab" * 32)
@@ -191,7 +198,7 @@ class ThePathStaysTest(MemoryTestCase):
                           if home in text], ["state.json"])
         self.write(os.path.join(self.usage, "state.json.77.new"), home)
         self.write(os.path.join(self.usage, "notes.txt"), "mine\n")
-        self.assertTrue(usageswitch.switch_off())
+        self.assertEqual(usageconsent.switch_off(), "")
         self.assertEqual(self.everywhere(), {"notes.txt": "mine\n"})
 
 

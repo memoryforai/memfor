@@ -84,10 +84,10 @@ class CountedLoopTest(unittest.TestCase):
         self.write("kb/MAIN.md", "# KB\n\n- **Handle**: tester\n")
         self.write("kb/.initialized", "2029-01-01T00:00:00Z tester\n")
         self.plan = self.write("kb/work/%s/plan.md" % FEATURE, PLAN)
-        self.write("home/.agentware/config.env",
-                   "AGENTWARE_USAGE_GATE=1\nAGENTWARE_USAGE_METRICS=yes\n")
+        self.write("home/.agentware/config.env", "AGENTWARE_USAGE_GATE=1\n")
         agent = self.write("bin/claude", STAND_IN)
         os.chmod(agent, os.stat(agent).st_mode | stat.S_IEXEC)
+        self.say_yes()
 
     def path(self, name):
         return os.path.join(self.base, *name.split("/"))
@@ -98,14 +98,27 @@ class CountedLoopTest(unittest.TestCase):
             f.write(text)
         return self.path(name)
 
-    def loop(self):
+    def environment(self):
         home = self.path("home")
         env = {name: value for name, value in os.environ.items()
                if not name.startswith(("AGENTWARE_", "CLAUDE"))}
         env.update({
             "HOME": home, "USERPROFILE": home,
             "AGENTWARE_CONFIG_HOME": os.path.join(home, ".agentware"),
-            "AGENTWARE_KNOWLEDGE_DIR": self.kdir, "AGENTWARE_CLI": "claude",
+            "AGENTWARE_KNOWLEDGE_DIR": self.kdir})
+        return env
+
+    def say_yes(self):
+        """The real command; a yes that only stands in the file is none."""
+        subprocess.run(
+            [sys.executable, os.path.join(REPO_ROOT, "scripts", "agentware"),
+             "config", "--set-usage-metrics", "on"], check=True, env=self.environment(),
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
+
+    def loop(self):
+        env = self.environment()
+        env.update({
+            "AGENTWARE_CLI": "claude",
             "AGENTWARE_KB_AUTOCOMMIT": "0", "AGENTWARE_KB_PUSH": "0",
             "AGENTWARE_NO_STREAM": "1",
             # This run changes no package file, whatever lies uncommitted here.

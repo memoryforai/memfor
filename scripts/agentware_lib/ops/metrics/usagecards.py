@@ -13,7 +13,8 @@ upward.
 Fan-in: 2 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 It reads no file and writes none: the caller gives the loops and the chats. A card holds
-numbers and words from fixed lists, never a text.
+numbers and words from fixed lists, never a text. If the last step that did something has no
+chat, as with Codex, it names neither a model nor an action: nobody knows them.
 
 THE LAST FAILED ACTION IS NO PROOF of why a loop ended, only what was last. And `program` is
 the first known one of the command, which need not be the one that failed.
@@ -37,15 +38,29 @@ _FINISHED, _BLOCKED = "completed", "adversarial_review_blocked"
 _PARTS = {"pre": "before", "main": "tasks", "post": "after"}
 #: `NAME=value`, which can stand in front of a program.
 _VALUE = re.compile(r"[A-Za-z_]\w*=")
+#: So can these words of the shell.
+_SHELL_WORDS = frozenset(("if", "then", "elif", "else", "while", "until", "do", "!", "{"))
+#: So can these programs, with their options, and these options have a word of their own.
+_BEFORE = {"timeout": ("-k", "-s"), "sudo": ("-u", "-g", "-C", "-D", "-h", "-p"),
+           "env": ("-u", "-C"), "time": ("-f", "-o"), "nohup": ()}
+_SOME_TIME = re.compile(r"[\d.]+[smhd]?")
 
 
 # --- the program -------------------------------------------------------------
 def _first_word(piece):
     """The word of a piece of a command where its program stands. What is in quotes is
     only `""` here, so nothing from in there can be a name."""
-    for word in piece.bare.split():
+    words, before = iter(piece.bare.split()), None
+    for word in words:
         word = word.lstrip("(&")
-        if word and not _VALUE.match(word):
+        if not word or word in _SHELL_WORDS or _VALUE.match(word):
+            continue
+        if before and word.startswith("-"):
+            if word in _BEFORE[before]:
+                next(words, None)
+        elif word in _BEFORE:
+            before = word
+        elif before != "timeout" or not _SOME_TIME.fullmatch(word):
             return word.rstrip(")")
     return ""
 
@@ -89,8 +104,13 @@ def _empty_at_the_end(steps, empty):
 
 
 # --- the last failed action --------------------------------------------------
-def _last_chat(run, steps):
-    """The chat that was over last before the end of the run, or None."""
+def _last_chat(run, steps, empty):
+    """The chat that was over last before the end of the run, or None. Also None if the last
+    step that did something has no chat, as with Codex: nobody knows what came last then."""
+    empty = {id(step) for step in empty}
+    did = [step for step in steps if id(step) not in empty]
+    if did and not did[-1].chats and not run.reviews:
+        return None
     chats = [chat for step in steps for chat in step.chats] + run.reviews
     return max(chats, default=None, key=lambda chat: (
         usageloops._over(chat, run), chat.times[0], chat.folder))
@@ -138,7 +158,7 @@ def _card(run, logs):
         card["openTasks"] = run.steps[-1].total - run.steps[-1].done
     card.update(tries=len(done.unfinished),
                 emptySteps=_empty_at_the_end(steps, done.empty))
-    chat = _last_chat(run, steps)
+    chat = _last_chat(run, steps, done.empty)
     if chat is not None:
         card.update(_failure(_last_failure(logs[chat.folder], run.end)))
         if chat.model:

@@ -134,7 +134,7 @@ class WholeDayTest(CardDayTestCase):
             self.day()
         self.assertEqual(sorted(os.path.basename(os.path.dirname(call.args[0]))[:2]
                                 for call in read.call_args_list),
-                         ["a1", "a2", "a3", "a4", "a5", "c1"])
+                         ["a1", "a2", "a3", "a4", "a5", "c1", "lo"], "`lo` is the loop log")
 
 
 class CommandTest(CardDayTestCase):
