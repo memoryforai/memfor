@@ -10,7 +10,8 @@ Owns: the `config` handlers behind the flags `cfgports` registers — the
 Does NOT own: the flag DECLARATIONS (`cfgports`); the token PARSERS and *_KEY
       constants (`core.config.configvalidate` / `configkeys`, plus
       `ops.checkupconfig` and `features.pkgupdater` for their own settings); what
-      a yes begins and a no deletes (`ops.metrics.usageswitch`); the
+      a yes begins and a no deletes (`ops.metrics.usageswitch`); the record of
+      the installation, which a yes lets go (`features.installrecord`); the
       guard-hook machinery (`ops.gitguards`); the flag->handler ORDER
       (`cfgroutes`).
 
@@ -30,7 +31,8 @@ Each of these handlers is the monolith's block verbatim: the same strict parse, 
 bare token for shell consumers. `_set_usage_metrics` is newer than the monolith.
 
 Layer deps: features.configcmd.cfgsettings -> core (config), ops (checkupconfig,
-      gitguards, metrics.usageconsent, metrics.usageswitch), features (pkgupdater) -- all DOWNWARD or same-layer.
+      gitguards, metrics.usageconsent, metrics.usageswitch), features (pkgupdater,
+      installrecord) -- all DOWNWARD or same-layer.
 """
 
 import json
@@ -163,6 +165,10 @@ def _set_usage_metrics(args, as_json):
         sys.stderr.write("agentware: %s\n" % problem)
         if not as_json:
             return 1
+    if wanted and not problem:
+        # Local: hooks call `config` all the time, and only this one option needs it.
+        import agentware_lib.features.installrecord as installrecord
+        installrecord.register_later()
     now = _usage_now(wanted)
     if sent_before and not wanted:
         now += ". A message that was just on its way can still arrive"

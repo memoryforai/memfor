@@ -3,8 +3,8 @@
 Owns: the last step of an installation: which programs must be there, the record
 of this installation (its fields and their closed values), the file that keeps it
 in the person's settings folder, and the verb `register-install` that says
-"Installation successful" or what is missing; giving a message to the sender; the two hidden
-options of the usage numbers.
+"Installation successful" or what is missing; register_later(), for a yes that comes after
+that; giving a message to the sender; the two hidden options of the usage numbers.
 Does NOT own: sending (the separate program scripts/agentware_register.py, which
 holds the address and the list of fields that may leave), the
 settings file config.env (agentware_lib.core.config), the version of the package
@@ -164,7 +164,7 @@ def _save(path, content):
 def _ask_sender(given):
     """Give `given` to the sender; its state, or `failed`. Never raises.
 
-    The yes to the numbers is asked for at this moment: after a no nothing at all is sent,
+    Whether there is a yes is looked up at this moment: after a no nothing at all is sent,
     whatever the record says about the day of the installation.
     """
     given = dict(given, numbers=usageswitch.sending(), server=usageswitch.trial_server())
@@ -180,9 +180,9 @@ def _ask_sender(given):
         return "failed"
 
 
-def _hand_over(record, consent):
+def _hand_over(record):
     """Give the record to the sender; its state, or `failed`. Never raises."""
-    return _ask_sender({"record": record, "consent": consent})
+    return _ask_sender({"record": record})
 
 
 def _this_installation():
@@ -225,17 +225,27 @@ def _register(method):
     path = record_path()
     saved = _load(path)
     record = build_record(saved, method)
-    content = {"record": record, "consent": saved.get("consent"),
-               "registered": saved.get("registered")}
+    content = {"record": record, "registered": saved.get("registered")}
     if not _save(path, content):
         return record, "not-saved"
     if content["registered"] == record:
         return record, "registered"
-    state = _hand_over(record, content["consent"])
+    state = _hand_over(record)
     if state == "registered":
         content["registered"] = record
         _save(path, content)
     return record, state
+
+
+def register_later():
+    """After a yes that came later than the last step of the installation: an agent did that
+    step, where nobody could answer, and asked then. Says nothing.
+
+    Only the record that this step saved: an old installation is not made a new one. Without
+    it, or without a yes that holds now, nothing is started or written.
+    """
+    if usageswitch.sending() and _known_id(_load(record_path())):
+        _register(None)
 
 
 def cmd_register_install(args):

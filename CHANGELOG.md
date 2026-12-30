@@ -98,8 +98,9 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
   yet. Once all of that changes, `register-install` asks first, and Enter means yes. A day
   would leave only after a yes in your own settings file, one message for each memory and
   day, with a random id that stands in no other message. A list in the code says which words
-  and numbers a message may hold; with anything else the whole day stays here. After a no
-  nothing is sent, the record of the installation neither. No file of a checkout and no
+  and numbers a message may hold; with anything else the whole day stays here. The same
+  answer decides about the record of the installation: after a yes it is sent once, after a
+  no nothing is sent. No file of a checkout and no
   variable of memfor can switch the sending on. The whole plan:
   [`docs/plans/261229-usage-sender.md`](docs/plans/261229-usage-sender.md).
 - **All of that was reviewed and repaired before it is ever switched on.** A yes counts only
@@ -107,7 +108,8 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
   given. A message names only versions, places and errors of the public code of memfor. A
   damaged file costs only itself, a day is sent when it is really over, and loops, reviews,
   refusals and searches are counted as what they are. The whole plan, with the limits that
-  stay: [`docs/plans/261230-metrics-repairs.md`](docs/plans/261230-metrics-repairs.md).
+  stay: [`docs/plans/261230-metrics-repairs.md`](docs/plans/261230-metrics-repairs.md), and
+  a last one: [`docs/plans/261230-one-yes.md`](docs/plans/261230-one-yes.md).
 - **Team setup is documented.** The README and `docs/GUIDE.md` now cover org mode:
   per-team folders, joining, the curated shared space, and its current limits.
 - **A layered, stdlib-only package.** All domain code moved out of a single

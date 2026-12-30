@@ -70,8 +70,8 @@ class InstallrecordTest(unittest.TestCase):
     def _usage(self):
         return self._saved()["record"]["usageMetrics"]
 
-    def _hand_over(self, record, consent):
-        self.sent.append((record, consent))
+    def _hand_over(self, record):
+        self.sent.append(record)
         return self.state
 
     def _run(self, method=None, fmt="text", show=False):
@@ -100,10 +100,18 @@ class InstallrecordTest(unittest.TestCase):
         self.assertEqual(record["harnessInstalled"], ["claude"])
         self.assertRegex(record["installedAt"], r"^\d{4}-\d\d-\d\d$")
 
-    def test_nobody_was_asked_so_consent_is_empty(self):
+    def test_beside_the_record_the_file_says_only_what_was_registered(self):
         self._run()
-        self.assertIsNone(self._saved()["consent"])
-        self.assertIsNone(self.sent[0][1])
+        self.assertEqual(set(self._saved()), {"record", "registered"})
+
+    def test_the_second_yes_of_the_first_version_is_gone_after_the_next_start(self):
+        self._run("npm")
+        old = self._saved()
+        for word in (None, True):
+            with open(self.path, "w", encoding="utf-8") as f:
+                json.dump(dict(old, consent=word), f)
+            self._run()
+            self.assertEqual(self._saved(), old, word)
 
     def test_a_missing_program_is_named_and_is_not_successful(self):
         self.present = {"git", "bash"}
@@ -201,7 +209,7 @@ class InstallrecordTest(unittest.TestCase):
         self._run()
         self._choose("no")
         self._run()
-        self.assertEqual([record["usageMetrics"] for record, _ in self.sent], ["yes"])
+        self.assertEqual([record["usageMetrics"] for record in self.sent], ["yes"])
 
     def test_not_asked_becomes_the_answer_once_there_is_one(self):
         for word in ("yes", "no"):
@@ -295,12 +303,49 @@ class InstallrecordTest(unittest.TestCase):
                 self.assertTrue(out.startswith("memfor counts how it is used"), out)
                 self.assertTrue(out.endswith("\n\nInstallation successful.\n"), out)
                 self.assertEqual(self._usage(), word)
-                self.assertEqual([r["usageMetrics"] for r, _ in self.sent], [word])
+                self.assertEqual([r["usageMetrics"] for r in self.sent], [word])
 
-    def test_a_yes_to_the_numbers_is_no_yes_to_the_registration(self):
-        self._screen("y\n")
-        self.assertIsNone(self._saved()["consent"])
-        self.assertEqual([consent for _, consent in self.sent], [None])
+    # --- a yes that comes after the last step ----------------------------------
+    def _later(self, sending=True):
+        """What was handed over after the yes."""
+        self.sent = []
+        with mock.patch.object(usageswitch, "sending", return_value=sending), \
+                contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertIsNone(installrecord.register_later())
+        self.assertEqual(out.getvalue(), "")
+        return self.sent
+
+    def test_a_later_yes_hands_over_the_record_of_now_until_it_arrived(self):
+        self._run("npm")
+        first = self._saved()["record"]
+        self._choose("yes")
+        self.state = "failed"
+        self.assertEqual(self._later(), [dict(first, usageMetrics="yes")])
+        self.assertIsNone(self._saved()["registered"])
+        self.state = "registered"
+        self.assertEqual(self._later(), [dict(first, usageMetrics="yes")])
+        self.assertEqual(self._saved()["registered"], dict(first, usageMetrics="yes"))
+        self.assertEqual(self._later(), [], "it is there already")
+
+    def test_a_later_yes_does_nothing_if_nothing_may_leave(self):
+        self._run()
+        before = self._saved()
+        self._choose("yes")
+        self.assertEqual(self._later(sending=False), [])
+        self.assertEqual(self._saved(), before)
+
+    def test_a_later_yes_without_a_saved_record_makes_none(self):
+        self._choose("yes")
+        for text in (None, "", "{half", "[1]", '{"record": 7}', '{"record": {"installId": "x"}}'):
+            if text is not None:
+                with open(self.path, "w", encoding="utf-8") as f:
+                    f.write(text)
+            self.assertEqual(self._later(), [], text)
+            if text is None:
+                self.assertFalse(os.path.exists(self.path))
+            else:
+                with open(self.path, encoding="utf-8") as f:
+                    self.assertEqual(f.read(), text)
 
     def test_who_answered_is_asked_once(self):
         self._screen("n\n")
@@ -360,7 +405,7 @@ class ComputerTest(unittest.TestCase):
     def test_a_broken_sender_is_a_failed_registration_and_no_error(self):
         for program in (os.devnull, os.path.join("no", "such", "file.py")):
             with mock.patch.object(installrecord, "SENDER", program):
-                self.assertEqual(installrecord._hand_over({}, None), "failed")
+                self.assertEqual(installrecord._hand_over({}), "failed")
 
 
 if __name__ == "__main__":

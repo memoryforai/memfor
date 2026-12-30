@@ -120,8 +120,8 @@ memfor runs by itself after an update is not counted.
 - With a switch off, one sentence says so, with exit code 0. Nothing is read.
 
 **The installation record** gets an eleventh field, `usageMetrics`: `yes`, `no` or `not-asked`. It is the
-choice at the installation. Once it is `yes` or `no` it stays, and a later change is not reported. It is no
-yes to sending the record: that is `consent`, as before. Sending the record is still switched off.
+choice at the installation. Once it is `yes` or `no` it stays, and a later change is not reported. This word lets
+nothing go: what counts is the yes that holds at the moment of sending. Sending the record is still switched off.
 
 **Not counted, on purpose:** searches through the MCP server (they do not pass the command line tool), a
 search whose reader stops early, and whether a search found something.

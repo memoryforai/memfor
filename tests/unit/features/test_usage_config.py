@@ -17,9 +17,12 @@ from tests._paths import REPO_ROOT
 from tests.unit.ops._usage_support import (
     UsageHomeTestCase, config, usageconsent, usageswitch)
 
+import agentware_lib.features.installrecord as installrecord  # noqa: E402
+
 GATE, CHOICE, EMIT = (usageswitch.GATE_KEY, usageswitch.CHOICE_KEY,
                       usageswitch.EMIT_KEY)
 OPTION = "--set-usage-metrics"
+RECORD = '{"record": {"installId": "5f0c9c1e-7d1e-4a55-9a53-0d3c0b7f2a11"}}'
 
 
 class UsageConfigTest(UsageHomeTestCase):
@@ -42,6 +45,12 @@ class UsageConfigTest(UsageHomeTestCase):
         self.assertEqual(self.saved(), [CHOICE + "=yes"])
         self.assertIn("Nothing is counted in this version", out)
         self.assertFalse(os.path.exists(self.usage))
+
+    def test_as_shipped_a_yes_starts_no_program_and_leaves_the_record_alone(self):
+        path = self.write(os.path.join(os.path.dirname(self.home_config), "install.json"), RECORD)
+        with mock.patch.object(installrecord.subprocess, "run", side_effect=AssertionError):
+            self.assertEqual(self.set("on")[0], 0)
+        self.assertEqual(self.read(path), RECORD)
 
     def test_off_after_on_is_saved_once(self):
         self.set("on")
@@ -73,6 +82,25 @@ class UsageConfigTest(UsageHomeTestCase):
         self.assertIsNotNone(first)
         self.set("yes")
         self.assertEqual(usageswitch.saved_state(), first)
+
+    def test_only_a_yes_that_holds_lets_the_record_of_the_installation_go(self):
+        self.open_gate()
+        with mock.patch.object(installrecord, "register_later") as later:
+            plain = self.set("on")
+            later.assert_called_once_with()
+            self.set("off")
+            with mock.patch.object(usageconsent, "switch_on", return_value="It went wrong."):
+                self.assertEqual(self.set("on")[0], 1)
+                self.assertEqual(self.set("on", "--format", "json")[0], 1)
+            later.assert_called_once_with()
+        self.set("off")
+        self.write(os.path.join(os.path.dirname(self.home_config), "install.json"), RECORD)
+        for state in ("registered", "failed", "off"):
+            with mock.patch.object(installrecord, "_ask_sender", return_value=state) as asked:
+                self.assertEqual(self.set("on"), plain, "the same words, whatever it did")
+            asked.assert_called_once()
+            self.set("off")
+            self.write(os.path.join(os.path.dirname(self.home_config), "install.json"), RECORD)
 
     def test_off_deletes_the_numbers(self):
         self.open_gate()

@@ -309,7 +309,7 @@ _228 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.features.graphdag.graphstate` | `tests/unit/features/test_graphstate.py` | 3 |
 | `agentware_lib.features.graphdag.graphtopo` | `tests/unit/features/test_graphtopo.py` | 3 |
 | `agentware_lib.features.indexcmd` | `tests/unit/features/test_indexcmd.py` | 1 |
-| `agentware_lib.features.installrecord` | `tests/unit/features/test_installrecord.py` | 0 |
+| `agentware_lib.features.installrecord` | `tests/unit/features/test_installrecord.py` | 1 |
 | `agentware_lib.features.mcp` | `tests/unit/features/test_mcp.py` | 0 |
 | `agentware_lib.features.migratecmd` | `tests/unit/features/test_migratecmd.py` | 3 |
 | `agentware_lib.features.pkgapply` | `tests/unit/features/test_pkgapply.py` | 5 |

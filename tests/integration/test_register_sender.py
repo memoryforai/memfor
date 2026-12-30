@@ -94,8 +94,8 @@ class SenderTestCase(unittest.TestCase):
         self.addCleanup(server.go_on.set)
         return server
 
-    def send(self, record=None, consent=True, server=None, numbers=True):
-        return sender.send(RECORD if record is None else record, consent,
+    def send(self, record=None, server=None, numbers=True):
+        return sender.send(RECORD if record is None else record,
                            self.address if server is None else server, numbers)
 
     def send_day(self, message=None, server=None, numbers=True):
@@ -112,13 +112,13 @@ class RegisterSenderTest(SenderTestCase):
     def test_as_shipped_it_is_switched_off(self):
         self.assertEqual(sender.SERVER, "")
         with self.nothing_leaves() as post:
-            self.assertEqual(sender.send(RECORD, True, numbers=True), "off")
+            self.assertEqual(sender.send(RECORD, numbers=True), "off")
             self.assertEqual(sender.send_day(DAY, numbers=True), "off")
         post.assert_not_called()
 
     def test_switched_off_it_does_not_even_load_the_network_module(self):
         code = ("import sys; sys.path.insert(0, %r); import agentware_register as s; "
-                "print(s.send({}, True, numbers=True), s.send_day({}, numbers=True), "
+                "print(s.send({}, numbers=True), s.send_day({}, numbers=True), "
                 "[m for m in ('urllib', 'http', 'socket', 'ssl') if m in sys.modules])"
                 % os.path.dirname(PROGRAM))
         out = subprocess.run([sys.executable, "-c", code], capture_output=True,
@@ -126,15 +126,10 @@ class RegisterSenderTest(SenderTestCase):
         self.assertEqual(out.strip(), "off off []")
 
     def test_without_a_clear_yes_nothing_leaves(self):
-        for consent in (None, False, "", "yes", 1, "true"):
-            self.assertEqual(self.send(consent=consent), "no-consent", consent)
-        self.assertEqual(self.server.got, [])
-
-    def test_without_the_yes_to_the_numbers_nothing_leaves(self):
         for numbers in (None, False, "", "yes", 1, "true"):
             self.assertEqual(self.send(numbers=numbers), "no-consent", numbers)
             self.assertEqual(self.send_day(numbers=numbers), "no-consent", numbers)
-        self.assertEqual(sender.send(RECORD, True, self.address), "no-consent")
+        self.assertEqual(sender.send(RECORD, self.address), "no-consent")
         self.assertEqual(sender.send_day(DAY, self.address), "no-consent")
         self.assertEqual(self.server.got, [])
 
@@ -147,9 +142,10 @@ class RegisterSenderTest(SenderTestCase):
         self.send(given)
         self.assertEqual(self.server.got[0][1], INSTALL)
 
-    def test_the_choice_about_the_usage_numbers_is_no_yes_to_the_registration(self):
+    def test_the_word_in_the_record_is_no_yes(self):
+        """It says what was chosen at the installation. What counts is the yes of now."""
         given = dict(RECORD, usageMetrics="yes")
-        self.assertEqual(self.send(given, consent=None), "no-consent")
+        self.assertEqual(self.send(given, numbers=None), "no-consent")
         self.assertEqual(self.server.got, [])
         self.assertEqual(self.send(given), "registered")
         self.assertEqual(self.server.got, [("/install", dict(
@@ -178,8 +174,10 @@ class RegisterSenderTest(SenderTestCase):
 
     def test_the_program_answers_one_line_for_any_input(self):
         for given, state in (
-                (json.dumps({"record": RECORD, "consent": True, "numbers": True}), "off"),
+                (json.dumps({"record": RECORD, "numbers": True}), "off"),
                 (json.dumps({"message": DAY, "numbers": True}), "off"),
+                (json.dumps({"record": RECORD, "server": self.address}), "no-consent"),
+                # The second yes of the first version: it alone lets nothing go.
                 (json.dumps({"record": RECORD, "consent": True, "server": self.address}),
                  "no-consent"),
                 (json.dumps({"message": 7, "numbers": True, "server": self.address}),
@@ -196,7 +194,7 @@ class RegisterSenderTest(SenderTestCase):
 
     def test_the_program_sends_what_it_is_given(self):
         for given, state in (
-                ({"record": RECORD, "consent": True}, "registered"),
+                ({"record": RECORD}, "registered"),
                 ({"message": DAY}, "stored")):
             done = self.run_program(json.dumps(
                 dict(given, numbers=True, server=self.address)))
@@ -243,8 +241,6 @@ class RegisterSenderTest(SenderTestCase):
             home = os.path.join(base, ".agentware")
             os.mkdir(home)
             os.environ.pop("AGENTWARE_CONFIG_HOME", None)
-            with open(os.path.join(home, "install.json"), "w", encoding="utf-8") as f:
-                json.dump({"consent": True}, f)
             # The third is a yes that somebody typed into the file: nobody was asked.
             for word, state, arrived in (("", "no-consent", 0), ("no", "no-consent", 0),
                                          ("yes", "no-consent", 0), (None, "registered", 1)):
@@ -261,6 +257,30 @@ class RegisterSenderTest(SenderTestCase):
                                    "installId": record.pop("installId"),
                                    "install": record})
         self.assertEqual(record["usageMetrics"], "no", "the choice at the installation stays")
+        self.assertEqual(set(saved), {"record", "registered"}, "no second yes")
+
+    def test_a_yes_after_the_installation_sends_the_record_once(self):
+        """An agent did the last step, where nobody can answer, asked, and saved the yes."""
+        with tempfile.TemporaryDirectory() as base:
+            home = os.path.join(base, ".agentware")
+            os.mkdir(home)
+            os.environ.pop("AGENTWARE_CONFIG_HOME", None)
+            own = {"HOME": base, "USERPROFILE": base}
+            with open(os.path.join(home, "config.env"), "w", encoding="utf-8") as f:
+                f.write("AGENTWARE_USAGE_GATE=1\nAGENTWARE_USAGE_SERVER=%s\n" % self.address)
+            state, saved = self.run_command(home, **own)
+            self.assertEqual((state, saved["record"]["usageMetrics"]),
+                             ("no-consent", "not-asked"))
+            self.run_config("off", **own)
+            self.assertEqual(self.server.got, [])
+            for again in (1, 1):
+                self.run_config("on", **own)
+                self.assertEqual(len(self.server.got), again)
+            state, saved = self.run_command(home, **own)
+        self.assertEqual((state, len(self.server.got)), ("registered", 1))
+        arrived = self.server.got[0][1]
+        self.assertEqual(arrived["installId"], saved["record"]["installId"])
+        self.assertEqual(arrived["install"]["usageMetrics"], "yes")
 
 
 class DayTest(SenderTestCase):
@@ -310,7 +330,7 @@ class AddressTest(SenderTestCase):
         """The addresses that a day and a record go to; nothing is really sent."""
         with mock.patch.object(sender, "_post", return_value=201) as post:
             sender.send_day(DAY, trial, True)
-            sender.send(RECORD, True, trial, True)
+            sender.send(RECORD, trial, True)
         return [call.args[0] for call in post.call_args_list]
 
     def test_a_trial_address_is_a_number_of_the_own_network(self):

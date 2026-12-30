@@ -5841,6 +5841,7 @@
       "dependency_direction": "features -> core, knowledge, ops, retrieval",
       "depends_on": [
         "agentware_lib.core.config.configvalidate",
+        "agentware_lib.features.installrecord",
         "agentware_lib.features.pkgupdater",
         "agentware_lib.ops.checkupconfig",
         "agentware_lib.ops.gitguards",
@@ -5849,7 +5850,7 @@
       ],
       "layer": "features",
       "name": "agentware_lib.features.configcmd.cfgsettings",
-      "not_owns": "the flag DECLARATIONS (`cfgports`); the token PARSERS and *_KEY constants (`core.config.configvalidate` / `configkeys`, plus `ops.checkupconfig` and `features.pkgupdater` for their own settings); what a yes begins and a no deletes (`ops.metrics.usageswitch`); the guard-hook machinery (`ops.gitguards`); the flag->handler ORDER (`cfgroutes`).",
+      "not_owns": "the flag DECLARATIONS (`cfgports`); the token PARSERS and *_KEY constants (`core.config.configvalidate` / `configkeys`, plus `ops.checkupconfig` and `features.pkgupdater` for their own settings); what a yes begins and a no deletes (`ops.metrics.usageswitch`); the record of the installation, which a yes lets go (`features.installrecord`); the guard-hook machinery (`ops.gitguards`); the flag->handler ORDER (`cfgroutes`).",
       "owns": "the `config` handlers behind the flags `cfgports` registers — the signed-channel updater (--set-updater / --updater-only), the periodic self-exam (--set-checkup / --checkup-only), the auto skill-promotion family (--set-skill-promote, --set-skill-promote-cap, the three threshold setters, --skill-promote-only), the KB git guards (--install-git-guards / --uninstall-git-guards / --repo) and the choice about the usage numbers (--set-usage-metrics).",
       "path": "scripts/agentware_lib/features/configcmd/cfgsettings.py",
       "test_file": "tests/unit/features/test_cfgsettings.py",
@@ -7135,9 +7136,12 @@
         "build_record",
         "cmd_register_install",
         "record_path",
+        "register_later",
         "register_register_install"
       ],
-      "depended_on_by": [],
+      "depended_on_by": [
+        "agentware_lib.features.configcmd.cfgsettings"
+      ],
       "dependency_direction": "features -> core, knowledge, ops, retrieval",
       "depends_on": [
         "agentware_lib.core.dates",
@@ -7153,7 +7157,7 @@
       "layer": "features",
       "name": "agentware_lib.features.installrecord",
       "not_owns": "sending (the separate program scripts/agentware_register.py, which holds the address and the list of fields that may leave), the settings file config.env (agentware_lib.core.config), the version of the package (agentware_lib.ops.metrics.usagesource), the daily messages (agentware_lib.features.usagesend), the question about the usage numbers (agentware_lib.features.usagenotice), the answer to it (agentware_lib.ops.metrics.usageswitch; the record only repeats it).",
-      "owns": "the last step of an installation: which programs must be there, the record of this installation (its fields and their closed values), the file that keeps it in the person's settings folder, and the verb `register-install` that says \"Installation successful\" or what is missing; giving a message to the sender; the two hidden options of the usage numbers.",
+      "owns": "the last step of an installation: which programs must be there, the record of this installation (its fields and their closed values), the file that keeps it in the person's settings folder, and the verb `register-install` that says \"Installation successful\" or what is missing; register_later(), for a yes that comes after that; giving a message to the sender; the two hidden options of the usage numbers.",
       "path": "scripts/agentware_lib/features/installrecord.py",
       "test_file": "tests/unit/features/test_installrecord.py",
       "test_file_present": true,
@@ -7966,7 +7970,7 @@
       ],
       "layer": "features",
       "name": "agentware_lib.features.usagenotice",
-      "not_owns": "whether somebody is still to be asked, and what a yes or a no does (agentware_lib.ops.metrics.usageswitch and usageconsent); the option that changes the answer later (agentware_lib.features.configcmd); the yes to the registration (`consent` in the record of agentware_lib.features.installrecord, which calls this module and is not imported here).",
+      "not_owns": "whether somebody is still to be asked, and what a yes or a no does (agentware_lib.ops.metrics.usageswitch and usageconsent); the option that changes the answer later (agentware_lib.features.configcmd); the record of the installation, which the same yes lets go (agentware_lib.features.installrecord, which calls this module and is not imported here).",
       "owns": "ask(), which shows what memfor counts and asks the person whether that is all right; the words of it; which typed answer means what; what is shown where nobody can answer.",
       "path": "scripts/agentware_lib/features/usagenotice.py",
       "test_file": "tests/unit/features/test_usagenotice.py",

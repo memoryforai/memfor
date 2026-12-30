@@ -23,7 +23,8 @@ import agentware_lib.features.usagenotice as usagenotice  # noqa: E402
 WORDS = (
     "memfor counts how it is used, so that we can make it better: how many searches, "
     "notes, plans and loops, how loops ended, what kind of errors came up, which models "
-    "and how many tokens. With it go the version of memfor and the system. "
+    "and how many tokens. With it go the version of memfor, the system "
+    "and how the installation went. "
     "Never your chats, notes, code, commands, file names or your name. "
     "See all numbers: scripts/agentware metrics --summary "
     "Stop at any time: scripts/agentware config --set-usage-metrics off "

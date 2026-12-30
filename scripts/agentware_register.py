@@ -3,19 +3,19 @@
 
 While `SERVER` is empty nothing is sent: no connection is opened and the network
 module is not even loaded. With an address, a message still leaves only when the
-person said yes to the numbers (`numbers` is true), and a record only when the
-person agreed to the registration too (`consent` is true).
+person said yes (`numbers` is true). It is one question and one answer for both: the
+numbers of a day and the record of the installation.
 
 A program of its own, like the dashboard: the engine may hold no network code
 (tests/gates/test_invariants.py). The engine starts it, gives it one of
 
-    {"record": {...}, "consent": ..., "numbers": ..., "server": ...}
+    {"record": {...}, "numbers": ..., "server": ...}
     {"message": {...}, "numbers": ..., "server": ...}
 
 on stdin and reads one JSON line back, {"state": ...}:
 
     off         there is no address
-    no-consent  a yes is missing
+    no-consent  the yes is missing
     registered  a record: the server has it
     stored      a day: the server has it, now or from before (201, 200)
     rejected    a day: the server will never take it (400, 413)
@@ -136,16 +136,16 @@ def _deliver(message, trial):
     return answers[0] if answers else None
 
 
-def _missing(server, *answers):
-    """`off` without an address, `no-consent` if one of the answers is no clear yes."""
+def _missing(server, numbers):
+    """`off` without an address, `no-consent` if the answer is no clear yes."""
     if not SERVER and not server:
         return "off"
-    return None if all(answer is True for answer in answers) else "no-consent"
+    return None if numbers is True else "no-consent"
 
 
-def send(record, consent, server=None, numbers=None):
-    """Send `record` if there is an address and both are a yes. Returns the state."""
-    missing = _missing(server, consent, numbers)
+def send(record, server=None, numbers=None):
+    """Send `record` if there is an address and a yes. Returns the state."""
+    missing = _missing(server, numbers)
     if missing:
         return missing
     allowed = {name: record[name] for name in FIELDS if name in record}
@@ -176,7 +176,7 @@ def main():
         if "message" in given:
             state = send_day(given["message"], server, numbers)
         else:
-            state = send(given["record"], given.get("consent"), server, numbers)
+            state = send(given["record"], server, numbers)
     except (ValueError, KeyError, TypeError, AttributeError):
         state = "failed"
     print(json.dumps({"state": state}))

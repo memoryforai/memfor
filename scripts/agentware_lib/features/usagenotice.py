@@ -4,8 +4,8 @@ Owns: ask(), which shows what memfor counts and asks the person whether that is 
 the words of it; which typed answer means what; what is shown where nobody can answer.
 Does NOT own: whether somebody is still to be asked, and what a yes or a no does
 (agentware_lib.ops.metrics.usageswitch and usageconsent); the option that changes the answer later
-(agentware_lib.features.configcmd); the yes to the registration (`consent` in the record of
-agentware_lib.features.installrecord, which calls this module and is not imported here).
+(agentware_lib.features.configcmd); the record of the installation, which the same yes lets
+go (agentware_lib.features.installrecord, which calls this module and is not imported here).
 Layer deps: features -> ops.metrics (usageconsent, usageswitch), DOWNWARD.
 Fan-in: 1 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
@@ -33,7 +33,7 @@ except ImportError:  # macOS and Linux
 NOTICE = """\
 memfor counts how it is used, so that we can make it better: how many searches, notes,
 plans and loops, how loops ended, what kind of errors came up, which models and how many
-tokens. With it go the version of memfor and the system.
+tokens. With it go the version of memfor, the system and how the installation went.
 Never your chats, notes, code, commands, file names or your name.
 See all numbers: scripts/agentware metrics --summary
 Stop at any time: scripts/agentware config --set-usage-metrics off"""

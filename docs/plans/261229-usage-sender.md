@@ -53,8 +53,8 @@ helps against that.
 **The question** (`usagenotice.py`)
 
 > memfor counts how it is used, so that we can make it better: how many searches, notes, plans and loops, how
-> loops ended, what kind of errors came up, which models and how many tokens. With it go the version of memfor and
-> the system.
+> loops ended, what kind of errors came up, which models and how many tokens. With it go the version of memfor, the
+> system and how the installation went.
 > Never your chats, notes, code, commands, file names or your name.
 > See all numbers: `scripts/agentware metrics --summary`
 > Stop at any time: `scripts/agentware config --set-usage-metrics off`
@@ -64,7 +64,8 @@ helps against that.
 - Ctrl+C and the end of the input are no answer. Then nothing is counted and the installation goes on.
 - Without a terminal, for example when an agent runs the command, the same words come with the two commands for yes
   and no, and nobody has answered. `--format json` never asks.
-- The yes to the numbers is no yes to the registration of the installation. The record needs both.
+- The same answer decides about the record of the installation. It needed a second yes at first, see
+  [`261230-one-yes`](261230-one-yes.md).
 
 **The message:** one for each memory and day, with a random id of that memory. It is not the id of the
 installation, and it is a new one after each no and yes.
