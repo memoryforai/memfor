@@ -15,6 +15,7 @@ SYSTEMS = ("macos", "linux", "windows")
 START_MODULES = (
     ("tests.gates.test_ci_parts", SYSTEMS, ""),
     ("tests.gates.test_clean_wrapper", SYSTEMS, ""),
+    ("tests.gates.test_facade_names", SYSTEMS, ""),
     ("tests.gates.test_one_git_writer", SYSTEMS, ""),
     ("tests.integration.test_day_of_change", SYSTEMS, ""),
     ("tests.integration.test_harness_present", SYSTEMS, ""),
@@ -33,6 +34,7 @@ START_MODULES = (
     ("tests.integration.test_writers_save", SYSTEMS, ""),
     ("tests.integration.test_wrong_place", SYSTEMS, ""),
     ("tests.unit.core.test_foreignfolder", SYSTEMS, ""),
+    ("tests.unit.core.test_kblayout", SYSTEMS, ""),
     ("tests.unit.core.test_linkedpath", SYSTEMS, ""),
     ("tests.unit.core.test_notenames", SYSTEMS, ""),
     ("tests.unit.core.test_personterminal", SYSTEMS, ""),
@@ -44,6 +46,7 @@ START_MODULES = (
     ("tests.unit.core.test_wholefile", SYSTEMS, ""),
     ("tests.unit.features.test_aftercommand", SYSTEMS, ""),
     ("tests.unit.features.test_dreamgit", SYSTEMS, ""),
+    ("tests.unit.features.test_indexcmd_answers", SYSTEMS, ""),
     ("tests.unit.features.test_stephealthgate", SYSTEMS, ""),
     ("tests.unit.features.test_stepindexrebuild", SYSTEMS, ""),
     ("tests.unit.features.test_stepkbgit", SYSTEMS, ""),
@@ -87,6 +90,7 @@ START_MODULES = (
     ("tests.unit.ops.test_shelfcopy", SYSTEMS, ""),
     ("tests.unit.ops.test_team_made", SYSTEMS, ""),
     ("tests.unit.ops.test_teamsave", SYSTEMS, ""),
+    ("tests.unit.ops.test_staging", SYSTEMS, ""),
     ("tests.unit.ops.test_typedword", SYSTEMS, ""),
 )
 
