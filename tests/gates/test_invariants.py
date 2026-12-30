@@ -120,7 +120,8 @@ class StdlibOnlyTest(unittest.TestCase):
         sidecars = ["scripts/agentware_dashboard/httpserver.py",
                     "scripts/agentware_dashboard/__main__.py",
                     "scripts/agentware_embedder_fastembed.py",
-                    "scripts/agentware_embedder_ollama.py"]
+                    "scripts/agentware_embedder_ollama.py",
+                    "scripts/agentware_register.py"]
         guarded = set(policy.fully_guarded_corpus(_CORPUS))
         for rel in sidecars:
             self.assertTrue(os.path.isfile(os.path.join(REPO_ROOT, rel)),

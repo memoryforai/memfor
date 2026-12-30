@@ -301,6 +301,8 @@ NON_WRITERS = {
     "prefer.digest": "reader: renders the active preference set",
     "prefer.list": "reader: renders captured preferences",
     "prefer.review": "reader: renders the queue awaiting the operator",
+    "register-install": "config: writes install.json under AGENTWARE_CONFIG_HOME, "
+                        "the record of ONE computer",
     "release.preflight": "reader: a hermetic self-test over signing readiness",
     "remediate": "reader-on-this-path: with zero confirmed blocking findings it "
                  "short-circuits; its fixer mutates the PACKAGE repo, never the "

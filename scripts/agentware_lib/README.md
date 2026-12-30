@@ -311,6 +311,7 @@ NOW (see `planned_layout` in the manifest for the full target map).
 | `agentware_lib.core.teamname` | core | why_not(), the one answer to "may a new team be called this?"; RESERVED, the one list of the words that memfor keeps for itself. | `tests/unit/core/test_teamname.py` |
 | `agentware_lib.core.linkedpath` | core | is_link(), for a link and for a junction of Windows; walk(), `os.walk` that goes into neither. | `tests/unit/core/test_linkedpath.py` |
 | `agentware_lib.features.aftercommand` | features | the one place where a command that has written a note saves and sends it (`after`, called by `cli.main`), `before`, and `NOT_BY_ITSELF`, the commands that never do, with the reasons | `tests/unit/features/test_aftercommand.py` |
+| `agentware_lib.features.installrecord` | features | the installation record, and the last step that saves and registers it | `tests/unit/features/test_installrecord.py` |
 
 ## Naming disambiguation ("gate"/"lint" fan out — the manifest resolves each to ONE module)
 

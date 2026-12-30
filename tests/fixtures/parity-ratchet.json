@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "generated_by": "tests/_parity_manifest.py --stamp-ratchet",
-  "stamped_at_head": "41ac7e3d4136",
+  "stamped_at_head": "bd2bc06b9de0",
   "note": "Per-dimension row floors live OUTSIDE the manifest on purpose: a count stored beside the rows it counts is trivially self-consistent, so deleting a row and its count in one edit would leave nothing to compare against. pending_verification is the shrink-only backlog of curated rows whose named test does not exist yet; it may only get shorter.",
   "row_floor": {
     "assets": 20,
-    "cli_surface": 132,
+    "cli_surface": 133,
     "docs_templates": 14,
     "dream_maintenance": 7,
     "env_config": 83,
@@ -18,6 +18,6 @@
     "security_trust": 7,
     "test_corpus": 256
   },
-  "total_floor": 635,
+  "total_floor": 636,
   "pending_verification": []
 }

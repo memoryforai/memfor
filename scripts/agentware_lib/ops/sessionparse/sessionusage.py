@@ -4,8 +4,12 @@ Owns: the deterministic aggregation of ONE raw JSONL transcript file into a metr
 fold (aggregate_jsonl) and everything that fold is built from -- the token-usage key
 tuples (_USAGE_KEYS/_INPUT_SIDE_KEYS), the transcript regexes (_FEATURE_RE/
 _PLAN_PATH_RE/_PLAN_DOC_RE/_PROMISE_RE/_STAGE_LOOP_RE) and stage signal tuples
-(_STAGE_PLAN_SIGNALS/_STAGE_WORK_SIGNALS), the zero-usage constructor
-(_empty_usage), the three fold helpers (_merge_usage/_merge_tools/_merge_models) and
+(_STAGE_PLAN_SIGNALS/_STAGE_WORK_SIGNALS), the openings of the loop's own prompts
+(_LOOP_OPENINGS) and what they label (_first_message_stage), the zero-usage constructor
+(_empty_usage), the once-for-each-message count (_remember_message/
+_fold_messages), the part of a model's usage that has another price
+(_note_price_split, the `price_split` field), the three fold helpers
+(_merge_usage/_merge_tools/_merge_models) and
 the input-side cache-hit ratio (_cache_read_ratio).
 
 Does NOT own: the (mtime_ns,size)-keyed LRU read cache, the file-identity keys and
@@ -52,6 +56,11 @@ _INPUT_SIDE_KEYS = (
 )
 
 
+# A prompt above this many tokens (input + cache writes + cache reads of ONE
+# message) can have a higher price. Exactly this many is still the normal price.
+_LONG_PROMPT_TOKENS = 100_000
+
+
 _FEATURE_RE = re.compile(r"work/(\d{6}-[A-Za-z0-9][A-Za-z0-9_-]*)")
 
 
@@ -67,6 +76,22 @@ _PROMISE_RE = re.compile(r"<promise>[^<]+</promise>")
 
 
 _STAGE_LOOP_RE = re.compile(r"AGENTWARE_STAGE=(loop-(?:pre|main|post))")
+
+
+# How the loop's own prompts begin (scripts/loop/prompts.sh and prompts-post.sh; a
+# test compares them). A little more than the first words, because a person may
+# begin with "You are implementing the login page" too; where the first line is one
+# short sentence, it has to end there.
+_LOOP_OPENINGS = (
+    (re.compile(r"You are reviewing the plan for \S+ before implementation\."
+                r"[ \t]*(?:[\r\n]|$)"), "loop-pre"),
+    (re.compile(r"You are implementing the \S+ feature\. Work through tasks in"),
+     "loop-main"),
+    (re.compile(r"All implementation tasks for \S+ are complete, but the\s+"
+                r"zero-knowledge-loss gate"), "loop-main"),
+    (re.compile(r"You are assessing the completed implementation of "
+                r"\S+\.[ \t]*(?:[\r\n]|$)"), "loop-post"),
+)
 
 
 _STAGE_PLAN_SIGNALS = ("/agentware-plan", "plan new", "plan add-task")
@@ -103,9 +128,9 @@ def _new_usage_agg():
     rebuilt too), so two aggregations can never share a mutable sub-object.
     """
     return {
-        "turns": 0,
+        "turns": 0,            # assistant MESSAGES, not lines
         "usage": _empty_usage(),
-        "peak_input_tokens": 0,  # max single-turn input-side total (context fill)
+        "peak_input_tokens": 0,  # max single-message input-side total (context fill)
         "models": {},          # model_id -> usage dict (ALL usage attributed)
         "features": {},        # feature name -> MENTION count (work/<feature> anywhere)
         # ACTION attribution: features referenced inside a tool_use INPUT (a file
@@ -119,7 +144,7 @@ def _new_usage_agg():
         "planner_spawned": False,  # a Task(subagent_type=agentware-planner) fired
         "executor_spawned": False, # a Task(subagent_type=agentware-execution) fired
         "promise_emitted": False,  # the agent emitted a <promise>…</promise> (done)
-        "loop_stage": None,    # loop-{pre,main,post} from AGENTWARE_STAGE marker
+        "loop_stage": None,    # loop-{pre,main,post} from the FIRST message
         "stage_plan": 0,       # distinct plan-authoring signal lines
         "stage_work": 0,       # distinct execution signal lines
         "tools": {},
@@ -133,19 +158,41 @@ def _new_usage_agg():
     }
 
 
-def _scan_line_markers(agg, raw):
-    """Fold the markers read off the RAW line, before it is parsed as JSON.
+def _first_message_stage(obj):
+    """The step of the loop that the FIRST message of a chat names, or None.
 
-    These four are deliberately pre-parse: a feature path, an AGENTWARE_STAGE
-    marker or a stage signal is counted wherever it appears in the transcript
-    (inside a nested string, a tool result, an injected reminder), and a line
-    that fails to parse still carries them. The loop_stage is FIRST-WINS — a
-    session's stage is set once, by the marker the loop exported at spawn, and a
-    later mention of a different stage cannot relabel it.
+    Only the BEGINNING of the text is read: one of the loop's own prompts, or the
+    marker. A marker further down is a quote, for example in the diff that the
+    review step sends as its first message.
+    """
+    message = obj.get("message")
+    content = message.get("content") if isinstance(message, dict) else None
+    if isinstance(content, list):
+        content = "\n".join(
+            b["text"] for b in content
+            if isinstance(b, dict) and isinstance(b.get("text"), str))
+    if not isinstance(content, str):
+        return None
+    for opening, stage in _LOOP_OPENINGS:
+        if opening.match(content):
+            return stage
+    marker = _STAGE_LOOP_RE.match(content)
+    return marker.group(1) if marker else None
+
+
+def _scan_line_markers(agg, raw, read_stage=True):
+    """Fold the markers read off the RAW line, whether or not it is JSON.
+
+    A feature path or a stage signal is counted wherever it appears in the
+    transcript (inside a nested string, a tool result, an injected reminder), and
+    a line that fails to parse still carries them. The loop_stage is FIRST-WINS,
+    and `aggregate_jsonl` lets it be read here (`read_stage`) only from a line that
+    is not JSON and stands before the first message: anywhere else the marker is a
+    quote, and the label comes from `_first_message_stage`.
     """
     for feat in _FEATURE_RE.findall(raw):
         agg["features"][feat] = agg["features"].get(feat, 0) + 1
-    if agg["loop_stage"] is None:
+    if read_stage and agg["loop_stage"] is None:
         sm = _STAGE_LOOP_RE.search(raw)
         if sm:
             agg["loop_stage"] = sm.group(1)
@@ -182,11 +229,15 @@ def _usage_int(usage, key):
     `"input_tokens": true` would otherwise silently add 1 to the operator's bill.
     A float is accepted and truncated, which is what the transcript occasionally
     carries; a numeric STRING is not, because coercing it would make a malformed
-    transcript indistinguishable from a well-formed one.
+    transcript indistinguishable from a well-formed one. Infinity and NaN, which
+    `json` reads too, are no counts.
     """
     v = usage.get(key)
     if isinstance(v, (int, float)) and not isinstance(v, bool):
-        return int(v)
+        try:
+            return int(v)
+        except (OverflowError, ValueError):
+            return None
     return None
 
 
@@ -200,6 +251,67 @@ def _turn_input_total(usage):
         if v is not None:
             total += v
     return total
+
+
+def _remember_message(messages, message):
+    """Keep the LAST usage and model of ONE message, under its id.
+
+    The transcript writes one line for each content block of a message, and every
+    one of those lines repeats the usage of the WHOLE message. Adding each line
+    counted a message about three times. If a later line of the same id has other
+    numbers, the later one counts, for the model too; what a later line leaves out
+    is not erased. A line without a usable id is a message of its own: its key is
+    the number of messages so far, an int that no id (a string) can collide with.
+    """
+    mid = message.get("id")
+    key = mid if isinstance(mid, str) and mid else len(messages)
+    kept = messages.setdefault(key, {})
+    if isinstance(message.get("usage"), dict):
+        kept["usage"] = dict(kept.get("usage") or {}, **{
+            k: v for k, v in message["usage"].items() if v is not None})
+        kept["model"] = message.get("model") or kept.get("model")
+
+
+def _fold_messages(agg, messages):
+    """Count each remembered message once: one turn, one usage.
+
+    Runs after the last line and not line by line: taking a replaced usage back
+    out of the sums would be possible, out of the peak (a max) it is not.
+    """
+    agg["turns"] = len(messages)
+    for message in messages.values():
+        _accumulate_turn_usage(agg, message)
+
+
+def _add_counts(into, other):
+    """Add each count of `other` onto `into`, creating the keys it lacks."""
+    for k, v in other.items():
+        into[k] = into.get(k, 0) + v
+
+
+def _note_price_split(per_model, usage):
+    """Sort out what part of ONE message's usage has another price.
+
+    Only a single message can tell whether its prompt was long, so this is decided
+    here and not where the prices are. The field `price_split` holds counts:
+    `cache_1h` (cache writes kept for one hour) and, for a long prompt, the same
+    tokens again as `long_<usage key>` and `long_cache_1h`. All of them are PART of
+    the four usage keys and never extra tokens, which is why a log that names more
+    one-hour tokens than cache writes is cut to the writes. The field exists only
+    if there is something in it; the consumer is ops.metrics.metricspricing.
+    """
+    counts = {k: _usage_int(usage, k) or 0 for k in _USAGE_KEYS}
+    detail = usage.get("cache_creation")
+    if isinstance(detail, dict):
+        one_hour = _usage_int(detail, "ephemeral_1h_input_tokens") or 0
+        counts["cache_1h"] = min(one_hour,
+                                 counts["cache_creation_input_tokens"])
+    split = {"cache_1h": counts.get("cache_1h", 0)}
+    if _turn_input_total(usage) > _LONG_PROMPT_TOKENS:
+        split.update(("long_" + k, v) for k, v in counts.items())
+    split = {k: v for k, v in split.items() if v > 0}
+    if split:
+        _add_counts(per_model.setdefault("price_split", {}), split)
 
 
 def _accumulate_turn_usage(agg, message):
@@ -227,6 +339,7 @@ def _accumulate_turn_usage(agg, message):
             continue
         agg["usage"][k] += v
         per_model[k] += v
+    _note_price_split(per_model, usage)
     turn_in = _turn_input_total(usage)
     if turn_in > agg["peak_input_tokens"]:
         agg["peak_input_tokens"] = turn_in
@@ -309,20 +422,27 @@ def _scan_message_content(agg, content):
 def aggregate_jsonl(path):
     """Aggregate ONE JSONL transcript file (read-only).
 
-    Returns a dict with: turns (count of assistant lines), usage (summed token
-    keys), tools (tool_use name -> count), tool_calls (total), ts_first/ts_last
-    (raw ISO strings among lines that HAVE a timestamp), lines (parsed),
-    malformed (count of unparseable lines). Tolerates missing files, malformed
-    JSON, and lines whose `type` is not assistant/user.
+    Returns a dict with: turns (count of assistant MESSAGES, however many lines
+    each stands in), usage (summed token keys, once for each message), tools
+    (tool_use name -> count), tool_calls (total), ts_first/ts_last (raw ISO
+    strings among lines that HAVE a timestamp), lines (parsed), malformed (count
+    of unparseable lines). Tolerates missing files, malformed JSON, and lines
+    whose `type` is not assistant/user.
 
     The body is the READ and the four folds it dispatches, in the order the
     transcript licenses them: the raw-line markers survive a parse failure, the
-    timestamp window covers every well-formed record, and the usage + content
-    folds are assistant-only. Each fold is its own function because each answers a
-    different question about the same line, and a fifty-branch loop cannot say
-    which of its branches belongs to which question.
+    loop label comes from the first line of type `user` alone (before it stand the
+    outputs of the start hook, after it anything may be quoted), the timestamp
+    window covers every well-formed record, and the usage + content folds are
+    assistant-only. The content is read from EVERY line, because each line holds
+    another part of the message; the usage is only remembered there and folded once
+    for each message after the last line. Each fold is its own function because each
+    answers a different question about the same line, and a fifty-branch loop cannot
+    say which of its branches belongs to which question.
     """
     agg = _new_usage_agg()
+    messages = {}  # message id (or a running number) -> its last usage + model
+    label_open = True  # until the first message of the chat has been read
     try:
         f = open(path, "r", encoding="utf-8")
     except (FileNotFoundError, IsADirectoryError, OSError):
@@ -333,24 +453,29 @@ def aggregate_jsonl(path):
             if not raw:
                 continue
             agg["lines"] += 1
-            _scan_line_markers(agg, raw)
             try:
                 obj = json.loads(raw)
             except (ValueError, TypeError):
+                _scan_line_markers(agg, raw, read_stage=label_open)
                 agg["malformed"] += 1
                 continue
+            _scan_line_markers(agg, raw, read_stage=False)
             if not isinstance(obj, dict):
                 agg["malformed"] += 1
                 continue
             _track_timestamps(agg, obj)
+            if label_open and obj.get("type") == "user":
+                label_open = False
+                agg["loop_stage"] = (_first_message_stage(obj)
+                                     or agg["loop_stage"])
             if obj.get("type") != "assistant":
                 continue
-            agg["turns"] += 1
             message = obj.get("message")
             if not isinstance(message, dict):
-                continue
-            _accumulate_turn_usage(agg, message)
+                message = {}  # still a turn, with nothing to count or read
+            _remember_message(messages, message)
             _scan_message_content(agg, message.get("content"))
+    _fold_messages(agg, messages)
     return agg
 
 
@@ -365,13 +490,20 @@ def _merge_tools(into, other):
 
 
 def _merge_models(into, other):
-    """Fold a per-model usage dict (model_id -> usage) into another."""
+    """Fold a per-model usage dict (model_id -> usage) into another.
+
+    `price_split` is carried too: dropping it would price the one-hour writes and
+    the long prompts of a chat like normal ones without a word.
+    """
     for model, usage in other.items():
         dest = into.get(model)
         if dest is None:
             dest = _empty_usage()
             into[model] = dest
         _merge_usage(dest, usage)
+        if usage.get("price_split"):
+            _add_counts(dest.setdefault("price_split", {}),
+                        usage["price_split"])
 
 
 # Explicit facade export list (public AND underscore-private) — the entrypoint
@@ -380,20 +512,27 @@ def _merge_models(into, other):
 _EXPORTS = [
     '_USAGE_KEYS',
     '_INPUT_SIDE_KEYS',
+    '_LONG_PROMPT_TOKENS',
     '_FEATURE_RE',
     '_PLAN_PATH_RE',
     '_PLAN_DOC_RE',
     '_PROMISE_RE',
     '_STAGE_LOOP_RE',
+    '_LOOP_OPENINGS',
     '_STAGE_PLAN_SIGNALS',
     '_STAGE_WORK_SIGNALS',
     '_cache_read_ratio',
     '_empty_usage',
     '_new_usage_agg',
+    '_first_message_stage',
     '_scan_line_markers',
     '_track_timestamps',
     '_usage_int',
     '_turn_input_total',
+    '_remember_message',
+    '_fold_messages',
+    '_add_counts',
+    '_note_price_split',
     '_accumulate_turn_usage',
     '_scan_edit_target',
     '_scan_tool_use',

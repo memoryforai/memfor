@@ -239,6 +239,7 @@ ROWS = (
     # --- the rest ---
     _row("migrate", FREE, ["--list"], None, _READS),
     _row("config", FREE, (), None, "settings of this computer, outside the memory"),
+    _row("register-install", FREE, (), None, "its record lies beside those settings"),
     _row("profile", FREE, ["--path", "ana"], None, _READS),
     _row("index validate", FREE, (), None, _READS),
     _row("skill list", FREE, (), None, _READS),

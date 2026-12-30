@@ -82,7 +82,7 @@ modules import it, i.e. what a change here ripples into).
 
 <!-- BEGIN GENERATED: module-map (python3 tests/_doc_sync.py --write) -->
 
-_256 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in the [router table](../scripts/agentware_lib/README.md) beside it._
+_257 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in the [router table](../scripts/agentware_lib/README.md) beside it._
 
 #### `core/` — 31 modules
 
@@ -94,18 +94,18 @@ _256 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.config.configvalidate` | `tests/unit/core/test_configvalidate.py` | 1 |
 | `agentware_lib.core.config.configwrite` | `tests/unit/core/test_configwrite.py` | 0 |
 | `agentware_lib.core.config.orgresolve` | `tests/unit/core/test_orgresolve.py` | 0 |
-| `agentware_lib.core.dates` | `tests/unit/core/test_dates.py` | 56 |
+| `agentware_lib.core.dates` | `tests/unit/core/test_dates.py` | 57 |
 | `agentware_lib.core.embedderapi` | `tests/unit/core/test_embedderapi.py` | 1 |
 | `agentware_lib.core.filelock` | `tests/unit/core/test_filelock.py` | 22 |
 | `agentware_lib.core.foreignfolder` | `tests/unit/core/test_foreignfolder.py` | 3 |
 | `agentware_lib.core.frontmatter` | `tests/unit/core/test_frontmatter.py` | 34 |
-| `agentware_lib.core.gitio` | `tests/unit/core/test_gitio.py` | 28 |
+| `agentware_lib.core.gitio` | `tests/unit/core/test_gitio.py` | 29 |
 | `agentware_lib.core.kblayout` | `tests/unit/core/test_kblayout.py` | 25 |
 | `agentware_lib.core.linkedpath` | `tests/unit/core/test_linkedpath.py` | 7 |
 | `agentware_lib.core.notenames` | `tests/unit/core/test_notenames.py` | 12 |
 | `agentware_lib.core.orgidentity` | `tests/unit/core/test_orgidentity.py` | 2 |
 | `agentware_lib.core.orgkeys` | `tests/unit/core/test_orgkeys.py` | 21 |
-| `agentware_lib.core.paths` | `tests/unit/core/test_paths.py` | 42 |
+| `agentware_lib.core.paths` | `tests/unit/core/test_paths.py` | 43 |
 | `agentware_lib.core.personterminal` | `tests/unit/core/test_personterminal.py` | 2 |
 | `agentware_lib.core.pkgchannel` | `tests/unit/core/test_pkgchannel.py` | 6 |
 | `agentware_lib.core.pkghome` | `tests/unit/core/test_pkghome.py` | 10 |
@@ -118,7 +118,7 @@ _256 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.sayteam` | `tests/unit/core/test_sayteam.py` | 4 |
 | `agentware_lib.core.teamid` | `tests/unit/core/test_teamid.py` | 6 |
 | `agentware_lib.core.teamname` | `tests/unit/core/test_teamname.py` | 2 |
-| `agentware_lib.core.wholefile` | `tests/unit/core/test_wholefile.py` | 41 |
+| `agentware_lib.core.wholefile` | `tests/unit/core/test_wholefile.py` | 42 |
 
 #### `knowledge/` — 17 modules
 
@@ -286,7 +286,7 @@ _256 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.ops.tickcmd` | `tests/unit/ops/test_tickcmd.py` | 0 |
 | `agentware_lib.ops.typedword` | `tests/unit/ops/test_typedword.py` | 8 |
 
-#### `features/` — 71 modules
+#### `features/` — 72 modules
 
 | Module | Owning test | Fan-in |
 |--------|-------------|--------|
@@ -340,9 +340,10 @@ _256 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.features.graphdag.graphstate` | `tests/unit/features/test_graphstate.py` | 3 |
 | `agentware_lib.features.graphdag.graphtopo` | `tests/unit/features/test_graphtopo.py` | 3 |
 | `agentware_lib.features.indexcmd` | `tests/unit/features/test_indexcmd.py` | 1 |
+| `agentware_lib.features.installrecord` | `tests/unit/features/test_installrecord.py` | 0 |
 | `agentware_lib.features.mcp` | `tests/unit/features/test_mcp.py` | 0 |
 | `agentware_lib.features.migratecmd` | `tests/unit/features/test_migratecmd.py` | 4 |
-| `agentware_lib.features.pkgapply` | `tests/unit/features/test_pkgapply.py` | 5 |
+| `agentware_lib.features.pkgapply` | `tests/unit/features/test_pkgapply.py` | 6 |
 | `agentware_lib.features.pkgreconcile` | `tests/unit/features/test_pkgreconcile.py` | 2 |
 | `agentware_lib.features.pkgupdater` | `tests/unit/features/test_pkgupdater.py` | 7 |
 | `agentware_lib.features.planbackfill` | `tests/unit/features/test_planbackfill.py` | 1 |

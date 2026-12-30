@@ -861,7 +861,15 @@ resolve.
    This appends one `{ts, event:"onboarding", mode:"team", user_handle:"<h>"}`
    line to `$KDIR/logs/metrics.jsonl` (gitignored — never pushed). Power-user mode
    skips this.
-5. Announce:
+5. Finish the installation. This checks the programs, saves the installation
+   record on this computer (`install.json` beside `config.env`) and says
+   "Installation successful."
+   ```bash
+   scripts/agentware register-install
+   ```
+   Show the user what it prints and add nothing to it. If it names a missing
+   program, help to install it and run the command again.
+6. Announce:
    > "agentware is initialized. Your knowledge base + logs live at `<KDIR>`; the
    > orchestrator package stays read-only. Every session loads your MAIN.md
    > automatically and logs your prompts + transcripts to `<KDIR>/logs/`.
@@ -872,7 +880,7 @@ resolve.
    >
    > To change agentware itself, ask explicitly — I'll warn you first, since that
    > can destabilize the system."
-6. If the user originally asked for a task before onboarding kicked in, resume it.
+7. If the user originally asked for a task before onboarding kicked in, resume it.
 
 ---
 

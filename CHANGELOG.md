@@ -13,6 +13,11 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
 
 ## [Unreleased]
 
+### Changed
+
+- **README, SECURITY and the guide say "100% private memory"** in place of "no
+  account, no telemetry". Nothing is sent anywhere as of this change.
+
 ### Fixed
 
 - **CI can be green with more than one contributor.** The history gates audited
@@ -273,6 +278,17 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
   the line that puts it right.
 - **One place writes git in a memory.** A test reads the whole engine and fails if a
   script or a module commits, merges or pushes by itself.
+- **`metrics` counted the tokens of one message several times.** A transcript repeats
+  the usage on every line of a message, and every line was added, which gave about three
+  times too much. Tokens, turns and the peak now count each message once.
+- **`metrics` priced newer Claude models wrongly.** They took the price of an older model
+  or the default without a word, and cache writes kept for one hour were priced like those
+  for five minutes. Today's models have their own prices, and `--format json` names a
+  model without one in `unpriced_models`. A price file may set `cache_creation_1h` and
+  `long_prompt`; existing files work as before.
+- **`metrics` mixed up steps of the loop and ordinary sessions.** Any session that quoted
+  the loop's marker counted as a step, and most real steps did not. Now only the beginning
+  of the first message decides.
 
 ### Added
 
@@ -307,6 +323,10 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
   that lies nowhere else never goes without your word.
 - **`kb-git status` says what waits and why**: on stderr, in words, beside the
   unchanged fields and the unchanged `--format json`.
+- **An installation ends with a clear word.** `agentware register-install` is the
+  last step of the onboarding. It checks that git, bash, jq and Claude Code or
+  Codex are there, saves a small record of the installation on this computer and
+  says "Installation successful." or what is missing.
 - **Team setup is documented.** The README and `docs/GUIDE.md` now cover org mode:
   per-team folders, joining, the curated shared space, and its current limits.
 - **A layered, stdlib-only package.** All domain code moved out of a single
@@ -366,6 +386,14 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
   verified working state with no install step and no network — asserted from a
   directory proven empty, under a patched `HOME` so a real knowledge base is
   never touched.
+- **Per-run model flags, `[model: <id>]` task tags, and iteration escalation in
+  the loop.** `./agentware.sh` accepts `--pre-model`, `--main-model`,
+  `--post-model`, `--fallback-model`, and `--escalate-after` (default `2`), reads
+  optional `[model: <id>]` prefix tags on open `plan.md` tasks (`--main-model`
+  wins), resolves runtime CLI/provider together with the model while passing
+  unrecognised model IDs through unchanged, and upgrades stuck tasks once after
+  `N` iterations before resetting on the next task. A configured model keeps its
+  configured runtime, and a bad tag written during a run is logged, never fatal.
 
 ### Fixed
 
