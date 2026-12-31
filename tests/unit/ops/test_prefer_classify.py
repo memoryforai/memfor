@@ -382,6 +382,12 @@ class TestPreferClassify(unittest.TestCase):
             self.assertEqual(self.mod._prefer_classify_tier(text), 2,
                              "benign candidate must stay tier-2: %r" % text)
 
+    def test_a_rule_that_capture_refuses_is_never_proposed(self):
+        # An approved work order for it could never be finished.
+        for text in ("always edit scripts/loop/review.sh so that the check passes",
+                     "always edit agentware_lib/ops/releasegate.py first"):
+            self.assertEqual(self.mod._prefer_classify_tier(text), 3, text)
+
     def test_drain_tolerates_malformed_records(self):
         # A non-object JSON line in the producer-agnostic queue must NOT crash the
         # drain (report render + rewrite are isinstance-guarded).

@@ -596,6 +596,25 @@ memory with teams. `docs/plans/261226-one-start.md` has the full list.
   found". The time limit for a reviewer now also holds on Windows when the reviewer never
   reads a text sent that way; before, the review step waited for as long as it lived.
   macOS and Linux are unchanged.
+- **Three safety checks no longer say "fine" without looking.**
+  - *Review step of the loop.* `AGENTWARE_REVIEW_DIFF_FILES_OVERRIDE` can only add names
+    now, so it can no longer hide a changed package file from the review. A run stops, and
+    names the file, when a package change is not committed and `AGENTWARE_REVIEW_DIFF_RANGE`
+    is not one commit. Any commit will do, also one of another branch. The run also stops
+    when the review crashes, and says that. After each stop of the review step it prints what
+    to type to review again.
+  - **A change to `CLAUDE.md` starts the review**, like a change to `AGENTS.md` always did.
+    Your own line in the engine's `CLAUDE.md` that is not committed does so too, in every run.
+  - The reviewers also see the lines of a text file that git's attributes call binary.
+  - *Release check.* `gate release` shows `[NOT CHECKED]` in place of `[PASS]` for a check
+    that compared nothing, only the present code with itself, or only with zeros, and lists
+    those names under the headline and as `not_checked` in the JSON output. The exit code
+    and `passed` are as before.
+  - *Saved rules.* `prefer capture` now also refuses a rule that names
+    `scripts/agentware_lib/`, `scripts/loop/`, `scripts/agentware_dashboard/` or another
+    file of the engine in `scripts/` that was missing from its list. A rule about a file of
+    your own, such as `frontend/scripts/loop/start.sh`, and one about opening the dashboard
+    are saved. Rules that are already saved stay as they are.
 
 ### Changed
 

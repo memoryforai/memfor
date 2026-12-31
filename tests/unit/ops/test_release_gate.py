@@ -5,6 +5,7 @@ Verifies:
 - gate blocks on a simulated regression
 - kill-switch exits 0
 - Tier-B skip-with-log when baselines absent
+- a check that compared nothing says NOT CHECKED, not PASS
 """
 
 import contextlib
@@ -143,6 +144,50 @@ class TestGateReleaseTierB(SyntheticKBTestCase):
                 details_str = " ".join(g.get("details", []))
                 self.assertIn("SKIP", details_str,
                               "%s should have SKIP in details" % g["gate"])
+
+
+class TestGateReleaseNotChecked(SyntheticKBTestCase):
+    """In a new memory five of the six checks have nothing to compare with."""
+
+    IDLE = ["gold-fixture", "reliability-delta", "own-gold", "longmemeval",
+            "swe-task"]
+
+    def test_full_names_the_five_checks_that_compared_nothing(self):
+        code, out, err = run_cli(
+            ["gate", "release", "--full", "--format", "json"], self.kdir)
+        payload = json.loads(out)
+        self.assertEqual((code, payload["passed"]), (0, True), err)
+        self.assertEqual(payload["not_checked"], self.IDLE)
+
+    def test_full_text_shows_one_pass_and_five_not_checked(self):
+        code, out, err = run_cli(["gate", "release", "--full"], self.kdir)
+        self.assertEqual(code, 0, err)
+        self.assertEqual(out.count("[PASS]"), 1, out)
+        self.assertIn("[PASS] content-lint", out)
+        self.assertEqual(out.count("[NOT CHECKED]"), 5, out)
+        self.assertIn("5 of 6 checks compared NOTHING: " + ", ".join(self.IDLE),
+                      out)
+
+
+    def test_a_saved_row_without_a_search_number_is_nothing_to_compare_with(self):
+        # Only its reliability is saved, and this check does not measure that.
+        self.assertEqual(run_cli(["eval", "--suite", "gold-fixture", "--strategy",
+                                  "bm25", "--record"], self.kdir)[0], 0)
+        ledger = os.path.join(self.kdir, "benchmarks", "history.jsonl")
+        with open(ledger, encoding="utf-8") as f:
+            row = json.loads(f.read().splitlines()[-1])
+        for metrics, idle in ((row["metrics"], False), ({}, True)):
+            with self.subTest(metrics=bool(metrics)):
+                with open(ledger, "w", encoding="utf-8") as f:
+                    # `dirty` too: this checkout can hold edits while the test runs.
+                    f.write(json.dumps(dict(row, metrics=metrics, reliability=100.0,
+                                            commit="0000000", dirty=False))
+                            + "\n")
+                code, out, err = run_cli(
+                    ["gate", "release", "--format", "json"], self.kdir)
+                self.assertEqual(code, 0, err)
+                self.assertEqual("gold-fixture" in json.loads(out)["not_checked"],
+                                 idle, out)
 
 
 class TestGateReleaseNoKDir(unittest.TestCase):

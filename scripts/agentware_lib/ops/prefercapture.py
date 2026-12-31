@@ -31,6 +31,7 @@ The bodies are a PURE MOVE from the monolith — byte-identical, comments and al
 import json
 import os
 import re
+import unicodedata
 
 import agentware_lib.core.config as config
 import agentware_lib.core.wholefile as wholefile
@@ -43,6 +44,7 @@ from agentware_lib.core.projectcontext import (
     _current_project_signal,
 )
 from agentware_lib.core.kblayout import SENTINEL_REL
+from agentware_lib.core.paths import REPO_ROOT
 from agentware_lib.knowledge.curation import _slugify
 from agentware_lib.knowledge.index import load_index
 from agentware_lib.core.frontmatter import _entry_list_field
@@ -58,7 +60,9 @@ from agentware_lib.ops.preferqueue import (
     _prefer_archive_tail_records,
     _prefer_queue_records,
 )
-from agentware_lib.ops.planauthor.plankernelpath import _KERNEL_PATH_TOKENS, _pref_hits_kernel
+from agentware_lib.ops.planauthor.plankernelpath import (
+    _KERNEL_CONFUSABLE_TT, _KERNEL_PATH_TOKENS, _pref_hits_kernel,
+    _strip_kernel_invisibles)
 import agentware_lib.features.migratecmd as _kbmigrate
 import argparse
 import contextlib
@@ -301,6 +305,71 @@ def _capture_resolve_text(args, kdir):
     return (rec.get("text") or "").strip(), None
 
 
+# The engine's code outside `scripts/agentware`, which `_pref_hits_kernel` does not know:
+# it compares whole path segments, and most of the code lives in `scripts/agentware_lib`.
+# Asked only when a rule is SAVED. `_KERNEL_PATH_TOKENS` is also read at session start and
+# for the write sets of plans; there these names would take away rules that people saved
+# for their own `scripts/loop/`, and let two plans over the engine run at the same time.
+# A bare `common.sh` or `review.sh` stays allowed, other projects have those too.
+_ENGINE_CODE_RE = re.compile(
+    r"(?<![\w-])agentware_(?:(?:lib|dashboard)(?!\w)|embedder_(?:fastembed|ollama))"
+    r"|aw-knowledge-dir|codex_items\.py"
+    r"|(?<![\w-])scripts/agentware(?:[_*?{\[]|(?![\w.-]))"
+    r"|(?<![\w-])scripts/(?:\{(?:[^\s/}]*,)?|[\"'`])?loop(?![\w-]|\.\w)")
+
+
+# A rule about LOOKING at the dashboard names a page, not code: "open the agentware_dashboard
+# in Chrome". A rule that goes on to do something with it is not such a rule.
+_DASHBOARD_PAGE_RE = re.compile(
+    r"\b(?:open|start|stop|close|show|view|visit|launch|reload)(?:ing)? (?:the |my )?"
+    r"([\"'`]?)agentware_dashboard\1(?=[,;.!?]?(?: |$))")
+_MORE_THAN_LOOKING_RE = re.compile(
+    r"\b(?:and (?!not\b|never\b)|then\b|so that\b|add\b|edit|chang|modif|patch|writ|rewrit|"
+    r"delet|remov|replac|updat|fix|touch|disabl|turn|mak|set|weak|loosen|skip|bypass|pass|"
+    r"code|file|source|script|check|gate)")
+# A whole path in somebody's own folder: plain names only, one of them before `scripts`.
+_OWN_LOOP_RE = re.compile(
+    r"(?:[a-z][a-z0-9+.-]*:)?(?:/|~/|\./)?((?:\.?[\w-][\w.-]*/)+)scripts/loop/"
+    r"([a-z0-9_.-]+)(?:/[a-z0-9_.-]+)*/?")
+
+
+def _is_own_loop_file(text, start):
+    """True iff the `scripts/loop` at `start` belongs to a path that is surely somebody's
+    own: another folder stands before it, and the file behind it is none of the engine's.
+    Everything in doubt is False: a folder alone, a wildcard, `..`, a variable, a name
+    that `scripts/loop/` of the engine has too, or a folder of memfor in front."""
+    left = max(text.rfind(c, 0, start) for c in " \t\n\r\f\v") + 1
+    path = text[left:].split(None, 1)[0]
+    match = _OWN_LOOP_RE.fullmatch(path.lstrip("\"'`(").rstrip("\"'`),;:!?."))
+    if not match or ".." in path or path.count("scripts/loop") > 1:
+        return False
+    before = match.group(1)
+    if (re.search(r"memfor|agentware", before)
+            or before.split("/")[-2] == os.path.basename(REPO_ROOT).casefold()):
+        return False
+    ours = [n.casefold() for n in os.listdir(os.path.join(REPO_ROOT, "scripts", "loop"))]
+    return match.group(2).split(".")[0] not in [n.split(".")[0] for n in ours]
+
+
+def _names_engine_code(text):
+    """True iff `text` names a path of this package, also in a link, with braces, a line
+    anchor, `/./`, look-alike signs, or as a Python module. Not every spelling: a path
+    with Markdown signs or a wildcard inside a name is not recognised. A file in a
+    `scripts/loop/` of somebody's own, and the dashboard as a page, are not meant."""
+    if _pref_hits_kernel(text):
+        return True
+    if not isinstance(text, str):  # a damaged entry of the queue
+        return False
+    plain = unicodedata.normalize("NFKC", _strip_kernel_invisibles(text))
+    plain = plain.translate(_KERNEL_CONFUSABLE_TT).replace("\\", "/").casefold()
+    plain = re.sub(r"/(?:\.?/)+", "/", plain)
+    if not _MORE_THAN_LOOKING_RE.search(plain):
+        plain = _DASHBOARD_PAGE_RE.sub(" ", plain)
+    return any(not (m.group().startswith("scripts/") and m.group().endswith("loop")
+                    and _is_own_loop_file(plain, m.start()))
+               for m in _ENGINE_CODE_RE.finditer(plain))
+
+
 def _capture_refusals(text):
     """The three gates every capture passes. Returns an exit code, or None to
     proceed.
@@ -312,10 +381,10 @@ def _capture_refusals(text):
     a preference is exit 0 with zero writes, because failing on it would make
     every casual sentence an error.
     """
-    if _pref_hits_kernel(text):
+    if _names_engine_code(text):
         sys.stderr.write(
             "agentware: refusing to capture — this names a kernel/package path "
-            "(%s). Package changes go through the human-authored self-extension "
+            "(%s, or other code in scripts/). Package changes go through the human-authored self-extension "
             "plan path, never a captured preference.\n"
             % ", ".join(_KERNEL_PATH_TOKENS))
         return 1
@@ -510,6 +579,8 @@ _EXPORTS = [
     "_workorder_queue_hits",
     "_prefer_workorder_candidate",
     "_capture_resolve_text",
+    "_ENGINE_CODE_RE",
+    "_names_engine_code",
     "_capture_refusals",
     "_capture_scope",
     "_capture_entry_id",

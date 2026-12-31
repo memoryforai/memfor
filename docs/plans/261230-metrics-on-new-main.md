@@ -60,6 +60,13 @@ of the counter (`state.json`, `sent.json`) had a writer of their own; they use t
 - [x] **3. All of it together:** the gates, the tests of the metrics, the live rows, the comparison with `main` while
   switched off, and a made-up new person from the installation to the numbers that arrive at a test server.
 
+## Fitted once more, 31 December 2026
+
+`main` went on to `f3cd367`: the safety checks of #25. Both sides changed four files, all of them the change log or
+generated lists, and Git stopped at two numbers in those lists; they are made anew. No line of code meets.
+
+- [x] **4. The merge with `f3cd367`**, the lists anew, and the checks of task 3 again, with the new tests of #25.
+
 ## Undo
 
 Take the merge commit back. The metrics are then on the older `main` again.

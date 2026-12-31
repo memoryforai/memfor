@@ -48,8 +48,10 @@ corpus fingerprint; no wall-clock enters ranking (INV-1).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 """
 
+import functools
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -92,16 +94,61 @@ def _gate1_content_lint():
     }
 
 
+def _known(commit):
+    """`commit` as text, "" if git could not name one when it was asked."""
+    return "" if commit in (None, "unknown") else str(commit)
+
+
+@functools.lru_cache(maxsize=1)
+def _present():
+    """(commit, are there edits of the engine that are not committed?) of this checkout.
+    Only `scripts/` holds what is measured: with a new note beside it the code is still the
+    same. Asked once per run: it starts git, and a ledger can hold hundreds of rows."""
+    edited = _ledger.gitio._git_capture(["status", "--porcelain", "--", "scripts"])
+    return _known(_ledger.git_info()["commit"]), bool(edited)
+
+
+def _is_present(row):
+    """True iff the row was measured on the commit that is checked out now. Two short
+    hashes of one commit can differ in length."""
+    here, saved = _present()[0], _known(row.get("commit"))
+    return bool(here and saved) and (here.startswith(saved) or saved.startswith(here))
+
+
+def _is_earlier(row):
+    """True iff the row was measured on EARLIER code. One that was measured with edits
+    that were not committed can hold the very change it would be compared with."""
+    here, edited = _present()
+    if not (here and _known(row.get("commit"))) or row.get("dirty") is not False:
+        return False
+    return edited or not _is_present(row)
+
+
+def _compared_search(rows, suite, fingerprint, details):
+    """True iff the saved rows hold a search number of EARLIER code. Next to a row of the
+    present code a broken search is as good as itself, and nothing is worse than 0."""
+    def numbers(some):
+        base = _regressiongate.gate_baseline(some, "bm25", suite, fingerprint) or {}
+        return [n for name, n in base.items() if name != "reliability" and n > 0]
+
+    if numbers([r for r in rows if _is_earlier(r)]):
+        return True
+    if numbers(rows):
+        details.append("no saved row is surely from earlier code: each is from the present "
+                       "commit, an unknown one, or files that were not committed")
+    return False
+
+
 def _gate2_lite_gold_fixture(kdir, data, tolerance):
     """Gate 2-lite: gold-fixture retrieval no-regression."""
     fixture_path = _goldfixture.gold_fixture_path()
     if not os.path.isfile(fixture_path):
-        return {"gate": "gold-fixture", "passed": True,
+        return {"gate": "gold-fixture", "passed": True, "checked": False,
                 "details": ["SKIP: gold-fixture file not found at %s" % fixture_path]}
     try:
         result = _goldfixture.evaluate_gold_fixture(kdir, fixture_path, "bm25", 5)
     except (NotImplementedError, ValueError) as exc:
-        return {"gate": "gold-fixture", "passed": True,
+        return {"gate": "gold-fixture", "passed": True, "checked": False,
                 "details": ["SKIP: %s" % exc]}
     ledger_path = os.path.join(kdir, HISTORY_REL)
     prior_rows = _ledger._read_ledger(ledger_path)
@@ -118,7 +165,30 @@ def _gate2_lite_gold_fixture(kdir, data, tolerance):
         details.append("Recall@5=%.4f (baseline: %s)" % (
             result["metrics"].get("recall_at_k", 0),
             "%.4f" % baseline.get("recall_at_k", 0) if baseline else "none"))
-    return {"gate": "gold-fixture", "passed": passed, "details": details}
+    checked = _compared_search(prior_rows, GOLD_FIXTURE_SUITE,
+                               result.get("corpus_fingerprint"), details)
+    return {"gate": "gold-fixture", "passed": passed,
+            "checked": checked or not passed, "details": details}
+
+
+def _compared_reliability(rows, latest, details):
+    """True iff the newest saved row is the present code and a number of EARLIER code
+    stands beside it. This gate reads saved rows only, it measures nothing itself."""
+    if not _is_present(latest):
+        # The ledger is a file anybody can write: no line of its own from it here.
+        details.append("the newest saved row is from commit %s — the present code was "
+                       "not measured" % re.sub(r"[^\w.-]", "?", _known(
+                           latest.get("commit")) or "unknown")[:40])
+        return False
+    if _present()[1] or latest.get("dirty") is not False:
+        details.append("there are or were edits that are not committed — the present "
+                       "code was not measured")
+        return False
+    if any(isinstance(r.get("reliability"), (int, float)) and r["reliability"] > 0
+           for r in rows if _is_earlier(r)):
+        return True
+    details.append("no saved number that is surely of earlier code — compared with itself")
+    return False
 
 
 def _gate3_reliability_delta(kdir, tolerance):
@@ -126,19 +196,19 @@ def _gate3_reliability_delta(kdir, tolerance):
     ledger_path = os.path.join(kdir, HISTORY_REL)
     rows = _ledger._read_ledger(ledger_path)
     if not rows:
-        return {"gate": "reliability-delta", "passed": True,
+        return {"gate": "reliability-delta", "passed": True, "checked": False,
                 "details": ["no prior ledger rows — passing (first run)"]}
     # Compare latest reliability to the best prior for the same suite+strategy.
     # Use gold-fixture suite as the canonical anchor for Tier-A.
     gf_rows = [r for r in rows if r.get("suite") == GOLD_FIXTURE_SUITE
                and r.get("strategy") == "bm25"]
     if not gf_rows:
-        return {"gate": "reliability-delta", "passed": True,
+        return {"gate": "reliability-delta", "passed": True, "checked": False,
                 "details": ["no comparable gold-fixture rows — passing"]}
     rels = [r.get("reliability", 0) for r in gf_rows
             if isinstance(r.get("reliability"), (int, float))]
     if not rels:
-        return {"gate": "reliability-delta", "passed": True,
+        return {"gate": "reliability-delta", "passed": True, "checked": False,
                 "details": ["no reliability values in gold-fixture rows — passing"]}
     best_rel = max(rels)
     # Current reliability: the latest recorded row's reliability.
@@ -153,7 +223,10 @@ def _gate3_reliability_delta(kdir, tolerance):
     else:
         details.append("reliability=%.2f (best=%.2f epsilon=%.2f)" % (
             current_rel, best_rel, epsilon))
-    return {"gate": "reliability-delta", "passed": passed, "details": details}
+    # A failure always compared something.
+    checked = not passed or _compared_reliability(gf_rows, latest, details)
+    return {"gate": "reliability-delta", "passed": passed,
+            "checked": checked, "details": details}
 
 
 def _gate2_full(kdir, data, tolerance):
@@ -162,14 +235,14 @@ def _gate2_full(kdir, data, tolerance):
     # own-gold
     own_gold_path = os.path.join(kdir, "benchmarks", "recall-gold.json")
     if not os.path.isfile(own_gold_path):
-        results.append({"gate": "own-gold", "passed": True,
+        results.append({"gate": "own-gold", "passed": True, "checked": False,
                         "details": ["SKIP (loud): own-gold baseline absent at %s"
                                     % own_gold_path]})
     else:
         try:
             gold, gerr = _metrics_rank.load_gold(own_gold_path)
             if gerr:
-                results.append({"gate": "own-gold", "passed": True,
+                results.append({"gate": "own-gold", "passed": True, "checked": False,
                                 "details": ["SKIP (loud): %s" % gerr]})
             else:
                 result = _metrics_rank.evaluate(kdir, data, gold, "bm25", 5)
@@ -189,23 +262,31 @@ def _gate2_full(kdir, data, tolerance):
                 if passed and not details:
                     details.append("Recall@5=%.4f" % result["metrics"].get(
                         "recall_at_k", 0))
+                # A row can also come from another file of questions.
+                same = [r for r in prior_rows if os.path.basename(
+                    str(r.get("gold_path"))) == os.path.basename(own_gold_path)]
+                checked = _compared_search(
+                    same, None, result.get("corpus_fingerprint"), details)
                 results.append({"gate": "own-gold", "passed": passed,
+                                "checked": checked or not passed,
                                 "details": details})
         except (NotImplementedError, ValueError, OSError) as exc:
-            results.append({"gate": "own-gold", "passed": True,
+            results.append({"gate": "own-gold", "passed": True, "checked": False,
                             "details": ["SKIP (loud): %s" % exc]})
-    # LongMemEval
+    # LongMemEval: never run here (it needs a data file of its own).
+    lme_cmd = "scripts/agentware eval --suite longmemeval --strategy bm25 --gate"
     ledger_path = os.path.join(kdir, HISTORY_REL)
     prior_rows = _ledger._read_ledger(ledger_path)
     lme_rows = [r for r in prior_rows if r.get("suite") == "longmemeval"]
     if not lme_rows:
-        results.append({"gate": "longmemeval", "passed": True,
+        results.append({"gate": "longmemeval", "passed": True, "checked": False,
                         "details": ["SKIP (loud): no LongMemEval baseline rows "
-                                    "in ledger"]})
+                                    "in ledger; not run here, run: %s" % lme_cmd]})
     else:
-        results.append({"gate": "longmemeval", "passed": True,
-                        "details": ["LongMemEval baseline present (%d rows) — "
-                                    "full eval deferred to CI" % len(lme_rows)]})
+        results.append({"gate": "longmemeval", "passed": True, "checked": False,
+                        "details": ["SKIP (loud): LongMemEval baseline present "
+                                    "(%d rows); not run here, run: %s"
+                                    % (len(lme_rows), lme_cmd)]})
     return results
 
 
@@ -218,13 +299,15 @@ def _gate4_swe_task():
             cwd=REPO_ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             timeout=10)
         if proc.returncode != 0:
-            return {"gate": "swe-task", "passed": True,
+            return {"gate": "swe-task", "passed": True, "checked": False,
                     "details": ["SKIP: bench swe subcommand not available"]}
     except (OSError, subprocess.TimeoutExpired):
-        return {"gate": "swe-task", "passed": True,
+        return {"gate": "swe-task", "passed": True, "checked": False,
                 "details": ["SKIP: bench swe subcommand not available"]}
-    return {"gate": "swe-task", "passed": True,
-            "details": ["bench swe exists but full-run deferred to CI"]}
+    return {"gate": "swe-task", "passed": True, "checked": False,
+            "details": ["SKIP: not run here (it starts paid agents), run: "
+                        "scripts/agentware bench swe "
+                        "--suite tests/fixtures/swe_tasks"]}
 
 
 def _emit_skip(msg, as_json):
@@ -249,10 +332,16 @@ def _emit_skip(msg, as_json):
 def _print_gate_report(payload):
     """The text render of a completed run: the verdict, then one line per gate
     and every detail it reported. Unlike `audit`, a PASSING gate's details are
-    printed too — they carry the measured numbers the release decision rests on."""
+    printed too — they carry the measured numbers the release decision rests on.
+    A gate that passed because it compared nothing reads `[NOT CHECKED]`."""
     print("RELEASE GATE %s" % ("PASSED" if payload["passed"] else "FAILED"))
+    idle = payload.get("not_checked") or []
+    if idle:
+        print("  %d of %d checks compared NOTHING: %s"
+              % (len(idle), len(payload["gates"]), ", ".join(idle)))
     for g in payload["gates"]:
-        print("  [%s] %s" % ("PASS" if g["passed"] else "FAIL", g["gate"]))
+        mark = "PASS" if g.get("checked", True) else "NOT CHECKED"
+        print("  [%s] %s" % (mark if g["passed"] else "FAIL", g["gate"]))
         for d in g.get("details", []):
             print("      %s" % d)
 
@@ -262,7 +351,8 @@ def cmd_gate_release(args):
 
     Two graceful no-ops first (the kill-switch, then an absent workspace), then
     the tiers, then ONE render of ONE payload — so the json document and the text
-    report can never disagree about which gates ran.
+    report can never disagree about which gates ran. `not_checked` names the gates
+    that compared nothing; they still pass, so the exit code does not move.
     """
     as_json = getattr(args, "format", "text") == "json"
 
@@ -298,7 +388,9 @@ def cmd_gate_release(args):
         gates.append(_gate4_swe_task())
 
     all_passed = all(g["passed"] for g in gates)
-    payload = {"passed": all_passed, "skipped": False, "gates": gates}
+    payload = {"passed": all_passed, "skipped": False, "gates": gates,
+               "not_checked": [g["gate"] for g in gates
+                               if not g.get("checked", True)]}
 
     if as_json:
         json.dump(payload, sys.stdout, ensure_ascii=False, indent=2)
