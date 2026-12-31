@@ -30,8 +30,10 @@ import tempfile
 import unittest
 
 try:
+    from tests._clean_checkout import clean_checkout_env
     from tests._fixtures import REPO_ROOT, build_synthetic_kb, run_cli
 except ImportError:  # discover -s tests puts tests/ on sys.path
+    from _clean_checkout import clean_checkout_env
     from _fixtures import REPO_ROOT, build_synthetic_kb, run_cli
 
 AGENTWARE_SH = os.path.join(REPO_ROOT, "agentware.sh")
@@ -165,6 +167,7 @@ class SelfHealGateLoopTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="agentware-shgate-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.clean_checkout = clean_checkout_env(self.tmp)
         self.tmp_home = os.path.join(self.tmp, "home")
         os.makedirs(self.tmp_home)
         self.bin_dir = os.path.join(self.tmp, "bin")
@@ -208,6 +211,7 @@ class SelfHealGateLoopTest(unittest.TestCase):
             # body (it dispatches on the prompt head), and the self-extension
             # PREDICATE is independent of the range (it reads git status/name-only).
             "AGENTWARE_REVIEW_DIFF_RANGE": "HEAD..HEAD",
+            **self.clean_checkout,
             "FAKE_PLAN": self.plan,
             "FAKE_WORKLOG": self.worklog,
             "FAKE_FIXMARK": self.fixmark,
@@ -217,6 +221,9 @@ class SelfHealGateLoopTest(unittest.TestCase):
         return env
 
     def _run(self, env, cwd=None):
+        if cwd:     # a test with a checkout of its own: git answers for that one
+            env = {k: v for k, v in env.items()
+                   if k not in ("GIT_DIR", "GIT_WORK_TREE")}
         return subprocess.run(
             ["bash", AGENTWARE_SH, FEATURE], cwd=cwd or REPO_ROOT, env=env,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,

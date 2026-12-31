@@ -1880,6 +1880,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/_clean_checkout.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/_clean_places.py"
     },
     {
@@ -2836,6 +2841,16 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/integration/test_loop_retrieval_gate.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/integration/test_loop_review_scope.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/integration/test_loop_review_way_out.py"
     },
     {
       "layer": "tests",
@@ -4321,6 +4336,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/ops/test_releasegate.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/ops/test_releasegate_commits.py"
     },
     {
       "layer": "tests",
@@ -6470,6 +6490,7 @@
         "agentware_lib.ops.kbsync",
         "agentware_lib.ops.metricscmd",
         "agentware_lib.ops.planauthor.plankernelpath",
+        "agentware_lib.ops.prefercapture",
         "agentware_lib.ops.releasegate",
         "agentware_lib.ops.releasepreflight",
         "agentware_lib.ops.reviewaudit",
@@ -11809,7 +11830,6 @@
         "agentware_lib.ops.checkupemit",
         "agentware_lib.ops.planauthor.plannew",
         "agentware_lib.ops.prefercapture",
-        "agentware_lib.ops.preferclassify",
         "agentware_lib.ops.prefercmd",
         "agentware_lib.ops.preferdigest",
         "agentware_lib.ops.sessionparse.minerscan"
@@ -12256,11 +12276,14 @@
     },
     {
       "anchor_symbols": [
+        "_ENGINE_CODE_RE",
         "_capture_entry_id",
         "_capture_refusals",
         "_capture_resolve_text",
         "_capture_scope",
         "_capture_tags",
+        "_is_own_loop_file",
+        "_names_engine_code",
         "_prefer_archive_md",
         "_prefer_capture",
         "_prefer_delete_entry",
@@ -12281,6 +12304,7 @@
         "agentware_lib.core.dates",
         "agentware_lib.core.frontmatter",
         "agentware_lib.core.kblayout",
+        "agentware_lib.core.paths",
         "agentware_lib.core.projectcontext",
         "agentware_lib.core.wholefile",
         "agentware_lib.features.curationcmd",
@@ -12324,7 +12348,6 @@
         "agentware_lib.core.dates",
         "agentware_lib.core.projectcontext",
         "agentware_lib.ops.planauthor.planedit",
-        "agentware_lib.ops.planauthor.plankernelpath",
         "agentware_lib.ops.planauthor.plannew",
         "agentware_lib.ops.planauthor.planstate",
         "agentware_lib.ops.preferadmit",
@@ -12579,12 +12602,18 @@
     },
     {
       "anchor_symbols": [
+        "_compared_reliability",
+        "_compared_search",
         "_emit_skip",
         "_gate1_content_lint",
         "_gate2_full",
         "_gate2_lite_gold_fixture",
         "_gate3_reliability_delta",
         "_gate4_swe_task",
+        "_is_earlier",
+        "_is_present",
+        "_known",
+        "_present",
         "_print_gate_report",
         "cmd_gate_release",
         "register_gate"
@@ -12646,6 +12675,7 @@
     },
     {
       "anchor_symbols": [
+        "_review_called_binary",
         "_review_fanout_reviewers",
         "_review_print_text",
         "_review_resolve_diff",

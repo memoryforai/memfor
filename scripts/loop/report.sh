@@ -7,7 +7,7 @@
 # in the gate chain that must NEVER fail the gate: every path in run_selfheal_review
 # — clean, blocked, remediated, audit-incomplete, diff-vanished — routes through
 # here on its way out, so a failure to WRITE the report must not change the
-# ship/block decision that was already made. Six call sites; sourced by agentware.sh
+# ship/block decision that was already made. Seven call sites; sourced by agentware.sh
 # BEFORE review.sh, which calls it. Function definition only, so sourcing standalone
 # under `set -e` exits 0.
 #

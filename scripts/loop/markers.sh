@@ -44,6 +44,20 @@ current_task_id() {
   printf '%s\n' "$line" | sed -E 's/^[[:space:]]*-[[:space:]]*(⬜|🟡)[[:space:]]*\*\*([0-9][0-9.]*)\*\*.*/\2/'
 }
 
+# way_to_review_again — what to type after a stop of the review step. Every task is ✅ by
+# then, and a run without an open task ends with "nothing to do" before it reviews
+# anything. So the last task is opened again: the run does it once more, then reviews.
+way_to_review_again() {
+  local last
+  last="$(snapshot_task_states | sed -n 's/ done$//p' | tail -n 1)"
+  if [[ "$last" =~ ^[0-9]+$ ]]; then
+    echo "To review again, type: scripts/agentware plan set-status $FEATURE $last todo && ./agentware.sh $FEATURE"
+    echo "That does task $last once more and reviews after it. Without it a new run ends with 'nothing to do'."
+  else    # `plan set-status` takes no number like 3.2
+    echo "To review again, turn one ✅ in $DOCS_DIR/plan.md back into ⬜, then type: ./agentware.sh $FEATURE"
+  fi
+}
+
 # _parse_task_model_tag <task-line> — parse `[model: <id>]` ONLY as a prefix
 # immediately after `**<id>**`. Supports spaces, `@` versions, CLI prefixes, and
 # balanced inner `[...]` brackets (e.g. `claude-opus-5-6[1m]`). Reports malformed

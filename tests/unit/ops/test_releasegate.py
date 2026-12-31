@@ -28,10 +28,14 @@ What is asserted here is the module's PROMISE, not its shape:
     Gate 1 is repo-only and is exactly the gate a broken corpus needs.
   * ONE PAYLOAD, TWO RENDERS. The json document and the text report are built
     from the same dict, so they cannot disagree about which gates ran.
+  * A CHECK THAT COMPARED NOTHING SAYS SO. It still passes, so no caller breaks,
+    but it carries `checked: false`, shows `[NOT CHECKED]`, and is counted and
+    named under the headline.
 
-Hermetic: every knowledge dir is a fresh mkdtemp and all five real gates are
-stubbed — this file is about the orchestration, and a real gate run would make
-the assertions depend on the ledger of whatever tree the suite happens to be on.
+Hermetic: every knowledge dir is a fresh mkdtemp. The orchestration classes stub
+all five gates; `CheckedFlagTest` runs the real gates against a ledger it wrote
+itself, with the scorers stubbed — a real run would make the assertions depend
+on the ledger of whatever tree the suite happens to be on.
 """
 
 from tests._paths import TESTS_DIR
@@ -370,6 +374,203 @@ class GateTiersTest(_GateCase):
         self.assertEqual(rc, 0)
         self.assertEqual(self.calls, ["g1", "g2lite", "g3"])
         self.assertIn("RELEASE GATE PASSED", out.getvalue())
+
+
+# --------------------------------------------------------------------------
+# "not checked" — a check that compared nothing must not read as a pass
+# --------------------------------------------------------------------------
+
+def _row(rel=100.0, suite="gold-fixture", run="2026-01-01T00:00:00Z", **kw):
+    row = {"suite": suite, "strategy": "bm25", "corpus_fingerprint": "fp",
+           "commit": "before", "dirty": False, "gold_path": "benchmarks/recall-gold.json",
+           "run": run, "reliability": rel, "metrics": {"recall_at_k": 1.0}}
+    return dict(row, **kw)
+
+
+class CheckedFlagTest(unittest.TestCase):
+    """The REAL gate functions, over a ledger this test wrote."""
+
+    def setUp(self):
+        self.kdir = tempfile.mkdtemp(prefix="aw-gate-checked-")
+        self.addCleanup(shutil.rmtree, self.kdir, ignore_errors=True)
+        os.makedirs(os.path.join(self.kdir, "benchmarks"))
+        self.score = {"metrics": {"recall_at_k": 1.0}, "reliability": 100.0,
+                      "corpus_fingerprint": "fp"}
+        self._patch(releasegate._goldfixture, "evaluate_gold_fixture",
+                    lambda *a: self.score)
+        self._patch(releasegate._metrics_rank, "evaluate",
+                    lambda *a: self.score)
+        self._patch(releasegate, "_present", lambda: ("here", False))
+    _patch = _GateCase._patch
+
+    def _ledger(self, *rows):
+        with open(os.path.join(self.kdir, releasegate.HISTORY_REL), "w",
+                  encoding="utf-8") as f:
+            f.write("".join(json.dumps(r) + "\n" for r in rows))
+
+    def _own_gold(self, err=None):
+        with open(os.path.join(self.kdir, "benchmarks", "recall-gold.json"),
+                  "w", encoding="utf-8") as f:
+            f.write("{}\n")
+        self._patch(releasegate._metrics_rank, "load_gold",
+                    lambda p: ({}, err))
+
+    def _raise(self, *_a):
+        raise ValueError("cannot score")
+
+    def _is(self, gate, passed, checked):
+        self.assertEqual((gate["passed"], gate["checked"]), (passed, checked))
+
+    def _fixture(self):
+        return releasegate._gate2_lite_gold_fixture(self.kdir, [], 0.02)
+
+    def _delta(self):
+        return releasegate._gate3_reliability_delta(self.kdir, 0.02)
+
+    def _full(self, name):
+        gates = releasegate._gate2_full(self.kdir, [], 0.02)
+        return {g["gate"]: g for g in gates}[name]
+
+    # gold-fixture
+    def test_gold_fixture_without_its_file_is_not_checked(self):
+        self._patch(releasegate._goldfixture, "gold_fixture_path",
+                    lambda: os.path.join(self.kdir, "absent.json"))
+        self._is(self._fixture(), True, False)
+
+    def test_gold_fixture_that_cannot_be_scored_is_not_checked(self):
+        self._patch(releasegate._goldfixture, "evaluate_gold_fixture",
+                    self._raise)
+        self._is(self._fixture(), True, False)
+
+    def test_gold_fixture_without_a_baseline_is_not_checked(self):
+        self._is(self._fixture(), True, False)
+
+    def test_gold_fixture_with_a_row_that_holds_no_numbers_is_not_checked(self):
+        # The row is comparable, so there IS a baseline, but it is empty.
+        self._ledger(_row(rel=None, metrics={}))
+        self._is(self._fixture(), True, False)
+
+    def test_gold_fixture_with_a_baseline_is_checked(self):
+        self._ledger(_row())
+        self._is(self._fixture(), True, True)
+        self.score["metrics"] = {"recall_at_k": 0.5}
+        self._is(self._fixture(), False, True)
+
+    # reliability-delta
+    def test_reliability_without_a_usable_row_is_not_checked(self):
+        for rows in ([], [_row(suite="longmemeval")], [_row(rel=None)]):
+            with self.subTest(rows=rows):
+                self._ledger(*rows)
+                self._is(self._delta(), True, False)
+
+    def test_reliability_with_one_row_is_not_checked(self):
+        self._ledger(_row(commit="here"))
+        self._is(self._delta(), True, False)
+        self.assertIn("compared with itself", self._delta()["details"][-1])
+
+    def test_reliability_with_two_rows_is_checked(self):
+        self._ledger(_row(), _row(run="2026-01-02T00:00:00Z", commit="here"))
+        self._is(self._delta(), True, True)
+        self._ledger(_row(), _row(rel=50.0, run="2026-01-02T00:00:00Z"))
+        self._is(self._delta(), False, True)
+
+    def test_a_failing_reliability_check_is_never_called_not_checked(self):
+        # The newest row lost its number: one usable value, and the check fails.
+        newest = _row(run="2026-01-02T00:00:00Z")
+        del newest["reliability"]
+        self._ledger(_row(), newest)
+        self._is(self._delta(), False, True)
+
+    # own-gold
+    def test_own_gold_that_compared_nothing_is_not_checked(self):
+        self._is(self._full("own-gold"), True, False)          # no question file
+        self._own_gold(err="broken")
+        self._is(self._full("own-gold"), True, False)          # unreadable
+        self._own_gold()
+        self._is(self._full("own-gold"), True, False)          # no baseline
+        self._patch(releasegate._metrics_rank, "evaluate", self._raise)
+        self._is(self._full("own-gold"), True, False)          # cannot score
+
+    def test_own_gold_with_a_baseline_is_checked(self):
+        self._own_gold()
+        self._ledger(_row(suite=None))
+        self._is(self._full("own-gold"), True, True)
+        self.score["metrics"] = {"recall_at_k": 0.5}
+        self._is(self._full("own-gold"), False, True)
+
+    # the two that this command never runs
+    def test_longmemeval_is_never_checked_and_names_its_command(self):
+        for rows in ([], [_row(suite="longmemeval")]):
+            with self.subTest(rows=rows):
+                self._ledger(*rows)
+                gate = self._full("longmemeval")
+                self._is(gate, True, False)
+                self.assertIn("SKIP", gate["details"][0])
+                self.assertIn("scripts/agentware eval --suite longmemeval",
+                              gate["details"][0])
+
+    def test_the_coding_test_is_never_checked_and_names_its_command(self):
+        for rc in (0, 2):
+            with self.subTest(rc=rc):
+                self._patch(releasegate.subprocess, "run",
+                            lambda *a, **k: Args(returncode=rc))
+                gate = releasegate._gate4_swe_task()
+                self._is(gate, True, False)
+                self.assertIn("SKIP", gate["details"][0])
+                self.assertEqual(
+                    "scripts/agentware bench swe --suite" in gate["details"][0],
+                    rc == 0)
+
+    def test_a_coding_test_that_cannot_start_is_not_checked(self):
+        self._patch(releasegate, "REPO_ROOT",
+                    os.path.join(self.kdir, "no-such-folder"))
+        self._is(releasegate._gate4_swe_task(), True, False)
+
+
+class NotCheckedReportTest(_GateCase):
+
+    def _with(self, fixture, delta):
+        self._patch(releasegate, "_gate2_lite_gold_fixture",
+                    lambda k, d, t: dict(_gate("gold-fixture"), **fixture))
+        self._patch(releasegate, "_gate3_reliability_delta",
+                    lambda k, t: dict(_gate("reliability-delta"), **delta))
+
+    def test_the_line_says_NOT_CHECKED_and_the_headline_counts_and_names(self):
+        self._with({"checked": False}, {"checked": False})
+        rc, out, _err = self.run_gate()
+        self.assertEqual(rc, 0)
+        lines = out.splitlines()
+        self.assertEqual(lines[0], "RELEASE GATE PASSED")
+        self.assertEqual(lines[1], "  2 of 3 checks compared NOTHING: "
+                                   "gold-fixture, reliability-delta")
+        self.assertIn("  [PASS] content-lint", lines)
+        self.assertIn("  [NOT CHECKED] gold-fixture", lines)
+        self.assertIn("  [NOT CHECKED] reliability-delta", lines)
+
+    def test_a_check_with_a_baseline_shows_PASS_and_no_count_line(self):
+        self._with({"checked": True}, {"checked": True})
+        _rc, out, _err = self.run_gate()
+        self.assertEqual(out.count("[PASS]"), 3)
+        self.assertNotIn("NOT CHECKED", out)
+        self.assertNotIn("compared NOTHING", out)
+
+    def test_a_failing_check_shows_FAIL_and_fails_the_run(self):
+        self._with({"checked": True, "passed": False}, {"checked": False})
+        rc, out, _err = self.run_gate()
+        self.assertEqual(rc, 1)
+        self.assertIn("RELEASE GATE FAILED", out)
+        self.assertIn("[FAIL] gold-fixture", out)
+        self.assertIn("1 of 3 checks compared NOTHING: reliability-delta", out)
+
+    def test_the_json_document_lists_the_names(self):
+        self._with({"checked": False}, {"checked": True})
+        rc, out, _err = self.run_gate(format="json")
+        payload = json.loads(out)
+        self.assertEqual((rc, payload["passed"]), (0, True))
+        self.assertEqual(payload["not_checked"], ["gold-fixture"])
+        self._with({"checked": True}, {"checked": True})
+        _rc, out, _err = self.run_gate(format="json")
+        self.assertEqual(json.loads(out)["not_checked"], [])
 
 
 # --------------------------------------------------------------------------

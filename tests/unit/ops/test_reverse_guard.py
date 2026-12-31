@@ -29,8 +29,10 @@ import tempfile
 import unittest
 
 try:
+    from tests._clean_checkout import clean_checkout_env
     from tests._fixtures import REPO_ROOT, build_synthetic_kb, load_cli
 except ImportError:
+    from _clean_checkout import clean_checkout_env
     from _fixtures import REPO_ROOT, build_synthetic_kb, load_cli
 
 AGENTWARE_SH = os.path.join(REPO_ROOT, "agentware.sh")
@@ -96,6 +98,7 @@ class ReverseGuardTest(unittest.TestCase):
         self.mod = load_cli()
         self.tmp = tempfile.mkdtemp(prefix="agentware-reverseguard-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.clean_checkout = clean_checkout_env(self.tmp)
         self.tmp_home = os.path.join(self.tmp, "home")
         os.makedirs(os.path.join(self.tmp_home, "tmp", "synthetic-reverseguard-kb"))
         self.bin_dir = os.path.join(self.tmp, "bin")
@@ -133,9 +136,9 @@ class ReverseGuardTest(unittest.TestCase):
             "AGENTWARE_DISABLE_RELEASE_GATE": "1",
             # The self-healing review gate fires on the SAME self-extension predicate
             # (which sees THIS repo's own dirty tree). A loop test that only mutates
-            # the temp KB is NOT a package self-extension, so declare a non-package
-            # changed-file list and the review gate skips cleanly (no reviewer spawn).
-            "AGENTWARE_REVIEW_DIFF_FILES_OVERRIDE": "work/x/plan.md docs/readme.md",
+            # the temp KB is NOT a package self-extension, so git answers for a clean
+            # stand-in checkout and the review gate skips cleanly (no reviewer spawn).
+            **self.clean_checkout,
             "AGENTWARE_UPDATE": "0",           # keep the tick/updater inert
             "FAKE_PLAN": self.plan,
             "PATH": self.bin_dir + os.pathsep + os.environ.get("PATH", ""),
