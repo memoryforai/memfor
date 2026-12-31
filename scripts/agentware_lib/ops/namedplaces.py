@@ -85,6 +85,7 @@ _SEARCH = re.compile(
 _FROM_THERE = ("-C", "--directory", "--cwd", "--prefix", "--work-tree")
 _ENTER = ("cd", "pushd", "chdir", "set-location", "sl", "push-location")
 
+_GIT = ("git", "git.exe", "git.cmd")
 #: Words of git that print or write the text of files.
 _GIT_SHOWS = ("show", "diff", "difftool", "cat-file", "archive", "bundle", "fast-export",
               "format-patch", "blame", "annotate", "stash", "worktree", "whatchanged")
@@ -464,7 +465,7 @@ class _Look:
     def git(self, words, here):
         """All teams of a repository share one history: only my part of it may be shown."""
         at = next((n for n, w in enumerate(words)
-                   if os.path.basename(w) in ("git", "git.exe")), None)
+                   if _fold(os.path.basename(w)) in _GIT), None)
         if at is None or not self.lock.repo:
             return
         rest = words[at + 1:]

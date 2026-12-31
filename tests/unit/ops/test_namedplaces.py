@@ -174,6 +174,22 @@ class GitTest(PlacesTestCase):
         self.lock = namedplaces.Lock.of(self.made, self.loaded())
         self.refused("git --git-dir=%s/.git show HEAD" % self.work, "cat %s/.git/HEAD" % self.work,
                      "GIT_DIR=%s/.git git show" % self.work)
+        self.refused("git --git-dir=../../.git show HEAD", "git --git-dir ../../.git show HEAD",
+                     "GIT_DIR=../../.git git show", cwd=self.ops)
+
+    def test_the_name_of_git_as_the_system_reads_it(self):
+        """Where capital and small letters are one name, `GIT` is git. Else it is another
+        program."""
+        other = ("GIT show HEAD", "Git.EXE log -p", "GIT -C . show", "/usr/bin/GIT show",
+                 "& GIT show HEAD", "bash -c 'GIT show HEAD'")
+        for folds, ask in ((True, self.refused), (False, self.goes)):
+            with mock.patch.object(namedplaces, "_FOLDS", folds):
+                ask(*other, cwd=self.ops, **({"why": "history of all"} if folds else {}))
+                self.refused("git show HEAD", "git.exe show HEAD", "git.cmd show HEAD",
+                             "& git show HEAD", "& 'git' show HEAD", cwd=self.ops,
+                             why="history of all")
+                self.goes("GIT status", "GIT show HEAD:./note.md", "digit show HEAD",
+                          cwd=self.ops)
 
     def test_a_repository_with_one_team(self):
         """Then nothing of others is in its history."""
