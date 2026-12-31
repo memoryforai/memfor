@@ -8,7 +8,7 @@ lock hangs on it.
 Does NOT own: the words of a harness for "closed" (ops.harnessopts, ops.codexopts); is there another
 memory at all (core.mayuse.others); which repositories and teams there are
 (core.config.mysettings).
-Layer deps: ops -> core (config.configkeys, config.mysettings, orgkeys, paths,
+Layer deps: ops -> core (config.configkeys, config.mysettings, linkedpath, orgkeys, paths,
 startrecord), and inside one function features (skilllock).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
@@ -28,6 +28,7 @@ import tempfile
 
 import agentware_lib.core.config.configkeys as configkeys
 import agentware_lib.core.config.mysettings as mysettings
+import agentware_lib.core.linkedpath as linkedpath
 import agentware_lib.core.orgkeys as orgkeys
 import agentware_lib.core.paths as paths
 import agentware_lib.core.startrecord as startrecord
@@ -39,14 +40,14 @@ def closed(record, settings, here=()):
     `here`: folders that the session works in, the engine and the project. One that lies
     in another memory is refused: open and closed cannot both be true.
     """
-    repo = os.path.realpath(record["REPO"])
-    keep = [os.path.realpath(record["MEMORY"]), os.path.join(repo, orgkeys.ORG_SHARED_DIR),
+    repo = linkedpath.real(record["REPO"])
+    keep = [linkedpath.real(record["MEMORY"]), os.path.join(repo, orgkeys.ORG_SHARED_DIR),
             os.path.join(repo, *orgkeys.ORG_REGISTRY_REL.split("/"))]
-    mine = keep + [os.path.realpath(f) for f in here if f]
+    mine = keep + [linkedpath.real(f) for f in here if f]
     walk = _Walk(keep, mine)
     for root in [repo] + mysettings.roots(settings) + [settings.get("flat")]:
         if root:
-            walk.close(os.path.realpath(root))
+            walk.close(linkedpath.real(root))
             walk.found.update(_history(root))
     walk.found.update(_private(record, settings))
     for folder in mine[len(keep):]:
@@ -75,7 +76,7 @@ class _Walk:
                                       reason=exc.strerror or str(exc)) from None
         for name in names:
             path = os.path.join(place, name)
-            real = os.path.realpath(path)
+            real = linkedpath.real(path)
             if real == path:
                 self.close(path)
             elif not any(below(m, real) for m in self.mine):
@@ -91,7 +92,7 @@ def all_but(places):
     to a place is followed: the rest there may be gone in the next moment.
     """
     found, places = [], set(places)
-    passing = {os.path.realpath(f) for f in ("/tmp", tempfile.gettempdir())}
+    passing = {linkedpath.real(f) for f in ("/tmp", tempfile.gettempdir())}
 
     def look(folder):
         try:
@@ -100,7 +101,7 @@ def all_but(places):
             return
         for name in names:
             path = os.path.join(folder, name)
-            real = os.path.realpath(path)
+            real = linkedpath.real(path)
             inner = any(below(place, real) for place in places)
             if path in _SECOND_NAMES or any(below(real, place) for place in places):
                 continue
@@ -146,12 +147,12 @@ def _history(root):
             folder = os.path.join(folder, f.read().strip())
     except (OSError, ValueError):   # a submodule has all in one place
         pass
-    return [os.path.realpath(folder)]
+    return [linkedpath.real(folder)]
 
 
 def _private(record, settings):
     """`~/.memfor/private/<id>` of every other team, also of one that has none yet."""
-    folder = os.path.realpath(os.path.join(paths.memfor_home(), "private"))
+    folder = linkedpath.real(os.path.join(paths.memfor_home(), "private"))
     try:
         ids = set(os.listdir(folder))
     except OSError:
@@ -167,13 +168,13 @@ def unchanging(record, project):
 
     A folder that holds my notes or the project is not named itself, only the rest of it.
     """
-    keep = [os.path.realpath(f) for f in (record["MEMORY"], project) if f]
+    keep = [linkedpath.real(f) for f in (record["MEMORY"], project) if f]
     walk = _Walk(keep, keep)
-    engine = os.path.realpath(record["ENGINE"])
+    engine = linkedpath.real(record["ENGINE"])
     for folder in [paths.memfor_home()] + [os.path.join(engine, name)
                                            for name in ("scripts", ".claude")]:
-        walk.close(os.path.realpath(folder))
-    return sorted(walk.found | {os.path.realpath(f) for f in (
+        walk.close(linkedpath.real(folder))
+    return sorted(walk.found | {linkedpath.real(f) for f in (
         configkeys.HOME_CONFIG, _skill_list())})
 
 
@@ -214,7 +215,7 @@ def _skills(record, ours):
         if mine == ours:
             folder = row.get("harness_dir") or data.get("harness_dir") or os.path.join(
                 "~", ".claude", "skills")
-            out[name] = os.path.realpath(os.path.join(os.path.expanduser(folder), name))
+            out[name] = linkedpath.real(os.path.join(os.path.expanduser(folder), name))
     return out
 
 
@@ -223,7 +224,7 @@ def harness_home(harness):
     """Where Claude Code or Codex keeps its settings and chats."""
     variable, folder = {"claude": ("CLAUDE_CONFIG_DIR", ".claude"),
                         "codex": ("CODEX_HOME", ".codex")}[harness]
-    return os.path.realpath(os.environ.get(variable) or os.path.join(
+    return linkedpath.real(os.environ.get(variable) or os.path.join(
         os.path.expanduser("~"), folder))
 
 

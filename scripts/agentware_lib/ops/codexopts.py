@@ -75,7 +75,7 @@ def argv(record, project, role, words, settings, persona, environ):
     """(all arguments, lines for the person, what closes the other memories: see lock_of()).
     `settings`: None without another memory.
     `environ`: what the commands of the chat must find in their environment."""
-    project = os.path.realpath(project) if project else ""
+    project = linkedpath.real(project) if project else ""
     skills, closed = {}, []
     if settings is not None:
         _opens_here(words)
@@ -297,7 +297,7 @@ def _profile(record, project, writes, closed):
     that a rule allows, and `agentware learn` could save nothing (0.180.0).
     """
     engine, sign = record["ENGINE"], bool(_GLOB.search(project))
-    kept = [os.path.realpath(folder) for folder in (
+    kept = [linkedpath.real(folder) for folder in (
         engine, record["MEMORY"], paths.memfor_home(), closedplaces.harness_home("codex"))]
     if closed:
         profile = {}
@@ -348,7 +348,7 @@ def _open(closed, project, kept):
     if project:
         files.update((name, "write") for name, folder in _TEMPORARY.items() if not (
             _is_code(folder()) or any(
-                closedplaces.below(c, os.path.realpath(folder())) for c in closed)))
+                closedplaces.below(c, linkedpath.real(folder())) for c in closed)))
     for path in closedplaces.all_but(closed):
         if _GLOB.search(path):
             roots.append(path)
@@ -397,7 +397,7 @@ def _opens_nothing(words, closed, engine):
     begins = [engine] + [os.path.join(engine, value) for name, value in typed
                          if name != "--add-dir"]
     for _name, value in typed:
-        for place in {os.path.realpath(os.path.join(folder, value)) for folder in begins}:
+        for place in {linkedpath.real(os.path.join(folder, value)) for folder in begins}:
             if any(closedplaces.below(place, c) or closedplaces.below(c, place)
                    for c in closed):
                 raise startrecord.Refused("other memory", path=value)

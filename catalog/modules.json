@@ -6533,14 +6533,17 @@
     {
       "anchor_symbols": [
         "is_link",
+        "real",
         "walk"
       ],
       "depended_on_by": [
         "agentware_lib.core.foreignfolder",
+        "agentware_lib.core.mayuse",
         "agentware_lib.core.placecheck",
         "agentware_lib.features.skilllock",
         "agentware_lib.knowledge.curation.curationingest",
         "agentware_lib.knowledge.index.indexrebuild",
+        "agentware_lib.ops.closedplaces",
         "agentware_lib.ops.codexopts",
         "agentware_lib.ops.namedplaces",
         "agentware_lib.ops.orglint",
@@ -6550,8 +6553,8 @@
       "depends_on": [],
       "layer": "core",
       "name": "agentware_lib.core.linkedpath",
-      "not_owns": "where it leads, and what is done about it (ops.savelist for a save).",
-      "owns": "is_link(), for a link and for a junction of Windows; walk(), `os.walk` that goes into neither.",
+      "not_owns": "what is done about it (ops.savelist for a save).",
+      "owns": "is_link(), for a link and for a junction of Windows; walk(), `os.walk` that goes into neither; real(), where a path leads, with an answer also if a disk gives none.",
       "path": "scripts/agentware_lib/core/linkedpath.py",
       "test_file": "tests/unit/core/test_linkedpath.py",
       "test_file_present": true,
@@ -6634,6 +6637,7 @@
       "depends_on": [
         "agentware_lib.core.config.mysettings",
         "agentware_lib.core.filelock",
+        "agentware_lib.core.linkedpath",
         "agentware_lib.core.orgkeys",
         "agentware_lib.core.paths",
         "agentware_lib.core.say",
@@ -11015,6 +11019,7 @@
       "depends_on": [
         "agentware_lib.core.config.configkeys",
         "agentware_lib.core.config.mysettings",
+        "agentware_lib.core.linkedpath",
         "agentware_lib.core.orgkeys",
         "agentware_lib.core.paths",
         "agentware_lib.core.startrecord",

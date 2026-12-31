@@ -1,5 +1,6 @@
 """What a session may not read: every other memory, and nothing of its own."""
 
+from tests._paths import network_away
 from tests.unit.ops._start_support import StartTestCase
 
 import os
@@ -65,6 +66,32 @@ class ClosedTest(StartTestCase):
         with self.assertRaises(startrecord.Refused) as caught:
             closedplaces.closed(record, self.loaded())
         self.assertEqual(caught.exception.situation, "file unreadable")
+
+    def test_a_memory_on_a_network_that_is_away(self):
+        """The start does not break off, and it closes the same places."""
+        self.more_memories()
+        given = self.record(), self.loaded(), [self.engine, self.shop]
+        want = closedplaces.closed(*given)
+        for away in (self.flat, self.other, self.tmp):
+            with network_away(away):
+                self.assertEqual(closedplaces.closed(*given), want, away)
+
+    def test_the_other_lists_of_a_start_on_such_a_network(self):
+        self.more_memories()
+        self.write(self.work + "/.git", "gitdir: %s\n" % self.folder("history"))
+        self.skill("theirs")
+        record = self.record()
+
+        def lists():
+            return (closedplaces.closed(record, self.loaded()),
+                    closedplaces.unchanging(record, self.shop),
+                    closedplaces.foreign_skills(record),
+                    [p for p in closedplaces.all_but([self.ui]) if self.tmp in p])
+
+        want = lists()
+        self.assertIn(self.tmp + os.sep + "history", want[0])
+        with network_away(self.tmp):
+            self.assertEqual(lists(), want)
 
     @staticmethod
     def link(target, path):

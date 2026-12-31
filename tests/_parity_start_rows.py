@@ -279,7 +279,7 @@ START_PROBES = {
     "kb:a-command-names-no-other-memory": {
         "kind": "replace",
         "path": "scripts/agentware_lib/ops/namedplaces.py",
-        "find": "        if any(_below(real, place) for place in lock.closed):",
+        "find": "        if any(_below(real, place) for place in lock.closed + lock.written):",
         "replace": "        if False:"
     },
     "kb:the-status-says-wall-or-guard": {

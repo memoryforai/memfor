@@ -3,6 +3,7 @@
 What the real Codex makes of them: tests/integration/test_start_harness.py.
 """
 
+from tests._paths import network_away
 from tests.unit.ops._start_support import StartTestCase
 
 import os
@@ -248,6 +249,14 @@ class PermissionTest(CodexTestCase):
                       ["-C", self.folder("ana", "deep"), "--add-dir", "../../old-notes"]):
             self.assertEqual(self.refused(*words), "other memory", words)
         self.options("--add-dir", self.shop, "-C", self.shop, "--", "--add-dir", self.ui)
+
+    def test_a_network_folder_that_is_away(self):
+        """Windows cannot say then where a path leads. The same is open and closed."""
+        self.more_memories()
+        want = self.profile()["filesystem"]
+        with network_away(self.shop, self.work, self.engine):
+            self.assertEqual(self.profile()["filesystem"], want)
+            self.assertEqual(self.refused("--add-dir", self.ui), "other memory")
 
     def test_the_folders_for_passing_files(self):
         self.more_memories()

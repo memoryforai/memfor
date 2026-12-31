@@ -1,5 +1,6 @@
 """Owning test for agentware_lib.ops.namedplaces (which places does a tool call name?)."""
 
+from tests._paths import link_folder, network_away
 from tests.unit.ops._start_support import StartTestCase
 
 import os
@@ -7,6 +8,7 @@ import unittest
 from unittest import mock
 
 import agentware_lib.core.startrecord as startrecord
+import agentware_lib.ops.closedplaces as closedplaces
 import agentware_lib.ops.namedplaces as namedplaces
 
 MINE = "0a1b2c3d-1111-4222-8333-444455556666"
@@ -121,7 +123,8 @@ class CommandTest(PlacesTestCase):
 
     def test_a_pattern_for_any_depth(self):
         """`**` stands for as many folders as it likes, so also for those of a deep place."""
-        self.lock = self.lock._replace(closed=[self.ui.replace("/", os.sep)], repo=None)
+        self.lock = self.lock._replace(closed=[self.ui.replace("/", os.sep)], written=[],
+                                       repo=None)
         self.refused("cat %s/**/note.md" % self.tmp, "cat ../**/note.md", why="above a memory")
         self.goes("cat **/note.md", "cat ../shop/**/a.py", "cat ../*/note.md")
 
@@ -332,6 +335,73 @@ class WindowsTest(PlacesTestCase):
     def test_signs_of_a_path(self):
         self.assertEqual(namedplaces._bare(r'type "C:\notes\a b"'), "type C:/notes/a b")
         self.assertEqual(namedplaces._bare("cat /c/notes"), "cat c:/notes")
+
+
+class NetworkAwayTest(PlacesTestCase):
+    """Windows cannot say where a path leads while its network folder is away."""
+
+    def looked_at(self, note, away):
+        """What is asked of a path in there, by a tool, in a command, and from that folder."""
+        with network_away(away):
+            self.lock = namedplaces.Lock.of(self.made, self.loaded())
+            return {self.ask("Read", {"file_path": note}), self.run_("cat '%s'" % note),
+                    self.run_("cat ./a.md", os.path.dirname(note)),
+                    self.ask("Glob", {"pattern": os.path.dirname(note) + "/*.md"})}
+
+    def test_what_is_open_stays_open(self):
+        share = self.folder("share")
+        for away in (share, self.tmp, os.path.join(os.path.splitdrive(share)[0], os.sep)):
+            self.assertEqual(self.looked_at(share + "/a.md", away), {None}, away)
+            self.assertEqual(self.looked_at(self.ops + "/a.md", away), {None}, away)
+
+    def test_what_is_closed_stays_closed(self):
+        way = os.path.join(self.tmp, "way")
+        link_folder(self.ui, way)
+        for note, away in ((self.ui, self.ui), (self.ui, self.work), (self.other, self.tmp),
+                           (self.flat, self.flat), (way, self.ui + "/a.md")):
+            self.assertEqual(self.looked_at(note + "/a.md", away), {"other memory"},
+                             (note, away))
+
+    def test_a_drive_that_gives_no_answer_the_second_time(self):
+        """`Z:/work` leads to another name. That was known when the list was made, and then
+        the drive went away: the path stays as it is written."""
+        drive = self.folder("drive")
+        for name, target in (("work", self.work), ("notes", self.flat)):
+            link_folder(target, os.path.join(drive, name))
+        self.settings["repositories"]["work"]["folder"] = os.path.join(drive, "work")
+        self.settings["flat"] = os.path.join(drive, "notes")
+        self.save_settings()
+        self.lock = namedplaces.Lock.of(self.made, self.loaded())
+        self.refused("rg marker", cwd=drive, why=None)     # no link in it is followed
+        with mock.patch.object(os.path, "realpath", side_effect=OSError(64, "away")):
+            for place in ("work/teams/ui", "notes"):
+                note = os.path.join(drive, *place.split("/"), "a.md")
+                self.assertEqual(self.ask("Read", {"file_path": note}), "other memory", note)
+                self.refused("cat '%s'" % note, "cat '%s/%s'/*.md" % (drive, place))
+            for note in ("work/teams/ops/a.md", "work/shared/a.md", "notes2/a.md"):
+                self.goes("cat '%s/%s'" % (drive, note))
+
+    def test_git_and_a_team_that_only_the_shell_knows(self):
+        with network_away(self.work):
+            self.refused("git show HEAD", cwd=self.ops, why="history of all")
+            self.goes("git show HEAD -- note.md", cwd=self.ops)
+            self.refused("cat %s/teams/$t/a.md" % self.work, why="above a memory")
+            self.refused("cat note.md teams/ui/note.md", cwd=self.ops)
+            self.refused("cat %s/note.md teams/ui/note.md" % self.ops)
+
+    def test_a_chat_text_in_a_prompt(self):
+        mine = closedplaces.chat_texts("codex")[0]
+        with network_away(mine, self.shop):
+            namedplaces.check_prompt("look at @src/a.py", self.shop, self.lock, MINE)
+            with self.assertRaises(startrecord.Refused):
+                namedplaces.check_prompt("look at @%s/a" % mine, self.shop, self.lock, MINE)
+
+    def test_this_computer_by_its_network_name(self):
+        """What is written decides, before anybody asks the disk."""
+        with mock.patch.object(namedplaces, "WINDOWS", True), \
+                mock.patch.object(os.path, "realpath", side_effect=OSError(64, "away")):
+            self.assertEqual(self.ask("Read", {"file_path": "\\\\localhost\\c$\\x"}),
+                             "network path")
 
 
 class NameWithBlanksTest(PlacesTestCase):

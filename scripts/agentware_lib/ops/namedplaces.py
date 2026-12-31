@@ -109,22 +109,28 @@ _EXPLORER = re.compile(r"\bexplorer(?:\.exe)?\b\s*([^;|&\n]*)", re.I)
 _NETWORK = re.compile(r"(?:^|[\s=(,;'\"])(?://\?/unc|//\./unc|/)/([^/\s'\"]+)/", re.I)
 
 
-class Lock(collections.namedtuple("Lock", "record closed mine repo settings")):
+class Lock(collections.namedtuple("Lock", "record closed mine repo settings written")):
     """What one session may not name. `repo`: my repository, or None if no other team
-    lies in it."""
+    lies in it. `written`: closed places once more, below the folders as the settings spell
+    them: `Z:/notes`, whose drive may give no answer when a path is asked for."""
 
     @classmethod
     def of(cls, record, settings):
         closed = closedplaces.closed(record, settings)
-        repo = os.path.realpath(record["REPO"])
-        mine = [os.path.realpath(record["MEMORY"]),
+        repo = linkedpath.real(record["REPO"])
+        mine = [linkedpath.real(record["MEMORY"]),
                 os.path.join(repo, orgkeys.ORG_SHARED_DIR),
                 os.path.join(repo, *orgkeys.ORG_REGISTRY_REL.split("/"))]
         teams = os.path.join(repo, orgkeys.ORG_TEAMS_DIR)
         shared = any(closedplaces.below(place, teams) for place in closed)
+        written = [os.path.abspath(root) + place[len(real):] for root, real in (
+            (root, linkedpath.real(root)) for root in
+            mysettings.roots(settings) + [settings.get("flat")] if root)
+            for place in closed if real != os.path.abspath(root)
+            and closedplaces.below(place, real)]
         closed += sorted(closedplaces.foreign_skills(record).values())
         closed += closedplaces.chat_texts("codex") + closedplaces.chat_texts("claude")[1:]
-        return cls(record, closed, mine, repo if shared else None, settings)
+        return cls(record, closed, mine, repo if shared else None, settings, written)
 
     def refuse(self, situation, **parts):
         raise Refused(situation, memory=self.record["MEMORY"], **parts)
@@ -257,7 +263,7 @@ class _Look:
     """One call of a tool."""
 
     def __init__(self, lock, cwd, chat):
-        self.lock, self.cwd, self.chat = lock, os.path.realpath(cwd or os.getcwd()), chat
+        self.lock, self.cwd, self.chat = lock, linkedpath.real(cwd or os.getcwd()), chat
         self.shell = False      # is it a command that is looked at?
         self.seen = 0           # so many words of it
 
@@ -278,11 +284,11 @@ class _Look:
             before, rest = _split_at_pattern(os.path.normpath(path))
             if _PATTERN.search(rest):
                 return self.pattern(before, rest, shown)
-        real = os.path.realpath(path)
+        real = linkedpath.real(path)
         lock = self.lock
         if any(_below(real, mine) for mine in lock.mine):
             return None
-        if any(_below(real, place) for place in lock.closed):
+        if any(_below(real, place) for place in lock.closed + lock.written):
             lock.refuse("other memory", path=shown)
         if lock.repo and _fold(real) in map(_fold, (
                 lock.repo, os.path.join(lock.repo, orgkeys.ORG_TEAMS_DIR))):
@@ -292,7 +298,7 @@ class _Look:
         return self.of_a_chat(real, shown)
 
     def taken_in(self, text):
-        real = os.path.realpath(os.path.join(self.cwd, os.path.expanduser(text)))
+        real = linkedpath.real(os.path.join(self.cwd, os.path.expanduser(text)))
         texts = closedplaces.chat_texts("claude")[1:] + closedplaces.chat_texts("codex")
         if any(_below(real, place) for place in texts):
             self.lock.refuse("chats of all", path=text)
@@ -302,7 +308,7 @@ class _Look:
         """memfor's own folder, in a command: nobody sees there whether it only reads. The
         file tools may read it, and a rule of the start keeps them from writing. My
         private files in it are for my team."""
-        home = os.path.realpath(paths.memfor_home())
+        home = linkedpath.real(paths.memfor_home())
         private = os.path.join(home, "private")
         if _below(real, home) and not _below(
                 real, os.path.join(private, self.lock.record["TEAM_ID"])):
@@ -335,10 +341,10 @@ class _Look:
     def pattern(self, before, rest, shown):
         """`/home/ana/w*/teams/u?`: does it fit a closed place, step by step?"""
         self.place(before, shown)       # there may be a link in it
-        steps = [glob.escape(step) for step in _plain(os.path.realpath(before)).rstrip(
+        steps = [glob.escape(step) for step in _plain(linkedpath.real(before)).rstrip(
             "/").split("/")] + _plain(rest).split("/")[1:]
         chats = closedplaces.chat_texts("claude")[0]
-        for place in self.lock.closed + [paths.memfor_home(), chats]:
+        for place in self.lock.closed + self.lock.written + [paths.memfor_home(), chats]:
             wanted = _plain(place).split("/")
             if "**" in steps:
                 at = steps.index("**")
@@ -351,7 +357,7 @@ class _Look:
     # --- a search
     def searched(self, place, shown):
         """Refused if everything below this folder is read and a closed place is in it."""
-        real = os.path.realpath(place)
+        real = linkedpath.real(place)
         inside = self.lock.closed + [closedplaces.chat_texts("claude")[0]]
         if any(_below(c, real) and os.path.lexists(c) for c in inside):
             self.lock.refuse("above a memory", path=shown)
@@ -437,7 +443,7 @@ class _Look:
             path = os.path.join(bases[0], part)
             found += [path] if os.path.lexists(path) else []
         if repo and repo not in bases and any(
-                _below(os.path.realpath(p), repo) for p in found):
+                _below(linkedpath.real(p), repo) for p in found):
             self.words(words, [repo])   # `teams/ui`, and my own notes named
         return found
 
@@ -447,7 +453,7 @@ class _Look:
         known = part.partition("$")[0]
         if known == part or "/" not in known or not self.lock.repo:
             return
-        top = os.path.realpath(path[:len(path) - len(part)] + known.rpartition("/")[0])
+        top = linkedpath.real(path[:len(path) - len(part)] + known.rpartition("/")[0])
         if _fold(top) in map(_fold, (self.lock.repo, os.path.join(
                 self.lock.repo, orgkeys.ORG_TEAMS_DIR))):
             self.lock.refuse("above a memory", path=part)
@@ -474,7 +480,7 @@ class _Look:
             if option in ("-C", "-c", "--git-dir", "--work-tree") and rest:
                 value = rest.pop(0)
                 here = os.path.join(here, value) if option == "-C" else here
-        if rest and _below(os.path.realpath(here), self.lock.repo) \
+        if rest and _below(linkedpath.real(here), self.lock.repo) \
                 and _shows_texts(rest[0], rest[1:]) and not self.only_mine(rest[0], rest[1:], here):
             self.lock.refuse("history of all")
 
@@ -495,7 +501,7 @@ class _Look:
                 return False
             named += files
         return bool(named) and all(any(
-            _below(os.path.realpath(n), mine) for mine in self.lock.mine) for n in named)
+            _below(linkedpath.real(n), mine) for mine in self.lock.mine) for n in named)
 
     # --- Windows
     def outside(self, text):

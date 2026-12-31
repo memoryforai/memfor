@@ -1,6 +1,6 @@
 """Tests of `agentware_lib.core.linkedpath`: a junction of Windows is a link too."""
 
-from tests._paths import REPO_ROOT, link_folder
+from tests._paths import REPO_ROOT, link_folder, network_away
 
 import os
 import sys
@@ -53,6 +53,55 @@ class WalkTest(unittest.TestCase):
                 found = [(sorted(folders), files)
                          for _, folders, files in linkedpath.walk(folder)]
             self.assertEqual(found, [(["a"], ["one.md"]), (["b"], []), ([], ["two.md"])])
+
+
+class RealTest(unittest.TestCase):
+    """Where does a path lead, if Windows cannot ask the network folder in it?"""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.top = os.path.realpath(folder.name)
+        self.there, self.link = os.path.join(self.top, "there"), os.path.join(self.top, "link")
+        os.makedirs(os.path.join(self.there, "inner"))
+        link_folder(self.there, self.link)
+
+    def test_as_realpath_if_the_disk_answers(self):
+        for path in (self.link, self.link + "/inner/../inner", self.top + "/no/such", "."):
+            self.assertEqual(linkedpath.real(path), os.path.realpath(path))
+
+    def test_a_link_above_still_counts(self):
+        inner = os.path.join(self.there, "inner")
+        with network_away(inner):
+            for path in (self.link + "/inner", self.link + "/x/../inner/", inner):
+                self.assertEqual(linkedpath.real(path), inner, path)
+            self.assertEqual(linkedpath.real(self.link + "/inner/a/b"),
+                             os.path.join(inner, "a", "b"))
+
+    def test_as_it_is_written_if_all_is_away(self):
+        drive = os.path.join(os.path.splitdrive(self.top)[0], os.sep)
+        with network_away(drive):
+            asked = os.path.realpath
+            with mock.patch.object(os.path, "realpath", side_effect=asked) as counted:
+                self.assertEqual(linkedpath.real(self.link + "/a/../b/c"),
+                                 os.path.join(self.link, "b", "c"))
+                self.assertEqual(counted.call_count, 2)     # each can take long
+            self.assertEqual(linkedpath.real(drive), drive)
+
+    def test_a_top_that_goes_away_meanwhile(self):
+        """It answers once and then no more: an end all the same."""
+        answers = [OSError(64, "away"), self.top]
+        with mock.patch.object(os.path, "realpath",
+                               side_effect=lambda _: self._next(answers)):
+            self.assertEqual(linkedpath.real(self.there + "/a"),
+                             os.path.join(self.there, "a"))
+
+    @staticmethod
+    def _next(answers):
+        found = answers.pop(0) if answers else OSError(64, "away")
+        if isinstance(found, OSError):
+            raise found
+        return found
 
 
 if __name__ == "__main__":

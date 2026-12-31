@@ -5,6 +5,7 @@ that names no record (not_lost).
 The rest of that module, for a session that uses a folder, is in `test_mayuse.py`.
 """
 
+from tests._paths import network_away
 from tests.unit.core._record_support import CHAT
 from tests.unit.core.test_mayuse import Refused, SessionTestCase, mayuse, startrecord
 
@@ -37,6 +38,12 @@ class StartTest(SessionTestCase):
         for project in (other, os.path.join(other, "learnings")):
             self.refused_start("project elsewhere", project, "cannot work there",
                                PROJECT=project)
+
+    def test_a_project_on_a_network_that_is_away(self):
+        other = self.second_team()
+        with network_away(self.shop, other):
+            mayuse.may_start(self.given())
+            self.refused_start("project elsewhere", other, PROJECT=other)
 
 
 class BoundTest(SessionTestCase):

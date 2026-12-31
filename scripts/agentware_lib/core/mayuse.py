@@ -10,8 +10,8 @@ Does NOT own: the record and alive() (core.startrecord); what holds without a re
 and which team counts in a plain terminal; settings.json
 (core.config.mysettings); taking the lock (knowledge.index.indexlock); the sentences
 (core.saystart).
-Layer deps: core -> core only (config.mysettings, filelock, orgkeys, paths, say,
-saystart, startrecord, teamid).
+Layer deps: core -> core only (config.mysettings, filelock, linkedpath, orgkeys, paths,
+say, saystart, startrecord, teamid).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 A session is locked to one memory. A team is compared by its id, never by its name: a
@@ -36,6 +36,7 @@ import os
 
 import agentware_lib.core.config.mysettings as mysettings
 import agentware_lib.core.filelock as filelock
+import agentware_lib.core.linkedpath as linkedpath
 import agentware_lib.core.orgkeys as orgkeys
 import agentware_lib.core.paths as paths
 import agentware_lib.core.say as say
@@ -136,7 +137,7 @@ def may_start(given):
         _is_member(question)
         project = given.get("PROJECT")
         if project and not question.alone \
-                and not question.fits_as_source(os.path.realpath(project)):
+                and not question.fits_as_source(linkedpath.real(project)):
             raise Refused("project elsewhere", path=project)
 
 
@@ -256,10 +257,10 @@ def others(record, settings):
             folders += [e.path for e in found if e.is_dir()]
     except OSError:  # the memory is not there either, and check 3 says so
         pass
-    memory = os.path.realpath(record["MEMORY"])
+    memory = linkedpath.real(record["MEMORY"])
     return bool(settings.get("flat")) or any(
         not os.path.basename(folder).startswith(".")
-        and not _same(os.path.realpath(folder), memory) for folder in folders)
+        and not _same(linkedpath.real(folder), memory) for folder in folders)
 
 
 # --- places ------------------------------------------------------------------
@@ -408,17 +409,17 @@ class _Question:
 
     # --- 7
     def engine_fits(self):
-        if not _same(os.path.realpath(paths.REPO_ROOT),
-                     os.path.realpath(self.record["ENGINE"])):
+        if not _same(linkedpath.real(paths.REPO_ROOT),
+                     linkedpath.real(self.record["ENGINE"])):
             raise Refused("other engine", engine=self.record["ENGINE"])
 
     # --- 8
     def place_fits(self, folder, source):
-        if folder is not None and not self.in_my_memory(os.path.realpath(folder)):
+        if folder is not None and not self.in_my_memory(linkedpath.real(folder)):
             raise Refused("other memory", path=folder)
         if source is None:
             return
-        if not self.fits_as_source(os.path.realpath(source)):
+        if not self.fits_as_source(linkedpath.real(source)):
             raise Refused("other memory", path=source)
 
     def in_my_memory(self, place):
@@ -428,8 +429,8 @@ class _Question:
         """My team's folder, what all teams share, and the member list. The last two are
         looked for where they have to lie: a link there leads out.
         """
-        repo = os.path.realpath(self.record["REPO"])
-        return [os.path.realpath(self.record["MEMORY"]),
+        repo = linkedpath.real(self.record["REPO"])
+        return [linkedpath.real(self.record["MEMORY"]),
                 os.path.join(repo, orgkeys.ORG_SHARED_DIR),
                 os.path.join(repo, *orgkeys.ORG_REGISTRY_REL.split("/"))]
 
@@ -441,7 +442,7 @@ class _Question:
         file.
         """
         settings = self.settings or {}
-        known = [os.path.realpath(folder) for folder in
+        known = [linkedpath.real(folder) for folder in
                  mysettings.roots(settings) + [settings.get("flat")] if folder]
         while True:
             if any(_same(place, mine) for mine in self.my_places()):

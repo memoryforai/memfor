@@ -6,7 +6,7 @@ computer as it was. This test program is the harness of its own session, unless 
 needs a real one that has ended or belongs to somebody else.
 """
 
-from tests._paths import CAN_SYMLINK, link_folder
+from tests._paths import CAN_SYMLINK, REPO_ROOT, link_folder, network_away
 from tests.unit.core._record_support import CHAT, ComputerTestCase
 
 import json
@@ -161,6 +161,12 @@ class OthersTest(SessionTestCase):
         self.team("clone", "ui", "id-ui", mine=False)
         self.assertTrue(self.others())
 
+    def test_my_memory_on_a_network_that_is_away(self):
+        with network_away(os.path.join(self.tmp, "work")):
+            self.assertFalse(self.others())
+            self.team("work", "ui", "id-ui", mine=False)
+            self.assertTrue(self.others())
+
     def test_a_memory_of_the_old_kind(self):
         self.settings["flat"] = self.folder("notes")
         self.save_settings()
@@ -206,7 +212,7 @@ class TeamAndChatTest(SessionTestCase):
             with mock.patch.dict(os.environ, {name: CHAT}):
                 for writing in (True, False):
                     said = self.refused("other chat", CHAT, "another team", writing=writing)
-                    self.assertNotIn("ui", said, "no message names another team")
+                    self.assertNotRegex(said, r"\bui\b", "no message names another team")
 
     def test_4_every_number_counts_not_only_the_first(self):
         other = startrecord.write(self.given(TEAM_ID="id-ui", TEAM="ui"))
@@ -392,6 +398,16 @@ class PlaceTest(SessionTestCase):
         self.settings["repositories"]["far"] = {"folder": self.folder("far"), "teams": {}}
         self.save_settings()
         self.refused("other memory", writing=False, source=self.tmp + "/far/a.md")
+
+    def test_8_the_network_folder_of_all_is_away(self):
+        """Windows cannot say then where a path leads. The answers stay the same."""
+        with network_away(self.work, self.flat, self.shop, REPO_ROOT):
+            for writing in (True, False):
+                self.goes(writing, self.ops + "/a.md")
+                self.refused("other memory", folder=self.ui + "/a.md", writing=writing)
+            self.goes(writing=False, source=self.shop + "/a.md")
+            for source in (self.ui + "/a.md", self.flat + "/a.md"):
+                self.refused("other memory", writing=False, source=source)
 
     def test_8b_a_folder_above_a_memory_is_not_in_it(self):
         """The text of 8b forbids "in another memory", so what holds one goes through.
