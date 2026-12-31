@@ -208,6 +208,15 @@ class GitTest(StatusTestCase):
         self.assertIn("left out: teams/ops/learnings/big.md: larger than 256 KiB", text)
         self.assertIn("left out: teams/ops/film.zip: type .zip", text)
 
+    def test_what_looks_like_a_key(self):
+        """It names the file and never shows the key."""
+        key = "AKIA" + "ABCDEFGHIJKLMNOP"
+        self.write(self.ops + "/learnings/new.md", "use %s for it\n" % key)
+        text, _ = self.status()
+        self.assertIn("teams/ops/learnings/new.md", text)
+        self.assertIn("looks like a key", text)
+        self.assertNotIn(key, text)
+
     def test_what_waits_for_a_word(self):
         """A file at a place of its own, and one that a person has taken out of git."""
         self.write(self.ops + "/plan.md", "a plan\n")

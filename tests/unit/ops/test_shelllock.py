@@ -73,14 +73,20 @@ class LookTest(StartTestCase):
             return self.write(self.tmp + "/admin/managed-settings.d/" + name,
                               json.dumps({"sandbox": given}))
         put("10-on.json", **ON)
-        put(".hidden.json", enabled=False)
+        put(".hidden.json", excludedCommands=["docker *"])
         put("notes.txt", enabled=False)
         self.assertEqual(self.look()[0], "wall")
         self.assertEqual(self.look(None, None, {"enabled": False})[0], "wall")
         put("20-off.json", enabled=False)
-        self.assertEqual(self.look()[0], "guard, shell")
+        for names in (["10-on.json", "20-off.json"], ["20-off.json", "10-on.json"]):
+            with mock.patch.object(shelllock.os, "listdir", return_value=names):
+                self.assertEqual(self.look()[0], "guard, shell")
         put("20-off.json", excludedCommands=["docker *"])
         self.assertIn("docker *", self.look()[1]["reason"])
+
+    def test_a_sandbox_that_cannot_start(self):
+        with mock.patch.object(shelllock, "_broken", lambda: "it cannot start"):
+            self.assertEqual(self.look(ON), ("guard, reason", {"reason": "it cannot start"}))
 
     def test_a_file_that_cannot_be_read(self):
         self.write(shelllock.own_file(), "{")
