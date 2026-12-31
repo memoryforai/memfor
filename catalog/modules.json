@@ -11309,6 +11309,7 @@
         "Lock",
         "NotYet",
         "_below_a_git_folder",
+        "_is_empty",
         "_windows_home",
         "asked",
         "environment",

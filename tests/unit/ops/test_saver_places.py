@@ -47,6 +47,15 @@ class PlacesOfAMemoryTest(SaverTestCase):
         self.assertEqual((answer.state, answer.failed, answer.commit),
                          ("here", False, None))
         self.assertIsNone(savewaits.waiting(plain, "ops"))
+        # The sandbox of Codex leaves an empty one above it for a moment.
+        above = self.folder(".git")
+        self.assertEqual(os.listdir(above), [])
+        self.assertFalse(saver.save(plain, "ops").failed)
+        self.write(os.path.join(above, "x"), "x")
+        self.assertTrue(saver.save(plain, "ops").failed)
+        os.unlink(os.path.join(above, "x"))
+        self.folder("plain", ".git")        # here it is what is left of a repository
+        self.assertTrue(saver.save(plain, "ops").failed)
 
     def test_a_memory_in_a_linked_worktree(self):
         there = os.path.join(self.tmp, "second")

@@ -227,13 +227,27 @@ def too_old(env=None):
 
 # --- the places of a clone ---------------------------------------------------
 def _below_a_git_folder(folder):
-    """True if this folder or one above it has a `.git`, readable or not."""
+    """True if this folder or one above it has a `.git`, readable or not.
+
+    An empty one above it is none, for git too: the sandbox of Codex puts one into /tmp
+    for a moment. In the folder itself it is what is left of a repository.
+    """
     folder = os.path.realpath(folder)
-    while not os.path.lexists(os.path.join(folder, ".git")):
-        if folder == os.path.dirname(folder):
-            return False
+    if os.path.lexists(os.path.join(folder, ".git")):
+        return True
+    while folder != os.path.dirname(folder):
         folder = os.path.dirname(folder)
-    return True
+        place = os.path.join(folder, ".git")
+        if os.path.lexists(place) and not _is_empty(place):
+            return True
+    return False
+
+
+def _is_empty(folder):
+    try:
+        return not os.listdir(folder)
+    except OSError:     # a file, or a folder that nobody may read
+        return False
 
 
 class Lock:
