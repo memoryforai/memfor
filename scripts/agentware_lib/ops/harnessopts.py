@@ -1,10 +1,11 @@
 """agentware_lib.ops.harnessopts — how a harness is opened for one session (layer: ops).
 
 Owns: options(), the arguments, variables and files with which a start opens its harness;
-the settings file of Claude Code beside the start record; the words of the person that no
+the settings file of Claude Code beside the start record, with the lines of our hook in
+it; the words of the person that no
 harness gets; SAVING_WORDS, the one list of commands that may write a note from inside a
 sandbox.
-Does NOT own: which places are closed (ops.closedplaces); the start itself, the program
+Does NOT own: what the hook decides (ops.gate); which places are closed (ops.closedplaces); the start itself, the program
 and the variables of the calling shell that are dropped (ops.startcmd).
 Layer deps: ops -> core (config.mysettings, mayuse, orgkeys, saystart, startrecord,
 wholefile) and ops.closedplaces.
@@ -21,6 +22,7 @@ import collections
 import json
 import os
 import re
+import shlex
 
 import agentware_lib.core.config.mysettings as mysettings
 import agentware_lib.core.mayuse as mayuse
@@ -116,6 +118,7 @@ def _codex(_record, _project, _role, words, _settings):
 def _claude_settings(record, project, settings):
     env = dict(startrecord.handover(record), BASH_ENV="", MEMFOR_TEAM="", MEMFOR_HARNESS="",
                MEMFOR_REPO="", CLAUDE_CODE_DISABLE_AUTO_MEMORY="1")
+    events = ["SessionStart", "UserPromptSubmit"]
     data = {
         "env": env,
         "autoMemoryEnabled": False,
@@ -123,6 +126,7 @@ def _claude_settings(record, project, settings):
         "sandbox": {"excludedCommands": [word + " *" for word in SAVING_WORDS],
                     "filesystem": {"denyWrite": [record["ENGINE"]]}}}
     if settings is not None:
+        events.append("PreToolUse")
         skills = closedplaces.foreign_skills(record)
         places = closedplaces.closed(record, settings, (record["ENGINE"], project))
         # Not the chats of Claude Code: it reads its own long results from there.
@@ -133,9 +137,38 @@ def _claude_settings(record, project, settings):
         data["permissions"]["deny"] += [
             "Edit(%s)" % claude_path(place)
             for place in closedplaces.unchanging(record, project)]
+        if not hooks_are_off(record):
+            # Else a chat could switch the gate off by itself: Claude Code reads the
+            # settings of the person again while it runs.
+            data["disableAllHooks"] = False
         data["skillOverrides"] = {name: "off" for name in sorted(skills)}
         data["crossSessionInbound"] = "refuse"
+    data["hooks"] = {event: [{"hooks": [_hook(record, event, settings is not None)]}]
+                     for event in events}
     return data
+
+
+def hooks_are_off(record):
+    """Has the person switched all hooks off before this start? Then it stays so, and
+    memfor saves nothing in this chat."""
+    for path in (os.path.join(closedplaces.harness_home("claude"), "settings.json"),
+                 os.path.join(record["ENGINE"], ".claude", "settings.local.json")):
+        try:
+            with open(path, encoding="utf-8-sig") as f:
+                if json.load(f).get("disableAllHooks") is True:
+                    return True
+        except (OSError, ValueError, AttributeError):   # none, or not to be read
+            pass
+    return False
+
+
+def _hook(record, event, locked):
+    """`onFailure`: a gate that is too slow or broken stops the chat, but only with
+    another memory. Claude Code cannot stop at the start of a chat."""
+    gate = os.path.join(record["ENGINE"], "scripts", "hooks", "gate.sh")
+    words = [gate.replace(os.sep, "/"), event, "locked" if locked else "open", record.path]
+    hook = {"type": "command", "timeout": 10, "command": " ".join(map(shlex.quote, words))}
+    return dict(hook, onFailure="block") if locked and event != "SessionStart" else hook
 
 
 def _open_folders(record, project):
@@ -165,6 +198,7 @@ _EXPORTS = [
     "PERSONAS",
     "SAVING_WORDS",
     "options",
+    "hooks_are_off",
     "claude_path",
 ]
 

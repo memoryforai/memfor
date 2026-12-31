@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 656,
+    "rows": 658,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 133,
@@ -42,7 +42,7 @@
       "dream_maintenance": 7,
       "env_config": 83,
       "evaluation_quality": 4,
-      "kb_integrity": 90,
+      "kb_integrity": 92,
       "loop_orchestration": 7,
       "modularity": 21,
       "org_team": 7,
@@ -51,13 +51,13 @@
       "test_corpus": 256
     },
     "by_status": {
-      "required": 645,
+      "required": 647,
       "excluded": 5,
       "superseded": 6
     },
     "by_verification": {
       "generated": 485,
-      "curated": 166,
+      "curated": 168,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -171,6 +171,7 @@
         27,
         28,
         29,
+        30,
         53,
         57,
         91
@@ -3444,6 +3445,27 @@
       }
     },
     {
+      "id": "kb:a-command-names-no-other-memory",
+      "dimension": "kb_integrity",
+      "capability": "What a tool call names (`ops.namedplaces`): another memory in any spelling, a search from above one, the history of all teams and the chats of others are refused; a guard, no wall",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 30,
+      "evidence": {
+        "test": "tests.unit.ops.test_namedplaces",
+        "mutation": "look only at the full path: a relative path and a link lead into the other memory",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/namedplaces.py",
+          "find": "        if any(_below(real, place) for place in lock.closed):",
+          "replace": "        if False:"
+        }
+      }
+    },
+    {
       "id": "kb:a-commit-is-made-beside-the-folder",
       "dimension": "kb_integrity",
       "capability": "Texts and commits are read and made with an index of their own (`ops.gitobjects`), with one git call for thousands of files",
@@ -4425,7 +4447,7 @@
         "probe": {
           "kind": "replace",
           "path": "scripts/agentware_lib/ops/closedplaces.py",
-          "find": "        if not any(_below(k, place) for k in self.keep):",
+          "find": "        if not any(below(k, place) for k in self.keep):",
           "replace": "        if True:"
         }
       }
@@ -4976,6 +4998,27 @@
           "path": "scripts/agentware_lib/ops/savemove.py",
           "find": "        if here(path):  # a missing file has no text, it comes back",
           "replace": "        if True:"
+        }
+      }
+    },
+    {
+      "id": "kb:the-gate-knows-whose-chat-it-is",
+      "dimension": "kb_integrity",
+      "capability": "The hook of a start in Claude Code (`scripts/hooks/gate.sh`, `ops.gate`): it notes the chat, asks the checks before each prompt, and with another memory a chat that nobody knows never reaches the model; one memory is never stopped",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 30,
+      "evidence": {
+        "test": "tests.unit.ops.test_gate",
+        "mutation": "let a chat without a chat file go on: an old chat of another team is continued with the notes of this one",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/gate.py",
+          "find": "    known = startrecord.chat(number)\n    if not known and case.strict:",
+          "replace": "    known = startrecord.chat(number)\n    if False:"
         }
       }
     },

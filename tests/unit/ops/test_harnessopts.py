@@ -8,6 +8,7 @@ from tests.unit.ops._start_support import StartTestCase
 import argparse
 import json
 import os
+import shlex
 import stat
 import unittest
 from unittest import mock
@@ -56,6 +57,7 @@ class ClaudeTest(OptionsTestCase):
             self.assertEqual(stat.S_IMODE(os.stat(path).st_mode), 0o600)
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
+        del data["hooks"]       # test_the_gate
         env = data.pop("env")
         for name, value in startrecord.handover(self.made).items():
             self.assertEqual(env.pop(name), value)
@@ -90,6 +92,36 @@ class ClaudeTest(OptionsTestCase):
             "%s(%s)" % (tool, harnessopts.claude_path(place)) for tool, place in rules))
         self.assertEqual(data["skillOverrides"], {"theirs": "off"})
         self.assertEqual(data["crossSessionInbound"], "refuse")
+
+    def test_the_gate(self):
+        """One that is too slow or broken stops nobody who has one memory."""
+        gate = (self.engine + "/scripts/hooks/gate.sh").replace(os.sep, "/")
+        for mode, events in (("open", ["SessionStart", "UserPromptSubmit"]),
+                             ("locked", ["PreToolUse", "SessionStart", "UserPromptSubmit"])):
+            hooks = self.file()["hooks"]
+            self.assertEqual(sorted(hooks), events)
+            for event, (entry,) in hooks.items():
+                (hook,) = entry["hooks"]
+                self.assertEqual(list(entry), ["hooks"])  # no matcher: every tool, every way
+                self.assertEqual(shlex.split(hook["command"]),
+                                 [gate, event, mode, self.made.path])
+                self.assertEqual(hook["timeout"], 10)
+                stops = mode == "locked" and event != "SessionStart"
+                self.assertEqual(hook.get("onFailure"), "block" if stops else None)
+            self.more_memories()
+
+    def test_a_chat_cannot_switch_the_hooks_off(self):
+        """Claude Code reads the settings of the person again while it runs. What the
+        person has chosen before the start stays."""
+        self.assertNotIn("disableAllHooks", self.file())
+        self.more_memories()
+        self.assertIs(self.file()["disableAllHooks"], False)
+        for path in (self.home + "/.claude/settings.json",
+                     self.engine + "/.claude/settings.local.json"):
+            for text, want in (('{"disableAllHooks": true}', None), ("[]", False),
+                               ("{", False), ('{"disableAllHooks": false}', False)):
+                self.write(path, text)
+                self.assertEqual(self.file().get("disableAllHooks"), want, (path, text))
 
     def test_words_that_are_not_passed_on(self):
         for word in ("--settings", "--settings=x.json", "--bare", "--safe-mode",

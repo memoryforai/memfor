@@ -33,7 +33,10 @@ START_MODULES = (
     ("tests.integration.test_session_lookup", SYSTEMS, ""),
     ("tests.integration.test_session_shell", SYSTEMS, ""),
     ("tests.integration.test_start", SYSTEMS, ""),
+    ("tests.integration.test_start_gate", SYSTEMS, ""),
     ("tests.integration.test_start_harness", SYSTEMS, ""),
+    ("tests.integration.test_start_terminal", ("macos", "linux"),
+     "Python can open no terminal of its own on Windows, and only its screen knows /resume."),
     ("tests.integration.test_two_clones", SYSTEMS, ""),
     ("tests.integration.test_wall_trial", ("windows",),
      "Only Windows has permissions that can lock a session out of a folder "
@@ -77,6 +80,7 @@ START_MODULES = (
     ("tests.unit.ops.test_emptymerge", SYSTEMS, ""),
     ("tests.unit.ops.test_fetchedlook", SYSTEMS, ""),
     ("tests.unit.ops.test_fleetshard", SYSTEMS, ""),
+    ("tests.unit.ops.test_gate", SYSTEMS, ""),
     ("tests.unit.ops.test_gitenv", SYSTEMS, ""),
     ("tests.unit.ops.test_gitindex", SYSTEMS, ""),
     ("tests.unit.ops.test_gitlists", SYSTEMS, ""),
@@ -85,6 +89,7 @@ START_MODULES = (
     ("tests.unit.ops.test_harnessopts", SYSTEMS, ""),
     ("tests.unit.ops.test_hookadds", SYSTEMS, ""),
     ("tests.unit.ops.test_keyscan", SYSTEMS, ""),
+    ("tests.unit.ops.test_namedplaces", SYSTEMS, ""),
     ("tests.unit.ops.test_programrun", SYSTEMS, ""),
     ("tests.unit.ops.test_saveadded", SYSTEMS, ""),
     ("tests.unit.ops.test_saveagain", SYSTEMS, ""),
@@ -123,7 +128,9 @@ START_MODULES = (
 #: (`leave_to_start_yml`) and a run of the suite prints their names.
 NEEDS_REAL_PROGRAMS = (
     "tests.integration.test_harness_present",
+    "tests.integration.test_start_gate",
     "tests.integration.test_start_harness",
+    "tests.integration.test_start_terminal",
     "tests.integration.test_wall_trial",
 )
 

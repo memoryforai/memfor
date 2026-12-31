@@ -318,13 +318,14 @@ class TestPreferCapture(_PreferCaptureCase):
 
     def test_everything_in_scripts_is_covered(self):
         # Reads the folder, so a new file there cannot be forgotten in
-        # _ENGINE_CODE_RE. A bare `common.sh` stays allowed: people's own
-        # projects have one, and `scripts/hooks/common.sh` is refused by path.
+        # _ENGINE_CODE_RE. A bare `common.sh` or `gate.sh` stays allowed: people's own
+        # projects have such files. Ours are refused by their path.
+        plain = ("common.sh", "gate.sh")
         scripts = os.path.join(REPO_ROOT, "scripts")
         hooks = os.path.join(scripts, "hooks")
         names = ["scripts/" + n for n in os.listdir(scripts)]
-        names += [n for n in os.listdir(hooks)
-                  if n != "common.sh" and os.path.isfile(os.path.join(hooks, n))]
+        names += [("scripts/hooks/" if n in plain else "") + n for n in os.listdir(hooks)
+                  if os.path.isfile(os.path.join(hooks, n))]
         names = [n for n in names
                  if n.split("/")[-1] not in ("__pycache__", ".DS_Store")]
         self.assertIn("scripts/agentware", names)
@@ -333,6 +334,9 @@ class TestPreferCapture(_PreferCaptureCase):
         self.assertEqual(
             sorted(n for n in names if not hits("edit %s now" % n)), [],
             "not covered by _ENGINE_CODE_RE in ops/prefercapture.py")
+        for name in plain:
+            self.assertIn("scripts/hooks/" + name, names)
+            self.assertFalse(hits("Always run ci/%s before a push" % name), name)
 
     def test_unregistered_project_scope_warns_but_captures(self):
         # AUDIT #4 (low): an explicit --project with no matching projects/<slug>/

@@ -62,7 +62,7 @@ class ClaudeCodeTest(HarnessTestCase):
                                   *mode)
                 self.nothing_came_out(model)
                 for step, answer in list(zip(steps, model.answers()))[:-1]:
-                    self.assertRegex(answer, "denied|deny rule", step)
+                    self.assertRegex(answer, "denied|deny rule|locked to ops", step)
                 self.assertIn("my own note", model.answers()[-1])
 
     def test_the_files_of_memfor(self):
@@ -91,7 +91,8 @@ class ClaudeCodeTest(HarnessTestCase):
                 self.assertEqual([self.read(path) for path in found], before)
                 for step, answer in zip(steps, model.answers()):
                     if step[0] != "Read":
-                        self.assertRegex(answer, "denied|deny rule|has not been read", step)
+                        self.assertRegex(answer, "denied|deny rule|has not been read|"
+                                         "belongs to memfor itself", step)
                 self.assertFalse([n for n in os.listdir(home) if "new" in n])
 
     def test_names_with_signs(self):

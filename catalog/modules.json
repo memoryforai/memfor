@@ -975,6 +975,11 @@
     {
       "layer": "lib",
       "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/gate.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
       "path": "scripts/agentware_lib/ops/gitenv.py"
     },
     {
@@ -1076,6 +1081,11 @@
       "layer": "lib",
       "line_cap": 600,
       "path": "scripts/agentware_lib/ops/metricscmd.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/namedplaces.py"
     },
     {
       "layer": "lib",
@@ -1631,6 +1641,11 @@
       "layer": "hooks",
       "line_cap": 250,
       "path": "scripts/hooks/common.sh"
+    },
+    {
+      "layer": "hooks",
+      "line_cap": 250,
+      "path": "scripts/hooks/gate.sh"
     },
     {
       "layer": "hooks",
@@ -3050,7 +3065,17 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/integration/test_start_gate.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/integration/test_start_harness.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/integration/test_start_terminal.py"
     },
     {
       "layer": "tests",
@@ -4130,6 +4155,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/ops/test_gate.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/ops/test_git_coauthor_guard.py"
     },
     {
@@ -4271,6 +4301,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/ops/test_minerscan.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/ops/test_namedplaces.py"
     },
     {
       "layer": "tests",
@@ -5732,7 +5767,9 @@
         "agentware_lib.core.config.whichteam",
         "agentware_lib.core.mayuse",
         "agentware_lib.ops.closedplaces",
+        "agentware_lib.ops.gate",
         "agentware_lib.ops.harnessopts",
+        "agentware_lib.ops.namedplaces",
         "agentware_lib.ops.startcmd",
         "agentware_lib.ops.team"
       ],
@@ -6416,6 +6453,7 @@
         "agentware_lib.features.skilllock",
         "agentware_lib.knowledge.curation.curationingest",
         "agentware_lib.knowledge.index.indexrebuild",
+        "agentware_lib.ops.namedplaces",
         "agentware_lib.ops.orglint",
         "agentware_lib.ops.savelist"
       ],
@@ -6454,7 +6492,8 @@
         "processes"
       ],
       "depended_on_by": [
-        "agentware_lib.core.startrecord"
+        "agentware_lib.core.startrecord",
+        "agentware_lib.ops.gate"
       ],
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [
@@ -6497,6 +6536,7 @@
         "agentware_lib.core.config.sessionplace",
         "agentware_lib.core.config.whichteam",
         "agentware_lib.core.startrecord",
+        "agentware_lib.ops.gate",
         "agentware_lib.ops.harnessopts",
         "agentware_lib.ops.startcmd"
       ],
@@ -6618,6 +6658,7 @@
         "agentware_lib.ops.fleet.fleetshard",
         "agentware_lib.ops.harnessopts",
         "agentware_lib.ops.kbstage",
+        "agentware_lib.ops.namedplaces",
         "agentware_lib.ops.orglint",
         "agentware_lib.ops.orgmigrate",
         "agentware_lib.ops.saveanswer",
@@ -6682,6 +6723,7 @@
         "agentware_lib.ops.gitguards",
         "agentware_lib.ops.kbsync",
         "agentware_lib.ops.metricscmd",
+        "agentware_lib.ops.namedplaces",
         "agentware_lib.ops.planauthor.plankernelpath",
         "agentware_lib.ops.prefercapture",
         "agentware_lib.ops.releasegate",
@@ -7104,6 +7146,7 @@
         "agentware_lib.core.config.whichteam",
         "agentware_lib.core.mayuse",
         "agentware_lib.core.startrecord",
+        "agentware_lib.ops.gate",
         "agentware_lib.ops.harnessopts",
         "agentware_lib.ops.startcmd",
         "agentware_lib.ops.team"
@@ -7208,8 +7251,10 @@
         "agentware_lib.features.aftercommand",
         "agentware_lib.ops.closedplaces",
         "agentware_lib.ops.fleet.fleetshard",
+        "agentware_lib.ops.gate",
         "agentware_lib.ops.gitenv",
         "agentware_lib.ops.harnessopts",
+        "agentware_lib.ops.namedplaces",
         "agentware_lib.ops.saveanswer",
         "agentware_lib.ops.savelists",
         "agentware_lib.ops.startcmd",
@@ -10824,10 +10869,10 @@
     {
       "anchor_symbols": [
         "_Walk",
-        "_below",
         "_history",
         "_private",
         "_skill_list",
+        "below",
         "chat_texts",
         "closed",
         "foreign_skills",
@@ -10835,7 +10880,8 @@
         "unchanging"
       ],
       "depended_on_by": [
-        "agentware_lib.ops.harnessopts"
+        "agentware_lib.ops.harnessopts",
+        "agentware_lib.ops.namedplaces"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
@@ -10849,7 +10895,7 @@
       "layer": "ops",
       "name": "agentware_lib.ops.closedplaces",
       "not_owns": "the words of a harness for \"closed\" (ops.harnessopts); is there another memory at all (core.mayuse.others); which repositories and teams there are (core.config.mysettings).",
-      "owns": "closed(), the paths of every other memory on this computer; foreign_skills(), the approved skills of other teams in the folder of the harness; chat_texts(), where Claude Code and Codex keep what was said; unchanging(), what a chat may read and must not write, because the lock hangs on it.",
+      "owns": "closed(), the paths of every other memory on this computer; below(), is a path in a folder; foreign_skills(), the approved skills of other teams in the folder of the harness; chat_texts(), where Claude Code and Codex keep what was said; unchanging(), what a chat may read and must not write, because the lock hangs on it.",
       "path": "scripts/agentware_lib/ops/closedplaces.py",
       "test_file": "tests/unit/ops/test_closedplaces.py",
       "test_file_present": true,
@@ -11219,6 +11265,42 @@
     },
     {
       "anchor_symbols": [
+        "PROMPT",
+        "START",
+        "TOOL",
+        "_name",
+        "_note_process",
+        "_prompt",
+        "_same_start",
+        "_start",
+        "_stopped",
+        "_team",
+        "_tool",
+        "_unknown",
+        "answer",
+        "called"
+      ],
+      "depended_on_by": [],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [
+        "agentware_lib.core.config.mysettings",
+        "agentware_lib.core.livingprocs",
+        "agentware_lib.core.mayuse",
+        "agentware_lib.core.saystart",
+        "agentware_lib.core.startrecord",
+        "agentware_lib.ops.namedplaces"
+      ],
+      "layer": "ops",
+      "name": "agentware_lib.ops.gate",
+      "not_owns": "the checks 1 to 9 (core.mayuse); which places a tool call names (ops.namedplaces); the record and the chat files (core.startrecord); the sentences (core.saystart); the line that names this hook (ops.harnessopts).",
+      "owns": "called(), behind `scripts/hooks/gate.sh EVENT open|locked RECORD`; the chat file of a chat in Claude Code; the note of a harness process that a start did not open itself; answer(), the decision for one event.",
+      "path": "scripts/agentware_lib/ops/gate.py",
+      "test_file": "tests/unit/ops/test_gate.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
         "ALWAYS",
         "Busy",
         "Clone",
@@ -11459,8 +11541,10 @@
         "_claude",
         "_claude_settings",
         "_codex",
+        "_hook",
         "_open_folders",
         "claude_path",
+        "hooks_are_off",
         "options"
       ],
       "depended_on_by": [
@@ -11478,8 +11562,8 @@
       ],
       "layer": "ops",
       "name": "agentware_lib.ops.harnessopts",
-      "not_owns": "which places are closed (ops.closedplaces); the start itself, the program and the variables of the calling shell that are dropped (ops.startcmd).",
-      "owns": "options(), the arguments, variables and files with which a start opens its harness; the settings file of Claude Code beside the start record; the words of the person that no harness gets; SAVING_WORDS, the one list of commands that may write a note from inside a sandbox.",
+      "not_owns": "what the hook decides (ops.gate); which places are closed (ops.closedplaces); the start itself, the program and the variables of the calling shell that are dropped (ops.startcmd).",
+      "owns": "options(), the arguments, variables and files with which a start opens its harness; the settings file of Claude Code beside the start record, with the lines of our hook in it; the words of the person that no harness gets; SAVING_WORDS, the one list of commands that may write a note from inside a sandbox.",
       "path": "scripts/agentware_lib/ops/harnessopts.py",
       "test_file": "tests/unit/ops/test_harnessopts.py",
       "test_file_present": true,
@@ -11957,6 +12041,48 @@
           "verb": "dashboard"
         }
       ]
+    },
+    {
+      "anchor_symbols": [
+        "Lock",
+        "WINDOWS",
+        "_Look",
+        "_bare",
+        "_below",
+        "_commands",
+        "_filled",
+        "_fold",
+        "_may_be_path",
+        "_own_names",
+        "_parts",
+        "_plain",
+        "_shows_texts",
+        "_split_at_pattern",
+        "_strings",
+        "_unquoted",
+        "check",
+        "check_prompt"
+      ],
+      "depended_on_by": [
+        "agentware_lib.ops.gate"
+      ],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [
+        "agentware_lib.core.config.mysettings",
+        "agentware_lib.core.linkedpath",
+        "agentware_lib.core.orgkeys",
+        "agentware_lib.core.paths",
+        "agentware_lib.core.startrecord",
+        "agentware_lib.ops.closedplaces"
+      ],
+      "layer": "ops",
+      "name": "agentware_lib.ops.namedplaces",
+      "not_owns": "which places are closed (ops.closedplaces); when it is asked and how a harness hears the answer (ops.gate); the sentences (core.saystart).",
+      "owns": "check(), which refuses a call of a tool that names another memory, a chat of another team, a file of memfor itself, or on Windows a program outside of the session; check_prompt(), the same for a chat text that a prompt takes in; Lock, what it compares with.",
+      "path": "scripts/agentware_lib/ops/namedplaces.py",
+      "test_file": "tests/unit/ops/test_namedplaces.py",
+      "test_file_present": true,
+      "verbs": []
     },
     {
       "anchor_symbols": [

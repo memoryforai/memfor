@@ -1,6 +1,7 @@
 """agentware_lib.ops.closedplaces — what a session may not read (layer: ops).
 
-Owns: closed(), the paths of every other memory on this computer; foreign_skills(), the
+Owns: closed(), the paths of every other memory on this computer; below(), is a path in a
+folder; foreign_skills(), the
 approved skills of other teams in the folder of the harness; chat_texts(), where Claude
 Code and Codex keep what was said; unchanging(), what a chat may read and must not write,
 because the lock hangs on it.
@@ -47,7 +48,7 @@ def closed(record, settings, here=()):
             walk.found.update(_history(root))
     walk.found.update(_private(record, settings))
     for folder in mine[len(keep):]:
-        if any(_below(folder, place) for place in walk.found):
+        if any(below(folder, place) for place in walk.found):
             raise startrecord.Refused("other memory", path=folder)
     return sorted(walk.found)
 
@@ -62,7 +63,7 @@ class _Walk:
     def close(self, place):
         if place in self.keep:
             return
-        if not any(_below(k, place) for k in self.keep):
+        if not any(below(k, place) for k in self.keep):
             self.found.add(place)
             return
         try:
@@ -75,11 +76,11 @@ class _Walk:
             real = os.path.realpath(path)
             if real == path:
                 self.close(path)
-            elif not any(_below(m, real) for m in self.mine):
+            elif not any(below(m, real) for m in self.mine):
                 self.found.add(real)
 
 
-def _below(path, folder):
+def below(path, folder):
     """Is `path` this folder, or in it? Both are real paths."""
     path, folder = os.path.normcase(path), os.path.normcase(folder)
     return path == folder or path.startswith(folder.rstrip(os.sep) + os.sep)
@@ -182,6 +183,7 @@ def chat_texts(harness):
 
 _EXPORTS = [
     "closed",
+    "below",
     "foreign_skills",
     "harness_home",
     "chat_texts",
