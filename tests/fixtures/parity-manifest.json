@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 654,
+    "rows": 656,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 133,
@@ -42,7 +42,7 @@
       "dream_maintenance": 7,
       "env_config": 83,
       "evaluation_quality": 4,
-      "kb_integrity": 88,
+      "kb_integrity": 90,
       "loop_orchestration": 7,
       "modularity": 21,
       "org_team": 7,
@@ -51,13 +51,13 @@
       "test_corpus": 256
     },
     "by_status": {
-      "required": 643,
+      "required": 645,
       "excluded": 5,
       "superseded": 6
     },
     "by_verification": {
       "generated": 485,
-      "curated": 164,
+      "curated": 166,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -170,6 +170,7 @@
         26,
         27,
         28,
+        29,
         53,
         57,
         91
@@ -3569,6 +3570,27 @@
       }
     },
     {
+      "id": "kb:a-harness-is-opened-locked",
+      "dimension": "kb_integrity",
+      "capability": "The options, variables and files of one start (`ops.harnessopts`): the hand-over, the closed places, no memory of the harness's own; no file of the person is changed, and a word that would undo the lock is refused",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 29,
+      "evidence": {
+        "test": "tests.unit.ops.test_harnessopts",
+        "mutation": "let `--settings` through: only the last one counts, and Claude Code opens without a lock",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/harnessopts.py",
+          "find": "        if name in _CLAUDE_NEVER:",
+          "replace": "        if False:"
+        }
+      }
+    },
+    {
       "id": "kb:a-hook-adds-nothing-that-nobody-has-seen",
       "dimension": "kb_integrity",
       "capability": "What a hook has added to the commits of a save (`ops.saveadded`) leaves them again if it may not stay, also after a kill in between; words, author and the commits of a person stay",
@@ -4384,6 +4406,27 @@
           "path": "scripts/agentware_lib/core/wholefile.py",
           "find": "    side = os.path.join(folder, \".tmp-\" + uuid.uuid4().hex[:8])",
           "replace": "    side = \"%s.tmp-%s\" % (path, uuid.uuid4().hex[:8])"
+        }
+      }
+    },
+    {
+      "id": "kb:every-other-memory-is-closed",
+      "dimension": "kb_integrity",
+      "capability": "What a session may not read (`ops.closedplaces`): the other teams of my repository, its history, every other repository, the flat memory, the private files and the skills of other teams, never a folder that holds my own notes",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 29,
+      "evidence": {
+        "test": "tests.unit.ops.test_closedplaces",
+        "mutation": "close a folder as a whole although my notes lie in it: the session cannot read its own memory any more",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/closedplaces.py",
+          "find": "        if not any(_below(k, place) for k in self.keep):",
+          "replace": "        if True:"
         }
       }
     },

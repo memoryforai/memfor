@@ -24,6 +24,7 @@ from unittest import mock
 
 import agentware_lib.core.mayuse as mayuse  # noqa: E402
 import agentware_lib.core.teamname as teamname  # noqa: E402
+import agentware_lib.ops.harnessopts as harnessopts  # noqa: E402
 import agentware_lib.ops.startcmd as startcmd  # noqa: E402
 
 #: Every command that is reserved, as if it were there: it says what it was given.
@@ -79,7 +80,7 @@ class LineTestCase(WorldTestCase):
         said = io.StringIO()
         with contextlib.redirect_stderr(said), contextlib.redirect_stdout(said), \
                 mock.patch.object(startcmd, "open_harness", open_), \
-                mock.patch.object(startcmd, "persona_only", options or startcmd.persona_only), \
+                mock.patch.object(harnessopts, "options", options or harnessopts.options), \
                 mock.patch.dict(os.environ, env or {}):
             code = startcmd.called(list(words), {"status": STATUS})
         text = said.getvalue()
@@ -350,7 +351,7 @@ class StartTest(LineTestCase):
         def options(record, project, role, words):
             asked.append((record["ID"], project, role, words))
             self.write(record.beside(".claude.json"), "{}")
-            return startcmd.Options(["--a", "b c"] + list(words), {
+            return harnessopts.Options(["--a", "b c"] + list(words), {
                 "NEW": "1", "TAKEN": None, "AGENTWARE_CLI": "x"},
                 (record.beside(".claude.json"),), ("memfor: one more line.",))
 
@@ -365,14 +366,28 @@ class StartTest(LineTestCase):
         self.assertNotIn("TAKEN", env)
         self.assertEqual(said, "memfor: shop, Claude Code.\nmemfor: one more line.\n")
 
-    def test_the_persona_until_then(self):
-        got = startcmd.persona_only({"HARNESS": "claude"}, "", "plan", ("hi",))
-        self.assertEqual(got, (["--agent", "agentware-planner", "hi"], {}, (), ()))
-        got = startcmd.persona_only({"HARNESS": "codex"}, "", "work", ("hi",))
-        self.assertEqual(got.argv, ["hi"])
+    def test_the_real_options(self):
+        """The start and the module of the options fit together, for each harness."""
+        self.build("memories", "work")
+        self.opens("--team", "ops", "--role", "plan", "./shop", "--", "hi")
+        path = self.record().beside(".claude.json")
+        self.assertEqual(self.opened[0][1:],
+                         ["--settings", path, "--agent", "agentware-planner", "hi"])
+        self.assertTrue(os.path.isfile(path))
+        self.opens("--team", "ops", "--harness", "codex", "./shop", "--", "exec", "hi")
+        self.assertEqual(self.opened[0][1:], ["exec", "hi"])
         for role in startcmd.ROLES.values():
             self.assertTrue(os.path.isfile(
                 os.path.join(REPO_ROOT, ".claude", "agents", role + ".md")))
+
+    def test_a_word_that_opens_the_lock_is_refused(self):
+        """And nothing of that start is left."""
+        self.build("memories", "work")
+        self.opens()
+        self.refused("--", "--settings", "x.json", want="--settings does not go to Claude Code")
+        self.refused("--", "--fork-session", want=(
+            'to which team the chat of "--fork-session" belongs',
+            "memfor -- --resume NUMBER"))
 
     def test_what_fails_after_the_record_takes_it_back(self):
         self.build("memories")

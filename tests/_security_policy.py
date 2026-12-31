@@ -173,7 +173,7 @@ POLICIES = (
         "test-loopback-client", tuple("tests/%s.py" % n for n in (
             "unit/ops/test_gitlogin", "integration/test_harness_present",
             "integration/test_dashboard", "integration/test_dashboard_api",
-            "integration/test_register_sender")), True, False,
+            "integration/test_register_sender", "e2e/fake_model")), True, False,
         "tests that talk only to a loopback port they just bound."),
     Policy(
         "test-optional-backend", ("tests/unit/retrieval/test_embedder_fastembed.py",), False,

@@ -33,6 +33,7 @@ START_MODULES = (
     ("tests.integration.test_session_lookup", SYSTEMS, ""),
     ("tests.integration.test_session_shell", SYSTEMS, ""),
     ("tests.integration.test_start", SYSTEMS, ""),
+    ("tests.integration.test_start_harness", SYSTEMS, ""),
     ("tests.integration.test_two_clones", SYSTEMS, ""),
     ("tests.integration.test_wall_trial", ("windows",),
      "Only Windows has permissions that can lock a session out of a folder "
@@ -72,6 +73,7 @@ START_MODULES = (
     ("tests.unit.features.test_stepkbpull", SYSTEMS, ""),
     ("tests.unit.ops.test_asideword", SYSTEMS, ""),
     ("tests.unit.ops.test_branchword", SYSTEMS, ""),
+    ("tests.unit.ops.test_closedplaces", SYSTEMS, ""),
     ("tests.unit.ops.test_emptymerge", SYSTEMS, ""),
     ("tests.unit.ops.test_fetchedlook", SYSTEMS, ""),
     ("tests.unit.ops.test_fleetshard", SYSTEMS, ""),
@@ -80,6 +82,7 @@ START_MODULES = (
     ("tests.unit.ops.test_gitlists", SYSTEMS, ""),
     ("tests.unit.ops.test_gitlogin", SYSTEMS, ""),
     ("tests.unit.ops.test_gitobjects", SYSTEMS, ""),
+    ("tests.unit.ops.test_harnessopts", SYSTEMS, ""),
     ("tests.unit.ops.test_hookadds", SYSTEMS, ""),
     ("tests.unit.ops.test_keyscan", SYSTEMS, ""),
     ("tests.unit.ops.test_programrun", SYSTEMS, ""),
@@ -120,6 +123,7 @@ START_MODULES = (
 #: (`leave_to_start_yml`) and a run of the suite prints their names.
 NEEDS_REAL_PROGRAMS = (
     "tests.integration.test_harness_present",
+    "tests.integration.test_start_harness",
     "tests.integration.test_wall_trial",
 )
 

@@ -7,10 +7,9 @@ open_harness(), which this program becomes, for a run too (ops.runstart); and
 open_child(), the only place that starts a harness on Windows.
 Does NOT own: which team, harness and memory are meant (agentware_lib.core.config.
 whichteam); the record (core.startrecord); may this person open it (core.mayuse); the
-options of each harness (they come with a module of their own, see Options); the
-sentences (core.saystart); the words that memfor keeps for itself (core.teamname); the
+options of each harness (ops.harnessopts); the sentences (core.saystart); the words that memfor keeps for itself (core.teamname); the
 other commands of `memfor`, whose modules `scripts/memfor` names.
-Layer deps: ops -> core, ops (gitenv, gitlists).
+Layer deps: ops -> core, ops (gitenv, gitlists, harnessopts).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 A start decides everything before it writes anything: a refusal leaves no file behind.
@@ -18,7 +17,6 @@ Then the program becomes the harness (on macOS and Linux) or waits for it (on Wi
 so that the number of its process, which stands in the record, stays the right one.
 """
 
-import collections
 import difflib
 import importlib
 import os
@@ -36,17 +34,12 @@ import agentware_lib.core.startrecord as startrecord
 import agentware_lib.core.teamname as teamname
 import agentware_lib.ops.gitenv as gitenv
 import agentware_lib.ops.gitlists as gitlists
+import agentware_lib.ops.harnessopts as harnessopts
 
 Refused = startrecord.Refused
 
-#: What a harness is opened with. `argv`: its arguments, without the program.
-#: `environ`: {name: text, or None to take it out}. `files`: what was written for it;
-#: it lies beside the record and goes with it. `says`: lines for below the start line.
-Options = collections.namedtuple("Options", "argv environ files says",
-                                 defaults=({}, (), ()))
-
 OPTIONS = ("--team", "--repo", "--harness", "--role")
-ROLES = {"work": "agentware-execution", "plan": "agentware-planner"}
+ROLES = harnessopts.PERSONAS
 #: Words that are settings, no commands (D 3.2, 3).
 _SETTINGS = ("team", "repo", "harness", "project")
 
@@ -113,13 +106,6 @@ def called(argv=None, commands=None):
         refused.parts.setdefault("line", line.typed)
         sys.stderr.write("%s\n" % refused)
         return refused.code
-
-
-def persona_only(record, project, role, words):
-    """The options until each harness has its own: the persona as today, then the words
-    of the person."""
-    persona = ["--agent", ROLES[role]] if record["HARNESS"] == "claude" else []
-    return Options(persona + list(words))
 
 
 # --- the words -----------------------------------------------------------------------
@@ -300,7 +286,7 @@ def _start(line):
         raise Refused("no record", reason=exc.strerror or str(exc)) from None
     opened = False
     try:
-        wanted = persona_only(record, project, role, line.words)
+        wanted = harnessopts.options(record, project, role, line.words)
         env = environment(record, project, wanted.environ)
         say_start(choice, record, wanted.says)
         code = open_harness([choice.program] + list(wanted.argv), env)
@@ -433,11 +419,9 @@ def open_child(words, folder, env):
 
 
 _EXPORTS = [
-    "Options",
     "OPTIONS",
     "HELP",
     "called",
-    "persona_only",
     "project_of",
     "programs_are_there",
     "say_start",

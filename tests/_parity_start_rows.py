@@ -111,6 +111,20 @@ START_ROWS = (
      LOCAL, 28, "tests.unit.ops.test_startcmd",
      "let the variables of the calling shell through: a surrounding chat and an old "
      "team name reach the new one"),
+    ("kb:every-other-memory-is-closed", "kb_integrity",
+     "What a session may not read (`ops.closedplaces`): the other teams of my "
+     "repository, its history, every other repository, the flat memory, the private "
+     "files and the skills of other teams, never a folder that holds my own notes",
+     LOCAL, 29, "tests.unit.ops.test_closedplaces",
+     "close a folder as a whole although my notes lie in it: the session cannot read "
+     "its own memory any more"),
+    ("kb:a-harness-is-opened-locked", "kb_integrity",
+     "The options, variables and files of one start (`ops.harnessopts`): the "
+     "hand-over, the closed places, no memory of the harness's own; no file of the "
+     "person is changed, and a word that would undo the lock is refused",
+     LOCAL, 29, "tests.unit.ops.test_harnessopts",
+     "let `--settings` through: only the last one counts, and Claude Code opens "
+     "without a lock"),
 )
 
 START_PROBES = {
@@ -209,5 +223,17 @@ START_PROBES = {
         "path": "scripts/agentware_lib/ops/startcmd.py",
         "find": "                known in _GONE or known.startswith(_GONE_BEGINNINGS)):",
         "replace": "                False):"
+    },
+    "kb:every-other-memory-is-closed": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/closedplaces.py",
+        "find": "        if not any(_below(k, place) for k in self.keep):",
+        "replace": "        if True:"
+    },
+    "kb:a-harness-is-opened-locked": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/harnessopts.py",
+        "find": "        if name in _CLAUDE_NEVER:",
+        "replace": "        if False:"
     }
 }

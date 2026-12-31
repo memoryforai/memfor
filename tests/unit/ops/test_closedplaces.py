@@ -1,0 +1,177 @@
+"""What a session may not read: every other memory, and nothing of its own."""
+
+from tests.unit.ops._start_support import StartTestCase
+
+import os
+import subprocess
+import unittest
+
+import agentware_lib.core.config.configkeys as configkeys
+import agentware_lib.core.startrecord as startrecord
+import agentware_lib.ops.closedplaces as closedplaces
+
+
+class ClosedTest(StartTestCase):
+
+    def closed(self, here=(), **change):
+        return closedplaces.closed(self.record(**change), self.loaded(), here)
+
+    def names(self, *here):
+        return [os.path.relpath(p, self.tmp) for p in self.closed(here)]
+
+    def test_all_but_mine_and_what_the_teams_share(self):
+        self.more_memories()
+        self.folder("work", ".git")
+        private = os.path.join("ana", ".memfor", "private")
+        self.assertEqual(self.names(), sorted(
+            [os.path.join(private, "id-own"), os.path.join(private, "id-ui"), "home",
+             "old-notes", os.path.join("work", ".git"), os.path.join("work", "README.md"),
+             os.path.join("work", "teams", "ui"), os.path.join("work", "teams", "web")]))
+
+    def test_private_files_of_a_team_that_nobody_knows_any_more(self):
+        self.folder("ana", ".memfor", "private", "id-gone")
+        self.folder("ana", ".memfor", "private", "id-ops")
+        closed = self.closed()
+        self.assertIn(self.private("id-gone"), closed)
+        self.assertNotIn(self.private("id-ops"), closed)
+
+    def test_a_memory_in_another_one(self):
+        """Mine lies in the flat memory; another one lies in mine."""
+        flat = self.settings["flat"] = self.tmp
+        inner = self.team("work/teams/ops/deep", "own", "id-own")
+        closed = self.closed()
+        self.assertNotIn(flat, closed)
+        self.assertIn(self.shop, closed)
+        self.assertIn(os.path.join(self.ops, "deep"), closed)
+        self.assertFalse([p for p in closed if self.ops.startswith(p)], closed)
+        self.assertTrue(os.path.normpath(inner).startswith(self.ops))
+
+    def test_the_folder_in_which_the_session_works(self):
+        self.more_memories()
+        for place in (self.flat + "/shop", self.ui, self.other):
+            with self.subTest(place):
+                os.makedirs(place, exist_ok=True)
+                with self.assertRaises(startrecord.Refused) as caught:
+                    self.closed([self.engine, place])
+                self.assertEqual(caught.exception.situation, "other memory")
+        self.assertEqual(self.names(self.work, self.ops, self.tmp, ""), self.names())
+        self.folder("old-notes-2")
+        self.assertEqual(self.names(self.flat + "-2"), self.names())
+
+    def test_a_folder_that_cannot_be_listed(self):
+        os.rename(self.work, self.work + "-gone")
+        record = self.record()
+        with self.assertRaises(startrecord.Refused) as caught:
+            closedplaces.closed(record, self.loaded())
+        self.assertEqual(caught.exception.situation, "file unreadable")
+
+    @staticmethod
+    def link(target, path):
+        """A link to a folder; on Windows a junction, which everybody may make."""
+        if os.name == "nt":
+            subprocess.run(["cmd", "/c", "mklink", "/J",
+                            os.path.normpath(path), os.path.normpath(target)], check=True,
+                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
+        else:
+            os.symlink(target, path)
+
+    def test_links(self):
+        self.more_memories()
+        away = self.folder("away")
+        self.link(away, self.work + "/teams/moved")
+        self.link(self.ops, self.work + "/teams/me-too")
+        self.link(self.tmp, self.work + "/teams/all")
+        self.link(self.work, self.folder("links") + "/work")
+        self.settings["repositories"]["home"]["folder"] = self.folder("links") + "/work"
+        closed = self.closed([self.engine, self.shop])
+        self.assertIn(away, closed)
+        self.assertIn(self.ui, closed)
+        for path in (self.ops, self.tmp, self.work, self.work + "/teams/moved"):
+            self.assertNotIn(path, closed)
+        self.assertEqual([p for p in closed if os.path.realpath(p) != p], [])
+
+    def test_the_history_that_lies_elsewhere(self):
+        """`git worktree add`: the notes of all teams stand in another folder."""
+        main = self.folder("main", ".git", "worktrees", "work")
+        self.write(main + "/commondir", "../..\n")
+        self.write(self.work + "/.git", "gitdir: %s\n" % main)
+        self.assertIn(os.path.join(self.tmp, "main", ".git"), self.closed())
+        os.remove(main + "/commondir")
+        self.assertIn(main, self.closed())
+
+
+class UnchangingTest(StartTestCase):
+
+    def names(self, project=""):
+        return {os.path.relpath(p, self.tmp) for p in
+                closedplaces.unchanging(self.record(), project)}
+
+    def test_what_the_lock_hangs_on(self):
+        self.write(self.engine + "/scripts/agentware", "")
+        self.folder("engine", ".claude")
+        os.environ["AGENTWARE_SKILLS_LOCK_PATH"] = self.home + "/lock.json"
+        want = {os.path.join("ana", ".memfor"), os.path.join("ana", "lock.json"),
+                os.path.join("engine", "scripts"), os.path.join("engine", ".claude"),
+                os.path.relpath(os.path.realpath(configkeys.HOME_CONFIG), self.tmp)}
+        for project in ("", self.shop, self.tmp):
+            self.assertEqual(self.names(project), want, project)
+
+    def test_the_project_and_my_notes_stay_open(self):
+        inside = self.folder("engine", "scripts", "shop")
+        self.write(self.engine + "/scripts/agentware", "")
+        found = self.names(inside)
+        self.assertIn(os.path.join("engine", "scripts", "agentware"), found)
+        for name in ("scripts", os.path.join("scripts", "shop")):
+            self.assertNotIn(os.path.join("engine", name), found)
+
+    def test_my_notes_in_the_folder_of_memfor(self):
+        """Only the rest of it is closed for writing."""
+        self.write(self.home + "/.memfor/settings.json", "{}")
+        mine = self.folder("ana", ".memfor", "notes", "teams", "ops")
+        found = [os.path.relpath(p, self.tmp) for p in
+                 closedplaces.unchanging(self.record(MEMORY=mine), "")]
+        self.assertIn(os.path.join("ana", ".memfor", "settings.json"), found)
+        for names in ((), ("notes",), ("notes", "teams", "ops")):
+            self.assertNotIn(os.path.join("ana", ".memfor", *names), found)
+
+
+class SkillTest(StartTestCase):
+
+    def test_whose_skill_it_is(self):
+        self.write(self.ops + "/skills/ours/SKILL.md", "x")
+        self.write(self.ops + "/skills/lent/SKILL.md", "x")
+        self.skill("ours")
+        self.skill("theirs")
+        self.skill("mine", team_id="id-ops")
+        lent = self.skill("lent", self.folder("cache"), team_id="id-ui")
+        self.skill("asked", status="quarantined")
+        found = closedplaces.foreign_skills(self.record())
+        self.assertEqual(found, {"lent": lent, "theirs": os.path.join(
+            self.home, ".claude", "skills", "theirs")})
+
+    def test_no_lock_file_and_a_broken_one(self):
+        record = self.record()
+        lock = os.environ["AGENTWARE_SKILLS_LOCK_PATH"] = self.home + "/lock.json"
+        self.assertEqual(closedplaces.foreign_skills(record), {})
+        for text in ("{", "[]", '{"skills": []}', '{"skills": {"a": 1}}'):
+            self.write(lock, text)
+            self.assertEqual(closedplaces.foreign_skills(record), {}, text)
+
+
+class ChatTest(StartTestCase):
+
+    def test_where_the_chats_lie(self):
+        for name in ("CLAUDE_CONFIG_DIR", "CODEX_HOME"):
+            os.environ.pop(name, None)
+        self.assertEqual(closedplaces.chat_texts("claude"), [
+            os.path.join(self.home, ".claude", n) for n in ("projects", "history.jsonl")])
+        self.assertEqual(closedplaces.chat_texts("codex"), [
+            os.path.join(self.home, ".codex", n)
+            for n in ("sessions", "archived_sessions", "history.jsonl")])
+        os.environ["CODEX_HOME"] = os.environ["CLAUDE_CONFIG_DIR"] = self.shop
+        for harness in ("claude", "codex"):
+            self.assertEqual(closedplaces.harness_home(harness), self.shop)
+
+
+if __name__ == "__main__":
+    unittest.main()

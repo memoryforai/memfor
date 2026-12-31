@@ -309,8 +309,8 @@ class MemforTest(StartTestCase):
                                             "kill -PIPE $$\nexit 3\n")
         os.chmod(self.programs["claude"], 0o755)
         got, said = self.memfor("--role", "plan", "--", "hi", code=-signal.SIGPIPE)
-        self.assertEqual((got, said), ("--agent agentware-planner hi",
-                                       "memfor: shop, Claude Code.\n"))
+        self.assertRegex(got, r"\A--settings \S+\.claude\.json --agent agentware-planner hi\Z")
+        self.assertEqual(said, "memfor: shop, Claude Code.\n")
 
     def test_the_folder_of_a_team_and_a_folder_of_its_name(self):
         self.build("memories", "work", harness="codex")
