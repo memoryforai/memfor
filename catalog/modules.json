@@ -5040,6 +5040,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/ops/test_usagecount_session.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/ops/test_usageday.py"
     },
     {
@@ -5075,7 +5080,17 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/ops/test_usageday_session.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/ops/test_usagedue.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/ops/test_usagedue_session.py"
     },
     {
       "layer": "tests",
@@ -6106,6 +6121,8 @@
         "agentware_lib.ops.closedplaces",
         "agentware_lib.ops.gate",
         "agentware_lib.ops.harnessopts",
+        "agentware_lib.ops.metrics.usageday",
+        "agentware_lib.ops.metrics.usagedue",
         "agentware_lib.ops.namedplaces",
         "agentware_lib.ops.startcmd",
         "agentware_lib.ops.statuscmd",
@@ -6206,6 +6223,9 @@
         "agentware_lib.features.aftercommand",
         "agentware_lib.features.migratecmd",
         "agentware_lib.knowledge.index.indexlock",
+        "agentware_lib.ops.metrics.usagecount",
+        "agentware_lib.ops.metrics.usageday",
+        "agentware_lib.ops.metrics.usagedue",
         "agentware_lib.ops.savelists"
       ],
       "dependency_direction": "core -> (nothing above)",
@@ -6748,6 +6768,8 @@
         "agentware_lib.ops.gitenv",
         "agentware_lib.ops.kbgit",
         "agentware_lib.ops.metrics.metricsemit",
+        "agentware_lib.ops.metrics.usagechats",
+        "agentware_lib.ops.metrics.usageloops",
         "agentware_lib.ops.metricscmd",
         "agentware_lib.ops.orgmigrate",
         "agentware_lib.ops.planlint",
@@ -6888,6 +6910,7 @@
         "agentware_lib.core.startrecord",
         "agentware_lib.ops.gate",
         "agentware_lib.ops.harnessopts",
+        "agentware_lib.ops.metrics.usagedue",
         "agentware_lib.ops.startcmd",
         "agentware_lib.ops.statuscmd"
       ],
@@ -7625,6 +7648,8 @@
         "agentware_lib.ops.gate",
         "agentware_lib.ops.gitenv",
         "agentware_lib.ops.harnessopts",
+        "agentware_lib.ops.metrics.usagecount",
+        "agentware_lib.ops.metrics.usagedue",
         "agentware_lib.ops.namedplaces",
         "agentware_lib.ops.saveanswer",
         "agentware_lib.ops.savelists",
@@ -12497,7 +12522,8 @@
       "depended_on_by": [
         "agentware_lib.features.graphdag.graphexec",
         "agentware_lib.features.graphdag.graphledger",
-        "agentware_lib.features.graphdag.graphstate"
+        "agentware_lib.features.graphdag.graphstate",
+        "agentware_lib.ops.metrics.usageloops"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
@@ -12616,6 +12642,7 @@
         "_used",
         "_written",
         "chats",
+        "folder_of",
         "is_open",
         "log_files",
         "log_lines",
@@ -12635,6 +12662,7 @@
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
+        "agentware_lib.core.kblayout",
         "agentware_lib.ops.metrics.metricspricing",
         "agentware_lib.ops.reviewprompts",
         "agentware_lib.ops.sessionparse.sessionusage"
@@ -12714,8 +12742,10 @@
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
+        "agentware_lib.core.config.sessionplace",
         "agentware_lib.core.dates",
         "agentware_lib.core.filelock",
+        "agentware_lib.core.startrecord",
         "agentware_lib.knowledge.proposals",
         "agentware_lib.ops.metrics.usageconsent",
         "agentware_lib.ops.metrics.usagedue",
@@ -12755,6 +12785,7 @@
         "_notes",
         "_now",
         "_of_memory",
+        "_person",
         "_plans",
         "_read",
         "_rows",
@@ -12773,6 +12804,8 @@
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
+        "agentware_lib.core.config.mysettings",
+        "agentware_lib.core.config.sessionplace",
         "agentware_lib.core.frontmatter",
         "agentware_lib.core.routing",
         "agentware_lib.ops.metrics.usagecards",
@@ -12800,7 +12833,9 @@
         "RUNNING_KEY",
         "_begins",
         "_ids",
+        "_is_locked",
         "_is_right",
+        "_may_read",
         "_moment",
         "_now",
         "_over",
@@ -12823,7 +12858,11 @@
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
+        "agentware_lib.core.config.mysettings",
+        "agentware_lib.core.config.sessionplace",
+        "agentware_lib.core.mayuse",
         "agentware_lib.core.paths",
+        "agentware_lib.core.startrecord",
         "agentware_lib.ops.metrics.usageswitch"
       ],
       "layer": "ops",
@@ -12960,6 +12999,8 @@
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
+        "agentware_lib.core.kblayout",
+        "agentware_lib.ops.metrics.metricsemit",
         "agentware_lib.ops.metrics.metricspricing",
         "agentware_lib.ops.metrics.usagechats",
         "agentware_lib.ops.metrics.usagecount",
