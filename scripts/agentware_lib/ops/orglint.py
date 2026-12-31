@@ -45,6 +45,7 @@ import os
 import sys
 
 import agentware_lib.core.config as config
+import agentware_lib.core.config.sessionplace as sessionplace
 import agentware_lib.core.frontmatter as frontmatter
 import agentware_lib.core.linkedpath as linkedpath
 import agentware_lib.core.orgkeys as orgkeys
@@ -159,11 +160,12 @@ def _lint_shared_root(org_root, err):
     shared_dir = os.path.join(org_root, orgkeys.ORG_SHARED_DIR)
     denylist = _fleet._org_read_denylist(org_root)
     if os.path.isdir(shared_dir):
-        for root, _dirs, files in linkedpath.walk(shared_dir):
+        for root, _dirs, files in linkedpath.walk(shared_dir, sessionplace.may_open):
             for fn in sorted(files):
                 if not fn.endswith(".md"):
                     continue
                 fpath = os.path.join(root, fn)
+                sessionplace.may_open(fpath)        # a link can lead into another team
                 rel_disp = os.path.relpath(fpath, org_root).replace(os.sep, "/")
                 try:
                     with open(fpath, "r", encoding="utf-8", errors="replace") as f:
@@ -211,6 +213,7 @@ def _lint_fleet_sinks(teams_dir, team_names, err):
             if not fn.endswith(".jsonl"):
                 continue
             fpath = os.path.join(fdir, fn)
+            sessionplace.may_open(fpath)
             rel_disp = "%s/%s/%s/%s" % (orgkeys.ORG_TEAMS_DIR, team, orgkeys.ORG_FLEET_DIR, fn)
             try:
                 with open(fpath, "r", encoding="utf-8") as f:
@@ -241,6 +244,18 @@ def _lint_team_templates(teams_dir, team_names, strict, err, warnings):
                              "line": w["line"], "message": w["message"]})
 
 
+def _teams_to_look_at(teams_dir):
+    """(names, is it all of them). A session is locked to its own team."""
+    if not os.path.isdir(teams_dir):
+        return [], True
+    names = sorted(d for d in os.listdir(teams_dir)
+                   if os.path.isdir(os.path.join(teams_dir, d)))
+    here = sessionplace.place()
+    if here is None or here.team_id is None:
+        return names, True
+    return [n for n in names if n == here.team], len(names) < 2
+
+
 def lint_org(kdir, strict=False):
     """Read-only org invariant lint. Returns {ok, errors[], warnings[]}.
 
@@ -251,6 +266,7 @@ def lint_org(kdir, strict=False):
     is a claim about the whole org tree, so team A and team B running it must get
     byte-identical reports. Keeping the parameter keeps every call site (the loop
     gate passes the resolved kdir) working while the report stays caller-neutral.
+    Only a session looks at its own team alone, and then `looked_at` names it.
     """
     org_root = config.resolve_org_root()
     if not org_root:
@@ -262,10 +278,7 @@ def lint_org(kdir, strict=False):
         errors.append({"rule": rule, "file": file, "line": line, "message": message})
 
     teams_dir = os.path.join(org_root, orgkeys.ORG_TEAMS_DIR)
-    team_names = []
-    if os.path.isdir(teams_dir):
-        team_names = sorted(d for d in os.listdir(teams_dir)
-                            if os.path.isdir(os.path.join(teams_dir, d)))
+    team_names, is_all = _teams_to_look_at(teams_dir)
 
     # O5 — registry.json well-formed + unique (user, team).
     reg = _team.load_registry(org_root)
@@ -278,8 +291,8 @@ def lint_org(kdir, strict=False):
     _lint_fleet_sinks(teams_dir, team_names, err)
     _lint_team_templates(teams_dir, team_names, strict, err, warnings)
 
-    ok = len(errors) == 0
-    return {"ok": ok, "errors": errors, "warnings": warnings, "engaged": True}
+    report = {"ok": not errors, "errors": errors, "warnings": warnings, "engaged": True}
+    return report if is_all else dict(report, looked_at=team_names)
 
 
 def cmd_org_lint(args):
@@ -299,6 +312,9 @@ def cmd_org_lint(args):
                  len(result["errors"]), len(result["warnings"])))
         for e in result["errors"]:
             print("  [%s] %s:%s — %s" % (e["rule"], e["file"], e["line"], e["message"]))
+        if "looked_at" in result:
+            print("  looked at %s only: this session is locked to it"
+                  % ", ".join(result["looked_at"]))
     return 0 if result["ok"] else 1
 
 

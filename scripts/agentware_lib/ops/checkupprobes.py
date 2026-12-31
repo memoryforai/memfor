@@ -25,7 +25,7 @@ deserves the operator's attention now.
 Does NOT own: thresholds and cadence (ops.checkupconfig); package/runtime health
 (ops.checkuphealth); workorder emission (ops.checkupemit); rendering
 (ops.checkupcmd).
-Layer deps: ops -> core (dates, frontmatter), knowledge.index, and same-layer ops
+Layer deps: ops -> core (config.sessionplace, dates, frontmatter), knowledge.index, and same-layer ops
 (metrics, deriveretrieval, planauthor.planstate for the plan lifecycle vocabulary,
 premisecheck for the corpus metric). Reading the plan STATE vocabulary from its
 owner rather than re-deriving it is what keeps the exam and the state machine from
@@ -40,6 +40,7 @@ import os
 import re
 import time
 
+from agentware_lib.core.config import sessionplace
 from agentware_lib.core.dates import _iso_to_epoch, _now_iso
 from agentware_lib.core.frontmatter import _operator_handle
 from agentware_lib.knowledge.index import load_index
@@ -228,6 +229,7 @@ def _checkup_walk_plans(kdir, now):
         # workorders (dream/prefer/review) are legitimate external plans to observe.
         if feat.startswith("auto/checkup-"):
             continue
+        sessionplace.may_open(p)    # its title is shown, and a link may lead anywhere
         try:
             with open(p, "r", encoding="utf-8") as f:
                 ptext = f.read()

@@ -41,6 +41,20 @@ sys.stdout.buffer.write((whichteam.old_start() or "").encode("utf-8", "replace")
     "$AW_REPO_ROOT/scripts" </dev/null 2>/dev/null)" || _old_start=""
 fi
 
+# aw_show <file of the memory> — what it holds. A pull can bring a link, and a link can
+# lead into another memory; then a session is told so instead.
+aw_show() {
+  local _code=0
+  if [[ -n "${MEMFOR_START:-}" ]] && [[ -L "$1" || -L "${1%/*}" ]]; then
+    "$AW_REPO_ROOT/scripts/agentware" whereami --dir "$1" >/dev/null 2>&1 || _code=$?
+    if [[ "$_code" == 125 ]]; then
+      printf 'memfor: %s leads into another memory, so it is not shown.' "$1"
+      return 0
+    fi
+  fi
+  cat "$1"
+}
+
 # Session id (feature 260713, Task 6): used to SEED this session's prefer-queue
 # watermark so the first Stop does not re-parse the whole cross-session
 # prompts.log. Best-effort; empty when absent/unparseable. This hook's jq ->
@@ -94,7 +108,7 @@ $_checkup_line"
   if [[ -f "$KDIR/MAIN.md" ]]; then
     CTX="$CTX
 ----- knowledge/MAIN.md (operator profile + active work) -----
-$(cat "$KDIR/MAIN.md")"
+$(aw_show "$KDIR/MAIN.md")"
   fi
   # Per-user profile overlay: inject profiles/<handle>.md when the handle is set
   # AND the file exists. Power-user mode (handle unset / file absent) is a clean
@@ -103,7 +117,7 @@ $(cat "$KDIR/MAIN.md")"
   if [[ -n "$USER_HANDLE" ]] && [[ -f "$KDIR/profiles/${USER_HANDLE}.md" ]]; then
     CTX="$CTX
 ----- knowledge/profiles/${USER_HANDLE}.md (this operator's machine profile) -----
-$(cat "$KDIR/profiles/${USER_HANDLE}.md")"
+$(aw_show "$KDIR/profiles/${USER_HANDLE}.md")"
   fi
   # EXECUTOR identity guard (anti-impersonation): when a per-user handle is set,
   # state the executor authoritatively so the LLM never adopts another member's
@@ -120,7 +134,7 @@ EXECUTOR: ${USER_HANDLE} — your environment/paths come from profiles/${USER_HA
   if [[ -f "$KDIR/skills/index.md" ]] && grep -Eq '^[[:space:]]*[-*][[:space:]]+' "$KDIR/skills/index.md"; then
     CTX="$CTX
 ----- knowledge/skills/index.md (operator skills roster) -----
-$(cat "$KDIR/skills/index.md")"
+$(aw_show "$KDIR/skills/index.md")"
   fi
   # Per-machine VETTED execution-cache skills roster (feature 260713-p4): the
   # installed + pending-approval skills from the machine-local lockfile. Fixed-

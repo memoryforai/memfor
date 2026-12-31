@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 685,
+    "rows": 687,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 133,
@@ -42,7 +42,7 @@
       "dream_maintenance": 7,
       "env_config": 83,
       "evaluation_quality": 4,
-      "kb_integrity": 103,
+      "kb_integrity": 105,
       "loop_orchestration": 7,
       "modularity": 37,
       "org_team": 7,
@@ -51,13 +51,13 @@
       "test_corpus": 256
     },
     "by_status": {
-      "required": 674,
+      "required": 676,
       "excluded": 5,
       "superseded": 6
     },
     "by_verification": {
       "generated": 485,
-      "curated": 195,
+      "curated": 197,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -175,6 +175,7 @@
         31,
         32,
         33,
+        38,
         53,
         57,
         91
@@ -4853,6 +4854,48 @@
           "path": "scripts/agentware_lib/knowledge/index/indexlock.py",
           "find": "        raise filelock.NoLock(\"no locks\", folder, reason=\"this Python has none\")",
           "replace": "        return None"
+        }
+      }
+    },
+    {
+      "id": "kb:no-row-and-no-link-leads-into-another-memory",
+      "dimension": "kb_integrity",
+      "capability": "A file that the index names, or that a walk through a folder finds, is refused if it lies in another memory (`sessionplace.may_open`, `may_read`)",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 38,
+      "evidence": {
+        "test": "tests.integration.test_lock_reading",
+        "mutation": "open what the index names: a row with `..` prints the note of another team",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/config/sessionplace.py",
+          "find": "        if not real.startswith(memory + os.sep):\n",
+          "replace": "        if False:\n"
+        }
+      }
+    },
+    {
+      "id": "kb:no-word-names-a-place-in-another-memory",
+      "dimension": "kb_integrity",
+      "capability": "In a session every option and free word that names a file or a folder is looked at before the command runs (`core.placewords`): another memory is refused, an ordinary folder goes through, but not as the memory itself",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 38,
+      "evidence": {
+        "test": "tests.unit.core.test_placewords",
+        "mutation": "look at no word: `ingest --path` copies the notes of another team into this one",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/placewords.py",
+          "find": "                sessionplace.may_read(place)\n",
+          "replace": "                pass\n"
         }
       }
     },

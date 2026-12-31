@@ -242,6 +242,25 @@ class CommandTest(PlaceTestCase):
             self.new_terminal()
             sessionplace.may_read(other)
 
+    def test_what_an_index_or_a_walk_names(self):
+        """The own notes cost no question at all, for there are thousands of them."""
+        mine, other = self.memory("work", "ops"), self.memory("work", "ui")
+        with sessionplace.Command(writes=False):
+            sessionplace.place()
+            count = len(self.asked)
+            for name in ("a.md", os.path.join("learnings", "not-there.md")):
+                sessionplace.may_open(os.path.join(mine, name))
+            with mock.patch.object(sessionplace, "KEEP_SECONDS", 0):    # nor much later
+                sessionplace.may_open(os.path.join(mine, "a.md"))
+            self.assertEqual(len(self.asked), count)
+            sessionplace.may_open(self.folder("shop"))
+            for path in (other, os.path.join(mine, "..", "ui", "a.md"), mine + "-2/a.md"):
+                with self.assertRaises(startrecord.Refused, msg=path):
+                    sessionplace.may_open(path)
+        with mock.patch.dict(os.environ):
+            del os.environ["MEMFOR_START"]
+            sessionplace.may_open(other)    # the lookup itself has asked before
+
     def test_who_may_write_under_the_lock(self):
         mine, other = self.memory("work", "ops"), self.memory("work", "ui")
         sessionplace.may_write(mine)

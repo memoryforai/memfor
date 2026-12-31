@@ -36,6 +36,7 @@ import re
 import sys
 
 import agentware_lib.core.config as config
+import agentware_lib.core.config.sessionplace as sessionplace
 import agentware_lib.core.dates as dates
 import agentware_lib.core.foreignfolder as foreignfolder
 import agentware_lib.core.frontmatter as frontmatter
@@ -133,7 +134,7 @@ def _ingest_docs_adapter(path, extra_tags=None):
     stays = there.stays()
     rejected += [{"source_ref": rel, "reason": stays[rel]} for rel in there.links
                  if os.path.isdir(os.path.join(path, rel))]
-    for root, dirs, files in linkedpath.walk(path):
+    for root, dirs, files in linkedpath.walk(path, sessionplace.may_read):
         dirs.sort()
         for fn in sorted(files):
             if fn.endswith(".md"):
@@ -143,6 +144,7 @@ def _ingest_docs_adapter(path, extra_tags=None):
         if rel in stays:
             rejected.append({"source_ref": rel, "reason": stays[rel]})
             continue
+        sessionplace.may_read(abs_path)  # a memory can lie further down, or behind a link
         try:
             with open(abs_path, "r", encoding="utf-8") as f:
                 text = f.read()

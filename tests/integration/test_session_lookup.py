@@ -55,17 +55,13 @@ class LookupTestCase(WorldTestCase):
 
 
 # --- every command -----------------------------------------------------------------------
-#: They ask for no memory: they look at this engine or at this computer.
+#: They ask for no memory: they look at this engine or at this computer. A word of theirs
+#: that names a place is asked for all the same (tests/unit/core/test_placewords.py). The
+#: memory server starts, and says the refusal to each question.
 NO_MEMORY = {
-    "fanout list", "register-install", "release preflight", "remediate", "review",
+    "fanout list", "mcp serve", "register-install", "release preflight", "remediate", "review",
     "scaffold check", "skill list", "skill propose", "skill search", "skill validate",
     "steering lint", "trust", "trust list", "trust pin", "trust rotate", "trust verify",
-}
-#: They read only the place that their own word names. What such a word may name is one
-#: check for all of them, and it is not there yet.
-A_NAMED_PLACE = {
-    "attach", "bench swe", "fanout teardown", "plan lint", "plan target-dirs",
-    "plan verify-premises", "skill roster-injectable", "worklog scan",
 }
 #: It makes a file in this engine, so it is not run here.
 MAKES_A_FILE = "scaffold new"
@@ -200,7 +196,7 @@ class EveryCommandTest(LookupTestCase):
                 if code != 125:
                     free.add(name)
                     self.assertNotIn(self.memory("work", ""), said)
-        self.assertEqual(free, NO_MEMORY | A_NAMED_PLACE)
+        self.assertEqual(free, NO_MEMORY)
         self.assertEqual(self.everything(), before)
 
 

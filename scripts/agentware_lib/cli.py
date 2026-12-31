@@ -27,8 +27,8 @@ import os
 import sys
 
 from . import verbs
-from .core import (cmdline, config, filelock, placecheck, projectcontext, sayteam, startrecord,
-                   wholefile)
+from .core import (cmdline, config, filelock, placecheck, placewords, projectcontext, sayteam,
+                   startrecord, wholefile)
 from .core.config import sessionplace
 from .features import aftercommand, migratecmd
 from .ops import kbsync, typedword
@@ -146,7 +146,8 @@ def main(argv=None):
 
     A writer that gets no lock on the memory ends here too, whichever verb it is:
     one sentence, exit code 125, and nothing was written. The same for a team or a file
-    of words that this command cannot have (``core.cmdline``).
+    of words that this command cannot have (``core.cmdline``), and in a session for a word
+    that names a place in another memory (``core.placewords``).
 
     A writer that has written a note is followed by one save and one send
     (``features.aftercommand``), here for the same reason: a command that writes
@@ -160,15 +161,16 @@ def main(argv=None):
     parser = build_parser()
     try:
         with cmdline.Line(argv) as line:
-            return _dispatch(parser.parse_args(line.words()), line)
+            return _dispatch(parser, parser.parse_args(line.words()), line)
     except (startrecord.Refused, filelock.NoLock) as exc:
         return aftercommand.refused(exc)
 
 
-def _dispatch(args, line):
+def _dispatch(parser, args, line):
     """The way of one command, as ``main`` says it -> the exit code."""
     try:
         line.settle(args, migratecmd._kb_writer_funcs())
+        placewords.ask(parser, args)
         wholefile.begin()
         return line.done(_run(args, line.command))
     except BaseException as exc:

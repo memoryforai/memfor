@@ -1,8 +1,10 @@
 """agentware_lib.core.linkedpath — does this name lead to another place? (layer: core).
 
 Owns: is_link(), for a link and for a junction of Windows; walk(), `os.walk` that goes
-into neither; real(), where a path leads, with an answer also if a disk gives none.
-Does NOT own: what is done about it (ops.savelist for a save).
+into neither and says what it left out; real(), where a path leads, with an answer also
+if a disk gives none.
+Does NOT own: what is done about it (ops.savelist for a save, core.config.sessionplace
+for a session, which no link may lead into another memory).
 Layer deps: none.
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
@@ -50,12 +52,17 @@ def real(path):
     return written
 
 
-def walk(top, **how):
+def walk(top, left_out=None, **how):
     """As os.walk, from the top down. What leads to another place is not among the
-    folders; os.walk itself knows that of a junction only from Python 3.12 on.
+    folders; os.walk itself knows that of a junction only from Python 3.12 on. `left_out`
+    is called with the path of each of these, before the rest of its folder comes: it may
+    refuse the whole walk.
     """
     for here, folders, files in os.walk(top, **how):
-        folders[:] = [name for name in folders if not is_link(os.path.join(here, name))]
+        away = [name for name in folders if is_link(os.path.join(here, name))]
+        for name in away if left_out else ():
+            left_out(os.path.join(here, name))
+        folders[:] = [name for name in folders if name not in away]
         yield here, folders, files
 
 

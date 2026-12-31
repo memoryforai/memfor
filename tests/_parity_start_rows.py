@@ -207,9 +207,32 @@ START_ROWS = (
      LOCAL, 22, "tests.unit.ops.test_codexrules",
      "leave out `host_executable`: a program called agentware in a project then runs "
      "outside of the sandbox without a question"),
+    ("kb:no-word-names-a-place-in-another-memory", "kb_integrity",
+     "In a session every option and free word that names a file or a folder is looked at "
+     "before the command runs (`core.placewords`): another memory is refused, an ordinary "
+     "folder goes through, but not as the memory itself",
+     LOCAL, 38, "tests.unit.core.test_placewords",
+     "look at no word: `ingest --path` copies the notes of another team into this one"),
+    ("kb:no-row-and-no-link-leads-into-another-memory", "kb_integrity",
+     "A file that the index names, or that a walk through a folder finds, is refused if it "
+     "lies in another memory (`sessionplace.may_open`, `may_read`)",
+     LOCAL, 38, "tests.integration.test_lock_reading",
+     "open what the index names: a row with `..` prints the note of another team"),
 )
 
 START_PROBES = {
+    "kb:no-word-names-a-place-in-another-memory": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/core/placewords.py",
+        "find": "                sessionplace.may_read(place)\n",
+        "replace": "                pass\n"
+    },
+    "kb:no-row-and-no-link-leads-into-another-memory": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/core/config/sessionplace.py",
+        "find": "        if not real.startswith(memory + os.sep):\n",
+        "replace": "        if False:\n"
+    },
     "kb:a-process-is-its-number-and-its-start": {
         "kind": "replace",
         "path": "scripts/agentware_lib/core/livingprocs.py",

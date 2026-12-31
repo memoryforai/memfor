@@ -226,6 +226,7 @@ _REFUSED = {
                      "the one in {engine}.", (), ""),
     "other memory": ("{path} belongs to {another}. This session is locked to {team}.",
                      (), ""),
+    "outside my memory": ("{path} is not in the memory of this session, {memory}.", (), ""),
     "unknown chat": ("memfor does not know to which {kind} this chat ({chat}) belongs.\n"
                      + _AGAIN, (), ""),
     # --- what the gate stops before a tool runs

@@ -54,6 +54,25 @@ class WalkTest(unittest.TestCase):
                          for _, folders, files in linkedpath.walk(folder)]
             self.assertEqual(found, [(["a"], ["one.md"]), (["b"], []), ([], ["two.md"])])
 
+    def test_it_says_what_it_leaves_out(self):
+        """Each link to a folder, before anything beside it is handed out; who hears it
+        can end the walk. A link to a file is among the files, as with os.walk."""
+        with tempfile.TemporaryDirectory() as folder, tempfile.TemporaryDirectory() as his:
+            os.makedirs(os.path.join(folder, "a"))
+            places = [os.path.join(folder, *name) for name in (("a", "deep"), ("his",))]
+            for place in places:
+                link_folder(his, place)
+            said = []
+            for here, folders, _files in linkedpath.walk(folder, said.append):
+                said.append((os.path.basename(here), folders[:]))
+            self.assertEqual(said, [places[1], (os.path.basename(folder), ["a"]),
+                                    places[0], ("a", [])])
+
+            def refuse(_path):
+                raise PermissionError
+            with self.assertRaises(PermissionError):
+                next(linkedpath.walk(folder, refuse))
+
 
 class RealTest(unittest.TestCase):
     """Where does a path lead, if Windows cannot ask the network folder in it?"""

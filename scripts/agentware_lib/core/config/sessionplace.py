@@ -5,13 +5,13 @@ before: the memory, repository, team and name of the session, or those that hold
 plain terminal; and Command, which says for the time of one command what it is, so that
 one command gets one answer and a refusal that nobody handled is still a refusal;
 meaning(), for a part that says itself which memory it means;
-may_write(), asked under the lock of a memory; may_read(), for a place that somebody has
-named; for_shell(), for `scripts/aw-knowledge-dir`.
+may_write(), asked under the lock of a memory; may_read() and may_open(), for a place that
+a line, the index or a link names; for_shell(), for `scripts/aw-knowledge-dir`.
 Does NOT own: the order that decides (agentware_lib.core.config.whichteam); the checks
 of a session (agentware_lib.core.mayuse); today's lookup (agentware_lib.core.config.
 configresolve and .orgresolve, which call place()).
 Layer deps: core -> core only (config, config.mysettings, config.whichteam, jobrecord,
-kblayout, mayuse, orgkeys, saystart, startrecord).
+kblayout, linkedpath, mayuse, orgkeys, saystart, startrecord).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 Where nobody has typed `memfor setup` and no start is involved, place() says None, and
@@ -30,6 +30,7 @@ import agentware_lib.core.config.mysettings as mysettings
 import agentware_lib.core.config.whichteam as whichteam
 import agentware_lib.core.jobrecord as jobrecord
 import agentware_lib.core.kblayout as kblayout
+import agentware_lib.core.linkedpath as linkedpath
 import agentware_lib.core.mayuse as mayuse
 import agentware_lib.core.orgkeys as orgkeys
 import agentware_lib.core.saystart as saystart
@@ -94,6 +95,12 @@ class Command:
             raise
         self._known = {key: (said, time.monotonic())}
         return said
+
+    def known(self):
+        """The last answer, however old, where nothing it depends on looks different: which
+        memory this command is about, and not whether it is still in order."""
+        said, at = self._known.get(_state(), (None, None))
+        return self.place() if at is None else said
 
     def told(self, refused):
         """The refusal, whose last words are about what the person has asked for."""
@@ -181,6 +188,22 @@ def may_read(path):
         raise
 
 
+def may_open(path):
+    """For a note that the index names or a walk has found, and for a folder that a walk
+    leaves out because it is a link: a row with `..`, or a link, may lead out of the
+    memory, and then the answer is a refusal, never a shorter list. Asked for every note,
+    so one that lies in the memory of this session costs almost nothing, and nothing at
+    all without a session. It asks nothing anew about that memory: a command that has
+    written its note reads it, and goes on where somebody has renamed the team meanwhile."""
+    if not _said(startrecord.VARIABLE):
+        return
+    mine = (Command.now or Command(writes=False)).known()
+    if mine is not None and mine.team_id:
+        real, memory = linkedpath.real(path), linkedpath.real(mine.memory)
+        if not real.startswith(memory + os.sep):
+            may_read(path)
+
+
 def answered():
     """For a program that answers many questions: a refusal was the answer to one of
     them, and the command goes on."""
@@ -209,6 +232,7 @@ _EXPORTS = [
     "place",
     "may_write",
     "may_read",
+    "may_open",
     "answered",
     "for_shell",
 ]

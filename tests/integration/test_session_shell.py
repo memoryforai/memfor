@@ -6,7 +6,7 @@ one in which the chat works. After a refusal no hook writes a file, not even int
 engine, and no run begins.
 """
 
-from tests._paths import REPO_ROOT
+from tests._paths import REPO_ROOT, link_folder
 from tests.integration._twin_support import BASH
 from tests.integration.test_session_lookup import CHAT, OLD, LookupTestCase
 from tests.unit.core import _whichteam_cases as cases
@@ -232,6 +232,31 @@ class HookTest(ShellTestCase):
                 said = self.hook("session-start.sh", dict(env, OSTYPE=system))
                 self.assertEqual("STATUS: initialized" in said, env is inside, said)
                 self.assertEqual(line in said, env is inside and system == "cygwin", said)
+
+    def test_a_page_that_leads_into_another_memory_is_not_shown(self):
+        """A pull can bring a link. The start of a chat shows three files of the memory."""
+        ops, ui = (self.ready(self.memory("work", team)) for team in ("ops", "ui"))
+        for memory, word in ((ui, "a word that only ui knows"), (ops, "a word of ops")):
+            for name in ("skills/index.md", "profiles/a.miller.md"):
+                self.write(os.path.join(memory, name), "- %s\n" % word)
+        self.write(os.path.join(ops, "MAIN.md"), "the page of ops\n")
+        inside = self.session(cases.ALIVE)
+        said = self.hook("session-start.sh", inside)
+        self.assertEqual((said.count("a word of ops"), said.count("the page of ops")), (2, 1))
+        for name in ("skills", "profiles"):
+            os.rename(os.path.join(ops, name), os.path.join(self.shop, name))
+            link_folder(os.path.join(ui, name), os.path.join(ops, name))
+        said = self.hook("session-start.sh", inside)
+        self.assertNotIn("only ui knows", said)
+        self.assertEqual(said.count("leads into another memory, so it is not shown"), 2, said)
+        self.assertIn("the page of ops", said)
+        if os.name != "nt":     # there a link to one file needs rights
+            self.write(os.path.join(ui, "MAIN.md"), "a word that only ui knows\n")
+            os.remove(os.path.join(ops, "MAIN.md"))
+            os.symlink(os.path.join(ui, "MAIN.md"), os.path.join(ops, "MAIN.md"))
+            said = self.hook("session-start.sh", inside)
+            self.assertNotIn("only ui knows", said)
+            self.assertEqual(said.count("so it is not shown"), 3, said)
 
     def test_a_session_logs_for_its_own_team(self):
         """Not for the default, and not where a variable of the shell pointed before. The
