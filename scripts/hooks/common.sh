@@ -176,25 +176,29 @@ aw_json_compact() {
 # aw_knowledge_dir — THE resolution, for every hook. Delegates to the one
 # resolver script the bash and python sides share, by ABSOLUTE path so the answer
 # does not depend on the agent's cwd. Empty (never an error) pre-onboarding.
-# Memoised: hooks are on the per-tool-call hot path and this is a subprocess.
-aw_knowledge_dir() {
+# Memoised: hooks are on the per-tool-call hot path and this is a subprocess. A hook
+# calls aw_look_up once by itself, because `$(…)` forgets what is remembered in it.
+aw_look_up() {
   if [ -z "${AW_KDIR_RESOLVED:-}" ]; then
-    AW_KDIR="$("$AW_REPO_ROOT/scripts/aw-knowledge-dir" 2>/dev/null || true)"
-    AW_KDIR_RESOLVED=1
+    AW_KDIR_RESOLVED=0
+    AW_KDIR="$("$AW_REPO_ROOT/scripts/aw-knowledge-dir" 2>/dev/null)" || AW_KDIR_RESOLVED=$?
   fi
-  printf '%s' "${AW_KDIR:-}"
 }
+aw_knowledge_dir() { aw_look_up; printf '%s' "${AW_KDIR:-}"; }
+
+# aw_refused — this session may use no memory (aw-knowledge-dir ended with 125): the
+# hook writes nothing anywhere, and nobody is asked to set up a memory.
+aw_refused() { aw_look_up; [ "$AW_KDIR_RESOLVED" = 125 ]; }
 
 # aw_log_dir — the external knowledge base's logs/ when one is configured, else
-# a repo-local fallback that exists ONLY pre-onboarding. EMPTY if the settings lead
-# to no memory (place.sh): then the hook writes nothing at all.
+# a repo-local fallback that exists ONLY pre-onboarding. EMPTY after a refusal, and if
+# the settings lead to no memory (place.sh): then the hook writes nothing at all.
 aw_log_dir() {
-  local _k
-  _k="$(aw_knowledge_dir)"
-  if [ -z "$_k" ]; then
-    printf '%s' "$AW_REPO_ROOT/.agentware-logs"
-  elif [ -z "$(aw_place_line "$_k")" ]; then
-    printf '%s' "$_k/logs"
+  aw_look_up
+  if [ -z "$AW_KDIR" ]; then
+    aw_refused || printf '%s' "$AW_REPO_ROOT/.agentware-logs"
+  elif [ -z "$(aw_place_line "$AW_KDIR")" ]; then
+    printf '%s' "$AW_KDIR/logs"
   fi
 }
 

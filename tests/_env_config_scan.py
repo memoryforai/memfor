@@ -56,7 +56,7 @@ PY_SKIP_DIRS = (".git", "__pycache__", "node_modules", "dist", "venv", ".venv")
 
 # The shell surface: the orchestrator, the bash knowledge-dir resolver, the
 # loop libs (donor-only today) and every hook. These are the files task 8 names.
-SHELL_FILES = ("agentware.sh", "scripts/aw-knowledge-dir")
+SHELL_FILES = ("agentware.sh", "scripts/aw-knowledge-dir", "scripts/aw-record")
 SHELL_DIRS = ("scripts/hooks", "scripts/loop")
 
 # Bash specials and shell built-ins: read from the shell, never from the

@@ -86,10 +86,10 @@ _SCRIPT_EXTS = (".py", ".sh")
 _WEBUI_EXTS = (".ts", ".tsx", ".css")
 
 #: Extensionless executables under `scripts/` are shell or Python by shebang, so
-#: extension alone cannot find them. They are named, because there are three and
-#: naming them is cheaper than sniffing bytes — and a fourth arriving unclaimed
+#: extension alone cannot find them. They are named, because there are four and
+#: naming them is cheaper than sniffing bytes — and a fifth arriving unclaimed
 #: is exactly the finding the completeness check exists to make.
-EXTENSIONLESS = ("scripts/agentware", "scripts/aw-knowledge-dir",
+EXTENSIONLESS = ("scripts/agentware", "scripts/aw-knowledge-dir", "scripts/aw-record",
                  "scripts/hooks/commit-msg")
 
 

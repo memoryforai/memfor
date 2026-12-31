@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 647,
+    "rows": 649,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 133,
@@ -42,7 +42,7 @@
       "dream_maintenance": 7,
       "env_config": 83,
       "evaluation_quality": 4,
-      "kb_integrity": 81,
+      "kb_integrity": 83,
       "loop_orchestration": 7,
       "modularity": 21,
       "org_team": 7,
@@ -51,13 +51,13 @@
       "test_corpus": 256
     },
     "by_status": {
-      "required": 636,
+      "required": 638,
       "excluded": 5,
       "superseded": 6
     },
     "by_verification": {
       "generated": 485,
-      "curated": 157,
+      "curated": 159,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -4427,6 +4427,27 @@
       }
     },
     {
+      "id": "kb:hooks-and-loop-ask-the-session-too",
+      "dimension": "kb_integrity",
+      "capability": "`scripts/aw-knowledge-dir` says the folder or the refusal of the Python lookup; after a refusal no hook writes a file and no run begins",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 24,
+      "evidence": {
+        "test": "tests.integration.test_session_shell",
+        "mutation": "let the hooks take a refusal for \"there is no memory\": the prompts then go into the engine folder",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/hooks/common.sh",
+          "find": "    aw_refused || printf '%s' \"$AW_REPO_ROOT/.agentware-logs\"",
+          "replace": "    printf '%s' \"$AW_REPO_ROOT/.agentware-logs\""
+        }
+      }
+    },
+    {
       "id": "kb:init-clobber-guard-union",
       "dimension": "kb_integrity",
       "capability": "The `init` clobber guard as the UNION: the wider trigger (the config already points elsewhere, sentinel or not) with this tree's exit code 3 and its structured `kb-already-configured` JSON payload",
@@ -4887,6 +4908,27 @@
           "path": "scripts/agentware_lib/features/dreamsteps/stepkbgit.py",
           "find": "    result[\"pushed\"] = word.went",
           "replace": "    result[\"pushed\"] = True"
+        }
+      }
+    },
+    {
+      "id": "kb:the-record-has-one-answer-in-two-languages",
+      "dimension": "kb_integrity",
+      "capability": "`scripts/aw-record` reads the start record for shell programs: the same folder or the same refusal as `core.mayuse` for reading, and no if Python cannot start",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 24,
+      "evidence": {
+        "test": "tests.integration.test_record_twin",
+        "mutation": "let bash take a memory whose id is another one: the hooks then log into another team than the chat works for",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/aw-record",
+          "find": "  [ \"$REPLY\" = \"$AW_RECORD_TEAM_ID\" ] || _aw_record_no \"id gone\"",
+          "replace": "  return 0"
         }
       }
     },

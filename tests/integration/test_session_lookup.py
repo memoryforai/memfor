@@ -1,5 +1,5 @@
 """Every command of the parser asks the session first, and `scripts/agentware` as a chat
-starts it. The hooks and bash: with `scripts/aw-record`.
+starts it. The hooks, bash and the loop: `test_session_shell`.
 
 A record that is broken, taken away or contradicted ends every command with the refusal
 (exit code 125) and never with "there is no memory", because whoever hears that makes a

@@ -13,7 +13,8 @@ mayuse inside a function).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 A start decides once: team, harness, memory. Everything in its session reads this
-one file and asks for no default again. The file is written whole and never changed
+one file and asks for no default again; shell programs read it with `scripts/aw-record`,
+which has to change with this module. The file is written whole and never changed
 afterwards. Whoever reads it takes it completely or not at all: a record that is
 half, somebody else's or planted is a refusal, never "there is none".
 """
@@ -62,7 +63,7 @@ MINE, UNKNOWN, ENDED, ELSEWHERE = "mine", "unknown", "ended", "elsewhere"
 #: So long the record of a session that has ended stays.
 KEEP_DAYS = 60
 
-#: Bytes, not the signs of a language, so that a shell program can do the same:
+#: Bytes, not the signs of a language, so that `scripts/aw-record` can do the same:
 #: what no value may hold, and what does not count around one. U+0085 and U+00A0 are
 #: neither; they can stand in the name of a folder.
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")

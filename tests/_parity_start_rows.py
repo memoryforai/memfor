@@ -56,6 +56,18 @@ START_ROWS = (
      LOCAL, 23, "tests.unit.core.test_sessionplace",
      "go on without the record: `AGENTWARE_TEAM=ui agentware recall` in a chat of ops "
      "then reads the notes of ui"),
+    ("kb:the-record-has-one-answer-in-two-languages", "kb_integrity",
+     "`scripts/aw-record` reads the start record for shell programs: the same folder or "
+     "the same refusal as `core.mayuse` for reading, and no if Python cannot start",
+     LOCAL, 24, "tests.integration.test_record_twin",
+     "let bash take a memory whose id is another one: the hooks then log into another "
+     "team than the chat works for"),
+    ("kb:hooks-and-loop-ask-the-session-too", "kb_integrity",
+     "`scripts/aw-knowledge-dir` says the folder or the refusal of the Python lookup; "
+     "after a refusal no hook writes a file and no run begins",
+     LOCAL, 24, "tests.integration.test_session_shell",
+     "let the hooks take a refusal for \"there is no memory\": the prompts then go into "
+     "the engine folder"),
     ("kb:a-job-has-a-record-of-its-own", "kb_integrity",
      "A child that needs another memory or engine on purpose gets a start record "
      "(`core.jobrecord`), and only for a memory that this very process has made",
@@ -112,6 +124,18 @@ START_PROBES = {
         "path": "scripts/agentware_lib/core/config/whichteam.py",
         "find": "    mayuse.not_lost(q.command)\n",
         "replace": ""
+    },
+    "kb:the-record-has-one-answer-in-two-languages": {
+        "kind": "replace",
+        "path": "scripts/aw-record",
+        "find": "  [ \"$REPLY\" = \"$AW_RECORD_TEAM_ID\" ] || _aw_record_no \"id gone\"",
+        "replace": "  return 0"
+    },
+    "kb:hooks-and-loop-ask-the-session-too": {
+        "kind": "replace",
+        "path": "scripts/hooks/common.sh",
+        "find": "    aw_refused || printf '%s' \"$AW_REPO_ROOT/.agentware-logs\"",
+        "replace": "    printf '%s' \"$AW_REPO_ROOT/.agentware-logs\""
     },
     "kb:a-job-has-a-record-of-its-own": {
         "kind": "replace",

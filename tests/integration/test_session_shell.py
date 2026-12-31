@@ -1,0 +1,239 @@
+"""The shell side of a session: `scripts/aw-knowledge-dir`, the hooks and the loop.
+
+They have to say what `config.resolve_knowledge_dir()` says: the same folder, or the same
+refusal. Nobody would notice a difference: a hook would log into another memory than the
+one in which the chat works. After a refusal no hook writes a file, not even into the
+engine, and no run begins.
+"""
+
+from tests._paths import REPO_ROOT
+from tests.integration._twin_support import BASH
+from tests.integration.test_session_lookup import CHAT, OLD, LookupTestCase
+from tests.unit.core import _whichteam_cases as cases
+from tests.unit.core._session_support import Session
+from tests.unit.core._whichteam_support import startrecord
+
+import json
+import os
+import sys
+import unittest
+from unittest import mock
+
+import agentware_lib.core.config as config
+
+RESOLVER = os.path.join(REPO_ROOT, "scripts", "aw-knowledge-dir").replace("\\", "/")
+HOOKS = os.path.join(REPO_ROOT, "scripts", "hooks").replace("\\", "/")
+ALL_HOOKS = ("log-prompt.sh", "log-tool.sh", "log-stop.sh", "log-subagent.sh",
+             "retrieval-state.sh", "session-start.sh")
+
+
+class ShellTestCase(LookupTestCase):
+
+    def python(self, env):
+        """(exit code, folder, refusal) of the lookup in Python."""
+        here = os.getcwd()
+        os.chdir(self.shop)
+        try:
+            with mock.patch.dict(os.environ, env):
+                found = config.resolve_knowledge_dir()
+        except startrecord.Refused as refused:
+            return 125, "", str(refused)
+        finally:
+            os.chdir(here)
+        return (0, found, "") if found else (1, "", "")
+
+    def both(self, want, **env):
+        """Bash and Python say `want`: the folder, None, or a part of the refusal. No file
+        changes. Returns what they say."""
+        before = self.everything()
+        code, folder, refusal = self.python(env)
+        done, out, said = self.run_it([BASH, RESOLVER], env)
+        self.assertEqual((done, out), (code, folder.replace(os.sep, "/") + "\n" * bool(folder)),
+                         said + refusal)
+        self.assertEqual(said.split(), refusal.split())
+        self.assertEqual(self.everything(), before)
+        if want is not Ellipsis:
+            if code == 125:
+                self.assertIn(want, refusal)
+            else:
+                self.assertEqual(folder or None, want)
+        return code, folder, refusal
+
+    @staticmethod
+    def repo_local():
+        """The logs of somebody who has no memory yet."""
+        return [(at, os.path.getsize(os.path.join(at, name))) for at, _, names in os.walk(
+            os.path.join(REPO_ROOT, ".agentware-logs")) for name in sorted(names)]
+
+
+# --- bash and Python -------------------------------------------------------------------
+class TwinLookupTest(ShellTestCase):
+    """R8 for the lookup."""
+
+    def test_every_case_of_the_model(self):
+        """The variables, the settings and the session of each case; what was typed in it
+        belongs to its command, and a lookup hears nothing of that."""
+        seen, codes = set(), set()
+        for name, world, state, _line, env, _want in cases.JUDGED:
+            key = (world, state, tuple(sorted(env.items())))
+            if key in seen:
+                continue
+            seen.add(key)
+            with self.subTest(case=name):
+                self.tearDown()
+                self.doCleanups()
+                super().setUp()
+                self.world(world)
+                inside = {} if state == cases.NONE else self.session(state)
+                env = {k: v.replace("{tmp}", self.tmp) for k, v in env.items()}
+                codes.add(self.both(..., **dict(inside, **env))[0])
+        self.assertEqual(codes, {0, 125} | ({1} & codes))
+        self.assertGreater(len(seen), 25)
+
+    def test_a_plain_terminal(self):
+        notes = self.folder("odd 'na\"me' $(touch x)" if os.name != "nt" else "odd $(x) 'n'")
+        self.write(os.path.join(notes, "learnings", "one.md"), "x")
+        self.both(self.memory("memories", "personal"))
+        self.both(self.memory("work", "ops"), MEMFOR_TEAM="ops")
+        self.both(self.memory("client", "ui"), MEMFOR_REPO="client")
+        self.both(notes, **{OLD[0]: notes})
+        self.both("no team", MEMFOR_TEAM="opz")
+        self.both("there is no memory at", **{OLD[0]: notes + "x"})
+
+    def test_a_session(self):
+        inside = self.session(cases.ALIVE)
+        self.both(self.memory("work", "ops"), **inside)
+        self.both("belongs to ops", **dict(inside, AGENTWARE_TEAM="ui"))
+        self.both("lost its start record", MEMFOR_START=inside["MEMFOR_START"] + "x")
+        self.both("lost its start record")
+        self.both("lost its start record",
+                  **{OLD[0]: "", OLD[1]: os.path.join(self.tmp, "work"), OLD[2]: "ui"})
+        self.new_terminal()
+        self.both("a session that has ended", **self.session(cases.ENDED))
+
+    def test_a_chat_without_its_record(self):
+        startrecord.note_chat(CHAT, startrecord.read(self.session(cases.ALIVE)["MEMFOR_START"]))
+        self.new_terminal()
+        self.both(self.memory("memories", "personal"))
+        self.both("lost its start record", CLAUDE_CODE_SESSION_ID=CHAT)
+
+    def test_what_began_before_the_record_goes_on(self):
+        ui = self.memory("work", "ui")
+        self.both(ui, AGENTWARE_ORIGIN="loop", **{OLD[0]: ui})
+        self.both(ui, CLAUDECODE="1", CLAUDE_CODE_SESSION_ID=CHAT, **{OLD[0]: ui})
+
+    def test_a_memory_that_has_moved(self):
+        """The old folder stays as a backup, and nobody works in it by mistake."""
+        old = self.folder("notes")
+        self.write(os.path.join(old, "learnings", "one.md"), "x")
+        data = json.loads(self.read(os.path.join(startrecord.home(), "settings.json")))
+        data["repositories"]["memories"]["moved_from"] = [old]
+        self.settings(**data)
+        for more in ({}, {"CLAUDECODE": "1", "CLAUDE_CODE_SESSION_ID": CHAT}):
+            self.both("moved", **dict(more, **{OLD[0]: old}))
+
+    def test_nobody_has_set_up_anything(self):
+        os.remove(os.path.join(startrecord.home(), "settings.json"))
+        self.both(None)
+        notes = self.folder("notes")
+        self.both(notes, **{OLD[0]: notes})
+        self.both("nothing is set up", MEMFOR_TEAM="ops")
+
+    def test_records_without_settings(self):
+        """The settings are gone, and a session lives on: its programs are still inside."""
+        os.remove(os.path.join(startrecord.home(), "settings.json"))
+        inside = self.session(cases.ALIVE)
+        self.both(self.memory("work", "ops"), **inside)
+        self.both("lost its start record")
+        self.both("lost its start record", **{OLD[0]: self.memory("work", "ui")})
+        self.new_terminal()
+        self.assertTrue(os.path.isdir(startrecord.starts()))
+        self.both(None)
+        self.both(self.shop, **{OLD[0]: self.shop})
+
+    def test_without_python_the_answer_is_no(self):
+        words, env = [BASH, "-c", 'command() { return 1; }; . "$0"', RESOLVER], {}
+        if os.name == "nt":
+            words, env = [BASH, RESOLVER], {"AW_PYTHON_MISSING": "1", "AW_PYTHON": ""}
+        code, out, said = self.run_it(words, env)
+        self.assertEqual((code, out), (125, ""), said)
+        self.assertIn("Python 3 does not start here", said)
+
+
+# --- the hooks ----------------------------------------------------------------------------
+class HookTest(ShellTestCase):
+
+    def hook(self, name, env, **event):
+        event = dict({"session_id": CHAT, "prompt": "marker", "tool_name": "Bash",
+                      "tool_input": {"command": "agentware recall x"},
+                      "transcript_path": self.write(os.path.join(self.shop, "t.jsonl"),
+                                                    "{}\n"), "cwd": self.shop}, **event)
+        code, out, said = self.run_it([BASH, HOOKS + "/" + name], env,
+                                      json.dumps(event).encode())
+        self.assertEqual(code, 0, said)
+        return out
+
+    def stream(self, env):
+        """What the loop pipes the events of Codex through."""
+        code, _out, said = self.run_it(
+            [sys.executable, os.path.join(HOOKS, "codex-stream.py")], env,
+            b'{"type": "item.completed", "item": {"type": "command_execution"}}\n')
+        self.assertEqual(code, 0, said)
+
+    def test_after_a_refusal_no_hook_writes_anything_anywhere(self):
+        inside = self.session(cases.ALIVE)
+        self.write(os.path.join(self.shop, "t.jsonl"), "{}\n")
+        engine, before = self.repo_local(), self.everything()
+        for env in (dict(inside, AGENTWARE_KNOWLEDGE_DIR=self.memory("work", "ui")),
+                    dict(inside, MEMFOR_START=inside["MEMFOR_START"] + "x"), {}):
+            for name in ALL_HOOKS:
+                with self.subTest(hook=name, env=env):
+                    said = self.hook(name, env)
+                    self.assertEqual(self.everything(), before)
+                    if name == "session-start.sh":
+                        self.assertIn("AGENTWARE_STATUS: refused", said)
+                        self.assertIn("memfor: ", said)
+                        self.assertNotIn("FIRST_RUN", said)
+            with self.subTest(hook="codex-stream.py", env=env):
+                self.stream(env)
+                self.assertEqual(self.everything(), before)
+        self.assertEqual(self.repo_local(), engine)
+
+    def test_a_session_logs_into_its_own_memory(self):
+        """Not into the default, and not where a variable of the shell pointed before."""
+        for team in ("ops", "ui"):
+            self.ready(self.memory("work", team))
+        self.ready(self.memory("memories", "personal"))
+        chat = Session(self)
+        inside = self.session(cases.ALIVE, pid=chat.pid)
+        others = [self.memory("work", "ui"), self.memory("memories", "personal")]
+        self.write(os.path.join(self.shop, "t.jsonl"), "{}\n")
+        before = {p: d for p, d in self.everything().items()
+                  if any(p.startswith(other) for other in others)}
+        event = json.dumps({"session_id": CHAT, "prompt": "marker", "cwd": self.shop})
+        said = chat.run(
+            "import subprocess\nsys.stdout.write(subprocess.run(%r, input=%r, stdout="
+            "subprocess.PIPE, stderr=subprocess.STDOUT).stdout.decode())"
+            % ([BASH, HOOKS + "/log-prompt.sh"], event.encode()), inside)
+        with open(os.path.join(self.memory("work", "ops"), "logs", "prompts.log"),
+                  encoding="utf-8") as f:
+            self.assertIn("marker", f.read(), said)
+        self.assertEqual({p: d for p, d in self.everything().items()
+                          if any(p.startswith(other) for other in others)}, before)
+
+
+# --- the loop -----------------------------------------------------------------------------
+class LoopTest(ShellTestCase):
+
+    def test_a_loop_does_not_begin_after_a_refusal(self):
+        code, out, said = self.run_it(
+            [BASH, "-c", 'cd "$1"; LOOP_LIB_DIR=$1/scripts/loop; usage() { :; }; set -- x; '
+             '. scripts/loop/args.sh; echo ran', "loop", REPO_ROOT.replace("\\", "/")],
+            {"MEMFOR_TEAM": "opz"})
+        self.assertEqual(code, 125, out + said)
+        self.assertIn("memfor: ", said)
+        self.assertNotIn("ran", out)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -23,6 +23,9 @@ the answer is the strict one.
   5 no variable leads elsewhere                    6 nothing else was typed
   7 this engine is the one of the start            8 the place lies in this memory
   9 for writing: 3 again, still a member, and nobody has locked the team
+
+Shell programs ask with `scripts/aw-record`, for reading only. A check that changes
+here changes there too.
 """
 
 import collections

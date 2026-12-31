@@ -1583,6 +1583,11 @@
       "path": "scripts/aw-knowledge-dir"
     },
     {
+      "layer": "scripts",
+      "line_cap": 250,
+      "path": "scripts/aw-record"
+    },
+    {
       "layer": "hooks",
       "line_cap": 250,
       "path": "scripts/hooks/codex-stream.py"
@@ -2700,6 +2705,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/integration/_twin_support.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/integration/_two_clones_support.py"
     },
     {
@@ -2925,6 +2935,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/integration/test_record_twin.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/integration/test_register_sender.py"
     },
     {
@@ -2946,6 +2961,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/integration/test_session_lookup.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/integration/test_session_shell.py"
     },
     {
       "layer": "tests",
@@ -5636,6 +5656,7 @@
         "_said",
         "_state",
         "answered",
+        "for_shell",
         "may_read",
         "may_write",
         "meaning",
@@ -5662,7 +5683,7 @@
       "layer": "core",
       "name": "agentware_lib.core.config.sessionplace",
       "not_owns": "the order that decides (agentware_lib.core.config.whichteam); the checks of a session (agentware_lib.core.mayuse); today's lookup (agentware_lib.core.config. configresolve and .orgresolve, which call place()).",
-      "owns": "place(), what every lookup of the engine asks before it looks where it looked before: the memory, repository, team and name of the session, or those that hold in a plain terminal; and Command, which says for the time of one command what it is, so that one command gets one answer and a refusal that nobody handled is still a refusal; meaning(), for a part that says itself which memory it means; may_write(), asked under the lock of a memory; may_read(), for a place that somebody has named.",
+      "owns": "place(), what every lookup of the engine asks before it looks where it looked before: the memory, repository, team and name of the session, or those that hold in a plain terminal; and Command, which says for the time of one command what it is, so that one command gets one answer and a refusal that nobody handled is still a refusal; meaning(), for a part that says itself which memory it means; may_write(), asked under the lock of a memory; may_read(), for a place that somebody has named; for_shell(), for `scripts/aw-knowledge-dir`.",
       "path": "scripts/agentware_lib/core/config/sessionplace.py",
       "test_file": "tests/unit/core/test_sessionplace.py",
       "test_file_present": true,

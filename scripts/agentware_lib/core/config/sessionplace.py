@@ -6,7 +6,7 @@ plain terminal; and Command, which says for the time of one command what it is, 
 one command gets one answer and a refusal that nobody handled is still a refusal;
 meaning(), for a part that says itself which memory it means;
 may_write(), asked under the lock of a memory; may_read(), for a place that somebody has
-named.
+named; for_shell(), for `scripts/aw-knowledge-dir`.
 Does NOT own: the order that decides (agentware_lib.core.config.whichteam); the checks
 of a session (agentware_lib.core.mayuse); today's lookup (agentware_lib.core.config.
 configresolve and .orgresolve, which call place()).
@@ -22,6 +22,7 @@ until the command has ended.
 
 import collections
 import os
+import sys
 import time
 
 import agentware_lib.core.config as config
@@ -186,6 +187,18 @@ def answered():
         Command.now.refused = None
 
 
+def for_shell():
+    """The memory for `scripts/aw-knowledge-dir`, on standard output; the exit code is 0,
+    3 if there is none, or that of a refusal, which goes to standard error."""
+    try:
+        memory = config.resolve_knowledge_dir()
+    except startrecord.Refused as refused:
+        sys.stderr.buffer.write(("%s\n" % refused).encode("utf-8", "replace"))
+        return refused.code
+    sys.stdout.buffer.write(os.fsencode(memory or ""))
+    return 0 if memory else 3
+
+
 _EXPORTS = [
     "Place",
     "Command",
@@ -194,6 +207,7 @@ _EXPORTS = [
     "may_write",
     "may_read",
     "answered",
+    "for_shell",
 ]
 
 __all__ = list(_EXPORTS)

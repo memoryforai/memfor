@@ -51,7 +51,13 @@ fi
 # Resolve the EXTERNAL knowledge dir up front — feature work artifacts
 # (plan/worklog/state) live there, NOT in the orchestrator package, so the
 # package stays read-only across projects.
-KDIR="$(scripts/agentware config --knowledge-dir-only 2>/dev/null || true)"
+# 125: this session may use none. Then nothing is started, and no other place searched.
+aw_kdir_code=0
+KDIR="$(scripts/agentware config --knowledge-dir-only 2>/dev/null)" || aw_kdir_code=$?
+if [[ $aw_kdir_code -eq 125 ]]; then
+  scripts/agentware config --knowledge-dir-only || true
+  exit 125
+fi
 # The settings lead to no memory: each command would refuse, so the run does not begin.
 if [[ -n "$KDIR" ]]; then
   _place="$(scripts/agentware whereami 2>&1 >/dev/null)" || [[ $? -ne 125 ]] || {

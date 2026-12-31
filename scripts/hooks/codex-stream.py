@@ -83,25 +83,30 @@ def _no_memory():
 def _resolve_log_dir(arg_log_dir):
     if arg_log_dir:
         return arg_log_dir
-    # Mirror the hooks' resolution: AGENTWARE_KNOWLEDGE_DIR / aw-knowledge-dir,
-    # else a repo-local fallback (pre-onboarding).
-    kdir = os.environ.get("AGENTWARE_KNOWLEDGE_DIR", "").strip()
-    if not kdir:
-        try:
-            import subprocess
-            here = os.path.dirname(os.path.abspath(__file__))
-            repo = os.path.dirname(os.path.dirname(here))
-            resolver = [os.path.join(repo, "scripts", "aw-knowledge-dir")]
-            if os.name == "nt":  # a script cannot be started by its #! line there
-                sys.path.append(os.path.join(repo, "scripts"))
-                from agentware_lib.core.gitio import git_bash
-                resolver.insert(0, git_bash() or "bash")
-            kdir = subprocess.run(
-                resolver,
-                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10,
-            ).stdout.strip()
-        except Exception:
-            kdir = ""
+    # Mirror the hooks' resolution: aw-knowledge-dir, also where a variable names the
+    # folder, because the session decides first; else a repo-local fallback
+    # (pre-onboarding). NOWHERE if this session may use no memory.
+    kdir = ""
+    try:
+        import subprocess
+        here = os.path.dirname(os.path.abspath(__file__))
+        repo = os.path.dirname(os.path.dirname(here))
+        resolver = [os.path.join(repo, "scripts", "aw-knowledge-dir")]
+        if os.name == "nt":  # a script cannot be started by its #! line there
+            sys.path.append(os.path.join(repo, "scripts"))
+            from agentware_lib.core.gitio import git_bash
+            resolver.insert(0, git_bash() or "bash")
+        said = subprocess.run(
+            resolver,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10)
+        if said.returncode == 125:
+            return NOWHERE
+        kdir = said.stdout.strip()
+    except Exception:
+        # No answer is no "there is none": a session whose memory is not known logs nothing.
+        if os.environ.get("MEMFOR_START", "").strip():
+            return NOWHERE
+        kdir = os.environ.get("AGENTWARE_KNOWLEDGE_DIR", "").strip()
     if kdir:
         return NOWHERE if _no_memory() else os.path.join(os.path.normpath(kdir), "logs")
     here = os.path.dirname(os.path.abspath(__file__))
