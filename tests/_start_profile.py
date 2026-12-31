@@ -154,10 +154,10 @@ ALONE_ON_WINDOWS = (
 
 
 #: THE PARTS OF THE PROFILE `start`: on macOS and Windows, where a program starts slowly,
-#: several jobs share them, or the job goes over its limit. A module has its part by a
+#: each is a job of its own, or the job goes over its limit. A module has its part by a
 #: rule, so a new one stands in exactly one by itself.
-#: Minutes on GitHub before `programs` was a part of its own (commit 37d1a3b): macOS 31 for
-#: all, Windows 20 and 30.
+#: Minutes on GitHub (commits b83d331 and 3d600d5): macOS 12, 27 to 31, 14 and more; Windows
+#: 14 to 17, 26 to 29, 27 to 29.
 START_PARTS = ("programs", "modules", "saver")
 
 

@@ -61,9 +61,6 @@ jobs:
       - name: Run the gate
         run: python3 tests/_ci_gate.py --profile start --part modules
 
-      - name: Run the gate, the saver
-        run: python3 tests/_ci_gate.py --profile start --part saver
-
   macos-programs:
     name: start (macos, the real programs)
     runs-on: macos-latest
@@ -87,6 +84,30 @@ jobs:
 
       - name: Run the gate
         run: python3 tests/_ci_gate.py --profile start --part programs
+
+  macos-saver:
+    name: start (macos, the saver)
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install the two real programs
+        run: npm install --global --no-fund --no-audit @anthropic-ai/claude-code@2.1.358 @openai/codex@0.180.0
+
+      - name: Print both versions
+        run: claude --version && codex --version
+
+      - name: Run the gate
+        run: python3 tests/_ci_gate.py --profile start --part saver
 
   linux:
     name: start (linux)

@@ -343,8 +343,9 @@ class StartWorkflowTest(unittest.TestCase):
              "sudo apparmor_parser -r /etc/apparmor.d/bwrap")
     #: Every shell line of each job, in order.
     LINES = {
-        "macos": (PROGRAMS, VERSIONS, PYTHON + " --part modules", PYTHON + " --part saver"),
+        "macos": (PROGRAMS, VERSIONS, PYTHON + " --part modules"),
         "macos-programs": (PROGRAMS, VERSIONS, PYTHON + " --part programs"),
+        "macos-saver": (PROGRAMS, VERSIONS, PYTHON + " --part saver"),
         "linux": LINUX + (PROGRAMS, VERSIONS, PYTHON),
         "windows": (PROGRAMS, VERSIONS, PYTHON + " --part modules"),
         "windows-programs": (PROGRAMS, VERSIONS, PYTHON + " --part programs"),
@@ -355,6 +356,7 @@ class StartWorkflowTest(unittest.TestCase):
     NAMES = {
         "macos": "start (macos)",
         "macos-programs": "start (macos, the real programs)",
+        "macos-saver": "start (macos, the saver)",
         "linux": "start (linux)",
         "windows": "start (windows)",
         "windows-programs": "start (windows, the real programs)",
