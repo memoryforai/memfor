@@ -107,7 +107,7 @@ PARTS = {
              "layer-direction", "test-ownership", "parity", "parity-probes",
              "portability", "object-store", "neutrality-redaction",
              "body-differ", "constant-differ", "solo-parity", "commit-series",
-             "modularity-negative", "bootstrap", "suite-unit"),
+             "modularity-negative", "bootstrap", "suite-unit-saving", "suite-unit-rest"),
     "wide": ("suite-gates", "suite-integration-table",
              "suite-integration-saving", "suite-integration-rest", "suite-e2e"),
 }

@@ -133,9 +133,20 @@ class SharesTest(unittest.TestCase):
             if name.startswith("test") and name.endswith(".py")))
 
     def test_each_share_is_a_stage_and_together_they_are_the_tier(self):
-        shares = [s["argv"][-1] for s in cg.STAGES
-                  if s["argv"][1:4] == ["tests/_suite_gate.py", "--tier", self.TIER]]
-        self.assertEqual(shares, list(sg.SHARES[self.TIER]))
+        for tier in sg.SHARES:
+            shares = [s["argv"][-1] for s in cg.STAGES
+                      if s["argv"][1:4] == ["tests/_suite_gate.py", "--tier", tier]]
+            self.assertEqual(shares, list(sg.SHARES[tier]))
+
+    def test_two_files_of_one_name_run_once_and_in_one_share(self):
+        """`unit` has folders in it, and a share finds its modules by the names of files."""
+        two = [m for m in sg.share_modules("unit", "rest") if m.endswith(".test_gate")]
+        self.assertEqual(len(two), 2)
+        self.assertEqual(sg._files(two), ["test_gate.py"])
+        table = dict(sg.SHARES["unit"], saving=sg.SHARES["unit"]["saving"] + (two[0],))
+        with mock.patch.dict(sg.SHARES, {"unit": table}):
+            self.assertEqual(sg.share_errors(), [
+                "test_gate.py: files of this name in the tier unit stand in two shares"])
 
     def test_a_module_in_none_or_in_two_is_named_and_nothing_runs(self):
         table = sg.SHARES[self.TIER]

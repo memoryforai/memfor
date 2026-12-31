@@ -308,7 +308,7 @@ class PartsAndLastJobTest(unittest.TestCase):
                 ("jobs:\n", "defaults:\n  run:\n    shell: bash {0} || true\njobs:\n"),
                 # other commands, also behind the one that is allowed
                 ("--part unit", "--part wide"),
-                ("--part unit", "--stage suite-unit"),
+                ("--part unit", "--stage suite-unit-rest"),
                 ("--part unit", "--part unit && python3 -m unittest tests.x"),
                 ("run: " + entry + " --part unit",
                  "run: |\n          " + entry + " --part unit\n          true"),
