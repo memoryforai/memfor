@@ -24,7 +24,7 @@ sink sibling agentware_lib.ops.sessionparse.sessioncache (via the `sessioncache`
 module ALIAS, by attribute, so a monkeypatch of the owner propagates and the LRU
 stays ONE instance). No core/knowledge/retrieval/features/cli import; sessioncache
 does not import this module, so the package graph stays acyclic.
-Fan-in: 1 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
+Fan-in: 2 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 Determinism: read-only (INV-2). aggregate_jsonl is a pure function of the
 transcript bytes -- it tolerates a missing file, malformed JSON, non-dict lines and

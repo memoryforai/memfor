@@ -5,11 +5,13 @@ read-only `metrics` handler: resolve kdir, load the price table, collect + aggre
 + price sessions, attach the read-only derive_* rollups -- authoring / context-tax /
 plan-size / phase-costs / iterations / outcome -- then emit JSON or the text report),
 its text renderer (_print_metrics_text) + the wall-clock formatter (_fmt_duration),
+the two reports beside it (`--retrieval`, and `--summary` for the usage numbers),
 and cmd_dashboard (the thin localhost-only launcher that subprocess-execs the
 DASHBOARD_SERVER sidecar) + the DASHBOARD_SERVER path constant, plus the two parser
 registrars (register_metrics / register_dashboard).
 
-Does NOT own: the metrics COMPUTE itself (agentware_lib.ops.metrics --
+Does NOT own: what memfor counts about itself and how a day adds up
+(agentware_lib.ops.metrics.usageday); the metrics COMPUTE itself (agentware_lib.ops.metrics --
 aggregate_metrics / apply_pricing / load_price_table / _DEFAULT_PRICES /
 _read_metrics_jsonl, imported DOWN as _metrics); the derive_* reporting family
 (agentware_lib.ops.derive, imported DOWN as _derive); session collection
@@ -19,7 +21,7 @@ implementation itself (the scripts/agentware_dashboard/ package -- a guard-exemp
 sidecar launched by subprocess, NEVER imported here).
 
 Layer deps: ops.metricscmd -> ops.metrics + ops.derive + ops.sessionparse +
-ops.planauthor (same layer, all DOWNWARD -- none of them imports metricscmd, so no
+ops.planauthor + ops.metrics.usageday / usageswitch (same layer, all DOWNWARD -- none of them imports metricscmd, so no
 cycle) + core.config / core.dates / core.paths (REPO_ROOT). This CLI surface is a
 SEPARATE leaf module (mirroring retrieval.recallcmd / retrieval.evalcmd) rather than
 living inside the pure-compute ops.metrics, precisely so the ops.metrics <->
@@ -34,8 +36,9 @@ _EXPORTS is imported BY NAME onto the scripts/agentware facade so the parser-gol
 dispatch contract (metrics -> cmd_metrics, dashboard -> cmd_dashboard) + the dashboard
 + load_cli tests reach them as bare names / CLI.<name>. The two registrars are NOT in
 _EXPORTS -- they are declared in this module's `__verbs__`.
-Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
+Fan-in: 1 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 """
+import argparse
 import json
 import os
 import subprocess
@@ -47,6 +50,8 @@ import agentware_lib.core.dates as dates
 from agentware_lib.core.paths import REPO_ROOT
 import agentware_lib.ops.derive as _derive
 import agentware_lib.ops.metrics as _metrics
+import agentware_lib.ops.metrics.usageday as usageday
+import agentware_lib.ops.metrics.usageswitch as usageswitch
 import agentware_lib.ops.planauthor as _planauthor
 import agentware_lib.ops.sessionparse as _sessionparse
 
@@ -212,23 +217,91 @@ def _report_retrieval(kdir, args):
     return 0
 
 
+def _why_nothing_is_counted():
+    """One sentence for `metrics --summary` while one of the switches is off."""
+    if not usageswitch.gate_open():
+        return ("Nothing is counted in this version of memfor: the counting is "
+                "prepared, but not switched on.")
+    if usageswitch.choice() != "yes":
+        return ("Nothing is counted: the usage numbers are switched off. "
+                "`config --set-usage-metrics on` switches them on.")
+    return "Nothing is counted: %s=0 switches it off." % usageswitch.EMIT_KEY
+
+
+def _print_day(report):
+    """The summary of a day as text, with the names of its JSON form."""
+    print("memfor's own use on %s (UTC)%s" % (
+        report["day"], "" if report["complete"] else ", not complete"))
+    groups = [(name, group) for name, group in report.items()
+              if name not in ("day", "complete")]
+    if not groups:
+        print("  nothing was counted")
+    while groups:
+        name, value = groups.pop(0)
+        if isinstance(value, dict):
+            groups[:0] = [("%s.%s" % (name, key), value[key]) for key in value]
+        elif isinstance(value, list):
+            groups[:0] = [  # the crashes, or the cards of the loops that did not finish
+                ("%s.%s %s" % (name, row["place"], row["error"]), row["count"])
+                if "place" in row else ("%s.%d" % (name, number), row)
+                for number, row in enumerate(value, 1)]
+        else:
+            print("  %s: %s" % (name, value))
+
+
+def _report_day(args):
+    """`metrics --summary [--day D]`: what memfor counted about its own use."""
+    if not usageswitch.counting():
+        print(_why_nothing_is_counted())
+        return 0
+    day = usageday.today() if args.day is None else args.day
+    if not dates._is_valid_date(day):
+        sys.stderr.write("agentware: --day must be YYYY-MM-DD\n")
+        return 1
+    kdir = config.require_knowledge_dir()
+    if not kdir:
+        return 1
+    report = usageday.summary(day, kdir)
+    if args.format == "json":
+        json.dump(report, sys.stdout, ensure_ascii=False, indent=2)
+        sys.stdout.write("\n")
+    else:
+        _print_day(report)
+    return 0
+
+
+def _other_report(args):
+    """The exit code of a report that is not about cost; None if none was asked for.
+
+    Each looks for the memory itself: `--summary` first asks whether anything is
+    counted at all.
+    """
+    if getattr(args, "summary", False):
+        return _report_day(args)
+    if getattr(args, "day", None) is not None:
+        sys.stderr.write("agentware: --day needs --summary\n")
+        return 1
+    if not getattr(args, "retrieval", False):
+        return None
+    kdir = config.require_knowledge_dir()
+    return _report_retrieval(kdir, args) if kdir else 1
+
+
 def cmd_metrics(args):
     """Execution observability over session transcripts (READ-ONLY, INV-2).
 
     Parses logs/sessions/<sid>/main.jsonl (+ subagents/*.jsonl) for turn counts,
     wall time, token usage, tool-call counts and subagent counts. NEVER touches
     index.json or any KB file."""
+    # `--retrieval` ("was the knowledge base actually used") and `--summary` ("what
+    # did memfor count about itself") SHORT-CIRCUIT the execution-cost path below,
+    # which answers "what did this cost".
+    exit_code = _other_report(args)
+    if exit_code is not None:
+        return exit_code
     kdir = config.require_knowledge_dir()
     if not kdir:
         return 1
-
-    # Retrieval-utilization mode: a distinct, self-contained derivation over
-    # live.jsonl that SHORT-CIRCUITS the execution-cost path below. The two
-    # answer different questions — "what did this cost" versus "was the knowledge
-    # base actually used" — and only the second can tell you a corpus is being
-    # maintained and never read.
-    if getattr(args, "retrieval", False):
-        return _report_retrieval(kdir, args)
 
     since = getattr(args, "since", None)
     if since is not None and not dates._is_valid_date(since):
@@ -324,6 +397,15 @@ def register_metrics(sub, fmt_parent):
                                 "live.jsonl (recall invoked, returned ids, "
                                 "read-through, corpus coverage) instead of "
                                 "execution-cost metrics")
+    # Not in --help while the main switch of the usage numbers is off.
+    for flag, more, text in (
+            ("--summary", {"action": "store_true"},
+             "what memfor counted about its own use on one day, instead of "
+             "execution-cost metrics"),
+            ("--day", {"default": None, "metavar": "YYYY-MM-DD"},
+             "the day of --summary, in UTC (default: today)")):
+        p_metrics.add_argument(
+            flag, help=text if usageswitch.gate_open() else argparse.SUPPRESS, **more)
     p_metrics.set_defaults(func=cmd_metrics)
 
 

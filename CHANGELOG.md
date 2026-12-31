@@ -373,6 +373,65 @@ memory with teams. `docs/plans/261226-one-start.md` has the full list.
   last step of the onboarding. It checks that git, bash, jq and Claude Code or
   Codex are there, saves a small record of the installation on this computer and
   says "Installation successful." or what is missing.
+- **A counter for memfor's own use is prepared and switched off.** The code can count
+  seven things on your computer: searches, saved notes, plans made, the time for a
+  plan, failed plan checks, new skills and crashes of memfor. In this version nothing
+  is counted, collected or sent. It would count only with a main switch that is off here
+  **and** your yes (`config --set-usage-metrics on|off`; "off" deletes what was counted).
+  No variable can say yes for you.
+  `--help` does not show the options while the main switch is off. The record of an
+  installation has a new field `usageMetrics` with your choice: `yes`, `no` or `not-asked`. The whole plan:
+  [`docs/plans/261229-usage-counter.md`](docs/plans/261229-usage-counter.md).
+- **The summary of that counter also knows loops, plans and models, still switched off.**
+  For one day: how the loops ended and how long their parts took, how many tasks were
+  finished at the first try, what the review found, what became of the plans, and which
+  tokens each model used for finished tasks, around them and without a result. It reads
+  logs that memfor writes today anyway; the only new thing written is one line for the
+  start of a loop, and only when the counting is on. No name of a plan, task, file or chat
+  is in it. The whole plan:
+  [`docs/plans/261229-loop-numbers.md`](docs/plans/261229-loop-numbers.md).
+- **The summary also knows failures, the use of the memory and skills, still switched off.**
+  For one day: which actions of the agent failed, by group of tool and kind; whether the
+  same failure came again and what the agent did next; whether a limit stopped it; in how
+  many chats a note that was found was opened too, how many older notes were opened and how
+  many searches found nothing; and which of memfor's skills were used. It reads the copies
+  of the chats that memfor makes today anyway and writes nothing. No command, error text,
+  path, or name of a note, server or own skill is in it. The whole plan:
+  [`docs/plans/261229-failures-and-memory-use.md`](docs/plans/261229-failures-and-memory-use.md).
+- **The summary also says what the memory did for the loops, still switched off.** For one
+  day and each model: in how many tries of a task a note was opened, only shown by a search,
+  searched for without a result, or none of it; the tasks in which a skill was used beside
+  the others; how many learnings a loop saved, and how many of them a later chat opened. The
+  one new thing written is a short line when a step of a loop saves a learning, and only when
+  the counting is on. Each line now also says which memory it belongs to, by a fingerprint,
+  so with two memories on one computer each counts only its own. No name of a note, skill,
+  plan or chat is in the summary. The whole plan:
+  [`docs/plans/261229-joined-numbers.md`](docs/plans/261229-joined-numbers.md).
+- **The summary also has a card for each loop that did not finish, still switched off.** It
+  says how the loop ended, in which part, how many tasks were open, after how many tries and
+  empty steps, and with which model. If an action failed right before the end, it says the
+  group of the tool, the kind of the failure, the exit code, and the program if it is one of
+  23 common ones; any other program is `other`. At most 20 cards a day. Nothing new is
+  written, and no error text, command, path or name of a plan is on a card. The whole plan:
+  [`docs/plans/261229-failure-card.md`](docs/plans/261229-failure-card.md).
+- **Asking for these numbers and sending them is prepared too, and switched off.** The code
+  that could send the summary of a day to a server of memfor is in this version. Nothing
+  is sent: the main switch is off, the address of the server is empty, and nobody is asked
+  yet. Once all of that changes, `register-install` asks first, and Enter means yes. A day
+  would leave only after a yes in your own settings file, one message for each memory and
+  day, with a random id that stands in no other message. A list in the code says which words
+  and numbers a message may hold; with anything else the whole day stays here. The same
+  answer decides about the record of the installation: after a yes it is sent once, after a
+  no nothing is sent. No file of a checkout and no
+  variable of memfor can switch the sending on. The whole plan:
+  [`docs/plans/261229-usage-sender.md`](docs/plans/261229-usage-sender.md).
+- **All of that was reviewed and repaired before it is ever switched on.** A yes counts only
+  with its proof, which only the question and the option make, and a no holds however it was
+  given. A message names only versions, places and errors of the public code of memfor. A
+  damaged file costs only itself, a day is sent when it is really over, and loops, reviews,
+  refusals and searches are counted as what they are. The whole plan, with the limits that
+  stay: [`docs/plans/261230-metrics-repairs.md`](docs/plans/261230-metrics-repairs.md), and
+  a last one: [`docs/plans/261230-one-yes.md`](docs/plans/261230-one-yes.md).
 - **Team setup is documented.** The README and `docs/GUIDE.md` now cover org mode:
   per-team folders, joining, the curated shared space, and its current limits.
 - **A layered, stdlib-only package.** All domain code moved out of a single

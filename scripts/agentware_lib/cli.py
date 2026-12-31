@@ -30,6 +30,7 @@ from . import verbs
 from .core import config, filelock, placecheck, projectcontext, say, sayteam, wholefile
 from .features import aftercommand, migratecmd
 from .ops import kbpull, kbsync, typedword
+from .ops.metrics import usagecount
 
 
 def assemble_parser():
@@ -124,9 +125,31 @@ def main(argv=None):
     A writer that has written a note is followed by one save and one send
     (``features.aftercommand``), here for the same reason: a command that writes
     cannot be added without them.
+
+    ``ops.metrics.usagecount.ended`` may count the command, and an error that ends it
+    anywhere on its way. It is shipped switched off, and it never raises, prints or
+    changes the exit code.
     """
     parser = build_parser()
     args = parser.parse_args(argv)
+    try:
+        return _dispatch(args)
+    except BaseException as exc:
+        usagecount.ended(args, None, exc)
+        raise
+
+
+def _counted(args):
+    """Run the handler -> its exit code. The count comes before the save: that one can
+    bring the notes of teammates into the files that the count reads.
+    """
+    rc = args.func(args)
+    usagecount.ended(args, rc)
+    return rc
+
+
+def _dispatch(args):
+    """The way of one command, as ``main`` says it -> the exit code."""
     wholefile.begin()
     refusal = _leads_nowhere(args)
     if refusal:
@@ -137,7 +160,7 @@ def main(argv=None):
         if rc is not None:
             return rc
         memory = aftercommand.before(args.func)
-        return aftercommand.after(args.func, args.func(args), memory)
+        return aftercommand.after(args.func, _counted(args), memory)
     except filelock.NoLock as refused:
         sys.stderr.write(say.no_lock(refused.situation, folder=refused.folder,
                                      seconds=refused.seconds,

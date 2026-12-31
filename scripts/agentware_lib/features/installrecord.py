@@ -3,32 +3,42 @@
 Owns: the last step of an installation: which programs must be there, the record
 of this installation (its fields and their closed values), the file that keeps it
 in the person's settings folder, and the verb `register-install` that says
-"Installation successful" or what is missing.
+"Installation successful" or what is missing; register_later(), for a yes that comes after
+that; giving a message to the sender; the two hidden options of the usage numbers.
 Does NOT own: sending (the separate program scripts/agentware_register.py, which
 holds the address and the list of fields that may leave), the
 settings file config.env (agentware_lib.core.config), the version of the package
-(agentware_lib.features.pkgapply).
-Layer deps: features -> core, features (stdlib only; every edge DOWNWARD, R-MOD-02).
+(agentware_lib.ops.metrics.usagesource), the daily messages
+(agentware_lib.features.usagesend), the question about the usage numbers
+(agentware_lib.features.usagenotice), the answer to it
+(agentware_lib.ops.metrics.usageswitch; the record only repeats it).
+Layer deps: features -> core, ops, features (stdlib only; every edge DOWNWARD, R-MOD-02).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 The record holds no name, path, address or computer name. It lies beside
 config.env and never in the knowledge dir: git would give a whole team one id.
 """
 
+import argparse
 import json
 import os
 import platform
-import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import uuid
 
 import agentware_lib.core.config as config
 import agentware_lib.core.dates as dates
 import agentware_lib.core.wholefile as wholefile
-import agentware_lib.features.pkgapply as pkgapply
-from agentware_lib.core.gitio import _git, _is_ancestor, git_bash
+import agentware_lib.features.usagenotice as usagenotice
+import agentware_lib.features.usagesend as usagesend
+import agentware_lib.ops.metrics.usagedue as usagedue
+import agentware_lib.ops.metrics.usagesource as usagesource
+import agentware_lib.ops.metrics.usageswitch as usageswitch
+import agentware_lib.ops.metricscmd as metricscmd
+from agentware_lib.core.gitio import git_bash
 from agentware_lib.core.paths import REPO_ROOT
 
 
@@ -49,11 +59,6 @@ PROGRAMS = ("git", "bash", "jq")
 
 _ARCHITECTURES = {"amd64": "x64", "x86_64": "x64", "x64": "x64",
                   "arm64": "arm64", "aarch64": "arm64"}
-
-_PUBLIC_REPOSITORY = "github.com/memoryforai/memfor"
-
-#: `X.Y.Z`, or `X.Y.Z-N` for a test version.
-_NUMBER = re.compile(r"\d+\.\d+\.\d+(-\d+)?")
 
 #: A program of its own: no network code may enter this package (INV-1).
 SENDER = os.path.join(REPO_ROOT, "scripts", "agentware_register.py")
@@ -84,40 +89,6 @@ def _architecture():
     return _ARCHITECTURES.get(name.lower(), "other")
 
 
-def _number_in_file(target):
-    """The number in the file VERSION of an installed copy, else `unknown`."""
-    try:
-        with open(os.path.join(target, "VERSION"), encoding="utf-8") as f:
-            number = f.read(64).strip()
-    except (OSError, ValueError):
-        return "unknown"
-    return number if _NUMBER.fullmatch(number) else "unknown"
-
-
-def _package_version(target=None):
-    """A release number, else `main@<commit>`, else `changed`.
-
-    An installed copy has no git of its own: its number stands in VERSION. Git is
-    not asked there, because it would answer for a home folder that is kept in git.
-
-    The commit of a private copy could point to one person, so a commit is named
-    only when it lies on the public main branch and nothing was edited.
-    """
-    target = target or REPO_ROOT
-    if not os.path.exists(os.path.join(target, ".git")):
-        return _number_in_file(target)
-    version = pkgapply._pkg_version(target)
-    if version:
-        return version
-    origin = _git(target, "remote", "get-url", "origin").stdout.strip().lower()
-    public = (_PUBLIC_REPOSITORY in origin.replace(":", "/")
-              and _is_ancestor(target, "HEAD", "refs/remotes/origin/main")
-              and _git(target, "diff", "--quiet", "HEAD").returncode == 0)
-    if not public:
-        return "changed"
-    return "main@" + _git(target, "rev-parse", "--short=7", "HEAD").stdout.strip()
-
-
 def _has(program):
     if program == "bash" and sys.platform == "win32":
         return git_bash() is not None  # a bare `bash` may be the one of WSL
@@ -143,6 +114,12 @@ def _known_id(saved):
         return None
 
 
+def _usage_metrics(before):
+    """The choice at the installation: a yes or a no stays, a later one is not told."""
+    word = before.get("usageMetrics")
+    return word if word in (usageswitch.YES, usageswitch.NO) else usageswitch.choice()
+
+
 def build_record(saved, method):
     """The record of this installation. The id and the first day stay for ever."""
     harnesses = [name for name in HARNESSES if _has(name)]
@@ -156,12 +133,13 @@ def build_record(saved, method):
         "installedAt": before.get("installedAt") or (None if missing else dates._today()),
         "platform": _platform(),
         "architecture": _architecture(),
-        "packageVersion": _package_version(),
+        "packageVersion": usagesource.version(REPO_ROOT),
         "pythonVersion": "%d.%d" % sys.version_info[:2],
         "harnessInstalled": harnesses,
         "installMethod": method or before.get("installMethod") or "clone",
         "result": "incomplete" if missing else "successful",
         "missingPrograms": missing,
+        "usageMetrics": _usage_metrics(before),
     }
 
 
@@ -175,16 +153,63 @@ def _save(path, content):
         return False
 
 
-def _hand_over(record, consent):
-    """Give the record to the sender; its state, or `failed`. Never raises."""
+def _ask_sender(given):
+    """Give `given` to the sender; its state, or `failed`. Never raises.
+
+    Whether there is a yes is looked up at this moment: after a no nothing at all is sent,
+    whatever the record says about the day of the installation.
+    """
+    given = dict(given, numbers=usageswitch.sending(), server=usageswitch.trial_server())
     try:
-        done = subprocess.run(
-            [sys.executable, SENDER],
-            input=json.dumps({"record": record, "consent": consent}),
-            capture_output=True, text=True, encoding="utf-8", timeout=20)
+        # A file, not `input`: on Windows the time limit does not cover writing to a pipe.
+        with tempfile.TemporaryFile() as f:
+            f.write(json.dumps(given).encode("ascii"))
+            f.seek(0)
+            done = subprocess.run([sys.executable, SENDER], stdin=f, capture_output=True,
+                                  text=True, encoding="utf-8", timeout=20)
         return json.loads(done.stdout)["state"]
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
         return "failed"
+
+
+def _hand_over(record):
+    """Give the record to the sender; its state, or `failed`. Never raises."""
+    return _ask_sender({"record": record})
+
+
+def _this_installation():
+    return build_record(_load(record_path()), None)
+
+
+def _show_messages(day):
+    """`--day D`: exactly what this day sends, as a list. Nothing is sent."""
+    if not usageswitch.counting():
+        print(metricscmd._why_nothing_is_counted())
+        return 0
+    if not dates._is_valid_date(day):
+        sys.stderr.write("agentware: --day must be YYYY-MM-DD\n")
+        return 1
+    going, staying = usagesend.messages(day, _this_installation)
+    json.dump(going, sys.stdout, indent=2, sort_keys=True)
+    sys.stdout.write("\n")
+    for kdir, word in staying:
+        sys.stderr.write("not sent (%s): %s\n" % (word, kdir or "what names no memory"))
+    return 0
+
+
+def _send_numbers():
+    """`--usage-numbers`: send what is due. A counted command starts it in the background."""
+    if not usageswitch.sending():
+        print("Nothing is sent: the yes has to stand in your own settings file, and the "
+              "server must not have said stop." if usageswitch.counting()
+              else metricscmd._why_nothing_is_counted())
+        return 0
+    if os.environ.get(usagedue.RUNNING_KEY) and hasattr(os, "nice"):
+        os.nice(10)  # on Windows the start says it
+    taken, end = usagesend.send_due(_this_installation,
+                                    lambda message: _ask_sender({"message": message}))
+    print("Days sent: %d (%s)" % (taken, end))
+    return 0
 
 
 def _register(method):
@@ -192,17 +217,27 @@ def _register(method):
     path = record_path()
     saved = _load(path)
     record = build_record(saved, method)
-    content = {"record": record, "consent": saved.get("consent"),
-               "registered": saved.get("registered")}
+    content = {"record": record, "registered": saved.get("registered")}
     if not _save(path, content):
         return record, "not-saved"
     if content["registered"] == record:
         return record, "registered"
-    state = _hand_over(record, content["consent"])
+    state = _hand_over(record)
     if state == "registered":
         content["registered"] = record
         _save(path, content)
     return record, state
+
+
+def register_later():
+    """After a yes that came later than the last step of the installation: an agent did that
+    step, where nobody could answer, and asked then. Says nothing.
+
+    Only the record that this step saved: an old installation is not made a new one. Without
+    it, or without a yes that holds now, nothing is started or written.
+    """
+    if usageswitch.sending() and _known_id(_load(record_path())):
+        _register(None)
 
 
 def cmd_register_install(args):
@@ -212,14 +247,21 @@ def cmd_register_install(args):
     an installation without a yes or a network is a good one, and the person
     reads the same words. Its state stands in the JSON output.
     """
+    if getattr(args, "day", None) is not None:
+        return _show_messages(args.day)
+    if getattr(args, "usage_numbers", False):
+        return _send_numbers()
     if getattr(args, "show", False):
         json.dump(build_record(_load(record_path()), args.method), sys.stdout,
                   indent=2, sort_keys=True)
         sys.stdout.write("\n")
         return 0
+    as_json = getattr(args, "format", "text") == "json"
+    if not as_json:
+        usagenotice.ask()  # before the record, which repeats the answer
     record, state = _register(args.method)
     missing = record["missingPrograms"]
-    if getattr(args, "format", "text") == "json":
+    if as_json:
         json.dump({"result": record["result"], "missingPrograms": missing,
                    "registration": state}, sys.stdout, indent=2, sort_keys=True)
         sys.stdout.write("\n")
@@ -244,4 +286,12 @@ def register_register_install(sub, fmt_parent):
                              "before, else clone)")
     parser.add_argument("--show", action="store_true",
                         help="print the record and save nothing")
+    # Not in --help while the main switch of the usage numbers is off.
+    for flag, more, text in (
+            ("--usage-numbers", {"action": "store_true"},
+             "send the usage numbers that are due, and do nothing else"),
+            ("--day", {"metavar": "YYYY-MM-DD"},
+             "print exactly what is sent of this day, and send nothing")):
+        parser.add_argument(
+            flag, help=text if usageswitch.gate_open() else argparse.SUPPRESS, **more)
     parser.set_defaults(func=cmd_register_install)
