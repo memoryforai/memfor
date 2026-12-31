@@ -8,7 +8,8 @@ file `usage/sent.json` remembers of a day.
 Does NOT own: working out a day, making the message and handing it over (the features layer);
 the network, for which this package has no code at all; reading and writing sent.json, the lock,
 the switches and the ids (the sibling usageswitch).
-Layer deps: ops -> core (paths), DOWNWARD; the sibling usageswitch, same layer.
+Layer deps: ops -> core (config.mysettings, config.sessionplace, mayuse, paths, startrecord),
+DOWNWARD; the sibling usageswitch, same layer.
 Fan-in: 3 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 The sibling usagecount asks this module after each counted command, so it imports neither
@@ -28,7 +29,11 @@ import subprocess
 import sys
 import uuid
 
+import agentware_lib.core.config.mysettings as mysettings
+import agentware_lib.core.config.sessionplace as sessionplace
+import agentware_lib.core.mayuse as mayuse
 import agentware_lib.core.paths as paths
+import agentware_lib.core.startrecord as startrecord
 import agentware_lib.ops.metrics.usageswitch as usageswitch
 
 #: Set for the process in the background, so that it does not start another one.
@@ -131,6 +136,17 @@ def _without_early_words(sent, now):
     return sent
 
 
+def _is_locked():
+    """Is this a chat or a run of `memfor` beside which there is another memory? What it
+    leaves in the background may read no memory at all (core.mayuse), so the sending would do
+    nothing and the day would be gone. The next command in a plain terminal starts it."""
+    try:
+        record = startrecord.may_use(None, False)
+        return record is not None and mayuse.others(record, mysettings.load())
+    except (startrecord.Refused, mysettings.Unusable):
+        return True
+
+
 def claim():
     """Does this command start the sending? Then the next time is written down already, so
     that it starts only once, also if it fails. Only inside usageswitch.held()."""
@@ -141,7 +157,7 @@ def claim():
     sent = _without_early_words(usageswitch.read_sent(), now)
     if now < (_written_down(sent, now) or _begins(state, first_day(state))):
         return False
-    if not usageswitch.sending():
+    if not usageswitch.sending() or _is_locked():
         return False
     # This start takes all days that are over now. The next one is for the day after them.
     day = now.date() - 2 * _DAY
@@ -172,14 +188,26 @@ def start():
 
 
 # --- which -------------------------------------------------------------------
+def _may_read(path):
+    """A day is worked out from the notes and logs of its memory. The memories of all teams
+    stand in one state, and a chat is locked to one: what belongs to another waits for a
+    plain terminal, or for a chat of its own team."""
+    try:
+        sessionplace.may_read(path)
+        return True
+    except startrecord.Refused:
+        return False
+
+
 def sources(state, day=None):
-    """[(id, folder)] of what has messages of its own: each memory whose folder is there, and
-    the lines that name none, with None as their folder. Only those that were counted on the
-    whole `day`, if one is given."""
+    """[(id, folder)] of what has messages of its own: each memory whose folder is there and
+    open to this program, and the lines that name none, with None as their folder. Only those
+    that were counted on the whole `day`, if one is given."""
     if day is not None and day < first_day(state).isoformat():
         return []
     return [(own_id, path) for own_id, path, first in _ids(state)
-            if (day is None or day > first) and (path is None or os.path.isdir(path))]
+            if (day is None or day > first)
+            and (path is None or _may_read(path) and os.path.isdir(path))]
 
 
 def waiting(state):
