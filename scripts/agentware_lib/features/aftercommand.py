@@ -1,15 +1,14 @@
 """agentware_lib.features.aftercommand — a command that has written a note saves and sends it (layer: features).
 
 Owns: after(), the one save and the one send behind every command that writes into the
-memory, with what is said and the exit code; cut(), the same for one that was refused half way;
-before(), which puts a cut move right
-before such a command reads a note; and NOT_BY_ITSELF, the commands that never do this,
-with the reason of each.
+memory, with what is said and the exit code; refused(), how a refused command ends, by what is
+true of its notes; before(), which puts a cut move right before such a command reads a
+note; and NOT_BY_ITSELF, the commands that never do this, with the reason of each.
 Does NOT own: which commands write (agentware_lib.features.migratecmd); the list of
 the written files (agentware_lib.core.wholefile); the save and the send themselves
 (agentware_lib.ops.savewritten).
-Layer deps: features -> core (config, config.sessionplace, notenames, orgkeys, say, saystart,
-startrecord, teamid, wholefile),
+Layer deps: features -> core (config, config.sessionplace, filelock, notenames, orgkeys,
+placecheck, say, saystart, sayteam, startrecord, teamid, wholefile),
 ops (gitenv, saveanswer, saver, savesend, savewritten, staging, typedword) and features
 (migratecmd).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
@@ -24,10 +23,13 @@ import sys
 
 import agentware_lib.core.config as config
 import agentware_lib.core.config.sessionplace as sessionplace
+import agentware_lib.core.filelock as filelock
 import agentware_lib.core.notenames as notenames
 import agentware_lib.core.orgkeys as orgkeys
+import agentware_lib.core.placecheck as placecheck
 import agentware_lib.core.say as say
 import agentware_lib.core.saystart as saystart
+import agentware_lib.core.sayteam as sayteam
 import agentware_lib.core.startrecord as startrecord
 import agentware_lib.core.teamid as teamid
 import agentware_lib.core.wholefile as wholefile
@@ -61,6 +63,8 @@ _BESIDE = ("it lies beside the teams of this memory, and each save takes only wh
 _CLOSED = "this session may not write into that memory. The file is there and not in git"
 ASIDE = savewritten.ASIDE
 _note_first = savewritten.note_first
+#: What a new version of the engine has written into the memory before the command began.
+_EARLIER = set()
 
 
 def _saves(func):
@@ -74,6 +78,8 @@ def before(func):
 
     -> the memory that the settings name now. after() wants it back.
     """
+    _EARLIER.clear()
+    _EARLIER.update(wholefile.written())
     if not _saves(func):
         return None  # it asks for no memory here: a server says a refusal to each question
     kdir = config.resolve_knowledge_dir()
@@ -115,16 +121,15 @@ def _by_team(clone, files):
 
 # --- the save ----------------------------------------------------------------
 def _closed(folder, teams):
-    """The teams that this session may not write into. No command writes there; if one
-    did, its files stay as they are, no save of this session takes them along, and the
-    person hears it."""
-    out = []
+    """{team: why} for those that this session may not write into, or not any more. Their
+    files stay as they are, and no save of this session takes them along."""
+    out = {}
     for team in filter(None, teams):
         try:
             sessionplace.may_write(os.path.join(folder, orgkeys.ORG_TEAMS_DIR, team))
         except startrecord.Refused as refused:
             if not _has_left(refused, folder, team):
-                out.append(team)
+                out[team] = refused
     return out
 
 
@@ -138,21 +143,12 @@ def _has_left(refused, folder, team):
             and not os.path.lexists(os.path.join(at, teamid.FILE)))
 
 
-def _new_name(refused, begun):
-    """Is that all that is refused, for the memory with which the command has begun?"""
-    if refused is None or not begun:
-        return False
-    folder, team, _area = staging._memory_of(begun)
-    return bool(team) and _has_left(refused, folder, team)
-
-
 def _named_now(begun):
-    """The memory that the settings name now."""
+    """The memory that the settings name now, or if they name none any more, the one with
+    which the command has begun: there it has written."""
     try:
         return config.resolve_knowledge_dir()
-    except startrecord.Refused as refused:
-        if not _new_name(refused, begun):
-            raise
+    except startrecord.Refused:
         return begun
 
 
@@ -175,19 +171,22 @@ def _all(kdir, code):
     lines = [say.saved("left out", file=_note_first(beside), why=_BESIDE)] if beside else []
     lines += [say.saved("shared", file=_note_first(shared), shared=os.path.join(
         folder, orgkeys.ORG_SHARED_DIR))] if shared else []
-    for team in _closed(folder, teams):
-        lines.append(say.saved("left out", file=_note_first(teams.pop(team)), why=_CLOSED))
-        code = code or 1
+    for team, why in _closed(folder, teams).items():
+        files, code = teams.pop(team), code or 1
+        if team == mine:
+            lines += [savewritten.stopped(folder, files), _half(why)]
+        else:  # no command writes there; if one did, the person hears it
+            lines.append(say.saved("left out", file=_note_first(files), why=_CLOSED))
     for team in sorted(teams, key=lambda name: (name == mine, name or "")):
         more, code = savewritten.Save(folder, team, teams[team]).run(code)
         lines += more
     return lines, code
 
 
-def after(func, code, begun=None):
+def after(func, code, begun=None, told=None):
     """The command has ended with `code` -> the exit code, once its notes are saved.
 
-    begun: what before() has answered.
+    begun: what before() has answered. told: what the caller says himself.
     0 written, 1 saved but laid aside; what the command has refused stays refused.
     """
     if not wholefile.written() or not _saves(func):
@@ -204,26 +203,57 @@ def after(func, code, begun=None):
     except Exception as exc:  # a program error here is no error of the command
         saver.reason_of(exc)
         lines = saveanswer.faults(kdir, "the note is written")
-    if command is not None and _new_name(command.refused, begun):
-        # The note is written. That the team has moved since is an answer to the next one.
+    if command is not None:
+        # Whatever was refused since is said, or is an answer to the next command.
         command.refused = refused
+    lines = [line for line in dict.fromkeys(lines) if line != told]
     if lines:
-        sys.stderr.write("\n".join(dict.fromkeys(lines)) + "\n")
+        sys.stderr.write("\n".join(lines) + "\n")
     return code
 
 
-def cut(func, refused, begun):
-    """A refusal has ended the command. If it has written a note before that, and the team
-    has got its new name meanwhile, "Nothing was saved" is not so: the note is saved, and
-    the exit code is 1, for nobody knows what else the command had to do.
+def _notes(begun):
+    """(the memory, {file: text} of what the command has written there, without the lists)."""
+    try:
+        folder = staging._memory_of(begun)[0]
+        clone = gitenv.Clone(folder)
+        files = savewritten.files_for_git(clone, folder)
+        teams, shared, beside = _by_team(clone, files)
+    except Exception:  # git itself fails, and the files lie there all the same
+        return begun, {os.path.relpath(path, begun).replace(os.sep, "/"): text
+                       for path, text in wholefile.written().items()}
+    names = {name for team in teams.values() for name in team}.union(shared, beside)
+    return folder, {name: files[name] for name in names}
+
+
+def _half(exc, half=saystart.HALF_DONE):
+    """What a refusal says; `half`: its last sentence, if something was written before it."""
+    if isinstance(exc, placecheck.Gone):
+        return sayteam.wrong_place(exc.wrong, half or True)
+    if isinstance(exc, filelock.NoLock):
+        return say.no_lock(exc.situation, half, folder=exc.folder, seconds=exc.seconds,
+                           reason=exc.reason)
+    if half:
+        exc.doing = saystart.HALF
+    return str(exc)
+
+
+def refused(exc, func=None, begun=None):
+    """A refusal has ended the command -> the exit code. The one place that says how it ends:
+    if it has written notes before, they are saved as after any other command, and what is
+    true of them is said, with exit code 1. Only else is "Nothing was saved" so.
     """
-    if not wholefile.written() or not _saves(func) or not _new_name(refused, begun):
-        raise refused
-    sessionplace.answered()
-    after(func, 1, begun)
-    refused.doing = saystart.HALF
-    sys.stderr.write("%s\n" % refused)
-    return 1
+    begun = begun or _named_now(None)
+    wrote = begun and set(wholefile.written()) - _EARLIER
+    folder, notes = _notes(begun) if wrote else (begun, {})
+    ending = _half(exc, saystart.HALF_DONE if notes else None)
+    sessionplace.answered()  # said here, and not once more at the end of the line
+    if notes and _saves(func):
+        after(func, 1, begun, ending)
+    elif notes:
+        sys.stderr.write(savewritten.stopped(folder, notes) + "\n")
+    sys.stderr.write(ending + "\n")
+    return 1 if notes else getattr(exc, "code", 125)
 
 
 _EXPORTS = [
@@ -231,7 +261,7 @@ _EXPORTS = [
     "ASIDE",
     "before",
     "after",
-    "cut",
+    "refused",
 ]
 
 __all__ = list(_EXPORTS)

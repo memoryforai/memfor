@@ -101,7 +101,7 @@ _278 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.config.whichteam` | `tests/unit/core/test_whichteam.py` | 4 |
 | `agentware_lib.core.dates` | `tests/unit/core/test_dates.py` | 57 |
 | `agentware_lib.core.embedderapi` | `tests/unit/core/test_embedderapi.py` | 1 |
-| `agentware_lib.core.filelock` | `tests/unit/core/test_filelock.py` | 26 |
+| `agentware_lib.core.filelock` | `tests/unit/core/test_filelock.py` | 27 |
 | `agentware_lib.core.foreignfolder` | `tests/unit/core/test_foreignfolder.py` | 3 |
 | `agentware_lib.core.frontmatter` | `tests/unit/core/test_frontmatter.py` | 34 |
 | `agentware_lib.core.gitio` | `tests/unit/core/test_gitio.py` | 29 |
@@ -119,13 +119,13 @@ _278 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.pkghome` | `tests/unit/core/test_pkghome.py` | 10 |
 | `agentware_lib.core.pkgstate` | `tests/unit/core/test_pkgstate.py` | 6 |
 | `agentware_lib.core.pkgtrust` | `tests/unit/core/test_pkgtrust.py` | 6 |
-| `agentware_lib.core.placecheck` | `tests/unit/core/test_placecheck.py` | 7 |
+| `agentware_lib.core.placecheck` | `tests/unit/core/test_placecheck.py` | 8 |
 | `agentware_lib.core.projectcontext` | `tests/unit/core/test_projectcontext.py` | 7 |
 | `agentware_lib.core.routing` | `tests/unit/core/test_routing.py` | 26 |
 | `agentware_lib.core.say` | `tests/unit/core/test_say.py` | 22 |
-| `agentware_lib.core.saystart` | `tests/unit/core/test_saystart.py` | 12 |
-| `agentware_lib.core.sayteam` | `tests/unit/core/test_sayteam.py` | 4 |
-| `agentware_lib.core.startrecord` | `tests/unit/core/test_startrecord.py` | 19 |
+| `agentware_lib.core.saystart` | `tests/unit/core/test_saystart.py` | 13 |
+| `agentware_lib.core.sayteam` | `tests/unit/core/test_sayteam.py` | 5 |
+| `agentware_lib.core.startrecord` | `tests/unit/core/test_startrecord.py` | 20 |
 | `agentware_lib.core.teamid` | `tests/unit/core/test_teamid.py` | 13 |
 | `agentware_lib.core.teamname` | `tests/unit/core/test_teamname.py` | 4 |
 | `agentware_lib.core.typedline` | `tests/unit/core/test_typedline.py` | 1 |

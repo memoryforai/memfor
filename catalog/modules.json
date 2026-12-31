@@ -3050,6 +3050,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/integration/test_refused_half_way.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/integration/test_register_sender.py"
     },
     {
@@ -5533,7 +5538,6 @@
         "agentware_lib.core.filelock",
         "agentware_lib.core.placecheck",
         "agentware_lib.core.projectcontext",
-        "agentware_lib.core.say",
         "agentware_lib.core.sayteam",
         "agentware_lib.core.startrecord",
         "agentware_lib.core.wholefile",
@@ -6161,6 +6165,7 @@
         "agentware_lib.core.pkgstate",
         "agentware_lib.core.placecheck",
         "agentware_lib.core.wholefile",
+        "agentware_lib.features.aftercommand",
         "agentware_lib.features.dreamgate",
         "agentware_lib.features.fanoutmq.mqintegrate",
         "agentware_lib.features.graphdag.graphledger",
@@ -7031,6 +7036,7 @@
         "agentware_lib.core.config.configresolve",
         "agentware_lib.core.config.whichteam",
         "agentware_lib.core.sayteam",
+        "agentware_lib.features.aftercommand",
         "agentware_lib.knowledge.index.indexlock",
         "agentware_lib.ops.kbpull",
         "agentware_lib.ops.team"
@@ -7164,7 +7170,6 @@
         "without_login"
       ],
       "depended_on_by": [
-        "agentware_lib.cli",
         "agentware_lib.core.config.mysettings",
         "agentware_lib.core.config.whichteam",
         "agentware_lib.core.mayuse",
@@ -7180,6 +7185,7 @@
         "agentware_lib.ops.saveanswer",
         "agentware_lib.ops.savebranch",
         "agentware_lib.ops.saveserver",
+        "agentware_lib.ops.savewritten",
         "agentware_lib.ops.staging",
         "agentware_lib.ops.startcmd",
         "agentware_lib.ops.statuscmd",
@@ -7237,6 +7243,7 @@
         "agentware_lib.ops.codexopts",
         "agentware_lib.ops.gate",
         "agentware_lib.ops.harnessopts",
+        "agentware_lib.ops.savewritten",
         "agentware_lib.ops.startcmd",
         "agentware_lib.ops.statuscmd",
         "agentware_lib.ops.team"
@@ -7267,6 +7274,7 @@
       "depended_on_by": [
         "agentware_lib.cli",
         "agentware_lib.core.config.configresolve",
+        "agentware_lib.features.aftercommand",
         "agentware_lib.ops.kbpull",
         "agentware_lib.ops.team"
       ],
@@ -7348,6 +7356,7 @@
         "agentware_lib.ops.namedplaces",
         "agentware_lib.ops.saveanswer",
         "agentware_lib.ops.savelists",
+        "agentware_lib.ops.savewritten",
         "agentware_lib.ops.startcmd",
         "agentware_lib.ops.statuscmd",
         "agentware_lib.ops.team"
@@ -7551,15 +7560,16 @@
         "_all",
         "_by_team",
         "_closed",
+        "_half",
         "_has_left",
         "_inner",
         "_named_now",
-        "_new_name",
+        "_notes",
         "_saves",
         "_written_into",
         "after",
         "before",
-        "cut"
+        "refused"
       ],
       "depended_on_by": [
         "agentware_lib.cli"
@@ -7567,10 +7577,13 @@
       "dependency_direction": "features -> core, knowledge, ops, retrieval",
       "depends_on": [
         "agentware_lib.core.config.sessionplace",
+        "agentware_lib.core.filelock",
         "agentware_lib.core.notenames",
         "agentware_lib.core.orgkeys",
+        "agentware_lib.core.placecheck",
         "agentware_lib.core.say",
         "agentware_lib.core.saystart",
+        "agentware_lib.core.sayteam",
         "agentware_lib.core.startrecord",
         "agentware_lib.core.teamid",
         "agentware_lib.core.wholefile",
@@ -7586,7 +7599,7 @@
       "layer": "features",
       "name": "agentware_lib.features.aftercommand",
       "not_owns": "which commands write (agentware_lib.features.migratecmd); the list of the written files (agentware_lib.core.wholefile); the save and the send themselves (agentware_lib.ops.savewritten).",
-      "owns": "after(), the one save and the one send behind every command that writes into the memory, with what is said and the exit code; cut(), the same for one that was refused half way; before(), which puts a cut move right before such a command reads a note; and NOT_BY_ITSELF, the commands that never do this, with the reason of each.",
+      "owns": "after(), the one save and the one send behind every command that writes into the memory, with what is said and the exit code; refused(), how a refused command ends, by what is true of its notes; before(), which puts a cut move right before such a command reads a note; and NOT_BY_ITSELF, the commands that never do this, with the reason of each.",
       "path": "scripts/agentware_lib/features/aftercommand.py",
       "test_file": "tests/unit/features/test_aftercommand.py",
       "test_file_present": true,
@@ -13657,6 +13670,7 @@
         "_with_files",
         "aside",
         "faults",
+        "in_git",
         "is_fault",
         "lines",
         "me",
@@ -14489,7 +14503,8 @@
         "Save",
         "_title",
         "files_for_git",
-        "note_first"
+        "note_first",
+        "stopped"
       ],
       "depended_on_by": [
         "agentware_lib.features.aftercommand",
@@ -14498,6 +14513,9 @@
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
         "agentware_lib.core.kblayout",
+        "agentware_lib.core.say",
+        "agentware_lib.core.saystart",
+        "agentware_lib.core.startrecord",
         "agentware_lib.core.wholefile",
         "agentware_lib.ops.gitenv",
         "agentware_lib.ops.saveanswer",
@@ -14509,7 +14527,7 @@
       "layer": "ops",
       "name": "agentware_lib.ops.savewritten",
       "not_owns": "which commands do this, and which files belong to which team (agentware_lib.features.aftercommand; `team create` and `team register` do it by themselves: agentware_lib.ops.teamsave); the save, the send and the sentences (agentware_lib.ops.saver, agentware_lib.ops.savesend, agentware_lib.ops.saveanswer).",
-      "owns": "files_for_git(), the files that this process has written into a memory, as git names them; Save, the save and the send of one team, with what is said and the exit code; note_first(), the order in which files are named.",
+      "owns": "files_for_git(), the files that this process has written into a memory, as git names them; Save, the save and the send of one team, with what is said and the exit code; note_first(), the order in which files are named; stopped(), what is true of files whose save was refused.",
       "path": "scripts/agentware_lib/ops/savewritten.py",
       "test_file": "tests/unit/ops/test_savewritten.py",
       "test_file_present": true,

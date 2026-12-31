@@ -47,10 +47,10 @@ def me():
     record = startrecord.current()
     try:
         name = routing.resolve_user_handle()
-    except startrecord.Refused as refused:
-        if record is None or refused.situation != "id gone":
+    except startrecord.Refused:
+        if record is None:
             raise
-        name = record["ME"]  # its team has a new name since: the person is the same
+        name = record["ME"]  # its team has a new name since, or it has ended
     name = name or routing._normalize_user_handle(
         os.environ.get("USER") or os.environ.get("USERNAME"))
     return fetchedlook.Me(name, platform.node(), record["ID"] if record else "") \
@@ -142,13 +142,17 @@ def true_of(folder, answer, sent, files):
         return "saved and sent"
     if answer is None or not answer.wrote:
         return "written"
+    return in_git(folder, {f: answer.wrote.get(f) for f in files})
+
+
+def in_git(folder, wrote):
+    """The same for {file: its text}, by git alone."""
     try:
         clone = gitenv.Clone(folder)
-        now = savehome.paths_now(clone, files)
+        now = savehome.paths_now(clone, wrote)
         for rev, word in ((savebranch.SERVER, "saved and sent"), ("HEAD", "saved")):
             there = gitobjects.texts(clone.top, rev, now.values())
-            if all(gitobjects.same(there[now[f]]) == gitobjects.same(answer.wrote.get(f))
-                   for f in files):
+            if all(gitobjects.same(there[now[f]]) == gitobjects.same(wrote[f]) for f in wrote):
                 return word
     except Exception:  # git itself fails: then only what is on the disk is sure
         pass
@@ -201,6 +205,7 @@ _EXPORTS = [
     "me",
     "lines",
     "true_of",
+    "in_git",
     "without_member_row",
     "faults",
     "aside",

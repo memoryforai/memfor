@@ -30,6 +30,7 @@ START_MODULES = (
     ("tests.integration.test_private_logs", SYSTEMS, ""),
     ("tests.integration.test_private_stays", SYSTEMS, ""),
     ("tests.integration.test_record_twin", SYSTEMS, ""),
+    ("tests.integration.test_refused_half_way", SYSTEMS, ""),
     ("tests.integration.test_renamed_team", SYSTEMS, ""),
     ("tests.integration.test_session_lookup", SYSTEMS, ""),
     ("tests.integration.test_session_shell", SYSTEMS, ""),

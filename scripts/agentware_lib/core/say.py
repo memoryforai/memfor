@@ -131,6 +131,7 @@ _SAVED = {
     "unsent": (
         None, "{n} [file is|files are] in git here and not on the server yet: {file}. "
         "The next save sends [it|them]."),
+    "waiting for the next": ("saved", "Not sent yet: {reason}. The next save sends it."),
     "too slow": ("saved", "Not sent yet: no answer within {n} [second|seconds]. This "
                  "one waits as long as it takes:  {push}"),
     "not sent, other branch": ("saved", "Not sent yet: " + _KEPT_ELSEWHERE
@@ -540,21 +541,25 @@ def saved(situation, **parts):
     return "memfor: " + text.replace("\n", "\n      ")
 
 
-#: Why a command that writes got no lock. Then no file was written at all.
+#: Why a command that writes got no lock. {ends}: what is true of its files.
 _NO_LOCK = {
     "held": "another save is at work in {folder} and did not end within {seconds} "
-            "seconds.\nNothing was saved. Type the same line again.",
+            "seconds.\n{ends}{again}",
     "no locks": "files cannot be locked in {folder}: {reason}. Two saves at once "
-                "could destroy each other's notes there.\nNothing was saved. Move the "
+                "could destroy each other's notes there.\n{ends} Move the "
                 "memory to a drive that has locks.",
-    "not writable": "memfor cannot write in {folder}: {reason}.\nNothing was saved.",
-    "no folder": "there is no folder {folder}.\nNothing was saved.",
+    "not writable": "memfor cannot write in {folder}: {reason}.\n{ends}",
+    "no folder": "there is no folder {folder}.\n{ends}",
 }
 
 
-def no_lock(situation, **parts):
-    """The refusal of a command that writes: it got no lock on the memory."""
-    text = _PART_RE.sub(lambda m: shown(parts[m.group(1)]), _NO_LOCK[situation])
+def no_lock(situation, half=None, **parts):
+    """The refusal of a command that writes: it got no lock on the memory. `half`: the last
+    sentence, if it had written something before. Typed again, it would write that twice."""
+    parts.update(ends=half or "Nothing was saved.",
+                 again="" if half else " Type the same line again.")
+    text = _PART_RE.sub(lambda m: shown(parts[m.group(1)]) if m.group(1) not in (
+        "ends", "again") else parts[m.group(1)], _NO_LOCK[situation])
     return "memfor: " + text.replace("\n", "\n      ")
 
 

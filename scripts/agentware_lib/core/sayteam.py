@@ -119,14 +119,15 @@ def _no_memory(wrong):
 
 def wrong_place(wrong, writes):
     """`wrong`: a placecheck.Wrong; `writes`: the refused command would have written.
-    None: nothing was refused, a pull has just looked for the team and not found it.
+    None: nothing was refused, a pull has just looked for the team and not found it. A text:
+    the last sentence of a command that had written something before.
     """
-    if wrong.key is None:
-        rows = ["the team %s has got another name while this command was waiting. Type the "
-                "command once more." % say.shown(wrong.team)]
+    if wrong.key is None or isinstance(writes, str):
+        rows = ["the team %s has got another name while this command was waiting.%s" % (
+            say.shown(wrong.team), " Type the command once more." if writes is True else "")]
     else:
         rows = _no_memory(wrong) if wrong.team is None else _no_team(wrong, writes is None)
-    ending = {None: [], True: [SAVED], False: [READ]}[writes]
+    ending = {None: [], True: [SAVED], False: [READ]}.get(writes, [writes])
     return _whole("\n".join(rows + ending))
 
 

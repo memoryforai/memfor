@@ -27,7 +27,7 @@ import os
 import sys
 
 from . import verbs
-from .core import (cmdline, config, filelock, placecheck, projectcontext, say, sayteam, startrecord,
+from .core import (cmdline, config, filelock, placecheck, projectcontext, sayteam, startrecord,
                    wholefile)
 from .core.config import sessionplace
 from .features import aftercommand, migratecmd
@@ -115,8 +115,8 @@ def _run(args, command):
     memory = aftercommand.before(args.func)
     try:
         code = args.func(args)
-    except startrecord.Refused as refused:
-        return aftercommand.cut(args.func, refused, memory)
+    except (startrecord.Refused, filelock.NoLock) as exc:
+        return aftercommand.refused(exc, args.func, memory)
     return aftercommand.after(args.func, code, memory)
 
 
@@ -159,17 +159,8 @@ def main(argv=None):
             line.settle(args, migratecmd._kb_writer_funcs())
             wholefile.begin()
             return line.done(_run(args, line.command))
-    except startrecord.Refused as refused:
-        sys.stderr.write("%s\n" % refused)
-        return refused.code
-    except placecheck.Gone as refused:
-        sys.stderr.write(sayteam.wrong_place(refused.wrong, True) + "\n")
-        return 125
-    except filelock.NoLock as refused:
-        sys.stderr.write(say.no_lock(refused.situation, folder=refused.folder,
-                                     seconds=refused.seconds,
-                                     reason=refused.reason) + "\n")
-        return 125
+    except (startrecord.Refused, filelock.NoLock) as exc:
+        return aftercommand.refused(exc)
 
 
 def cmd_whereami(args):

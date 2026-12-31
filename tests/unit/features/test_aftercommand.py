@@ -17,6 +17,10 @@ from tests.integration._two_clones_support import LedTestCase, SCRIPTS
 from tests.unit.ops._send_support import OPS_LIST, SendTestCase, lines
 
 import agentware_lib.cli as cli  # noqa: E402
+import agentware_lib.core.config.sessionplace as sessionplace  # noqa: E402
+import agentware_lib.core.filelock as filelock  # noqa: E402
+import agentware_lib.core.placecheck as placecheck  # noqa: E402
+import agentware_lib.core.saystart as saystart  # noqa: E402
 import agentware_lib.core.startrecord as startrecord  # noqa: E402
 import agentware_lib.core.wholefile as wholefile  # noqa: E402
 import agentware_lib.features.aftercommand as aftercommand  # noqa: E402
@@ -191,27 +195,76 @@ class AfterTest(SendTestCase):
         with open(self.path("teams/ops/logs/memfor-errors.log"), encoding="utf-8") as f:
             self.assertEqual(f.read().count("Traceback"), 4)
 
-    # --- which refusal is no refusal of a note that is written already
-    def is_one(self, situation="id gone", team="ops", begun="teams/ops"):
-        refused = startrecord.Refused(situation, path=self.path("teams/" + team))
-        return aftercommand._new_name(refused, begun and self.path(begun))
-
-    def test_only_the_team_with_which_the_command_has_begun(self):
-        self.assertFalse(self.is_one())                       # it is still there
+    # --- a refusal that comes after the note is written
+    def test_the_team_with_a_new_name_is_not_closed(self):
+        def is_left(situation="id gone", team="ops"):
+            refused = startrecord.Refused(situation, path=self.path("teams/" + team))
+            return aftercommand._has_left(refused, self.repo, "ops")
+        self.assertFalse(is_left())                       # it is still there
         os.unlink(self.path("teams/ops/.team-id"))
-        self.assertTrue(self.is_one())
-        self.assertFalse(self.is_one(team="ui"))
-        self.assertFalse(self.is_one("session ended"))
-        self.assertFalse(self.is_one(begun=None))
-        self.assertFalse(aftercommand._new_name(None, self.path("teams/ops")))
+        self.assertTrue(is_left())
+        self.assertFalse(is_left(team="ui"))
+        self.assertFalse(is_left("ended"))
 
-    def test_any_other_refusal_ends_the_command(self):
+    def test_the_settings_name_no_memory_any_more(self):
+        """The note is saved where the command has begun."""
         self.writes(ONE)
-        refused = startrecord.Refused("session ended", path="x")
         with mock.patch.object(aftercommand.config, "resolve_knowledge_dir",
-                               side_effect=refused):
-            with self.assertRaises(startrecord.Refused):
-                self.after(begun=self.path("teams/ops"))
+                               side_effect=startrecord.Refused("lost start")):
+            code, said = self.after(begun=self.path("teams/ops"))
+        self.assertEqual((code, said), (0, "memfor: saved and sent: %s.\n" % ONE))
+
+    def refused(self, exc, func=LEARN):
+        errors = io.StringIO()
+        with contextlib.redirect_stderr(errors):
+            code = aftercommand.refused(exc, func, self.path("teams/ops"))
+        return code, errors.getvalue()
+
+    def test_how_a_refused_command_ends(self):
+        """By what is true of its notes, whatever has refused it."""
+        half = "      The rest of this command was not done.\n"
+        wrong = placecheck.Wrong(self.path("teams/ops"), "ops", self.repo, None, None, False)
+        chat = startrecord.Refused("lost start")
+        chat.doing = saystart.SAVE  # as Command.told() has it
+        for exc in (chat, placecheck.Gone(wrong),
+                    filelock.NoLock("held", "/kb", seconds=10)):
+            with self.subTest(exc=type(exc).__name__):
+                wholefile.begin()
+                code, said = self.refused(exc)
+                self.assertEqual(code, 125)
+                self.assertIn("Nothing was saved.", said)
+                self.writes(ONE, type(exc).__name__)
+                code, said = self.refused(exc)
+                self.assertEqual(code, 1)
+                self.assertTrue(said.startswith("memfor: saved and sent: %s.\n" % ONE), said)
+                self.assertTrue(said.endswith(half), said)
+                self.assertNotIn("once more", said)
+                self.assertNotIn("again.", said)
+
+    def test_a_refused_command_that_saves_nothing_by_itself(self):
+        self.writes(ONE)
+        with mock.patch.dict(os.environ, AGENTWARE_KB_AUTOCOMMIT="0"):
+            code, said = self.refused(startrecord.Refused("lost start"))
+        self.assertEqual(code, 1)
+        self.assertIn("written: %s. Not in git yet: " % ONE, said)
+
+    def test_git_fails_while_a_refusal_is_said(self):
+        """Then nobody can ask git, and still it is not "Nothing was saved"."""
+        self.writes(ONE)
+        with mock.patch.object(aftercommand.gitenv, "Clone", side_effect=OSError("gone")):
+            code, said = self.refused(startrecord.Refused("lost start"))
+        self.assertEqual(code, 1)
+        self.assertNotIn("Nothing was saved", said)
+        self.assertNotIn("Traceback", said)
+        self.assertIn("The rest of this command was not done.", said)
+
+    def test_a_refusal_is_said_once(self):
+        """The end of the line does not say it again."""
+        command = sessionplace.Command()
+        with command:
+            command.refused = refused = startrecord.Refused("lost start")
+            self.refused(refused)
+        self.assertIsNone(command.refused)
 
 
 class NotByItselfTest(unittest.TestCase):
