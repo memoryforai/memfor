@@ -198,7 +198,7 @@ _303 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.ops.checkupprobes` | `tests/unit/ops/test_checkupprobes.py` | 2 |
 | `agentware_lib.ops.closedplaces` | `tests/unit/ops/test_closedplaces.py` | 5 |
 | `agentware_lib.ops.codexopts` | `tests/unit/ops/test_codexopts.py` | 1 |
-| `agentware_lib.ops.codexrules` | `tests/unit/ops/test_codexrules.py` | 2 |
+| `agentware_lib.ops.codexrules` | `tests/unit/ops/test_codexrules.py` | 3 |
 | `agentware_lib.ops.derive` | `tests/unit/ops/test_derive.py` | 6 |
 | `agentware_lib.ops.deriveretrieval` | `tests/unit/ops/test_deriveretrieval.py` | 2 |
 | `agentware_lib.ops.emptymerge` | `tests/unit/ops/test_emptymerge.py` | 4 |

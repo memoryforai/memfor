@@ -16,6 +16,7 @@ from tests.unit.core._whichteam_support import WorldTestCase, startrecord, which
 
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -238,6 +239,8 @@ print(json.dumps({"words": sys.argv[1:], "folder": os.getcwd(), "env": dict(os.e
                   "pid": os.getpid()}))
 sys.exit(7)
 """
+#: What Codex is opened with where `memfor setup harness codex` was never typed.
+ASKS = r"memfor: Codex will ask before each save\. To stop that:  .*memfor setup harness codex"
 #: What /bin/sh, through which memfor starts, may set for the programs it runs.
 OF_THE_SHELL = ("SHLVL", "_", "OLDPWD")
 
@@ -282,7 +285,8 @@ class MemforTest(StartTestCase):
         words = ["--", self.got, "a b", 'c"d', "\u00fc", "--team", "--", ""]
         self.write(os.path.join(self.folder("code", "shop", ".git"), "HEAD"), "")
         got, said = self.memfor("--team", "ops", *words, **outer)
-        self.assertEqual(said, "memfor: shop, Codex, team ops (you typed it).\n")
+        self.assertRegex(said, "^%s\\n%s\n$" % (re.escape(
+            "memfor: shop, Codex, team ops (you typed it)."), ASKS))
         ours = got["words"][4:-2]       # the options of memfor stand before a `--`
         self.assertEqual(got["words"][:4] + got["words"][-2:], words[2:])
         self.assertEqual(set(ours[::2]), {"-c"})
@@ -343,7 +347,8 @@ class MemforTest(StartTestCase):
         folder = self.folder("code", "shop", "ui")
         self.write(os.path.join(self.folder("code", "shop", ".git"), "HEAD"), "")
         got, said = self.memfor("./ui", "--", self.got)
-        self.assertEqual(said, "memfor: ui, Codex, team personal (your default).\n")
+        self.assertRegex(said, "^%s\\n%s\n$" % (re.escape(
+            "memfor: ui, Codex, team personal (your default)."), ASKS))
         self.assertEqual(got["env"]["AGENTWARE_INVOKED_FROM"], folder)
 
     def test_a_program_that_lies_in_the_project_is_not_run(self):

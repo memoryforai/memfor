@@ -10,7 +10,7 @@ closes anything (ops.shelllock); what the hook decides (ops.gate);
 which places are closed (ops.closedplaces); the start itself, the program and the
 variables of the calling shell that are dropped (ops.startcmd).
 Layer deps: ops -> core (config.mysettings, mayuse, orgkeys, saystart, startrecord,
-wholefile), ops.closedplaces, ops.codexopts and ops.shelllock.
+wholefile), ops.closedplaces, ops.codexopts, ops.codexrules and ops.shelllock.
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 Nothing here changes a file of the person. All that memfor wants stands in the options of
@@ -34,6 +34,7 @@ import agentware_lib.core.startrecord as startrecord
 import agentware_lib.core.wholefile as wholefile
 import agentware_lib.ops.closedplaces as closedplaces
 import agentware_lib.ops.codexopts as codexopts
+import agentware_lib.ops.codexrules as codexrules
 import agentware_lib.ops.shelllock as shelllock
 
 #: argv: every argument for the harness, without the program. environ: {name: text}, or
@@ -120,6 +121,8 @@ def _claude(record, project, role, words, settings):
 def _codex(record, project, role, words, settings):
     argv, says, lock = codexopts.argv(record, project, role, words, settings, PERSONAS[role],
                                       _handed(record, project))
+    if not codexrules.fits(SAVING_WORDS) and not codexopts.never_asks(words, role):
+        says = says + [saystart.told("Codex asks")]
     return argv, _note_lock(record, settings, lock), says
 
 

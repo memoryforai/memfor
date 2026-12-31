@@ -51,6 +51,17 @@ of the clone. The lines that memfor prints do so too: copy them as they are.
 from git or from the second copy. `~/memfor/scripts/memfor setup` can be typed again whenever
 you like: it does only what is missing, and it never deletes a memory.
 
+What is prepared for the two programs:
+
+- **Claude Code** (2.1.295 or later): `setup` tries one chat, which uses one short message of
+  your account. Is nobody signed in, or are hooks switched off, it says so, and tries again
+  the next time you type it.
+- **Codex**: `setup` writes one file, `~/.codex/rules/memfor.rules`. With it the words that
+  save and look up notes, such as `agentware learn`, run without a question, in every Codex
+  chat on this computer. Your own rules stay as they are. If a start says "Codex will ask
+  before each save", the file is missing or older than your memfor: type
+  `~/memfor/scripts/memfor setup harness codex`.
+
 | You want | Type |
 |---|---|
 | go on with the last chat, in Claude Code | `~/memfor/scripts/memfor -- --continue` |

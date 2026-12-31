@@ -48,7 +48,7 @@ elif "-p" in words:
     while says.get("waits") and os.path.exists(beside):
         time.sleep(0.05)
     print(json.dumps(dict({"session_id": chat, "result": "ok"}, **says["answer"])))
-    sys.exit(1 if says["answer"] else 0)
+    sys.exit(says.get("code", 1 if says["answer"] else 0))
 else:
     sys.exit(9)
 """
@@ -72,7 +72,7 @@ HARNESSES = ("claude", "codex")
 
 
 @functools.lru_cache(maxsize=None)
-def _without_harness(path):
+def without_harness(path):
     """The folders of this PATH, without Claude Code and Codex. What else lies beside them
     stays: on a Mac that is git, and the one of the system is another and a slow one. On
     Windows nobody may make a link, and there they lie alone."""
@@ -109,7 +109,7 @@ class SetupTestCase(HomeTestCase):
         super().setUp()
         os.environ["USER"] = "ana"
         self.bin = self.folder("bin")
-        os.environ["PATH"] = os.pathsep.join([self.bin] + _without_harness(os.environ["PATH"]))
+        os.environ["PATH"] = os.pathsep.join([self.bin] + without_harness(os.environ["PATH"]))
         for name in self.programs:
             self.program(name)
         self.person("[user]\n\tname = ana\n\temail = ana@example.invalid\n")
@@ -210,4 +210,4 @@ class SetupTestCase(HomeTestCase):
             return json.load(f)
 
 
-__all__ = ["SetupTestCase", "gitenv", "placesetup", "shown", "windows_program"]
+__all__ = ["SetupTestCase", "gitenv", "placesetup", "shown", "windows_program", "without_harness"]

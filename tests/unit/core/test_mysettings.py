@@ -194,6 +194,18 @@ class FileTest(HomeTestCase):
         self.assertEqual(now["default"], {"wall": "off", "team_id": "id-work-ops",
                                           "harness": "claude"})
 
+    def test_the_mark_of_a_trial_goes_with_the_next_one_that_fails(self):
+        data = {"harnesses": {"codex": "broken by hand"}}
+        mysettings.enter_harness(data, "claude", "/c", "2.1")
+        self.assertEqual(mysettings.unchecked(data), ["codex"])
+        mysettings.enter_harness(data, "codex", "/x", "0.1")
+        self.assertEqual(mysettings.unchecked(data), [])
+        mysettings.enter_harness(data, "claude", "/c")
+        self.assertEqual(mysettings.unchecked(data), ["claude"])
+        self.assertEqual(data["harnesses"], {
+            "claude": {"program": "/c"}, "codex": {"program": "/x", "checked": "0.1"}})
+        self.assertEqual(mysettings.unchecked({}), [])
+
     def test_what_cannot_be_used_is_refused_and_stays_as_it_is(self):
         for text, situation in (
                 ('{"format": 2, "repositories": {}}', "newer settings"),

@@ -269,8 +269,9 @@ def _again(words, data, found, said):
     typed = _harness_word(words.options.get("--harness"))
     before = _Before(data, found)
     entries, code = _entries(words, data, found, said)
-    harness = typed or (None if data.get("harnesses") else _program(words))
-    todo = _still_to_do(before, entries, harness, data)
+    harnesses = [typed] if typed else _to_try(data) if data.get("harnesses") else [
+        _program(words)]
+    todo = _still_to_do(before, entries, harnesses, data)
     # Until a program is set up, the day of the change is not over: also after a kill.
     first = not data.get("harnesses") and any(found)
     if todo:
@@ -285,7 +286,7 @@ def _again(words, data, found, said):
             said += entry.said
         if entries:
             before.default()
-        if harness:
+        for harness in harnesses:
             code = _ready(harness, said) or code
     _what_goes_on(entries, before, said, bool(todo))
     if entries:
@@ -293,12 +294,17 @@ def _again(words, data, found, said):
     return code
 
 
-def _still_to_do(before, entries, harness, data):
+def _to_try(data):
+    """What is entered and there, and its trial has not worked yet: nobody was signed in, or
+    there was no memory. It is tried until it works, and that needs no question."""
+    return [name for name in mysettings.unchecked(data) if name in setupharness.there()]
+
+
+def _still_to_do(before, entries, harnesses, data):
     """One row for each thing that is missing."""
     rows = before.rows() + [line for entry in entries for line in entry.missing(data)]
-    if harness and harness not in data.get("harnesses", {}):
-        rows.append(saysetup.row(harness, path=codexrules.path()))
-    return rows
+    return rows + [saysetup.row(name, path=codexrules.path()) for name in harnesses
+                   if name not in data.get("harnesses", {})]
 
 
 def _entries(words, data, found, said):

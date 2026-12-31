@@ -275,11 +275,18 @@ def enter_team(data, repository, id_, name):
 
 
 def enter_harness(data, name, program, checked=None):
-    """A harness that `memfor setup` has found and tried."""
-    row = data.setdefault("harnesses", {}).setdefault(name, {})
-    row["program"] = program
-    if checked:
-        row["checked"] = checked
+    """A harness that `memfor setup` has found. `checked`: the version with which its trial
+    has worked. Without it the mark of an earlier trial goes, too."""
+    rows = data.setdefault("harnesses", {})
+    row = rows[name] = dict(rows[name]) if isinstance(rows.get(name), dict) else {}
+    row.pop("checked", None)
+    row.update({"program": program}, **{"checked": checked} if checked else {})
+
+
+def unchecked(data):
+    """The entered harnesses whose trial has not worked yet."""
+    return sorted(name for name, row in data.get("harnesses", {}).items()
+                  if not (isinstance(row, dict) and row.get("checked")))
 
 
 def choose_default(data, team_id=None, harness=None):
@@ -518,6 +525,7 @@ _EXPORTS = [
     "enter_repository",
     "enter_team",
     "enter_harness",
+    "unchecked",
     "choose_default",
     "teams",
     "short_name",

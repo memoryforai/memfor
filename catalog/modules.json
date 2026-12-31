@@ -3250,6 +3250,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/integration/test_setup_harness.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/integration/test_setup_old_memory.py"
     },
     {
@@ -6241,7 +6246,8 @@
         "split_name",
         "team_at",
         "teams",
-        "the_repository"
+        "the_repository",
+        "unchecked"
       ],
       "depended_on_by": [
         "agentware_lib.core.cmdline",
@@ -9980,6 +9986,7 @@
         "_setup",
         "_still_to_do",
         "_taken_now",
+        "_to_try",
         "_wall",
         "_what_goes_on",
         "_which_program",
@@ -10383,7 +10390,7 @@
       "layer": "features",
       "name": "agentware_lib.features.setupharness",
       "not_owns": "what a start hands over to it (agentware_lib.ops.harnessopts, codexopts); the rule file of Codex (agentware_lib.ops.codexrules); the settings themselves (agentware_lib.core.config.mysettings); the sentences (agentware_lib.core.saysetup).",
-      "owns": "there(), which of the two are on this computer and which file is really opened; usable(), can this one be used at all; set_up(), which tries one and enters it in the settings; the test chat of Claude Code.",
+      "owns": "there(), which of the two are on this computer and which file is really opened; usable(), can this one be used at all; set_up(), which tries one and enters it in the settings, with the version if the trial has worked; the test chat of Claude Code.",
       "path": "scripts/agentware_lib/features/setupharness.py",
       "test_file": "tests/unit/features/test_setupharness.py",
       "test_file_present": true,
@@ -11923,7 +11930,8 @@
         "_typed",
         "_typed_sandbox",
         "argv",
-        "lock_of"
+        "lock_of",
+        "never_asks"
       ],
       "depended_on_by": [
         "agentware_lib.ops.harnessopts"
@@ -11963,7 +11971,8 @@
       ],
       "depended_on_by": [
         "agentware_lib.features.placesetup",
-        "agentware_lib.features.setupharness"
+        "agentware_lib.features.setupharness",
+        "agentware_lib.ops.harnessopts"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
@@ -12662,6 +12671,7 @@
         "agentware_lib.core.wholefile",
         "agentware_lib.ops.closedplaces",
         "agentware_lib.ops.codexopts",
+        "agentware_lib.ops.codexrules",
         "agentware_lib.ops.shelllock"
       ],
       "layer": "ops",

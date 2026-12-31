@@ -2,7 +2,8 @@
 
 Owns: there(), which of the two are on this computer and which file is really opened;
 usable(), can this one be used at all;
-set_up(), which tries one and enters it in the settings; the test chat of Claude Code.
+set_up(), which tries one and enters it in the settings, with the version if the trial has
+worked; the test chat of Claude Code.
 Does NOT own: what a start hands over to it (agentware_lib.ops.harnessopts, codexopts);
 the rule file of Codex (agentware_lib.ops.codexrules); the settings themselves
 (agentware_lib.core.config.mysettings); the sentences (agentware_lib.core.saysetup).
@@ -63,28 +64,34 @@ def _behind_cmd(name, windows=os.name == "nt"):
 
 
 def usable(name):
-    """The program of this harness. Stop if it is not there or cannot be used at all."""
+    """(the program of this harness, its version). Stop if it is not there or cannot be
+    used at all."""
     program = there().get(name)
     if program is None:
         raise Stop("program missing", harness=saystart.HARNESSES[name])
     startcmd.jq_is_there()
-    if name == "claude":
-        version = _version(program)
-        if version < CLAUDE_FROM:
-            raise Stop("Claude too old", found=_dotted(version), wanted=_dotted(CLAUDE_FROM))
-    elif codexrules.is_foreign():
+    version = _version(program)
+    if name == "claude" and version < CLAUDE_FROM:
+        raise Stop("Claude too old", found=_dotted(version), wanted=_dotted(CLAUDE_FROM))
+    if name == "codex" and codexrules.is_foreign():
         raise Stop("rules of somebody", path=codexrules.path())
-    return program
+    return program, _dotted(version)
 
 
 def set_up(name):
     """Try this harness and enter it, as the default if there is none -> (the texts for
-    the person, did everything work). Stop as usable(); then nothing is entered."""
-    program = usable(name)
-    texts, works = {"claude": _claude, "codex": _codex}[name](program)
+    the person, did nothing fail). Stop as usable(); then nothing is entered."""
+    program, version = usable(name)
+    # `memfor setup` makes the first memory, and comes here again then.
+    later = name == "claude" and not mysettings.teams(mysettings.load() or {})
+    if later:
+        texts, works = [saysetup.told("tried later"), saysetup.told("memory of Claude")], True
+    else:
+        texts, works = {"claude": _claude, "codex": _codex}[name](program)
 
     def edit(data):
-        mysettings.enter_harness(data, name, program)
+        mysettings.enter_harness(data, name, program,
+                                 version if works and not later else None)
         if not data.get("default", {}).get("harness"):
             mysettings.choose_default(data, harness=name)
 
@@ -137,8 +144,6 @@ def _try_chat(program):
     chat file of it stay, and Claude Code keeps no text of it. Our hooks run in it, so its
     one question stands in the private log of this computer."""
     mine = mysettings.teams(mysettings.load() or {})
-    if not mine:
-        return None     # `memfor setup` makes the memory first and comes here then
     choice = whichteam.decide(whichteam.READ, whichteam.Typed(
         team="%s/%s" % (mine[0].repository, mine[0].name)))._replace(
             harness="claude", program=program, why="typed")
@@ -179,8 +184,9 @@ def _what_is_wrong(answer, done, number, record):
         return saysetup.told("not signed in")
     if not _has_mark(number, record):
         return saysetup.told("no mark")
-    if done.returncode or answer.get("is_error"):
-        reason = said or done.stderr.decode("utf-8", "replace").strip()
+    # A hook of the person that stops the question: code 0, no error, and no turn.
+    if done.returncode or answer.get("is_error") or answer.get("num_turns") == 0:
+        reason = " ".join((said or done.stderr.decode("utf-8", "replace")).split())
         return saysetup.told("no answer", reason=reason.rstrip(".")[:300]
                              or "it ended with code %d" % done.returncode)
     return None

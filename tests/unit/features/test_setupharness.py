@@ -90,7 +90,11 @@ class ChatTest(SetupTestCase):
                 ({"answer": {"api_error": "no_credential"}}, "is not signed in. Type claude"),
                 ({"answer": {"result": "Invalid key. Please run /login"}}, "not signed in"),
                 ({"answer": {"is_error": True, "result": "Overloaded."}},
-                 "did not answer: Overloaded. Try again:")):
+                 "did not answer: Overloaded. Try again:"),
+                # A hook of the person stops the question. Claude Code calls that a success.
+                ({"code": 0, "answer": {"num_turns": 0, "result": "Blocked by hook:\n[x]: no\n"}},
+                 "did not answer: Blocked by hook: [x]: no. Try again:"),
+                ({"code": 3, "answer": {"result": ""}}, "it ended with code 3")):
             with self.subTest(says=says):
                 self.says(**says)
                 code, said = self.setup("harness", "claude")
@@ -100,12 +104,44 @@ class ChatTest(SetupTestCase):
                 self.assertIn("claude", self.data()["harnesses"])
                 self.assertEqual(self.left(), [])
 
+    def test_it_is_tried_until_it_has_worked(self):
+        """`memfor setup` typed again does not call something ready that never worked."""
+        self.says(answer={"api_error": "no_credential"})
+        self.assertEqual(self.setup("harness", "claude")[0], 125)
+        for _ in range(2):
+            code, said = self.setup()
+            self.assertEqual(code, 125, said)
+            self.assertIn("is not signed in. Type claude", said)
+        self.assertNotIn("checked", self.data()["harnesses"]["claude"])
+        self.says()
+        self.assertIn("whether you trust the folder", self.done())
+        self.assertEqual(self.data()["harnesses"]["claude"]["checked"], "2.1.358")
+        self.says(answer={"api_error": "no_credential"})
+        self.assertNotIn("signed in", self.done())      # it is not asked any more
+        self.assertEqual(self.setup("harness", "claude")[0], 125)
+        self.assertNotIn("checked", self.data()["harnesses"]["claude"])
+        os.unlink(self.program("claude"))       # and what is gone cannot be tried
+        self.assertNotIn("Claude", self.done())
+
     def test_one_that_never_ends(self):
         with mock.patch.object(setupharness, "_CHAT_SECONDS", 0):
             code, said = self.setup("harness", "claude")
         self.assertEqual(code, 125)
         self.assertIn("it took longer than", said)
         self.assertEqual(self.left(), [])
+
+
+class NoMemoryTest(SetupTestCase):
+
+    def test_a_chat_is_tried_when_there_is_a_memory(self):
+        self.says(hooks=False)
+        said = self.done("harness", "claude")
+        self.assertIn("no chat was tried yet, because memfor knows no memory here", said)
+        self.assertNotIn("checked", self.data()["harnesses"]["claude"])
+        code, said = self.setup("--yes")
+        self.assertEqual(code, 125, said)
+        self.assertIn("the hook of memfor did not run in it", said)
+        self.assertTrue(os.path.isdir(self.place))
 
 
 class CodexTest(SetupTestCase):
@@ -126,6 +162,10 @@ class CodexTest(SetupTestCase):
         self.assertNotIn("without a question", said)
         self.assertFalse(os.path.exists(codexrules.path()))
         self.assertIn("codex", self.data()["harnesses"])
+        self.says()
+        self.done("--yes")      # makes the memory, and tries the rules once more
+        self.assertTrue(os.path.isfile(codexrules.path()))
+        self.assertEqual(self.data()["harnesses"]["codex"]["checked"], "2.1.358")
 
     def test_a_file_of_somebody_else(self):
         self.write(codexrules.path(), "# my own\n")

@@ -29,6 +29,8 @@ import agentware_lib.ops.codexopts as codexopts  # noqa: E402
 import agentware_lib.ops.harnessopts as harnessopts  # noqa: E402
 import agentware_lib.ops.startcmd as startcmd  # noqa: E402
 
+#: What Codex is opened with where `memfor setup harness codex` was never typed.
+ASKS = r"memfor: Codex will ask before each save\. To stop that:  .*memfor setup harness codex"
 #: Every command that is reserved, as if it were there: it says what it was given.
 STATUS = "tests_unit_ops_test_startcmd_status"
 #: Written out here once more: a name that falls out of the list of the program would
@@ -283,7 +285,8 @@ class StartTest(LineTestCase):
         with open(os.path.join(self.folder("code", "shop", ".git"), "HEAD"), "w") as f:
             f.write("ref: refs/heads/main\n")
         said = self.opens("./shop", "--team", "work/ops", "--harness", "codex")
-        self.assertEqual(said, "memfor: shop, Codex, team ops (you typed it).\n")
+        self.assertRegex(said, "^%s\\n%s\n$" % (re.escape(
+            "memfor: shop, Codex, team ops (you typed it)."), ASKS))
         record = self.record()
         want = {"KIND": "chat", "ROLE": "work", "TEAM_ID": "id-work-ops", "TEAM": "ops",
                 "REPO_NAME": "work", "ME": "a.miller", "HARNESS": "codex",

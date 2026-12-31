@@ -497,12 +497,12 @@ class CodexTest(HarnessTestCase):
         self.assertFalse(os.path.exists(b))
 
     def test_a_folder_without_git(self):
-        """Without a profile, on Windows, Codex decides by itself, and nothing is said."""
+        """Without a profile, on Windows, Codex decides by itself: no word about git."""
         bare = self.folder("bare")
         self.open([("shell", "echo x > " + quoted(bare + "/a"))], "exec", "--json", "hi",
                   project=bare)
         self.assertFalse(os.path.exists(bare + "/a"))
-        self.assertEqual(self.started.says, [saystart.told("no git")] if WALL else [])
+        self.assertEqual(self.started.says, [*map(saystart.told, ["no git"] * WALL + ["Codex asks"])])
 
     def test_what_the_chat_gets(self):
         """The hand-over in every command, the texts of the person in front of ours,

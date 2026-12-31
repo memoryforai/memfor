@@ -50,10 +50,11 @@ WITH_VALUE = frozenset((
 IMAGES = ("-i", "--image")          # takes all words up to the next option
 WINDOWS = os.name == "nt"
 MAC = sys.platform == "darwin"
+#: Words with which every command runs, without a sandbox and without a question.
+_NO_QUESTIONS = ("--dangerously-bypass-approvals-and-sandbox", "--yolo")
 #: Words that choose a sandbox. The last one takes `workspace-write` and lets a model
 #: approve what leaves it.
-_OWN_SANDBOX = ("-s", "--sandbox", "--dangerously-bypass-approvals-and-sandbox", "--yolo",
-                "--approve-for-me")
+_OWN_SANDBOX = ("-s", "--sandbox") + _NO_QUESTIONS + ("--approve-for-me",)
 #: Subcommands that open a chat which they do not name before.
 _ANY_CHAT = ("fork", "agents", "queue")
 #: Words with which another program runs the commands of the chat: one that is there
@@ -113,6 +114,12 @@ def _lock(own, words, role):
     if role != "plan" and (_typed_sandbox(words, role)[0] or _set_sandbox(own) == "own"):
         return "guard, own sandbox"
     return "guard, reviewer" if _asks_a_model(own, words) else "wall"
+
+
+def never_asks(words, role):
+    """Has the person typed that every command runs, without a sandbox and a question? A
+    leading chat does not get such a word."""
+    return role != "plan" and any(name in _NO_QUESTIONS for name, _, _ in _typed(words))
 
 
 def _asks_a_model(own, words):
@@ -519,6 +526,7 @@ _EXPORTS = [
     "IMAGES",
     "argv",
     "lock_of",
+    "never_asks",
 ]
 
 __all__ = list(_EXPORTS)

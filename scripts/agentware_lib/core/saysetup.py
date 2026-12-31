@@ -168,6 +168,8 @@ _TOLD = {
                   "{reason}. It was not set up.",
     "memory of Claude": "In memfor chats, memfor remembers for you; Claude Code's own memory "
                         "is off there.",
+    "tried later": "no chat was tried yet, because memfor knows no memory here. Set one up "
+                   "first, then a chat is tried:  {setup}",
     "not signed in": "Claude Code is not signed in. Type claude once, sign in, and repeat:  "
                      "{harness_claude}",
     "no mark": "a chat was tried, and the hook of memfor did not run in it. In such a chat "

@@ -37,6 +37,7 @@ START_MODULES = (
     ("tests.integration.test_session_shell", SYSTEMS, ""),
     ("tests.integration.test_setup", SYSTEMS, ""),
     ("tests.integration.test_setup_before", SYSTEMS, ""),
+    ("tests.integration.test_setup_harness", SYSTEMS, ""),
     ("tests.integration.test_setup_old_memory", SYSTEMS, ""),
     ("tests.integration.test_setup_session", SYSTEMS, ""),
     ("tests.integration.test_start", SYSTEMS, ""),
@@ -154,6 +155,7 @@ START_MODULES = (
 #: (`leave_to_start_yml`) and a run of the suite prints their names.
 NEEDS_REAL_PROGRAMS = (
     "tests.integration.test_harness_present",
+    "tests.integration.test_setup_harness",
     "tests.integration.test_start_codex",
     "tests.integration.test_start_gate",
     "tests.integration.test_start_harness",
