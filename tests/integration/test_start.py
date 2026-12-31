@@ -250,6 +250,10 @@ class MemforTest(StartTestCase):
         super().setUp()
         self.shop = self.folder("code", "shop")
         self.programs["codex"] = os.path.realpath(sys.executable)
+        # Else memfor puts an option in front there, and Python takes it for its own. What
+        # holds without this line: test_startcmd, test_codexopts and test_start_codex.
+        self.write(os.path.join(self.home, ".codex", "config.toml"),
+                   '[windows]\nsandbox = "elevated"\n')
         self.got = self.write(os.path.join(self.tmp, "got.py"), GOT)
         bin_ = self.folder("bin")
         jq = self.write(os.path.join(bin_, "jq" + (".exe" if os.name == "nt" else "")), "")
@@ -279,11 +283,9 @@ class MemforTest(StartTestCase):
         self.write(os.path.join(self.folder("code", "shop", ".git"), "HEAD"), "")
         got, said = self.memfor("--team", "ops", *words, **outer)
         self.assertEqual(said, "memfor: shop, Codex, team ops (you typed it).\n")
-        # On Windows no profile can open the project: its sandbox closes no folder.
-        front = ["--add-dir", self.shop] if os.name == "nt" else []
-        found = got["words"][len(front):]
-        self.assertEqual(got["words"][:len(front)] + found[:4] + found[-2:], front + words[2:])
-        self.assertEqual(set(found[4:-2:2]), {"-c"})    # ours, in front of a bare `--`
+        ours = got["words"][4:-2]       # the options of memfor stand before a `--`
+        self.assertEqual(got["words"][:4] + got["words"][-2:], words[2:])
+        self.assertEqual(set(ours[::2]), {"-c"})
         self.assertTrue(os.path.samefile(got["folder"], REPO_ROOT))
         record = startrecord.read(got["env"][startrecord.VARIABLE])
         self.assertEqual((record["TEAM"], record["PROJECT"]), ("ops", self.shop))

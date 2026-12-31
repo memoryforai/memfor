@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import tomllib
 import unittest
+from unittest import mock
 
 from _ci_gate import leave_to_start_yml as load_tests  # noqa: F401
 
@@ -104,19 +105,18 @@ class ChatTest(CodexChatTestCase):
             with self.assertRaises(startrecord.Refused) as caught:
                 self.open([], "exec", "resume", number, "hi")
             self.assertEqual((caught.exception.situation, model.requests), ("other chat", []))
-        real, self.program = self.program, self.program + ["exec", "resume", number]
-        try:
-            model = self.open([("shell", "echo this step was done in the first start"),
-                               ("shell", self.agentware + LEARN % "two"),
-                               ("shell", self.agentware + " recall note")],
-                              "--json", "hi", *FREELY)
-        finally:
-            self.program = real
-        self.assertIn("a marker of before", json.dumps(model.requests))
-        for answer in model.answers()[1:]:
-            self.assertIn("this chat (%s) belongs to another team." % number, answer)
-        self.assertFalse(os.path.exists(self.note("two")))
-        self.assertFalse(startrecord.has_file(number))
+        done = [("shell", "echo this step was done before")]
+        for words in ([FREELY] if NT else [[], ["--yolo"]]):
+            with mock.patch.object(codexopts, "_chat_is_ours"):     # the check of the start
+                model = self.open(done + [("shell", self.agentware + LEARN % "two"),
+                                          ("shell", self.agentware + " recall note")],
+                                  "exec", "--json", "resume", number, "hi", *words)
+            self.assertIn("a marker of before", json.dumps(model.requests))
+            for answer in model.answers()[len(done):]:
+                self.assertIn("this chat (%s) belongs to another team." % number, answer)
+            self.assertFalse(os.path.exists(self.note("two")))
+            self.assertFalse(startrecord.has_file(number))
+            done *= 3
 
     def test_a_sandbox_of_the_person_in_a_chat_that_goes_on(self):
         """`exec resume` and `exec fork` know neither --add-dir nor --sandbox. In front of

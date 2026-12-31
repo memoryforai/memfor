@@ -25,6 +25,7 @@ from unittest import mock
 import agentware_lib.core.mayuse as mayuse  # noqa: E402
 import agentware_lib.core.saystart as saystart  # noqa: E402
 import agentware_lib.core.teamname as teamname  # noqa: E402
+import agentware_lib.ops.codexopts as codexopts  # noqa: E402
 import agentware_lib.ops.harnessopts as harnessopts  # noqa: E402
 import agentware_lib.ops.startcmd as startcmd  # noqa: E402
 
@@ -380,10 +381,12 @@ class StartTest(LineTestCase):
         self.assertTrue(os.path.isfile(path))
         said = self.opens("--team", "ops", "--harness", "codex", "./shop", "--", "exec", "hi")
         line = self.opened[0]
-        self.assertEqual(line[1:3], ["exec", "hi"])
+        # On Windows no profile opens the project, so an option does, in front of the words.
+        front = ["--add-dir", self.record()["PROJECT"]] if codexopts.WINDOWS else []
+        self.assertEqual(line[1:4 + len(front)], front + ["exec", "hi", "-c"])
         self.assertIn("shell_environment_policy.set.AGENTWARE_KNOWLEDGE_DIR=" + json.dumps(
             self.record()["MEMORY"], ensure_ascii=False), line)
-        if os.name == "nt":  # no profile holds there, so none is handed over
+        if codexopts.WINDOWS:  # no profile holds there, so none is handed over
             self.assertFalse([w for w in line if "permissions" in w.partition("=")[0]])
             self.assertNotIn(saystart.told("no git"), said)
         else:
