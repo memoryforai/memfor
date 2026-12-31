@@ -13,6 +13,7 @@ from tests.unit.ops._send_support import OPS_LIST, SendTestCase, lines
 
 import agentware_lib.core.wholefile as wholefile  # noqa: E402
 import agentware_lib.ops.fetchedlook as fetchedlook  # noqa: E402
+import agentware_lib.ops.savebranch as savebranch  # noqa: E402
 import agentware_lib.ops.saver as saver  # noqa: E402
 import agentware_lib.ops.savewritten as savewritten  # noqa: E402
 from tests.unit.ops._gitenv_support import gitenv  # noqa: E402
@@ -67,7 +68,8 @@ class SavewrittenTest(SendTestCase):
 
     def register(self):
         import agentware_lib.core.say as say
-        return say.suggest(["agentware", "team", "register", "NAME", "--handle", "HANDLE"])
+        return say.suggest(["agentware", "--repo", savebranch.where(self.clone), "team",
+                            "register", "NAME", "--handle", "HANDLE"])
 
     def test_a_text_that_lies_aside_changes_the_exit_code(self):
         self.he({OPS_LIST: lines("his")})
