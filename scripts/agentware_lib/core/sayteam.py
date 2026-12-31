@@ -45,6 +45,8 @@ _SAID = {
     "no id": "{why}\nNothing was changed.",
     "unreadable": "{root}/teams/registry.json cannot be read: {why}.\nNothing was "
                   "changed.",
+    "newer memory": "the folder teams/{team} is there already, and a newer memfor has made it. "
+                    "Update this one.\nNothing was made.",
     "one more": _BESIDE,
     "next": "To open chats with it, type once:  {setup}",
     "not entered": "The team {team} stands in the member list, and your settings do not know "

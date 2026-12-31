@@ -51,6 +51,8 @@ EXCEPTIONS = (
      "Builds a repository of its own in a folder that it throws away."),
     (SAY, {"commit", "merge", "pull", "push"},
      "Lines that a person can type. This module starts no program."),
+    (OPS + "memorymake.py", {"commit"},
+     "The first commit of a repository that it has just made and nobody else has."),
 )
 
 #: What makes a commit, joins two states or sends. `add`, `fetch`, `tag` and the

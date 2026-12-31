@@ -159,6 +159,13 @@ START_ROWS = (
      LOCAL, 33, "tests.unit.core.test_cmdline",
      "take the text from the line: after a line break the rest of a note is lost, and it "
      "is still reported as saved"),
+    ("kb:a-new-memory-is-ready-or-not-there", "kb_integrity",
+     "One function makes a memory (`ops.memorymake`): repository, member list, folder, "
+     "id, templates and today's form, in one commit; whoever calls again goes on where a "
+     "kill has cut, and nobody else's folder is touched",
+     LOCAL, 22, "tests.unit.ops.test_memorymake",
+     "leave out `.initialized`: the first chat of a new memory hears FIRST_RUN and is "
+     "sent into the onboarding"),
 )
 
 START_PROBES = {
@@ -299,5 +306,11 @@ START_PROBES = {
         "path": "scripts/agentware_lib/core/cmdline.py",
         "find": "        if places != [at] or len(self.typed) > behind:",
         "replace": "        if False:"
+    },
+    "kb:a-new-memory-is-ready-or-not-there": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/memorymake.py",
+        "find": "    initialized(folder, me)\n    # Written",
+        "replace": "    # Written"
     },
 }

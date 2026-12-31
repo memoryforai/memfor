@@ -1075,6 +1075,11 @@
     {
       "layer": "lib",
       "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/memorymake.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
       "path": "scripts/agentware_lib/ops/metrics/__init__.py"
     },
     {
@@ -4115,6 +4120,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/ops/_cut_support.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/ops/_decommit_support.py"
     },
     {
@@ -4436,6 +4446,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/ops/test_looptrace.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/ops/test_memorymake.py"
     },
     {
       "layer": "tests",
@@ -6223,6 +6238,7 @@
         "agentware_lib.features.aftercommand",
         "agentware_lib.features.migratecmd",
         "agentware_lib.knowledge.index.indexlock",
+        "agentware_lib.ops.memorymake",
         "agentware_lib.ops.metrics.usagecount",
         "agentware_lib.ops.metrics.usageday",
         "agentware_lib.ops.metrics.usagedue",
@@ -6361,6 +6377,7 @@
         "agentware_lib.ops.fleet.fleetreport",
         "agentware_lib.ops.fleet.fleetshard",
         "agentware_lib.ops.freshness",
+        "agentware_lib.ops.memorymake",
         "agentware_lib.ops.metrics.metricsemit",
         "agentware_lib.ops.metrics.usageconsent",
         "agentware_lib.ops.metrics.usagecount",
@@ -6687,6 +6704,7 @@
         "agentware_lib.features.graphdag.graphlane",
         "agentware_lib.features.pkgapply",
         "agentware_lib.ops.audit",
+        "agentware_lib.ops.memorymake",
         "agentware_lib.ops.reviewremediate",
         "agentware_lib.retrieval.ledger",
         "agentware_lib.retrieval.regressiongate.abgate"
@@ -6767,6 +6785,7 @@
         "agentware_lib.ops.checkuphealth",
         "agentware_lib.ops.gitenv",
         "agentware_lib.ops.kbgit",
+        "agentware_lib.ops.memorymake",
         "agentware_lib.ops.metrics.metricsemit",
         "agentware_lib.ops.metrics.usagechats",
         "agentware_lib.ops.metrics.usageloops",
@@ -7033,6 +7052,7 @@
         "agentware_lib.ops.fleet.fleetshard",
         "agentware_lib.ops.harnessopts",
         "agentware_lib.ops.kbstage",
+        "agentware_lib.ops.memorymake",
         "agentware_lib.ops.namedplaces",
         "agentware_lib.ops.orglint",
         "agentware_lib.ops.orgmigrate",
@@ -7695,6 +7715,7 @@
         "agentware_lib.core.placecheck",
         "agentware_lib.features.aftercommand",
         "agentware_lib.ops.fetchedlook",
+        "agentware_lib.ops.memorymake",
         "agentware_lib.ops.savehidden",
         "agentware_lib.ops.savehome",
         "agentware_lib.ops.savelist",
@@ -7815,6 +7836,7 @@
         "agentware_lib.ops.harnessopts",
         "agentware_lib.ops.hookadds",
         "agentware_lib.ops.kbstage",
+        "agentware_lib.ops.memorymake",
         "agentware_lib.ops.metrics.usageswitch",
         "agentware_lib.ops.orgmigrate",
         "agentware_lib.ops.planauthor.planedit",
@@ -9580,6 +9602,7 @@
         "agentware_lib.cli",
         "agentware_lib.features.aftercommand",
         "agentware_lib.features.pkgupdater",
+        "agentware_lib.ops.memorymake",
         "agentware_lib.ops.prefercapture"
       ],
       "dependency_direction": "features -> core, knowledge, ops, retrieval",
@@ -11903,6 +11926,7 @@
         "agentware_lib.ops.hookadds",
         "agentware_lib.ops.kbgit",
         "agentware_lib.ops.kbsync",
+        "agentware_lib.ops.memorymake",
         "agentware_lib.ops.saveadded",
         "agentware_lib.ops.saveagain",
         "agentware_lib.ops.saveanswer",
@@ -12486,6 +12510,51 @@
       "owns": "the deterministic, read-only per-session trace derivation — * raw-IO trimming (_trace_io); * main-phase tool-use token shares, cached (_main_tooluse_token_shares + _main_tooluse_token_shares_uncached); * per-session step extraction, cached (_trace_steps_for_session + _trace_steps_for_session_uncached); * session-dir discovery + per-iteration windowing (_trace_session_dirs / _trace_iteration_windows / _iteration_for_ts); * the trace report (derive_trace).",
       "path": "scripts/agentware_lib/ops/looptrace.py",
       "test_file": "tests/unit/ops/test_looptrace.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "NotMade",
+        "_first_commit",
+        "_git_folder",
+        "_is_empty",
+        "_member_list",
+        "_pointing_at",
+        "_set",
+        "_templates",
+        "being_made",
+        "entered",
+        "initialized",
+        "inside_git",
+        "may_make",
+        "repository",
+        "team_folder"
+      ],
+      "depended_on_by": [
+        "agentware_lib.ops.team"
+      ],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [
+        "agentware_lib.core.config.sessionplace",
+        "agentware_lib.core.dates",
+        "agentware_lib.core.jobrecord",
+        "agentware_lib.core.kblayout",
+        "agentware_lib.core.orgkeys",
+        "agentware_lib.core.teamid",
+        "agentware_lib.core.wholefile",
+        "agentware_lib.features.migratecmd",
+        "agentware_lib.ops.gitenv",
+        "agentware_lib.ops.savebranch",
+        "agentware_lib.ops.team",
+        "agentware_lib.ops.templaterefresh"
+      ],
+      "layer": "ops",
+      "name": "agentware_lib.ops.memorymake",
+      "not_owns": "the folders of a team and the member list (agentware_lib.ops.team); the steps up to today's form (agentware_lib.features.migratecmd); which folder a person gets, and the settings (agentware_lib.features.placesetup); the ids (agentware_lib.core.teamid).",
+      "owns": "repository(), a new repository with one team in it, and team_folder(), the folder of a new team in a repository that is there; both finish what a killed call began. initialized(), a small file that a team needs beside its notes. inside_git(), may a memory be made here; being_made() and entered(), the mark of a repository whose making has not come to its end.",
+      "path": "scripts/agentware_lib/ops/memorymake.py",
+      "test_file": "tests/unit/ops/test_memorymake.py",
       "test_file_present": true,
       "verbs": []
     },
@@ -14818,6 +14887,7 @@
       ],
       "depended_on_by": [
         "agentware_lib.ops.branchword",
+        "agentware_lib.ops.memorymake",
         "agentware_lib.ops.saveagain",
         "agentware_lib.ops.saveanswer",
         "agentware_lib.ops.savecopy",
@@ -16478,6 +16548,7 @@
         "registry_path"
       ],
       "depended_on_by": [
+        "agentware_lib.ops.memorymake",
         "agentware_lib.ops.orglint",
         "agentware_lib.ops.orgmigrate"
       ],
@@ -16496,11 +16567,12 @@
         "agentware_lib.core.startrecord",
         "agentware_lib.core.teamname",
         "agentware_lib.core.wholefile",
+        "agentware_lib.ops.memorymake",
         "agentware_lib.ops.teamsave"
       ],
       "layer": "ops",
       "name": "agentware_lib.ops.team",
-      "not_owns": "the org-invariant lint (lint_org / cmd_org_lint, still RESIDENT in scripts/agentware -- a later seam); the fleet telemetry/reporter + org/template lint + the fleet org-root resolver _fleet_org_root (ops.fleet); and fleet provenance emit (emit_onboarding_metric -> ops.metrics).",
+      "not_owns": "what makes a new team ready for its first chat, `.initialized`, its id and its templates (ops.memorymake, which `team create` calls); the org-invariant lint (lint_org / cmd_org_lint, still RESIDENT in scripts/agentware -- a later seam); the fleet telemetry/reporter + org/template lint + the fleet org-root resolver _fleet_org_root (ops.fleet); and fleet provenance emit (emit_onboarding_metric -> ops.metrics).",
       "owns": "(1) the org team-membership registry primitives -- the registry path resolver (registry_path), the tolerant read-only parser (load_registry), the O5 membership validation (registry_membership_errors: well-formed + UNIQUE (user, team) rows + known-team refs), and the idempotent member-add mutation (_registry_add_member); and (2) the team onboarding surface (moved in wave-6 seam 17, once NON_INDEXED_DIRS/ _ensure_kb_gitignore landed in core.kblayout): the canonical-structure scaffolder _scaffold_team_dir, its `team list|create|register` handler cmd_team, and the `team` parser registrar register_team.",
       "path": "scripts/agentware_lib/ops/team.py",
       "test_file": "tests/unit/ops/test_team.py",
@@ -16572,7 +16644,8 @@
         "shipped_templates_dir"
       ],
       "depended_on_by": [
-        "agentware_lib.features.migratecmd"
+        "agentware_lib.features.migratecmd",
+        "agentware_lib.ops.memorymake"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [

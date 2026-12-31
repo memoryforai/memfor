@@ -86,7 +86,9 @@ class _TeamCase(unittest.TestCase):
         os.makedirs(self.org)
         self.config_writes = []
         self._patch(config, "HOME_CONFIG", os.path.join(self.root, "config.env"))
-        self._patch(config, "resolve_org_root", lambda: self.org)
+        # As the real one: a variable goes first, and whoever makes a team sets it.
+        self._patch(config, "resolve_org_root",
+                    lambda: os.environ.get("AGENTWARE_ORG_ROOT") or self.org)
         self._patch(config, "require_knowledge_dir", lambda: "")
         self._patch(config, "_set_config_value",
                     lambda k, v: self.config_writes.append((k, v)))
@@ -96,6 +98,8 @@ class _TeamCase(unittest.TestCase):
         home = mock.patch.dict(os.environ, HOME=self.root, USERPROFILE=self.root)
         home.start()
         self.addCleanup(home.stop)
+        # In a chat it names the memory of the person: no test may follow it there.
+        os.environ.pop("AGENTWARE_ORG_ROOT", None)
 
     def _patch(self, obj, name, value):
         old = getattr(obj, name)
@@ -309,7 +313,7 @@ class TeamJoinTest(_TeamCase):
     def test_create_scaffolds_a_team_that_does_not_exist(self):
         rc, out, err = self.run_cmd(team_cmd="create", name="platform")
         self.assertEqual((rc, err), (
-            0, "memfor: saved: teams/platform/MAIN.md and 3 more.\n"
+            0, "memfor: saved: teams/platform/MAIN.md and 9 more.\n"
                "memfor: To open chats with it, type once:  %s setup\n"
                % typedline.program("memfor")))
         self.assertIn("team create: alice -> platform", out)

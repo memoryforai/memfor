@@ -9,7 +9,8 @@ _ensure_kb_gitignore landed in core.kblayout): the canonical-structure scaffolde
 _scaffold_team_dir, its `team list|create|register` handler cmd_team, and the `team`
 parser registrar register_team.
 
-Does NOT own: the org-invariant lint (lint_org / cmd_org_lint, still RESIDENT in
+Does NOT own: what makes a new team ready for its first chat, `.initialized`, its id and
+its templates (ops.memorymake, which `team create` calls); the org-invariant lint (lint_org / cmd_org_lint, still RESIDENT in
 scripts/agentware -- a later seam); the fleet telemetry/reporter + org/template lint +
 the fleet org-root resolver _fleet_org_root (ops.fleet); and fleet provenance emit
 (emit_onboarding_metric -> ops.metrics).
@@ -343,11 +344,11 @@ def _write_team(args, sub, org_root, team, handle, new):
         copy = getattr(args, "new_id", False) and team in placecheck.teams_here(org_root)
         if sub == "register" and not copy and not _is_listed(org_root, team):
             return None
-        made = _team_folder(args, sub, org_root, team)
+        made = _team_folder(args, sub, org_root, team, handle)
         return made, _registry_add_member(org_root, handle, team)
 
 
-def _team_folder(args, sub, org_root, team):
+def _team_folder(args, sub, org_root, team, handle):
     """The folder and the id of the team, before the member list names it
     -> the id of a team that `create` puts into the member list, or None.
     """
@@ -360,8 +361,13 @@ def _team_folder(args, sub, org_root, team):
     id_ = teamsave.number(org_root, team, made, another)
     creates = sub == "create" and not listed
     if creates:
-        _scaffold_team_dir(org_root, team)
-    if id_:
+        # Function-local: memorymake makes the folder with the parts of this module.
+        import agentware_lib.ops.memorymake as memorymake
+        try:
+            memorymake.team_folder(org_root, team, handle, id_)
+        except memorymake.NotMade as exc:
+            raise teamsave.Refused(exc.situation, team=team) from exc
+    elif id_:
         teamsave.write(org_root, team, id_)
     return teamsave.ids(org_root).get(team) if creates else None
 
