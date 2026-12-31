@@ -83,7 +83,8 @@ TIERS = ("unit", "gates", "integration", "e2e")
 #: its place by itself. `share_errors`: each module stands in exactly one, or nothing runs.
 #: As one run `integration` took 38 minutes of GitHub's Mac on 29 December 2026 while the
 #: other cores had nothing to do, more than half of it for one table, `test_private_stays`.
-#: `unit` took 39 minutes on 31 December 2026; "saving" is half of that.
+#: `unit` took 39 minutes on 31 December 2026; "saving" is half of that. "typed", what a
+#: person types in real processes, is half of what was left of `integration` then.
 SHARES = {
     "unit": {
         "saving": (
@@ -107,6 +108,17 @@ SHARES = {
             "tests.integration.test_no_lock_no_write",
             "tests.integration.test_private_inside",
             "tests.integration.test_two_clones",
+        ),
+        "typed": (
+            "tests.integration.test_older_engine",
+            "tests.integration.test_own_places",
+            "tests.integration.test_printed_lines",
+            "tests.integration.test_refused_half_way",
+            "tests.integration.test_renamed_team",
+            "tests.integration.test_setup",
+            "tests.integration.test_setup_session",
+            "tests.integration.test_writers_save",
+            "tests.integration.test_wrong_place",
         ),
         "rest": None,
     },

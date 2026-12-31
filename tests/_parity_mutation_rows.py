@@ -553,8 +553,8 @@ MUTATION_PROBES = {
     "mod:mutation-sweep-runs-in-ci": {
         "kind": "replace",
         "path": "tests/_ci_gate.py",
-        "find": "        _stage(\"parity-sweep\", \"parity mutation sweep (every curated row)\",",
-        "replace": "        _stage(\"parity-sweep-RENAMED\", \"parity mutation sweep (every curated row)\","
+        "find": "    ] + _sweep_stages() + _suite_stages() + _start_stages()",
+        "replace": "    ] + _suite_stages() + _start_stages()"
     },
     "docs:installed-template-refresh": {
         "kind": "replace",

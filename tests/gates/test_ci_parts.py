@@ -1,10 +1,10 @@
 """The full test in parts: `PARTS`, `--part` and `--verdict` of `tests/_ci_gate.py`.
 
-GitHub runs the full test on three Macs side by side, and a last job is green only if
+GitHub runs the full test in five parts, three at a time, and a last job is green only if
 every part is. What must never happen: a stage that stands in no part, or a part that did
 not run and is taken for a green one. That the workflow has a job for each part is held
 by `tests/gates/test_ci_workflow.py`. The same for a tier that runs in shares (`SHARES` of
-`tests/_suite_gate.py`) and for the two jobs of the profile `start` on Windows.
+`tests/_suite_gate.py`), for the sweep (`SHARES` of `tests/_parity_sweep.py`) and for the jobs of the profile `start` on Windows.
 """
 
 import contextlib
@@ -46,11 +46,17 @@ class PartsTest(unittest.TestCase):
         self.assertEqual(cg.part_errors(stages=cg.STAGES + (new,)),
                          ["stage brand-new stands in 0 parts, not in one"])
         for change, said in (
-                ({"wide": tuple(x for x in cg.PARTS["wide"] if not x.endswith("-rest"))},
+                ({"wide-rest": tuple(x for x in cg.PARTS["wide-rest"]
+                                     if not x.endswith("-rest"))},
                  "suite-integration-rest stands in 0"),
-                ({"wide": cg.PARTS["wide"] + ("parity-sweep",)}, "parity-sweep stands in 2"),
-                ({"sweep": ("parity-sweep",) * 2}, "parity-sweep stands in 2"),
-                ({"wide": cg.PARTS["wide"] + ("clone-health",)}, "clone-health is no stage"),
+                ({"wide-rest": cg.PARTS["wide-rest"] + ("parity-sweep-rest",)},
+                 "parity-sweep-rest stands in 2"),
+                ({"sweep-first": ("parity-sweep-first",) * 2},
+                 "parity-sweep-first stands in 2"),
+                ({"sweep-rest": ("parity-sweep-rest", "parity-sweep-first")},
+                 "parity-sweep-first stands in 2"),
+                ({"wide-rest": cg.PARTS["wide-rest"] + ("clone-health",)},
+                 "clone-health is no stage"),
                 ({"more": ()}, "part more has no stage")):
             broken = dict(cg.PARTS, **change)
             self.assertEqual(len(cg.part_errors(broken)), 1, broken)
@@ -71,7 +77,7 @@ class PartsTest(unittest.TestCase):
                      ("--part", "unit", "--profile", cg.START), ("--part", "saver"),
                      ("--part", "saver", "--profile", cg.START, "--stage", "parity")):
             self.assertEqual(self.main(*argv)[::2], (2, []), argv)
-        saved, cg.PARTS = cg.PARTS, dict(cg.PARTS, wide=("suite-gates",))
+        saved, cg.PARTS = cg.PARTS, dict(cg.PARTS, **{"wide-rest": ("suite-gates",)})
         try:
             code, said, ran = self.main("--part", "unit")
         finally:
@@ -93,7 +99,7 @@ class PartsTest(unittest.TestCase):
             code, said, _ran = self.main("--verdict", json.dumps(needs))
             self.assertEqual(code, 1, part)
             self.assertIn(part + ": not in `needs`", said)
-        for broken in ("", "{}", "null", "[]", "success", '{"sweep": "success"}'):
+        for broken in ("", "{}", "null", "[]", "success", '{"unit": "success"}'):
             self.assertEqual(self.main("--verdict", broken)[0], 1, broken)
 
     def test_start_the_parts_are_together_the_whole_profile(self):
@@ -213,7 +219,8 @@ class SharesTest(unittest.TestCase):
                 mock.patch.object(sg, "run_tier", return_value=(green, "", "")):
             codes = {share: [p[0] for p in sg.gate_tier(self.TIER, share=share)[0]]
                      for share in sg.SHARES[self.TIER]}
-        self.assertEqual(codes, {"table": ["STALE"], "saving": [], "rest": []})
+        self.assertEqual(codes, {"table": ["STALE"], "saving": [], "typed": [],
+                                 "rest": []})
 
 
 if __name__ == "__main__":

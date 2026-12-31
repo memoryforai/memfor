@@ -13,7 +13,8 @@ FIVE ARMS
 ---------
   A  STATIC COVERAGE -- every curated row carries a probe that parses under the
      closed grammar, names a path the tree actually has, and is not circular.
-     Costs milliseconds and needs no clone.
+     Costs milliseconds and needs no clone. The shares in which CI runs the
+     sweep hold each row exactly once.
   B  THE GRAMMAR IS FAIL-LOUD -- each applier changes the tree when it should
      and returns (False, reason) when it cannot. The silent no-op is the
      dangerous failure (it looks exactly like a missing capability), so each
@@ -38,6 +39,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = TESTS_DIR
 REPO = os.path.dirname(HERE)
@@ -77,6 +79,50 @@ class ProbeCoverageTest(unittest.TestCase):
         rows = sweep.curated_rows()
         self.assertGreater(len(rows), 60, "the curated table lost rows")
         self.assertTrue(all(spec for _rid, _t, spec in rows))
+
+
+class SharesTest(unittest.TestCase):
+    """CI runs the sweep on two Macs: every row runs on exactly one of them."""
+
+    def ids(self, *argv):
+        """The rows that this call would run."""
+        with mock.patch.object(sweep, "_run", side_effect=lambda rows, args: rows):
+            return [row_id for row_id, _t, _s in sweep.main(list(argv))]
+
+    def test_both_shares_together_are_the_whole_sweep(self):
+        self.assertEqual(sweep.share_errors(), [])
+        whole = self.ids("--all")
+        shares = [self.ids("--share", share) for share in sweep.SHARES]
+        self.assertEqual(len(shares), 2)
+        self.assertEqual(sorted(sum(shares, [])), sorted(whole))
+        self.assertEqual(len(set(whole)), len(whole))
+
+    def test_a_new_row_runs_in_the_last_share_by_itself(self):
+        rows = sweep.curated_rows() + [("kb:brand-new", SUBJECT, {})]
+        with mock.patch.object(sweep, "curated_rows", return_value=rows):
+            self.assertEqual(sweep.share_errors(), [])
+            self.assertNotIn("kb:brand-new", self.ids("--share", "first"))
+            self.assertEqual(self.ids("--share", "rest")[-1], "kb:brand-new")
+
+    def test_a_row_in_none_or_in_two_is_named_and_nothing_runs(self):
+        first, rest = sweep.SHARES["first"], [r[0] for r in sweep.share_rows("rest")]
+        for table, said in (
+                ({"first": first, "rest": tuple(rest[1:])},
+                 [rest[0] + " stands in 0 shares"]),
+                ({"first": first, "more": first[:1], "rest": None},
+                 [first[0] + " stands in 2 shares"]),
+                ({"first": first + ("kb:no-such-row",), "rest": None},
+                 ["names kb:no-such-row, which is no curated row"]),
+                ({"first": first, "more": (), "rest": None},
+                 ["the share more has no row"])):
+            with self.subTest(said), mock.patch.dict(sweep.SHARES, table, clear=True):
+                errors = sweep.share_errors()
+                self.assertEqual(len(errors), len(said), errors)
+                for part, error in zip(said, errors):
+                    self.assertIn(part, error)
+                self.assertEqual(sweep.check_probes(REPO), errors)
+                with self.assertRaisesRegex(SystemExit, "nothing was run"):
+                    self.ids("--share", "first")
 
 
 class MutationGrammarTest(unittest.TestCase):

@@ -212,7 +212,7 @@ class WorkflowRunsOnlyTheEntrypointTest(unittest.TestCase):
 
 
 class PartsAndLastJobTest(unittest.TestCase):
-    """`ci.yml`: one Mac for each part, and one last job that `main` requires.
+    """`ci.yml`: one job for each part, and one last job that `main` requires.
 
     GitHub takes a SKIPPED required check for a passed one, and it skips a job
     whose `needs` failed. So the last job must run whatever happened, wait for
@@ -232,6 +232,9 @@ class PartsAndLastJobTest(unittest.TestCase):
           NEEDS: ${{ toJSON(needs) }}
         run: python3 tests/_ci_gate.py --verdict "$NEEDS\""""
 
+    #: These wait for another part, so that three Macs are enough (see StartWorkflowTest).
+    WAITS = {"sweep-rest": "unit", "wide-rest": "sweep-first"}
+
     def setUp(self):
         self.text = _read(WORKFLOW_REL)
 
@@ -242,8 +245,11 @@ class PartsAndLastJobTest(unittest.TestCase):
 
     def part_problems(self, part, body):
         bad = []
-        if self.keys(body) != {"name": "part (%s)" % part, "steps": "",
-                               "runs-on": "macos-latest", "timeout-minutes": "45"}:
+        want = {"name": "part (%s)" % part, "steps": "", "runs-on": "macos-latest",
+                "timeout-minutes": "45"}
+        if part in self.WAITS:
+            want.update({"needs": "[%s]" % self.WAITS[part], "if": "${{ !cancelled() }}"})
+        if self.keys(body) != want:
             bad.append("%s has the keys %s" % (part, self.keys(body)))
         if tuple(run_lines(body)) != self.SETUP + (
                 "python3 tests/_ci_gate.py --part " + part,):
@@ -252,7 +258,8 @@ class PartsAndLastJobTest(unittest.TestCase):
                 or not re.search(r"(?m)^          fetch-depth: 0$", body) \
                 or not re.search(r"(?m)^          python-version: '3\.13'$", body):
             bad.append("%s has another checkout or Python" % part)
-        if re.search(r"(?m)^ *-? *(if|env|shell|continue-on-error):", body):
+        if re.search(r"(?m)^ *-? *(if|env|shell|continue-on-error):",
+                     body.partition("\n    steps:")[2]):
             bad.append("a step of %s has a condition" % part)
         return bad
 
@@ -283,11 +290,17 @@ class PartsAndLastJobTest(unittest.TestCase):
 
     def test_ciwf_a_planted_fault_in_the_jobs_is_red(self):
         entry, always = "python3 tests/_ci_gate.py", "    if: ${{ always() }}\n"
-        unit = self.text[self.text.index("  unit:\n"):self.text.index("  wide:\n")]
+        unit = self.text[self.text.index("  unit:\n"):self.text.index("  wide-first:\n")]
+        needs, waits = ("needs: [%s]" % ", ".join(cg.PARTS),
+                        "    needs: [unit]\n    if: ${{ !cancelled() }}\n")
         for old, new in (
                 # a part that the last job does not wait for, or that is gone
-                ("needs: [sweep, unit, wide]", "needs: [sweep, wide]"),
-                ("    needs: [sweep, unit, wide]\n", ""),
+                (needs, needs.replace(", wide-rest", "")),
+                ("    " + needs + "\n", ""),
+                # a second half that begins at once, or is skipped after a red part
+                (waits, ""),
+                (waits, "    needs: [unit]\n"),
+                (waits, waits.replace("unit", "sweep-first")),
                 (unit, ""),
                 (unit, unit + unit.replace("unit", "more")),
                 # the last job is skipped, or takes cancelled for green
@@ -295,7 +308,7 @@ class PartsAndLastJobTest(unittest.TestCase):
                 ("\n" + always, "\n    if: ${{ !cancelled() }}\n"),
                 ("\n" + always, "\n    if: ${{ !contains(needs.*.result, 'failure') }}\n"),
                 ("    " + always, ""),
-                ("${{ toJSON(needs) }}", "${{ toJSON(needs.sweep) }}"),
+                ("${{ toJSON(needs) }}", "${{ toJSON(needs.unit) }}"),
                 ("name: gate (tests/_ci_gate.py)", "name: gate"),
                 # a red that does not count
                 ('--verdict "$NEEDS"', '--verdict "$NEEDS" || true'),
@@ -308,7 +321,7 @@ class PartsAndLastJobTest(unittest.TestCase):
                  "        if: ${{ github.event_name == 'push' }}"),
                 ("jobs:\n", "defaults:\n  run:\n    shell: bash {0} || true\njobs:\n"),
                 # other commands, also behind the one that is allowed
-                ("--part unit", "--part wide"),
+                ("--part unit", "--part wide-rest"),
                 ("--part unit", "--stage suite-unit-rest"),
                 ("--part unit", "--part unit && python3 -m unittest tests.x"),
                 ("run: " + entry + " --part unit",
@@ -501,6 +514,9 @@ class FiveMacsTest(unittest.TestCase):
         # through a job of another system it is still one after the other
         self.assertEqual(self.at_once(ci, start.replace(waits, "    needs: [linux]\n").replace(
             "    name: start (linux)\n", "    name: start (linux)\n" + waits)), 5)
+        # and in ci.yml: a second half that does not wait asks for one more
+        for part in ("unit", "sweep-first"):
+            self.assertEqual(self.at_once(ci.replace("needs: [%s]" % part, ""), start), 6)
 
 
 class StageTableCoversTheTaskTest(unittest.TestCase):
