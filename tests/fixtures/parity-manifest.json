@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 660,
+    "rows": 661,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 133,
@@ -42,7 +42,7 @@
       "dream_maintenance": 7,
       "env_config": 83,
       "evaluation_quality": 4,
-      "kb_integrity": 94,
+      "kb_integrity": 95,
       "loop_orchestration": 7,
       "modularity": 21,
       "org_team": 7,
@@ -51,13 +51,13 @@
       "test_corpus": 256
     },
     "by_status": {
-      "required": 649,
+      "required": 650,
       "excluded": 5,
       "superseded": 6
     },
     "by_verification": {
       "generated": 485,
-      "curated": 170,
+      "curated": 171,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -173,6 +173,7 @@
         29,
         30,
         31,
+        32,
         53,
         57,
         91
@@ -5187,6 +5188,27 @@
           "kind": "replace",
           "path": "scripts/agentware_lib/ops/saveserver.py",
           "find": "    if up and not gitobjects.contains(clone.top, new, up):",
+          "replace": "    if False:"
+        }
+      }
+    },
+    {
+      "id": "kb:the-status-says-wall-or-guard",
+      "dimension": "kb_integrity",
+      "capability": "`memfor status` (`ops.statuscmd`): the team, the memory, what is not in git or not sent and why, and what closes the other memories to this chat; it says \"wall\" only if nothing is known that leads out",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_statuscmd",
+        "mutation": "call a chat that was opened before the sandbox was on closed by a wall: the person trusts a lock that is not there",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/harnessopts.py",
+          "find": "    if now == \"wall\" and lock != \"wall\":",
           "replace": "    if False:"
         }
       }

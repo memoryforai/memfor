@@ -2,14 +2,15 @@
 
 Owns: options(), the arguments, variables and files with which a start opens its harness;
 the settings file of Claude Code beside the start record, with the lines of our hook in
-it; the words of the person that no
+it; lock_of(), what closes the other memories to a chat, a wall or which guard; the words of the person that no
 harness gets; SAVING_WORDS, the one list of commands that may write a note from inside a
 sandbox.
-Does NOT own: the arguments of Codex (ops.codexopts); what the hook decides (ops.gate);
+Does NOT own: the arguments of Codex (ops.codexopts); whether the sandbox of Claude Code
+closes anything (ops.shelllock); what the hook decides (ops.gate);
 which places are closed (ops.closedplaces); the start itself, the program and the
 variables of the calling shell that are dropped (ops.startcmd).
 Layer deps: ops -> core (config.mysettings, mayuse, orgkeys, saystart, startrecord,
-wholefile), ops.closedplaces and ops.codexopts.
+wholefile), ops.closedplaces, ops.codexopts and ops.shelllock.
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 Nothing here changes a file of the person. All that memfor wants stands in the options of
@@ -33,6 +34,7 @@ import agentware_lib.core.startrecord as startrecord
 import agentware_lib.core.wholefile as wholefile
 import agentware_lib.ops.closedplaces as closedplaces
 import agentware_lib.ops.codexopts as codexopts
+import agentware_lib.ops.shelllock as shelllock
 
 #: argv: every argument for the harness, without the program. environ: {name: text}, or
 #: None for a name that has to go. files: what was written; it lies beside the record and
@@ -111,13 +113,48 @@ def _claude(record, project, role, words, settings):
     path = record.beside(".claude.json")
     wholefile.write_whole(path, json.dumps(
         _claude_settings(record, project, settings), indent=1) + "\n", 0o600)
-    return ["--settings", path, "--agent", PERSONAS[role]] + words, [path], []
+    files = [path] + _note_lock(record, settings, shelllock.look(record["ENGINE"])[0])
+    return ["--settings", path, "--agent", PERSONAS[role]] + words, files, []
 
 
 def _codex(record, project, role, words, settings):
-    argv, says = codexopts.argv(record, project, role, words, settings, PERSONAS[role],
-                                _handed(record, project))
-    return argv, [], says
+    argv, says, lock = codexopts.argv(record, project, role, words, settings, PERSONAS[role],
+                                      _handed(record, project))
+    return argv, _note_lock(record, settings, lock), says
+
+
+# --- what closes the other memories ------------------------------------------------
+def _note_lock(record, settings, lock):
+    """Note with what this chat is opened, for `memfor status`: later nobody can see it."""
+    path = record.beside(".lock.json")
+    wholefile.write_whole(path, json.dumps(
+        {"lock": lock if settings is not None else None}) + "\n", 0o600)
+    return [path]
+
+
+def lock_of(record, noted=True):
+    """What closes the other memories to the chat of this record: "wall" or the name of a
+    guard in saystart.told(), with its parts; (None, {}) if it was opened without any
+    lock. `noted=False`: to a chat that would be opened now.
+    """
+    lock = "wall"
+    if noted:
+        try:
+            with open(record.beside(".lock.json"), encoding="utf-8") as f:
+                lock = json.load(f)["lock"]
+        except (OSError, ValueError, KeyError, TypeError):  # not opened by this code
+            return "guard, unknown", {}
+        if lock is None:
+            return None, {}
+    if record["HARNESS"] == "codex":
+        return (lock if noted else codexopts.lock_of(record)), {}
+    now, parts = shelllock.look(record["ENGINE"])       # it reads its settings while it runs
+    if now == "wall" and lock != "wall":
+        now, parts = "guard, reason", {"reason": "this chat was opened before that"}
+    return now, parts
+
+
+# --- the settings file of Claude Code ----------------------------------------------
 
 
 def _claude_settings(record, project, settings):
@@ -142,6 +179,12 @@ def _claude_settings(record, project, settings):
         data["permissions"]["deny"] += [
             "Edit(%s)" % claude_path(place)
             for place in closedplaces.unchanging(record, project)]
+        if shelllock.look(record["ENGINE"])[0] == "wall":
+            # The sandbox holds until the end of this chat. The chat cannot take it off in
+            # the person's settings, nor write a hook there, which runs outside of it.
+            data["sandbox"].update(enabled=True, allowUnsandboxedCommands=False,
+                                   failIfUnavailable=True)
+            data["permissions"]["deny"].append("Edit(%s)" % claude_path(shelllock.own_file()))
         if not hooks_are_off(record):
             # Else a chat could switch the gate off by itself: Claude Code reads the
             # settings of the person again while it runs.
@@ -203,6 +246,7 @@ _EXPORTS = [
     "PERSONAS",
     "SAVING_WORDS",
     "options",
+    "lock_of",
     "hooks_are_off",
     "claude_path",
 ]

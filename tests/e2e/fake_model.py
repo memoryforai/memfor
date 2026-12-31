@@ -17,11 +17,18 @@ A step is (tool, input). "shell" means the shell of whichever program asks. The 
 a freeform tool of Codex (`apply_patch`) is a text. A tool that the program does not offer
 is no refusal: a test that looks for a refusal must first see that `no_tool` is empty.
 
+teller() is no model: a program outside of the sandbox that a command can ask.
+
 No sign-in, no key, no network but 127.0.0.1. Not a test module.
 """
 
+import contextlib
 import http.server
 import json
+import os
+import shutil
+import socketserver
+import tempfile
 import threading
 
 #: The shell of each program by the names of its tools, and the name of the text in there.
@@ -86,6 +93,27 @@ class FakeModel:
         if tool not in offered:
             self.no_tool.append(tool)
         return tool, given, offered.get(tool, "")
+
+
+@contextlib.contextmanager
+def teller(path):
+    """The name of a socket of this computer (macOS and Linux). Whoever connects gets the
+    text of `path`: so a sandbox can be asked whether it lets a command talk to programs
+    outside of it."""
+    class Tells(socketserver.BaseRequestHandler):
+        def handle(self):
+            with open(path, "rb") as f:
+                self.request.sendall(f.read())
+
+    folder = tempfile.mkdtemp(prefix="aw-", dir="/tmp")     # such a name has to be short
+    server = socketserver.ThreadingUnixStreamServer(os.path.join(folder, "s"), Tells)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        yield server.server_address
+    finally:
+        server.shutdown()
+        server.server_close()
+        shutil.rmtree(folder)
 
 
 def _tools(request, group=""):

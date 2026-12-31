@@ -2,7 +2,8 @@
 
 Owns: argv(), all arguments for Codex; the permission profile, which closes the other
 memories by the operating system; which chat may go on in a session; what Codex's own
-settings say about it.
+settings say about it; lock_of(), what closes the other memories to a chat: a wall, or
+which guard.
 Does NOT own: which places are closed (ops.closedplaces); the variables of the program
 itself, and the words that save (ops.harnessopts).
 Layer deps: ops -> core (linkedpath, paths, saystart, startrecord) and ops (closedplaces,
@@ -71,7 +72,8 @@ _CODE = '"'
 
 
 def argv(record, project, role, words, settings, persona, environ):
-    """(all arguments, lines for the person). `settings`: None without another memory.
+    """(all arguments, lines for the person, what closes the other memories: see lock_of()).
+    `settings`: None without another memory.
     `environ`: what the commands of the chat must find in their environment."""
     project = os.path.realpath(project) if project else ""
     skills, closed = {}, []
@@ -93,9 +95,37 @@ def argv(record, project, role, words, settings, persona, environ):
         ours += _set("skills.config", [
             {"path": os.path.join(f, "SKILL.md"), "enabled": False}
             for f in sorted(skills.values())])
+    lock = _lock(own, words, role)
     permission, words, says = _permission(record, project, role, words, own, closed)
     cut = len(_before(words))
-    return words[:cut] + ours + permission + words[cut:], says
+    return words[:cut] + ours + permission + words[cut:], says, lock
+
+
+def lock_of(record):
+    """"wall" or the name of a guard in saystart.told(), for a chat of this record that is
+    opened now, without words of its own."""
+    return _lock(_own_settings(record, ()), [], record["ROLE"])
+
+
+def _lock(own, words, role):
+    if _too_weak(own):
+        return "guard, Codex on Windows"
+    if role != "plan" and (_typed_sandbox(words, role)[0] or _set_sandbox(own) == "own"):
+        return "guard, own sandbox"
+    return "guard, reviewer" if _asks_a_model(own, words) else "wall"
+
+
+def _asks_a_model(own, words):
+    """May another model than that of the chat let commands out of the sandbox? The person
+    then sees no question. `user` is what Codex does by itself."""
+    who = own.get("approvals_reviewer")
+    for name, value, _taken in _typed(words):
+        key, is_, given = value.partition("=")
+        if name == "--approvals-reviewer":
+            who = value
+        elif name in ("-c", "--config") and is_ and key.strip() == "approvals_reviewer":
+            who = given.strip().strip("\"'")
+    return who not in (None, "user")
 
 
 # --- the typed words ---------------------------------------------------------------
@@ -484,6 +514,7 @@ _EXPORTS = [
     "WITH_VALUE",
     "IMAGES",
     "argv",
+    "lock_of",
 ]
 
 __all__ = list(_EXPORTS)

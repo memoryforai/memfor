@@ -38,8 +38,10 @@ START_MODULES = (
     ("tests.integration.test_start_gate", SYSTEMS, ""),
     ("tests.integration.test_start_harness", SYSTEMS, ""),
     ("tests.integration.test_start_real", SYSTEMS, ""),
+    ("tests.integration.test_start_status", SYSTEMS, ""),
     ("tests.integration.test_start_terminal", ("macos", "linux"),
      "Python can open no terminal of its own on Windows, and only its screen knows /resume."),
+    ("tests.integration.test_start_ways", SYSTEMS, ""),
     ("tests.integration.test_two_clones", SYSTEMS, ""),
     ("tests.integration.test_wall_trial", ("windows",),
      "Only Windows has permissions that can lock a session out of a folder "
@@ -121,7 +123,9 @@ START_MODULES = (
     ("tests.unit.ops.test_savewritten", SYSTEMS, ""),
     ("tests.unit.ops.test_shelf", SYSTEMS, ""),
     ("tests.unit.ops.test_shelfcopy", SYSTEMS, ""),
+    ("tests.unit.ops.test_shelllock", SYSTEMS, ""),
     ("tests.unit.ops.test_startcmd", SYSTEMS, ""),
+    ("tests.unit.ops.test_statuscmd", SYSTEMS, ""),
     ("tests.unit.ops.test_team_made", SYSTEMS, ""),
     ("tests.unit.ops.test_teamsave", SYSTEMS, ""),
     ("tests.unit.ops.test_staging", SYSTEMS, ""),
@@ -137,7 +141,9 @@ NEEDS_REAL_PROGRAMS = (
     "tests.integration.test_start_gate",
     "tests.integration.test_start_harness",
     "tests.integration.test_start_real",
+    "tests.integration.test_start_status",
     "tests.integration.test_start_terminal",
+    "tests.integration.test_start_ways",
     "tests.integration.test_wall_trial",
 )
 

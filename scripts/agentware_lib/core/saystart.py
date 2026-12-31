@@ -30,11 +30,13 @@ HARNESSES = {"claude": "Claude Code", "codex": "Codex"}
 #: ASK is the hook that stops a prompt, TOOL the one that stops a tool.
 START, RUN, READ, SAVE, ASK, TOOL = "start", "run", "read", "save", "ask", "tool"
 HALF = "half"  # refused after it has written something, and that is saved
+WOULD = "would"  # nobody has asked for it: a status says what a start would answer
 SETUP = "setup"
 _ENDS = {START: "Nothing was started.", RUN: "Nothing was started.",
          READ: "Nothing was read.", SAVE: "Nothing was saved.",
          ASK: "The model was not asked.", TOOL: "The tool did not run.",
-         SETUP: "Nothing was changed.", HALF: "The rest of this command was not done."}
+         SETUP: "Nothing was changed.", HALF: "The rest of this command was not done.",
+         WOULD: ""}
 
 #: Lines that do not come from what was typed. `{value}` is one value of the part.
 _LINES = {
@@ -486,6 +488,9 @@ _TOLD = {
     "guard, own sandbox": "other memories are closed to {chat} by a guard only, because "
                           "you have chosen a sandbox of your own for Codex. The folder of "
                           "memfor itself is not protected either.",
+    "guard, reviewer": "other memories are closed to {chat} by a guard only: your Codex is set "
+                       "to let another model approve commands that leave its sandbox "
+                       "(approvals_reviewer).",
     "guard, run": "other memories are closed to {chat} by a guard only: a run works without "
                   "questions, and the folder of memfor itself is open to it.",
     "guard, unknown": "other memories are closed to {chat} by a guard only.",

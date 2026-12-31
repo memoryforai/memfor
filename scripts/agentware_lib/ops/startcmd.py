@@ -7,9 +7,9 @@ open_harness(), which this program becomes, for a run too (ops.runstart); and
 open_child(), the only place that starts a harness on Windows.
 Does NOT own: which team, harness and memory are meant (agentware_lib.core.config.
 whichteam); the record (core.startrecord); may this person open it (core.mayuse); the
-options of each harness (ops.harnessopts); the sentences (core.saystart); the words that memfor keeps for itself (core.teamname); the
+options of each harness (ops.harnessopts); what waits in the memory (ops.kbgit); the sentences (core.saystart); the words that memfor keeps for itself (core.teamname); the
 other commands of `memfor`, whose modules `scripts/memfor` names.
-Layer deps: ops -> core, ops (gitenv, gitlists, harnessopts).
+Layer deps: ops -> core, ops (gitenv, gitlists, harnessopts, kbgit).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 A start decides everything before it writes anything: a refusal leaves no file behind.
@@ -29,12 +29,14 @@ import agentware_lib.core.config.mysettings as mysettings
 import agentware_lib.core.config.whichteam as whichteam
 import agentware_lib.core.mayuse as mayuse
 import agentware_lib.core.paths as paths
+import agentware_lib.core.say as say
 import agentware_lib.core.saystart as saystart
 import agentware_lib.core.startrecord as startrecord
 import agentware_lib.core.teamname as teamname
 import agentware_lib.ops.gitenv as gitenv
 import agentware_lib.ops.gitlists as gitlists
 import agentware_lib.ops.harnessopts as harnessopts
+import agentware_lib.ops.kbgit as kbgit
 
 Refused = startrecord.Refused
 
@@ -74,6 +76,7 @@ _GONE = frozenset((
 
 HELP = """usage: memfor [FOLDER] [--team TEAM] [--harness claude|codex] [--repo REPO]
               [--role work|plan] [-- WORDS]
+       memfor status [--json]
 
 Opens a chat that remembers, in this folder or in FOLDER.
 
@@ -83,6 +86,7 @@ Opens a chat that remembers, in this folder or in FOLDER.
   --harness    the program that opens
   --role       work (without a word) or plan
   WORDS        go to the harness as they are, for example a first message
+  status       says where your notes go, and what is not in git or not sent yet
 
 MEMFOR_TEAM, MEMFOR_REPO and MEMFOR_HARNESS mean the same as the options.
 """
@@ -349,7 +353,8 @@ def _install_line(name):
 
 
 def say_start(choice, record, more=()):
-    """M1. The team stands there only if there are several memories."""
+    """M1. The team stands there only if there are several memories. Below it, what waits
+    in this memory: as `memfor status` says it, as long as it is so."""
     try:
         settings = mysettings.load()
     except mysettings.Unusable:
@@ -357,7 +362,9 @@ def say_start(choice, record, more=()):
     team = choice.team if mayuse.others(record, settings) else None
     said = [saystart.start_line(record["PROJECT"], record["HARNESS"], team, choice.why,
                                 by=choice.by)]
-    sys.stderr.write("".join(line + "\n" for line in said + list(more)))
+    said += list(more) + [say.saved(situation, **parts)
+                          for situation, parts in kbgit.what_waits(record["MEMORY"])]
+    sys.stderr.write("".join(line + "\n" for line in said))
 
 
 # --- the harness ---------------------------------------------------------------------
