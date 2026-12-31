@@ -43,6 +43,8 @@ START_MODULES = (
     ("tests.integration.test_start_terminal", ("macos", "linux"),
      "Python can open no terminal of its own on Windows, and only its screen knows /resume."),
     ("tests.integration.test_start_ways", SYSTEMS, ""),
+    ("tests.integration.test_start_windows", ("windows",),
+     "Only Windows starts our programs through .cmd files, in PowerShell and in cmd."),
     ("tests.integration.test_two_clones", SYSTEMS, ""),
     ("tests.integration.test_wall_trial", ("windows",),
      "Only Windows has permissions that can lock a session out of a folder "
@@ -145,6 +147,7 @@ NEEDS_REAL_PROGRAMS = (
     "tests.integration.test_start_status",
     "tests.integration.test_start_terminal",
     "tests.integration.test_start_ways",
+    "tests.integration.test_start_windows",
     "tests.integration.test_wall_trial",
 )
 

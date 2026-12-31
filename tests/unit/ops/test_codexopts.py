@@ -334,6 +334,8 @@ class PermissionTest(CodexTestCase):
             for sandbox in ("elevated", "mxc"):
                 self.own('[windows]\nsandbox = "%s"\n' % sandbox)
                 self.assertNotIn("extends", self.profile())
+            self.assertIn("agentware learn --args-file FILE", " ".join(self.options()))
+        self.assertNotIn("--args-file", " ".join(self.options()))
 
     def test_a_folder_without_git(self):
         bare = self.folder("bare", "deep")

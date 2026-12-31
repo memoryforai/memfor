@@ -170,7 +170,8 @@ class SettingsTest(_TeamCase):
         rc, _out, err = self.run_cmd(team_cmd="create", name="ops", handle="alice")
         self.assertEqual(rc, 125)
         self.assertIn("you have 2 repositories: home, work. Say which one:", err)
-        self.assertIn("agentware team create ops --handle alice --repo NAME\n", err)
+        self.assertIn("agentware team create ops --handle alice --repo NAME\n",
+                      err.replace(".cmd ", " "))  # so our program is called on Windows
         self.assertIn("Nothing was made.", err)
         for word, said in (("wrk", 'no repository "wrk"'), ("", 'no repository ""')):
             rc, _out, err = self.run_cmd(team_cmd="create", name="ops", repo=word)

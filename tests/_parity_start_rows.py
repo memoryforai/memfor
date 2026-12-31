@@ -153,6 +153,12 @@ START_ROWS = (
      LOCAL, 31, "tests.unit.ops.test_codexopts",
      "build on `:workspace` with another memory there: the whole drive is open for "
      "reading"),
+    ("cli:a-text-on-windows-comes-from-a-file", "kb_integrity",
+     "scripts/agentware.cmd and scripts/memfor.cmd start our programs from PowerShell and "
+     "`cmd`; learn, decide, relate and prefer are refused there without `--args-file`",
+     LOCAL, 33, "tests.unit.core.test_cmdline",
+     "take the text from the line: after a line break the rest of a note is lost, and it "
+     "is still reported as saved"),
 )
 
 START_PROBES = {
@@ -287,5 +293,11 @@ START_PROBES = {
         "path": "scripts/agentware_lib/ops/codexopts.py",
         "find": "        profile = {}\n",
         "replace": "        profile = {\"extends\": \":workspace\"}\n"
+    },
+    "cli:a-text-on-windows-comes-from-a-file": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/core/cmdline.py",
+        "find": "        if places != [at] or len(self.typed) > behind:",
+        "replace": "        if False:"
     },
 }

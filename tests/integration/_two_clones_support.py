@@ -76,8 +76,11 @@ class Computer:
     def git(self, *words):
         return self.run("git", *words).strip()
 
-    def typed(self, line):
+    def typed(self, line, powershell=False):
         """In a terminal, somewhere else than in the memory."""
+        if powershell and os.name == "nt":
+            return self.run("powershell", "-NoProfile", "-Command",
+                            line + "; exit $LASTEXITCODE", cwd=self.home)
         return self.run(BASH, "-c", line, cwd=self.home)
 
     # --- memfor

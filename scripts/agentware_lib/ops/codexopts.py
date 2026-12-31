@@ -221,6 +221,10 @@ def _instructions(record, project, persona, own):
         "scripts/agentware and never a path: only the bare name may write there."]
     if project:
         lines.insert(1, "You work on the project in %s." % project)
+    if WINDOWS:
+        with open(os.path.join(paths.REPO_ROOT, "scripts", "hooks", "saving-on-windows.txt"),
+                  encoding="utf-8") as f:
+            lines.append(f.read().rstrip("\n"))
     skills = _skills(record)
     if skills:
         lines.append("Skills of this team, to be read when one fits the task:")

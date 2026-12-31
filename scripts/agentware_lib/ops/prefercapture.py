@@ -313,8 +313,8 @@ def _capture_resolve_text(args, kdir):
 # A bare `common.sh` or `review.sh` stays allowed, other projects have those too.
 _ENGINE_CODE_RE = re.compile(
     r"(?<![\w-])agentware_(?:(?:lib|dashboard)(?!\w)|embedder_(?:fastembed|ollama))"
-    r"|aw-knowledge-dir|(?<![\w-])aw-record(?![\w-])|codex_items\.py"
-    r"|(?<![\w-])scripts/(?:agentware(?:[_*?{\[]|(?![\w.-]))|memfor(?![\w-]))"
+    r"|aw-knowledge-dir|(?<![\w-])aw-record(?![\w-])|codex_items\.py|saving-on-windows\.txt"
+    r"|(?<![\w-])scripts/(?:agentware(?:\.cmd(?!\w)|[_*?{\[]|(?![\w.-]))|memfor(?![\w-]))"
     r"|(?<![\w-])scripts/(?:\{(?:[^\s/}]*,)?|[\"'`])?loop(?![\w-]|\.\w)")
 
 

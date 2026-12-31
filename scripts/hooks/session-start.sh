@@ -165,6 +165,13 @@ if [[ -n "${AGENTWARE_INVOKED_FROM:-}" ]] && [[ -n "$_proj_name" ]]; then
 AGENTWARE_INVOKED_FROM: project_name=$_proj_name project_dir=$_proj_dir repo_root=$_repo_root invoked_from=$AGENTWARE_INVOKED_FROM"
 fi
 
+# In a chat that memfor has opened the model types into PowerShell there, and our .cmd
+# file is no safe way for a text. Any other chat hears what it did before.
+if aw_is_windows && [[ -n "${MEMFOR_START:-}" ]] && ! aw_refused; then
+  CTX="$CTX
+$(cat "$AW_REPO_ROOT/scripts/hooks/saving-on-windows.txt")"
+fi
+
 CTX="$CTX$_warn"
 
 if command -v jq >/dev/null 2>&1; then

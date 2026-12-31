@@ -46,21 +46,26 @@ aw_find_python() {
   for name in python3 python; do
     # Every match, not just the first: the placeholder can hide a real install
     # that comes later on PATH.
+    # Only from a folder with its full path: a project must not bring a python.
     while IFS= read -r path; do
-      if [ -n "$path" ] && aw_python_runs "$path"; then
+      case "$path" in /*|[A-Za-z]:[/\\]*) ;; *) continue ;; esac
+      if aw_python_runs "$path"; then
         export AW_PYTHON="$path"
         return 0
       fi
     done <<< "$(type -aP "$name" 2>/dev/null)"
   done
   # `py` is on PATH even when the installer's "Add to PATH" box was left empty.
-  path="$(py -3 -I -S -c 'import sys; sys.stdout.buffer.write(sys.executable.encode("utf-8"))' \
-    </dev/null 2>/dev/null)" || path=""
-  path="${path//\\//}"
-  if [ -n "$path" ] && aw_python_runs "$path"; then
-    export AW_PYTHON="$path"
-    return 0
-  fi
+  while IFS= read -r name; do
+    case "$name" in /*|[A-Za-z]:[/\\]*) ;; *) continue ;; esac
+    path="$("$name" -3 -I -S -c 'import sys; sys.stdout.buffer.write(sys.executable.encode("utf-8"))' \
+      </dev/null 2>/dev/null)" || path=""
+    path="${path//\\//}"
+    if [ -n "$path" ] && aw_python_runs "$path"; then
+      export AW_PYTHON="$path"
+      return 0
+    fi
+  done <<< "$(type -aP py 2>/dev/null)"
   AW_PYTHON_MISSING=1
   return 1
 }
@@ -75,7 +80,11 @@ aw_python_advice() {
 }
 
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
-  if aw_find_python; then exec "$AW_PYTHON" "$@"; fi
+  if aw_find_python; then
+    # So a line that memfor prints is one that can be typed here (core/typedline.py).
+    if aw_is_windows; then set -- -X memfor=bash "$@"; fi
+    exec "$AW_PYTHON" "$@"
+  fi
   aw_python_advice >&2
   exit 127
 fi

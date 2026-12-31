@@ -43,6 +43,60 @@ def every_parser(parser=None, words=()):
                 yield from every_parser(below, words + (name,))
 
 
+class ThroughCmdTest(unittest.TestCase):
+    """What scripts/agentware.cmd hands over: a part of it can be lost, and nobody sees it."""
+
+    def setUp(self):
+        how = mock.patch.dict(sys._xoptions, memfor="cmd")
+        how.start()
+        self.addCleanup(how.stop)
+        fd, self.path = tempfile.mkstemp(prefix="memfor-args-", suffix=".json")
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(["--content", TEXT], f)
+        self.addCleanup(os.unlink, self.path)
+
+    def test_a_text_comes_from_a_file(self):
+        given = [cmdline.ARGS_FILE, self.path]
+        for front in (["learn"], ["decide"], ["relate"], ["prefer", "capture"],
+                      ["--team", "learn", "--repo=x", "learn"]):
+            for file in (given, ["=".join(given)]):
+                self.assertEqual(cmdline.Line(front + file).words(),
+                                 front + ["--content", TEXT])
+            for words in (["--content", "a"], ["--content", "a"] + given,
+                          given + ["--content", "a"], ["=".join(given), "a"],
+                          ["--"] + given, []):
+                with self.subTest(front=front, words=words), \
+                        self.assertRaises(startrecord.Refused) as said:
+                    cmdline.Line(front + words).words()
+                self.assertEqual(said.exception.situation, "text through cmd")
+        self.assertIn(say.suggest("agentware --team learn --repo=x learn --args-file FILE"
+                                  .split()),
+                      str(said.exception))
+        self.assertIn("Nothing was saved.", str(said.exception))
+
+    def test_all_else_goes_on(self):
+        for words in (["learn", "--help"], ["prefer", "list", "--project", "x"], ["prefer"],
+                      ["recall", "a b"], ["--team", "learn", "kb-git", "push"], []):
+            self.assertEqual(cmdline.Line(words).words(), words)
+        sys._xoptions.clear()       # started in any other way every word arrives
+        self.assertEqual(cmdline.Line(["learn", "a"]).words(), ["learn", "a"])
+
+    def test_the_two_files(self):
+        """What they do is tried on Windows; here what every change of them has to keep."""
+        texts = []
+        for name in ("agentware", "memfor"):
+            with open(say.place(name) + ".cmd", encoding="ascii") as f:
+                texts.append(f.read().replace(name, "NAME"))
+        # The one word that is not the name of the program.
+        self.assertEqual(texts[0], texts[1].replace("NAME=cmd", "memfor=cmd").replace(
+            '=NAME"', '=memfor"'))
+        lines = texts[0].splitlines()
+        self.assertTrue(all(line.startswith("@") for line in lines))
+        self.assertIn("NoDefaultCurrentDirectoryInExePath", lines[1])
+        self.assertTrue(lines[-1].endswith('-X memfor=cmd "%~dp0NAME" %*'))
+        self.assertEqual(texts[0].count("%*"), 1)
+
+
 class ParserTest(unittest.TestCase):
 
     def test_no_short_options_anywhere(self):

@@ -86,6 +86,28 @@ class TestLookup(_Case):
     def test_a_remembered_python_that_is_gone_is_looked_up_again(self):
         self.assertRuns([self.stubs(python=REAL)], AW_PYTHON="/gone/python")
 
+    def test_one_in_the_open_folder_is_not_run(self):
+        """A PATH with a dot, or with an empty entry, looks into the project."""
+        mark = os.path.join(self.tmp, "ran")
+        ours = sys.executable.replace("\\", "/")
+        self.stubs("here", python="#!/bin/sh\necho x > '%s'\nexec '%s' \"$@\"\n" % (mark, ours),
+                   py="#!/bin/sh\necho x > '%s'\nshift\nexec '%s' \"$@\"\n" % (mark, ours))
+        for name in ("python", "py"):
+            shutil.copy(os.path.join(self.tmp, "here", name), self.tmp)
+        for n, path in enumerate((["", ".", "here"], ["here"])):
+            self.assertRuns(path + [self.stubs("real%d" % n, python=REAL)])
+            self.assertFalse(os.path.exists(mark))
+        proc = self.run_bash([HOOKS + "/python.sh", "-c", SHOW],
+                             ["", ".", "here", self.stubs("none", python3=PLACEHOLDER)])
+        self.assertEqual(proc.returncode, 127, proc.stdout + proc.stderr)
+        self.assertFalse(os.path.exists(mark))
+
+    def test_the_program_knows_that_it_was_typed_in_git_bash(self):
+        proc = self.run_bash([HOOKS + "/python.sh", "-c",
+                              "import sys; print(sys._xoptions.get('memfor'))"],
+                             [self.stubs(python=REAL)])
+        self.assertEqual(proc.stdout.strip(), "bash", proc.stderr)
+
     def test_none_works_says_how_to_fix_it(self):
         proc = self.run_bash([HOOKS + "/python.sh", "-c", SHOW],
                              [self.stubs(python3=PLACEHOLDER)])
@@ -136,7 +158,8 @@ class TestCallers(_Case):
         for name in (CLI, CLI.replace("/agentware", "\\agentware")):
             with self.subTest(name=name):
                 proc = self.run_bash(["-c", text, name, "a b"], path)
-                self.assertEqual(proc.stdout.strip(), "ran %s a b" % name, proc.stderr)
+                self.assertEqual(proc.stdout.strip(), "ran -X memfor=bash %s a b" % name,
+                                 proc.stderr)
 
     def test_the_documented_shortcuts_name_the_project(self):
         """The PLAN_AW / WORK_AW lines onboarding writes, run as a user would."""
@@ -197,6 +220,7 @@ class TestCallers(_Case):
         out = self.session_start([self.stubs(python=REAL)])
         self.assertIn("AGENTWARE_STATUS", out)
         self.assertNotIn("AGENTWARE_WARNING", out)
+        self.assertNotIn("--args-file", out, "only a chat of memfor types agentware")
 
     def test_the_loop_stops_before_it_starts(self):
         """The real script, which needs Python before it reaches preflight.sh."""

@@ -216,6 +216,23 @@ class HookTest(ShellTestCase):
         os.remove(os.path.join(startrecord.home(), "settings.json"))
         self.assertNotIn("systemMessage", self.hook("session-start.sh", old))
 
+    def test_on_windows_a_chat_hears_how_a_text_is_saved(self):
+        """There the model types into PowerShell, which starts our .cmd files. Any other
+        chat hears what it did before, and a refused one that it is refused."""
+        ops, line = self.ready(self.memory("work", "ops")), "agentware learn --args-file FILE"
+        said = self.hook("session-start.sh", {OLD[0]: ops, "OSTYPE": "cygwin"})
+        self.assertIn("STATUS: initialized", said)
+        self.assertNotIn(line, said)
+        inside = self.session(cases.ALIVE)      # from now on we are the program of a chat
+        gone = dict(inside, MEMFOR_START=inside["MEMFOR_START"] + "x")
+        for system, env in (("cygwin", inside), ("cygwin", gone), ("linux-gnu", inside)):
+            if os.name == "nt" and system != "cygwin":
+                continue
+            with self.subTest(system=system, env=env):
+                said = self.hook("session-start.sh", dict(env, OSTYPE=system))
+                self.assertEqual("STATUS: initialized" in said, env is inside, said)
+                self.assertEqual(line in said, env is inside and system == "cygwin", said)
+
     def test_a_session_logs_for_its_own_team(self):
         """Not for the default, and not where a variable of the shell pointed before. The
         log lies in the private files of the team, and no memory gets a byte."""

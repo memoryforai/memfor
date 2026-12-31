@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 661,
+    "rows": 662,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 133,
@@ -42,7 +42,7 @@
       "dream_maintenance": 7,
       "env_config": 83,
       "evaluation_quality": 4,
-      "kb_integrity": 95,
+      "kb_integrity": 96,
       "loop_orchestration": 7,
       "modularity": 21,
       "org_team": 7,
@@ -51,13 +51,13 @@
       "test_corpus": 256
     },
     "by_status": {
-      "required": 650,
+      "required": 651,
       "excluded": 5,
       "superseded": 6
     },
     "by_verification": {
       "generated": 485,
-      "curated": 171,
+      "curated": 172,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -174,6 +174,7 @@
         30,
         31,
         32,
+        33,
         53,
         57,
         91
@@ -3380,6 +3381,27 @@
           "kind": "write",
           "path": "scripts/_unclaimed_coverage_probe.py",
           "text": "import os\n\n\ndef probe():\n    return os.getcwd()\n"
+        }
+      }
+    },
+    {
+      "id": "cli:a-text-on-windows-comes-from-a-file",
+      "dimension": "kb_integrity",
+      "capability": "scripts/agentware.cmd and scripts/memfor.cmd start our programs from PowerShell and `cmd`; learn, decide, relate and prefer are refused there without `--args-file`",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 33,
+      "evidence": {
+        "test": "tests.unit.core.test_cmdline",
+        "mutation": "take the text from the line: after a line break the rest of a note is lost, and it is still reported as saved",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/cmdline.py",
+          "find": "        if places != [at] or len(self.typed) > behind:",
+          "replace": "        if False:"
         }
       }
     },

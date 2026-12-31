@@ -429,7 +429,7 @@ class PersonTest(WritersTestCase):
         code, out, err = self.ana.command("kb-git", "branch", "topic")
         self.assertEqual((code, out), (125, ""))
         self.assertIn("only a person says this. Type it in a terminal of your own:", err)
-        self.assertRegex(err, r"  \S.*agentware'? kb-git branch topic\n$")
+        self.assertRegex(err, r"  \S.*agentware(\.cmd)?'? kb-git branch topic\n$")
         if pty:
             for mark in ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID"):
                 code, said = self.ana.in_a_terminal("kb-git", "branch", "topic",

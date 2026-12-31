@@ -53,6 +53,9 @@ WAITS = os.name == "nt"
 #: stay: without them a save of the chat sends what the person's git ignores.
 #: Everything that begins so.
 _GONE_BEGINNINGS = ("MEMFOR_", "GIT_")
+#: What our own .cmd file has set, for itself: in a chat `cmd /c gradlew` has to go on
+#: finding the file in the open folder. A value of the person stays.
+_CMD = ("NODEFAULTCURRENTDIRECTORYINEXEPATH", "memfor")
 _GONE = frozenset((
     "BASH_ENV",
     # A place or a person, by the names of before.
@@ -376,7 +379,8 @@ def environment(record, project, more=None, outside=None):
     for name in list(env):
         known = name.upper() if os.name == "nt" else name  # there `Git_Dir` is GIT_DIR
         if known not in gitlists.PLACES and (
-                known in _GONE or known.startswith(_GONE_BEGINNINGS)):
+                known in _GONE or known.startswith(_GONE_BEGINNINGS)
+                or (known, env[name]) == _CMD):
             del env[name]
     engine = record["ENGINE"]
     given = dict(more or {}, **startrecord.handover(record))
