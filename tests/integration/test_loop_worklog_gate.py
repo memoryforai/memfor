@@ -24,8 +24,10 @@ import tempfile
 import unittest
 
 try:
+    from tests._clean_checkout import clean_checkout_env
     from tests._fixtures import REPO_ROOT, build_synthetic_kb, run_cli
 except ImportError:  # discover -s tests puts tests/ on sys.path
+    from _clean_checkout import clean_checkout_env
     from _fixtures import REPO_ROOT, build_synthetic_kb, run_cli
 
 AGENTWARE_SH = os.path.join(REPO_ROOT, "agentware.sh")
@@ -99,6 +101,7 @@ class WorklogGateLoopTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="agentware-wlgate-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.clean_checkout = clean_checkout_env(self.tmp)
         self.tmp_home = os.path.join(self.tmp, "home")
         os.makedirs(self.tmp_home)
         self.bin_dir = os.path.join(self.tmp, "bin")
@@ -140,8 +143,8 @@ class WorklogGateLoopTest(unittest.TestCase):
             "AGENTWARE_DISABLE_RELEASE_GATE": "1",   # our own edits show dirty
             # Same reason for the self-healing review gate (same self-extension
             # predicate): a temp-KB-only loop run is NOT a package self-extension, so
-            # declare a non-package changed-file list -> the review gate skips cleanly.
-            "AGENTWARE_REVIEW_DIFF_FILES_OVERRIDE": "work/x/plan.md docs/readme.md",
+            # git answers for a clean stand-in checkout -> the review gate skips cleanly.
+            **self.clean_checkout,
             "AGENTWARE_DISABLE_TARGET_GATE": "1",    # target path need not exist
             "FAKE_PLAN": self.plan,
             "FAKE_WORKLOG": self.worklog,

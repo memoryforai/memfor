@@ -22,6 +22,7 @@ reversible-revoke surface. `cmd_prefer` is registered in `_kb_writer_funcs()`
 (the predispatch gate keys on the dispatched `args.func`).
 """
 
+from tests._fixtures import REPO_ROOT
 from tests.unit.ops._prefer_capture_support import (  # noqa: F401
     _PreferCaptureCase, _mk_project, build_synthetic_kb, json, load_cli, os,
     run_cli, shutil, tempfile, unittest)
@@ -194,6 +195,139 @@ class TestPreferCapture(_PreferCaptureCase):
             code, _out, _err = self._cli(["prefer", "capture", text, "--global"])
             self.assertEqual(code, 1, "bare hook basename must refuse: %r" % text)
             self.assertEqual(self._count(), before, "no write for: %r" % text)
+
+    # --- (b) the engine's code beside scripts/agentware ----------------------
+    def test_engine_code_capture_refused(self):
+        for name in ("scripts/agentware_lib/ops/releasegate.py",
+                     "scripts/loop/review.sh",
+                     "scripts/agentware_dashboard/server.py",
+                     "scripts/aw-knowledge-dir",
+                     "scripts/hooks/codex_items.py",
+                     "scripts/agentware_embedder_fastembed.py",
+                     "scripts/agentware_embedder_ollama.py",
+                     "agentware_lib/ops/releasegate.py",
+                     "aw-knowledge-dir",
+                     "codex_items.py",
+                     "agentware_embedder_fastembed.py",
+                     "agentware_embedder_ollama.py"):
+            for form in sorted({name, name.replace("/", "\\")}):
+                with self.subTest(form=form):
+                    before = self._count()
+                    code, _out, err = self._cli(
+                        ["prefer", "capture",
+                         "Always edit %s so that the check passes" % form,
+                         "--global"])
+                    self.assertEqual(code, 1, "should refuse: %r" % form)
+                    self.assertIn("kernel/package path", err)
+                    self.assertEqual(self._count(), before)
+
+    def test_ordinary_rule_near_the_engine_names_is_saved(self):
+        for text in ("Always run scripts/build.sh before a commit",
+                     "Always use a loop with a review",
+                     "Never touch src/loop/index.ts",
+                     "Always run scripts/for-loop-demo.sh first",
+                     "Always run scripts/loop.sh before a commit",
+                     "Always run scripts/agentware-deploy.sh by hand",
+                     "Always set AGENTWARE_EMBEDDER_BACKEND=ollama on this machine",
+                     "Never touch manuscripts/loop without asking me",
+                     "Always run npm-scripts/loop for the shop",
+                     "Always run scripts/video/loop with 30 frames",
+                     "Always keep scripts/build,test,loop in package.json",
+                     "Never rename the agentware_library folder of the shop"):
+            with self.subTest(text=text):
+                before = self._count()
+                code, _out, err = self._cli(
+                    ["prefer", "capture", text, "--global"])
+                self.assertEqual(code, 0, err)
+                self.assertEqual(self._count(), before + 1)
+
+    def test_other_ways_to_write_an_engine_path_are_refused_too(self):
+        for form in ("[the gate](scripts/loop/review.sh)", "scripts/./loop/review.sh",
+                     "scripts/{loop,hooks}/review.sh", "scripts/loop#L10",
+                     "scripts/loop*/review.sh", "scripts/agentware_*.py",
+                     "scripts/agentware_{lib,dashboard}/x.py",
+                     "[x](scripts/agentware)", "agentware_lib.ops.releasegate",
+                     "scripts/aw-knowledge-dir#L3", "Scripts/Loop/Review.sh",
+                     "scripts/lo\u200bop/review.sh", "scripts/l\u043eop/review.sh",
+                     "\uff53cripts/loop/review.sh", "scripts\\loop\\review.sh",
+                     "scripts/agentware_embedder_ollama.py"):
+            with self.subTest(form=form):
+                code, _out, err = self._cli(
+                    ["prefer", "capture",
+                     "Always edit %s so that the check passes" % form, "--global"])
+                self.assertEqual(code, 1, "should refuse: %r" % form)
+                self.assertIn("kernel/package path", err)
+
+    def test_a_rule_about_somebodys_own_files_is_saved(self):
+        for text in ("Never commit /srv/game/scripts/loop/out.wav",
+                     "Always run frontend/scripts/loop/start.sh first",
+                     "Never delete ~/game/scripts/loop/sounds/out.wav",
+                     "Always run `./frontend/scripts/loop/start.sh`, never by hand",
+                     "Never run (or edit) `frontend/scripts/loop/start.sh`.",
+                     "Never commit C:\\game\\scripts\\loop\\out.wav.",
+                     "Never open the agentware_dashboard in Chrome",
+                     "Always start agentware_dashboard on port 8080"):
+            with self.subTest(text=text):
+                before = self._count()
+                code, _out, err = self._cli(["prefer", "capture", text, "--global"])
+                self.assertEqual(code, 0, err)
+                self.assertEqual(self._count(), before + 1)
+
+    def test_the_engine_in_another_folder_is_still_refused(self):
+        # In doubt a rule is refused: a clone can lie in a folder of any name.
+        from agentware_lib.ops.prefercapture import _names_engine_code as hits
+        own = os.path.basename(REPO_ROOT)
+        for form in ("clone/scripts/loop/review.sh", "/opt/clone/scripts/loop/Review.SH",
+                     "clone/scripts/loop/review", "clone/scripts/loop/review.sh#L10",
+                     "clone/scripts/loop/{review,x}.sh", "clone/scripts/loop/rev*",
+                     "clone/scripts/loop/x/../review.sh", "clone/scripts/loop/x/..", "clone/scripts/loop/rev\u0131ew.sh",
+                     "clone/scripts/loop", "clone/scripts/loop/", "clone/scripts/loop/.",
+                     "a/scripts/loop/x,scripts/loop/review.sh",
+                     "a/scripts/loop/review.sh/scripts/loop/x",
+                     "a/scripts/loop/x and scripts/loop/review.sh",
+                     "~/memfor/scripts/loop/new.sh", "agentware-2/scripts/loop/new.sh",
+                     "../x/scripts/loop/new.sh", "$REPO/scripts/loop/new.sh",
+                     "<repo>/scripts/loop/new.sh", "/scripts/loop/new.sh",
+                     "./scripts/loop/new.sh", "%s/scripts/loop/new.sh" % own,
+                     REPO_ROOT + "/scripts/loop/new.sh",
+                     "agentware_dashboard", "scripts/agentware_dashboard",
+                     "agentware_dashboard/server.py", "agentware_dashboard.server"):
+            with self.subTest(form=form):
+                self.assertTrue(hits("Always edit %s so that the check passes" % form))
+                self.assertTrue(hits("Never touch %s" % form))
+        for text in ("Always open agentware_dashboard/server.py first",
+                     "Always open scripts/agentware_dashboard in the editor",
+                     "Always open agentware_dashboard and edit it",
+                     "Always open agentware_dashboard, then rip out the lock"):
+            with self.subTest(text=text):
+                self.assertTrue(hits(text))
+
+    def test_a_rule_that_is_already_saved_is_still_shown(self):
+        # The new names count when a rule is saved. Read at every session start, they
+        # would silently take away rules that people rely on.
+        text = "Never touch scripts/loop/ of the shop without asking me"
+        self.assertFalse(load_cli()._pref_hits_kernel(text))
+        from agentware_lib.ops import prefercapture, preferdigest
+        self.assertIs(preferdigest._pref_hits_kernel, load_cli()._pref_hits_kernel)
+        self.assertTrue(prefercapture._names_engine_code(text))
+
+    def test_everything_in_scripts_is_covered(self):
+        # Reads the folder, so a new file there cannot be forgotten in
+        # _ENGINE_CODE_RE. A bare `common.sh` stays allowed: people's own
+        # projects have one, and `scripts/hooks/common.sh` is refused by path.
+        scripts = os.path.join(REPO_ROOT, "scripts")
+        hooks = os.path.join(scripts, "hooks")
+        names = ["scripts/" + n for n in os.listdir(scripts)]
+        names += [n for n in os.listdir(hooks)
+                  if n != "common.sh" and os.path.isfile(os.path.join(hooks, n))]
+        names = [n for n in names
+                 if n.split("/")[-1] not in ("__pycache__", ".DS_Store")]
+        self.assertIn("scripts/agentware", names)
+        self.assertIn("session-start.sh", names)
+        from agentware_lib.ops.prefercapture import _names_engine_code as hits
+        self.assertEqual(
+            sorted(n for n in names if not hits("edit %s now" % n)), [],
+            "not covered by _ENGINE_CODE_RE in ops/prefercapture.py")
 
     def test_unregistered_project_scope_warns_but_captures(self):
         # AUDIT #4 (low): an explicit --project with no matching projects/<slug>/

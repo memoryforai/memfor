@@ -152,7 +152,7 @@ run_post_hooks() {
     _pkg_diff="$(git diff --name-only HEAD 2>/dev/null || true)"
     _pkg_diff="${_pkg_diff}$(git diff --name-only --cached 2>/dev/null || true)"
     _pkg_diff="${_pkg_diff}$(git status --porcelain 2>/dev/null | grep -E '^\s*[MADRCU]' | sed 's/^...//' || true)"
-    if echo "$_pkg_diff" | grep -qE '(^|\s)(AGENTS\.md|scripts/|\.claude/|steering/|agentware\.sh)'; then
+    if echo "$_pkg_diff" | grep -qE '(^|\s)(AGENTS\.md|CLAUDE\.md|scripts/|\.claude/|steering/|agentware\.sh)'; then
       log "[post-hook] scripts/agentware gate release (package files changed)"
       if ! scripts/agentware gate release; then
         echo "Error: [post-hook] release gate FAILED — package regression detected."

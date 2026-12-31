@@ -55,6 +55,20 @@ can never rotate the key it is checked against.
    scripts/agentware gate release --full     # content-preservation + gold retrieval + reliability + SWE
    ```
    A SWE pass-rate regression STOPS and signals a pivot — do NOT tag.
+
+   **Read the lines, not only the headline.** `RELEASE GATE PASSED` with exit code 0
+   means that nothing failed. A check that compared nothing shows `[NOT CHECKED]`, and
+   the line under the headline counts and names them (`not_checked` in `--format json`).
+   Do NOT sign while a check that belongs to this release is `[NOT CHECKED]`:
+
+   | Check | What it needs before it can say `[PASS]` |
+   |---|---|
+   | `gold-fixture` | a row saved on an **earlier** release: `scripts/agentware eval --suite gold-fixture --strategy bm25 --record`. A row of the commit you are about to sign does not count, it would be compared with itself |
+   | `reliability-delta` | the row of an earlier release, and a new one: run the same command on the commit you are about to sign |
+   | `own-gold` | your own questions in `<knowledge-dir>/benchmarks/recall-gold.json`, and a row that an earlier commit saved for the same notes |
+   | `longmemeval` | never runs here. Run the command it prints and read that result |
+   | `swe-task` | never runs here, because it starts paid agents. Run the command it prints and read that result |
+
 2. **Cut + push the signed tag** (SemVer stable only — `vMAJOR.MINOR.PATCH`, no
    pre-release/build):
    ```bash
