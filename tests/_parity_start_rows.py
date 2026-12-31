@@ -255,8 +255,8 @@ START_PROBES = {
     "cli:memfor-opens-a-chat": {
         "kind": "replace",
         "path": "scripts/agentware_lib/ops/startcmd.py",
-        "find": "                known in _GONE or known.startswith(_GONE_BEGINNINGS)):",
-        "replace": "                False):"
+        "find": "                known in _GONE or known.startswith(_GONE_BEGINNINGS)\n",
+        "replace": "                False\n"
     },
     "kb:every-other-memory-is-closed": {
         "kind": "replace",
