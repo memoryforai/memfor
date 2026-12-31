@@ -202,11 +202,13 @@ class TestPreferCapture(_PreferCaptureCase):
                      "scripts/loop/review.sh",
                      "scripts/agentware_dashboard/server.py",
                      "scripts/aw-knowledge-dir",
+                     "scripts/aw-record",
                      "scripts/hooks/codex_items.py",
                      "scripts/agentware_embedder_fastembed.py",
                      "scripts/agentware_embedder_ollama.py",
                      "agentware_lib/ops/releasegate.py",
                      "aw-knowledge-dir",
+                     "aw-record",
                      "codex_items.py",
                      "agentware_embedder_fastembed.py",
                      "agentware_embedder_ollama.py"):
