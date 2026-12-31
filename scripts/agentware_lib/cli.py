@@ -27,11 +27,11 @@ import os
 import sys
 
 from . import verbs
-from .core import (config, filelock, placecheck, projectcontext, say, sayteam, startrecord,
+from .core import (cmdline, config, filelock, placecheck, projectcontext, say, sayteam, startrecord,
                    wholefile)
 from .core.config import sessionplace
 from .features import aftercommand, migratecmd
-from .ops import kbpull, kbsync, typedword
+from .ops import kbsync, typedword
 
 
 def assemble_parser():
@@ -48,7 +48,7 @@ def assemble_parser():
     fmt_parent.add_argument("--format", choices=("text", "json"), default="text",
                             help="output format (default: text)")
 
-    parser = argparse.ArgumentParser(
+    parser = cmdline.Parser(
         prog="agentware",
         parents=[fmt_parent],
         description="Deterministic CLI toolkit for an agentware workspace.")
@@ -57,7 +57,7 @@ def assemble_parser():
 
     for verb, module, attr in verbs.registration():
         verbs.resolve(verb, module, attr)(sub, fmt_parent)
-    return parser
+    return cmdline.add_options(parser)
 
 
 def build_parser():
@@ -81,24 +81,6 @@ def build_parser():
     namespaces by the test harness and the sidecar.
     """
     return assemble_parser()
-
-
-#: These go on if the settings lead to no memory: they make one, or name another one.
-#: The pull is for a second computer, whose clone is older than the team.
-_WITHOUT_A_MEMORY = ("init", "config", "team", "setup")
-#: The words of `prefer` that only look, although its one handler can write: a team that
-#: somebody has locked can still be read.
-_ONLY_LOOKS = (None, "digest", "list", "scan-queue", "seed-cursor")
-
-
-def _command(args, argv):
-    """What this command is, for everybody who asks for the memory while it runs."""
-    typed = sys.argv[1:] if argv is None else argv
-    looks = args.command == "prefer" and args.prefer_command in _ONLY_LOOKS
-    return sessionplace.Command(
-        ["agentware"] + list(typed),
-        makes=args.command in _WITHOUT_A_MEMORY or args.func is kbpull.cmd_kb_git_pull,
-        writes=args.func in migratecmd._kb_writer_funcs() and not looks)
 
 
 def _leads_nowhere(args, command):
@@ -158,21 +140,21 @@ def main(argv=None):
     without a memory, so a refusal that one of them has swallowed ends the command too.
 
     A writer that gets no lock on the memory ends here too, whichever verb it is:
-    one sentence, exit code 125, and nothing was written.
+    one sentence, exit code 125, and nothing was written. The same for a team or a file
+    of words that this command cannot have (``core.cmdline``).
 
     A writer that has written a note is followed by one save and one send
     (``features.aftercommand``), here for the same reason: a command that writes
-    cannot be added without them.
+    cannot be added without them. Both run inside of the line: a team that was typed
+    counts for them too, and the file of words goes only when all is done.
     """
     parser = build_parser()
-    args = parser.parse_args(argv)
-    wholefile.begin()
     try:
-        with _command(args, argv) as command:
-            code = _run(args, command)
-        if command.refused:
-            raise command.refused
-        return code
+        with cmdline.Line(argv) as line:
+            args = parser.parse_args(line.words())
+            line.settle(args, migratecmd._kb_writer_funcs())
+            wholefile.begin()
+            return line.done(_run(args, line.command))
     except startrecord.Refused as refused:
         sys.stderr.write("%s\n" % refused)
         return refused.code

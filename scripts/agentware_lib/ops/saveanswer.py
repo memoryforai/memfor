@@ -41,10 +41,13 @@ _ASIDE = ("lost a conflict", "cut move, kept", "no text", "name taken", "team go
 
 
 def me():
-    """Who asks: for a locked team and for the member list. None if nobody knows."""
+    """Who asks: for a locked team and for the member list. None if nobody knows. In a
+    chat it is the chat: another one of the same person may have locked the team."""
     name = routing.resolve_user_handle() or routing._normalize_user_handle(
         os.environ.get("USER") or os.environ.get("USERNAME"))
-    return fetchedlook.Me(name, platform.node()) if name else None
+    record = startrecord.current()
+    return fetchedlook.Me(name, platform.node(), record["ID"] if record else "") \
+        if name else None
 
 
 def is_fault(situation, parts):

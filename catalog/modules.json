@@ -160,6 +160,11 @@
     {
       "layer": "lib",
       "line_cap": 600,
+      "path": "scripts/agentware_lib/core/cmdline.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
       "path": "scripts/agentware_lib/core/config/__init__.py"
     },
     {
@@ -3005,6 +3010,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/integration/test_start.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/integration/test_strangler_routing.py"
     },
     {
@@ -3131,6 +3141,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/core/_whichteam_support.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/core/test_cmdline.py"
     },
     {
       "layer": "tests",
@@ -5330,7 +5345,6 @@
   "modules": [
     {
       "anchor_symbols": [
-        "_command",
         "_leads_nowhere",
         "_run",
         "assemble_parser",
@@ -5344,6 +5358,7 @@
       ],
       "dependency_direction": "cli -> core, features, knowledge, ops, retrieval",
       "depends_on": [
+        "agentware_lib.core.cmdline",
         "agentware_lib.core.config.sessionplace",
         "agentware_lib.core.filelock",
         "agentware_lib.core.placecheck",
@@ -5354,7 +5369,6 @@
         "agentware_lib.core.wholefile",
         "agentware_lib.features.aftercommand",
         "agentware_lib.features.migratecmd",
-        "agentware_lib.ops.kbpull",
         "agentware_lib.ops.kbsync",
         "agentware_lib.ops.typedword",
         "agentware_lib.verbs"
@@ -5399,6 +5413,47 @@
       "path": "scripts/agentware_lib/core/capture.py",
       "test_file": "tests/unit/core/test_capture.py",
       "test_file_present": false,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "ARGS_FILE",
+        "Line",
+        "Parser",
+        "_TooLate",
+        "_add_args_file",
+        "_is_args_file",
+        "_knows_teams",
+        "_makes_a_memory",
+        "_only_looks",
+        "_own_file",
+        "_refused",
+        "_typed_words",
+        "_without_team",
+        "add_options",
+        "called",
+        "takes_a_note"
+      ],
+      "depended_on_by": [
+        "agentware_lib.cli"
+      ],
+      "dependency_direction": "core -> (nothing above)",
+      "depends_on": [
+        "agentware_lib.core.config.mysettings",
+        "agentware_lib.core.config.sessionplace",
+        "agentware_lib.core.config.whichteam",
+        "agentware_lib.core.jobrecord",
+        "agentware_lib.core.orgkeys",
+        "agentware_lib.core.saystart",
+        "agentware_lib.core.startrecord"
+      ],
+      "layer": "core",
+      "name": "agentware_lib.core.cmdline",
+      "not_owns": "the commands and their own options (each module declares its own); which team is meant (agentware_lib.core.config.whichteam); whether a place may be used (agentware_lib.core.mayuse); the sentences (agentware_lib.core.saystart).",
+      "owns": "Parser, which takes no shortened option on any level; the options of every command (add_options): `--team` and `--repo` before the command word, and `--args-file`, whose words come from a file; Line, one typed line from its words to its end; takes_a_note(), which commands may not fall back on the default team; and called(), our program as the line has named it.",
+      "path": "scripts/agentware_lib/core/cmdline.py",
+      "test_file": "tests/unit/core/test_cmdline.py",
+      "test_file_present": true,
       "verbs": []
     },
     {
@@ -5604,6 +5659,7 @@
         "the_repository"
       ],
       "depended_on_by": [
+        "agentware_lib.core.cmdline",
         "agentware_lib.core.config.oldplace",
         "agentware_lib.core.config.sessionplace",
         "agentware_lib.core.config.whichteam",
@@ -5699,6 +5755,7 @@
       ],
       "depended_on_by": [
         "agentware_lib.cli",
+        "agentware_lib.core.cmdline",
         "agentware_lib.core.config.configresolve",
         "agentware_lib.core.kblayout",
         "agentware_lib.features.aftercommand",
@@ -5768,6 +5825,7 @@
         "old_start"
       ],
       "depended_on_by": [
+        "agentware_lib.core.cmdline",
         "agentware_lib.core.config.sessionplace"
       ],
       "dependency_direction": "core -> (nothing above)",
@@ -6149,6 +6207,7 @@
         "made"
       ],
       "depended_on_by": [
+        "agentware_lib.core.cmdline",
         "agentware_lib.core.config.sessionplace",
         "agentware_lib.features.fanout",
         "agentware_lib.features.graphdag.graphlane",
@@ -6467,6 +6526,7 @@
         "_ORG_FRONTMATTER_FIELDS"
       ],
       "depended_on_by": [
+        "agentware_lib.core.cmdline",
         "agentware_lib.core.config.mysettings",
         "agentware_lib.core.config.oldplace",
         "agentware_lib.core.config.orgresolve",
@@ -6962,6 +7022,7 @@
         "told"
       ],
       "depended_on_by": [
+        "agentware_lib.core.cmdline",
         "agentware_lib.core.config.sessionplace",
         "agentware_lib.core.config.whichteam",
         "agentware_lib.core.mayuse",
@@ -7060,6 +7121,7 @@
       ],
       "depended_on_by": [
         "agentware_lib.cli",
+        "agentware_lib.core.cmdline",
         "agentware_lib.core.config.sessionplace",
         "agentware_lib.core.config.whichteam",
         "agentware_lib.core.jobrecord",
@@ -11365,7 +11427,6 @@
         "git_fetch"
       ],
       "depended_on_by": [
-        "agentware_lib.cli",
         "agentware_lib.ops.savelists",
         "agentware_lib.ops.staging"
       ],

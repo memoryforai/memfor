@@ -98,6 +98,12 @@ START_ROWS = (
      LOCAL, 23, "tests.integration.test_session_lookup",
      "forget a refusal that was caught on the way: the command says 0 and has read or "
      "saved nothing"),
+    ("cli:the-words-arrive-as-they-were-typed", "kb_integrity",
+     "No shortened option on any level, `--team` and `--repo` before each command, and "
+     "`--args-file`, whose words arrive byte for byte (`core.cmdline`); a note is not "
+     "saved into the default team if there are several",
+     LOCAL, 27, "tests.unit.core.test_cmdline",
+     "take any file for `--args-file`: a file of the person is deleted after the command"),
 )
 
 START_PROBES = {
@@ -181,8 +187,14 @@ START_PROBES = {
     },
     "kb:a-refusal-ends-the-command": {
         "kind": "replace",
-        "path": "scripts/agentware_lib/cli.py",
-        "find": "        if command.refused:",
+        "path": "scripts/agentware_lib/core/cmdline.py",
+        "find": "        if self.command.refused:",
         "replace": "        if False:"
     },
+    "cli:the-words-arrive-as-they-were-typed": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/core/cmdline.py",
+        "find": "    if not _FILE_NAME.fullmatch(name):",
+        "replace": "    if False:"
+    }
 }

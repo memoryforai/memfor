@@ -6,12 +6,14 @@ word NAME asks for something: there a person puts in what the answer lists. Afte
 next note arrives where the answer has promised it.
 """
 
+import json
 import os
 import re
 import shlex
 import shutil
 import subprocess
 import unittest
+from unittest import mock
 
 from tests.integration._two_clones_support import BASH, LedTestCase
 
@@ -124,6 +126,21 @@ class PrintedLinesTest(LedTestCase):
         self.there_do("symbolic-ref", "HEAD", "refs/heads/nothing")
         self.type_all(self.says("It has: trunk"), "trunk")
         self.goes_on("new", branch="trunk")
+
+    def way_not_in_the_member_list(self):
+        """The line names the memory, because this computer may know several."""
+        rows = {"teams": [{"name": "ops"}], "members": [{"user": "ben", "team": "ops"}]}
+        self.ana.write("teams/registry.json", json.dumps(rows).encode())
+        self.ana.git("add", "-A")
+        self.ana.git("commit", "-q", "-m", "a member list")
+        with mock.patch.dict(self.ana.env, AGENTWARE_USER_HANDLE="ana"):
+            text = self.says("you are not in the member list")
+        line = self.lines(text)[0]
+        self.assertIn(" --repo ", line)
+        self.type_it(line.replace("HANDLE", "ana"), text, "ops")
+        there = json.loads(self.ana.read("teams/registry.json"))["members"]
+        self.assertEqual(sorted(row["user"] for row in there), ["ana", "ben"])
+        self.goes_on("new")
 
     def way_empty_server(self):
         self.hub = self.hub[:-len("hub.git")] + "new.git"

@@ -140,11 +140,14 @@ class WrongPlaceTest(TwoClonesTestCase):
     def test_setup_goes_on_too(self):
         """The first setup, which chooses the memory, comes with a later change."""
         import agentware_lib.cli as cli
+        import agentware_lib.core.cmdline as cmdline
+        import agentware_lib.core.config.sessionplace as sessionplace
         missing = os.path.join(self.ana.clone, "gone")
         with mock.patch.dict(os.environ, AGENTWARE_KNOWLEDGE_DIR=missing):
             for word, refused in (("setup", False), ("recall", True)):
                 args = argparse.Namespace(command=word, func=None)
-                said = cli._leads_nowhere(args, cli._command(args, [word]))
+                said = cli._leads_nowhere(args, sessionplace.Command(
+                    makes=cmdline._makes_a_memory(args)))
                 self.assertEqual(bool(said), refused, word)
 
     def test_a_clone_that_is_older_than_the_team(self):

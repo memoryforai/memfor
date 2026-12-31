@@ -16,6 +16,7 @@ from tests.unit.ops._key_forms import FORMS
 from tests.unit.ops._send_support import OPS_LIST, SendTestCase, lines
 
 import agentware_lib.core.routing as routing  # noqa: E402
+import agentware_lib.core.startrecord as startrecord  # noqa: E402
 import agentware_lib.ops.saveanswer as saveanswer  # noqa: E402
 import agentware_lib.ops.saver as saver  # noqa: E402
 import agentware_lib.ops.savesend as savesend  # noqa: E402
@@ -216,6 +217,9 @@ class MeTest(AnswerTestCase):
                 self.assertIsNone(saveanswer.me())
                 os.environ["USERNAME"] = "cleo"
                 self.assertEqual(saveanswer.me().who, "cleo")
+            self.assertEqual(saveanswer.me().start, "")
+            with mock.patch.object(startrecord, "current", lambda: {"ID": "s-1"}):
+                self.assertEqual(saveanswer.me().start, "s-1", "a chat asks for itself")
 
 
 if __name__ == "__main__":
