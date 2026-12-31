@@ -27,7 +27,8 @@ to `tests/_parity_merge_rows.py` at task 75 when the table hit its 600-line
 ceiling; what remains here is the half that keeps GROWING, the repository's own
 discipline (documents, evaluation harness, modularity gates, scaffold), which is
 also the half `agentware scaffold new` appends to. Row ORDER is unchanged: the
-merge rows still come first.
+merge rows still come first. The rows of memfor's count of its own use stand in
+`tests/_parity_usage_rows.py`, like their probes in `_parity_usage_probes.py`.
 """
 
 import os
@@ -37,6 +38,7 @@ sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 
 from _parity_merge_rows import (  # noqa: E402
     BOTH, DONOR, LOCAL, MERGE_ROWS, _exrow, _row)
+from _parity_usage_rows import USAGE_ROWS  # noqa: E402
 from _parity_saving_rows import SAVING_ROWS  # noqa: E402
 from _parity_start_rows import START_ROWS  # noqa: E402
 
@@ -498,4 +500,5 @@ CURATED_ROWS = MERGE_ROWS + [_row(*r) for r in SAVING_ROWS + START_ROWS] + [
          "`agentware register-install`: the record of an installation, saved beside config.env, and its registration",
          LOCAL, 73, "tests.unit.features.test_installrecord",
          "make a new id on every call: one computer would count as many installations"),
+    *USAGE_ROWS,
 ]
