@@ -44,7 +44,9 @@ run_selfheal_review() {
   _pkg_diff="$(git diff --name-only HEAD -- 2>/dev/null || true)"
   _pkg_diff="${_pkg_diff}$(git diff --name-only --cached 2>/dev/null || true)"
   _pkg_diff="${_pkg_diff}$(git status --porcelain 2>/dev/null | grep -E '^\s*[MADRCU]' | sed 's/^...//' || true)"
-  if ! printf '%s\n' "$_pkg_diff" "${AGENTWARE_REVIEW_DIFF_FILES_OVERRIDE:-}" | grep -qE "$_pkg_re"; then
+  # No pipe: `grep -q` ends at its first find, and under `pipefail` the writer that it
+  # leaves behind would turn "found" into "not found", and the review would not run.
+  if ! grep -qE "$_pkg_re" <<<"$_pkg_diff"$'\n'"${AGENTWARE_REVIEW_DIFF_FILES_OVERRIDE:-}"; then
     log "[review] non-self-extension diff — adversarial-review gate skipped"
     return 0
   fi
