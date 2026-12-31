@@ -137,6 +137,12 @@ class RefusedTest(unittest.TestCase):
                 ("sign in a path", {"sign": '"', "path": '/quo"te'},
                  ['on a Mac Codex cannot work in a folder with the sign " in its path: '
                   '/quo"te', "Give the folder another name."]),
+                ("too many names", {"n": 900, "path": "/home/ana"},
+                 ["Codex cannot open here. Another memory is on this computer, and to keep it "
+                  "closed Codex needs a list of all that is open. That list is too long for it: "
+                  "900 of the names lie directly in /home/ana.",
+                  "Put most of them into one folder there, and start again. Claude Code needs no "
+                  "such list."]),
                 ("flat", {"path": "/n"},
                  ["your memory at /n is of the old kind. It goes on working as today.",
                   "memfor cannot open it yet. Moving it comes with a later version."])):
@@ -261,7 +267,8 @@ class RefusedTest(unittest.TestCase):
                      "no harness yet", "memory gone", "old memory gone", "old name wrong",
                      "file unreadable", "settings unreadable", "newer settings",
                      "nothing set up", "nothing set up, no terminal", "not entered",
-                     "flat", "moved", "elsewhere", "sign in a path"):
+                     "flat", "moved", "elsewhere", "sign in a path",
+                     "too many names"):
             text = saystart.refused(name, "start", **dict(PARTS, by=None, near=None,
                                                           each=[], path="/m"))
             self.assertNotRegex(text.replace(REPO_ROOT, ""), r"\bteams?\b", name)

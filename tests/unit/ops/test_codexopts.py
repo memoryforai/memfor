@@ -416,6 +416,33 @@ class PermissionTest(CodexTestCase):
         self.assertNotIn(odd, profile["workspace_roots"])
         self.assertIsNone(self.access(odd + "/notes"))
 
+    def test_more_names_than_codex_can_hand_on(self):
+        """It is counted as Codex writes the list: tests/integration/test_start_many_names.py."""
+        for number in range(400):
+            self.folder("ana", "folder-%d" % number)
+        with mock.patch.object(codexopts, "_LONGEST", 10):
+            self.options()                      # nothing is closed, so there is no list
+        self.more_memories()
+        files = self.profile()["filesystem"]
+        files.pop(":workspace_roots")
+        size = sum(len('{"path":{"type":"path","path":"%s"},"access":"%s"},' % row)
+                   for row in files.items()) + 1
+        for role in ("work", "plan"):
+            with mock.patch.object(codexopts, "_LONGEST", size):
+                self.options(role=role)
+        with mock.patch.object(codexopts, "_LONGEST", size - 1):
+            self.assertEqual(self.refused(), "too many names")
+            with self.assertRaises(startrecord.Refused) as caught:
+                self.options()
+            self.assertEqual(caught.exception.parts["path"], self.home)
+            self.assertGreaterEqual(caught.exception.parts["n"], 400)
+            self.options("--yolo")
+        # Windows counts signs, and those before a quote with it.
+        with mock.patch.multiple(codexopts, WINDOWS=True, _LONGEST=70):
+            codexopts._must_fit([("a", "read")])
+            with self.assertRaises(startrecord.Refused):
+                codexopts._must_fit([("a" * 6, "read")])
+
     def test_a_name_that_is_code_on_a_mac(self):
         sign = '"' if os.name != "nt" else "'"      # no name can have the real one there
         change = mock.patch.multiple(codexopts, MAC=True, _CODE=sign)

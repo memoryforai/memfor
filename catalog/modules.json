@@ -3345,6 +3345,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/integration/test_start_many_names.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/integration/test_start_real.py"
     },
     {
@@ -12088,6 +12093,7 @@
         "_joined",
         "_lock",
         "_may_be_written",
+        "_must_fit",
         "_open",
         "_opens_here",
         "_opens_nothing",

@@ -21,6 +21,7 @@ On Linux every open path is one mount for every command: 400 of them cost a seco
 usual home folder a tenth. Measured with Codex 0.180.0.
 """
 
+import collections
 import json
 import os
 import re
@@ -70,6 +71,11 @@ _GLOB = re.compile(r"[*?\[\]]")     # these signs make a path in a profile a pat
 #: Behind this sign its path is read as code there, and no command runs at all. A path that
 #: is open only for reading is handed over beside the program (0.180.0).
 _CODE = '"'
+#: How long the list of what is open may be. Codex hands it to its sandbox in one word of a
+#: command line, and Linux takes 131,072 bytes for a word (tried: a list just below this starts).
+#: Windows takes 32,767 signs for all words, macOS a million bytes for all words and variables;
+#: both are from the source of 0.180.0, and not tried.
+_LONGEST = 30000 if WINDOWS else 600000 if MAC else 125000
 
 
 def argv(record, project, role, words, settings, persona, environ):
@@ -301,7 +307,9 @@ def _profile(record, project, writes, closed):
 
     With another memory it names what is open, not what is closed: as soon as Codex has
     one `deny` line for reading, no command leaves the sandbox any more, not even one
-    that a rule allows, and `agentware learn` could save nothing (0.180.0).
+    that a rule allows, and `agentware learn` could save nothing (0.180.0, on purpose:
+    `sandbox_override_for_first_attempt`). It has no third word, and a pattern only closes.
+    So the list grows with the names beside a closed place, and _must_fit() looks at it.
     """
     engine, sign = record["ENGINE"], bool(_GLOB.search(project))
     kept = [linkedpath.real(folder) for folder in (
@@ -367,7 +375,19 @@ def _open(closed, project, kept):
         roots += signs
         if project and project != path and closedplaces.below(project, path):
             files[project] = "write"
+    _must_fit(list(files.items()) + [(path, "read") for path in roots])
     return files, roots
+
+
+def _must_fit(entries):
+    """Refused if Codex could not hand this list to its sandbox: it would end with "Argument
+    list too long", or the start itself would. The list is as long here as Codex writes it."""
+    text = json.dumps([{"path": {"type": "path", "path": path}, "access": access}
+                       for path, access in entries], ensure_ascii=False, separators=(",", ":"))
+    if len(subprocess.list2cmdline([text]) if WINDOWS else os.fsencode(text)) > _LONGEST:
+        (folder, count), = collections.Counter(
+            os.path.dirname(path) for path, _access in entries).most_common(1)
+        raise startrecord.Refused("too many names", path=folder, n=count)
 
 
 def _is_of_project(path, project, kept):

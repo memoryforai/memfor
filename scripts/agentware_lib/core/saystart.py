@@ -149,6 +149,11 @@ _REFUSED = {
     "sign in a path": (
         "on a Mac Codex cannot work in a folder with the sign {sign} in its path: {path}\n"
         "Give the folder another name.", (), ""),
+    "too many names": (
+        "Codex cannot open here. Another memory is on this computer, and to keep it closed "
+        "Codex needs a list of all that is open. That list is too long for it: {n} of the names "
+        "lie directly in {path}.\nPut most of them into one folder there, and start again. "
+        "Claude Code needs no such list.", (), ""),
     "no record": ("the record of this start cannot be written: {reason}.", (), ""),
     "not opened": ("{harness} could not be opened: {reason}.", (), ""),
     # --- the repository, the folder, the files
