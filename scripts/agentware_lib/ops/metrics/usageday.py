@@ -14,7 +14,8 @@ of a plan (the sibling usageplans); what an agent did and what failed (the sibli
 usagefailures); which notes and skills it used (the sibling usagenotes); the numbers that
 need two of these (the sibling usagejoined); what stands on a card (the sibling usagecards);
 sending, which does not exist.
-Layer deps: ops -> core (frontmatter, routing) and knowledge.index, DOWNWARD;
+Layer deps: ops -> core (config.mysettings, config.sessionplace, frontmatter, routing) and
+knowledge.index, DOWNWARD;
 ops.sessionparse and the siblings usagecards, usagechats, usagecount, usagefailures,
 usagejoined, usageloops, usagenotes, usageplans and usageswitch, same layer.
 Fan-in: 3 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
@@ -40,6 +41,8 @@ import json
 import os
 import re
 
+import agentware_lib.core.config.mysettings as mysettings
+import agentware_lib.core.config.sessionplace as sessionplace
 import agentware_lib.core.frontmatter as frontmatter
 import agentware_lib.core.routing as routing
 import agentware_lib.knowledge.index as index
@@ -236,9 +239,21 @@ def _header(path):
     return frontmatter._parse_legacy_header(text) if fields is None else fields
 
 
+def _person(kdir):
+    """The name of this person in the memory `kdir`, or None. In a repository of `memfor
+    setup` it is the one of its member list, whichever team a command means now: the days of
+    all memories are worked out in one process."""
+    data = mysettings.load() or {}
+    team = mysettings.team_at(data, kdir)
+    if team is not None:
+        return mysettings.Repository(data, team.repository).me
+    with sessionplace.meaning(None):  # as before there were settings
+        return routing.resolve_user_handle()
+
+
 def _notes(kdir, entries, day):
     """How many notes this person saved on `day`, by kind. The header decides."""
-    person = routing.resolve_user_handle() or frontmatter._operator_handle(kdir)
+    person = _person(kdir) or frontmatter._operator_handle(kdir)
     kinds = collections.Counter()
     for path, created in entries.items():
         if created != day or path.startswith(_SKILL_FOLDERS):
@@ -263,8 +278,7 @@ def _saved(kdir, day, since):
 # --- the plans ---------------------------------------------------------------
 def _times(kdir, chat):
     """The times in the logs of a chat and of its helpers. OSError if there is none."""
-    folder = os.path.join(sessionparse.logs_sessions_dir(kdir), chat)
-    return sorted(moment for path in usagechats.log_files(folder)
+    return sorted(moment for path in usagechats.log_files(usagechats.folder_of(kdir, chat))
                   for _line, moment in usagechats.log_lines(path) if moment is not None)
 
 

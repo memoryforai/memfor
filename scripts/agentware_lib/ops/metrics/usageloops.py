@@ -12,8 +12,9 @@ sibling usageday); whether anything is counted (the sibling usageswitch); what b
 a plan (the sibling usageplans); the words for the end of a loop (ops.fleet) and for a
 finding (ops.reviewschema); reading the log itself (the sibling metricsemit); which chat
 is a step or a review, its tokens and the names of the models (the sibling usagechats).
-Layer deps: ops.fleet, ops.reviewschema, ops.sessionparse and the siblings metricsemit,
-metricspricing, usagechats and usagecount, same layer; nothing upward.
+Layer deps: ops -> core (kblayout: the log of one memory can lie in two places), DOWNWARD;
+ops.fleet, ops.reviewschema, ops.sessionparse and the siblings metricsemit, metricspricing,
+usagechats and usagecount, same layer.
 Fan-in: 5 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 It only reads, and no run changes by what happened at or after the moment `until`. So the
@@ -28,7 +29,9 @@ import json
 import os
 import re
 
+import agentware_lib.core.kblayout as kblayout
 import agentware_lib.ops.fleet as fleet
+import agentware_lib.ops.metrics.metricsemit as metricsemit
 import agentware_lib.ops.metrics.metricspricing as metricspricing
 import agentware_lib.ops.metrics.usagechats as usagechats
 import agentware_lib.ops.metrics.usagecount as usagecount
@@ -122,10 +125,13 @@ def _lines(path, holes):
 
 def _read_log(kdir):
     """The steps and the ends in the log, by time, and the holes() in it. Every other line
-    is left out."""
-    path = os.path.join(kdir, "logs", "metrics.jsonl")
-    return sessionparse._cached_by_key(
-        ("usage_loops", path), sessionparse._file_key(path), lambda: _read_lines(path))
+    is left out. A loop of a session writes another file than one of a plain terminal."""
+    logs = [sessionparse._cached_by_key(
+        ("usage_loops", path), sessionparse._file_key(path), lambda path=path: _read_lines(path))
+        for path in kblayout.log_files(kdir, metricsemit.METRICS_REL)]
+    steps, ends, holes = (sum(parts, []) for parts in zip(*logs))
+    return (sorted(steps, key=lambda step: step.at),
+            sorted(ends, key=lambda end: end.at), holes)
 
 
 def _read_lines(path):
@@ -148,8 +154,7 @@ def _read_lines(path):
             seconds, total, still_open, finished, repairs = numbers
             steps.append(Step(_plan(name), at, line["phase"], seconds, total,
                               total - still_open, finished, repairs, []))
-    return (sorted(steps, key=lambda step: step.at),
-            sorted(ends, key=lambda end: end.at), holes)
+    return steps, ends, holes
 
 
 def holes(kdir):

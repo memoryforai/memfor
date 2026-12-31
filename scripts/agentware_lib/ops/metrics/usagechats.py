@@ -12,8 +12,8 @@ Does NOT own: how the prompts of the loop begin and how one message is remembere
 (the sibling metricspricing); to which run a chat belongs, and the numbers of a day (the
 siblings usageloops and usageday); what a collector keeps (the sibling usagefailures);
 whether an older chat is needed at all (the siblings usagejoined and usageday).
-Layer deps: ops.sessionparse, ops.reviewprompts and the sibling metricspricing, same
-layer; nothing upward.
+Layer deps: ops -> core (kblayout: the logs of one memory can lie in two places), DOWNWARD;
+ops.sessionparse, ops.reviewprompts and the sibling metricspricing, same layer.
 Fan-in: 6 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 It only reads. A Chat holds the names of a plan and a folder, so it is never part of a
@@ -26,6 +26,7 @@ import json
 import os
 import re
 
+import agentware_lib.core.kblayout as kblayout
 import agentware_lib.ops.metrics.metricspricing as metricspricing
 import agentware_lib.ops.reviewprompts as reviewprompts
 import agentware_lib.ops.sessionparse as sessionparse
@@ -112,6 +113,14 @@ def without_damaged(path, holes, field="timestamp"):
 
 
 # --- the files of one chat ---------------------------------------------------
+def folder_of(kdir, chat, folders=None):
+    """The folder of this chat; where it would lie if there is none. `folders`: those that
+    are there, for whoever asks for many."""
+    folders = dict(sessionparse.session_dirs(kdir)) if folders is None else folders
+    place = kblayout.log_files(kdir, sessionparse.LOGS_SESSIONS_REL)[0]
+    return folders.get(chat, os.path.join(place, chat))
+
+
 def log_files(folder):
     """The logs of the chat in `folder`: its own first, then those of its helpers."""
     helpers = [os.path.join(base, name)
@@ -255,13 +264,7 @@ def _chat(folder, until, collector):
 def _folders(kdir, begin, end=float("inf")):
     """The folders of the chats whose log was last written from `begin` until before
     `end`, both in seconds. One can die before its log was copied, or be deleted just now."""
-    root = sessionparse.logs_sessions_dir(kdir)
-    try:
-        names = sorted(os.listdir(root))
-    except OSError:
-        return
-    for name in names:
-        folder = os.path.join(root, name)
+    for _name, folder in sessionparse.session_dirs(kdir):
         try:
             written = os.path.getmtime(os.path.join(folder, "main.jsonl"))
         except OSError:
@@ -292,15 +295,16 @@ def _prompts(kdir, begin, end):
     """{chat: when its last prompt between `begin` and `end` was sent}, from the log of all
     prompts: a head for each, then its text."""
     found = {}
-    try:
-        with open(os.path.join(kdir, "logs", "prompts.log"), "rb") as f:
-            for head in filter(None, map(_PROMPT.match, f)):
-                moment = moment_of(head[1].decode())
-                if moment is not None and begin <= moment < end:
-                    chat = head[2].decode()
-                    found[chat] = max(moment, found.get(chat, moment))
-    except OSError:
-        pass
+    for path in kblayout.log_files(kdir, "logs/prompts.log"):
+        try:
+            with open(path, "rb") as f:
+                for head in filter(None, map(_PROMPT.match, f)):
+                    moment = moment_of(head[1].decode())
+                    if moment is not None and begin <= moment < end:
+                        chat = head[2].decode()
+                        found[chat] = max(moment, found.get(chat, moment))
+        except OSError:
+            continue
     found.pop("unknown", None)  # the hook could not read which one
     return found
 
@@ -325,13 +329,10 @@ def is_open(kdir, begin, end):
         except OSError:
             return False
 
-    root, prompts = sessionparse.logs_sessions_dir(kdir), _prompts(kdir, begin, end)
-    try:
-        names = set(os.listdir(root))
-    except OSError:
-        names = set()
-    return any(missing(os.path.join(root, name), prompts.get(name, _EPOCH))
-               for name in names.union(prompts))
+    prompts = _prompts(kdir, begin, end)
+    folders = dict(sessionparse.session_dirs(kdir))
+    return any(missing(folder_of(kdir, name, folders), prompts.get(name, _EPOCH))
+               for name in set(folders).union(prompts))
 
 
 def _names_one_of(folder, words):
@@ -365,6 +366,7 @@ _EXPORTS = [
     "OTHER",
     "REVIEW",
     "chats",
+    "folder_of",
     "is_open",
     "log_files",
     "log_lines",
