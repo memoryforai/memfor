@@ -11,8 +11,10 @@ from unittest import mock
 from tests._paths import link_folder
 from tests.unit.ops._send_support import OPS_LIST, SendTestCase, lines
 
+import agentware_lib.core.startrecord as startrecord  # noqa: E402
 import agentware_lib.core.wholefile as wholefile  # noqa: E402
 import agentware_lib.ops.fetchedlook as fetchedlook  # noqa: E402
+import agentware_lib.ops.saveanswer as saveanswer  # noqa: E402
 import agentware_lib.ops.savebranch as savebranch  # noqa: E402
 import agentware_lib.ops.saver as saver  # noqa: E402
 import agentware_lib.ops.savewritten as savewritten  # noqa: E402
@@ -85,6 +87,25 @@ class SavewrittenTest(SendTestCase):
             said, code = save.run(3)
         self.assertEqual(code, 3)
         self.assertIn("memfor itself has failed", said[0])
+
+    def test_a_refusal_in_the_save_is_no_success(self):
+        self.writes(ONE)
+        for before, after in ((0, 1), (3, 3)):
+            save = savewritten.Save(self.repo, "ops", {ONE: b"n\n"})
+            with mock.patch.object(saver, "save", side_effect=startrecord.Refused("lost start")):
+                said, code = save.run(before)
+            self.assertEqual(code, after, said)
+            self.assertIn("written: %s." % ONE, said[0])
+
+    def test_a_refusal_after_the_save_and_after_the_send(self):
+        """What is true of the note by then is said."""
+        self.writes(ONE)
+        for of, name, want in ((savewritten.savesend, "send", "memfor: saved: %s. " % ONE),
+                               (saveanswer, "lines", "memfor: saved and sent: %s." % ONE)):
+            save = savewritten.Save(self.repo, "ops", {ONE: b"n\n"})
+            with mock.patch.object(of, name, side_effect=startrecord.Refused("lost start")):
+                said, code = save.run(0)
+            self.assertEqual((code, said[0][:len(want)]), (1, want), said)
 
 
 if __name__ == "__main__":

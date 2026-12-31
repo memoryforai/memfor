@@ -258,6 +258,15 @@ class AfterTest(SendTestCase):
         self.assertNotIn("Traceback", said)
         self.assertIn("The rest of this command was not done.", said)
 
+    def test_the_save_is_refused_for_the_same_reason(self):
+        """Both have the same last word, and it stands there once."""
+        self.writes(ONE)
+        exc = startrecord.Refused("lost start")
+        with mock.patch.object(saver, "save", side_effect=exc):
+            code, said = self.refused(exc)
+        self.assertEqual((code, said.count("The rest of this command was not done.")), (1, 1),
+                         said)
+
     def test_a_refusal_is_said_once(self):
         """The end of the line does not say it again."""
         command = sessionplace.Command()

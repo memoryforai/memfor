@@ -160,7 +160,7 @@ class WhoTest(StatusTestCase):
             self.assertNotIn("opens the one above", text)
             self.assertEqual(found["memory"], self.ops)
             self.enter()        # this one is open already
-            self.assertNotIn("jq", self.status()[0])
+            self.assertNotIn("needs the program", self.status()[0])
 
     def test_wrong_words(self):
         self.assertIn("no option --jso", self.run_line("--jso", code=125))
