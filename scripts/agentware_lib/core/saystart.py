@@ -2,12 +2,13 @@
 
 Owns: why a command, a session or a start does not go on (refused(), the table
 _REFUSED, and asked_for() and locked_to(), two of its parts); the start line of a chat
-(start_line, notes_line, REASONS); retyped(), which changes one word of the line that
-was typed; and the words that memfor keeps for itself (RESERVED, may_be_called).
+(start_line, notes_line, REASONS) and what else is told (told); and retyped(), which
+changes one word of the line that was typed.
 Does NOT own: which answer is true (the caller names it; core.startrecord.Refused
 carries the parts until the sentence is printed); the answers after a save
-(agentware_lib.core.say), and the quoting of a line (agentware_lib.core.typedline).
-Layer deps: core -> core only (notenames, say).
+(agentware_lib.core.say); the quoting of a line (agentware_lib.core.typedline); and the
+words that memfor keeps for itself (agentware_lib.core.teamname).
+Layer deps: core -> core only (say).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 One situation has one wording, in one table. A refusal says what is wrong, gives the
@@ -21,13 +22,7 @@ of one. And inside a session no sentence names another team than the word just t
 import os
 import re
 
-import agentware_lib.core.notenames as notenames
 import agentware_lib.core.say as say
-
-#: Words that memfor keeps for itself: the parser, the help and the check of a new
-#: team name read this one list.
-RESERVED = ("status", "setup", "loop", "resume", "settings", "approve", "doctor",
-            "update", "uninstall", "version", "help")
 
 HARNESSES = {"claude": "Claude Code", "codex": "Codex"}
 
@@ -464,6 +459,10 @@ _TOLD = {
                     "This chat is not locked to {team} yet. " + _AGAIN,
     "lock missing, run": "since this step of the run began, another memory has come to this "
                          "computer. The next step is locked to {team}.",
+    # --- a chat that memfor did not open, once, where somebody has typed `memfor setup`
+    "old start": "old start. Notes go to {memory}. New start:  {line}",
+    "old start, not entered": "old start. Notes go to {memory}. memfor cannot open this "
+                              "memory yet.",
     # --- memfor status
     "no chat": "this terminal belongs to no chat. {line} opens the one above.",
     "no chat, no start": "this terminal belongs to no chat, and none can be opened here "
@@ -502,16 +501,7 @@ def notes_line(team=None):
     return "memfor: notes go to %s." % (say.shown(team) if team else "your memory")
 
 
-# --- names -------------------------------------------------------------------------
-def may_be_called(word):
-    """True if a new team can have this name: one word that no command, no option and
-    no folder can be mistaken for, on every system."""
-    return (re.match(r"[a-z][a-z0-9-]{0,39}\Z", word) is not None
-            and word not in RESERVED and notenames.bad_name(word) is None)
-
-
 _EXPORTS = [
-    "RESERVED",
     "HARNESSES",
     "START",
     "RUN",
@@ -528,7 +518,6 @@ _EXPORTS = [
     "refused",
     "start_line",
     "notes_line",
-    "may_be_called",
 ]
 
 __all__ = list(_EXPORTS)

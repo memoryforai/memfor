@@ -200,6 +200,22 @@ class HookTest(ShellTestCase):
                 self.assertEqual(self.everything(), before)
         self.assertEqual(self.repo_local(), engine)
 
+    def test_a_chat_from_before_is_told_once_how_to_start_anew(self):
+        """M17: to the person, not to the model, and only at the start of the chat."""
+        ops = self.ready(self.memory("work", "ops"))
+        old = {"CLAUDECODE": "1", "CLAUDE_CODE_SESSION_ID": CHAT, OLD[0]: ops}
+        said = json.loads(self.hook("session-start.sh", old))
+        self.assertIn("old start. Notes go to %s. New start:  " % ops, said["systemMessage"])
+        self.assertTrue(said["systemMessage"].endswith(" --team ops"), said["systemMessage"])
+        context = said["hookSpecificOutput"]["additionalContext"]
+        self.assertIn("AGENTWARE_STATUS: initialized", context)
+        self.assertNotIn("old start", context)
+        self.assertNotIn("old start", self.hook("log-prompt.sh", old))
+        self.assertNotIn("systemMessage", self.hook(
+            "session-start.sh", dict(old, AGENTWARE_ORIGIN="loop-exec")))
+        os.remove(os.path.join(startrecord.home(), "settings.json"))
+        self.assertNotIn("systemMessage", self.hook("session-start.sh", old))
+
     def test_a_session_logs_for_its_own_team(self):
         """Not for the default, and not where a variable of the shell pointed before. The
         log lies in the private files of the team, and no memory gets a byte."""

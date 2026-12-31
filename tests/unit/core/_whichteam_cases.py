@@ -6,7 +6,8 @@ memfor answered them. Five tables hold every case once, by its old name:
   JUDGED   asked in `test_whichteam.py`. Where the model and the design differ, the
            design counts; a comment says so.
   INSIDE   a save or a start inside a session whose record, chat or place is not what
-           it should be; judged in `tests/integration/test_start.py`, by both questions.
+           it should be; judged there too, by both questions: which team is meant, and
+           may this place be used.
   LINES    a line that is wrong before anybody asks for a team; judged beside the parser
            that reads it, by the task that built it.
   OTHERS   belongs to another task of the same plan: its number stands behind it.

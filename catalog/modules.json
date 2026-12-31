@@ -5764,7 +5764,8 @@
         "_without_settings",
         "decide",
         "every",
-        "for_record"
+        "for_record",
+        "old_start"
       ],
       "depended_on_by": [
         "agentware_lib.core.config.sessionplace"
@@ -5776,13 +5777,15 @@
         "agentware_lib.core.mayuse",
         "agentware_lib.core.personterminal",
         "agentware_lib.core.placecheck",
+        "agentware_lib.core.say",
         "agentware_lib.core.saystart",
-        "agentware_lib.core.startrecord"
+        "agentware_lib.core.startrecord",
+        "agentware_lib.core.teamname"
       ],
       "layer": "core",
       "name": "agentware_lib.core.config.whichteam",
       "not_owns": "the settings and the look into a repository (agentware_lib.core.config. mysettings); where the names of before lead (agentware_lib.core.config.oldplace); the start record (agentware_lib.core.startrecord); what binds a living session, and whether the chosen folder may be used, which is asked again at each access (agentware_lib.core.mayuse); the sentences (agentware_lib.core.saystart).",
-      "owns": "decide(), the one order for start, run, read and save: the living session, what was typed, the variables, the default or the only team, else a refusal; for_record(), the answer as the fields of a start record; and every(), the same for a nightly job, which visits each team.",
+      "owns": "decide(), the one order for start, run, read and save: the living session, what was typed, the variables, the default or the only team, else a refusal; for_record(), the answer as the fields of a start record; every(), the same for a nightly job, which visits each team; and old_start(), what a chat from before is told.",
       "path": "scripts/agentware_lib/core/config/whichteam.py",
       "test_file": "tests/unit/core/test_whichteam.py",
       "test_file_present": true,
@@ -6395,7 +6398,6 @@
       ],
       "depended_on_by": [
         "agentware_lib.core.placecheck",
-        "agentware_lib.core.saystart",
         "agentware_lib.core.teamid",
         "agentware_lib.core.teamname",
         "agentware_lib.features.aftercommand",
@@ -6900,6 +6902,7 @@
       "depended_on_by": [
         "agentware_lib.cli",
         "agentware_lib.core.config.mysettings",
+        "agentware_lib.core.config.whichteam",
         "agentware_lib.core.mayuse",
         "agentware_lib.core.saystart",
         "agentware_lib.core.sayteam",
@@ -6937,7 +6940,6 @@
         "HARNESSES",
         "READ",
         "REASONS",
-        "RESERVED",
         "RUN",
         "SAVE",
         "SETUP",
@@ -6953,7 +6955,6 @@
         "_values",
         "asked_for",
         "locked_to",
-        "may_be_called",
         "notes_line",
         "refused",
         "retyped",
@@ -6969,13 +6970,12 @@
       ],
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [
-        "agentware_lib.core.notenames",
         "agentware_lib.core.say"
       ],
       "layer": "core",
       "name": "agentware_lib.core.saystart",
-      "not_owns": "which answer is true (the caller names it; core.startrecord.Refused carries the parts until the sentence is printed); the answers after a save (agentware_lib.core.say), and the quoting of a line (agentware_lib.core.typedline).",
-      "owns": "why a command, a session or a start does not go on (refused(), the table _REFUSED, and asked_for() and locked_to(), two of its parts); the start line of a chat (start_line, notes_line, REASONS); retyped(), which changes one word of the line that was typed; and the words that memfor keeps for itself (RESERVED, may_be_called).",
+      "not_owns": "which answer is true (the caller names it; core.startrecord.Refused carries the parts until the sentence is printed); the answers after a save (agentware_lib.core.say); the quoting of a line (agentware_lib.core.typedline); and the words that memfor keeps for itself (agentware_lib.core.teamname).",
+      "owns": "why a command, a session or a start does not go on (refused(), the table _REFUSED, and asked_for() and locked_to(), two of its parts); the start line of a chat (start_line, notes_line, REASONS) and what else is told (told); and retyped(), which changes one word of the line that was typed.",
       "path": "scripts/agentware_lib/core/saystart.py",
       "test_file": "tests/unit/core/test_saystart.py",
       "test_file_present": true,
@@ -7131,6 +7131,7 @@
         "why_not"
       ],
       "depended_on_by": [
+        "agentware_lib.core.config.whichteam",
         "agentware_lib.core.sayteam",
         "agentware_lib.ops.team"
       ],

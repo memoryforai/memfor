@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 651,
+    "rows": 652,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 133,
@@ -42,7 +42,7 @@
       "dream_maintenance": 7,
       "env_config": 83,
       "evaluation_quality": 4,
-      "kb_integrity": 85,
+      "kb_integrity": 86,
       "loop_orchestration": 7,
       "modularity": 21,
       "org_team": 7,
@@ -51,13 +51,13 @@
       "test_corpus": 256
     },
     "by_status": {
-      "required": 640,
+      "required": 641,
       "excluded": 5,
       "superseded": 6
     },
     "by_verification": {
       "generated": 485,
-      "curated": 161,
+      "curated": 162,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -167,6 +167,7 @@
         23,
         24,
         25,
+        26,
         53,
         57,
         91
@@ -3373,6 +3374,27 @@
           "kind": "write",
           "path": "scripts/_unclaimed_coverage_probe.py",
           "text": "import os\n\n\ndef probe():\n    return os.getcwd()\n"
+        }
+      }
+    },
+    {
+      "id": "kb:a-chat-from-before-is-told-where-its-notes-go",
+      "dimension": "kb_integrity",
+      "capability": "A chat that memfor did not open goes on in its memory, and where somebody has typed `memfor setup` its person reads one line (`core.config.whichteam.old_start`): that memory, and the start that opens the same one",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 26,
+      "evidence": {
+        "test": "tests.unit.core.test_whichteam_before",
+        "mutation": "name `memfor` alone whatever the default is: who types that line works in another memory than before",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/config/whichteam.py",
+          "find": "    words = [\"memfor\"] + ([] if by_itself else",
+          "replace": "    words = [\"memfor\"] + ([] if True else"
         }
       }
     },

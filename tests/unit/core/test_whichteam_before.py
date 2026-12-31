@@ -7,7 +7,7 @@ memory of the old kind: each goes on as today, or it stops and nothing is made.
 
 from tests.unit.core import _whichteam_cases as cases
 from tests.unit.core._settings_support import SCRIPTS, mysettings
-from tests.unit.core._whichteam_support import WorldTestCase
+from tests.unit.core._whichteam_support import WorldTestCase, say, whichteam
 
 import io
 import os
@@ -190,6 +190,56 @@ class OldStartTest(WorldTestCase):
             self.assertEqual(self.short(self.ask(line, chat)), ("old start", notes))
         self.refusal("memfor", "is of the old kind", env=chat)
         self.refusal("agentware --team ops learn x", "locked to " + notes, env=chat)
+
+    def told(self, **env):
+        """The line for this chat, with our program without its folder."""
+        env = dict({"CLAUDECODE": "1"}, **env)
+        before = self.everything()
+        with mock.patch.dict(os.environ, env):
+            said = whichteam.old_start()
+        self.assertEqual(self.everything(), before)
+        return said and said.replace(say.program("memfor"), "memfor")
+
+    def test_it_is_told_once_how_to_start_anew(self):
+        """M17. The line opens the memory that this chat uses, whatever the default is."""
+        said = "memfor: old start. Notes go to %s. " % self.ops
+        self.assertEqual(self.told(), said + "New start:  memfor --team ops")
+        self.short(self.ask("memfor --team ops"))
+        self.data["default"]["team_id"] = "id-work-ops"
+        self.settings(**self.data)
+        self.assertEqual(self.told(), said + "New start:  memfor")
+        self.build("memories", "work", "client")
+        ui = os.path.join(self.tmp, "client", "teams", "ui")
+        self.assertIn("New start:  memfor --team client/ui",
+                      self.told(AGENTWARE_KNOWLEDGE_DIR=ui))
+
+    def test_a_person_alone_is_told_without_a_team(self):
+        ui = os.path.join(self.tmp, "client", "teams", "ui")
+        self.build("client", default={"harness": "claude"})
+        self.assertEqual(self.told(AGENTWARE_KNOWLEDGE_DIR=ui),
+                         "memfor: old start. Notes go to %s. New start:  memfor" % ui)
+        self.assertEqual(self.ask("memfor").memory, ui, "the line leads there")
+        self.build("client", default={"harness": "claude"}, flat=self.folder("notes"))
+        self.assertIn("New start:  memfor --team ui", self.told(AGENTWARE_KNOWLEDGE_DIR=ui))
+
+    def test_a_memory_that_memfor_cannot_open_gets_no_line_to_type(self):
+        notes = self.folder("notes")
+        self.write(os.path.join(notes, "MAIN.md"), "x")
+        for place in (notes, os.path.join(self.tmp, "work", "teams", "black")):
+            self.assertEqual(self.told(AGENTWARE_KNOWLEDGE_DIR=place),
+                             "memfor: old start. Notes go to %s. memfor cannot open this "
+                             "memory yet." % place)
+
+    def test_nobody_else_is_told(self):
+        self.assertIsNone(self.told(CLAUDECODE=""), "a plain terminal")
+        self.assertIsNone(self.told(AGENTWARE_ORIGIN="loop-exec"), "a run ends as it began")
+        self.assertIsNone(self.told(**self.session(cases.ALIVE)), "a start of memfor")
+        self.new_terminal()
+        os.remove(self.old_config)
+        self.assertIsNone(self.told(), "no memory")
+        self.write(self.old_config, "AGENTWARE_KNOWLEDGE_DIR=%s\n" % self.ops)
+        os.remove(mysettings.path())
+        self.assertIsNone(self.told(), "nobody has typed `memfor setup`")
 
     def test_without_any_memory(self):
         os.remove(self.old_config)

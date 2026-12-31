@@ -289,7 +289,7 @@ DIMENSIONS = [
         # integrity defect in what the KB holds, not a CLI-surface question,
         # and it is the write path that has to refuse it.
         # 25: a log in the memory is read by everybody who can read the memory.
-        "plan_tasks": [15, 22, 23, 24, 25, 53, 57, 91],
+        "plan_tasks": [15, 22, 23, 24, 25, 26, 53, 57, 91],
     },
     {
         "name": "loop_orchestration",

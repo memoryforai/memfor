@@ -1,20 +1,23 @@
 """Owning unit file for `agentware_lib.core.config.whichteam` (R-MOD-06).
 
 The 106 cases of the reference model stand in `_whichteam_cases.py`; those that are
-judged here run against real folders and real processes. Then come the cases that the
+judged here run against real folders and real processes; those inside a session are also
+asked whether the place may be used, as a whole command is. Then come the cases that the
 model did not have; those about what is older than the settings stand in
 `test_whichteam_before.py`. Every refusal leaves every file as it was, and every line
 that it suggests is typed again and has to work.
 """
 
+from tests._paths import link_folder
 from tests.unit.core import _whichteam_cases as cases
 from tests.unit.core._session_support import Session
 from tests.unit.core._settings_support import SCRIPTS, config, mysettings
-from tests.unit.core._whichteam_support import WorldTestCase, startrecord, whichteam
+from tests.unit.core._whichteam_support import WorldTestCase, bare, startrecord, whichteam
 
 import concurrent.futures
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -92,6 +95,66 @@ class CasesTest(WorldTestCase):
         self.build("memories", default={}, ready=())
         self.refusal("memfor", "no harness is set up", "memfor setup harness claude",
                      "memfor setup harness codex")
+
+
+class InsideTest(WorldTestCase):
+    """The cases of the model that need a record or a place."""
+
+    def spoil(self, what, record):
+        """Do `what`; the place that the command then asks for, None for its own."""
+        teams = os.path.join(self.tmp, "work", "teams")
+        ops, other = os.path.join(teams, "ops"), os.path.join(teams, "ui")
+        text = self.read(record)
+        if what == "half":
+            text = text.replace(b"END=1\n", b"")
+        elif what == "engine":
+            engine = b"ENGINE=" + os.fsencode(self.folder("engine2"))
+            text = re.sub(rb"(?m)^ENGINE=.*$", lambda _: engine, text)
+        elif what == "folder":
+            text = text.replace(os.fsencode(ops), os.fsencode(other))
+        if text != self.read(record):
+            with open(record, "wb") as f:  # as the person themselves could do it
+                f.write(text)
+        elif what == "outside":
+            return os.path.join(ops, "learnings", "..", "..", "ui", "x.md")
+        elif what == "link":
+            place = os.path.join(ops, "learnings", "shortcut")
+            return os.path.join(link_folder(os.path.join(other, "learnings"), place), "x.md")
+        else:
+            self.assertIn(what, ("rename", "replaced"), "that did nothing")
+            os.rename(ops, os.path.join(teams, "platform"))
+            if what == "replaced":
+                self.team(os.path.join(self.tmp, "work"), "ops", "id-new-ops")
+        return None
+
+    def whole(self, line, env, place=None):
+        """A whole command: it decides, and then it asks for the place."""
+        choice = self.ask(line, env)
+        with mock.patch.dict(os.environ, env):
+            return startrecord.may_use(place or choice.memory, "learn" in line)
+
+    def test_the_cases_of_the_model_inside_a_session(self):
+        for name, state, line, what, want in cases.INSIDE:
+            with self.subTest(case=name):
+                self.tearDown()
+                self.doCleanups()
+                self.setUp()
+                self.world("several")
+                record = self.session(state)["MEMFOR_START"]
+                env, place = {"MEMFOR_START": record}, None
+                if isinstance(what, dict):
+                    env.update((k, v.replace("{record}", record).replace("{tmp}", self.tmp))
+                               for k, v in what.items())
+                else:
+                    self.assertEqual(self.whole(line, env)["TEAM_ID"], "id-work-ops")
+                    place = self.spoil(what, record)
+                before = self.everything()
+                with self.assertRaises(startrecord.Refused) as got:
+                    self.whole(line, env, place)
+                self.assertEqual(got.exception.code, 125)
+                self.assertEqual(self.everything(), before, "a refusal writes nothing")
+                for text in want + ["Nothing was "]:
+                    self.assertIn(text, bare(got.exception))
 
 
 class RepositoryWordTest(WorldTestCase):

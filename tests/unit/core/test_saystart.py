@@ -373,25 +373,15 @@ class StartLineTest(unittest.TestCase):
         self.assertEqual(saystart.notes_line("ops"), "memfor: notes go to ops.")
 
 
-class NameTest(unittest.TestCase):
+class ToldTest(unittest.TestCase):
 
     def test_what_is_told(self):
         """No refusal: nothing did not happen."""
         self.assertEqual(saystart.told("no git"),
                          "memfor: Codex cannot change files here because this folder has no "
                          "git.\n      To allow it:  git init")
-
-    def test_a_new_name(self):
-        for word in ("ops", "a", "ui-2", "a" * 40):
-            self.assertTrue(saystart.may_be_called(word), word)
-        for word in saystart.RESERVED + ("", "Ops", "2nd", "-a", "a_b", "a b", "a/b", "a.b",
-                                         "con", "nul", "com1", "a" * 41, "ops\n", "\u00fc"):
-            self.assertFalse(saystart.may_be_called(word), word)
-
-    def test_the_words_of_the_design(self):
-        self.assertEqual(" ".join(saystart.RESERVED),
-                         "status setup loop resume settings approve doctor update "
-                         "uninstall version help")
+        self.assertEqual(saystart.told("old start", memory="/home/ana/notes", line="memfor"),
+                         "memfor: old start. Notes go to /home/ana/notes. New start:  memfor")
 
 
 if __name__ == "__main__":

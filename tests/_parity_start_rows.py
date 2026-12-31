@@ -49,6 +49,13 @@ START_ROWS = (
      LOCAL, 22, "tests.unit.core.test_whichteam",
      "let a session go on with another team that is typed in it: its note goes "
      "to a memory that this chat may not write"),
+    ("kb:a-chat-from-before-is-told-where-its-notes-go", "kb_integrity",
+     "A chat that memfor did not open goes on in its memory, and where somebody has typed "
+     "`memfor setup` its person reads one line (`core.config.whichteam.old_start`): that "
+     "memory, and the start that opens the same one",
+     LOCAL, 26, "tests.unit.core.test_whichteam_before",
+     "name `memfor` alone whatever the default is: who types that line works in another "
+     "memory than before"),
     ("kb:every-lookup-asks-the-session-first", "kb_integrity",
      "The lookups of before (memory, repository, team, name) ask one place first "
      "(`core.config.sessionplace`): in a session its record, else the settings; who takes "
@@ -129,6 +136,12 @@ START_PROBES = {
         "path": "scripts/agentware_lib/core/config/whichteam.py",
         "find": "        if mayuse.bound(q.record, q.typed._asdict(), q.command):",
         "replace": "        if True:"
+    },
+    "kb:a-chat-from-before-is-told-where-its-notes-go": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/core/config/whichteam.py",
+        "find": "    words = [\"memfor\"] + ([] if by_itself else",
+        "replace": "    words = [\"memfor\"] + ([] if True else"
     },
     "kb:every-lookup-asks-the-session-first": {
         "kind": "replace",

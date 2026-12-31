@@ -2,15 +2,15 @@
 
 Owns: decide(), the one order for start, run, read and save: the living session, what
 was typed, the variables, the default or the only team, else a refusal; for_record(),
-the answer as the fields of a start record; and every(), the same for a nightly job,
-which visits each team.
+the answer as the fields of a start record; every(), the same for a nightly job, which
+visits each team; and old_start(), what a chat from before is told.
 Does NOT own: the settings and the look into a repository (agentware_lib.core.config.
 mysettings); where the names of before lead (agentware_lib.core.config.oldplace); the
 start record (agentware_lib.core.startrecord); what binds a living session, and
 whether the chosen folder may be used, which is asked again at each access
 (agentware_lib.core.mayuse); the sentences (agentware_lib.core.saystart).
 Layer deps: core -> core only (config.mysettings, config.oldplace, mayuse,
-personterminal, placecheck, saystart, startrecord).
+personterminal, placecheck, say, saystart, startrecord, teamname).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 The first line that says something decides. If that cannot be used, the command
@@ -29,8 +29,10 @@ import agentware_lib.core.config.oldplace as oldplace
 import agentware_lib.core.mayuse as mayuse
 import agentware_lib.core.personterminal as personterminal
 import agentware_lib.core.placecheck as placecheck
+import agentware_lib.core.say as say
 import agentware_lib.core.saystart as saystart
 import agentware_lib.core.startrecord as startrecord
+import agentware_lib.core.teamname as teamname
 
 START, RUN, READ, SAVE = (saystart.START, saystart.RUN, saystart.READ, saystart.SAVE)
 
@@ -312,7 +314,7 @@ def _no_team(q, word, name, by):
 
 
 def _new_name(word):
-    return word if saystart.may_be_called(word) else "NAME"
+    return "NAME" if teamname.why_not(word) else word
 
 
 # --- 3. variables ------------------------------------------------------------------------
@@ -496,6 +498,26 @@ def every(command, line=("memfor",)):
     return out
 
 
+def old_start():
+    """M17: the one line for a chat that memfor did not open. None for everything else: a
+    run from before ends as it began, and where nobody has typed `memfor setup` nothing is
+    said. The line opens the same memory, or none is named."""
+    if _env(startrecord.VARIABLE) or _env("AGENTWARE_ORIGIN").startswith("loop"):
+        return None
+    question = _Question(READ, Typed(), ("memfor",))
+    with question.told():
+        choice, data = decide(READ), question.data
+        if data is None or choice.way != "old start" or choice.memory is None:
+            return None
+        team = mysettings.team_at(data, choice.memory)
+    if team is None:
+        return saystart.told("old start, not entered", memory=choice.memory)
+    alone = len(question.teams) == 1 and not data.get("flat")
+    by_itself = data.get("default", {}).get("team_id", team.id if alone else None) == team.id
+    words = ["memfor"] + ([] if by_itself else ["--team", question.name(team)])
+    return saystart.told("old start", memory=choice.memory, line=say.suggest(words))
+
+
 _EXPORTS = [
     "START",
     "RUN",
@@ -507,6 +529,7 @@ _EXPORTS = [
     "decide",
     "for_record",
     "every",
+    "old_start",
 ]
 
 __all__ = list(_EXPORTS)

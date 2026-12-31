@@ -109,7 +109,7 @@ _267 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.linkedpath` | `tests/unit/core/test_linkedpath.py` | 7 |
 | `agentware_lib.core.livingprocs` | `tests/unit/core/test_livingprocs.py` | 1 |
 | `agentware_lib.core.mayuse` | `tests/unit/core/test_mayuse.py` | 3 |
-| `agentware_lib.core.notenames` | `tests/unit/core/test_notenames.py` | 13 |
+| `agentware_lib.core.notenames` | `tests/unit/core/test_notenames.py` | 12 |
 | `agentware_lib.core.orgidentity` | `tests/unit/core/test_orgidentity.py` | 2 |
 | `agentware_lib.core.orgkeys` | `tests/unit/core/test_orgkeys.py` | 25 |
 | `agentware_lib.core.paths` | `tests/unit/core/test_paths.py` | 49 |
@@ -121,12 +121,12 @@ _267 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.placecheck` | `tests/unit/core/test_placecheck.py` | 6 |
 | `agentware_lib.core.projectcontext` | `tests/unit/core/test_projectcontext.py` | 7 |
 | `agentware_lib.core.routing` | `tests/unit/core/test_routing.py` | 26 |
-| `agentware_lib.core.say` | `tests/unit/core/test_say.py` | 19 |
+| `agentware_lib.core.say` | `tests/unit/core/test_say.py` | 20 |
 | `agentware_lib.core.saystart` | `tests/unit/core/test_saystart.py` | 5 |
 | `agentware_lib.core.sayteam` | `tests/unit/core/test_sayteam.py` | 4 |
 | `agentware_lib.core.startrecord` | `tests/unit/core/test_startrecord.py` | 10 |
 | `agentware_lib.core.teamid` | `tests/unit/core/test_teamid.py` | 10 |
-| `agentware_lib.core.teamname` | `tests/unit/core/test_teamname.py` | 2 |
+| `agentware_lib.core.teamname` | `tests/unit/core/test_teamname.py` | 3 |
 | `agentware_lib.core.typedline` | `tests/unit/core/test_typedline.py` | 1 |
 | `agentware_lib.core.wholefile` | `tests/unit/core/test_wholefile.py` | 45 |
 

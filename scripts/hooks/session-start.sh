@@ -30,6 +30,17 @@ if [[ -z "$_no_memory" && -n "$KDIR" ]] && ! { mkdir -p "$(aw_log_dir)" && [[ -w
 AGENTWARE_WARNING: '$(aw_log_dir)' is not writable, so this session is not being logged. Tell the operator."
 fi
 
+# A chat that memfor did not open goes on as before. Where somebody has typed `memfor
+# setup`, the person reads one line about it: not the model, which can do nothing there.
+_old_start=""
+if [[ -n "$KDIR" && -z "$_no_memory" && -e "$HOME/.memfor/settings.json" ]] && aw_find_python; then
+  _old_start="$("$AW_PYTHON" -I -B -c 'import sys
+sys.path.insert(0, sys.argv[1])
+import agentware_lib.core.config.whichteam as whichteam
+sys.stdout.buffer.write((whichteam.old_start() or "").encode("utf-8", "replace"))' \
+    "$AW_REPO_ROOT/scripts" </dev/null 2>/dev/null)" || _old_start=""
+fi
+
 # Session id (feature 260713, Task 6): used to SEED this session's prefer-queue
 # watermark so the first Stop does not re-parse the whole cross-session
 # prompts.log. Best-effort; empty when absent/unparseable. This hook's jq ->
@@ -157,10 +168,12 @@ fi
 CTX="$CTX$_warn"
 
 if command -v jq >/dev/null 2>&1; then
-  jq -n --arg ctx "$CTX" \
-    '{hookSpecificOutput: {hookEventName: "SessionStart", additionalContext: $ctx}}'
+  jq -n --arg ctx "$CTX" --arg told "$_old_start" \
+    '{hookSpecificOutput: {hookEventName: "SessionStart", additionalContext: $ctx}}
+     + if $told == "" then {} else {systemMessage: $told} end'
 else
   # Fallback: plain text on stdout is still surfaced by Claude Code.
-  printf '%s\n' "$CTX"
+  printf '%s\n' "$CTX${_old_start:+
+$_old_start}"
 fi
 exit 0
