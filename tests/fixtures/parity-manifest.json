@@ -3442,8 +3442,8 @@
         "probe": {
           "kind": "replace",
           "path": "scripts/agentware_lib/features/placesetup.py",
-          "find": "        _by_a_person(line)\n",
-          "replace": ""
+          "find": "            _by_a_person(line)\n",
+          "replace": "            pass\n"
         }
       }
     },

@@ -349,8 +349,8 @@ START_PROBES = {
     "cli:memfor-setup": {
         "kind": "replace",
         "path": "scripts/agentware_lib/features/placesetup.py",
-        "find": "        _by_a_person(line)\n",
-        "replace": ""
+        "find": "            _by_a_person(line)\n",
+        "replace": "            pass\n"
     },
     "kb:a-memory-is-entered-with-one-id-everywhere": {
         "kind": "replace",

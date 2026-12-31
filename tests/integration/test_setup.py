@@ -156,12 +156,13 @@ class SaidByASaveTest(TypedCase):
     """The lines that a save prints about a memory that setup has entered."""
 
     def saved(self, root, name):
-        """A script saves this note, and its variables name the memory -> what is said."""
+        """A script saves this note, and its variables name the memory -> what is said. It
+        runs in the shell of the printed lines: in Git Bash memfor prints them for that."""
         self.write(os.path.join(root, "teams", "ops", "work", name), "n\n")
         names = dict(AGENTWARE_ORG_ROOT=root, AGENTWARE_TEAM="ops")
-        line = self.ours("agentware") + " kb-git "
-        first = self.type(line + "commit --tag notes", code=None, **names)
-        return "".join(first + self.type(line + "push", code=None, **names))
+        line = self.ours("agentware", PRINTED) + " kb-git "
+        first = self.type(line + "commit --tag notes", PRINTED, code=None, **names)
+        return "".join(first + self.type(line + "push", PRINTED, code=None, **names))
 
     def there(self, name, branch="main", hub=None):
         return "teams/ops/work/" + name in self.git(
