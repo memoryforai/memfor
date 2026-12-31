@@ -7,9 +7,10 @@ cache (`_skill_reconcile`), the per-skill verdict (`_skill_verdict`), the instal
 `_package_skill_names`), the cross-process lock (`_skill_sync_lock`) and the
 `skill sync` handler (`cmd_skill_sync`).
 Does NOT own: the lockfile, the tree hash and the ownership test ->
-features.skilllock; the KB-side authoring verbs (`skill add` / `remove` /
-`validate` / `list` / `search`) -> features.skills; the proposal lifecycle ->
-features.proposals; the `skill` registrar -> features.proposals.
+features.skilllock; which entries are this team's -> features.skillowner; the
+KB-side authoring verbs (`skill add` / `remove` / `validate` / `list` / `search`)
+-> features.skills; the proposal lifecycle and the `skill` registrar ->
+features.proposals.
 
 THE ONE PROPERTY THIS WHOLE MODULE EXISTS FOR
 ---------------------------------------------
@@ -58,12 +59,12 @@ import sys
 import tempfile
 
 import agentware_lib.core.filelock as filelock
-from agentware_lib.core.config import require_knowledge_dir
+import agentware_lib.features.skillowner as skillowner
+from agentware_lib.core.config import require_knowledge_dir, resolve_knowledge_dir
 from agentware_lib.core.dates import utc_now_iso
 from agentware_lib.core.paths import REPO_ROOT
 from agentware_lib.features.skilllock import (
     _SkillHashError,
-    _empty_skill_lock,
     _skill_author,
     _skill_cache_dir,
     _skill_entry,
@@ -74,8 +75,6 @@ from agentware_lib.features.skilllock import (
     _skill_rmtree,
     _skill_tree_link,
     _skill_tree_sha256,
-    load_skill_lock,
-    save_skill_lock,
 )
 from agentware_lib.features.skills import load_skill_catalog, vet_skill_dir
 
@@ -198,7 +197,7 @@ def _skill_reconcile(kdir, lock, cache_dir):
     summary = {"installed": 0, "quarantined": 0, "blocked": 0, "unchanged": 0,
                "revoked": 0, "rejected_name": 0}
     skills = lock.setdefault("skills", {})
-    kb = _skill_kb_names(kdir)
+    kb = skillowner.free(lock, _skill_kb_names(kdir))
     for name in sorted(kb):
         if not _skill_name_ok(name):
             summary["rejected_name"] += 1  # NEVER record the raw (crafted) name
@@ -423,7 +422,7 @@ def _skill_sync_reset(lock, cache_dir, fmt):
         edir = e.get("harness_dir") or cache_dir  # per-entry (S3)
         if e.get("status") == "installed" and _skill_rmtree(os.path.join(edir, name)):
             removed.append(name)
-    save_skill_lock(_empty_skill_lock())
+    skillowner.forget_all(lock)
     if fmt == "json":
         json.dump({"ok": True, "reset": True, "removed": sorted(removed)},
                   sys.stdout, ensure_ascii=False, indent=2)
@@ -439,16 +438,17 @@ def _skill_sync_approve(args, kdir, lock, cache_dir, fmt):
 
     Every name is attempted and its outcome recorded IN ORDER; rc is 1 if ANY
     failed. The batch does not stop at the first refusal — a partial approve
-    whose shape the operator cannot see is worse than either extreme. Two
-    refusals never reach the installer: an invalid name (never recorded raw) and
-    a name shadowing a shipped PACKAGE skill."""
+    whose shape the operator cannot see is worse than either extreme. Three
+    refusals never reach the installer: an invalid name (never recorded raw), one
+    that another team holds, and one shadowing a shipped PACKAGE skill."""
     names = [n.strip() for n in args.approve.split(",") if n.strip()]
     pkg = _package_skill_names()
     results = []
     rc = 0
     for name in names:
-        if not _skill_name_ok(name):
-            results.append((name, "refused", "invalid name")); rc = 1; continue
+        no = skillowner.refusal(lock, name) if _skill_name_ok(name) else "invalid name"
+        if no:
+            results.append((name, "refused", no)); rc = 1; continue
         if name in pkg and not getattr(args, "force_shadow", False):
             results.append((name, "refused",
                             "shadows a shipped package skill (use --force-shadow)"))
@@ -458,7 +458,7 @@ def _skill_sync_approve(args, kdir, lock, cache_dir, fmt):
         results.append((name, "installed" if ok else "refused", note))
         if not ok:
             rc = 1
-    save_skill_lock(lock)
+    skillowner.save(lock)
     if fmt == "json":
         json.dump({"ok": rc == 0, "results": [
             {"name": n, "outcome": o, "note": note} for (n, o, note) in results]},
@@ -478,6 +478,8 @@ def _skill_sync_reject(name, lock, cache_dir):
     if not _skill_name_ok(name):
         sys.stderr.write("agentware: invalid skill name %r\n" % name)
         return 1
+    if skillowner.refuse(lock, name):
+        return 1
     entry0 = lock.get("skills", {}).get(name, {})
     cache_path = os.path.join(entry0.get("harness_dir") or cache_dir, name)
     removed = False
@@ -492,7 +494,7 @@ def _skill_sync_reject(name, lock, cache_dir):
                   "vetted_at": utc_now_iso()})
     entry.setdefault("verdict", "BLOCK")
     lock["skills"][name] = entry
-    save_skill_lock(lock)
+    skillowner.save(lock)
     msg = "blocked '%s'%s" % (name, " + removed owned cache copy" if removed else "")
     if conflict:
         msg += " (WARNING: a foreign dir at %s was NOT removed)" % cache_path
@@ -507,11 +509,13 @@ def _skill_sync_uninstall(name, lock, cache_dir):
     if not _skill_name_ok(name):
         sys.stderr.write("agentware: invalid skill name %r\n" % name)
         return 1
+    if skillowner.refuse(lock, name, claim=True):
+        return 1
     udir = lock.get("skills", {}).get(name, {}).get("harness_dir") or cache_dir
     removed = _skill_rmtree(os.path.join(udir, name)) if _skill_owned(lock, name) else False
     existed = name in lock.get("skills", {})
     lock.get("skills", {}).pop(name, None)
-    save_skill_lock(lock)
+    skillowner.save(lock)
     print("skill sync: uninstalled '%s'%s%s" % (
         name, " (removed cache copy)" if removed else "",
         "" if existed else " (no lockfile entry)"))
@@ -521,7 +525,7 @@ def _skill_sync_uninstall(name, lock, cache_dir):
 def _skill_sync_reconcile_emit(kdir, lock, cache_dir, fmt):
     """The BARE reconcile (also the pull-trigger path): NEVER installs (D1)."""
     summary = _skill_reconcile(kdir, lock, cache_dir)
-    save_skill_lock(lock)
+    skillowner.save(lock)
     if fmt == "json":
         json.dump({"ok": True, "summary": summary}, sys.stdout,
                   ensure_ascii=False, indent=2)
@@ -530,6 +534,7 @@ def _skill_sync_reconcile_emit(kdir, lock, cache_dir, fmt):
         print("skill sync: %s" % ", ".join("%s=%d" % (k, summary[k])
               for k in ("installed", "quarantined", "blocked", "unchanged",
                         "revoked", "rejected_name")))
+    skillowner.say_refused(lock)
     return 0
 
 
@@ -542,15 +547,22 @@ def cmd_skill_sync(args):
     and `--reset` answers before the three per-name modes, so a reset is never
     half-applied by an approve that ran first."""
     fmt = getattr(args, "format", "text")
-    if getattr(args, "status_line", False):
-        return _skill_status_line(load_skill_lock())
-    if getattr(args, "status", False):
-        return _skill_status(load_skill_lock(), fmt)
+    status_line = getattr(args, "status_line", False)
+    if status_line or getattr(args, "status", False):
+        lock = skillowner.load_or_say(resolve_knowledge_dir())
+        if lock is None:
+            return 1
+        if status_line:
+            return _skill_status_line(lock)
+        skillowner.say_refused(lock)
+        return _skill_status(lock, fmt)
     kdir = require_knowledge_dir()
     if not kdir:
         return 1
     with _skill_sync_lock():
-        lock = load_skill_lock()
+        lock = skillowner.load_or_say(kdir, for_writing=True)
+        if lock is None:
+            return 1
         # Resolve the cache dir with the lock so a flag-less run reconciles the
         # SAME cache a prior flag-based --approve recorded (S3).
         cache_dir = _skill_cache_dir(args, lock)

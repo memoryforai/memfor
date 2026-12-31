@@ -5,11 +5,12 @@ of the computer; below(), is a path in a folder; foreign_skills() and own_skills
 approved skills in the folder of the harness; chat_texts(), where Claude Code and Codex
 keep what was said; unchanging(), what a chat may read and must not write, because the
 lock hangs on it.
-Does NOT own: the words of a harness for "closed" (ops.harnessopts, ops.codexopts); is there another
-memory at all (core.mayuse.others); which repositories and teams there are
+Does NOT own: whose a skill is (features.skillowner); the words of a harness for "closed"
+(ops.harnessopts, ops.codexopts); is there another memory at all (core.mayuse.others);
+which repositories and teams there are
 (core.config.mysettings).
 Layer deps: ops -> core (config.configkeys, config.mysettings, linkedpath, orgkeys, paths,
-startrecord), and inside one function features (skilllock).
+startrecord, teamid), and inside two functions features (skilllock, skillowner).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 Every path is a real one, without a link in it: Codex cannot close a link. A folder that
@@ -20,7 +21,6 @@ by item. Codex 0.180.0 opens nothing for reading below a folder that is closed, 
 The price: what a later pull brings is not in the list before the next start.
 """
 
-import json
 import os
 import re
 import string
@@ -32,6 +32,7 @@ import agentware_lib.core.linkedpath as linkedpath
 import agentware_lib.core.orgkeys as orgkeys
 import agentware_lib.core.paths as paths
 import agentware_lib.core.startrecord as startrecord
+import agentware_lib.core.teamid as teamid
 
 
 def closed(record, settings, here=()):
@@ -196,27 +197,18 @@ def own_skills(record):
 
 def _skills(record, ours):
     """`skill sync` copies them into one folder for all chats and notes it in its lock file.
-
-    A row with a `team_id` says whose skill it is. An older row does not: then it counts
-    as ours only if our memory holds a skill of this name.
+    Whose an entry is says one rule, that of the sync, also for an entry from before.
     """
+    # Upward, so not at the top: a second rule here would open what the sync keeps apart.
+    import agentware_lib.features.skillowner as skillowner
     try:
-        with open(_skill_list(), encoding="utf-8") as f:
-            data = json.load(f)
-        rows = data["skills"].items()
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
-        return {}
-    out = {}
-    for name, row in rows:
-        if not isinstance(row, dict) or row.get("status") != "installed":
-            continue
-        mine = row["team_id"] == record["TEAM_ID"] if row.get("team_id") else os.path.isdir(
-            os.path.join(record["MEMORY"], "skills", name))
-        if mine == ours:
-            folder = row.get("harness_dir") or data.get("harness_dir") or os.path.join(
-                "~", ".claude", "skills")
-            out[name] = linkedpath.real(os.path.join(os.path.expanduser(folder), name))
-    return out
+        lock = skillowner.load(record["MEMORY"])
+    except OSError as exc:
+        raise startrecord.Refused("file unreadable", path=os.path.join(
+            record["MEMORY"], teamid.FILE), reason=exc.strerror or str(exc)) from None
+    return {name: linkedpath.real(os.path.join(os.path.expanduser(lock.folder_of(row)), name))
+            for name, row in (lock["skills"] if ours else lock.others).items()
+            if row.get("status") == "installed"}
 
 
 # --- chats -------------------------------------------------------------------------

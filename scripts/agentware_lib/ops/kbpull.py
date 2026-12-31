@@ -49,8 +49,7 @@ from agentware_lib.core.gitio import (
 from agentware_lib.knowledge.index import (
     KNOWLEDGE_SUBDIRS, build_index_from_frontmatter, rebuild_kb,
     _is_sync_candidate)
-from agentware_lib.features.skilllock import (
-    _skill_cache_dir, load_skill_lock, save_skill_lock)
+from agentware_lib.features.skilllock import _skill_cache_dir
 from agentware_lib.ops.kbgit import git_has_server
 
 
@@ -137,12 +136,13 @@ def _skill_reconcile_after_pull(kdir):
     # surface, so a module-scope edge from here would close the cycle. Deferring
     # it also keeps the skills machinery entirely off the import path of a pull
     # that never needs it.
+    import agentware_lib.features.skillowner as skillowner
     from agentware_lib.features.skillsync import _skill_reconcile, _skill_sync_lock
     try:
         with _skill_sync_lock():
-            lock = load_skill_lock()
+            lock = skillowner.load(kdir)
             _skill_reconcile(kdir, lock, _skill_cache_dir(None, lock))
-            save_skill_lock(lock)
+            skillowner.save(lock)
     except Exception:  # noqa: BLE001 - reconciliation must never break a pull
         return False
     return True

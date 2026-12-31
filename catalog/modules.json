@@ -765,6 +765,11 @@
     {
       "layer": "lib",
       "line_cap": 600,
+      "path": "scripts/agentware_lib/features/skillowner.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
       "path": "scripts/agentware_lib/features/skillpropose.py"
     },
     {
@@ -4065,6 +4070,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/features/test_skillowner.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/features/test_skillpropose.py"
     },
     {
@@ -6029,6 +6039,7 @@
         "_is_args_file",
         "_knows_teams",
         "_makes_a_memory",
+        "_needs_its_team",
         "_only_looks",
         "_own_file",
         "_refused",
@@ -6282,6 +6293,7 @@
         "agentware_lib.features.setupfound",
         "agentware_lib.features.setupharness",
         "agentware_lib.features.setuprepo",
+        "agentware_lib.features.skillowner",
         "agentware_lib.ops.closedplaces",
         "agentware_lib.ops.gate",
         "agentware_lib.ops.harnessopts",
@@ -7105,6 +7117,7 @@
         "agentware_lib.core.config.whichteam",
         "agentware_lib.core.startrecord",
         "agentware_lib.features.placesetup",
+        "agentware_lib.features.skillowner",
         "agentware_lib.ops.gate",
         "agentware_lib.ops.harnessopts",
         "agentware_lib.ops.metrics.usagedue",
@@ -7810,6 +7823,7 @@
         "agentware_lib.features.aftercommand",
         "agentware_lib.features.placesetup",
         "agentware_lib.features.setupharness",
+        "agentware_lib.features.skillowner",
         "agentware_lib.ops.codexopts",
         "agentware_lib.ops.gate",
         "agentware_lib.ops.harnessopts",
@@ -7975,6 +7989,8 @@
         "agentware_lib.core.placecheck",
         "agentware_lib.features.aftercommand",
         "agentware_lib.features.setuprepo",
+        "agentware_lib.features.skillowner",
+        "agentware_lib.ops.closedplaces",
         "agentware_lib.ops.fetchedlook",
         "agentware_lib.ops.memorymake",
         "agentware_lib.ops.savehidden",
@@ -10567,6 +10583,7 @@
       ],
       "depended_on_by": [
         "agentware_lib.features.setupfound",
+        "agentware_lib.features.skillowner",
         "agentware_lib.features.skillsync",
         "agentware_lib.ops.closedplaces",
         "agentware_lib.ops.kbpull",
@@ -10609,6 +10626,44 @@
       "owns": "the two ends of the `skill` catalog verbs' text, and nothing between them -- the frontmatter grammar a SKILL.md DECLARES on the way in (`_FOLDED_MARKERS`, `_frontmatter_block`, `_folded_scalar`), and the fixed-format reports the verbs render on the way out (`_emit_validate`, `_emit_skill_add`).",
       "path": "scripts/agentware_lib/features/skillmanifest.py",
       "test_file": "tests/unit/features/test_skillmanifest.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "FIELD",
+        "OneTeam",
+        "_holds",
+        "_is_ours",
+        "_several",
+        "forget_all",
+        "free",
+        "load",
+        "load_or_say",
+        "refusal",
+        "refuse",
+        "save",
+        "say_refused"
+      ],
+      "depended_on_by": [
+        "agentware_lib.features.skillsync",
+        "agentware_lib.ops.closedplaces",
+        "agentware_lib.ops.kbpull"
+      ],
+      "dependency_direction": "features -> core, knowledge, ops, retrieval",
+      "depends_on": [
+        "agentware_lib.core.config.mysettings",
+        "agentware_lib.core.mayuse",
+        "agentware_lib.core.saystart",
+        "agentware_lib.core.teamid",
+        "agentware_lib.features.skilllock"
+      ],
+      "layer": "features",
+      "name": "agentware_lib.features.skillowner",
+      "not_owns": "the file and its entries -> features.skilllock; vetting, installing and removing -> features.skillsync; what a chat of another team sees of a skill -> the options of a start.",
+      "owns": "the field `team_id` of an entry in the skill lock file, and the lock file as one team sees it: load() and load_or_say(), save(), forget_all(); and which names another team holds (free, refusal, refuse, say_refused).",
+      "path": "scripts/agentware_lib/features/skillowner.py",
+      "test_file": "tests/unit/features/test_skillowner.py",
       "test_file_present": true,
       "verbs": []
     },
@@ -10733,11 +10788,12 @@
         "agentware_lib.core.filelock",
         "agentware_lib.core.paths",
         "agentware_lib.features.skilllock",
+        "agentware_lib.features.skillowner",
         "agentware_lib.features.skills"
       ],
       "layer": "features",
       "name": "agentware_lib.features.skillsync",
-      "not_owns": "the lockfile, the tree hash and the ownership test -> features.skilllock; the KB-side authoring verbs (`skill add` / `remove` / `validate` / `list` / `search`) -> features.skills; the proposal lifecycle -> features.proposals; the `skill` registrar -> features.proposals.",
+      "not_owns": "the lockfile, the tree hash and the ownership test -> features.skilllock; which entries are this team's -> features.skillowner; the KB-side authoring verbs (`skill add` / `remove` / `validate` / `list` / `search`) -> features.skills; the proposal lifecycle and the `skill` registrar -> features.proposals.",
       "owns": "the reconciliation between the KB's `skills/` and the per-machine execution cache (`_skill_reconcile`), the per-skill verdict (`_skill_verdict`), the install (`_skill_install_snapshot`), the roster views (`_skill_status`, `_skill_status_line`), the name sources (`_skill_kb_names`, `_package_skill_names`), the cross-process lock (`_skill_sync_lock`) and the `skill sync` handler (`cmd_skill_sync`).",
       "path": "scripts/agentware_lib/features/skillsync.py",
       "test_file": "tests/unit/features/test_skillsync.py",
@@ -11963,11 +12019,13 @@
         "agentware_lib.core.orgkeys",
         "agentware_lib.core.paths",
         "agentware_lib.core.startrecord",
-        "agentware_lib.features.skilllock"
+        "agentware_lib.core.teamid",
+        "agentware_lib.features.skilllock",
+        "agentware_lib.features.skillowner"
       ],
       "layer": "ops",
       "name": "agentware_lib.ops.closedplaces",
-      "not_owns": "the words of a harness for \"closed\" (ops.harnessopts, ops.codexopts); is there another memory at all (core.mayuse.others); which repositories and teams there are (core.config.mysettings).",
+      "not_owns": "whose a skill is (features.skillowner); the words of a harness for \"closed\" (ops.harnessopts, ops.codexopts); is there another memory at all (core.mayuse.others); which repositories and teams there are (core.config.mysettings).",
       "owns": "closed(), the paths of every other memory on this computer, and all_but(), the rest of the computer; below(), is a path in a folder; foreign_skills() and own_skills(), the approved skills in the folder of the harness; chat_texts(), where Claude Code and Codex keep what was said; unchanging(), what a chat may read and must not write, because the lock hangs on it.",
       "path": "scripts/agentware_lib/ops/closedplaces.py",
       "test_file": "tests/unit/ops/test_closedplaces.py",
@@ -12876,6 +12934,7 @@
         "agentware_lib.core.placecheck",
         "agentware_lib.core.sayteam",
         "agentware_lib.features.skilllock",
+        "agentware_lib.features.skillowner",
         "agentware_lib.features.skillsync",
         "agentware_lib.ops.kbgit",
         "agentware_lib.ops.typedword"

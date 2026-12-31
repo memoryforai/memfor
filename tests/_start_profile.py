@@ -92,6 +92,7 @@ START_MODULES = (
     ("tests.unit.features.test_setupfound", SYSTEMS, ""),
     ("tests.unit.features.test_setupharness", SYSTEMS, ""),
     ("tests.unit.features.test_setuprepo", SYSTEMS, ""),
+    ("tests.unit.features.test_skillowner", SYSTEMS, ""),
     ("tests.unit.features.test_stephealthgate", SYSTEMS, ""),
     ("tests.unit.features.test_stepindexrebuild", SYSTEMS, ""),
     ("tests.unit.features.test_stepkbgit", SYSTEMS, ""),

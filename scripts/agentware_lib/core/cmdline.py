@@ -111,6 +111,15 @@ def _only_looks(args):
     return word is not None and getattr(args, word) in looks
 
 
+def _needs_its_team(args, note):
+    """Is the team to be found before the command begins? For a note, and for `skill sync`:
+    it keeps its list in the folder of the settings. The chats of a team read it in the one
+    that `memfor setup` has noted, so an approval from a plain terminal has to land there.
+    """
+    return (note or (args.command, getattr(args, "skill_command", None))
+            == ("skill", "sync")) and _knows_teams()
+
+
 def _makes_a_memory(args):
     """May this command go on where no memory is yet?"""
     return args.command in _MAKES or (args.command, getattr(args, "kb_git_command", None)) \
@@ -225,7 +234,7 @@ class Line:
         self._tell(args, writers)
         if args.command == "team" and not inside and typed.repo and not typed.team:
             self._take_repository(typed.repo)
-        elif any(typed) or (note and _knows_teams()):
+        elif any(typed) or _needs_its_team(args, note):
             choice = whichteam.decide(whichteam.SAVE if note else whichteam.READ, typed,
                                       self._as_typed(self.typed), args.command == "team")
             self._take(choice)

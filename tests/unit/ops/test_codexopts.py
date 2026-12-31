@@ -144,7 +144,7 @@ class HandOverTest(CodexTestCase):
     def test_the_texts(self):
         self.own('developer_instructions = """\nBe "kind".\n"""\n')
         ours, theirs = self.skill("ours"), self.skill("theirs", team_id="id-ui")
-        self.folder("work", "teams", "ops", "skills", "ours")
+        self.held("ours", self.ops)
         text = self.config()["developer_instructions"]
         self.assertTrue(text.startswith('Be "kind".\n\nRead %s' % self.engine), text)
         for part in ("agentware-execution.md", self.shop, self.ops, "`agentware ...`",

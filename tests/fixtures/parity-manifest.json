@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 687,
+    "rows": 688,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 133,
@@ -42,7 +42,7 @@
       "dream_maintenance": 7,
       "env_config": 83,
       "evaluation_quality": 4,
-      "kb_integrity": 105,
+      "kb_integrity": 106,
       "loop_orchestration": 7,
       "modularity": 37,
       "org_team": 7,
@@ -51,13 +51,13 @@
       "test_corpus": 256
     },
     "by_status": {
-      "required": 676,
+      "required": 677,
       "excluded": 5,
       "superseded": 6
     },
     "by_verification": {
       "generated": 485,
-      "curated": 197,
+      "curated": 198,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -4453,6 +4453,27 @@
           "path": "scripts/agentware_lib/core/placecheck.py",
           "find": "                    and not notenames.local(front + name)):",
           "replace": "                    ):"
+        }
+      }
+    },
+    {
+      "id": "kb:an-approved-skill-belongs-to-one-team",
+      "dimension": "kb_integrity",
+      "capability": "Every entry of the skill lock file says whose it is (`features.skillowner`): a sync touches only its own, and a second team with a skill of the same name is refused",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.features.test_skillowner",
+        "mutation": "take every entry for the own one: the sync of one team removes the approved skills of the other",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/features/skillowner.py",
+          "find": "            mine = entry[FIELD] == lock.team",
+          "replace": "            mine = True"
         }
       }
     },

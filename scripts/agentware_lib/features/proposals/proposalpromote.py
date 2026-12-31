@@ -387,7 +387,8 @@ def _register_skill_cache(skill_sub, fmt_parent):
     p_sk_sync.add_argument("--uninstall", default=None, metavar="NAME",
                            help="remove an owned cache copy + drop its lockfile entry")
     p_sk_sync.add_argument("--reset", action="store_true",
-                           help="remove ALL owned cache copies + clear the lockfile")
+                           help="remove the cache copies of this memory + forget "
+                                "its lockfile entries (another team keeps its own)")
     p_sk_sync.add_argument("--status", action="store_true",
                            help="show the installed / pending / blocked roster")
     p_sk_sync.add_argument("--status-line", action="store_true", dest="status_line",

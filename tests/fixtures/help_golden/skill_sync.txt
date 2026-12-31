@@ -12,7 +12,8 @@ options:
                         the execution cache (the ONLY install path)
   --reject NAME         block a skill (removes an owned cache copy)
   --uninstall NAME      remove an owned cache copy + drop its lockfile entry
-  --reset               remove ALL owned cache copies + clear the lockfile
+  --reset               remove the cache copies of this memory + forget its
+                        lockfile entries (another team keeps its own)
   --status              show the installed / pending / blocked roster
   --status-line         read-only one-block roster for the session-start hook
   --harness-path HARNESS_PATH

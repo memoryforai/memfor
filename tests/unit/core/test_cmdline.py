@@ -24,6 +24,7 @@ from unittest import mock
 import agentware_lib.cli as cli  # noqa: E402
 import agentware_lib.core.cmdline as cmdline  # noqa: E402
 import agentware_lib.core.config as config  # noqa: E402
+import agentware_lib.core.config.mysettings as mysettings  # noqa: E402
 import agentware_lib.core.say as say  # noqa: E402
 from agentware_lib.features import migratecmd  # noqa: E402
 
@@ -319,6 +320,18 @@ class SettleTest(WorldTestCase):
         self.build("client", switches=self.folder("off"), default={})
         self.assertEqual(self.settle(self.LEARN), dict(
             self.of("client", "ui", "ana"), AGENTWARE_CONFIG_HOME=self.folder("off")))
+
+    def test_the_list_of_skills_is_the_one_that_the_chats_read(self):
+        """`skill sync` writes beside the settings, so it takes the folder of setup too.
+        Its other words write no such list."""
+        off = self.folder("off")
+        self.build("client", switches=off, default={"team_id": "id-client-ui"})
+        want = dict(self.of("client", "ui", "ana"), AGENTWARE_CONFIG_HOME=off)
+        for line in ("skill sync", "skill sync --approve tidy", "skill sync --status-line"):
+            self.assertEqual(self.settle(line), want, line)
+        self.assertEqual(self.settle("skill search tidy"), {})
+        os.remove(mysettings.path())
+        self.assertEqual(self.settle("skill sync"), {}, "nothing is set up: as before")
 
     def test_what_was_switched_off_stays_off(self):
         """In this process too, which has looked for its config.env when it began."""

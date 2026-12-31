@@ -101,10 +101,15 @@ class FoundTest(Shapes, TypedCase):
         self.assertIn("saved: teams/ops/learnings/tea.md", said)
         self.assertNotIn("tea.md", self.git(self.tmp, "--git-dir", self.hub, "ls-tree", "-r",
                                             "--name-only", "main"))
-        self.write(self.root + "/teams/ops/skills/tidy/SKILL.md", "---\nname: tidy\n"
-                   "description: Tidy the shop when asked to.\n---\n\n# Tidy\n\nSweep.\n")
-        self.type(ours + "skill sync --approve tidy")
-        self.assertIn("tidy", json.loads(self.read(self.config + "/skills.lock.json"))["skills"])
+        for name, line in (("tidy", ours), ("mend", self.ours("agentware") + " ")):
+            self.write(self.root + "/teams/ops/skills/%s/SKILL.md" % name, "---\nname: %s\n"
+                       "description: Tidy the shop when asked to.\n---\n\n# Tidy\n\nSweep.\n" % name)
+            self.type(line + "skill sync --approve " + name)
+            self.assertIn("installed: ", self.type(line + "skill sync --status-line")[0])
+        rows = json.loads(self.read(self.config + "/skills.lock.json"))["skills"]
+        self.assertEqual({name: row["status"] for name, row in rows.items()},
+                         {"tidy": "installed", "mend": "installed"})
+        self.assertEqual(len({row["team_id"] for row in rows.values()}), 1)
         self.assertFalse(os.path.exists(self.home + "/.agentware/skills.lock.json"))
 
     def test_a_hook_that_says_no(self):

@@ -359,6 +359,7 @@ NOW (see `planned_layout` in the manifest for the full target map).
 | `agentware_lib.features.setupfound` | features | look(), every memory that the names of before lead to, and the folder of settings that AGENTWARE_CONFIG_HOME names; aliases(), the lines that open chats the old way and what stands in their place; what a person has to know on that day: running plans, an older engine in the nightly job. | `tests/unit/features/test_setupfound.py` |
 | `agentware_lib.features.setupharness` | features | there(), which of the two are on this computer and which file is really opened; usable(), can this one be used at all; set_up(), which tries one and enters it in the settings; the test chat of Claude Code. | `tests/unit/features/test_setupharness.py` |
 | `agentware_lib.features.setuprepo` | features | look(), what a folder holds and who I am in it, with every reason why it cannot be entered; Entry.do(), which gives ids, sets git up for it, enters it in the settings, notes its branch, tries the login and has it sent; branch(), the question on which branch or in which place it is kept. | `tests/unit/features/test_setuprepo.py` |
+| `agentware_lib.features.skillowner` | features | the field `team_id` of an entry in the skill lock file, and the lock file as one team sees it: load() and load_or_say(), save(), forget_all(); and which names another team holds (free, refusal, refuse, say_refused). | `tests/unit/features/test_skillowner.py` |
 
 ## Naming disambiguation ("gate"/"lint" fan out — the manifest resolves each to ONE module)
 

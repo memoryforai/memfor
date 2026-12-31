@@ -3,6 +3,7 @@
 from tests._paths import network_away
 from tests.unit.ops._start_support import StartTestCase
 
+import json
 import os
 import subprocess
 import unittest
@@ -10,6 +11,7 @@ from unittest import mock
 
 import agentware_lib.core.config.configkeys as configkeys
 import agentware_lib.core.startrecord as startrecord
+import agentware_lib.features.skillowner as skillowner
 import agentware_lib.ops.closedplaces as closedplaces
 
 
@@ -198,17 +200,51 @@ class UnchangingTest(StartTestCase):
 class SkillTest(StartTestCase):
 
     def test_whose_skill_it_is(self):
-        self.write(self.ops + "/skills/ours/SKILL.md", "x")
+        """One rule for a chat and for the sync, and nothing is taken on a guess."""
+        self.held("ours", self.ops)
+        ours = self.skill("ours")
         self.write(self.ops + "/skills/lent/SKILL.md", "x")
-        self.skill("ours")
+        self.write(self.ops + "/skills/older/SKILL.md", "another text than the approved one")
+        older = self.skill("older")
         self.skill("theirs")
-        self.skill("mine", team_id="id-ops")
+        mine = self.skill("mine", team_id="id-ops")
         lent = self.skill("lent", self.folder("cache"), team_id="id-ui")
         self.skill("asked", status="quarantined")
         found = closedplaces.foreign_skills(self.record())
-        self.assertEqual(found, {"lent": lent, "theirs": os.path.join(
+        self.assertEqual(found, {"lent": lent, "older": older, "theirs": os.path.join(
             self.home, ".claude", "skills", "theirs")})
-        self.assertEqual(sorted(closedplaces.own_skills(self.record())), ["mine", "ours"])
+        self.assertEqual(closedplaces.own_skills(self.record()), {"mine": mine, "ours": ours})
+        lock = skillowner.load(self.ops)
+        self.assertEqual(sorted(lock.others), sorted([*found, "asked"]))
+
+    def test_where_a_copy_lies_that_does_not_say_it(self):
+        """The folder that its team has typed, else the one of the file, else the usual."""
+        self.skill("lent", team_id="id-ui", harness_dir=None)
+        lock = os.environ["AGENTWARE_SKILLS_LOCK_PATH"]
+        with open(lock, encoding="utf-8") as f:
+            data = json.load(f)
+        for more, folder in (
+                ({}, os.path.join(self.home, ".claude", "skills")),
+                ({"harness_dirs": "no list"}, os.path.join(self.home, ".claude", "skills")),
+                ({"harness_dir": self.folder("one")}, self.folder("one")),
+                ({"harness_dir": self.folder("one"),
+                  "harness_dirs": {"id-ui": self.folder("two")}}, self.folder("two"))):
+            self.write(lock, json.dumps(dict(data, **more)))
+            self.assertEqual(closedplaces.foreign_skills(self.record()),
+                             {"lent": os.path.join(folder, "lent")}, more)
+
+    def test_a_team_whose_id_cannot_be_read(self):
+        """Nobody can say whose the skills are, so no chat opens with a guess."""
+        self.skill("lent", team_id="id-ui")
+        record = self.record()
+        place = os.path.join(self.ops, ".team-id")
+        if os.path.exists(place):
+            os.remove(place)
+        os.mkdir(place)
+        for ask in (closedplaces.foreign_skills, closedplaces.own_skills):
+            with self.assertRaises(startrecord.Refused) as said:
+                ask(record)
+            self.assertEqual(said.exception.situation, "file unreadable")
 
     def test_no_lock_file_and_a_broken_one(self):
         record = self.record()

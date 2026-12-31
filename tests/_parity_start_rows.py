@@ -218,6 +218,12 @@ START_ROWS = (
      "lies in another memory (`sessionplace.may_open`, `may_read`)",
      LOCAL, 38, "tests.integration.test_lock_reading",
      "open what the index names: a row with `..` prints the note of another team"),
+    ("kb:an-approved-skill-belongs-to-one-team", "kb_integrity",
+     "Every entry of the skill lock file says whose it is (`features.skillowner`): a sync "
+     "touches only its own, and a second team with a skill of the same name is refused",
+     LOCAL, 22, "tests.unit.features.test_skillowner",
+     "take every entry for the own one: the sync of one team removes the approved "
+     "skills of the other"),
 )
 
 START_PROBES = {
@@ -413,4 +419,10 @@ START_PROBES = {
         "find": "        + [\"host_executable(name=%s, paths=[%s])\"",
         "replace": "        + [\"# %s %s\""
     },
+    "kb:an-approved-skill-belongs-to-one-team": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/features/skillowner.py",
+        "find": "            mine = entry[FIELD] == lock.team",
+        "replace": "            mine = True"
+    }
 }

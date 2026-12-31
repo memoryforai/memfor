@@ -520,7 +520,7 @@ class CodexTest(HarnessTestCase):
             self.write(skills + "/%s/SKILL.md" % name, about % name)
         self.skill("theirs", skills)
         self.skill("ours", skills)
-        self.folder("work", "teams", "ops", "skills", "ours")
+        self.held("ours", self.ops)
         self.write(self.shop + "/.agents/skills/bad/SKILL.md", about % "bad")
         self.write(self.shop + "/AGENTS.md", "marker-project")
         self.write(self.shop + "/.codex/config.toml", 'developer_instructions = "marker-q"')

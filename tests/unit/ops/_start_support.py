@@ -8,6 +8,7 @@ import os
 
 import agentware_lib.core.paths as paths
 import agentware_lib.core.startrecord as startrecord
+import agentware_lib.features.skilllock as skilllock
 
 
 class StartTestCase(ComputerTestCase):
@@ -52,9 +53,16 @@ class StartTestCase(ComputerTestCase):
         folder = folder or os.path.join(self.home, ".claude", "skills")
         self.write(os.path.join(folder, name, "SKILL.md"),
                    "---\nname: %s\ndescription: marker of skill %s\n---\nText.\n" % (name, name))
-        data["skills"][name] = dict({"status": "installed", "harness_dir": folder}, **row)
+        data["skills"][name] = dict({
+            "status": "installed", "harness_dir": folder,
+            "tree_sha256": skilllock._skill_tree_sha256(os.path.join(folder, name))}, **row)
         self.write(lock, json.dumps(data))
         return os.path.join(folder, name)
+
+    def held(self, name, memory):
+        """The skill in a memory, with the text that skill() approves."""
+        return self.write(os.path.join(memory, "skills", name, "SKILL.md"), "---\nname: %s\n"
+                          "description: marker of skill %s\n---\nText.\n" % (name, name))
 
 
 __all__ = ["StartTestCase"]
