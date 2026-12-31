@@ -47,13 +47,18 @@ class PlacesOfAMemoryTest(SaverTestCase):
         self.assertEqual((answer.state, answer.failed, answer.commit),
                          ("here", False, None))
         self.assertIsNone(savewaits.waiting(plain, "ops"))
-        # The sandbox of Codex leaves an empty one above it for a moment.
+        # The sandboxes of the harnesses leave an empty one above it, or a stub.
         above = self.folder(".git")
         self.assertEqual(os.listdir(above), [])
         self.assertFalse(saver.save(plain, "ops").failed)
-        self.write(os.path.join(above, "x"), "x")
-        self.assertTrue(saver.save(plain, "ops").failed)
-        os.unlink(os.path.join(above, "x"))
+        self.folder(".git", "info")
+        self.write(os.path.join(above, "config.worktree"), "")
+        self.assertFalse(saver.save(plain, "ops").failed)
+        for part in ("HEAD", "objects", "refs"):    # a repository that is damaged
+            with self.subTest(part):
+                self.write(os.path.join(above, part), "x")
+                self.assertTrue(saver.save(plain, "ops").failed)
+                os.unlink(os.path.join(above, part))
         self.folder("plain", ".git")        # here it is what is left of a repository
         self.assertTrue(saver.save(plain, "ops").failed)
 

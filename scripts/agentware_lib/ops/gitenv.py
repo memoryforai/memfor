@@ -227,25 +227,30 @@ def too_old(env=None):
 
 # --- the places of a clone ---------------------------------------------------
 def _below_a_git_folder(folder):
-    """True if this folder or one above it has a `.git`, readable or not.
-
-    An empty one above it is none, for git too: the sandbox of Codex puts one into /tmp
-    for a moment. In the folder itself it is what is left of a repository.
-    """
+    """True if this folder or one above it has a `.git`, readable or not. In the folder
+    itself any `.git` counts: it is what is left of a repository."""
     folder = os.path.realpath(folder)
-    if os.path.lexists(os.path.join(folder, ".git")):
-        return True
-    while folder != os.path.dirname(folder):
-        folder = os.path.dirname(folder)
+    return os.path.lexists(os.path.join(folder, ".git")) or below_a_repository(folder)
+
+
+def below_a_repository(folder):
+    """Has this folder, whose path is a real one, or one above it a `.git`, readable or not?
+
+    One without all that makes a repository is none, for git too: the sandboxes of Codex
+    and Claude Code put such a folder into /tmp, and it may stay there.
+    """
+    while True:
         place = os.path.join(folder, ".git")
-        if os.path.lexists(place) and not _is_empty(place):
+        if os.path.lexists(place) and not _is_a_stub(place):
             return True
-    return False
+        if folder == os.path.dirname(folder):
+            return False
+        folder = os.path.dirname(folder)
 
 
-def _is_empty(folder):
+def _is_a_stub(folder):
     try:
-        return not os.listdir(folder)
+        return not {"HEAD", "objects", "refs"}.intersection(os.listdir(folder))
     except OSError:     # a file, or a folder that nobody may read
         return False
 
@@ -453,6 +458,7 @@ _EXPORTS = [
     "in_groups",
     "feed",
     "too_old",
+    "below_a_repository",
     "Lock",
     "Clone",
 ]
