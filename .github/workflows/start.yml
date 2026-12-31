@@ -8,6 +8,9 @@
 #   CI:     the same line on Linux. macOS and Windows are slower, so there several jobs
 #           share it: `--part programs`, `--part modules` and `--part saver`.
 #
+# AN ACCOUNT GETS FIVE MACS AT ONCE, and a job that finds none is cancelled after 15
+# minutes. ci.yml takes three, this file two: the real programs wait for the saver.
+#
 # ci.yml installs nothing and leaves the modules that need the real programs to
 # this file; it prints their names. Here nothing is skipped: a skipped test is
 # red, and what a system cannot do stands in the committed rows of
@@ -63,6 +66,11 @@ jobs:
 
   macos-programs:
     name: start (macos, the real programs)
+    # One Mac fewer at the same moment, see the head of this file. `!cancelled()`: it
+    # runs also when the saver is red, else it would be skipped, and GitHub takes a
+    # skipped check for a passed one.
+    needs: [macos-saver]
+    if: ${{ !cancelled() }}
     runs-on: macos-latest
     timeout-minutes: 45
     steps:

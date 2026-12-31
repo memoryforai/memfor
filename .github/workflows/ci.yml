@@ -15,7 +15,7 @@
 #
 # WHICH MAC RUNS WHAT stands in ONE place, PARTS in `tests/_ci_gate.py`: one job
 # here for each part, with its id. Three, because an account gets five Macs at
-# once and start.yml needs one of them.
+# once and start.yml takes the other two.
 #
 # THE LAST JOB, `gate`, is the one check that `main` requires. It is green only if
 # every part ended with `success`. Three things about GitHub make it look as it does:
