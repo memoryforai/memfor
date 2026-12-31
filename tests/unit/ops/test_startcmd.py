@@ -28,6 +28,17 @@ import agentware_lib.ops.startcmd as startcmd  # noqa: E402
 
 #: Every command that is reserved, as if it were there: it says what it was given.
 STATUS = "tests_unit_ops_test_startcmd_status"
+#: Written out here once more: a name that falls out of the list of the program would
+#: otherwise fall out of the test, too.
+NEVER = """BASH_ENV AGENTWARE_KNOWLEDGE_DIR AGENTWARE_ORG_ROOT AGENTWARE_TEAM
+    AGENTWARE_CONFIG_HOME AGENTWARE_USER_HANDLE AGENTWARE_CLI AGENTWARE_INVOKED_FROM
+    CLAUDECODE CLAUDE_CODE_SESSION_ID CLAUDE_CODE_CHILD_SESSION CLAUDE_CODE_ENTRYPOINT
+    CLAUDE_CODE_EXECPATH CLAUDE_CODE_AGENT CLAUDE_CODE_MESSAGING_SOCKET
+    CLAUDE_CODE_MESSAGING_TOKEN CLAUDE_CODE_CHILD_NOTES_DIR CLAUDE_CODE_SESSION_ATTENDED
+    CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS CLAUDE_CODE_PERSONS_COREDUMP_FILTER
+    CLAUDE_PID CLAUDE_EFFORT AI_AGENT CLAUDE_PROJECT_DIR CLAUDE_ENV_FILE CODEX_THREAD_ID
+    CODEX_CI CODEX_SANDBOX CODEX_SANDBOX_NETWORK_DISABLED CODEX_SESSION_ID
+    CODEX_TOOL_CALL_ID CLAUDE_CODE_SIMPLE CLAUDE_CODE_SAFE_MODE""".split()
 
 
 class LineTestCase(WorldTestCase):
@@ -385,7 +396,8 @@ class EnvironmentTest(LineTestCase):
     def test_outside_minus_the_named_list(self):
         self.build("memories")
         record = startrecord.write(self.mine())
-        gone = dict.fromkeys(startcmd._GONE, "x")
+        self.assertEqual(set(NEVER), startcmd._GONE)
+        gone = dict.fromkeys(NEVER, "x")
         gone.update(MEMFOR_TEAM="x", MEMFOR_NEW="x", GIT_DIR="/y", GIT_CONFIG_COUNT="1")
         kept = {"PATH": "/bin", "HOME": "/h", "ANTHROPIC_MODEL": "m", "CODEX_HOME": "/c",
                 "CLAUDE_CODE_USE_BEDROCK": "1", "CLAUDE_CODE_OAUTH_TOKEN": "t",

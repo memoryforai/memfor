@@ -102,6 +102,10 @@ class EnvironmentTest(GitTestCase):
         self.assertEqual(gitenv.find_program("git", {"PATH": planted}),
                          os.path.join(planted, name))
         self.assertIsNone(gitenv.find_program("jq", {"PATH": planted}))
+        # A file that nobody may run is no program; Windows knows no such sign.
+        os.chmod(os.path.join(planted, name), 0o644)
+        self.assertEqual(gitenv.find_git({"PATH": planted}),
+                         os.path.join(planted, name) if WINDOWS else None)
 
 
 class AnswerTest(GitTestCase):
