@@ -28,7 +28,7 @@ orchestrator (build_recall_payload, now agentware_lib.retrieval.recallcmd - it r
 active_recall_strategy via the _ledger alias) and the eval/recall CLI handlers (cmd_eval /
 cmd_recall, now evalcmd/recallcmd, wave-3 seam 16b) - they call the ledger builders/recorders/
 resolvers via the _ledger module alias by attribute.
-Layer deps: retrieval -> core (agentware_lib.core.{paths,config,dates,gitio}) + retrieval ->
+Layer deps: retrieval -> core (agentware_lib.core.{paths,config,dates,gitio,jobrecord}) + retrieval ->
 retrieval (agentware_lib.retrieval.{metrics_rank as _metrics_rank, vectorcache as _vectorcache},
 so the global-resolve gate never walks a foreign sibling function held in this module's __dict__).
 retrieval -> knowledge (index / privacy) is deliberately LAZY (function-local imports inside
@@ -51,6 +51,7 @@ import sys
 from agentware_lib.core import config
 from agentware_lib.core import dates
 from agentware_lib.core import gitio
+from agentware_lib.core import jobrecord
 from agentware_lib.core import paths
 from agentware_lib.retrieval import metrics_rank as _metrics_rank
 from agentware_lib.retrieval import vectorcache as _vectorcache
@@ -119,10 +120,11 @@ def _record_test_passrate_detail():
     if not os.path.isdir(tests_dir):
         return None, 0, 0, []
     try:
-        proc = subprocess.run(
-            [sys.executable, "-m", "unittest", "discover", "-s", "tests"],
-            cwd=paths.REPO_ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-            universal_newlines=True, encoding="utf-8", errors="replace", env=env)
+        with jobrecord.for_tests(env) as env:
+            proc = subprocess.run(
+                [sys.executable, "-m", "unittest", "discover", "-s", "tests"],
+                cwd=paths.REPO_ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                universal_newlines=True, encoding="utf-8", errors="replace", env=env)
     except OSError:
         return None, 0, 0, []
     err = proc.stderr or ""

@@ -18,46 +18,39 @@ import unittest
 from unittest import mock
 
 from tests._paths import REPO_ROOT
+from tests.unit.core._record_support import ComputerTestCase
 
 sys.path.insert(0, os.path.join(REPO_ROOT, "scripts"))
 
+import agentware_lib.core.startrecord as startrecord  # noqa: E402
 import agentware_lib.ops.fleet.fleetshard as fleetshard  # noqa: E402
 
 GIVEN = "261226-3a0c07f00019"
-SHAPE = r"[0-9]{6}-[0-9a-f]{12}"
 
 
-def started(value=None):
-    """The environment of a process below this start, or below none."""
-    env = {k: v for k, v in os.environ.items() if k != "MEMFOR_START"}
-    if value is not None:
-        env["MEMFOR_START"] = value
-    return mock.patch.dict(os.environ, env, clear=True)
+class RunIdTest(ComputerTestCase):
 
+    def test_a_run_has_the_id_of_its_record(self):
+        record = startrecord.write(self.given(KIND="run", PLAN="pot"))
+        os.environ[startrecord.VARIABLE] = record.path
+        self.assertEqual(fleetshard._run_id(), record["ID"])
+        self.assertRegex(record["ID"], "^%s$" % startrecord.ID_SHAPE)
 
-class RunIdTest(unittest.TestCase):
-
-    def test_a_run_has_the_id_of_its_start(self):
-        with started(GIVEN):
-            self.assertEqual(fleetshard._run_id(), GIVEN)
-
-    def test_without_a_start_each_call_has_its_own(self):
+    def test_without_a_record_each_call_has_its_own(self):
+        """Nor does a wrong one stop the line, and its name becomes no name of a file."""
+        broken = startrecord.write(self.given())
+        self.write(broken.path, "ID=../../x\n")
         days = [time.strftime("%y%m%d", time.gmtime())]
-        with started():
-            made = {fleetshard._run_id() for _ in range(50)}
-        days.append(time.strftime("%y%m%d", time.gmtime()))
-        self.assertEqual(len(made), 50)
-        for run in made:
-            self.assertRegex(run, "^%s$" % SHAPE)
-            self.assertIn(run[:6], days)
-
-    def test_what_is_no_id_never_becomes_a_name(self):
-        for value in ("", "../../x", GIVEN + "/x", GIVEN + "\n", "x" + GIVEN,
-                      GIVEN.upper(), GIVEN[:-1], GIVEN + "0"):
-            with self.subTest(value=value), started(value):
-                run = fleetshard._run_id()
-                self.assertNotEqual(run, value)
-                self.assertRegex(run, "^%s$" % SHAPE)
+        for value in ("", "../../x", GIVEN, broken.path, broken.path + ".gone"):
+            os.environ[startrecord.VARIABLE] = value
+            with self.subTest(value=value):
+                made = {fleetshard._run_id() for _ in range(50)}
+                days.append(time.strftime("%y%m%d", time.gmtime()))
+                self.assertEqual(len(made), 50)
+                for run in made:
+                    self.assertRegex(run, "^%s$" % startrecord.ID_SHAPE)
+                    self.assertNotIn(run, (GIVEN, broken["ID"]))
+                    self.assertIn(run[:6], days)
 
 
 class NameTest(unittest.TestCase):
@@ -99,7 +92,9 @@ class SinkTest(unittest.TestCase):
         args = argparse.Namespace(outcome=outcome, feature="pot", format="json",
                                   ts="2026-12-26T10:00:00Z")
         said = io.StringIO()
-        with started(start), mock.patch.dict(os.environ, {
+        given = mock.patch.object(fleetshard, "_run_id", return_value=start) if start \
+            else contextlib.nullcontext()
+        with given, mock.patch.dict(os.environ, {
                 "AGENTWARE_KNOWLEDGE_DIR": self.team, "AGENTWARE_USER_HANDLE": handle}), \
                 contextlib.redirect_stdout(said):
             self.assertEqual(fleetshard.cmd_fleet_emit(args), 0)

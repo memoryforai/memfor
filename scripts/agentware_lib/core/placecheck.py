@@ -2,8 +2,8 @@
 
 Owns: look(), whether the folder that the settings name is a place where nothing may
 be written: it is not there, or it is the folder of a team that nobody has made;
-line(), the same in one line for the start of a chat; teams_here(), the teams of a
-memory that can be used on this computer.
+line(), the same in one line for the start of a chat; is_memory(), the question for one
+folder; teams_here(), the teams of a memory that can be used on this computer.
 Does NOT own: which folder the settings name (agentware_lib.core.config); the sentences
 for a person (agentware_lib.core.sayteam); which commands go on all the same
 (agentware_lib.cli); who is a member (agentware_lib.ops.team).
@@ -110,6 +110,15 @@ def teams_here(root):
     return sorted(name for name in names if _is_team(root, name, listed))
 
 
+def is_memory(folder):
+    """Is a memory here? In `teams/` only a team that somebody has made is one."""
+    above, name = os.path.split(folder)
+    root = os.path.dirname(above)
+    if os.path.basename(above) == orgkeys.ORG_TEAMS_DIR and os.path.isdir(root):
+        return _is_team(root, name, _listed(root))
+    return os.path.isdir(folder)
+
+
 # --- the settings ------------------------------------------------------------
 def _said_by_env(key):
     return bool((os.environ.get(key) or "").strip())
@@ -125,20 +134,23 @@ def _setting():
 
 
 def look():
-    """-> Wrong, or None: the settings lead to a memory, or there are none yet."""
+    """-> Wrong, or None: the settings lead to a memory, or there are none yet.
+
+    A session, and what `memfor setup` has entered, was looked at before it gave an
+    answer (core.config.sessionplace), and it has other ways out than these settings.
+    startrecord.Refused from there.
+    """
+    if config.session_place() is not None:
+        return None
     folder = config.resolve_knowledge_dir()
-    if not folder:
+    if not folder or is_memory(folder):
         return None
     above, name = os.path.split(folder)
     root = os.path.dirname(above)
     key, by_env = _setting()
     of_team = os.path.basename(above) == orgkeys.ORG_TEAMS_DIR
     if of_team and os.path.isdir(root):
-        if _is_team(root, name, _listed(root)):
-            return None
         return Wrong(folder, name, root, None, key, by_env)
-    if os.path.isdir(folder):
-        return None
     if key == orgkeys.ORG_TEAM_KEY:
         root = config.resolve_org_root()
         if os.path.isdir(root):  # the name of the team is a path that leads nowhere
@@ -169,6 +181,7 @@ def line():
 _EXPORTS = [
     "Wrong",
     "holds_something",
+    "is_memory",
     "teams_here",
     "look",
     "line",

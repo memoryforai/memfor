@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 642,
+    "rows": 647,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 133,
@@ -42,7 +42,7 @@
       "dream_maintenance": 7,
       "env_config": 83,
       "evaluation_quality": 4,
-      "kb_integrity": 76,
+      "kb_integrity": 81,
       "loop_orchestration": 7,
       "modularity": 21,
       "org_team": 7,
@@ -51,13 +51,13 @@
       "test_corpus": 256
     },
     "by_status": {
-      "required": 631,
+      "required": 636,
       "excluded": 5,
       "superseded": 6
     },
     "by_verification": {
       "generated": 485,
-      "curated": 152,
+      "curated": 157,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -3565,6 +3565,27 @@
       }
     },
     {
+      "id": "kb:a-job-has-a-record-of-its-own",
+      "dimension": "kb_integrity",
+      "capability": "A child that needs another memory or engine on purpose gets a start record (`core.jobrecord`), and only for a memory that this very process has made",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 23,
+      "evidence": {
+        "test": "tests.unit.core.test_jobrecord",
+        "mutation": "take any folder for a job: a lane then works in the memory of another team",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/jobrecord.py",
+          "find": "    if root in _made:",
+          "replace": "    if True:"
+        }
+      }
+    },
+    {
       "id": "kb:a-key-is-known-by-its-form",
       "dimension": "kb_integrity",
       "capability": "`ops.keyscan` names the lines of a text that hold a key, by forms that nothing else has, and apart from them those that may hold a password; the answer never holds what was found",
@@ -3985,6 +4006,27 @@
       }
     },
     {
+      "id": "kb:a-refusal-ends-the-command",
+      "dimension": "kb_integrity",
+      "capability": "Every command of the parser ends with its refusal and exit code 125 if the session may not use the memory, also if some part of it took that for \"no memory\"; no file changes",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 23,
+      "evidence": {
+        "test": "tests.integration.test_session_lookup",
+        "mutation": "forget a refusal that was caught on the way: the command says 0 and has read or saved nothing",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/cli.py",
+          "find": "        if command.refused:",
+          "replace": "        if False:"
+        }
+      }
+    },
+    {
       "id": "kb:a-refused-name-is-followed-by-the-line-that-helps",
       "dimension": "kb_integrity",
       "capability": "The refusal (`core.sayteam`) names the nearest team, and its line changes the very setting that is wrong",
@@ -4233,6 +4275,27 @@
           "path": "scripts/agentware_lib/core/kblayout.py",
           "find": "KB_DERIVED_GITIGNORE_RELS = (\"index.json\", \"FEATURES.md\") + tuple(",
           "replace": "KB_DERIVED_GITIGNORE_RELS = (\"FEATURES.md\",) + tuple("
+        }
+      }
+    },
+    {
+      "id": "kb:every-lookup-asks-the-session-first",
+      "dimension": "kb_integrity",
+      "capability": "The lookups of before (memory, repository, team, name) ask one place first (`core.config.sessionplace`): in a session its record, else the settings; who takes the variable of the start away is still inside",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 23,
+      "evidence": {
+        "test": "tests.unit.core.test_sessionplace",
+        "mutation": "go on without the record: `AGENTWARE_TEAM=ui agentware recall` in a chat of ops then reads the notes of ui",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/config/whichteam.py",
+          "find": "    mayuse.not_lost(q.command)\n",
+          "replace": ""
         }
       }
     },
@@ -4723,6 +4786,27 @@
       }
     },
     {
+      "id": "kb:the-first-word-decides-the-memory",
+      "dimension": "kb_integrity",
+      "capability": "One order for every command (`core.config.whichteam`): session, typed, variables, default; what cannot be used stops the command",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.core.test_whichteam",
+        "mutation": "let a session go on with another team that is typed in it: its note goes to a memory that this chat may not write",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/config/whichteam.py",
+          "find": "        if mayuse.bound(q.record, q.typed._asdict(), q.command):",
+          "replace": "        if True:"
+        }
+      }
+    },
+    {
       "id": "kb:the-folder-gets-all-the-news-or-none",
       "dimension": "kb_integrity",
       "capability": "The folder follows to the merged commit (`ops.savemove`): with unsaved text in a file that has news nothing is written and the file is named, a file that is only missing holds nothing up, and unsaved files follow the id of their team",
@@ -4761,6 +4845,27 @@
           "path": "scripts/agentware_lib/ops/savewritten.py",
           "find": "title=self.title or _title(clone), beside=self.beside)",
           "replace": "title=self.title or _title(clone))"
+        }
+      }
+    },
+    {
+      "id": "kb:the-names-of-before-lead-to-the-same-folder",
+      "dimension": "kb_integrity",
+      "capability": "Where the variables of before lead (`core.config.oldplace`): the folder that today's lookup finds, with the name that says it",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.core.test_oldplace",
+        "mutation": "read on behind an empty line of config.env: `memfor` then opens another memory than `agentware` uses",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/config/oldplace.py",
+          "find": "            if words:  # an empty one",
+          "replace": "            if words and words[0]:  # an empty one"
         }
       }
     },

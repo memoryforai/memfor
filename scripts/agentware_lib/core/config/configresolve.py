@@ -72,7 +72,14 @@ def resolve_knowledge_dir():
       2. ELSE AGENTWARE_ORG_ROOT + AGENTWARE_TEAM → <org-root>/teams/<team>.
       3. ELSE None.
     Always returns an absolute, user-expanded path.
+
+    Before all of it comes the session: its start record names the memory, and with
+    `~/.memfor/settings.json` a plain terminal has its default team (config.
+    sessionplace). startrecord.Refused if this program may use none.
     """
+    place = config.session_place()
+    if place is not None:
+        return place.memory
     env = os.environ.get(config.CONFIG_KEY)
     if env and env.strip():
         return os.path.abspath(os.path.expanduser(env.strip()))
@@ -95,6 +102,13 @@ def resolve_knowledge_dir():
     # Fallback: org-root + team compose the knowledge dir (org mode). Only reached
     # when the direct pointer is unset, so single-team installs are unaffected.
     return config.resolve_org_team_dir()
+
+
+def session_place():
+    """config.sessionplace.place(). Imported when it is asked: that module and those
+    below it read their names from this package."""
+    import agentware_lib.core.config.sessionplace as sessionplace
+    return sessionplace.place()
 
 
 def _read_config_key(key):
@@ -311,6 +325,7 @@ def _resolve_unit_threshold(key, default):
 _EXPORTS = [
     "_resolve_key_env_then_config",
     "resolve_knowledge_dir",
+    "session_place",
     "_read_config_key",
     "resolve_kb_autocommit",
     "resolve_kb_push",

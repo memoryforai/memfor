@@ -127,7 +127,7 @@ def _writers_wait(clone, files):
                 if (here.st_dev, here.st_ino) in held:
                     continue  # `Ops` and `ops`, on a disk where both are one folder
                 held.add((here.st_dev, here.st_ino))
-            locks.enter_context(indexlock.lock_if_there(folder))
+            locks.enter_context(indexlock.lock_for_git(folder))
         yield
 
 

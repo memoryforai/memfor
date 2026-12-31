@@ -221,7 +221,7 @@ class RemediateTests(unittest.TestCase):
 
     def test_gate_chain_deduplicates_modules_and_runs_lint_and_release(self):
         seen = []
-        self.mod._review_subprocess_rc = lambda cmd, cwd=None, timeout=None: (
+        self.mod._review_subprocess_rc = lambda cmd, cwd=None, timeout=None, env=None: (
             seen.append(cmd) or 0)
         try:
             res = self.mod._review_run_gate_chain(

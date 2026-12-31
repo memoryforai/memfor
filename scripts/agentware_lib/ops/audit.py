@@ -11,7 +11,7 @@ ops.steering); the release gate (-> ops.releasegate); freshness/staleness +
 duplicate detection (-> ops.freshness); the ledger pass-rate probe (->
 retrieval.ledger); ranking/eval primitives (-> retrieval.*); the KB index/graph/
 privacy (-> knowledge.*). See catalog/modules.json.
-Layer deps: ops.audit -> core (paths.REPO_ROOT, config, routing, frontmatter,
+Layer deps: ops.audit -> core (paths.REPO_ROOT, config, jobrecord, routing, frontmatter,
 Fan-in: 1 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 dates), knowledge (index, graph, privacy), retrieval (scorecard, bm25, vectorcache,
 corpus, ledger), ops (steering, freshness, savelist) -- all downward or same-layer, reached
@@ -31,6 +31,7 @@ import sys
 from agentware_lib.core.paths import REPO_ROOT
 import agentware_lib.core.config as config
 import agentware_lib.core.filelock as filelock
+import agentware_lib.core.jobrecord as jobrecord
 import agentware_lib.core.routing as routing
 import agentware_lib.core.frontmatter as frontmatter
 import agentware_lib.core.dates as dates
@@ -78,10 +79,11 @@ def _audit_tests_check():
     try:
         test_env = dict(os.environ)
         test_env["AGENTWARE_NESTED_UNITTEST"] = "1"  # prevent config corruption
-        proc = subprocess.run(
-            [sys.executable, "-m", "unittest", "discover", "-s", "tests"],
-            cwd=REPO_ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-            universal_newlines=True, encoding="utf-8", errors="replace", env=test_env)
+        with jobrecord.for_tests(test_env) as test_env:
+            proc = subprocess.run(
+                [sys.executable, "-m", "unittest", "discover", "-s", "tests"],
+                cwd=REPO_ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                universal_newlines=True, encoding="utf-8", errors="replace", env=test_env)
     except OSError as exc:
         return {"name": "unittest", "ok": False,
                 "details": ["could not launch unittest: %s" % exc]}
@@ -114,14 +116,13 @@ def _audit_gate_check(kdir):
     if not os.path.isfile(gold):
         return {"name": "benchmark_gate", "ok": True,
                 "details": ["no gold set at %s; skipped" % gold]}
-    env = dict(os.environ)
-    env["AGENTWARE_KNOWLEDGE_DIR"] = kdir
     try:
-        proc = subprocess.run(
-            [sys.executable, os.path.join(REPO_ROOT, "scripts", "agentware"),
-             "eval", "--strategy", "bm25", "--gate", "--format", "json"],
-            cwd=REPO_ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-            universal_newlines=True, encoding="utf-8", errors="replace", env=env)
+        with jobrecord.job(os.environ, kdir) as env:
+            proc = subprocess.run(
+                [sys.executable, os.path.join(REPO_ROOT, "scripts", "agentware"),
+                 "eval", "--strategy", "bm25", "--gate", "--format", "json"],
+                cwd=REPO_ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                universal_newlines=True, encoding="utf-8", errors="replace", env=env)
     except OSError as exc:
         return {"name": "benchmark_gate", "ok": False,
                 "details": ["could not launch eval --gate: %s" % exc]}

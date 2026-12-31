@@ -17,6 +17,7 @@ from tests.integration._two_clones_support import LedTestCase, SCRIPTS
 from tests.unit.ops._send_support import OPS_LIST, SendTestCase, lines
 
 import agentware_lib.cli as cli  # noqa: E402
+import agentware_lib.core.startrecord as startrecord  # noqa: E402
 import agentware_lib.core.wholefile as wholefile  # noqa: E402
 import agentware_lib.features.aftercommand as aftercommand  # noqa: E402
 import agentware_lib.features.curationcmd as curationcmd  # noqa: E402
@@ -60,6 +61,21 @@ class AfterTest(SendTestCase):
         self.assertEqual((save.call_count, send.call_count), (1, 1))
         self.assertEqual(self.there(ONE), b"n\n")
         self.assertEqual(self.log()[0], "chore(kb): learnings: one")
+
+    def test_a_file_in_a_team_that_is_closed_to_this_session(self):
+        """It is told, it stays, and only the own note is saved."""
+        self.writes(ONE)
+        self.writes(UI)
+
+        def may_write(folder):
+            if folder.endswith("ui"):
+                raise startrecord.Refused("other memory", path=folder)
+        with mock.patch.object(aftercommand.sessionplace, "may_write", may_write):
+            code, said = self.after()
+        self.assertEqual(code, 1)
+        self.assertIn("left out: %s: this session may not write" % UI, said)
+        self.assertEqual((self.there(ONE), self.there(UI)), (b"n\n", None))
+        self.assertTrue(os.path.isfile(self.path(UI)))
 
     def test_nothing_was_written_for_git(self):
         """Open text of the person is no reason for a save."""

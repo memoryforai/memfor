@@ -190,7 +190,22 @@
     {
       "layer": "lib",
       "line_cap": 600,
+      "path": "scripts/agentware_lib/core/config/oldplace.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
       "path": "scripts/agentware_lib/core/config/orgresolve.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
+      "path": "scripts/agentware_lib/core/config/sessionplace.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
+      "path": "scripts/agentware_lib/core/config/whichteam.py"
     },
     {
       "layer": "lib",
@@ -221,6 +236,11 @@
       "layer": "lib",
       "line_cap": 600,
       "path": "scripts/agentware_lib/core/gitio.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
+      "path": "scripts/agentware_lib/core/jobrecord.py"
     },
     {
       "layer": "lib",
@@ -2760,6 +2780,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/integration/test_job_places.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/integration/test_kb_push.py"
     },
     {
@@ -2920,6 +2945,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/integration/test_session_lookup.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/integration/test_skill_hook.py"
     },
     {
@@ -3045,6 +3075,16 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/core/_whichteam_cases.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/core/_whichteam_support.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/core/test_embedderapi.py"
     },
     {
@@ -3066,6 +3106,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/core/test_git_argv_batching.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/core/test_jobrecord.py"
     },
     {
       "layer": "tests",
@@ -3105,6 +3150,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/core/test_oldplace.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/core/test_org_isolation.py"
     },
     {
@@ -3140,6 +3190,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/core/test_sessionplace.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/core/test_startrecord.py"
     },
     {
@@ -3156,6 +3211,16 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/core/test_typedline.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/core/test_whichteam.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/core/test_whichteam_before.py"
     },
     {
       "layer": "tests",
@@ -5210,7 +5275,9 @@
   "modules": [
     {
       "anchor_symbols": [
+        "_command",
         "_leads_nowhere",
+        "_run",
         "assemble_parser",
         "build_parser",
         "cmd_whereami",
@@ -5222,11 +5289,13 @@
       ],
       "dependency_direction": "cli -> core, features, knowledge, ops, retrieval",
       "depends_on": [
+        "agentware_lib.core.config.sessionplace",
         "agentware_lib.core.filelock",
         "agentware_lib.core.placecheck",
         "agentware_lib.core.projectcontext",
         "agentware_lib.core.say",
         "agentware_lib.core.sayteam",
+        "agentware_lib.core.startrecord",
         "agentware_lib.core.wholefile",
         "agentware_lib.features.aftercommand",
         "agentware_lib.features.migratecmd",
@@ -5366,12 +5435,14 @@
         "resolve_retrieval_mode",
         "resolve_skill_promote",
         "resolve_skill_promote_cap",
-        "resolve_skill_propose_threshold"
+        "resolve_skill_propose_threshold",
+        "session_place"
       ],
       "depended_on_by": [],
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [
         "agentware_lib.core.config.configkeys",
+        "agentware_lib.core.config.sessionplace",
         "agentware_lib.core.placecheck",
         "agentware_lib.core.sayteam"
       ],
@@ -5478,6 +5549,9 @@
         "the_repository"
       ],
       "depended_on_by": [
+        "agentware_lib.core.config.oldplace",
+        "agentware_lib.core.config.sessionplace",
+        "agentware_lib.core.config.whichteam",
         "agentware_lib.core.mayuse",
         "agentware_lib.ops.team"
       ],
@@ -5496,6 +5570,34 @@
       "owns": "`~/.memfor/settings.json`: load(), the one reader, and change(), the ONLY writer; the edits that go through it (enter_repository, enter_team, enter_harness, choose_default); what the file says about teams (teams, short_name, split_name, ids_called, others, team_at, moved_to) and repositories (roots, the_repository, repository_at, repository_in); Repository, one of my repositories as it lies on the disk; and is_shared().",
       "path": "scripts/agentware_lib/core/config/mysettings.py",
       "test_file": "tests/unit/core/test_mysettings.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "OldPlace",
+        "_file_says",
+        "_full",
+        "_lines_of",
+        "_said",
+        "find",
+        "repository_around",
+        "team_names"
+      ],
+      "depended_on_by": [
+        "agentware_lib.core.config.whichteam"
+      ],
+      "dependency_direction": "core -> (nothing above)",
+      "depends_on": [
+        "agentware_lib.core.config.mysettings",
+        "agentware_lib.core.orgkeys"
+      ],
+      "layer": "core",
+      "name": "agentware_lib.core.config.oldplace",
+      "not_owns": "the lookup that the commands of today use (agentware_lib.core.config. configresolve; a test holds the two together); whether a memory is there at all (agentware_lib.core.placecheck); what follows from the answer (…config.whichteam).",
+      "owns": "find(), the folder that today's variables and config.env name, with the one name that says it; repository_around() and team_names(), about the memory there.",
+      "path": "scripts/agentware_lib/core/config/oldplace.py",
+      "test_file": "tests/unit/core/test_oldplace.py",
       "test_file_present": true,
       "verbs": []
     },
@@ -5524,6 +5626,108 @@
       "path": "scripts/agentware_lib/core/config/orgresolve.py",
       "test_file": "tests/unit/core/test_orgresolve.py",
       "test_file_present": false,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "Command",
+        "Place",
+        "_ask",
+        "_said",
+        "_state",
+        "answered",
+        "may_read",
+        "may_write",
+        "meaning",
+        "place"
+      ],
+      "depended_on_by": [
+        "agentware_lib.cli",
+        "agentware_lib.core.config.configresolve",
+        "agentware_lib.features.aftercommand",
+        "agentware_lib.features.migratecmd",
+        "agentware_lib.knowledge.index.indexlock",
+        "agentware_lib.ops.savelists"
+      ],
+      "dependency_direction": "core -> (nothing above)",
+      "depends_on": [
+        "agentware_lib.core.config.mysettings",
+        "agentware_lib.core.config.whichteam",
+        "agentware_lib.core.jobrecord",
+        "agentware_lib.core.mayuse",
+        "agentware_lib.core.orgkeys",
+        "agentware_lib.core.saystart",
+        "agentware_lib.core.startrecord"
+      ],
+      "layer": "core",
+      "name": "agentware_lib.core.config.sessionplace",
+      "not_owns": "the order that decides (agentware_lib.core.config.whichteam); the checks of a session (agentware_lib.core.mayuse); today's lookup (agentware_lib.core.config. configresolve and .orgresolve, which call place()).",
+      "owns": "place(), what every lookup of the engine asks before it looks where it looked before: the memory, repository, team and name of the session, or those that hold in a plain terminal; and Command, which says for the time of one command what it is, so that one command gets one answer and a refusal that nobody handled is still a refusal; meaning(), for a part that says itself which memory it means; may_write(), asked under the lock of a memory; may_read(), for a place that somebody has named.",
+      "path": "scripts/agentware_lib/core/config/sessionplace.py",
+      "test_file": "tests/unit/core/test_sessionplace.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "Choice",
+        "READ",
+        "RUN",
+        "Refused",
+        "SAVE",
+        "START",
+        "Typed",
+        "_Question",
+        "_as_today",
+        "_beside_old_names",
+        "_contradiction",
+        "_decide",
+        "_env",
+        "_flat",
+        "_harness",
+        "_in_old_start",
+        "_in_repository",
+        "_in_session",
+        "_named",
+        "_near",
+        "_near_team",
+        "_new_name",
+        "_no_repository",
+        "_no_team",
+        "_opened",
+        "_outside",
+        "_refuse_another_than",
+        "_refuse_moved",
+        "_refuse_wrong",
+        "_typed",
+        "_usual",
+        "_variables",
+        "_which_harness",
+        "_without_settings",
+        "decide",
+        "every",
+        "for_record"
+      ],
+      "depended_on_by": [
+        "agentware_lib.core.config.sessionplace"
+      ],
+      "dependency_direction": "core -> (nothing above)",
+      "depends_on": [
+        "agentware_lib.core.config.mysettings",
+        "agentware_lib.core.config.oldplace",
+        "agentware_lib.core.mayuse",
+        "agentware_lib.core.personterminal",
+        "agentware_lib.core.placecheck",
+        "agentware_lib.core.saystart",
+        "agentware_lib.core.startrecord"
+      ],
+      "layer": "core",
+      "name": "agentware_lib.core.config.whichteam",
+      "not_owns": "the settings and the look into a repository (agentware_lib.core.config. mysettings); where the names of before lead (agentware_lib.core.config.oldplace); the start record (agentware_lib.core.startrecord); what binds a living session, and whether the chosen folder may be used, which is asked again at each access (agentware_lib.core.mayuse); the sentences (agentware_lib.core.saystart).",
+      "owns": "decide(), the one order for start, run, read and save: the living session, what was typed, the variables, the default or the only team, else a refusal; for_record(), the answer as the fields of a start record; and every(), the same for a nightly job, which visits each team.",
+      "path": "scripts/agentware_lib/core/config/whichteam.py",
+      "test_file": "tests/unit/core/test_whichteam.py",
+      "test_file_present": true,
       "verbs": []
     },
     {
@@ -5872,6 +6076,44 @@
     },
     {
       "anchor_symbols": [
+        "OF_A_CHAT",
+        "_drop_chat",
+        "_own_or_made",
+        "_write",
+        "for_job",
+        "for_tests",
+        "forget",
+        "is_made",
+        "job",
+        "made"
+      ],
+      "depended_on_by": [
+        "agentware_lib.core.config.sessionplace",
+        "agentware_lib.features.fanout",
+        "agentware_lib.features.graphdag.graphlane",
+        "agentware_lib.features.pkgapply",
+        "agentware_lib.ops.audit",
+        "agentware_lib.ops.reviewremediate",
+        "agentware_lib.retrieval.ledger",
+        "agentware_lib.retrieval.regressiongate.abgate"
+      ],
+      "dependency_direction": "core -> (nothing above)",
+      "depends_on": [
+        "agentware_lib.core.paths",
+        "agentware_lib.core.startrecord",
+        "agentware_lib.core.teamid"
+      ],
+      "layer": "core",
+      "name": "agentware_lib.core.jobrecord",
+      "not_owns": "the record and its file (core.startrecord); the checks that the child meets (core.mayuse); which places start such children (each its own).",
+      "owns": "for_job() and job(), the variables and the start record (KIND=job) of a program that this one starts on purpose with another memory, or with another copy of memfor; made() and is_made(), the folders in which this process has made a memory itself; for_tests(), the variables of our own test suite, which belongs to no session; OF_A_CHAT, the variables of a chat that such a child does not get.",
+      "path": "scripts/agentware_lib/core/jobrecord.py",
+      "test_file": "tests/unit/core/test_jobrecord.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
         "GITIGNORE_REL",
         "INDEX_REL",
         "KB_GITIGNORE_CONTENT",
@@ -6024,6 +6266,8 @@
         "still_may_write"
       ],
       "depended_on_by": [
+        "agentware_lib.core.config.sessionplace",
+        "agentware_lib.core.config.whichteam",
         "agentware_lib.core.startrecord"
       ],
       "dependency_direction": "core -> (nothing above)",
@@ -6127,7 +6371,9 @@
       ],
       "depended_on_by": [
         "agentware_lib.core.config.mysettings",
+        "agentware_lib.core.config.oldplace",
         "agentware_lib.core.config.orgresolve",
+        "agentware_lib.core.config.sessionplace",
         "agentware_lib.core.frontmatter",
         "agentware_lib.core.kblayout",
         "agentware_lib.core.mayuse",
@@ -6173,6 +6419,7 @@
         "agentware_lib.core.config.configkeys",
         "agentware_lib.core.config.mysettings",
         "agentware_lib.core.gitio",
+        "agentware_lib.core.jobrecord",
         "agentware_lib.core.mayuse",
         "agentware_lib.core.pkgchannel",
         "agentware_lib.core.pkgtrust",
@@ -6237,6 +6484,7 @@
         "is_terminal"
       ],
       "depended_on_by": [
+        "agentware_lib.core.config.whichteam",
         "agentware_lib.core.typedline",
         "agentware_lib.ops.asideword",
         "agentware_lib.ops.kbsync"
@@ -6412,6 +6660,7 @@
         "_said_by_env",
         "_setting",
         "holds_something",
+        "is_memory",
         "line",
         "look",
         "teams_here"
@@ -6419,6 +6668,7 @@
       "depended_on_by": [
         "agentware_lib.cli",
         "agentware_lib.core.config.configresolve",
+        "agentware_lib.core.config.whichteam",
         "agentware_lib.core.sayteam",
         "agentware_lib.ops.kbpull",
         "agentware_lib.ops.team"
@@ -6435,7 +6685,7 @@
       "layer": "core",
       "name": "agentware_lib.core.placecheck",
       "not_owns": "which folder the settings name (agentware_lib.core.config); the sentences for a person (agentware_lib.core.sayteam); which commands go on all the same (agentware_lib.cli); who is a member (agentware_lib.ops.team).",
-      "owns": "look(), whether the folder that the settings name is a place where nothing may be written: it is not there, or it is the folder of a team that nobody has made; line(), the same in one line for the start of a chat; teams_here(), the teams of a memory that can be used on this computer.",
+      "owns": "look(), whether the folder that the settings name is a place where nothing may be written: it is not there, or it is the folder of a team that nobody has made; line(), the same in one line for the start of a chat; is_memory(), the question for one folder; teams_here(), the teams of a memory that can be used on this computer.",
       "path": "scripts/agentware_lib/core/placecheck.py",
       "test_file": "tests/unit/core/test_placecheck.py",
       "test_file_present": true,
@@ -6614,6 +6864,8 @@
         "told"
       ],
       "depended_on_by": [
+        "agentware_lib.core.config.sessionplace",
+        "agentware_lib.core.config.whichteam",
         "agentware_lib.core.mayuse",
         "agentware_lib.core.startrecord",
         "agentware_lib.ops.team"
@@ -6710,7 +6962,15 @@
         "write"
       ],
       "depended_on_by": [
-        "agentware_lib.core.mayuse"
+        "agentware_lib.cli",
+        "agentware_lib.core.config.sessionplace",
+        "agentware_lib.core.config.whichteam",
+        "agentware_lib.core.jobrecord",
+        "agentware_lib.core.mayuse",
+        "agentware_lib.features.aftercommand",
+        "agentware_lib.ops.fleet.fleetshard",
+        "agentware_lib.ops.savelists",
+        "agentware_lib.ops.team"
       ],
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [
@@ -6742,6 +7002,7 @@
       ],
       "depended_on_by": [
         "agentware_lib.core.config.mysettings",
+        "agentware_lib.core.jobrecord",
         "agentware_lib.core.mayuse",
         "agentware_lib.core.placecheck",
         "agentware_lib.ops.fetchedlook",
@@ -6899,6 +7160,7 @@
         "NOT_BY_ITSELF",
         "_all",
         "_by_team",
+        "_closed",
         "_inner",
         "_saves",
         "_written_into",
@@ -6910,9 +7172,11 @@
       ],
       "dependency_direction": "features -> core, knowledge, ops, retrieval",
       "depends_on": [
+        "agentware_lib.core.config.sessionplace",
         "agentware_lib.core.notenames",
         "agentware_lib.core.orgkeys",
         "agentware_lib.core.say",
+        "agentware_lib.core.startrecord",
         "agentware_lib.core.wholefile",
         "agentware_lib.features.migratecmd",
         "agentware_lib.ops.gitenv",
@@ -7878,6 +8142,7 @@
       "dependency_direction": "features -> core, knowledge, ops, retrieval",
       "depends_on": [
         "agentware_lib.core.gitio",
+        "agentware_lib.core.jobrecord",
         "agentware_lib.core.paths",
         "agentware_lib.knowledge.worklog",
         "agentware_lib.ops.kbgit",
@@ -8201,6 +8466,7 @@
       "dependency_direction": "features -> core, knowledge, ops, retrieval",
       "depends_on": [
         "agentware_lib.core.gitio",
+        "agentware_lib.core.jobrecord",
         "agentware_lib.features.fanout",
         "agentware_lib.features.fanoutmq.mqbranch",
         "agentware_lib.features.fanoutmq.mqintegrate",
@@ -8584,6 +8850,7 @@
       ],
       "dependency_direction": "features -> core, knowledge, ops, retrieval",
       "depends_on": [
+        "agentware_lib.core.config.sessionplace",
         "agentware_lib.core.dates",
         "agentware_lib.core.kblayout",
         "agentware_lib.features.planbackfill",
@@ -8638,6 +8905,7 @@
       "depends_on": [
         "agentware_lib.core.dates",
         "agentware_lib.core.gitio",
+        "agentware_lib.core.jobrecord",
         "agentware_lib.core.paths",
         "agentware_lib.core.pkgchannel",
         "agentware_lib.core.pkghome",
@@ -9513,16 +9781,20 @@
         "_index_lock_path",
         "_lock_state",
         "_release_flock",
+        "_still_mine",
+        "lock_for_git",
         "lock_if_there",
         "memory_writer",
         "wait_for_turn"
       ],
       "depended_on_by": [
         "agentware_lib.knowledge.index.indexrebuild",
+        "agentware_lib.ops.savelists",
         "agentware_lib.ops.savemove"
       ],
       "dependency_direction": "knowledge -> core",
       "depends_on": [
+        "agentware_lib.core.config.sessionplace",
         "agentware_lib.core.filelock",
         "agentware_lib.core.kblayout"
       ],
@@ -10010,6 +10282,7 @@
         "agentware_lib.core.dates",
         "agentware_lib.core.filelock",
         "agentware_lib.core.frontmatter",
+        "agentware_lib.core.jobrecord",
         "agentware_lib.core.paths",
         "agentware_lib.core.routing",
         "agentware_lib.features.dream",
@@ -10556,7 +10829,8 @@
         "agentware_lib.core.gitio",
         "agentware_lib.core.orgkeys",
         "agentware_lib.core.paths",
-        "agentware_lib.core.routing"
+        "agentware_lib.core.routing",
+        "agentware_lib.core.startrecord"
       ],
       "layer": "ops",
       "name": "agentware_lib.ops.fleet.fleetshard",
@@ -12495,6 +12769,7 @@
       "depended_on_by": [],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
+        "agentware_lib.core.jobrecord",
         "agentware_lib.core.paths",
         "agentware_lib.features.reviewagent",
         "agentware_lib.features.reviewoutput",
@@ -13033,6 +13308,8 @@
     },
     {
       "anchor_symbols": [
+        "_is_closed",
+        "_made_by_its_own",
         "renew",
         "touched"
       ],
@@ -13044,7 +13321,10 @@
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
+        "agentware_lib.core.config.sessionplace",
         "agentware_lib.core.kblayout",
+        "agentware_lib.core.startrecord",
+        "agentware_lib.knowledge.index.indexlock",
         "agentware_lib.knowledge.index.indexrebuild",
         "agentware_lib.ops.gitenv",
         "agentware_lib.ops.kbpull",
@@ -14259,6 +14539,7 @@
         "agentware_lib.core.say",
         "agentware_lib.core.saystart",
         "agentware_lib.core.sayteam",
+        "agentware_lib.core.startrecord",
         "agentware_lib.core.teamname",
         "agentware_lib.core.wholefile",
         "agentware_lib.ops.teamsave"
@@ -14883,6 +15164,7 @@
       "depends_on": [
         "agentware_lib.core.dates",
         "agentware_lib.core.gitio",
+        "agentware_lib.core.jobrecord",
         "agentware_lib.core.paths",
         "agentware_lib.knowledge.privacy",
         "agentware_lib.retrieval.metrics_rank",
@@ -15050,6 +15332,7 @@
       "depends_on": [
         "agentware_lib.core.dates",
         "agentware_lib.core.gitio",
+        "agentware_lib.core.jobrecord",
         "agentware_lib.core.paths"
       ],
       "layer": "retrieval",

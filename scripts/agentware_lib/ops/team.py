@@ -14,7 +14,7 @@ scripts/agentware -- a later seam); the fleet telemetry/reporter + org/template 
 the fleet org-root resolver _fleet_org_root (ops.fleet); and fleet provenance emit
 (emit_onboarding_metric -> ops.metrics).
 
-Layer deps: ops.team -> core (config/dates/filelock/kblayout/orgkeys/placecheck/routing/sayteam/
+Layer deps: ops.team -> core (config/dates/filelock/kblayout/orgkeys/placecheck/routing/sayteam/startrecord/
 teamname/wholefile) DOWNWARD +
 knowledge.index (index_path/save_index/_index_lock/KNOWLEDGE_SUBDIRS) DOWNWARD + the SAME-LAYER
 ops.fleet (imported as _fleet, for _fleet._fleet_org_root -- acyclic: fleet does NOT
@@ -49,6 +49,7 @@ import agentware_lib.core.routing as routing
 import agentware_lib.core.say as say
 import agentware_lib.core.saystart as saystart
 import agentware_lib.core.sayteam as sayteam
+import agentware_lib.core.startrecord as startrecord
 import agentware_lib.core.teamname as teamname
 import agentware_lib.core.wholefile as wholefile
 import agentware_lib.knowledge.index as index
@@ -225,10 +226,14 @@ def _with_repository(args):
 
 def _typed_repository(args):
     """The folder of the repository that `--repo` names, or without it the only one that
-    the settings know. None if the settings do not decide: this computer has none, or a
-    variable names the memory. teamsave.Refused if nobody can say which one is meant.
+    the settings know. In a session it is always its own. None if the settings do not
+    decide: this computer has none, or a variable names the memory. teamsave.Refused if
+    nobody can say which one is meant.
     """
     typed = getattr(args, "repo", None)
+    mine = startrecord.may_use(None, True, typed={"repo": typed})
+    if mine is not None:
+        return mine["REPO"]
     named = any((os.environ.get(key) or "").strip()
                 for key in (orgkeys.ORG_ROOT_KEY, config.CONFIG_KEY))
     if typed is None and (named or not os.path.lexists(mysettings.path())):
@@ -375,10 +380,14 @@ def _known_from_now_on(org_root, team, handle):
     """Enter the team into the settings of this computer -> sentences for the person.
 
     Without settings nobody is switched over: they begin when he types `memfor setup`.
+    A chat changes none of them, so there the person gets the line for his terminal.
     The team is made already, so whatever is wrong here is told and is no refusal.
     """
     if not os.path.lexists(mysettings.path()):
         return [sayteam.said("next")]
+    if startrecord.may_use(None, False) is not None:
+        return [sayteam.said("not entered", team=team, root=org_root,
+                             why="a chat does not change them")]
 
     def enter(data):
         name = mysettings.repository_at(data, org_root)

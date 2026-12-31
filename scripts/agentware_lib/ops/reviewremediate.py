@@ -37,7 +37,8 @@ Layer deps: ops -> ops (`reviewschema` for `REVIEW_FIX_STATUSES` /
 `_review_normalize_fix`, `reviewconfig` for the fixer persona and axes,
 `reviewprompts` for the fixer prompt, `reviewaudit._review_resolve_diff` -- the
 one sibling edge, acyclic: reviewaudit does not import this module), ops ->
-features (`reviewagent`, `reviewoutput`), ops -> core (`paths.REPO_ROOT`). The registrar is declared in this
+features (`reviewagent`, `reviewoutput`), ops -> core (`paths.REPO_ROOT`,
+`jobrecord` for the variables of our own tests). The registrar is declared in this
 module's `__verbs__` and resolved from there, not through `_EXPORTS`.
 Determinism: the driver is deterministic given its inputs; the agent it spawns is
 not, which is exactly why the gate chain and not the agent decides the outcome.
@@ -49,6 +50,7 @@ import os
 import subprocess
 import sys
 
+import agentware_lib.core.jobrecord as jobrecord
 import agentware_lib.core.paths as paths
 from agentware_lib.core.paths import REPO_ROOT
 from agentware_lib.features.reviewagent import (
@@ -91,14 +93,14 @@ def _review_test_module(test_ref):
     return ref
 
 
-def _review_subprocess_rc(cmd, cwd=None, timeout=None):
+def _review_subprocess_rc(cmd, cwd=None, timeout=None, env=None):
     """Run a gate-chain subprocess and return its return code. A spawn failure or
     timeout returns nonzero so a broken/absent gate can NEVER silently pass."""
     try:
         proc = subprocess.run(
             cmd, cwd=cwd or REPO_ROOT,
             stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env,
             universal_newlines=True, encoding="utf-8", errors="replace",
             timeout=timeout or REVIEW_AGENT_TIMEOUT)
     except (subprocess.TimeoutExpired, OSError):
@@ -118,8 +120,9 @@ def _review_run_gate_chain(regression_tests=None, cwd=None):
     modules = sorted({m for m in (_review_test_module(t)
                                   for t in (regression_tests or [])) if m})
     if modules:
-        code = _review_subprocess_rc(
-            [sys.executable, "-m", "unittest", *modules], cwd)
+        with jobrecord.for_tests(os.environ) as env:
+            code = _review_subprocess_rc(
+                [sys.executable, "-m", "unittest", *modules], cwd, env=env)
         steps.append({"name": "tests", "ok": code == 0, "code": code})
     code = _review_subprocess_rc(cli + ["steering", "lint"], cwd)
     steps.append({"name": "steering-lint", "ok": code == 0, "code": code})

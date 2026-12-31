@@ -1,5 +1,6 @@
 """The parity rows of ONE START: which processes live, the record, which
-repositories and teams are mine, and may a folder be used.
+repositories and teams are mine, may a folder be used, which one a command means, and
+that every lookup asks.
 
 Rows and probes in one file, as in `_parity_saving_rows.py`, whose words on the
 grammar and on the number 22 hold here too. This file imports nothing.
@@ -36,6 +37,37 @@ START_ROWS = (
      LOCAL, 22, "tests.unit.core.test_mysettings",
      "write without the lock: of twenty teams that are entered at once most "
      "are missing afterwards"),
+    ("kb:the-names-of-before-lead-to-the-same-folder", "kb_integrity",
+     "Where the variables of before lead (`core.config.oldplace`): the folder that "
+     "today's lookup finds, with the name that says it",
+     LOCAL, 22, "tests.unit.core.test_oldplace",
+     "read on behind an empty line of config.env: `memfor` then opens another memory "
+     "than `agentware` uses"),
+    ("kb:the-first-word-decides-the-memory", "kb_integrity",
+     "One order for every command (`core.config.whichteam`): session, typed, "
+     "variables, default; what cannot be used stops the command",
+     LOCAL, 22, "tests.unit.core.test_whichteam",
+     "let a session go on with another team that is typed in it: its note goes "
+     "to a memory that this chat may not write"),
+    ("kb:every-lookup-asks-the-session-first", "kb_integrity",
+     "The lookups of before (memory, repository, team, name) ask one place first "
+     "(`core.config.sessionplace`): in a session its record, else the settings; who takes "
+     "the variable of the start away is still inside",
+     LOCAL, 23, "tests.unit.core.test_sessionplace",
+     "go on without the record: `AGENTWARE_TEAM=ui agentware recall` in a chat of ops "
+     "then reads the notes of ui"),
+    ("kb:a-job-has-a-record-of-its-own", "kb_integrity",
+     "A child that needs another memory or engine on purpose gets a start record "
+     "(`core.jobrecord`), and only for a memory that this very process has made",
+     LOCAL, 23, "tests.unit.core.test_jobrecord",
+     "take any folder for a job: a lane then works in the memory of another team"),
+    ("kb:a-refusal-ends-the-command", "kb_integrity",
+     "Every command of the parser ends with its refusal and exit code 125 if the session "
+     "may not use the memory, also if some part of it took that for \"no memory\"; no file "
+     "changes",
+     LOCAL, 23, "tests.integration.test_session_lookup",
+     "forget a refusal that was caught on the way: the command says 0 and has read or "
+     "saved nothing"),
 )
 
 START_PROBES = {
@@ -62,5 +94,35 @@ START_PROBES = {
         "path": "scripts/agentware_lib/core/config/mysettings.py",
         "find": "    with _locked():\n        before = load()",
         "replace": "    if True:\n        before = load()"
+    },
+    "kb:the-names-of-before-lead-to-the-same-folder": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/core/config/oldplace.py",
+        "find": "            if words:  # an empty one",
+        "replace": "            if words and words[0]:  # an empty one"
+    },
+    "kb:the-first-word-decides-the-memory": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/core/config/whichteam.py",
+        "find": "        if mayuse.bound(q.record, q.typed._asdict(), q.command):",
+        "replace": "        if True:"
+    },
+    "kb:every-lookup-asks-the-session-first": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/core/config/whichteam.py",
+        "find": "    mayuse.not_lost(q.command)\n",
+        "replace": ""
+    },
+    "kb:a-job-has-a-record-of-its-own": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/core/jobrecord.py",
+        "find": "    if root in _made:",
+        "replace": "    if True:"
+    },
+    "kb:a-refusal-ends-the-command": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/cli.py",
+        "find": "        if command.refused:",
+        "replace": "        if False:"
     },
 }

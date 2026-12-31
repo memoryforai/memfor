@@ -27,7 +27,9 @@ import os
 import sys
 
 from . import verbs
-from .core import config, filelock, placecheck, projectcontext, say, sayteam, wholefile
+from .core import (config, filelock, placecheck, projectcontext, say, sayteam, startrecord,
+                   wholefile)
+from .core.config import sessionplace
 from .features import aftercommand, migratecmd
 from .ops import kbpull, kbsync, typedword
 
@@ -84,19 +86,52 @@ def build_parser():
 #: These go on if the settings lead to no memory: they make one, or name another one.
 #: The pull is for a second computer, whose clone is older than the team.
 _WITHOUT_A_MEMORY = ("init", "config", "team", "setup")
+#: The words of `prefer` that only look, although its one handler can write: a team that
+#: somebody has locked can still be read.
+_ONLY_LOOKS = (None, "digest", "list", "scan-queue", "seed-cursor")
 
 
-def _leads_nowhere(args):
-    """The settings name a folder or a team that is not there, and this command needs
-    one -> the refusal in a sentence, or None.
+def _command(args, argv):
+    """What this command is, for everybody who asks for the memory while it runs."""
+    typed = sys.argv[1:] if argv is None else argv
+    looks = args.command == "prefer" and args.prefer_command in _ONLY_LOOKS
+    return sessionplace.Command(
+        ["agentware"] + list(typed),
+        makes=args.command in _WITHOUT_A_MEMORY or args.func is kbpull.cmd_kb_git_pull,
+        writes=args.func in migratecmd._kb_writer_funcs() and not looks)
+
+
+def _leads_nowhere(args, command):
+    """The old settings name a folder or a team that is not there, and this command needs
+    one -> the refusal in a sentence, or None. What a session may use, and what the
+    settings of `memfor` say, is refused where the command asks for its memory: `skill
+    list` asks for none, and nobody has to say a team for it.
     """
-    if args.command in _WITHOUT_A_MEMORY or args.func is kbpull.cmd_kb_git_pull:
+    if command.makes:
+        command.place()  # not every one of these asks for a memory, and a session makes none
         return None
-    if args.func is kbsync.cmd_kb_git_push and not args.path:
-        typedword.folder_again(config.resolve_knowledge_dir())  # git may have it
-    wrong = placecheck.look()
+    try:
+        if args.func is kbsync.cmd_kb_git_push and not args.path:
+            typedword.folder_again(config.resolve_knowledge_dir())  # git may have it
+        wrong = placecheck.look()
+    except startrecord.Refused:
+        sessionplace.answered()
+        return None
     return wrong and sayteam.wrong_place(wrong,
                                          args.func in migratecmd._kb_writer_funcs())
+
+
+def _run(args, command):
+    """The command itself, with all that stands before and behind each -> its exit code."""
+    refusal = _leads_nowhere(args, command)
+    if refusal:
+        sys.stderr.write(refusal + "\n")
+        return 125
+    rc = migratecmd._kb_predispatch_gate(args)
+    if rc is not None:
+        return rc
+    memory = aftercommand.before(args.func)
+    return aftercommand.after(args.func, args.func(args), memory)
 
 
 def main(argv=None):
@@ -118,6 +153,10 @@ def main(argv=None):
     Before all of that: a setting that leads to no memory ends every command that needs
     one, with exit code 125 and before a file is made. A wrong name makes nothing.
 
+    A session that may not use the memory, or the one it was asked for, ends here: its
+    sentence and exit code 125. Many parts catch every error around a lookup and go on
+    without a memory, so a refusal that one of them has swallowed ends the command too.
+
     A writer that gets no lock on the memory ends here too, whichever verb it is:
     one sentence, exit code 125, and nothing was written.
 
@@ -128,16 +167,15 @@ def main(argv=None):
     parser = build_parser()
     args = parser.parse_args(argv)
     wholefile.begin()
-    refusal = _leads_nowhere(args)
-    if refusal:
-        sys.stderr.write(refusal + "\n")
-        return 125
     try:
-        rc = migratecmd._kb_predispatch_gate(args)
-        if rc is not None:
-            return rc
-        memory = aftercommand.before(args.func)
-        return aftercommand.after(args.func, args.func(args), memory)
+        with _command(args, argv) as command:
+            code = _run(args, command)
+        if command.refused:
+            raise command.refused
+        return code
+    except startrecord.Refused as refused:
+        sys.stderr.write("%s\n" % refused)
+        return refused.code
     except filelock.NoLock as refused:
         sys.stderr.write(say.no_lock(refused.situation, folder=refused.folder,
                                      seconds=refused.seconds,
@@ -153,6 +191,7 @@ def cmd_whereami(args):
     renders — no layout knowledge lives here.
     """
     start_dir = getattr(args, "dir", None) or os.environ.get("AGENTWARE_INVOKED_FROM") or os.getcwd()
+    sessionplace.may_read(start_dir)
     result = projectcontext.whereami_payload(start_dir)
 
     fmt = getattr(args, "format", "json")

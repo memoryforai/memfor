@@ -143,7 +143,8 @@ class WrongPlaceTest(TwoClonesTestCase):
         missing = os.path.join(self.ana.clone, "gone")
         with mock.patch.dict(os.environ, AGENTWARE_KNOWLEDGE_DIR=missing):
             for word, refused in (("setup", False), ("recall", True)):
-                said = cli._leads_nowhere(argparse.Namespace(command=word, func=None))
+                args = argparse.Namespace(command=word, func=None)
+                said = cli._leads_nowhere(args, cli._command(args, [word]))
                 self.assertEqual(bool(said), refused, word)
 
     def test_a_clone_that_is_older_than_the_team(self):

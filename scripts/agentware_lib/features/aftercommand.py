@@ -7,7 +7,8 @@ with the reason of each.
 Does NOT own: which commands write (agentware_lib.features.migratecmd); the list of
 the written files (agentware_lib.core.wholefile); the save and the send themselves
 (agentware_lib.ops.savewritten).
-Layer deps: features -> core (config, kblayout, notenames, orgkeys, say, wholefile),
+Layer deps: features -> core (config, config.sessionplace, notenames, orgkeys, say,
+startrecord, wholefile),
 ops (gitenv, saveanswer, saver, savesend, savewritten, staging, typedword) and features
 (migratecmd).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
@@ -21,9 +22,11 @@ import os
 import sys
 
 import agentware_lib.core.config as config
+import agentware_lib.core.config.sessionplace as sessionplace
 import agentware_lib.core.notenames as notenames
 import agentware_lib.core.orgkeys as orgkeys
 import agentware_lib.core.say as say
+import agentware_lib.core.startrecord as startrecord
 import agentware_lib.core.wholefile as wholefile
 import agentware_lib.features.migratecmd as migratecmd
 import agentware_lib.ops.gitenv as gitenv
@@ -52,6 +55,7 @@ NOT_BY_ITSELF = {
 }
 _BESIDE = ("it lies beside the teams of this memory, and each save takes only what lies in "
            "one of them. The setting of this terminal leads to the memory, not to a team")
+_CLOSED = "this session may not write into that memory. The file is there and not in git"
 ASIDE = savewritten.ASIDE
 _note_first = savewritten.note_first
 
@@ -67,8 +71,10 @@ def before(func):
 
     -> the memory that the settings name now. after() wants it back.
     """
+    if not _saves(func):
+        return None  # it asks for no memory here: a server says a refusal to each question
     kdir = config.resolve_knowledge_dir()
-    if kdir and os.path.isdir(kdir) and _saves(func):
+    if kdir and os.path.isdir(kdir):
         typedword.finish_move(kdir)
     return kdir
 
@@ -105,6 +111,19 @@ def _by_team(clone, files):
 
 
 # --- the save ----------------------------------------------------------------
+def _closed(folder, teams):
+    """The teams that this session may not write into. No command writes there; if one
+    did, its files stay as they are, no save of this session takes them along, and the
+    person hears it."""
+    out = []
+    for team in filter(None, teams):
+        try:
+            sessionplace.may_write(os.path.join(folder, orgkeys.ORG_TEAMS_DIR, team))
+        except startrecord.Refused:
+            out.append(team)
+    return out
+
+
 def _written_into(places):
     """Of the memories that the settings named, before the command and after it, the one
     into which it has written. Somebody may have changed them meanwhile, or it did.
@@ -124,6 +143,9 @@ def _all(kdir, code):
     lines = [say.saved("left out", file=_note_first(beside), why=_BESIDE)] if beside else []
     lines += [say.saved("shared", file=_note_first(shared), shared=os.path.join(
         folder, orgkeys.ORG_SHARED_DIR))] if shared else []
+    for team in _closed(folder, teams):
+        lines.append(say.saved("left out", file=_note_first(teams.pop(team)), why=_CLOSED))
+        code = code or 1
     for team in sorted(teams, key=lambda name: (name == mine, name or "")):
         more, code = savewritten.Save(folder, team, teams[team]).run(code)
         lines += more
@@ -136,8 +158,10 @@ def after(func, code, begun=None):
     begun: what before() has answered.
     0 written, 1 saved but laid aside; what the command has refused stays refused.
     """
+    if not wholefile.written() or not _saves(func):
+        return code
     places = [p for p in (begun, config.resolve_knowledge_dir()) if p and os.path.isdir(p)]
-    if not wholefile.written() or not places or not _saves(func):
+    if not places:
         return code
     kdir = places[-1]
     try:

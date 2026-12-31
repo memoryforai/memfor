@@ -427,8 +427,8 @@ class FlatTest(MoveTestCase):
 
     def test_the_news_arrive_and_the_lock_is_that_of_the_memory(self):
         self.there({"learnings/a.md": b"his\n", "learnings/b.md": b"b\n"})
-        taken, real = [], indexlock.lock_if_there
-        with mock.patch.object(indexlock, "lock_if_there", lambda folder: (
+        taken, real = [], indexlock.lock_for_git
+        with mock.patch.object(indexlock, "lock_for_git", lambda folder: (
                 taken.append(os.path.relpath(folder, self.repo)), real(folder))[1]):
             self.assertIsNone(self.move(team=None))
         self.assertEqual(taken, ["."])
