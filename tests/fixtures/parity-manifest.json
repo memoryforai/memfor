@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 684,
+    "rows": 685,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 133,
@@ -42,7 +42,7 @@
       "dream_maintenance": 7,
       "env_config": 83,
       "evaluation_quality": 4,
-      "kb_integrity": 102,
+      "kb_integrity": 103,
       "loop_orchestration": 7,
       "modularity": 37,
       "org_team": 7,
@@ -51,13 +51,13 @@
       "test_corpus": 256
     },
     "by_status": {
-      "required": 673,
+      "required": 674,
       "excluded": 5,
       "superseded": 6
     },
     "by_verification": {
       "generated": 485,
-      "curated": 194,
+      "curated": 195,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -5148,6 +5148,27 @@
           "path": "scripts/agentware_lib/ops/savesend.py",
           "find": "        if self.pushed.rows and self._has_come(ours, up):",
           "replace": "        if False:"
+        }
+      }
+    },
+    {
+      "id": "kb:setup-leaves-what-was-there",
+      "dimension": "kb_integrity",
+      "capability": "`memfor setup` on a computer where memfor is in use (`features.setupfound`, `features.placesetup`) shows what it found, takes one yes, and changes no shell file, no hook and no byte of config.env; an old memory without teams stays the one that commands use; without settings.json everything is as before",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.integration.test_setup_old_memory",
+        "mutation": "enter the team before the old memory is noted: the team becomes the default, and every command of before writes into another memory",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/features/placesetup.py",
+          "find": "        before.keep(said)\n",
+          "replace": ""
         }
       }
     },

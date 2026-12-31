@@ -116,6 +116,8 @@ SHARES = {
             "tests.integration.test_refused_half_way",
             "tests.integration.test_renamed_team",
             "tests.integration.test_setup",
+            "tests.integration.test_setup_before",
+            "tests.integration.test_setup_old_memory",
             "tests.integration.test_setup_session",
             "tests.integration.test_writers_save",
             "tests.integration.test_wrong_place",

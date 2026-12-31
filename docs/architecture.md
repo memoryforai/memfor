@@ -94,8 +94,8 @@ _303 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.config.configresolve` | `tests/unit/core/test_configresolve.py` | 0 |
 | `agentware_lib.core.config.configvalidate` | `tests/unit/core/test_configvalidate.py` | 1 |
 | `agentware_lib.core.config.configwrite` | `tests/unit/core/test_configwrite.py` | 0 |
-| `agentware_lib.core.config.mysettings` | `tests/unit/core/test_mysettings.py` | 19 |
-| `agentware_lib.core.config.oldplace` | `tests/unit/core/test_oldplace.py` | 3 |
+| `agentware_lib.core.config.mysettings` | `tests/unit/core/test_mysettings.py` | 20 |
+| `agentware_lib.core.config.oldplace` | `tests/unit/core/test_oldplace.py` | 4 |
 | `agentware_lib.core.config.orgresolve` | `tests/unit/core/test_orgresolve.py` | 0 |
 | `agentware_lib.core.config.sessionplace` | `tests/unit/core/test_sessionplace.py` | 13 |
 | `agentware_lib.core.config.whichteam` | `tests/unit/core/test_whichteam.py` | 6 |
@@ -126,7 +126,7 @@ _303 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.saysetup` | `tests/unit/core/test_saysetup.py` | 5 |
 | `agentware_lib.core.saystart` | `tests/unit/core/test_saystart.py` | 15 |
 | `agentware_lib.core.sayteam` | `tests/unit/core/test_sayteam.py` | 5 |
-| `agentware_lib.core.startrecord` | `tests/unit/core/test_startrecord.py` | 24 |
+| `agentware_lib.core.startrecord` | `tests/unit/core/test_startrecord.py` | 25 |
 | `agentware_lib.core.teamid` | `tests/unit/core/test_teamid.py` | 15 |
 | `agentware_lib.core.teamname` | `tests/unit/core/test_teamname.py` | 4 |
 | `agentware_lib.core.typedline` | `tests/unit/core/test_typedline.py` | 1 |

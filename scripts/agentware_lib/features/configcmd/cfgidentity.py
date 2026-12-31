@@ -10,7 +10,8 @@ Does NOT own: the org-mode keys + workspace kb-mode (--set-org-root/--set-team/
       agentware_lib.features.configcmd.cfgshow; the flag->handler ORDER ->
       agentware_lib.features.configcmd.cfgroutes; the pure resolvers/writers ->
       agentware_lib.core.config + agentware_lib.core.routing.
-Layer deps: features.configcmd.cfgidentity -> core (config, kblayout, routing),
+Layer deps: features.configcmd.cfgidentity -> core (config, config.mysettings,
+      config.oldplace, kblayout, routing, startrecord),
       ops (metrics) -- all DOWNWARD for the features layer.
 Fan-in: 1 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
@@ -24,9 +25,26 @@ import os
 import sys
 
 import agentware_lib.core.config as config
+import agentware_lib.core.config.mysettings as mysettings
+import agentware_lib.core.config.oldplace as oldplace
 import agentware_lib.core.kblayout as kblayout
 import agentware_lib.core.routing as routing
+import agentware_lib.core.startrecord as startrecord
 import agentware_lib.ops.metrics as _metrics
+
+
+def _old_memory_follows(folder):
+    """After `memfor setup` its settings say where the memory without teams lies. When it
+    has moved, memfor prints the line of --set-knowledge-dir: so that line changes both
+    places. A folder of a team is no such memory, and without settings nothing happens."""
+    def edit(data):
+        if data.get("flat") and not oldplace.repository_around(folder):
+            data["flat"] = mysettings.real_folder(folder) if os.path.isdir(folder) \
+                else folder
+    try:
+        mysettings.change(edit)
+    except mysettings.Unusable as exc:
+        raise startrecord.Refused(exc.situation, **exc.parts) from None
 
 
 def _set_knowledge_dir(args, as_json):
@@ -69,6 +87,7 @@ def _set_knowledge_dir(args, as_json):
                           sys.stdout, ensure_ascii=False, indent=2)
                 sys.stdout.write("\n")
             return 3
+    _old_memory_follows(norm)
     config._set_config_value(config.CONFIG_KEY, norm)
     exists = os.path.isdir(norm)
     if as_json:

@@ -428,7 +428,8 @@ def _usual(q):
 
 def _flat(q, folder):
     """A memory of the old kind: every command as today, only a start cannot open it."""
-    if not os.path.isdir(folder):
+    # Only `config` goes on: its --set-knowledge-dir is the line that this refusal prints.
+    if not os.path.isdir(folder) and not (q.makes and q.line[1:2] == ("config",)):
         q.refuse("old memory gone", path=folder)
     if q.command == START:
         q.refuse("flat", path=folder)

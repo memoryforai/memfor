@@ -36,6 +36,8 @@ START_MODULES = (
     ("tests.integration.test_session_lookup", SYSTEMS, ""),
     ("tests.integration.test_session_shell", SYSTEMS, ""),
     ("tests.integration.test_setup", SYSTEMS, ""),
+    ("tests.integration.test_setup_before", SYSTEMS, ""),
+    ("tests.integration.test_setup_old_memory", SYSTEMS, ""),
     ("tests.integration.test_setup_session", SYSTEMS, ""),
     ("tests.integration.test_start", SYSTEMS, ""),
     ("tests.integration.test_start_codex", SYSTEMS, ""),

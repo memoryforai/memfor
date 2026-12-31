@@ -62,6 +62,29 @@ you like: it does only what is missing, and it never deletes a memory.
 | enter a memory that you have cloned | `~/memfor/scripts/memfor setup repo NAME FOLDER --me HANDLE` |
 | name the new folder of a memory | `~/memfor/scripts/memfor setup repo NAME NEW-FOLDER` |
 
+### You have used memfor before
+
+Type `~/memfor/scripts/memfor setup` here too, with the folder in which your clone lies. It
+lists what it has found in `~/.agentware/config.env` and in the variables of your terminal,
+says what it would do, and asks once. It changes no file of your shell, no hook and nothing
+in `config.env`; what runs now goes on. It prints the lines that take the place of `WORK_AW`
+and `PLAN_AW`, and you put them there yourself.
+
+A memory without teams stays the one that commands use if you name no team, as long as
+`config.env` names it. If only a variable names it, it is used where that variable is set.
+Is it the only one, `memfor setup` changes nothing at all.
+
+Did the folder of that memory move? Every command then prints the line that says where it is
+now: `~/memfor/scripts/agentware config --set-knowledge-dir NEW-FOLDER`.
+
+The way back: close the chats that `memfor` has opened. Type
+`~/memfor/scripts/agentware --team TEAM kb-git push` for each of your teams until it says
+"sent", and `~/memfor/scripts/agentware --team TEAM kb-git aside` until nothing lies there:
+older versions do not know that place. Then put your old lines back into the file
+of your shell, rename `~/.memfor/settings.json` and delete `~/.codex/rules/memfor.rules`, if
+it is there: with it Codex saves notes without a question. Everything is as before. The files
+`.team-id` in your memory stay; older versions pay no attention to them.
+
 ---
 
 ## One-time setup

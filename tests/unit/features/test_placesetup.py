@@ -175,6 +175,8 @@ class WordsTest(SetupTestCase):
                     self.assertIn(typedline.program("memfor") + " setup", said)
             if os.name != "nt":     # nothing to switch, so nobody has to be a person
                 self.assertIn("Only Windows has this", self.done("wall", "off"))
+            else:
+                self.assertIn("only a person sets memfor up", self.refused("wall", "off"))
 
     def test_two_at_once(self):
         os.makedirs(mysettings.home())

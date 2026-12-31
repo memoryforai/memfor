@@ -45,7 +45,7 @@ class LookTest(SetupTestCase):
         config = self.folder("home", "cfg")
         os.environ["AGENTWARE_CONFIG_HOME"] = config
         self.assertIsNone(setupfound.look().switches)   # nothing in it
-        self.write(config + "/config.env", "AGENTWARE_KB_AUTO_SYNC=off\n")
+        self.write(config + "/config.env", "AGENTWARE_KB_PUSH=off\n")
         self.write(self.old_config, "AGENTWARE_ORG_ROOT=%s\n" % self.memory())
         with mock.patch.object(config_, "CONFIG_PATHS", (config + "/config.env",)):
             found = setupfound.look()

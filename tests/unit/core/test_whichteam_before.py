@@ -264,6 +264,10 @@ class FlatTest(WorldTestCase):
         self.assertEqual(self.short(self.ask("memfor --team ops")), "work/ops typed")
         shutil.rmtree(self.notes)
         self.refusal("agentware learn x", "your memory is not at")
+        # Its line has to work here, and no other one that may go on without a memory.
+        self.refusal("agentware kb-git pull", "your memory is not at", makes=True)
+        self.assertEqual(self.ask("agentware config --set-knowledge-dir x", makes=True).memory,
+                         self.notes)
 
     def test_a_chosen_default_counts(self):
         self.build("memories", flat=self.notes)

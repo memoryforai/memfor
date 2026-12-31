@@ -2935,6 +2935,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/integration/_setup_before_support.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/integration/_twin_support.py"
     },
     {
@@ -3236,6 +3241,16 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/integration/test_setup.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/integration/test_setup_before.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/integration/test_setup_old_memory.py"
     },
     {
       "layer": "tests",
@@ -6234,6 +6249,7 @@
         "agentware_lib.core.config.sessionplace",
         "agentware_lib.core.config.whichteam",
         "agentware_lib.core.mayuse",
+        "agentware_lib.features.configcmd.cfgidentity",
         "agentware_lib.features.placesetup",
         "agentware_lib.features.setupfound",
         "agentware_lib.features.setupharness",
@@ -6282,6 +6298,7 @@
       ],
       "depended_on_by": [
         "agentware_lib.core.config.whichteam",
+        "agentware_lib.features.configcmd.cfgidentity",
         "agentware_lib.features.placesetup",
         "agentware_lib.features.setupfound"
       ],
@@ -7824,6 +7841,7 @@
         "agentware_lib.core.jobrecord",
         "agentware_lib.core.mayuse",
         "agentware_lib.features.aftercommand",
+        "agentware_lib.features.configcmd.cfgidentity",
         "agentware_lib.features.placesetup",
         "agentware_lib.features.setupharness",
         "agentware_lib.ops.closedplaces",
@@ -8121,6 +8139,7 @@
     },
     {
       "anchor_symbols": [
+        "_old_memory_follows",
         "_record_onboarding",
         "_set_knowledge_dir",
         "_set_skill_propose_threshold",
@@ -8133,8 +8152,11 @@
       ],
       "dependency_direction": "features -> core, knowledge, ops, retrieval",
       "depends_on": [
+        "agentware_lib.core.config.mysettings",
+        "agentware_lib.core.config.oldplace",
         "agentware_lib.core.kblayout",
-        "agentware_lib.core.routing"
+        "agentware_lib.core.routing",
+        "agentware_lib.core.startrecord"
       ],
       "layer": "features",
       "name": "agentware_lib.features.configcmd.cfgidentity",
