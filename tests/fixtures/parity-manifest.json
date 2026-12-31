@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 662,
+    "rows": 678,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 133,
@@ -44,20 +44,20 @@
       "evaluation_quality": 4,
       "kb_integrity": 96,
       "loop_orchestration": 7,
-      "modularity": 21,
+      "modularity": 37,
       "org_team": 7,
       "retrieval_policy": 7,
       "security_trust": 7,
       "test_corpus": 256
     },
     "by_status": {
-      "required": 651,
+      "required": 667,
       "excluded": 5,
       "superseded": 6
     },
     "by_verification": {
       "generated": 485,
-      "curated": 172,
+      "curated": 188,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -5984,6 +5984,342 @@
           "path": "scripts/agentware_lib/ops/agentactivity.py",
           "find": "        r = dict(r)            # never mutate the cached/shared row",
           "replace": "        r = r"
+        }
+      }
+    },
+    {
+      "id": "mod:unit:usagecards",
+      "dimension": "modularity",
+      "capability": "The card of a loop that did not finish owns its module (`agentware_lib.ops.metrics.usagecards`): one card for each such loop, a failed action stands on it only if the loop ended right after it, and every value is a number or a word from a fixed list",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 73,
+      "evidence": {
+        "test": "tests.unit.ops.test_usagecards",
+        "mutation": "name the last failure however long ago it was: the card would give a wrong reason for a loop that had repaired it",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/metrics/usagecards.py",
+          "find": "        if after > NEAR:",
+          "replace": "        if False:"
+        }
+      }
+    },
+    {
+      "id": "mod:unit:usagechats",
+      "dimension": "modularity",
+      "capability": "Which chat is what owns its module (`agentware_lib.ops.metrics.usagechats`): a step of a loop is known by the loop's own prompt and the plan named in it, each message counts once with the helpers included, and no private name of a model comes out",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 73,
+      "evidence": {
+        "test": "tests.unit.ops.test_usagechats",
+        "mutation": "take a chat for a step of a loop although it names no plan: a person who types the same first words would be counted as a loop",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/metrics/usagechats.py",
+          "find": "    if label is None or plan is None:",
+          "replace": "    if label is None:"
+        }
+      }
+    },
+    {
+      "id": "mod:unit:usageconsent",
+      "dimension": "modularity",
+      "capability": "What a yes and a no about the usage numbers do owns its module (`agentware_lib.ops.metrics.usageconsent`): a no holds wherever it stands and whatever goes wrong while it is saved, only a clear no deletes, and only what memfor made",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 73,
+      "evidence": {
+        "test": "tests.unit.ops.test_usageconsent",
+        "mutation": "delete although no clear no stands there: a slip in the file would cost the numbers",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/metrics/usageconsent.py",
+          "find": "usageswitch.own_choice() == usageswitch.NO and numbers_left()",
+          "replace": "numbers_left()"
+        }
+      }
+    },
+    {
+      "id": "mod:unit:usagecount",
+      "dimension": "modularity",
+      "capability": "The counter of memfor's own use owns its module (`agentware_lib.ops.metrics.usagecount`): one line for each command that counts, no word of the person in it, and a command ends the same way whether it was counted or not",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 73,
+      "evidence": {
+        "test": "tests.unit.ops.test_usagecount",
+        "mutation": "write the path of a plan in place of its fingerprint: names of projects would lie in the folder",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/metrics/usagecount.py",
+          "find": "_fingerprint(event[name], state[\"key\"])",
+          "replace": "event[name]"
+        }
+      }
+    },
+    {
+      "id": "mod:unit:usageday",
+      "dimension": "modularity",
+      "capability": "The summary of a day of memfor's own use owns its module (`agentware_lib.ops.metrics.usageday`): it only reads, breaks of more than five minutes are no time of a plan, and a day with a line missing is not called complete",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 73,
+      "evidence": {
+        "test": "tests.unit.ops.test_usageday",
+        "mutation": "count the breaks too: a plan left open over lunch would take hours",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/metrics/usageday.py",
+          "find": "for pause in pauses if pause <= BREAK_SECONDS",
+          "replace": "for pause in pauses"
+        }
+      }
+    },
+    {
+      "id": "mod:unit:usagedue",
+      "dimension": "modularity",
+      "capability": "Which day is sent and when owns its module (`agentware_lib.ops.metrics.usagedue`): a day is over on both clocks, the sending starts at most once a day, and after a no no answer is written",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 73,
+      "evidence": {
+        "test": "tests.unit.ops.test_usagedue",
+        "mutation": "forget the clock of the PC: west of UTC-6 each day would wait until the next one",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/metrics/usagedue.py",
+          "find": "end.replace(tzinfo=_ZONE).astimezone(_UTC)",
+          "replace": "end.replace(tzinfo=_UTC)"
+        }
+      }
+    },
+    {
+      "id": "mod:unit:usagefailures",
+      "dimension": "modularity",
+      "capability": "What the agent did and what failed owns its module (`agentware_lib.ops.metrics.usagefailures`): each action counts once, a no of the person or of a rule is no failure, what the agent sent before it knew of a failure is not what it did next, and no text is kept",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 73,
+      "evidence": {
+        "test": "tests.unit.ops.test_usagefailures",
+        "mutation": "count a refusal as a failure: a person who says no would look like an agent that makes mistakes",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/metrics/usagefailures.py",
+          "find": "failed = wrong and not refused",
+          "replace": "failed = wrong"
+        }
+      }
+    },
+    {
+      "id": "mod:unit:usagejoined",
+      "dimension": "modularity",
+      "capability": "The numbers that need two parts of the metrics own their module (`agentware_lib.ops.metrics.usagejoined`): a learning of a loop counts as opened later only in a chat that began after it was saved, once, on the first day, and no name of a note comes out",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 73,
+      "evidence": {
+        "test": "tests.unit.ops.test_usagejoined",
+        "mutation": "count the chat that saved the learning: a loop that reads its own note again would look like a memory that helps later",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/metrics/usagejoined.py",
+          "find": "if mark in written and chat.begun > written[mark]:",
+          "replace": "if mark in written:"
+        }
+      }
+    },
+    {
+      "id": "mod:unit:usageloops",
+      "dimension": "modularity",
+      "capability": "How the loops of a memory went owns its module (`agentware_lib.ops.metrics.usageloops`): each loop that was counted is one run with one end, a loop refused before it begins never closes another run, and nothing that happened after the day is looked at",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 73,
+      "evidence": {
+        "test": "tests.unit.ops.test_usageloops",
+        "mutation": "let a refused loop end an open run: a loop that went well would be counted as refused",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/metrics/usageloops.py",
+          "find": "end.plan == plan and end.outcome not in REFUSED",
+          "replace": "end.plan == plan"
+        }
+      }
+    },
+    {
+      "id": "mod:unit:usagemessage",
+      "dimension": "modularity",
+      "capability": "What a daily message may hold owns its module (`agentware_lib.ops.metrics.usagemessage`): every key, word and number stands in one closed form, and a message with anything else is refused as a whole",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 73,
+      "evidence": {
+        "test": "tests.unit.ops.test_usagemessage",
+        "mutation": "leave a key that is not in the form alone: a name could leave the PC in it",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/metrics/usagemessage.py",
+          "find": "name in form and _fits(form[name], found)",
+          "replace": "name not in form or _fits(form[name], found)"
+        }
+      }
+    },
+    {
+      "id": "mod:unit:usagenotes",
+      "dimension": "modularity",
+      "capability": "Which notes and skills were used owns its module (`agentware_lib.ops.metrics.usagenotes`): a note counts as opened only by a piece of a command that reads and does not write, as found only if the agent knew the answer of the search, and no name of a note or of an own skill comes out",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 73,
+      "evidence": {
+        "test": "tests.unit.ops.test_usagenotes",
+        "mutation": "take a command that writes a note for one that reads it: a memory that is only filled would look like one that is used",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/metrics/usagenotes.py",
+          "find": "bool(_READS.search(piece.bare)) and not _WRITES.search(piece.bare)",
+          "replace": "bool(_READS.search(piece.bare))"
+        }
+      }
+    },
+    {
+      "id": "mod:unit:usagenotice",
+      "dimension": "modularity",
+      "capability": "The question about the usage numbers owns its module (`agentware_lib.features.usagenotice`): only a line that a person typed at a terminal is an answer, and nobody is asked while the main switch is off",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 73,
+      "evidence": {
+        "test": "tests.unit.features.test_usagenotice",
+        "mutation": "take the end of the input for Enter: a run without a person would say yes",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/features/usagenotice.py",
+          "find": "            print()\n            return None",
+          "replace": "            line = \"\""
+        }
+      }
+    },
+    {
+      "id": "mod:unit:usageplans",
+      "dimension": "modularity",
+      "capability": "What became of the plans owns its module (`agentware_lib.ops.metrics.usageplans`): each plan is decided once, on one day, by what had happened until then, and its tasks count once however many loops worked on it",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 73,
+      "evidence": {
+        "test": "tests.unit.ops.test_usageplans",
+        "mutation": "take the status a plan has today: a plan cancelled later would change a day that is over",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/metrics/usageplans.py",
+          "find": "for at, _old, new in changes if at < moment",
+          "replace": "for at, _old, new in changes"
+        }
+      }
+    },
+    {
+      "id": "mod:unit:usagesend",
+      "dimension": "modularity",
+      "capability": "Making the daily messages and handing them over owns its module (`agentware_lib.features.usagesend`): right before each message the switches and the id are asked again",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 73,
+      "evidence": {
+        "test": "tests.unit.features.test_usagesend",
+        "mutation": "do not ask for the id again: a message could leave after a no and a new yes",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/features/usagesend.py",
+          "find": "usageswitch.sending() and usagedue.known(own_id)",
+          "replace": "usageswitch.sending()"
+        }
+      }
+    },
+    {
+      "id": "mod:unit:usagesource",
+      "dimension": "modularity",
+      "capability": "What of a copy of memfor is public owns its module (`agentware_lib.ops.metrics.usagesource`): a name or a number leaves the PC only if it stands in a commit of our public main branch, whatever the person changed, added or tagged",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 73,
+      "evidence": {
+        "test": "tests.unit.ops.test_usagesource",
+        "mutation": "look for the address of our repository only at the beginning: the names of a private one that is called alike would leave the PC",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/metrics/usagesource.py",
+          "find": "_PUBLIC.fullmatch(address.lower())",
+          "replace": "_PUBLIC.match(address.lower())"
+        }
+      }
+    },
+    {
+      "id": "mod:unit:usageswitch",
+      "dimension": "modularity",
+      "capability": "The switches of memfor's count of its own use own their module (`agentware_lib.ops.metrics.usageswitch`): shipped off, only a yes with its proof counts, no variable and no file of a checkout can switch it on, and a folder that memfor did not make is never used",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 73,
+      "evidence": {
+        "test": "tests.unit.ops.test_usageswitch",
+        "mutation": "ship the main switch on: people would be counted who were never asked",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/metrics/usageswitch.py",
+          "find": "MAIN_SWITCH = False",
+          "replace": "MAIN_SWITCH = True"
         }
       }
     },

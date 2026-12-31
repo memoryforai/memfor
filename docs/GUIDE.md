@@ -49,8 +49,12 @@ After that you never run onboarding again.
 > git, bash, jq and Claude Code or Codex are there and says "Installation
 > successful." It keeps a small record in `~/.agentware/install.json`: a random id,
 > the day, system, processor, version, Python version, which of the two agents is
-> installed, and how memfor was installed. No name, path or address. Look at it
+> installed, how memfor was installed, and whether you allowed the usage numbers
+> (`usageMetrics`: `yes`, `no` or `not-asked`). No name, path or address. Look at it
 > with `scripts/agentware register-install --show`. It stays on your computer.
+> Usage numbers are prepared and switched off in this version: nothing is counted
+> and nobody is asked, so it says `not-asked`. A `yes` or `no` in the record is the
+> answer at the installation; it stays there when you change the setting later.
 
 ---
 

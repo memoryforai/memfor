@@ -3,7 +3,8 @@
 Owns: the `config` flags that read and persist the settings whose RESOLVERS
 landed during the modular-core adoption but whose accessors did not come with
 them — the signed-channel updater (task 41), the periodic self-exam (task 44),
-the auto skill-promotion family (task 46) and the git guards.
+the auto skill-promotion family (task 46) and the git guards; and, new and not
+ported, the choice about the usage numbers (--set-usage-metrics).
 Does NOT own: the settings' resolution (that is `core.config`); the `config`
 handler that acts on these flags (`configcmd.cfgmain.cmd_config`); the other
 flag groups (pointer / org / kb-git / retrieval / kb-mode / cli / provenance /
@@ -30,11 +31,16 @@ golden-pinned. A new group is therefore a new file plus one call in a fixed
 place, rather than edits scattered through an existing group — and the diff that
 adds a setting stays readable.
 
-Layer deps: none of its own — pure argparse declarations over the parser it is
-handed. The VALUES they persist are validated by the strict parsers in
+Layer deps: features.configcmd.cfgports -> ops (metrics.usageswitch: is the main
+switch on, or is its option not shown in --help) -- DOWNWARD. Otherwise pure
+argparse declarations over the parser it is handed. The VALUES they persist are validated by the strict parsers in
 `core.config.configvalidate`, not here: a registrar that validated would be a
 second place for the vocabulary to drift.
 """
+
+import argparse
+
+import agentware_lib.ops.metrics.usageswitch as usageswitch
 
 
 def register_ported_setting_flags(p_cfg):
@@ -96,6 +102,21 @@ def register_ported_setting_flags(p_cfg):
                        dest="set_skill_promote_separation_min", metavar="0..1",
                        help="persist the min separation-margin detection "
                             "threshold (float in [0.0, 1.0])")
+    _register_usage_flag(p_cfg)
+
+
+def _register_usage_flag(p_cfg):
+    """The choice about the usage numbers; works always, shown once there is one.
+
+    While the main switch is off nothing is counted, and --help does not speak of
+    things that are not there.
+    """
+    text = ("save whether memfor may count its own use on this computer to "
+            "~/.agentware/config.env (off also deletes what was counted; env "
+            "AGENTWARE_USAGE_METRICS overrides per-run)")
+    p_cfg.add_argument("--set-usage-metrics", dest="set_usage_metrics",
+                       metavar="on|off",
+                       help=text if usageswitch.gate_open() else argparse.SUPPRESS)
 
 
 _EXPORTS = ["register_ported_setting_flags"]

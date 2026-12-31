@@ -26,8 +26,8 @@ its lock -> core.pkgstate; WHEN to run (cadence, self-heal, heartbeat) ->
 features.pkgupdater; the `update` CLI -> features.updatecmd; the release preflight
 (task 42).
 Layer deps: features -> core (gitio, jobrecord, pkgstate, pkgchannel, pkghome, paths, dates,
-config) and features.dreamgate for the session/lock predicates. All DOWNWARD or
-same-layer.
+config), ops.metrics.usagecount for the mark of a trial run, and features.dreamgate for the
+session/lock predicates. All DOWNWARD or same-layer.
 Fan-in: 2 at landing (see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 The bodies are a PURE MOVE from the monolith -- byte-identical, comments and all.
@@ -44,6 +44,7 @@ import agentware_lib.core.config as config
 import agentware_lib.core.gitio as gitio
 import agentware_lib.core.jobrecord as jobrecord
 import agentware_lib.core.paths as paths
+import agentware_lib.ops.metrics.usagecount as usagecount
 from agentware_lib.core.config import require_knowledge_dir, resolve_knowledge_dir
 from agentware_lib.features.dreamgate import dream_acquire_lock, dream_release_lock
 from agentware_lib.core.dates import _now_iso
@@ -123,6 +124,7 @@ def _pkg_run_bounded(cmd, cwd, kdir, timeout):
     return rc 124. Returns (rc, last_output_line). Read-only w.r.t. the ledger."""
     env, record = jobrecord.for_job(_git_noninteractive_env(), kdir, cwd)
     env.setdefault("AGENTWARE_NESTED_UNITTEST", "1")   # never recurse into the suite
+    env[usagecount.TRIAL_KEY] = "1"   # the trial search is no search of a person
     try:
         proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",

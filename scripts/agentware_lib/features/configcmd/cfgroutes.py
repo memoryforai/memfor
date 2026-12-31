@@ -67,6 +67,7 @@ from .cfgsettings import (
     _set_skill_promote_cap,
     _set_skill_promote_threshold,
     _set_updater,
+    _set_usage_metrics,
     _skill_promote_only,
     _skill_promote_threshold_triggered,
     _uninstall_guards,
@@ -136,6 +137,7 @@ CONFIG_ROUTES = (
     # ordering contract the rest of this table keeps.
     (_opt("set_updater"), _set_updater),
     (_opt("set_checkup"), _set_checkup),
+    (_opt("set_usage_metrics"), _set_usage_metrics),
     (_opt("set_skill_promote"), _set_skill_promote),
     (_opt("set_skill_promote_cap"), _set_skill_promote_cap),
     (_skill_promote_threshold_triggered, _set_skill_promote_threshold),

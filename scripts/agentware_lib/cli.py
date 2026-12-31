@@ -32,6 +32,7 @@ from .core import (cmdline, config, filelock, placecheck, projectcontext, saytea
 from .core.config import sessionplace
 from .features import aftercommand, migratecmd
 from .ops import kbsync, typedword
+from .ops.metrics import usagecount
 
 
 def assemble_parser():
@@ -114,7 +115,7 @@ def _run(args, command):
         return rc
     memory = aftercommand.before(args.func)
     try:
-        code = args.func(args)
+        code = _counted(args, command)
     except (startrecord.Refused, filelock.NoLock) as exc:
         return aftercommand.refused(exc, args.func, memory)
     return aftercommand.after(args.func, code, memory)
@@ -151,16 +152,39 @@ def main(argv=None):
     (``features.aftercommand``), here for the same reason: a command that writes
     cannot be added without them. Both run inside of the line: a team that was typed
     counts for them too, and the file of words goes only when all is done.
+
+    ``ops.metrics.usagecount.ended`` may count the command, and an error that ends it
+    anywhere on its way, inside of the line for the same reason. It is shipped switched
+    off, and it never raises, prints or changes the exit code.
     """
     parser = build_parser()
     try:
         with cmdline.Line(argv) as line:
-            args = parser.parse_args(line.words())
-            line.settle(args, migratecmd._kb_writer_funcs())
-            wholefile.begin()
-            return line.done(_run(args, line.command))
+            return _dispatch(parser.parse_args(line.words()), line)
     except (startrecord.Refused, filelock.NoLock) as exc:
         return aftercommand.refused(exc)
+
+
+def _dispatch(args, line):
+    """The way of one command, as ``main`` says it -> the exit code."""
+    try:
+        line.settle(args, migratecmd._kb_writer_funcs())
+        wholefile.begin()
+        return line.done(_run(args, line.command))
+    except BaseException as exc:
+        usagecount.ended(args, None, exc)
+        raise
+
+
+def _counted(args, command):
+    """Run the handler -> its exit code. The count comes before the save: that one can
+    bring the notes of teammates into the files that the count reads. A refusal that the
+    handler has swallowed ends the command (``cmdline.Line.done``), so it is no use of it.
+    """
+    code = args.func(args)
+    if not command.refused:
+        usagecount.ended(args, code)
+    return code
 
 
 def cmd_whereami(args):

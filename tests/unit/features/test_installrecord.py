@@ -23,18 +23,12 @@ if os.path.join(REPO_ROOT, "scripts") not in sys.path:
     sys.path.insert(0, os.path.join(REPO_ROOT, "scripts"))
 
 import agentware_lib.features.installrecord as installrecord  # noqa: E402
+import agentware_lib.ops.metrics.usageconsent as usageconsent  # noqa: E402
+import agentware_lib.ops.metrics.usageswitch as usageswitch  # noqa: E402
 
 FIELDS = {"installId", "installedAt", "platform", "architecture",
           "packageVersion", "pythonVersion", "harnessInstalled",
-          "installMethod", "result", "missingPrograms"}
-
-
-def _git_answers(origin="https://github.com/memoryforai/memfor.git", clean=0):
-    def answer(_target, *args, **_kwargs):
-        text = {"remote": origin, "rev-parse": "de34e10"}.get(args[0], "")
-        return types.SimpleNamespace(returncode=clean if args[0] == "diff" else 0,
-                                     stdout=text + "\n")
-    return answer
+          "installMethod", "result", "missingPrograms", "usageMetrics"}
 
 
 class InstallrecordTest(unittest.TestCase):
@@ -48,15 +42,36 @@ class InstallrecordTest(unittest.TestCase):
         for name, value in (
                 ("record_path", lambda: self.path),
                 ("_has", lambda program: program in self.present),
-                ("_package_version", lambda target=None: "main@de34e10"),
                 ("_hand_over", self._hand_over)):
             patch = mock.patch.object(installrecord, name, value)
             patch.start()
             self.addCleanup(patch.stop)
+        patch = mock.patch.object(installrecord.usagesource, "version",
+                                  lambda _target: "main@de34e10")
+        patch.start()
+        self.addCleanup(patch.stop)
         self.state = "off"
+        # The choice about the usage numbers is read for real, from this folder only.
+        self.settings = os.path.join(os.path.dirname(self.path), "config.env")
+        for patch in (mock.patch.object(installrecord.config, "HOME_CONFIG", self.settings),
+                      mock.patch.dict(os.environ)):
+            patch.start()
+            self.addCleanup(patch.stop)
+        os.environ.pop(usageswitch.CHOICE_KEY, None)
+        os.environ.pop(usageswitch.GATE_KEY, None)
 
-    def _hand_over(self, record, consent):
-        self.sent.append((record, consent))
+    def _choose(self, word, proof=True):
+        os.makedirs(os.path.dirname(self.settings), exist_ok=True)
+        with open(self.settings, "w", encoding="utf-8") as f:
+            f.write("%s=%s\n" % (usageswitch.CHOICE_KEY, word) if word else "")
+        if word == "yes" and proof:
+            self.assertEqual(usageconsent._prove(), "")
+
+    def _usage(self):
+        return self._saved()["record"]["usageMetrics"]
+
+    def _hand_over(self, record):
+        self.sent.append(record)
         return self.state
 
     def _run(self, method=None, fmt="text", show=False):
@@ -85,10 +100,18 @@ class InstallrecordTest(unittest.TestCase):
         self.assertEqual(record["harnessInstalled"], ["claude"])
         self.assertRegex(record["installedAt"], r"^\d{4}-\d\d-\d\d$")
 
-    def test_nobody_was_asked_so_consent_is_empty(self):
+    def test_beside_the_record_the_file_says_only_what_was_registered(self):
         self._run()
-        self.assertIsNone(self._saved()["consent"])
-        self.assertIsNone(self.sent[0][1])
+        self.assertEqual(set(self._saved()), {"record", "registered"})
+
+    def test_the_second_yes_of_the_first_version_is_gone_after_the_next_start(self):
+        self._run("npm")
+        old = self._saved()
+        for word in (None, True):
+            with open(self.path, "w", encoding="utf-8") as f:
+                json.dump(dict(old, consent=word), f)
+            self._run()
+            self.assertEqual(self._saved(), old, word)
 
     def test_a_missing_program_is_named_and_is_not_successful(self):
         self.present = {"git", "bash"}
@@ -154,6 +177,83 @@ class InstallrecordTest(unittest.TestCase):
         self._run()
         self.assertEqual(len(self.sent), 2)
 
+    def test_the_record_says_what_the_person_chose_about_the_usage_numbers(self):
+        for word, value in ((None, "not-asked"), ("yes", "yes"), ("no", "no"),
+                            ("C:/Users/somebody", "not-asked")):
+            with self.subTest(word):
+                self._choose(word)
+                if os.path.exists(self.path):
+                    os.remove(self.path)
+                self._run()
+                self.assertEqual(self._usage(), value)
+
+    def test_a_yes_that_nobody_was_asked_for_is_no_answer(self):
+        self._choose("yes", proof=False)
+        self._run()
+        self.assertEqual(self._usage(), "not-asked")
+
+    def test_a_yes_or_a_no_stays_after_a_later_change(self):
+        for first, later in (("yes", "no"), ("no", "yes"), ("yes", None), ("no", None)):
+            with self.subTest((first, later)):
+                self._choose(first)
+                if os.path.exists(self.path):
+                    os.remove(self.path)
+                self._run()
+                self._choose(later)
+                self._run()
+                self.assertEqual(self._usage(), first)
+
+    def test_a_later_change_is_not_reported(self):
+        self.state = "registered"
+        self._choose("yes")
+        self._run()
+        self._choose("no")
+        self._run()
+        self.assertEqual([record["usageMetrics"] for record in self.sent], ["yes"])
+
+    def test_not_asked_becomes_the_answer_once_there_is_one(self):
+        for word in ("yes", "no"):
+            with self.subTest(word):
+                self._choose(None)
+                if os.path.exists(self.path):
+                    os.remove(self.path)
+                self._run()
+                before = self._saved()["record"]
+                self.assertEqual(before["usageMetrics"], "not-asked")
+                self._choose(word)
+                self._run()
+                self.assertEqual(self._saved()["record"],
+                                 dict(before, usageMetrics=word))
+
+    def test_a_file_from_before_this_field_still_works(self):
+        self._run("npm")
+        old = self._saved()
+        del old["record"]["usageMetrics"]
+        for value in (None, 7, ["yes"], {"yes": 1}, "Yes, /home/somebody"):
+            with self.subTest(value):
+                if value is not None:
+                    old["record"]["usageMetrics"] = value
+                with open(self.path, "w", encoding="utf-8") as f:
+                    json.dump(old, f)
+                self._choose("no")
+                self.assertEqual(self._run(), (0, "Installation successful.\n"))
+                self.assertEqual(self._saved()["record"],
+                                 dict(old["record"], usageMetrics="no"))
+
+    def test_the_words_on_the_screen_do_not_depend_on_the_choice(self):
+        for word in (None, "yes", "no"):
+            self._choose(word)
+            self.assertEqual(self._run(), (0, "Installation successful.\n"), word)
+            self.assertEqual(json.loads(self._run(fmt="json")[1]), {
+                "result": "successful", "missingPrograms": [],
+                "registration": "off"}, word)
+
+    def test_the_record_makes_no_folder_for_the_numbers(self):
+        self._choose("yes", proof=False)
+        self._run()
+        self.assertEqual(sorted(os.listdir(os.path.dirname(self.path))),
+                         ["config.env", "install.json"])
+
     def test_show_saves_and_sends_nothing(self):
         code, out = self._run(show=True)
         self.assertEqual(code, 0)
@@ -173,6 +273,107 @@ class InstallrecordTest(unittest.TestCase):
         for word in (os.path.basename(home), home, platform_node()):
             if len(word) > 2:
                 self.assertNotIn(word.lower(), text)
+
+
+    # --- the question about the usage numbers, in front of the record -------------
+    def _screen(self, typed, fmt="text", gate="1", **more):
+        """(exit code, the screen, how much was read) with a person at a terminal, in a
+        fresh installation. Only a real terminal has keys that were typed too early:
+        test_usagenotice proves with one that they are thrown away."""
+        for path in (self.path, self.settings):
+            if os.path.exists(path):
+                os.remove(path)
+        self.sent.clear()
+        os.makedirs(os.path.dirname(self.settings), exist_ok=True)
+        with open(self.settings, "w", encoding="utf-8") as f:
+            f.write("%s=%s\n" % (usageswitch.GATE_KEY, gate))
+        os.environ.pop(usageswitch.EMIT_KEY, None)
+        keys, out = Terminal(typed), Terminal()
+        with mock.patch.object(sys, "stdin", keys), contextlib.redirect_stdout(out), \
+                mock.patch.object(installrecord.usagenotice, "_forget_typed"):
+            code = installrecord.cmd_register_install(types.SimpleNamespace(
+                **dict({"method": None, "format": fmt, "show": False}, **more)))
+        return code, out.getvalue(), keys.tell()
+
+    def test_the_answer_stands_in_the_record_that_follows(self):
+        for typed, word in (("\n", "yes"), ("n\n", "no"), ("", "not-asked")):
+            with self.subTest(typed):
+                code, out, _ = self._screen(typed)
+                self.assertEqual(code, 0)
+                self.assertTrue(out.startswith("memfor counts how it is used"), out)
+                self.assertTrue(out.endswith("\n\nInstallation successful.\n"), out)
+                self.assertEqual(self._usage(), word)
+                self.assertEqual([r["usageMetrics"] for r in self.sent], [word])
+
+    # --- a yes that comes after the last step ----------------------------------
+    def _later(self, sending=True):
+        """What was handed over after the yes."""
+        self.sent = []
+        with mock.patch.object(usageswitch, "sending", return_value=sending), \
+                contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertIsNone(installrecord.register_later())
+        self.assertEqual(out.getvalue(), "")
+        return self.sent
+
+    def test_a_later_yes_hands_over_the_record_of_now_until_it_arrived(self):
+        self._run("npm")
+        first = self._saved()["record"]
+        self._choose("yes")
+        self.state = "failed"
+        self.assertEqual(self._later(), [dict(first, usageMetrics="yes")])
+        self.assertIsNone(self._saved()["registered"])
+        self.state = "registered"
+        self.assertEqual(self._later(), [dict(first, usageMetrics="yes")])
+        self.assertEqual(self._saved()["registered"], dict(first, usageMetrics="yes"))
+        self.assertEqual(self._later(), [], "it is there already")
+
+    def test_a_later_yes_does_nothing_if_nothing_may_leave(self):
+        self._run()
+        before = self._saved()
+        self._choose("yes")
+        self.assertEqual(self._later(sending=False), [])
+        self.assertEqual(self._saved(), before)
+
+    def test_a_later_yes_without_a_saved_record_makes_none(self):
+        self._choose("yes")
+        for text in (None, "", "{half", "[1]", '{"record": 7}', '{"record": {"installId": "x"}}'):
+            if text is not None:
+                with open(self.path, "w", encoding="utf-8") as f:
+                    f.write(text)
+            self.assertEqual(self._later(), [], text)
+            if text is None:
+                self.assertFalse(os.path.exists(self.path))
+            else:
+                with open(self.path, encoding="utf-8") as f:
+                    self.assertEqual(f.read(), text)
+
+    def test_who_answered_is_asked_once(self):
+        self._screen("n\n")
+        self.assertEqual(self._run(), (0, "Installation successful.\n"))
+
+    def test_the_question_does_not_hide_a_missing_program(self):
+        self.present = {"git", "bash"}
+        code, out, _ = self._screen("\n")
+        self.assertEqual(code, 1)
+        self.assertIn("\n\nInstallation not finished. Missing: jq,", out)
+
+    def test_only_the_ordinary_form_asks(self):
+        for more in ({"fmt": "json"}, {"show": True}, {"usage_numbers": True},
+                     {"day": "2026-12-28"}):
+            _, out, read = self._screen("y\n", **more)
+            self.assertEqual(read, 0, more)
+            self.assertNotIn("memfor counts", out)
+            self.assertEqual(usageswitch.choice(), "not-asked")
+
+    def test_with_the_main_switch_off_nobody_is_asked(self):
+        self.assertEqual(self._screen("y\n", gate="0"),
+                         (0, "Installation successful.\n", 0))
+        self.assertEqual(self._usage(), "not-asked")
+
+
+class Terminal(io.StringIO):
+    def isatty(self):
+        return True
 
 
 def platform_node():
@@ -201,46 +402,10 @@ class ComputerTest(unittest.TestCase):
                 os.environ.pop("PROCESSOR_ARCHITEW6432", None)
                 self.assertEqual(installrecord._architecture(), word, name)
 
-    def test_only_a_public_unchanged_commit_is_named(self):
-        cases = (
-            ("1.2.3", _git_answers(), True, "1.2.3"),
-            (None, _git_answers(), True, "main@de34e10"),
-            (None, _git_answers("git@github.com:memoryforai/memfor.git"), True,
-             "main@de34e10"),
-            (None, _git_answers("https://github.com/somebody/memfor.git"), True,
-             "changed"),
-            (None, _git_answers(), False, "changed"),
-            (None, _git_answers(clean=1), True, "changed"))
-        for version, answer, public, word in cases:
-            with mock.patch.object(installrecord.pkgapply, "_pkg_version",
-                                   lambda _t: version), \
-                    mock.patch.object(installrecord, "_git", answer), \
-                    mock.patch.object(installrecord, "_is_ancestor",
-                                      lambda *_a: public):
-                self.assertEqual(installrecord._package_version(), word)
-
-    def test_a_copy_without_git_names_the_number_in_its_version_file(self):
-        def never(*_args, **_kwargs):
-            self.fail("git was asked about a folder that is no checkout")
-        with tempfile.TemporaryDirectory() as home, \
-                mock.patch.object(installrecord, "_git", never), \
-                mock.patch.object(installrecord.pkgapply, "_pkg_version", never):
-            os.mkdir(os.path.join(home, ".git"))  # a home folder kept in git
-            engine = os.path.join(home, "0.0.1")
-            os.mkdir(engine)
-            self.assertEqual(installrecord._package_version(engine), "unknown")
-            for text, word in (("0.0.1\n", "0.0.1"), ("0.0.1-10\r\n", "0.0.1-10"),
-                               ("v0.0.1\n", "unknown"), ("0.0.1-rc1\n", "unknown"),
-                               ("0.0.1+C:/home/somebody\n", "unknown"), ("", "unknown")):
-                with open(os.path.join(engine, "VERSION"), "w", encoding="utf-8",
-                          newline="") as f:
-                    f.write(text)
-                self.assertEqual(installrecord._package_version(engine), word, text)
-
     def test_a_broken_sender_is_a_failed_registration_and_no_error(self):
         for program in (os.devnull, os.path.join("no", "such", "file.py")):
             with mock.patch.object(installrecord, "SENDER", program):
-                self.assertEqual(installrecord._hand_over({}, None), "failed")
+                self.assertEqual(installrecord._hand_over({}), "failed")
 
 
 if __name__ == "__main__":
