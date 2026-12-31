@@ -82,7 +82,7 @@ modules import it, i.e. what a change here ripples into).
 
 <!-- BEGIN GENERATED: module-map (python3 tests/_doc_sync.py --write) -->
 
-_275 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in the [router table](../scripts/agentware_lib/README.md) beside it._
+_276 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in the [router table](../scripts/agentware_lib/README.md) beside it._
 
 #### `core/` — 42 modules
 
@@ -101,7 +101,7 @@ _275 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.config.whichteam` | `tests/unit/core/test_whichteam.py` | 3 |
 | `agentware_lib.core.dates` | `tests/unit/core/test_dates.py` | 57 |
 | `agentware_lib.core.embedderapi` | `tests/unit/core/test_embedderapi.py` | 1 |
-| `agentware_lib.core.filelock` | `tests/unit/core/test_filelock.py` | 25 |
+| `agentware_lib.core.filelock` | `tests/unit/core/test_filelock.py` | 26 |
 | `agentware_lib.core.foreignfolder` | `tests/unit/core/test_foreignfolder.py` | 3 |
 | `agentware_lib.core.frontmatter` | `tests/unit/core/test_frontmatter.py` | 34 |
 | `agentware_lib.core.gitio` | `tests/unit/core/test_gitio.py` | 29 |
@@ -119,14 +119,14 @@ _275 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.pkghome` | `tests/unit/core/test_pkghome.py` | 10 |
 | `agentware_lib.core.pkgstate` | `tests/unit/core/test_pkgstate.py` | 6 |
 | `agentware_lib.core.pkgtrust` | `tests/unit/core/test_pkgtrust.py` | 6 |
-| `agentware_lib.core.placecheck` | `tests/unit/core/test_placecheck.py` | 6 |
+| `agentware_lib.core.placecheck` | `tests/unit/core/test_placecheck.py` | 7 |
 | `agentware_lib.core.projectcontext` | `tests/unit/core/test_projectcontext.py` | 7 |
 | `agentware_lib.core.routing` | `tests/unit/core/test_routing.py` | 26 |
 | `agentware_lib.core.say` | `tests/unit/core/test_say.py` | 20 |
-| `agentware_lib.core.saystart` | `tests/unit/core/test_saystart.py` | 10 |
+| `agentware_lib.core.saystart` | `tests/unit/core/test_saystart.py` | 11 |
 | `agentware_lib.core.sayteam` | `tests/unit/core/test_sayteam.py` | 4 |
 | `agentware_lib.core.startrecord` | `tests/unit/core/test_startrecord.py` | 18 |
-| `agentware_lib.core.teamid` | `tests/unit/core/test_teamid.py` | 10 |
+| `agentware_lib.core.teamid` | `tests/unit/core/test_teamid.py` | 13 |
 | `agentware_lib.core.teamname` | `tests/unit/core/test_teamname.py` | 4 |
 | `agentware_lib.core.typedline` | `tests/unit/core/test_typedline.py` | 1 |
 | `agentware_lib.core.wholefile` | `tests/unit/core/test_wholefile.py` | 46 |
@@ -180,7 +180,7 @@ _275 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.retrieval.vectorcache` | `tests/unit/retrieval/test_vectorcache.py` | 6 |
 | `agentware_lib.retrieval.workcorpus` | `tests/unit/retrieval/test_workcorpus.py` | 1 |
 
-#### `ops/` — 119 modules
+#### `ops/` — 120 modules
 
 | Module | Owning test | Fan-in |
 |--------|-------------|--------|
@@ -200,19 +200,19 @@ _275 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.ops.deriveretrieval` | `tests/unit/ops/test_deriveretrieval.py` | 2 |
 | `agentware_lib.ops.emptymerge` | `tests/unit/ops/test_emptymerge.py` | 4 |
 | `agentware_lib.ops.failureladder` | `tests/unit/ops/test_failureladder.py` | 0 |
-| `agentware_lib.ops.fetchedlook` | `tests/unit/ops/test_fetchedlook.py` | 9 |
+| `agentware_lib.ops.fetchedlook` | `tests/unit/ops/test_fetchedlook.py` | 10 |
 | `agentware_lib.ops.fleet.fleetguard` | `tests/unit/ops/test_fleetguard.py` | 0 |
 | `agentware_lib.ops.fleet.fleetreport` | `tests/unit/ops/test_fleetreport.py` | 0 |
 | `agentware_lib.ops.fleet.fleetshard` | `tests/unit/ops/test_fleetshard.py` | 2 |
 | `agentware_lib.ops.fleet.fleettemplates` | `tests/unit/ops/test_fleettemplates.py` | 0 |
 | `agentware_lib.ops.freshness` | `tests/unit/ops/test_freshness.py` | 5 |
 | `agentware_lib.ops.gate` | `tests/unit/ops/test_gate.py` | 0 |
-| `agentware_lib.ops.gitenv` | `tests/unit/ops/test_gitenv.py` | 37 |
+| `agentware_lib.ops.gitenv` | `tests/unit/ops/test_gitenv.py` | 38 |
 | `agentware_lib.ops.gitguards` | `tests/unit/ops/test_gitguards.py` | 1 |
 | `agentware_lib.ops.gitindex` | `tests/unit/ops/test_gitindex.py` | 2 |
 | `agentware_lib.ops.gitlists` | `tests/unit/ops/test_gitlists.py` | 6 |
 | `agentware_lib.ops.gitlogin` | `tests/unit/ops/test_gitlogin.py` | 0 |
-| `agentware_lib.ops.gitobjects` | `tests/unit/ops/test_gitobjects.py` | 24 |
+| `agentware_lib.ops.gitobjects` | `tests/unit/ops/test_gitobjects.py` | 25 |
 | `agentware_lib.ops.harnessopts` | `tests/unit/ops/test_harnessopts.py` | 1 |
 | `agentware_lib.ops.hookadds` | `tests/unit/ops/test_hookadds.py` | 3 |
 | `agentware_lib.ops.kbgit` | `tests/unit/ops/test_kbgit.py` | 10 |
@@ -266,13 +266,14 @@ _275 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.ops.savebranch` | `tests/unit/ops/test_savebranch.py` | 11 |
 | `agentware_lib.ops.savecopy` | `tests/unit/ops/test_savecopy.py` | 1 |
 | `agentware_lib.ops.savehidden` | `tests/unit/ops/test_savehidden.py` | 5 |
+| `agentware_lib.ops.savehome` | `tests/unit/ops/test_savehome.py` | 2 |
 | `agentware_lib.ops.saveindex` | `tests/unit/ops/test_saveindex.py` | 5 |
 | `agentware_lib.ops.savekeys` | `tests/unit/ops/test_savekeys.py` | 6 |
-| `agentware_lib.ops.savelist` | `tests/unit/ops/test_savelist.py` | 15 |
+| `agentware_lib.ops.savelist` | `tests/unit/ops/test_savelist.py` | 16 |
 | `agentware_lib.ops.savelists` | `tests/unit/ops/test_savelists.py` | 4 |
 | `agentware_lib.ops.savelook` | `tests/unit/ops/test_savelook.py` | 2 |
 | `agentware_lib.ops.savemerge` | `tests/unit/ops/test_savemerge.py` | 3 |
-| `agentware_lib.ops.savemove` | `tests/unit/ops/test_savemove.py` | 3 |
+| `agentware_lib.ops.savemove` | `tests/unit/ops/test_savemove.py` | 4 |
 | `agentware_lib.ops.saver` | `tests/unit/ops/test_saver.py` | 11 |
 | `agentware_lib.ops.saverundo` | `tests/unit/ops/test_saverundo.py` | 16 |
 | `agentware_lib.ops.savesend` | `tests/unit/ops/test_savesend.py` | 3 |

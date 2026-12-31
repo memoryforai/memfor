@@ -91,6 +91,14 @@ class WrongPlaceTest(PlaceTestCase):
         self.assertEqual(self.typed(said, "To take one of them:")[1:],
                          ["config", "--set-team", "NAME"])
 
+    def test_the_team_has_moved_while_the_command_waited(self):
+        """No setting is wrong: `memfor setup` has entered the team by its id."""
+        wrong = placecheck.Wrong("/kb/teams/ui", "ui", "/kb", None, None, False)
+        self.assertEqual(
+            sayteam.wrong_place(wrong, True),
+            "memfor: the team ui has got another name while this command was waiting. Type the "
+            "command once more.\n      Nothing was saved.")
+
     def test_a_memory_that_has_moved(self):
         gone = os.path.join(self.tmp, "go ne")
         self.set(ORG_ROOT=gone, TEAM="ops")

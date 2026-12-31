@@ -191,6 +191,28 @@ class AfterTest(SendTestCase):
         with open(self.path("teams/ops/logs/memfor-errors.log"), encoding="utf-8") as f:
             self.assertEqual(f.read().count("Traceback"), 4)
 
+    # --- which refusal is no refusal of a note that is written already
+    def is_one(self, situation="id gone", team="ops", begun="teams/ops"):
+        refused = startrecord.Refused(situation, path=self.path("teams/" + team))
+        return aftercommand._new_name(refused, begun and self.path(begun))
+
+    def test_only_the_team_with_which_the_command_has_begun(self):
+        self.assertFalse(self.is_one())                       # it is still there
+        os.unlink(self.path("teams/ops/.team-id"))
+        self.assertTrue(self.is_one())
+        self.assertFalse(self.is_one(team="ui"))
+        self.assertFalse(self.is_one("session ended"))
+        self.assertFalse(self.is_one(begun=None))
+        self.assertFalse(aftercommand._new_name(None, self.path("teams/ops")))
+
+    def test_any_other_refusal_ends_the_command(self):
+        self.writes(ONE)
+        refused = startrecord.Refused("session ended", path="x")
+        with mock.patch.object(aftercommand.config, "resolve_knowledge_dir",
+                               side_effect=refused):
+            with self.assertRaises(startrecord.Refused):
+                self.after(begun=self.path("teams/ops"))
+
 
 class NotByItselfTest(unittest.TestCase):
 

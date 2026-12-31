@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 659,
+    "rows": 660,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 133,
@@ -42,7 +42,7 @@
       "dream_maintenance": 7,
       "env_config": 83,
       "evaluation_quality": 4,
-      "kb_integrity": 93,
+      "kb_integrity": 94,
       "loop_orchestration": 7,
       "modularity": 21,
       "org_team": 7,
@@ -51,13 +51,13 @@
       "test_corpus": 256
     },
     "by_status": {
-      "required": 648,
+      "required": 649,
       "excluded": 5,
       "superseded": 6
     },
     "by_verification": {
       "generated": 485,
-      "curated": 169,
+      "curated": 170,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -3946,6 +3946,27 @@
           "path": "scripts/agentware_lib/core/teamname.py",
           "find": "    if name in RESERVED:",
           "replace": "    if False:"
+        }
+      }
+    },
+    {
+      "id": "kb:a-note-follows-its-team",
+      "dimension": "kb_integrity",
+      "capability": "A colleague gives a team another name while a command waits or writes: nothing is written into what is left of the old folder, or the save finds the team by the id that git last had there and takes the note along (`ops.savehome`)",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_savehome",
+        "mutation": "save it where it lies: the server gets a team that nobody has made, and the person reads that the note is sent",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/savehome.py",
+          "find": "    if not number:",
+          "replace": "    if True:"
         }
       }
     },

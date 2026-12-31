@@ -113,7 +113,11 @@ def _run(args, command):
     if rc is not None:
         return rc
     memory = aftercommand.before(args.func)
-    return aftercommand.after(args.func, args.func(args), memory)
+    try:
+        code = args.func(args)
+    except startrecord.Refused as refused:
+        return aftercommand.cut(args.func, refused, memory)
+    return aftercommand.after(args.func, code, memory)
 
 
 def main(argv=None):
@@ -158,6 +162,9 @@ def main(argv=None):
     except startrecord.Refused as refused:
         sys.stderr.write("%s\n" % refused)
         return refused.code
+    except placecheck.Gone as refused:
+        sys.stderr.write(sayteam.wrong_place(refused.wrong, True) + "\n")
+        return 125
     except filelock.NoLock as refused:
         sys.stderr.write(say.no_lock(refused.situation, folder=refused.folder,
                                      seconds=refused.seconds,

@@ -286,6 +286,9 @@ _SAVED = {
         "has it. If the folder was emptied by mistake, this brings back what is "
         "missing:  {pull}\nIf it is meant to go, type, " + _WHERE
         + ":  {gone_for_good}"),
+    "team renamed": (
+        None, "the folder {old} is {new} now, somebody has renamed it. This "
+        "went there."),
     "folder is back": (
         None, "{path} had lost its .team-id: {n} missing [file is|files are] back."),
     "a clash": (

@@ -4,11 +4,11 @@ Owns: move(), which brings the news of the others into the folder, all of them o
 none; the note about it while git writes (journal, `clone.moving`); settle(), which
 puts a move right that a kill has cut; news() and held_up(), why they wait and who can end that;
 and follow(), which takes unsaved files along when a team
-has another folder now.
+has another folder now, and follow_to(), the same for one team when the news are here.
 Does NOT own: the commit that it goes to (agentware_lib.ops.savemerge); which file of
 a cut move gets which text (agentware_lib.ops.saverundo); the lists of a team, which are
 built anew afterwards; the sentences (agentware_lib.core.say).
-Layer deps: ops -> core (filelock, kblayout, notenames, wholefile), knowledge (index.indexlock, the lock
+Layer deps: ops -> core (filelock, kblayout, notenames, teamid, wholefile), knowledge (index.indexlock, the lock
 of every writer) and ops (emptymerge, fetchedlook, gitenv, gitobjects,
 savehidden, saveindex, savelist, savemerge, saverundo, shelf).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
@@ -26,6 +26,7 @@ import re
 import agentware_lib.core.filelock as filelock
 import agentware_lib.core.kblayout as kblayout
 import agentware_lib.core.notenames as notenames
+import agentware_lib.core.teamid as teamid
 import agentware_lib.core.wholefile as wholefile
 import agentware_lib.knowledge.index.indexlock as indexlock
 import agentware_lib.ops.emptymerge as emptymerge
@@ -314,6 +315,23 @@ def follow(clone, now, to, say):
         todo.pop(0).go(say)
 
 
+def follow_to(clone, team, name, say):
+    """The unsaved files of one team go to the folder `name`, or None: to the shelf. For a
+    save that finds the news here already, and its note in the old folder. NotYet if
+    somebody is writing there. -> (the files that went, those whose text lies aside).
+    """
+    at = [clone.folder(t) + teamid.FILE for t in (team, name) if t]
+    try:
+        with _writers_wait(clone, at):
+            one = _Following(clone, clone.head(), clone.head(), team, name)
+            one.look()
+            one.go(say)
+            aside = sum(one.aside.values(), [])
+            return [f for f in one.gone if f not in aside], aside
+    except filelock.NoLock as exc:
+        raise gitenv.NotYet("not in git", reason=str(exc)) from None
+
+
 class _Following:
     """The unsaved files of one team. `name`: how it is called there, None: gone."""
 
@@ -430,6 +448,7 @@ _EXPORTS = [
     "move",
     "settle",
     "follow",
+    "follow_to",
 ]
 
 __all__ = list(_EXPORTS)

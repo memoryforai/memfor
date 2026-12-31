@@ -1,14 +1,15 @@
 """agentware_lib.features.aftercommand — a command that has written a note saves and sends it (layer: features).
 
 Owns: after(), the one save and the one send behind every command that writes into the
-memory, with what is said and the exit code; before(), which puts a cut move right
+memory, with what is said and the exit code; cut(), the same for one that was refused half way;
+before(), which puts a cut move right
 before such a command reads a note; and NOT_BY_ITSELF, the commands that never do this,
 with the reason of each.
 Does NOT own: which commands write (agentware_lib.features.migratecmd); the list of
 the written files (agentware_lib.core.wholefile); the save and the send themselves
 (agentware_lib.ops.savewritten).
-Layer deps: features -> core (config, config.sessionplace, notenames, orgkeys, say,
-startrecord, wholefile),
+Layer deps: features -> core (config, config.sessionplace, notenames, orgkeys, say, saystart,
+startrecord, teamid, wholefile),
 ops (gitenv, saveanswer, saver, savesend, savewritten, staging, typedword) and features
 (migratecmd).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
@@ -26,7 +27,9 @@ import agentware_lib.core.config.sessionplace as sessionplace
 import agentware_lib.core.notenames as notenames
 import agentware_lib.core.orgkeys as orgkeys
 import agentware_lib.core.say as say
+import agentware_lib.core.saystart as saystart
 import agentware_lib.core.startrecord as startrecord
+import agentware_lib.core.teamid as teamid
 import agentware_lib.core.wholefile as wholefile
 import agentware_lib.features.migratecmd as migratecmd
 import agentware_lib.ops.gitenv as gitenv
@@ -119,9 +122,38 @@ def _closed(folder, teams):
     for team in filter(None, teams):
         try:
             sessionplace.may_write(os.path.join(folder, orgkeys.ORG_TEAMS_DIR, team))
-        except startrecord.Refused:
-            out.append(team)
+        except startrecord.Refused as refused:
+            if not _has_left(refused, folder, team):
+                out.append(team)
     return out
+
+
+def _has_left(refused, folder, team):
+    """Is it the session's own team, which has a new name since the command has written?
+    What is left of its folder has no id. The save follows that id, so the note goes to
+    the same team (ops.savehome)."""
+    at = os.path.join(folder, orgkeys.ORG_TEAMS_DIR, team)
+    return (refused.situation == "id gone"
+            and os.path.realpath(refused.parts["path"]) == os.path.realpath(at)
+            and not os.path.lexists(os.path.join(at, teamid.FILE)))
+
+
+def _new_name(refused, begun):
+    """Is that all that is refused, for the memory with which the command has begun?"""
+    if refused is None or not begun:
+        return False
+    folder, team, _area = staging._memory_of(begun)
+    return bool(team) and _has_left(refused, folder, team)
+
+
+def _named_now(begun):
+    """The memory that the settings name now."""
+    try:
+        return config.resolve_knowledge_dir()
+    except startrecord.Refused as refused:
+        if not _new_name(refused, begun):
+            raise
+        return begun
 
 
 def _written_into(places):
@@ -160,7 +192,9 @@ def after(func, code, begun=None):
     """
     if not wholefile.written() or not _saves(func):
         return code
-    places = [p for p in (begun, config.resolve_knowledge_dir()) if p and os.path.isdir(p)]
+    command = sessionplace.Command.now
+    refused = command.refused if command is not None else None
+    places = [p for p in (begun, _named_now(begun)) if p and os.path.isdir(p)]
     if not places:
         return code
     kdir = places[-1]
@@ -170,9 +204,26 @@ def after(func, code, begun=None):
     except Exception as exc:  # a program error here is no error of the command
         saver.reason_of(exc)
         lines = saveanswer.faults(kdir, "the note is written")
+    if command is not None and _new_name(command.refused, begun):
+        # The note is written. That the team has moved since is an answer to the next one.
+        command.refused = refused
     if lines:
         sys.stderr.write("\n".join(dict.fromkeys(lines)) + "\n")
     return code
+
+
+def cut(func, refused, begun):
+    """A refusal has ended the command. If it has written a note before that, and the team
+    has got its new name meanwhile, "Nothing was saved" is not so: the note is saved, and
+    the exit code is 1, for nobody knows what else the command had to do.
+    """
+    if not wholefile.written() or not _saves(func) or not _new_name(refused, begun):
+        raise refused
+    sessionplace.answered()
+    after(func, 1, begun)
+    refused.doing = saystart.HALF
+    sys.stderr.write("%s\n" % refused)
+    return 1
 
 
 _EXPORTS = [
@@ -180,6 +231,7 @@ _EXPORTS = [
     "ASIDE",
     "before",
     "after",
+    "cut",
 ]
 
 __all__ = list(_EXPORTS)

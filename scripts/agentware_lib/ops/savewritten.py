@@ -78,16 +78,19 @@ class Save:
         self.answer, self.sent = None, None
 
     def go(self):
+        # Asked first: in a chat, the save itself can bring a new name of the team, and
+        # after that this chat has no place any more.
+        self.me = self.me or saveanswer.me()
         clone = gitenv.Clone(self.folder)
         self.answer = saver.save(self.folder, self.team, wrote=self.wrote,
                                  title=self.title or _title(clone), beside=self.beside)
+        self.team = self.answer.team or self.team
         self.answer.notes += savelists.renew(
             clone, savelists.touched(clone, self.answer.came))
         # A save that has made no commit says why. Then there is nothing to send.
         if config.resolve_kb_push() != "0" and not (
                 self.answer.failed and self.answer.commit is None):
-            self.sent = savesend.send(self.folder, self.team, self.answer,
-                                      self.me or saveanswer.me())
+            self.sent = savesend.send(self.folder, self.team, self.answer, self.me)
 
     def files(self):
         return note_first(self.answer and self.answer.wrote or self.wrote)

@@ -29,11 +29,12 @@ HARNESSES = {"claude": "Claude Code", "codex": "Codex"}
 #: What a command does, and so how its refusal ends.
 #: ASK is the hook that stops a prompt, TOOL the one that stops a tool.
 START, RUN, READ, SAVE, ASK, TOOL = "start", "run", "read", "save", "ask", "tool"
+HALF = "half"  # refused after it has written something, and that is saved
 SETUP = "setup"
 _ENDS = {START: "Nothing was started.", RUN: "Nothing was started.",
          READ: "Nothing was read.", SAVE: "Nothing was saved.",
          ASK: "The model was not asked.", TOOL: "The tool did not run.",
-         SETUP: "Nothing was changed."}
+         SETUP: "Nothing was changed.", HALF: "The rest of this command was not done."}
 
 #: Lines that do not come from what was typed. `{value}` is one value of the part.
 _LINES = {

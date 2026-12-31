@@ -9,7 +9,7 @@ Does NOT own: the sentences (agentware_lib.core.say); what became of the note
 (agentware_lib.features.aftercommand); the words of `kb-git`
 (agentware_lib.ops.typedword).
 Layer deps: ops -> core (dates, kblayout, orgkeys, routing, say, startrecord) and ops (fetchedlook, gitenv,
-gitobjects, savebranch, saver).
+gitobjects, savebranch, savehome, saver).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 Three words decide everything here: "written" is on this disk, "saved" is in git on
@@ -31,6 +31,7 @@ import agentware_lib.ops.fetchedlook as fetchedlook
 import agentware_lib.ops.gitenv as gitenv
 import agentware_lib.ops.gitobjects as gitobjects
 import agentware_lib.ops.savebranch as savebranch
+import agentware_lib.ops.savehome as savehome
 import agentware_lib.ops.saver as saver
 
 #: Only on this computer: no log ever goes into git (core.kblayout says where it lies).
@@ -43,9 +44,15 @@ _ASIDE = ("lost a conflict", "cut move, kept", "no text", "name taken", "team go
 def me():
     """Who asks: for a locked team and for the member list. None if nobody knows. In a
     chat it is the chat: another one of the same person may have locked the team."""
-    name = routing.resolve_user_handle() or routing._normalize_user_handle(
-        os.environ.get("USER") or os.environ.get("USERNAME"))
     record = startrecord.current()
+    try:
+        name = routing.resolve_user_handle()
+    except startrecord.Refused as refused:
+        if record is None or refused.situation != "id gone":
+            raise
+        name = record["ME"]  # its team has a new name since: the person is the same
+    name = name or routing._normalize_user_handle(
+        os.environ.get("USER") or os.environ.get("USERNAME"))
     return fetchedlook.Me(name, platform.node(), record["ID"] if record else "") \
         if name else None
 
@@ -96,6 +103,22 @@ def _in_order(folder, answer, sent, files):
     return without_member_row(folder, said)
 
 
+def _where_it_lies(folder, said, files):
+    """The send can have brought a new name of the team, and the files lie there now."""
+    clone = gitenv.Clone(folder)
+    if not clone.known:
+        return said
+    now = savehome.paths_now(clone, files)
+    went = {clone.team_of(old): clone.team_of(new) for old, new in now.items() if old != new}
+    out = []
+    for situation, parts in said:
+        named = parts.get("file")
+        if isinstance(named, list):
+            parts = dict(parts, file=[now.get(f, f) for f in named])
+        out.append((situation, parts))
+    return out + [("team renamed", savehome.renamed(clone, old, new)) for old, new in went.items()]
+
+
 def lines(folder, team, answer, sent, files):
     """All that is said of this save, ready to be printed, each sentence once.
 
@@ -103,7 +126,7 @@ def lines(folder, team, answer, sent, files):
     answer, sent  the saver.Answer, the savesend.Sent (None: sending is switched off)
     files         the files that the command has written, as git names them
     """
-    said = _in_order(folder, answer, sent, files)
+    said = _where_it_lies(folder, _in_order(folder, answer, sent, files), files)
     out = [say.saved(s, **p) for s, p in said if not is_fault(s, p)]
     out += faults(memory_of(folder, team), true_of(folder, answer, sent, files), files)
     last = saver.lies(folder, team)
@@ -120,10 +143,11 @@ def true_of(folder, answer, sent, files):
     if answer is None or not answer.wrote:
         return "written"
     try:
-        top = gitenv.Clone(folder).top
+        clone = gitenv.Clone(folder)
+        now = savehome.paths_now(clone, files)
         for rev, word in ((savebranch.SERVER, "saved and sent"), ("HEAD", "saved")):
-            there = gitobjects.texts(top, rev, files)
-            if all(gitobjects.same(there[f]) == gitobjects.same(answer.wrote.get(f))
+            there = gitobjects.texts(clone.top, rev, now.values())
+            if all(gitobjects.same(there[now[f]]) == gitobjects.same(answer.wrote.get(f))
                    for f in files):
                 return word
     except Exception:  # git itself fails: then only what is on the disk is sure

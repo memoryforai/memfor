@@ -16,7 +16,8 @@ agentware_lib.core.kblayout, which also gitignores it) -> indexread / core;
 the rebuild orchestrators that TAKE this lock -> indexrebuild.
 Layer deps: knowledge -> core (module-level core.kblayout for KB_INDEX_LOCK_REL,
 core.filelock for the lock, core.config for the memory a command writes and
-core.config.sessionplace for whether it may), all DOWNWARD. This module is a SINK of the index package: it imports no sibling,
+core.config.sessionplace for whether it may, core.placecheck for whether the team is
+still in its folder), all DOWNWARD. This module is a SINK of the index package: it imports no sibling,
 so it can never participate in an index-internal cycle.
 Fan-in: 1 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
@@ -69,6 +70,7 @@ import time
 import agentware_lib.core.config as config
 import agentware_lib.core.config.sessionplace as sessionplace
 import agentware_lib.core.filelock as filelock
+import agentware_lib.core.placecheck as placecheck
 from agentware_lib.core.kblayout import KB_INDEX_LOCK_REL
 
 #: So long a writer waits for the one before it, then it is refused. A save takes
@@ -168,9 +170,11 @@ def _release_flock(f):
 
 def _still_mine(kdir, st):
     """Asked under the lock and not before it: a git merge can put another team into
-    the same folder. Whoever waited for that merge would else write into it."""
+    the same folder, or take the team out of it. Whoever waited for that merge would else
+    write into what is left."""
     try:
         sessionplace.may_write(kdir)
+        placecheck.still_there(kdir)
     except BaseException:
         _release_flock(st["file"])
         st["file"] = None

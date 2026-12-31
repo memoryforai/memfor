@@ -221,6 +221,20 @@ class MeTest(AnswerTestCase):
             with mock.patch.object(startrecord, "current", lambda: {"ID": "s-1"}):
                 self.assertEqual(saveanswer.me().start, "s-1", "a chat asks for itself")
 
+    def test_in_a_chat_whose_team_has_a_new_name(self):
+        """The record of the chat still says who sits there."""
+        for situation, record, who in (("id gone", {"ME": "ben", "ID": "1"}, "ben"),
+                                       ("id gone", None, None),
+                                       ("session ended", {"ME": "ben", "ID": "1"}, None)):
+            with self.subTest(situation=situation, record=record), \
+                    mock.patch.object(startrecord, "current", lambda: record), \
+                    mock.patch.object(routing, "resolve_user_handle",
+                                      side_effect=startrecord.Refused(situation, path="x")):
+                if who:
+                    self.assertEqual(saveanswer.me().who, who)
+                else:
+                    self.assertRaises(startrecord.Refused, saveanswer.me)
+
 
 if __name__ == "__main__":
     unittest.main()

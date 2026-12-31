@@ -121,7 +121,11 @@ def wrong_place(wrong, writes):
     """`wrong`: a placecheck.Wrong; `writes`: the refused command would have written.
     None: nothing was refused, a pull has just looked for the team and not found it.
     """
-    rows = _no_memory(wrong) if wrong.team is None else _no_team(wrong, writes is None)
+    if wrong.key is None:
+        rows = ["the team %s has got another name while this command was waiting. Type the "
+                "command once more." % say.shown(wrong.team)]
+    else:
+        rows = _no_memory(wrong) if wrong.team is None else _no_team(wrong, writes is None)
     ending = {None: [], True: [SAVED], False: [READ]}[writes]
     return _whole("\n".join(rows + ending))
 

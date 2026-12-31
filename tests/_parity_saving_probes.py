@@ -364,4 +364,10 @@ SAVING_PROBES = {
         "find": "        if work and work.work != \"merge\":",
         "replace": "        if False:"
     },
+    "kb:a-note-follows-its-team": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/savehome.py",
+        "find": "    if not number:",
+        "replace": "    if True:"
+    },
 }
