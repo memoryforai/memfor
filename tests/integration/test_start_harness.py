@@ -10,16 +10,19 @@ version that it opens the real program. Only `.github/workflows/start.yml` insta
 (NEEDS_REAL_PROGRAMS).
 """
 
-from tests.integration._harness_support import CLOSED, HarnessTestCase
+from tests.integration._harness_support import CLOSED, LIMIT, HarnessTestCase
 
 import json
 import os
 import shlex
+import subprocess
+import sys
 import unittest
 
 from _ci_gate import leave_to_start_yml as load_tests  # noqa: F401
 from tests.e2e.fake_model import HELPER
 
+import agentware_lib.core.gitio as gitio
 import agentware_lib.ops.gitlists as gitlists
 import agentware_lib.ops.startcmd as startcmd
 
@@ -166,13 +169,29 @@ class ClaudeCodeTest(HarnessTestCase):
         ask = ("Agent", {"description": "d", "prompt": HELPER, "subagent_type": "claude",
                          "run_in_background": False})
         model = self.open([("shell", "env"), ask], "-p", "hi", SKIP, helper=[("shell", "env")])
+        own = set(OF_ITS_OWN) | self.of_a_plain_shell()
         for said in (model.answers()[0], model.answers(helper=True)[0]):
             inside = {line.partition("=")[0] for line in said.splitlines() if "=" in line}
             self.assertIn("CLAUDECODE", inside)
-            new = {name for name in inside - set(self.environ) - set(OF_ITS_OWN)
+            new = {name for name in inside - set(self.environ) - own
                    if name not in startcmd._GONE and name not in gitlists.PLACES
                    and not name.startswith(startcmd._GONE_BEGINNINGS)}
             self.assertEqual(new, set())
+
+    def of_a_plain_shell(self):
+        """What the shell of a chat sets by itself, asked without a chat: bash.exe of Git
+        for Windows its own folder, always anew, and how plink talks if the person has not
+        said it; zsh, which Claude Code takes on a Mac, the name of the person."""
+        if os.name == "nt":
+            shell, names = gitio.git_bash(), {"EXEPATH", "PLINK_PROTOCOL"}
+        elif sys.platform == "darwin":
+            shell, names = "/bin/zsh", {"LOGNAME"}
+        else:
+            return set()
+        said = subprocess.run([shell, "-c", "env"], env=self.environ, timeout=LIMIT,
+                              stdin=subprocess.DEVNULL, stdout=subprocess.PIPE).stdout
+        return names.intersection(
+            line.partition("=")[0] for line in said.decode("utf-8", "replace").splitlines())
 
     def test_what_is_loaded(self):
         """Nothing of the project, no skill of another team, the person's own settings."""
