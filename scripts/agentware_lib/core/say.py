@@ -79,6 +79,7 @@ _LINES = {
     "switch": ("git", "switch", "{branch}"),
     "merge": ("git", "merge", "--ff", "--no-edit", "{other}"),
     "gone_for_good": ("git", "commit", "-m", "{path} has gone", "--", "{path}"),
+    "added": ("git", "commit", "-m", "added by hand", "--", "{path}"),
     "old_deleted": ("git", "commit", "-m", "old notes deleted", "--", "{path}"),
 }
 
@@ -326,6 +327,10 @@ _SAVED = {
     "notes are back": (None, "{n} missing [note is|notes are] back."),
     "left out": (None, _LEFT_OUT),
     "left out, renamed": (None, _LEFT_OUT + _UNTIL),
+    "left out, ignored": (
+        None, "left out: {file}: your ignore list names it, and you have added it to git "
+        "all the same. If it is for everybody, type, " + _WHERE + ":\n  {added}\n"
+        "Then each save takes it along."),
     "made private, renamed": (
         None, _LEFT_OUT + " The next save deletes {notes} for the others: are they to keep "
         "the text, give {file} another name."),

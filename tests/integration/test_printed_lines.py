@@ -117,6 +117,15 @@ class PrintedLinesTest(LedTestCase):
         self.type_all(self.says("taken back"))
         self.goes_on("new")
 
+    def way_added_against_the_ignore_list(self):
+        name = OPS + "work/p/a list.log"
+        self.ana.write(OPS + "work/p/.gitignore", b"*.log\n")
+        self.ana.write(name, b"wanted\n")
+        self.ana.git("add", "-f", name)
+        self.type_all(self.says("your ignore list names it"))
+        self.goes_on("new")
+        self.assertEqual(self.there(name), b"wanted\n")
+
     def way_new_name_there(self):
         self.there_do("branch", "-m", "main", "trunk")
         self.there_do("symbolic-ref", "HEAD", "refs/heads/trunk")

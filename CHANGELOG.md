@@ -243,6 +243,9 @@ memory with teams. `docs/plans/261226-one-start.md` has the full list.
   `git merge FETCH_HEAD` merges what you have fetched, and the words of a commit that has
   failed, in `.git/COMMIT_EDITMSG`.
 - **A kill can no longer leave a lock file of a branch that stops all saves.**
+- **A file that you add with `git add -f`, although an ignore list names it, is no longer
+  dropped without a word.** memfor still does not send it by itself. The next save names it
+  once, with the line that sends it all the same, and it stays staged.
 - **An old encoding in a `.gitignore` stops no command.** One `ü` from an old editor ended
   the night and the first note of a new clone.
 - **A branch that gets another name stops no save**, also right after a kill.

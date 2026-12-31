@@ -39,6 +39,8 @@ import agentware_lib.ops.savelist as savelist
 #: git's ids of a text with nothing in it: no filter has made that one.
 _EMPTY = tuple(make(b"blob 0\0").hexdigest() for make in (hashlib.sha1, hashlib.sha256))
 _NOTE = "/memfor/waits"  # below the git folder of this one worktree
+_NAMED = "/memfor/named"  # beside it: see against_a_list()
+_AT_ONCE = 3
 _COMMIT = re.compile(r"[0-9a-f]{40,64}")
 _ADD = ". If it is for everybody, type  git add  and its name, then the next save takes it along"
 _OUT = "you have taken it out of git" + _ADD
@@ -84,6 +86,25 @@ def taken_out(clone, gone):
         raise gitenv.GitError(gitenv.why(done))
     ignored = [os.fsdecode(f) for f in done.stdout.split(b"\0") if f]
     return ignored, [f for f in out if f not in ignored]
+
+
+def against_a_list(clone, added):
+    """The new files among `added`, all that is staged, that an ignore list names: a person
+    has typed `git add -f` -> (all of them, the first ones that no save has named yet).
+
+    No save takes them along, and they stay staged: he said it to git, and `git commit` is
+    his next word. They are named once, for the list of the memory names them for ever.
+    """
+    files = savelist.against_a_list(clone, added)
+    try:
+        old = json.loads(savelist.read(clone.own + _NAMED) or b"[]")
+        named = [f for f in old if f in files]
+    except (ValueError, TypeError):
+        old, named = None, []
+    new = [f for f in files if f not in named][:_AT_ONCE]
+    if old != named + new:
+        wholefile.write_whole(clone.own + _NAMED, json.dumps(named + new))
+    return files, new
 
 
 def leaving(clone, commit):
@@ -379,6 +400,7 @@ class Waits:
 
 _EXPORTS = [
     "taken_out",
+    "against_a_list",
     "leaving",
     "Waits",
 ]

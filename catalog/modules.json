@@ -15448,6 +15448,7 @@
         "_renamed",
         "_rewritten",
         "_taken",
+        "against_a_list",
         "leaving",
         "taken_out"
       ],
@@ -15614,6 +15615,7 @@
         "_size",
         "_unfiltered",
         "_waiting_list",
+        "against_a_list",
         "carried_away",
         "emptied",
         "filters",
@@ -15871,6 +15873,7 @@
         "_committed",
         "_committer",
         "_emptied",
+        "_forced",
         "_in_the_index",
         "_landed",
         "_lies",

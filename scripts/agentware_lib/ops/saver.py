@@ -115,6 +115,7 @@ class _Job:
         self.out = set()      # files that are not in git with their text
         self.stays = {}       # {file: why it cannot go into git}
         self.waits, self.his, self.shut = None, {}, {}  # see savehidden.Waits
+        self.forced = set()   # staged against an ignore list: savehidden.against_a_list
         self.held, self.came, self.added = {}, [], ()  # {new file: its text}; see Answer
         self.after = None     # the person's post-commit hook, if this save commits
 
@@ -186,6 +187,14 @@ def _refusal(clone, done):
 
 
 # --- before anything is added ------------------------------------------------
+def _forced(clone, job):
+    """The files that a person has staged against an ignore list, each named once."""
+    forced, new = savehidden.against_a_list(clone, job.added)
+    job.forced = set(forced)
+    for f in new:
+        job.say("left out, ignored", file=f, path=f, folder=savebranch.where(clone))
+
+
 def _tidy(clone, job):
     """What must leave git leaves it, and nothing that lies staged in the memory is
     taken along -> all that git has of the memory.
@@ -217,12 +226,14 @@ def _tidy(clone, job):
         job.new = True
     if by_hand:
         job.say("out of git", file=by_hand)
-    saverundo.unstage(clone, [f for f in staged if f not in half and f not in job.his
-                              and f not in old])
+    _forced(clone, job)
+    stay = {*half, *old, *job.his, *job.forced}
+    saverundo.unstage(clone, [f for f in staged if f not in stay])
     mine = clone.folder(job.team) if job.team or clone.flat else job.area
     if any(f.startswith(mine) for f in local):  # else each git status shows them
         kblayout._ensure_kb_gitignore(clone.on_disk(mine))
-    return gitenv.names(clone.top, "ls-files", "-z", "--", *clone.mem)
+    return [f for f in gitenv.names(clone.top, "ls-files", "-z", "--", *clone.mem)
+            if f not in job.forced]
 
 
 # --- one save ----------------------------------------------------------------
@@ -375,7 +386,7 @@ def _commit(clone, job, index):
     held, empty = _waiting_deletions(clone, job, go, no, known)
     go = [f for f in go if f not in held and f not in empty]
     no += [(f, savelist.IGNORED) for f in savelist.hidden(
-        clone, job.area, savelist.missing(clone, go))]
+        clone, job.area, savelist.missing(clone, go), job.forced)]
     go, here, have = _in_the_index(clone, go, no, known, was)
     saverundo.unstage(clone, list(held) + sorted(empty))
     made, refused = saveadded.Commits(clone, was, job.opened, job.area, go, here=here), []

@@ -180,6 +180,18 @@ def is_file(clone, path):
     return os.path.islink(here) or os.path.isfile(here)
 
 
+def against_a_list(clone, added):
+    """Those among these new and staged files that an ignore list names: a person has typed
+    `git add -f`. No save takes them along; see savehidden.against_a_list.
+    """
+    added = [f for f in added if not notenames.local(clone.inner(f))]
+    said = gitenv.git(clone.top, "check-ignore", "--no-index", "-z", "--stdin", ok=False,
+                      inp=gitenv.feed(added)) if added else None
+    if said and said.returncode not in (0, 1):  # no answer is no "no"
+        raise gitenv.GitError(gitenv.why(said))
+    return sorted(gitenv.in_groups(said.stdout)) if said else []
+
+
 def _pending(clone, area, beside=()):
     """What git status names below `area` and of `beside` -> (files, those that are half
     out of git: staged as deleted, and they still lie there).
@@ -188,7 +200,8 @@ def _pending(clone, area, beside=()):
                         "--no-renames", "--untracked-files=all", "--", area or ".",
                         *beside)
     half = {row[3:] for row in rows if row[:2] == "D " and is_file(clone, row[3:])}
-    return [row[3:] for row in rows if row[3:] not in half], half
+    stay = half.union(against_a_list(clone, [r[3:] for r in rows if r[0] == "A"]))
+    return [row[3:] for row in rows if row[3:] not in stay], half
 
 
 def _may_go(clone, path):
@@ -394,16 +407,17 @@ def named_badly(clone, gone, no, known):
     return {f: first[clone.team_of(f)] for f in gone if clone.team_of(f) in first}
 
 
-def hidden(clone, area, gone):
+def hidden(clone, area, gone, forced=()):
     """The files that hold the text of a missing note under a name git ignores.
 
-    They are named, no more: whoever gives a note such a name may mean it.
+    They are named, no more: whoever gives a note such a name may mean it. `forced`: those
+    that are staged against the ignore list; git does not count them as ignored.
     """
     if not gone:
         return []
     ignored = [f for f in gitenv.names(
         clone.top, LITERAL, "ls-files", "-z", "-o", "-i", "--exclude-standard", "--",
-        area or ".") if _may_go(clone, f)]
+        area or ".") if _may_go(clone, f)] + [f for f in forced if f.startswith(area)]
     found = only_renamed(clone, gone, [(f, IGNORED) for f in ignored])
     return sorted(set(found.values()))
 
@@ -540,6 +554,7 @@ _EXPORTS = [
     "carried_away",
     "named_badly",
     "hidden",
+    "against_a_list",
     "ignored",
     "without_ignored",
     "may_stay",
