@@ -8,8 +8,10 @@ whose hooks run for a commit (Clone, Lock); too_old(); and why something is not
 done now (GitError, NotYet, Busy).
 Does NOT own: saving, merging, sending or repairing; whether a login works in this
 environment (agentware_lib.ops.gitlogin); the lock of the index; the git calls on the
-engine's own folder and on code (agentware_lib.core.gitio).
-Layer deps: ops -> core (filelock, kblayout, notenames, say) and ops (gitindex, gitlists).
+engine's own folder and on code (agentware_lib.core.gitio); how a program is started and
+ended (agentware_lib.ops.programrun).
+Layer deps: ops -> core (filelock, kblayout, notenames, say; startrecord, for GIT_PASS)
+and ops (gitindex, gitlists, programrun).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 Why an environment of its own: a project that sets XDG_CONFIG_HOME, GIT_DIR or a
@@ -21,19 +23,18 @@ person's login needs more.
 import contextlib
 import os
 import re
-import signal
 import subprocess
 import sys
-import tempfile
-import threading
 import time
 
 import agentware_lib.core.filelock as filelock
 import agentware_lib.core.kblayout as kblayout
 import agentware_lib.core.notenames as notenames
 import agentware_lib.core.say as say
+import agentware_lib.core.startrecord as startrecord
 import agentware_lib.ops.gitindex as gitindex
 import agentware_lib.ops.gitlists as gitlists
+import agentware_lib.ops.programrun as programrun
 
 try:
     import fcntl as _locks
@@ -41,11 +42,9 @@ except ImportError:  # Windows
     _locks = filelock.windows_flock()
 
 #: Handed on from the calling shell, by name. Everything else stays behind.
-PASSED = ("HOME", "USER", "LANG", "TMPDIR", "PATH", "SSH_AUTH_SOCK",
-          "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY",
-          "http_proxy", "https_proxy", "all_proxy", "no_proxy")
-#: These two lead to the password store of the desktop, where a login may lie.
-PASSED_LINUX = ("DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR")
+#: What a session keeps of it for the save at its end stands in its record, so that list
+#: is there.
+PASSED = ("HOME", "USER", "LANG", "TMPDIR", "PATH") + startrecord.GIT_PASS
 PASSED_WINDOWS = ("USERPROFILE", "APPDATA", "LOCALAPPDATA", "SystemRoot")
 #: Always the same: git's words can be read, it never asks for a password, and it shows
 #: the commits that a push would send, not those that `git replace` has put before them.
@@ -69,7 +68,6 @@ FED = ("--pathspec-from-file=-", "--pathspec-file-nul")
 OLDEST_GIT = (2, 25)  # the first that takes FED
 
 _NO_SUCH_THING = re.compile(rb"Not a valid (commit|object) name|bad revision")
-_SUSPENDED = 0x4  # CREATE_SUSPENDED, which subprocess does not name
 
 
 class GitError(RuntimeError):
@@ -95,7 +93,7 @@ def environment(source=None):
     """What git gets to see, from `source` (default: the calling shell)."""
     source = os.environ if source is None else source
     windows = os.name == "nt"
-    names = PASSED + (PASSED_LINUX if sys.platform.startswith("linux") else ())
+    names = PASSED + (startrecord.GIT_PASS_LINUX if sys.platform.startswith("linux") else ())
     if windows:  # names do not differ in case there: each one once
         source = {k.upper(): v for k, v in source.items()}
         names = tuple(n for n in names if n.isupper()) + PASSED_WINDOWS
@@ -118,14 +116,18 @@ def _windows_home(source):
 
 
 def find_git(env=None):
-    """The full path of the git on this PATH, or None.
+    """The full path of the git on this PATH, or None."""
+    return find_program("git", environment() if env is None else env)
+
+
+def find_program(name, env):
+    """The full path of a program on the PATH of `env`, or None.
 
     Only in folders with a full path. Windows would else look into the folder
     that happens to be open first, and a project could bring a git of its own.
     There it has to be git.exe: cmd would run a part of a branch name like `a&b`.
     """
-    env = environment() if env is None else env
-    name = "git.exe" if os.name == "nt" else "git"
+    name += ".exe" if os.name == "nt" else ""
     for folder in env.get("PATH", os.defpath).split(os.pathsep):
         path = os.path.join(folder, name)
         if os.path.isabs(folder) and os.path.isfile(path) and os.access(path, os.X_OK):
@@ -155,180 +157,24 @@ def git(folder, *words, inp=None, ok=True, limit=None, index=None, env=None, lis
         folder, *words, ok=False, env=env, lists=False).stdout) if folder and lists else ()
     command = [program, *ALWAYS, *mine, *(("-C", folder) if folder else ()), *words]
     try:
-        with tempfile.TemporaryFile() as given, tempfile.TemporaryFile() as out, \
-                tempfile.TemporaryFile() as err:
-            given.write(inp or b"")
-            given.seek(0)
-            code = _run(command, env, given, out, err, limit)
-            out.seek(0)
-            err.seek(0)
-            done = subprocess.CompletedProcess(words, code, out.read(), err.read())
-    except OSError as exc:  # a full disk has no room for the three files either
-        raise GitError("git cannot be started: %s" % (exc.strerror or exc))
-    if ok and code:
+        done = programrun.answer(command, limit, env, inp=inp)
+    except subprocess.TimeoutExpired as exc:
+        done = subprocess.CompletedProcess(
+            command, 124, exc.output, exc.stderr + b"\nno answer within %d seconds\n" % limit)
+    except programrun.NotStarted as exc:
+        raise GitError("git %s" % exc)
+    if ok and done.returncode:
         raise GitError("git %s: %s" % (" ".join(words[:3]), why(done)))
     return done
 
 
-def _run(command, env, given, out, err, limit):
-    """Start it, wait for it, and leave nothing behind that we were to end."""
-    if os.name != "nt":
-        return _started(command, env, given, out, err, limit, None)
-    with _none_outlives_us():
-        return _started(command, env, given, out, err, limit, _Job())
-
-
-def _started(command, env, given, out, err, limit, job):
-    try:
-        # close_fds: no lock of ours is handed on. Windows starts it standing
-        # still, so that it can start nothing before it is in the job.
-        child = subprocess.Popen(
-            command, stdin=given, stdout=out, stderr=err, env=env, close_fds=True,
-            start_new_session=bool(limit) and not job, creationflags=_SUSPENDED if job else 0)
-        try:
-            if job:
-                job.take(child)
-            return child.wait(limit)
-        except subprocess.TimeoutExpired:
-            _end(child, job, group=True)
-            err.seek(0, os.SEEK_END)
-            err.write(b"\nno answer within %d seconds\n" % limit)
-            return 124
-        except BaseException:  # Ctrl-C too: no git goes on without its parent
-            _end(child, job, group=bool(limit))
-            raise
-    finally:
-        if job:
-            job.close()
-
-
-def _end(child, job, group):
-    """End git, and with `group` or a job all that it has started."""
-    try:
-        if job:
-            job.end()
-        elif group:
-            os.killpg(child.pid, signal.SIGKILL)
-    except OSError:  # it has ended by itself in this moment
-        pass
-    child.kill()
-    child.wait()
-
-
-#: Windows: the job in which this process itself lies, and how many gits run in it.
-_ours, _running, _change = None, 0, threading.Lock()
-
-
-@contextlib.contextmanager
-def _none_outlives_us():
-    """Whatever is started in here ends when this process is killed, from its first moment.
-
-    The job of a git is not enough: it takes the git only after that has been made. A kill
-    in between left one behind that stood still for ever, in no job, and each later save
-    saw a git at work. What a job holds, its new programs lie in at once, so this process
-    goes into one too. Outside of here that job ends nothing.
-    """
-    global _ours, _running
-    with _change:
-        if _ours is None:
-            _ours = _Job(_Job.MAY_LEAVE)
-            with contextlib.suppress(GitError):  # a job around us forbids it: as before
-                _ours.take_us()
-        _running += 1
-        _ours.set(_Job.END_ALL | _Job.MAY_LEAVE)
-    try:
-        yield
-    finally:
-        with _change:
-            _running -= 1
-            if not _running:
-                _ours.set(_Job.MAY_LEAVE)
-
-
-class _Job:
-    """Windows: a git that ends with its parent.
-
-    A file handle cannot be passed on there as on macOS and Linux, so a git that
-    outlives its save could not hold the save's lock. It lies in a job object
-    instead, which ends all its programs when our process is gone.
-    """
-
-    END_ALL = 0x2000    # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
-    MAY_LEAVE = 0x800   # JOB_OBJECT_LIMIT_BREAKAWAY_OK: a harness may take its own out
-    LIMITS = 9          # JobObjectExtendedLimitInformation
-
-    def __init__(self, flags=END_ALL):
-        import ctypes  # only Windows needs it
-        from ctypes import wintypes as w
-        size = ctypes.c_size_t
-
-        class Limits(ctypes.Structure):
-            _fields_ = [("process_time", ctypes.c_int64), ("job_time", ctypes.c_int64),
-                        ("flags", w.DWORD), ("least", size), ("most", size),
-                        ("processes", w.DWORD), ("affinity", size),
-                        ("priority", w.DWORD), ("scheduling", w.DWORD),
-                        ("io", ctypes.c_uint64 * 6), ("memory", size * 4)]
-
-        self._ctypes, self._limits = ctypes, Limits
-        kernel = self._kernel = ctypes.WinDLL("kernel32", use_last_error=True)
-        self._nt = ctypes.WinDLL("ntdll")
-        for dll, name, result, arguments in (
-                (kernel, "CreateJobObjectW", w.HANDLE, [ctypes.c_void_p, w.LPCWSTR]),
-                (kernel, "SetInformationJobObject", w.BOOL,
-                 [w.HANDLE, ctypes.c_int, ctypes.c_void_p, w.DWORD]),
-                (kernel, "AssignProcessToJobObject", w.BOOL, [w.HANDLE, w.HANDLE]),
-                (kernel, "GetCurrentProcess", w.HANDLE, []),
-                (kernel, "TerminateJobObject", w.BOOL, [w.HANDLE, w.UINT]),
-                (kernel, "CloseHandle", w.BOOL, [w.HANDLE]),
-                (self._nt, "NtResumeProcess", ctypes.c_long, [w.HANDLE])):
-            function = getattr(dll, name)
-            function.restype, function.argtypes = result, arguments
-        self._handle = self._sure(kernel.CreateJobObjectW(None, None))
-        self.set(flags)
-
-    def _sure(self, answer):
-        if not answer:
-            raise GitError("git cannot be tied to memfor: %s"
-                           % self._ctypes.WinError(self._ctypes.get_last_error()))
-        return answer
-
-    def set(self, flags):
-        limits = self._limits(flags=flags)
-        self._sure(self._kernel.SetInformationJobObject(
-            self._handle, self.LIMITS, self._ctypes.byref(limits),
-            self._ctypes.sizeof(limits)))
-
-    def take(self, child):
-        """Put the standing program into the job, then let it go."""
-        handle = int(child._handle)
-        self._sure(self._kernel.AssignProcessToJobObject(self._handle, handle))
-        self._sure(self._nt.NtResumeProcess(handle) == 0)
-
-    def take_us(self):
-        """Put this process into the job, for as long as it lives."""
-        self._sure(self._kernel.AssignProcessToJobObject(
-            self._handle, self._kernel.GetCurrentProcess()))
-
-    def end(self):
-        """End everything in the job now."""
-        self._kernel.TerminateJobObject(self._handle, 1)
-
-    def close(self):
-        """git has ended: what a hook has left running on purpose may go on."""
-        try:
-            self.set(0)
-        finally:
-            self._kernel.CloseHandle(self._handle)
-
-
-# --- what git says -----------------------------------------------------------
 def why(done):
     """git's own reason: the first line that says something, without a password."""
     text = (done.stderr or done.stdout).decode("utf-8", "replace")
     lines = [ln.strip() for ln in text.splitlines()]
     lines = [ln for ln in lines if ln and not ln.startswith(("hint:", "warning:"))]
     first = lines[0] if lines else "git ended with %d" % done.returncode
-    if done.returncode == 124:  # _run's own line, behind what git had said
+    if done.returncode == 124:  # our own line, behind what git had said
         first = lines[-1]
     return say.without_login(first)[:200]
 

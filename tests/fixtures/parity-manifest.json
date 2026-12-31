@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 653,
+    "rows": 654,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 133,
@@ -42,7 +42,7 @@
       "dream_maintenance": 7,
       "env_config": 83,
       "evaluation_quality": 4,
-      "kb_integrity": 87,
+      "kb_integrity": 88,
       "loop_orchestration": 7,
       "modularity": 21,
       "org_team": 7,
@@ -51,13 +51,13 @@
       "test_corpus": 256
     },
     "by_status": {
-      "required": 642,
+      "required": 643,
       "excluded": 5,
       "superseded": 6
     },
     "by_verification": {
       "generated": 485,
-      "curated": 163,
+      "curated": 164,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -169,6 +169,7 @@
         25,
         26,
         27,
+        28,
         53,
         57,
         91
@@ -3375,6 +3376,27 @@
           "kind": "write",
           "path": "scripts/_unclaimed_coverage_probe.py",
           "text": "import os\n\n\ndef probe():\n    return os.getcwd()\n"
+        }
+      }
+    },
+    {
+      "id": "cli:memfor-opens-a-chat",
+      "dimension": "kb_integrity",
+      "capability": "`memfor [FOLDER]` decides, writes the record and becomes the harness, or waits for it on Windows; it gets the variables outside without one named list, and a wrong word leaves no file behind (`ops.startcmd`)",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 28,
+      "evidence": {
+        "test": "tests.unit.ops.test_startcmd",
+        "mutation": "let the variables of the calling shell through: a surrounding chat and an old team name reach the new one",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/startcmd.py",
+          "find": "                known in _GONE or known.startswith(_GONE_BEGINNINGS)):",
+          "replace": "                False):"
         }
       }
     },

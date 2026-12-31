@@ -1185,6 +1185,11 @@
     {
       "layer": "lib",
       "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/programrun.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
       "path": "scripts/agentware_lib/ops/releasegate.py"
     },
     {
@@ -1411,6 +1416,11 @@
       "layer": "lib",
       "line_cap": 600,
       "path": "scripts/agentware_lib/ops/staging.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/startcmd.py"
     },
     {
       "layer": "lib",
@@ -1771,6 +1781,11 @@
       "layer": "loop",
       "line_cap": 250,
       "path": "scripts/loop/usage.sh"
+    },
+    {
+      "layer": "entrypoint",
+      "line_cap": 120,
+      "path": "scripts/memfor"
     },
     {
       "layer": "tests",
@@ -4360,6 +4375,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/ops/test_programrun.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/ops/test_release_gate.py"
     },
     {
@@ -4631,6 +4651,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/ops/test_staleness_propose.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/ops/test_startcmd.py"
     },
     {
       "layer": "tests",
@@ -5435,7 +5460,8 @@
         "takes_a_note"
       ],
       "depended_on_by": [
-        "agentware_lib.cli"
+        "agentware_lib.cli",
+        "agentware_lib.ops.startcmd"
       ],
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [
@@ -5664,6 +5690,7 @@
         "agentware_lib.core.config.sessionplace",
         "agentware_lib.core.config.whichteam",
         "agentware_lib.core.mayuse",
+        "agentware_lib.ops.startcmd",
         "agentware_lib.ops.team"
       ],
       "dependency_direction": "core -> (nothing above)",
@@ -5826,7 +5853,8 @@
       ],
       "depended_on_by": [
         "agentware_lib.core.cmdline",
-        "agentware_lib.core.config.sessionplace"
+        "agentware_lib.core.config.sessionplace",
+        "agentware_lib.ops.startcmd"
       ],
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [
@@ -6425,7 +6453,8 @@
       "depended_on_by": [
         "agentware_lib.core.config.sessionplace",
         "agentware_lib.core.config.whichteam",
-        "agentware_lib.core.startrecord"
+        "agentware_lib.core.startrecord",
+        "agentware_lib.ops.startcmd"
       ],
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [
@@ -6616,6 +6645,7 @@
         "agentware_lib.ops.saver",
         "agentware_lib.ops.scaffoldunit",
         "agentware_lib.ops.staging",
+        "agentware_lib.ops.startcmd",
         "agentware_lib.ops.steering",
         "agentware_lib.ops.templaterefresh",
         "agentware_lib.ops.tickcmd",
@@ -7027,6 +7057,7 @@
         "agentware_lib.core.config.whichteam",
         "agentware_lib.core.mayuse",
         "agentware_lib.core.startrecord",
+        "agentware_lib.ops.startcmd",
         "agentware_lib.ops.team"
       ],
       "dependency_direction": "core -> (nothing above)",
@@ -7128,8 +7159,10 @@
         "agentware_lib.core.mayuse",
         "agentware_lib.features.aftercommand",
         "agentware_lib.ops.fleet.fleetshard",
+        "agentware_lib.ops.gitenv",
         "agentware_lib.ops.saveanswer",
         "agentware_lib.ops.savelists",
+        "agentware_lib.ops.startcmd",
         "agentware_lib.ops.team"
       ],
       "dependency_direction": "core -> (nothing above)",
@@ -7195,6 +7228,7 @@
       "depended_on_by": [
         "agentware_lib.core.config.whichteam",
         "agentware_lib.core.sayteam",
+        "agentware_lib.ops.startcmd",
         "agentware_lib.ops.team"
       ],
       "dependency_direction": "core -> (nothing above)",
@@ -11106,17 +11140,13 @@
         "GitError",
         "Lock",
         "NotYet",
-        "_Job",
         "_below_a_git_folder",
-        "_end",
-        "_none_outlives_us",
-        "_run",
-        "_started",
         "_windows_home",
         "asked",
         "environment",
         "feed",
         "find_git",
+        "find_program",
         "git",
         "in_groups",
         "line",
@@ -11158,6 +11188,7 @@
         "agentware_lib.ops.shelf",
         "agentware_lib.ops.shelfcopy",
         "agentware_lib.ops.staging",
+        "agentware_lib.ops.startcmd",
         "agentware_lib.ops.teamsave",
         "agentware_lib.ops.typedword"
       ],
@@ -11167,12 +11198,14 @@
         "agentware_lib.core.kblayout",
         "agentware_lib.core.notenames",
         "agentware_lib.core.say",
+        "agentware_lib.core.startrecord",
         "agentware_lib.ops.gitindex",
-        "agentware_lib.ops.gitlists"
+        "agentware_lib.ops.gitlists",
+        "agentware_lib.ops.programrun"
       ],
       "layer": "ops",
       "name": "agentware_lib.ops.gitenv",
-      "not_owns": "saving, merging, sending or repairing; whether a login works in this environment (agentware_lib.ops.gitlogin); the lock of the index; the git calls on the engine's own folder and on code (agentware_lib.core.gitio).",
+      "not_owns": "saving, merging, sending or repairing; whether a login works in this environment (agentware_lib.ops.gitlogin); the lock of the index; the git calls on the engine's own folder and on code (agentware_lib.core.gitio); how a program is started and ended (agentware_lib.ops.programrun).",
       "owns": "git(), through which every git call on a memory goes: an environment of its own (environment), answers in files, real flushes, no program that lives on with a lock of ours, on Windows a git that ends with its parent; the questions that git may answer with \"no\" (asked); the places, names and locks of a clone, and whose hooks run for a commit (Clone, Lock); too_old(); and why something is not done now (GitError, NotYet, Busy).",
       "path": "scripts/agentware_lib/ops/gitenv.py",
       "test_file": "tests/unit/ops/test_gitenv.py",
@@ -11228,6 +11261,7 @@
     },
     {
       "anchor_symbols": [
+        "PLACES",
         "_named",
         "_places",
         "for_cron",
@@ -11238,6 +11272,7 @@
         "agentware_lib.features.dreamsched",
         "agentware_lib.ops.gitenv",
         "agentware_lib.ops.hookadds",
+        "agentware_lib.ops.startcmd",
         "agentware_lib.ops.tickcmd"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
@@ -12749,6 +12784,31 @@
       "owns": "one evaluator per member of the closed check grammar and the dispatcher over them — `_eval_check_cite_live` (with `_premise_cite_resolves`, the index lookup), `_eval_check_config_eq` (a config read), `_eval_check_path` (with `_premise_path_state` and `_parse_iso_to_epoch`, the only time comparison in the system and an author-supplied one), `_eval_check_corpus_metric` (with `_premise_corpus_metric_value` and the numeric comparator `_premise_num_cmp`), and `evaluate_premise`, which routes a parsed record to its evaluator.",
       "path": "scripts/agentware_lib/ops/premisecheck.py",
       "test_file": "tests/unit/ops/test_premisecheck.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "NotStarted",
+        "_Job",
+        "_answered",
+        "_end",
+        "_none_outlives_us",
+        "_started",
+        "answer",
+        "run"
+      ],
+      "depended_on_by": [
+        "agentware_lib.ops.gitenv"
+      ],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [],
+      "layer": "ops",
+      "name": "agentware_lib.ops.programrun",
+      "not_owns": "what git gets to see (agentware_lib.ops.gitenv, which starts it through here); the harness of a session, which has the terminal of the person (agentware_lib.ops.startcmd).",
+      "owns": "run(), which starts a program, waits for it and leaves nothing behind that was to end; answer(), the same for a question with a short answer; NotStarted; and what ends with us on Windows, where it lies in a job object.",
+      "path": "scripts/agentware_lib/ops/programrun.py",
+      "test_file": "tests/unit/ops/test_programrun.py",
       "test_file_present": true,
       "verbs": []
     },
@@ -14658,6 +14718,49 @@
       "owns": "`kb-git commit` (cmd_kb_git_commit): which memory is meant (_memory_of), the subject and its rules (COMMIT_MSG_RE / COMMIT_SUBJECT_MAX / COMMIT_TOPICS_LIMIT / kb_changed_knowledge_topics / _format_topics_label / _truncate_subject), what is printed; the pull of `kb-git` by name (git_fetch / cmd_kb_git_pull, from ops.kbpull); what an open merge or rebase of a person has left (git_unmerged_paths / git_rebase_in_progress); and the entry ids that the nothing-lost gate compares (git_entry_ids_at_ref / entry_ids_of).",
       "path": "scripts/agentware_lib/ops/staging.py",
       "test_file": "tests/unit/ops/test_staging.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "HELP",
+        "OPTIONS",
+        "Options",
+        "_Line",
+        "_install_line",
+        "_is_dir",
+        "_is_path",
+        "_near",
+        "_start",
+        "called",
+        "environment",
+        "open_child",
+        "open_harness",
+        "persona_only",
+        "programs_are_there",
+        "project_of",
+        "say_start"
+      ],
+      "depended_on_by": [],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [
+        "agentware_lib.core.cmdline",
+        "agentware_lib.core.config.mysettings",
+        "agentware_lib.core.config.whichteam",
+        "agentware_lib.core.mayuse",
+        "agentware_lib.core.paths",
+        "agentware_lib.core.saystart",
+        "agentware_lib.core.startrecord",
+        "agentware_lib.core.teamname",
+        "agentware_lib.ops.gitenv",
+        "agentware_lib.ops.gitlists"
+      ],
+      "layer": "ops",
+      "name": "agentware_lib.ops.startcmd",
+      "not_owns": "which team, harness and memory are meant (agentware_lib.core.config. whichteam); the record (core.startrecord); may this person open it (core.mayuse); the options of each harness (they come with a module of their own, see Options); the sentences (core.saystart); the words that memfor keeps for itself (core.teamname); the other commands of `memfor`, whose modules `scripts/memfor` names.",
+      "owns": "called(), the line of `memfor` from its words to the exit code of the harness; what a word there means (_Line); the project of a start (project_of); environment(), what the harness gets of the calling shell, and the one named list of what it does not get; open_harness(), which this program becomes, for a run too (ops.runstart); and open_child(), the only place that starts a harness on Windows.",
+      "path": "scripts/agentware_lib/ops/startcmd.py",
+      "test_file": "tests/unit/ops/test_startcmd.py",
       "test_file_present": true,
       "verbs": []
     },

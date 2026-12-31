@@ -23,7 +23,7 @@ class FullDiskTest(SaverTestCase):
 
     def test_it_is_said_and_the_next_save_takes_the_note_along(self):
         note = self.note("ops", "n.md")
-        with mock.patch.object(gitenv.tempfile, "TemporaryFile",
+        with mock.patch.object(gitenv.programrun.tempfile, "TemporaryFile",
                                side_effect=OSError(28, "No space left on device")):
             self.refused(self.save("ops"), "not in git yet", "No space left on device")
         self.assertSaved(self.save("ops"), note)

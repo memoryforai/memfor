@@ -1,0 +1,38 @@
+#!/bin/sh
+"""": # python source; sh runs the lines down to `exec`, python reads them as text
+case "${OSTYPE:-}" in
+  msys*|cygwin*) exec "${0%/*}/hooks/python.sh" "$0" "$@" ;;
+esac
+exec python3 "$0" "$@"
+
+memfor — opens a chat that remembers.
+
+Only the way in: the words, the start and every sentence are in
+``agentware_lib.ops.startcmd``. This file names the modules of the other commands,
+because that module may not look at the layers above it. Why it starts in sh, and why
+it has to stay mode 0755: see ``scripts/agentware``.
+"""
+
+import os
+import sys
+
+_SCRIPTS_DIR = os.path.dirname(os.path.abspath(__file__))
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+
+import agentware_lib.ops.startcmd as startcmd  # noqa: E402
+
+#: Word -> the module whose called(argv) does it; it is loaded only for its word.
+COMMANDS = {}
+
+
+def main(argv=None):
+    return startcmd.called(argv, COMMANDS)
+
+
+if __name__ == "__main__":
+    if os.name == "nt":  # as in scripts/agentware: UTF-8, and lines that end with LF
+        for _stream in (sys.stdout, sys.stderr):
+            if _stream is not None:
+                _stream.reconfigure(encoding="utf-8", errors="replace", newline="\n")
+    sys.exit(main())

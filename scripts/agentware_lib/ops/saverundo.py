@@ -334,7 +334,7 @@ def wait_for_git(clone):
     """A git that has outlived its save still writes: wait for it, else NotYet.
 
     It lives already, so a new one is not meant, nor one of a person's: a `git log` can
-    stand open for hours. On Windows none outlives its save (see gitenv._none_outlives_us):
+    stand open for hours. On Windows none outlives its save (see programrun._none_outlives_us):
     it only needs a moment to end, and the others there may belong to any folder of the
     computer, for instance one that watches a folder for ever.
     """
