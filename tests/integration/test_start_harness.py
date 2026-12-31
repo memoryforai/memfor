@@ -542,10 +542,11 @@ class CodexTest(HarnessTestCase):
         for word in ("marker-q", "marker-project", "/off/SKILL.md", "/bad/SKILL.md",
                      "/theirs/SKILL.md"):
             self.assertNotIn(word, text)
-        # The persona of the other role, and it can be read from inside.
-        helper = self.engine + "/.claude/agents/agentware-planner.md"
-        self.assertIn("agentware Planner", self.said_by("cat " + quoted(helper), role="plan")[0])
-        self.assertIn("agentware-planner.md", json.dumps(self.model.requests))
+        # The persona of the other role. On Windows each command of such a chat would ask.
+        look = ran("cat " + quoted(self.engine + "/.claude/agents/agentware-planner.md"))
+        model = self.open([look], "exec", "--json", "hi", role="plan")
+        self.assertIn("agentware-planner.md", json.dumps(model.requests[0]))
+        self.assertEqual("agentware Planner" in model.answers()[0], WALL, model.answers())
 
     def test_a_note_is_saved_from_inside(self):
         """The bare name, our PATH and a rule together lead out of the sandbox, and only

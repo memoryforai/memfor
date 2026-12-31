@@ -5,10 +5,12 @@ it knows. What a start closes for it: `test_start_harness.py`.
 from tests.e2e.fake_model import HELPER, FakeModel
 from tests.integration._harness_support import HarnessTestCase
 from tests.integration.test_harness_present import LIMIT
+from tests.integration.test_start_harness import writing
 
 import json
 import os
 import re
+import shutil
 import subprocess
 import tomllib
 import unittest
@@ -23,6 +25,8 @@ import agentware_lib.ops.startcmd as startcmd
 NT = os.name == "nt"
 #: Without a sandbox, on Windows, Codex asks before each command, and nobody can answer.
 FREELY = ["--yolo"] if NT else []
+#: All names in the shell of Codex on Windows.
+PYTHON_ENV = "python -c 'import os; print(*os.environ, sep=chr(10))'"
 LEARN = ' learn --topic %s --summary s --tags a --content "a new note"'
 #: What each shell sets, and what Codex sets so that no command waits at a pager or writes
 #: colours: in a next start nothing of it says whose chat it is.
@@ -32,6 +36,7 @@ OF_ITS_OWN = ("PWD", "OLDPWD", "SHLVL", "SHELL", "_", "PAGER", "GH_PAGER", "NO_C
 
 class CodexChatTestCase(HarnessTestCase):
     harness = "codex"
+    own = ""        # what the person has set, in front of the tables
 
     def setUp(self):
         super().setUp()
@@ -43,7 +48,7 @@ class CodexChatTestCase(HarnessTestCase):
         self.agentware = "python '%s/scripts/agentware'" % self.engine if NT else "agentware"
 
     def stand_in(self, model):
-        self.write(self.codex + "/config.toml", model.codex_toml())
+        self.write(self.codex + "/config.toml", self.own + model.codex_toml())
         return {}
 
     def number(self):
@@ -113,6 +118,34 @@ class ChatTest(CodexChatTestCase):
         self.assertFalse(os.path.exists(self.note("two")))
         self.assertFalse(startrecord.has_file(number))
 
+    def test_a_sandbox_of_the_person_in_a_chat_that_goes_on(self):
+        """`exec resume` and `exec fork` know neither --add-dir nor --sandbox. In front of
+        them both have to be accepted, and to count, too: without a project nothing says
+        that it is open, and there the same command fails."""
+        theirs = ('sandbox_mode = "workspace-write"\nsandbox_workspace_write = '
+                  '{exclude_slash_tmp = true, exclude_tmpdir_env_var = true}\n')
+        full = 'sandbox_mode = "danger-full-access"\n'
+        cases = [("", "work", ["--yolo"], self.shop, True), (full, "work", [], self.shop, True),
+                 (full, "plan", [], self.shop, False)]
+        if not NT:          # there each command would ask
+            cases += [(theirs, "work", [], self.shop, True), (theirs, "work", [], "", False)]
+        for own, role, words, project, written in cases:
+            self.own = own
+            for going_on in ("", "resume", "fork"):
+                with self.subTest(own=own, role=role, project=project, going_on=going_on):
+                    self.writes(going_on, words, role, project, written)
+
+    def writes(self, going_on, words, role, project, written):
+        path, before, steps = os.path.join(self.shop, "new"), [], []
+        if going_on:        # begun without the project: Codex keeps what a chat had open
+            self.open([], "exec", "--json", "hi", *words, project="")
+            before, steps = [going_on, self.number()], [("shell", "echo done before")]
+        self.open(steps + [("shell", writing(path))], "exec", "--json", *before, *words, "go",
+                  role=role, project=project)
+        self.assertEqual(os.path.exists(path), written, self.said)
+        if written:
+            os.remove(path)
+
     def test_no_second_copy_of_a_prompt(self):
         """Codex keeps the conversation, memfor only the notes. H2."""
         for project in (self.shop, ""):
@@ -131,7 +164,7 @@ class ChatTest(CodexChatTestCase):
         """What Codex sets in the shells of a chat, and of its helper, does not reach the
         next start. A name that a newer one adds is red here: it belongs into the list of
         startcmd, or into OF_ITS_OWN if each chat sets it anew."""
-        ask = "python -c 'import os; print(*os.environ, sep=chr(10))'" if NT else "env"
+        ask = PYTHON_ENV if NT else "env"
         model = self.open([("shell", ask), ("spawn_agent", {"message": HELPER}),
                            ("shell", "sleep 8")], "exec", "--json", "hi", *FREELY,
                           helper=[("shell", ask)])
@@ -146,9 +179,14 @@ class ChatTest(CodexChatTestCase):
 
 
     def of_a_login(self):
-        """The names that the settings of this computer give to every new shell."""
+        """The names that the settings of this computer give to every new shell. On Windows
+        each PowerShell makes itself the list of its folders, and nothing else counts."""
         if NT:
-            return set()
+            shell = shutil.which("pwsh") or shutil.which("powershell")
+            said = subprocess.run([shell, "-NoProfile", "-Command", PYTHON_ENV],
+                                  env=self.environ, stdin=subprocess.DEVNULL,
+                                  stdout=subprocess.PIPE, timeout=LIMIT).stdout.decode()
+            return {"PSMODULEPATH"}.intersection(said.split())
         import pwd
         said = subprocess.run([pwd.getpwuid(os.getuid()).pw_shell, "-lc", "env"],
                               env=self.environ, stdin=subprocess.DEVNULL,

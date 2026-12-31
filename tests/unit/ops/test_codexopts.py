@@ -261,8 +261,8 @@ class PermissionTest(CodexTestCase):
         argv = self.options("exec", "--sandbox=workspace-write", "-s", "danger-full-access",
                             "--yolo", "-c", "sandbox_mode=x", "--approve-for-me", "-c", "a=1",
                             "-cdefault_permissions=x", "hi", role="plan")
-        self.assertEqual(argv[:4], ["exec", "-c", "a=1", "hi"])
-        self.assertEqual(argv[-2:], ["--sandbox", "read-only"])
+        # In front, because `exec resume` knows no --sandbox.
+        self.assertEqual(argv[:6], ["--sandbox", "read-only", "exec", "-c", "a=1", "hi"])
         self.assertNotIn("permissions", settings_of(argv))
         self.more_memories()
         self.own('sandbox_mode = "danger-full-access"\n')
@@ -279,8 +279,7 @@ class PermissionTest(CodexTestCase):
                       ["-c", 'sandbox_mode="read-only"'], ['-csandbox_mode="read-only"'], ["--config=sandbox_mode='x'"]):
             with self.subTest(words):
                 argv = self.options(*words)
-                self.assertEqual(argv[:len(words)], words)
-                self.assertEqual(argv[-2:], ["--add-dir", self.shop])
+                self.assertEqual(argv[:2 + len(words)], ["--add-dir", self.shop] + words)
                 self.assertNotIn("permissions", settings_of(argv))
         self.profile("--", "--sandbox")
         self.profile("-c", 'model="sandbox_mode"')
@@ -329,8 +328,8 @@ class PermissionTest(CodexTestCase):
         with mock.patch.object(codexopts, "WINDOWS", True):
             for own in ("", '[windows]\nsandbox = "unelevated"\n', '[windows]\nx = 1\n'):
                 self.own(own)
-                self.assertEqual(self.options()[-2:], ["--add-dir", self.shop], own)
-                self.assertEqual(self.options(role="plan")[-2:], ["--sandbox", "read-only"])
+                self.assertEqual(self.options()[:2], ["--add-dir", self.shop], own)
+                self.assertEqual(self.options(role="plan")[:2], ["--sandbox", "read-only"])
             for sandbox in ("elevated", "mxc"):
                 self.own('[windows]\nsandbox = "%s"\n' % sandbox)
                 self.assertNotIn("extends", self.profile())

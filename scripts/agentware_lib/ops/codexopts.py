@@ -9,11 +9,12 @@ Layer deps: ops -> core (linkedpath, paths, saystart, startrecord) and ops (clos
 gitenv, gitlists).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
-Everything is a `-c` option behind the person's own words, so ours counts last. No file of
-Codex is written. A sandbox that the person has chosen stays. If our profile can say the
-same (Codex's own `read-only` and `workspace-write` from a settings file), it does and closes
-the other memories, too. Else there is no wall, and the engine folder is not protected. Only a leading chat (role `plan`) is always
-closed: it may never write, whatever was chosen.
+Nearly everything is a `-c` option behind the person's own words, so ours counts last. No
+file of Codex is written. A sandbox that the person has chosen stays. If our profile can say
+the same (Codex's own `read-only` and `workspace-write` from a settings file), it does and
+closes the other memories, too. Else there is no wall, and the engine folder is not
+protected. Only a leading chat (role `plan`) is always closed: it may never write, whatever
+was chosen.
 
 On Linux every open path is one mount for every command: 400 of them cost a second, a
 usual home folder a tenth. Measured with Codex 0.180.0.
@@ -205,13 +206,17 @@ def _skills(record):
 
 # --- the permission ----------------------------------------------------------------
 def _permission(record, project, role, words, own, closed):
-    """(the options for what the chat may do, the words that go on, lines to say)."""
+    """(the options for what the chat may do, the words that go on, lines to say).
+
+    `exec resume`, `exec fork` and `exec review` know no `--sandbox` and no `--add-dir`.
+    In front of all words Codex takes them, and there they count for each of these, too.
+    """
     typed, words = _typed_sandbox(words, role)
     choice, weak = _set_sandbox(own), _too_weak(own)
     if role == "plan" and (weak or not closed):
-        return ["--sandbox", "read-only"], words, []
+        return [], ["--sandbox", "read-only"] + words, []
     if role != "plan" and (typed or weak or choice == "own"):
-        return (["--add-dir", project] if project else []), words, []
+        return [], (["--add-dir", project] if project else []) + words, []
     writes, says = False, []
     if role != "plan" and choice != "read":
         writes = _may_be_written(project)
