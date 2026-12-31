@@ -9,6 +9,7 @@ stop a command (R15).
 from tests._paths import HAS_MODE_BITS
 from tests.unit.core._settings_support import HomeTestCase, SCRIPTS, mysettings
 
+import concurrent.futures
 import contextlib
 import json
 import os
@@ -16,6 +17,7 @@ import stat
 import subprocess
 import sys
 import threading
+import time
 import unittest
 from unittest import mock
 
@@ -60,6 +62,69 @@ class FileTest(HomeTestCase):
         with mock.patch.object(mysettings, "_locked", waited):
             self.assertIsNone(mysettings.change(self.fail))
         self.assertFalse(os.path.exists(mysettings.path()))
+
+    def test_the_moment_in_which_a_writer_moves_the_new_file(self):
+        """Windows can say then that there is no file. "None" would send a note to the
+        place of before."""
+        self.ready()
+        mysettings.change(lambda d: d.update(flat="/notes"))
+        real, left = open, []
+
+        def gone(name, *more, **how):
+            if name == mysettings.path() and left:
+                left.pop()
+                raise FileNotFoundError(2, "gone", name)
+            return real(name, *more, **how)
+        with mock.patch.object(mysettings, "open", gone, create=True):
+            left[:] = [1]
+            self.assertEqual(mysettings.load()["flat"], "/notes")
+            left[:] = [1]
+            with mock.patch.object(os.path, "lexists", lambda path, real=os.path.lexists:
+                                   path != mysettings.path() and real(path)):
+                self.assertTrue(mysettings.is_there())
+                left[:] = [1]
+                mysettings.change(lambda d: d.update(flat="/more"))
+            left[:] = [1]
+            with mysettings._locked(), \
+                    mock.patch.object(mysettings, "LOCK_WAIT_SECONDS", 0.1), \
+                    concurrent.futures.ThreadPoolExecutor(1) as other:
+                with self.assertRaises(mysettings.Unusable) as got:    # never "none"
+                    other.submit(mysettings.load).result()
+        self.assertEqual(got.exception.situation, "settings unreadable")
+        self.assertEqual(mysettings.load()["flat"], "/more")
+
+    def test_who_renames_the_file_goes_back(self):
+        """The lock file stays there, and nobody has to wait or is refused."""
+        self.ready()
+        mysettings.change(lambda d: d.update(flat="/notes"))
+        os.rename(mysettings.path(), mysettings.path() + ".old")
+        for locks in (mysettings._locks, None):
+            with mock.patch.object(mysettings, "_locks", locks):
+                self.assertIsNone(mysettings.load())
+                self.assertFalse(mysettings.is_there())
+        self.assertIsNone(mysettings.change(self.fail))
+        mysettings.change(lambda d: self.assertIsNone(mysettings.load()), create=True)
+
+    def test_a_reader_finds_the_settings_at_every_moment(self):
+        self.ready()
+        mysettings.change(lambda d: d.update(flat="0"))
+        done, found = threading.Event(), []
+
+        def read():
+            while not done.is_set():
+                found.append(mysettings.load() is not None and mysettings.is_there())
+                time.sleep(0.002)       # on Windows an open file cannot be replaced
+        with concurrent.futures.ThreadPoolExecutor(3) as pool:
+            readers = [pool.submit(read) for _ in range(3)]
+            try:
+                for number in range(200):
+                    mysettings.change(lambda d: d.update(flat=str(number)))
+            finally:
+                done.set()
+            for reader in readers:
+                reader.result()
+        self.assertEqual(found.count(False), 0, len(found))
+        self.assertTrue(found)
 
     def test_it_lies_in_the_folder_of_the_start_records(self):
         self.assertEqual(mysettings.path(),

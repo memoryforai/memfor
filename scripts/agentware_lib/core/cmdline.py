@@ -308,7 +308,7 @@ def _typed_words(args):
 
 def _knows_teams():
     """Has somebody typed `memfor setup` here, or set a variable that names a team?"""
-    return os.path.lexists(mysettings.path()) or any(
+    return mysettings.is_there() or any(
         os.environ.get(name, "").strip(startrecord.SPACE)
         for name in ("MEMFOR_TEAM", "MEMFOR_REPO"))
 

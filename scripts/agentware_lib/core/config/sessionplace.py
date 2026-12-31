@@ -135,7 +135,7 @@ def place():
 
 def _ask(line, makes):
     if not (any(map(_said, (startrecord.VARIABLE,) + _CHOOSING))
-            or os.path.lexists(mysettings.path())):
+            or mysettings.is_there()):
         mayuse.not_lost()
         return None
     if makes and not _said(startrecord.VARIABLE) and _said(orgkeys.ORG_ROOT_KEY) \

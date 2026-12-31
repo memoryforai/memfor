@@ -236,7 +236,7 @@ def _typed_repository(args):
         return mine["REPO"]
     named = any((os.environ.get(key) or "").strip()
                 for key in (orgkeys.ORG_ROOT_KEY, config.CONFIG_KEY))
-    if typed is None and (named or not os.path.lexists(mysettings.path())):
+    if typed is None and (named or not mysettings.is_there()):
         return None
     data = mysettings.load() or {}
     known = data.get("repositories") or {}
@@ -383,7 +383,7 @@ def _known_from_now_on(org_root, team, handle):
     A chat changes none of them, so there the person gets the line for his terminal.
     The team is made already, so whatever is wrong here is told and is no refusal.
     """
-    if not os.path.lexists(mysettings.path()):
+    if not mysettings.is_there():
         return [sayteam.said("next")]
     if startrecord.may_use(None, False) is not None:
         return [sayteam.said("not entered", team=team, root=org_root,
@@ -459,7 +459,7 @@ def _team_joined(args, sub, org_root, handle, as_json, team):
     lines += more
     if made and len(load_registry(org_root)["teams"]) > 1:
         lines.append(sayteam.said("one more"))
-    if getattr(args, "set_default", True) and not os.path.lexists(mysettings.path()):
+    if getattr(args, "set_default", True) and not mysettings.is_there():
         _set_default(org_root, team)
     lines += _known_from_now_on(org_root, team, handle)
     if lines:

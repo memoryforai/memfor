@@ -1,6 +1,6 @@
 """agentware_lib.core.config.mysettings — which repositories and teams are mine (layer: core).
 
-Owns: `~/.memfor/settings.json`: load(), the one reader, and change(), the ONLY
+Owns: `~/.memfor/settings.json`: load(), the one reader, is_there(), and change(), the ONLY
 writer; the edits that go through it (enter_repository, enter_team, enter_harness,
 choose_default); what the file says about teams (teams, short_name, split_name,
 ids_called, others, team_at, moved_to) and repositories (roots, the_repository,
@@ -26,6 +26,7 @@ import copy
 import json
 import os
 import re
+import threading
 
 import agentware_lib.core.filelock as filelock
 import agentware_lib.core.orgkeys as orgkeys
@@ -43,6 +44,8 @@ except ImportError:  # Windows
 FORMAT = 1
 #: As long as the lock of a memory: a writer that waits longer gives up.
 LOCK_WAIT_SECONDS = 10
+#: `lock` is set in the thread that holds `settings.lock`.
+_HELD = threading.local()
 
 #: One of my teams. `name` is the label in the settings; the folder can have another
 #: one, if somebody has renamed it by hand on the server.
@@ -114,14 +117,42 @@ def load():
     """What the settings say, or None if this computer has none.
 
     A file that is there and cannot be used is Unusable, never "none": else a
-    broken file would send the notes back to the place of before.
+    broken file would send the notes back to the place of before. While a writer moves
+    the new file into place, Windows can say for a moment that there is none. So who finds
+    none, but the lock of a writer, looks again when no writer is at work.
     """
     try:
         data = _read(path())
+        if data is None and not hasattr(_HELD, "lock") and os.path.lexists(_lock_path()):
+            data = _read_alone()
         return None if data is None else _checked(data)
     except (OSError, ValueError) as exc:
         raise Unusable("settings unreadable", path=path(),
                        reason=getattr(exc, "strerror", None) or str(exc)) from exc
+
+
+def _read_alone():
+    try:
+        with _locked():
+            return _read(path())
+    except filelock.NoLock as exc:
+        if exc.situation == "no locks":     # then nobody can have written any, either
+            return None
+        raise Unusable("settings unreadable", path=path(), reason=str(exc)) from exc
+
+
+def is_there():
+    """Are there settings on this computer, readable or not? With the care of load()."""
+    if os.path.lexists(path()):
+        return True
+    try:
+        return load() is not None
+    except Unusable:
+        return True
+
+
+def _lock_path():
+    return os.path.join(home(), "settings.lock")
 
 
 @contextlib.contextmanager
@@ -130,7 +161,7 @@ def _locked():
     if _locks is None:
         raise filelock.NoLock("no locks", home(), reason="this Python has none")
     try:
-        f = filelock.retry_busy(open, os.path.join(home(), "settings.lock"), "a+")
+        f = filelock.retry_busy(open, _lock_path(), "a+")
     except OSError as exc:
         raise filelock.NoLock("not writable", home(),
                               reason=exc.strerror or str(exc)) from exc
@@ -142,9 +173,11 @@ def _locked():
                                   reason=exc.strerror or str(exc)) from exc
         if not ours:
             raise filelock.NoLock("held", home(), seconds=LOCK_WAIT_SECONDS)
+        _HELD.lock = f
         try:
             yield
         finally:
+            del _HELD.lock
             _locks.flock(f.fileno(), _locks.LOCK_UN)
 
 
@@ -166,7 +199,7 @@ def change(edit, create=False):
     """
     if create:
         os.makedirs(home(), mode=0o700, exist_ok=True)
-    elif not os.path.lexists(path()):
+    elif not is_there():
         return None
     with _locked():
         before = load()
@@ -475,6 +508,7 @@ _EXPORTS = [
     "home",
     "path",
     "load",
+    "is_there",
     "change",
     "proposed_name",
     "real_folder",
