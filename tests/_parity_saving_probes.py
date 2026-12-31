@@ -137,9 +137,9 @@ SAVING_PROBES = {
     },
     "kb:a-text-that-git-does-not-have-lies-on-the-shelf": {
         "kind": "replace",
-        "path": "scripts/agentware_lib/ops/shelf.py",
-        "find": "    if not _PLAIN_ID.fullmatch(number) or notenames.bad_name(number):",
-        "replace": "    if False:"
+        "path": "scripts/agentware_lib/core/teamid.py",
+        "find": "    if _PLAIN.fullmatch(number) and not notenames.bad_name(number):",
+        "replace": "    if True:"
     },
     "kb:a-copy-goes-when-the-server-has-its-text": {
         "kind": "replace",

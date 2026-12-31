@@ -208,15 +208,15 @@ class SelectSessionsTest(_KbBase):
         for sid in ("s1", "s2", "s3"):
             self._session(sid, [])
         state = self._state(processed=["s1"], pending=["s2"])
-        inc = _mine_select_sessions(self.kdir, self.logs, state, False, 10)
-        back = _mine_select_sessions(self.kdir, self.logs, state, True, 10)
+        inc = _mine_select_sessions(self.kdir, state, False, 10)
+        back = _mine_select_sessions(self.kdir, state, True, 10)
         self.assertEqual([r[0] for r in inc], ["s3"])
         self.assertEqual([r[0] for r in back], ["s2"])
 
     def test_backfill_never_reaches_a_pending_sid_that_left_the_disk(self):
         self._session("s1", [])
         state = self._state(pending=["s1", "ghost"])
-        back = _mine_select_sessions(self.kdir, self.logs, state, True, 10)
+        back = _mine_select_sessions(self.kdir, state, True, 10)
         self.assertEqual([r[0] for r in back], ["s1"])
 
     def test_the_selection_is_capped_and_a_cap_of_zero_selects_nothing(self):
@@ -225,15 +225,15 @@ class SelectSessionsTest(_KbBase):
             self._session(sid, [])
         state = self._state()
         self.assertEqual(
-            [r[0] for r in _mine_select_sessions(self.kdir, self.logs, state,
+            [r[0] for r in _mine_select_sessions(self.kdir, state,
                                                  False, 2)], ["s1", "s2"])
         self.assertEqual(
-            _mine_select_sessions(self.kdir, self.logs, state, False, 0), [])
+            _mine_select_sessions(self.kdir, state, False, 0), [])
 
     def test_each_row_carries_the_settled_flag(self):
         self._session("s1", [], settled=True)
         self._session("s2", [], settled=False)
-        rows = _mine_select_sessions(self.kdir, self.logs, self._state(),
+        rows = _mine_select_sessions(self.kdir, self._state(),
                                      False, 10)
         self.assertEqual([(r[0], r[2]) for r in rows],
                          [("s1", True), ("s2", False)])

@@ -5,6 +5,8 @@
 # prints nothing and exits 1 when unconfigured. 125: this session may use none; the
 # reason is on stderr, and NOBODY may look for another memory then. Every hook that
 # sources scripts/hooks/common.sh and scripts/hooks/codex-stream.py come through here.
+# With the word `logs` a second line: the folder for the logs of this program, as
+# kblayout.logs_dir() says it. In a session that is a private one, and it is made here.
 #
 # THIS IS A TWIN, NOT AN APPROXIMATION of agentware_lib.core.config.configresolve.
 # resolve_knowledge_dir. If the two disagree, the loop and the hooks write to DIFFERENT
@@ -200,14 +202,34 @@ aw_ask_python() {
   aw_find_python || return 1
   "$AW_PYTHON" -I -B -c 'import sys; sys.path.insert(0, sys.argv[1])
 import agentware_lib.core.config.sessionplace as place
-sys.exit(place.for_shell())' "$SCRIPT_DIR" </dev/null
+sys.exit(place.for_shell(sys.argv[2] == "logs"))' "$SCRIPT_DIR" "$WANT" </dev/null
 }
 
+# aw_say <memory> [folder for the logs]
+aw_say() {
+  printf '%s\n' "$1"
+  if [[ "$WANT" == logs ]]; then printf '%s\n' "${2:-$1/logs}"; fi
+}
+
+# aw_private_logs — into LOGS, for a session. An id of another form: Python knows.
+aw_private_logs() {
+  local id='^[0123456789abcdef]{20}$'
+  if [[ ! "$AW_RECORD_TEAM_ID" =~ $id ]]; then
+    LOGS="$(aw_ask_python)" || return 1
+    LOGS="$(aw_slashes "${LOGS#*$'\n'}")"
+  else
+    LOGS="$(aw_native "$HOME")/.memfor/private/$AW_RECORD_TEAM_ID/logs"
+  fi
+  (umask 077; mkdir -p "$LOGS") 2>/dev/null || :
+}
+
+WANT="${1:-}"
 # shellcheck source=aw-record
 . "$SCRIPT_DIR/aw-record"
 code=0; aw_record || code=$?
 case $code in
-  0) printf '%s\n' "$AW_RECORD_MEMORY"; exit 0 ;;
+  0) LOGS=""; if [[ "$WANT" == logs ]]; then aw_private_logs || exit 125; fi
+     aw_say "$AW_RECORD_MEMORY" "$LOGS"; exit 0 ;;
   125) printf '%s\n' "$AW_RECORD_SAYS" >&2; exit 125 ;;
 esac
 if [[ -n "$(aw_trim "${MEMFOR_START:-}${MEMFOR_TEAM:-}${MEMFOR_REPO:-}")" || -d "$HOME/.memfor/starts" ||
@@ -223,4 +245,4 @@ fi
 
 DIR="$(aw_resolve)" || exit 1
 [[ -z "$DIR" ]] && exit 1
-printf '%s\n' "$DIR"
+aw_say "$DIR"

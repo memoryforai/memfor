@@ -169,8 +169,7 @@ def after(func, code, begun=None):
         lines, code = _all(kdir, code)
     except Exception as exc:  # a program error here is no error of the command
         saver.reason_of(exc)
-        lines = saveanswer.faults(os.path.join(kdir, *saveanswer.LOG_REL.split("/")),
-                                  "the note is written")
+        lines = saveanswer.faults(kdir, "the note is written")
     if lines:
         sys.stderr.write("\n".join(dict.fromkeys(lines)) + "\n")
     return code

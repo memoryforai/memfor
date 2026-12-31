@@ -27,6 +27,7 @@ import subprocess
 import sys
 
 import agentware_lib.core.config as config
+import agentware_lib.core.kblayout as kblayout
 import agentware_lib.core.paths as paths
 import agentware_lib.core.routing as routing
 import agentware_lib.ops.gitlists as gitlists
@@ -54,8 +55,18 @@ def _dream_scheduler_log_path():
     `~/.agentware/logs/` only when the knowledge dir is unconfigured, so the
     generators are always deterministic and never emit a relative path."""
     kdir = config.resolve_knowledge_dir()
-    base = kdir if kdir else os.path.join(os.path.expanduser("~"), ".agentware")
-    return os.path.join(base, "logs", "dream-scheduler.log")
+    folder = kblayout.logs_dir(kdir) if kdir else os.path.join(
+        os.path.expanduser("~"), ".agentware", "logs")
+    return os.path.join(folder, "dream-scheduler.log")
+
+
+def _make_log_folder(log_path):
+    """For the log of a schedule, before its first run: launchd does not make it. The
+    private folder of a team is open to nobody else."""
+    kdir = config.resolve_knowledge_dir()
+    if kdir:
+        kblayout.log_file(kdir, "logs/" + os.path.basename(log_path))
+    os.makedirs(os.path.dirname(log_path), exist_ok=True)
 
 
 def _dream_schedule_hm(schedule):
@@ -179,7 +190,7 @@ def _dream_install_schedule(kdir, as_json):
         os.makedirs(os.path.dirname(path), exist_ok=True)
         # Create the gitignored scheduler-log dir so the scheduler's first run
         # has a valid StandardOutPath/redirection target (launchd won't create it).
-        os.makedirs(os.path.dirname(log_path), exist_ok=True)
+        _make_log_folder(log_path)
         with open(path, "w", encoding="utf-8", newline="\n") as f:
             f.write(content)
     except OSError as exc:
@@ -282,6 +293,7 @@ _EXPORTS = [
     "DREAM_NICE",
     "_dream_cli_path",
     "_dream_scheduler_log_path",
+    "_make_log_folder",
     "_dream_schedule_hm",
     "_dream_launchd_plist",
     "_dream_cron_line",

@@ -25,9 +25,9 @@ fi
 # nothing is written there.
 _no_memory=""
 if [[ -n "$KDIR" ]]; then _no_memory="$(aw_place_line "$KDIR")"; fi
-if [[ -z "$_no_memory" && -n "$KDIR" ]] && ! { mkdir -p "$KDIR/logs" && [[ -w "$KDIR/logs" ]]; } 2>/dev/null; then
+if [[ -z "$_no_memory" && -n "$KDIR" ]] && ! { mkdir -p "$(aw_log_dir)" && [[ -w "$(aw_log_dir)" ]]; } 2>/dev/null; then
   _warn="$_warn
-AGENTWARE_WARNING: '$KDIR/logs' is not writable, so this session is not being logged. Tell the operator."
+AGENTWARE_WARNING: '$(aw_log_dir)' is not writable, so this session is not being logged. Tell the operator."
 fi
 
 # Session id (feature 260713, Task 6): used to SEED this session's prefer-queue

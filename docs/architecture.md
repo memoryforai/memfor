@@ -96,7 +96,7 @@ _267 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.config.mysettings` | `tests/unit/core/test_mysettings.py` | 5 |
 | `agentware_lib.core.config.oldplace` | `tests/unit/core/test_oldplace.py` | 1 |
 | `agentware_lib.core.config.orgresolve` | `tests/unit/core/test_orgresolve.py` | 0 |
-| `agentware_lib.core.config.sessionplace` | `tests/unit/core/test_sessionplace.py` | 6 |
+| `agentware_lib.core.config.sessionplace` | `tests/unit/core/test_sessionplace.py` | 7 |
 | `agentware_lib.core.config.whichteam` | `tests/unit/core/test_whichteam.py` | 1 |
 | `agentware_lib.core.dates` | `tests/unit/core/test_dates.py` | 57 |
 | `agentware_lib.core.embedderapi` | `tests/unit/core/test_embedderapi.py` | 1 |
@@ -105,14 +105,14 @@ _267 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.frontmatter` | `tests/unit/core/test_frontmatter.py` | 34 |
 | `agentware_lib.core.gitio` | `tests/unit/core/test_gitio.py` | 29 |
 | `agentware_lib.core.jobrecord` | `tests/unit/core/test_jobrecord.py` | 8 |
-| `agentware_lib.core.kblayout` | `tests/unit/core/test_kblayout.py` | 27 |
+| `agentware_lib.core.kblayout` | `tests/unit/core/test_kblayout.py` | 51 |
 | `agentware_lib.core.linkedpath` | `tests/unit/core/test_linkedpath.py` | 7 |
 | `agentware_lib.core.livingprocs` | `tests/unit/core/test_livingprocs.py` | 1 |
 | `agentware_lib.core.mayuse` | `tests/unit/core/test_mayuse.py` | 3 |
 | `agentware_lib.core.notenames` | `tests/unit/core/test_notenames.py` | 13 |
 | `agentware_lib.core.orgidentity` | `tests/unit/core/test_orgidentity.py` | 2 |
 | `agentware_lib.core.orgkeys` | `tests/unit/core/test_orgkeys.py` | 25 |
-| `agentware_lib.core.paths` | `tests/unit/core/test_paths.py` | 48 |
+| `agentware_lib.core.paths` | `tests/unit/core/test_paths.py` | 49 |
 | `agentware_lib.core.personterminal` | `tests/unit/core/test_personterminal.py` | 4 |
 | `agentware_lib.core.pkgchannel` | `tests/unit/core/test_pkgchannel.py` | 6 |
 | `agentware_lib.core.pkghome` | `tests/unit/core/test_pkghome.py` | 10 |
@@ -124,8 +124,8 @@ _267 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.say` | `tests/unit/core/test_say.py` | 19 |
 | `agentware_lib.core.saystart` | `tests/unit/core/test_saystart.py` | 5 |
 | `agentware_lib.core.sayteam` | `tests/unit/core/test_sayteam.py` | 4 |
-| `agentware_lib.core.startrecord` | `tests/unit/core/test_startrecord.py` | 9 |
-| `agentware_lib.core.teamid` | `tests/unit/core/test_teamid.py` | 9 |
+| `agentware_lib.core.startrecord` | `tests/unit/core/test_startrecord.py` | 10 |
+| `agentware_lib.core.teamid` | `tests/unit/core/test_teamid.py` | 10 |
 | `agentware_lib.core.teamname` | `tests/unit/core/test_teamname.py` | 2 |
 | `agentware_lib.core.typedline` | `tests/unit/core/test_typedline.py` | 1 |
 | `agentware_lib.core.wholefile` | `tests/unit/core/test_wholefile.py` | 45 |
@@ -283,7 +283,7 @@ _267 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.ops.sessionparse.minerscan` | `tests/unit/ops/test_minerscan.py` | 2 |
 | `agentware_lib.ops.sessionparse.minerstate` | `tests/unit/ops/test_minerstate.py` | 5 |
 | `agentware_lib.ops.sessionparse.sessioncache` | `tests/unit/ops/test_sessioncache.py` | 2 |
-| `agentware_lib.ops.sessionparse.sessionread` | `tests/unit/ops/test_sessionread.py` | 0 |
+| `agentware_lib.ops.sessionparse.sessionread` | `tests/unit/ops/test_sessionread.py` | 4 |
 | `agentware_lib.ops.sessionparse.sessionusage` | `tests/unit/ops/test_sessionusage.py` | 1 |
 | `agentware_lib.ops.shelf` | `tests/unit/ops/test_shelf.py` | 7 |
 | `agentware_lib.ops.shelfcopy` | `tests/unit/ops/test_shelfcopy.py` | 4 |

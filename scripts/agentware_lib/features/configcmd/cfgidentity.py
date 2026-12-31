@@ -168,7 +168,8 @@ def _record_onboarding(args, as_json):
         sys.stdout.write("\n")
     else:
         print("Recorded onboarding event (mode=%s, user_handle=%s) -> "
-              "%s/logs/metrics.jsonl" % (mode, handle or "<unset>", kdir))
+              "%s" % (mode, handle or "<unset>",
+                      kblayout.log_file(kdir, "logs/metrics.jsonl")))
     return 0
 
 

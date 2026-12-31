@@ -37,13 +37,13 @@ Fan-in: 1 at landing (regen: python3 tests/_manifest_gen.py --write).
 """
 
 import json
-import os
 import time
 
 import agentware_lib.core.config as config
 import agentware_lib.knowledge.index as index
 from agentware_lib.core.config import resolve_knowledge_dir
 from agentware_lib.core.dates import _now_iso
+import agentware_lib.core.kblayout as kblayout
 from agentware_lib.core.projectcontext import _canonical_project_key, _resolve_context
 from agentware_lib.ops.planauthor.plankernelpath import _pref_hits_kernel
 from agentware_lib.ops.prefergate import _pref_loosens_gate
@@ -54,6 +54,7 @@ from agentware_lib.ops.preferqueue import (
     _prefer_cand_fp,
     _prefer_queue_lock,
     _prefer_queue_records,
+    _prefer_queues,
 )
 from agentware_lib.ops.premisecheck import (
     _transcript_recurrence_gate,
@@ -392,7 +393,7 @@ def _mine_advance_state(state, read):
     left pending so a later window re-scans it, which is why an in-flight session's
     recovery is never missed by being seen too early.
     """
-    for key in ("prompts", "metrics"):
+    for key in read["new_offsets"]:
         state["offsets"][key] = max(int(state["offsets"].get(key) or 0),
                                     int(read["new_offsets"][key]))
     processed = set(state.get("processed_sessions") or [])
@@ -433,9 +434,8 @@ def _transcript_mine(kdir, backfill=False, session_cap=None):
         read = _transcript_mine_read(kdir, peek, backfill, session_cap)
     except Exception:
         return 0
-    qpath = os.path.join(kdir, PREFER_QUEUE_REL)
     try:
-        os.makedirs(os.path.dirname(qpath), exist_ok=True)
+        qpath = kblayout.log_file(kdir, PREFER_QUEUE_REL)
     except OSError:
         return 0
     # The memory's lock first, then the queue's: the same order everywhere.
@@ -454,9 +454,9 @@ def _transcript_mine(kdir, backfill=False, session_cap=None):
                                                      read["metrics"], kdir,
                                                      err_emitted,
                                                      _transcript_errrec_gate())
-            seen = _transcript_queue_fps(qpath)
-            seen |= _prefer_archive_fingerprints(
-                os.path.join(kdir, PREFER_QUEUE_ARCHIVE_REL))
+            seen = set().union(*map(_transcript_queue_fps, _prefer_queues(kdir)),
+                               *map(_prefer_archive_fingerprints, kblayout.log_files(
+                                   kdir, PREFER_QUEUE_ARCHIVE_REL)))
             out_lines = _mine_new_lines(cands, seen)
             if out_lines:                          # APPEND before the state write
                 with open(qpath, "a", encoding="utf-8", newline="\n") as qf:

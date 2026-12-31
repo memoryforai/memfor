@@ -20,6 +20,7 @@ import unittest
 from unittest import mock
 
 import agentware_lib.core.config as config
+import agentware_lib.core.teamid as teamid
 
 RESOLVER = os.path.join(REPO_ROOT, "scripts", "aw-knowledge-dir").replace("\\", "/")
 HOOKS = os.path.join(REPO_ROOT, "scripts", "hooks").replace("\\", "/")
@@ -199,27 +200,30 @@ class HookTest(ShellTestCase):
                 self.assertEqual(self.everything(), before)
         self.assertEqual(self.repo_local(), engine)
 
-    def test_a_session_logs_into_its_own_memory(self):
-        """Not into the default, and not where a variable of the shell pointed before."""
+    def test_a_session_logs_for_its_own_team(self):
+        """Not for the default, and not where a variable of the shell pointed before. The
+        log lies in the private files of the team, and no memory gets a byte."""
         for team in ("ops", "ui"):
             self.ready(self.memory("work", team))
         self.ready(self.memory("memories", "personal"))
         chat = Session(self)
         inside = self.session(cases.ALIVE, pid=chat.pid)
-        others = [self.memory("work", "ui"), self.memory("memories", "personal")]
+        ops = self.memory("work", "ops")
+        memories = [ops, self.memory("work", "ui"), self.memory("memories", "personal")]
         self.write(os.path.join(self.shop, "t.jsonl"), "{}\n")
         before = {p: d for p, d in self.everything().items()
-                  if any(p.startswith(other) for other in others)}
+                  if any(p.startswith(memory) for memory in memories)}
         event = json.dumps({"session_id": CHAT, "prompt": "marker", "cwd": self.shop})
         said = chat.run(
             "import subprocess\nsys.stdout.write(subprocess.run(%r, input=%r, stdout="
             "subprocess.PIPE, stderr=subprocess.STDOUT).stdout.decode())"
             % ([BASH, HOOKS + "/log-prompt.sh"], event.encode()), inside)
-        with open(os.path.join(self.memory("work", "ops"), "logs", "prompts.log"),
-                  encoding="utf-8") as f:
-            self.assertIn("marker", f.read(), said)
+        private = os.path.join(startrecord.home(), "private")
+        self.assertEqual(os.listdir(private), [teamid.read(ops)], said)
+        self.assertIn(b"marker", self.read(os.path.join(
+            private, teamid.read(ops), "logs", "prompts.log")), said)
         self.assertEqual({p: d for p, d in self.everything().items()
-                          if any(p.startswith(other) for other in others)}, before)
+                          if any(p.startswith(memory) for memory in memories)}, before)
 
 
 # --- the loop -----------------------------------------------------------------------------

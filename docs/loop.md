@@ -344,9 +344,9 @@ isn't attached (e.g. a backgrounded or remote run), follow a session's live log
 directly. Tail the newest session:
 
 ```bash
-KDIR="$(scripts/aw-knowledge-dir)"
-sid="$(ls -t "$KDIR/logs/sessions" | head -1)"
-tail -f "$KDIR/logs/sessions/$sid/live.md"
+LOGS="$(scripts/aw-knowledge-dir logs | sed -n 2p)"
+sid="$(ls -t "$LOGS/sessions" | head -1)"
+tail -f "$LOGS/sessions/$sid/live.md"
 ```
 
 `live.md` is the human-readable stream (`[ts] 🔧 <tool> <input summary> → ok|ERR`);

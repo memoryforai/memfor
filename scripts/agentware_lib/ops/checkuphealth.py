@@ -58,6 +58,7 @@ from agentware_lib.core.config import (
 from agentware_lib.core.dates import _iso_to_epoch, _now_iso
 from agentware_lib.core.frontmatter import _resolve_operator_handle
 from agentware_lib.core.gitio import REPO_ROOT, _git
+import agentware_lib.core.kblayout as kblayout
 from agentware_lib.core.routing import resolve_dream, resolve_user_handle
 from agentware_lib.core.pkghome import _PkgStateError
 from agentware_lib.core.pkgstate import _pkg_state_read
@@ -209,7 +210,14 @@ def _checkup_parse_journal(kdir):
     values are captured — booleans (True/False) and dash placeholders naturally
     fail float() and are skipped; failed_tests/reason carry spaces and are excluded
     by the space-free rule. Read-only; tolerant of a missing/garbled journal ([])."""
-    path = os.path.join(kdir, DREAM_JOURNAL_REL)
+    found = [_checkup_parse_cycles(path)
+             for path in kblayout.log_files(kdir, DREAM_JOURNAL_REL)]
+    if all(found):   # several logs of one memory: one after the other in time
+        return sorted(sum(found, []), key=lambda cycle: cycle["ts"])
+    return sum(found, [])
+
+
+def _checkup_parse_cycles(path):
     try:
         with open(path, "r", encoding="utf-8") as f:
             text = f.read()

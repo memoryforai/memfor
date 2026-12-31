@@ -73,6 +73,17 @@ START_ROWS = (
      "(`core.jobrecord`), and only for a memory that this very process has made",
      LOCAL, 23, "tests.unit.core.test_jobrecord",
      "take any folder for a job: a lane then works in the memory of another team"),
+    ("kb:the-logs-of-a-session-are-private", "kb_integrity",
+     "Prompts, chat texts, the tool log and the metrics of a session go to the private "
+     "files of its team (`core.kblayout.logs_dir`, `scripts/aw-knowledge-dir logs`), "
+     "never into the memory, which others can read",
+     LOCAL, 25, "tests.unit.core.test_kblayout",
+     "ask only for the memory: a pushed link publishes what was typed in the chat"),
+    ("kb:every-report-reads-the-old-logs-and-the-new", "kb_integrity",
+     "Usage, retrieval, loop and night reports, the dashboard, the miner and the queue "
+     "of preferences read the private logs and those of before below the memory",
+     LOCAL, 25, "tests.integration.test_private_logs",
+     "read only the first place: after the switch every number stands still"),
     ("kb:a-refusal-ends-the-command", "kb_integrity",
      "Every command of the parser ends with its refusal and exit code 125 if the session "
      "may not use the memory, also if some part of it took that for \"no memory\"; no file "
@@ -136,6 +147,18 @@ START_PROBES = {
         "path": "scripts/hooks/common.sh",
         "find": "    aw_refused || printf '%s' \"$AW_REPO_ROOT/.agentware-logs\"",
         "replace": "    printf '%s' \"$AW_REPO_ROOT/.agentware-logs\""
+    },
+    "kb:the-logs-of-a-session-are-private": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/core/kblayout.py",
+        "find": "    if place is not None and place.team_id \\\n",
+        "replace": "    if False and place.team_id \\\n"
+    },
+    "kb:every-report-reads-the-old-logs-and-the-new": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/core/kblayout.py",
+        "find": "        found.append(private)\n",
+        "replace": "        pass\n"
     },
     "kb:a-job-has-a-record-of-its-own": {
         "kind": "replace",

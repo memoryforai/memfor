@@ -11,7 +11,7 @@ Does NOT own: the order that decides (agentware_lib.core.config.whichteam); the 
 of a session (agentware_lib.core.mayuse); today's lookup (agentware_lib.core.config.
 configresolve and .orgresolve, which call place()).
 Layer deps: core -> core only (config, config.mysettings, config.whichteam, jobrecord,
-mayuse, orgkeys, saystart, startrecord).
+kblayout, mayuse, orgkeys, saystart, startrecord).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 Where nobody has typed `memfor setup` and no start is involved, place() says None, and
@@ -29,6 +29,7 @@ import agentware_lib.core.config as config
 import agentware_lib.core.config.mysettings as mysettings
 import agentware_lib.core.config.whichteam as whichteam
 import agentware_lib.core.jobrecord as jobrecord
+import agentware_lib.core.kblayout as kblayout
 import agentware_lib.core.mayuse as mayuse
 import agentware_lib.core.orgkeys as orgkeys
 import agentware_lib.core.saystart as saystart
@@ -187,15 +188,17 @@ def answered():
         Command.now.refused = None
 
 
-def for_shell():
-    """The memory for `scripts/aw-knowledge-dir`, on standard output; the exit code is 0,
-    3 if there is none, or that of a refusal, which goes to standard error."""
+def for_shell(logs=False):
+    """The memory for `scripts/aw-knowledge-dir`, on standard output, and with `logs` a
+    second line, where its logs go; the exit code is 0, 3 if there is none, or that of a
+    refusal, which goes to standard error."""
     try:
         memory = config.resolve_knowledge_dir()
+        lines = [memory or ""] + ([kblayout.logs_dir(memory)] if logs and memory else [])
     except startrecord.Refused as refused:
         sys.stderr.buffer.write(("%s\n" % refused).encode("utf-8", "replace"))
         return refused.code
-    sys.stdout.buffer.write(os.fsencode(memory or ""))
+    sys.stdout.buffer.write(os.fsencode("\n".join(lines)))
     return 0 if memory else 3
 
 

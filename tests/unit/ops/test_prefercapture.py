@@ -350,7 +350,7 @@ class WorkorderQueueHitsTest(unittest.TestCase):
     def setUp(self):
         self.kdir = tempfile.mkdtemp(prefix="aw_cap_hits_")
         self.addCleanup(shutil.rmtree, self.kdir, True)
-        self.qpath = os.path.join(self.kdir, capture.PREFER_QUEUE_REL)
+        self.qpath = os.path.join(self.kdir, "logs/steering/prefer-queue.jsonl")
         os.makedirs(os.path.dirname(self.qpath), exist_ok=True)
 
     def _write_queue(self, recs):

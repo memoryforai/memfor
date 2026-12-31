@@ -35,6 +35,7 @@ import agentware_lib.ops.freshness as _freshness
 # modular core produced — a whole detection silently missing from a report whose
 # entire job is to surface what nobody is looking at.
 from agentware_lib.core.dates import _iso_to_epoch
+import agentware_lib.core.kblayout as kblayout
 from agentware_lib.knowledge.freshsignals import STALE_MAX_AGE_DAYS
 from agentware_lib.knowledge.index import load_index
 from agentware_lib.knowledge.worklog import scan_worklog
@@ -193,11 +194,9 @@ def _dream_write_detect_report(kdir, body):
     relative report path on success, else None. Overwrites (not appends) so the
     'latest' report is byte-stable for unchanged inputs (INV-1)."""
     try:
-        path = os.path.join(kdir, DREAM_REPORT_REL)
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "w", encoding="utf-8", newline="\n") as f:
+        with open(kblayout.log_file(kdir, DREAM_REPORT_REL), "w", encoding="utf-8", newline="\n") as f:
             f.write(body)
-        return DREAM_REPORT_REL
+        return kblayout.shown_log(kdir, DREAM_REPORT_REL)
     except OSError:
         return None
 

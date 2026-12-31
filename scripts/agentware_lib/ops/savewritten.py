@@ -103,7 +103,7 @@ class Save:
         except Exception as exc:  # the note is written, and the command has done its work
             saver.reason_of(exc)
             return saveanswer.faults(
-                saveanswer.log_of(self.folder, self.team), saveanswer.true_of(
+                saveanswer.memory_of(self.folder, self.team), saveanswer.true_of(
                     self.folder, self.answer, self.sent, self.files()),
                 self.files()), code
 

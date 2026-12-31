@@ -22,11 +22,11 @@
 #     touched. Field names lean on OpenTelemetry GenAI conventions (gen_ai.*)
 #     where natural so the channel is later exportable.
 #
-# Path: lives under the knowledge dir's logs/ (the SAME tree `metrics` reads, i.e.
-# os.path.join(kdir, "logs", "metrics.jsonl")). Falls back to the in-repo docs
+# Path: lies where the hooks log too (args.sh, LOGS_DIR; `metrics` reads there and
+# in the knowledge dir's own logs/). Falls back to the in-repo docs
 # dir's .loop/ when no knowledge dir is configured (agentware self-development).
-if [[ -n "$KDIR" ]]; then
-  METRICS_LOG="$KDIR/logs/metrics.jsonl"
+if [[ -n "${LOGS_DIR:-}" ]]; then
+  METRICS_LOG="$LOGS_DIR/metrics.jsonl"
 else
   METRICS_LOG="$DOCS_DIR/.loop/metrics.jsonl"
 fi

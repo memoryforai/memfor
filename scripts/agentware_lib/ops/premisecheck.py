@@ -47,6 +47,7 @@ Fan-in: 1 (modules that import this; see catalog/modules.json depended_on_by; re
 
 import os
 
+import agentware_lib.core.kblayout as kblayout
 from agentware_lib.core.config import (
     _read_config_key,
     resolve_knowledge_dir,
@@ -56,12 +57,12 @@ from agentware_lib.ops.sessionparse.minerfolds import (
     MINER_RECURRENCE_N,
     _parse_prompts_records,
     _transcript_is_err_status,
-    _transcript_list_session_ids,
     _transcript_norm_key,
     _transcript_read_live,
     _transcript_recurrence_gate,
     _transcript_recurrence_relevant,
 )
+from agentware_lib.ops.sessionparse.sessionread import session_dirs
 
 
 def _cite_in_index(cite, kdir):
@@ -273,7 +274,12 @@ def _eval_check_path(parsed, kdir):
     return _eval_path_mtime_before(cand, rel, iso, exists)
 
 
-def _corpus_metric_recurrence_keys(logs):
+def _text_of(path):
+    with open(path, "rb") as f:
+        return f.read().decode("utf-8", "replace")
+
+
+def _corpus_metric_recurrence_keys(*logs):
     """FOLD 1 — how many normalised prompt keys reach MINER_RECURRENCE_N DISTINCT
     sessions AND pass the F-C relevance gate. int, or None when the SOURCE is
     unavailable.
@@ -291,12 +297,12 @@ def _corpus_metric_recurrence_keys(logs):
     were a total is how a grounded premise gets falsified by a corpus fault. A
     prompts.log that is present and parses to nothing is a genuine 0.
     """
-    logp = os.path.join(logs, "prompts.log")
-    if not os.path.isfile(logp):
+    logps = [os.path.join(folder, "prompts.log") for folder in logs]
+    logps = [logp for logp in logps if os.path.isfile(logp)]
+    if not logps:
         return None   # source absent -> uncheckable (fail-open), not a 0
     try:
-        with open(logp, "rb") as f:
-            raw = f.read().decode("utf-8", "replace")
+        raw = "".join(map(_text_of, logps))
     except OSError:
         return None
     gate = _transcript_recurrence_gate()
@@ -319,7 +325,7 @@ def _corpus_metric_recurrence_keys(logs):
                and _transcript_recurrence_relevant(key, gate))
 
 
-def _corpus_metric_error_records(kdir, logs):
+def _corpus_metric_error_records(kdir):
     """FOLD 2 — how many ERR-status records the KB's OWN session live.jsonl files
     carry. int, or None when NOT ONE session live.jsonl exists.
 
@@ -334,8 +340,8 @@ def _corpus_metric_error_records(kdir, logs):
     raise AttributeError inside a gate the loop pre-hook runs.
     """
     n, any_live = 0, False
-    for sid in _transcript_list_session_ids(kdir):
-        lpath = os.path.join(logs, "sessions", sid, "live.jsonl")
+    for _sid, sdir in session_dirs(kdir):
+        lpath = os.path.join(sdir, "live.jsonl")
         if not os.path.isfile(lpath):
             continue
         any_live = True
@@ -365,13 +371,13 @@ def _premise_corpus_metric_value(metric, kdir):
     PRESENCE), not the reconciled corpus-wide total."""
     if not kdir:
         return None
-    logs = os.path.join(kdir, "logs")
-    if not os.path.isdir(logs):
+    logs = [folder for folder in kblayout.logs_dirs(kdir) if os.path.isdir(folder)]
+    if not logs:
         return None
     if metric == "recurrence-keys-at-n":
-        return _corpus_metric_recurrence_keys(logs)
+        return _corpus_metric_recurrence_keys(*logs)
     if metric == "claude-error-records":
-        return _corpus_metric_error_records(kdir, logs)
+        return _corpus_metric_error_records(kdir)
     return None
 
 

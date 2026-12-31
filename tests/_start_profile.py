@@ -27,6 +27,7 @@ START_MODULES = (
     ("tests.integration.test_own_places", SYSTEMS, ""),
     ("tests.integration.test_printed_lines", SYSTEMS, ""),
     ("tests.integration.test_private_inside", SYSTEMS, ""),
+    ("tests.integration.test_private_logs", SYSTEMS, ""),
     ("tests.integration.test_private_stays", SYSTEMS, ""),
     ("tests.integration.test_record_twin", SYSTEMS, ""),
     ("tests.integration.test_session_lookup", SYSTEMS, ""),

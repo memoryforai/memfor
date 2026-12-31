@@ -43,10 +43,12 @@ import sys
 import time
 
 from agentware_lib.core.config import require_knowledge_dir, resolve_knowledge_dir
+import agentware_lib.core.kblayout as kblayout
 from agentware_lib.core.paths import REPO_ROOT
 import agentware_lib.ops.gitlists as gitlists
 from agentware_lib.features.dreamsched import (
     DREAM_NICE,
+    _make_log_folder,
     _refuse_without_crontab,
 )
 from agentware_lib.features.pkgupdater import (
@@ -91,8 +93,9 @@ def _tick_scheduler_log_path():
     """Gitignored tick scheduler log (DISTINCT from dream's), under the KB's
     logs/ (already gitignored) or ~/.agentware/logs/ when unconfigured."""
     kdir = resolve_knowledge_dir()
-    base = kdir if kdir else os.path.join(os.path.expanduser("~"), ".agentware")
-    return os.path.join(base, "logs", "tick-scheduler.log")
+    folder = kblayout.logs_dir(kdir) if kdir else os.path.join(
+        os.path.expanduser("~"), ".agentware", "logs")
+    return os.path.join(folder, "tick-scheduler.log")
 
 
 def _tick_launchd_plist(cli_path, log_path=None, interval=TICK_INTERVAL_SEC):
@@ -208,7 +211,7 @@ def _tick_install_schedule(kdir, as_json, jobs=None):
         platform = "cron"
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        os.makedirs(os.path.dirname(log_path), exist_ok=True)
+        _make_log_folder(log_path)
         with open(path, "w", encoding="utf-8", newline="\n") as f:
             f.write(content)
     except OSError as exc:

@@ -207,7 +207,7 @@ def _tell(folder, team, answer, lists):
     """What a person reads of this save besides its commit: on the error output."""
     said = [say.saved(situation, **parts) for situation, parts in answer.notes + lists
             if not saveanswer.is_fault(situation, parts)]
-    said += saveanswer.faults(saveanswer.log_of(folder, team), (
+    said += saveanswer.faults(saveanswer.memory_of(folder, team), (
         "the notes are written" if answer.failed else "the notes are saved"))
     if answer.aside:
         said.append(say.saved(answer.aside[0], **answer.aside[1]))
