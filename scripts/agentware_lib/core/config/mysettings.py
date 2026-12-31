@@ -236,8 +236,10 @@ def real_folder(folder):
 
 
 def may_name(name):
-    """Can a repository have this name? It stands before the slash in `work/ui`."""
-    return name.isprintable() and re.match(r"[^-./\\\s][^/\\]*\Z", name) is not None
+    """Can a repository have this name? It stands before the slash in `work/ui`. NAME
+    itself comes from a printed line that was typed as it stands."""
+    return name.isprintable() and re.match(
+        r"(?!NAME\Z)[^-./\\\s][^/\\]*\Z", name) is not None
 
 
 def enter_repository(data, name, folder, me, address=None):

@@ -210,6 +210,7 @@ class MeTest(AnswerTestCase):
     def test_who_asks(self):
         with mock.patch.object(routing, "resolve_user_handle", lambda: "ben"):
             self.assertEqual(saveanswer.me().who, "ben")
+            self.assertEqual(saveanswer.me("cleo").who, "cleo", "a setup knows it better")
         with mock.patch.object(routing, "resolve_user_handle", lambda: None):
             self.assertEqual(saveanswer.me().who, "ana")
             with mock.patch.dict(os.environ):

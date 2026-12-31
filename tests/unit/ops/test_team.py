@@ -311,7 +311,7 @@ class TeamListTest(_TeamCase):
 class TeamJoinTest(_TeamCase):
 
     def test_create_scaffolds_a_team_that_does_not_exist(self):
-        rc, out, err = self.run_cmd(team_cmd="create", name="platform")
+        rc, out, err = self.run_cmd(team_cmd="create", name="platform", set_default=True)
         self.assertEqual((rc, err), (
             0, "memfor: saved: teams/platform/MAIN.md and 9 more.\n"
                "memfor: To open chats with it, type once:  %s setup\n"
@@ -379,8 +379,9 @@ class TeamJoinTest(_TeamCase):
                           (team.orgkeys.ORG_ROOT_KEY, self.org)])
 
     def test_no_set_default_persists_nothing(self):
-        self.run_cmd(team_cmd="create", name="platform", set_default=False)
+        _rc, _out, err = self.run_cmd(team_cmd="create", name="platform", set_default=False)
         self.assertEqual(self.config_writes, [])
+        self.assertNotIn("To open chats", err, "a setup would not find this team")
 
     def test_set_default_defaults_to_true_when_the_attribute_is_absent(self):
         # The handler reads it with getattr(..., True), so a caller that never

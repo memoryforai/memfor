@@ -25,7 +25,49 @@ that you own completely, and how everything is tracked deterministically.
 
 ---
 
+## From the clone to the second chat
+
+For a computer on which nothing is set up yet. You need git, jq, Python 3 and Claude Code or
+Codex, signed in. `memfor` alone is no command yet, so each line here begins with the folder
+of the clone. The lines that memfor prints do so too: copy them as they are.
+
+1. Clone this repository into your home folder, as the [README](../README.md#quickstart) says.
+   It lies in `~/memfor` then and stays there.
+2. Type `~/memfor/scripts/memfor setup`. It asks one question: where your memory goes
+   (`~/memfor-notes/personal`), what you are called in it, and which program opens. Answer
+   `y`. You already have a memory on a server? Answer `n`; it prints the two lines for that.
+3. Go to the folder of a project and type `~/memfor/scripts/memfor`. A chat opens. The first
+   time, Claude Code or Codex asks whether you trust the folder `~/memfor`. Say yes: from
+   there it gets the rules of memfor, and without them no chat opens and nothing is saved.
+   Your project stays open to the chat beside it.
+4. Work in the chat. When something is worth keeping, say so: "remember that …". Close the
+   chat and type the same line again, in this project or another one. The new chat knows what
+   the first one has kept.
+5. Your memory lies only on this computer so far. A second copy, on a private git server or
+   in a folder on another drive:
+   `~/memfor/scripts/memfor setup repo personal --address ADDRESS-OR-FOLDER`
+
+`~/memfor/scripts/memfor status` says at any time where your notes go, and what keeps a note
+from git or from the second copy. `~/memfor/scripts/memfor setup` can be typed again whenever
+you like: it does only what is missing, and it never deletes a memory.
+
+| You want | Type |
+|---|---|
+| go on with the last chat, in Claude Code | `~/memfor/scripts/memfor -- --continue` |
+| go on with the last chat, in Codex | `~/memfor/scripts/memfor -- resume --last` |
+| a memory of its own for other work, here called ui | `~/memfor/scripts/agentware team create ui` |
+| a chat in that memory | `~/memfor/scripts/memfor --team ui` |
+| another team or program for new chats | `~/memfor/scripts/memfor setup default --team TEAM --harness codex` |
+| set up the other program, or try one again | `~/memfor/scripts/memfor setup harness codex` |
+| enter a memory that you have cloned | `~/memfor/scripts/memfor setup repo NAME FOLDER --me HANDLE` |
+| name the new folder of a memory | `~/memfor/scripts/memfor setup repo NAME NEW-FOLDER` |
+
+---
+
 ## One-time setup
+
+This is the way of before. It makes a memory that `memfor` cannot open yet. For a new
+memory take [From the clone to the second chat](#from-the-clone-to-the-second-chat).
 
 1. Clone the package and `cd` into it.
 2. Run your agent runtime — `claude` (Claude Code) or `codex` (OpenAI Codex).

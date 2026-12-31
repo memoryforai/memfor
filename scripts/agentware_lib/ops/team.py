@@ -382,15 +382,16 @@ def _set_default(org_root, team):
         config._set_config_value(orgkeys.ORG_ROOT_KEY, org_root)
 
 
-def _known_from_now_on(org_root, team, handle):
+def _known_from_now_on(org_root, team, handle, is_default=True):
     """Enter the team into the settings of this computer -> sentences for the person.
 
     Without settings nobody is switched over: they begin when he types `memfor setup`.
     A chat changes none of them, so there the person gets the line for his terminal.
     The team is made already, so whatever is wrong here is told and is no refusal.
+    With `--no-set-default` nothing here leads to the team, so a setup would not find it.
     """
     if not mysettings.is_there():
-        return [sayteam.said("next")]
+        return [sayteam.said("next")] if is_default else []
     if startrecord.may_use(None, False) is not None:
         return [sayteam.said("not entered", team=team, root=org_root,
                              why="a chat does not change them")]
@@ -465,9 +466,10 @@ def _team_joined(args, sub, org_root, handle, as_json, team):
     lines += more
     if made and len(load_registry(org_root)["teams"]) > 1:
         lines.append(sayteam.said("one more"))
-    if getattr(args, "set_default", True) and not mysettings.is_there():
+    is_default = getattr(args, "set_default", True)
+    if is_default and not mysettings.is_there():
         _set_default(org_root, team)
-    lines += _known_from_now_on(org_root, team, handle)
+    lines += _known_from_now_on(org_root, team, handle, is_default)
     if lines:
         sys.stderr.write("\n".join(dict.fromkeys(lines)) + "\n")
     if as_json:

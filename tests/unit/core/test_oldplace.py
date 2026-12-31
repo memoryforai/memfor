@@ -53,6 +53,26 @@ class FindTest(HomeTestCase):
         os.remove(self.old_config)
         self.assertIsNone(oldplace.find())
 
+    def test_without_the_variables_of_this_terminal(self):
+        self.write(self.old_config, "%s=/r\n%s=ops\n" % (ROOT, TEAM))
+        with mock.patch.dict(os.environ, {DIRECT: "/d", TEAM: "ui"}):
+            self.assertEqual(oldplace.without_variables(),
+                             (os.path.abspath("/r/teams/ops"), "config.env", False))
+        os.remove(self.old_config)
+        with mock.patch.dict(os.environ, {DIRECT: "/d"}):
+            self.assertIsNone(oldplace.without_variables())
+
+    def test_every_name_also_a_hidden_one(self):
+        """The variable hides the file, the direct name hides the repository."""
+        self.write(self.old_config, "%s=/one\n%s=/r\n%s=ops\n" % (DIRECT, ROOT, TEAM))
+        self.assertEqual(oldplace.every(), [(os.path.abspath("/one"), False),
+                                            (os.path.abspath("/r"), True)])
+        with mock.patch.dict(os.environ, {DIRECT: "/d", ROOT: "/r"}):
+            self.assertEqual(oldplace.every(), [
+                (os.path.abspath("/d"), False), (os.path.abspath("/one"), False),
+                (os.path.abspath("/r"), True)])
+            self.assertIn(oldplace.find().folder, [f for f, _root in oldplace.every()])
+
 
 class AroundTest(HomeTestCase):
 

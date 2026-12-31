@@ -335,6 +335,11 @@
     {
       "layer": "lib",
       "line_cap": 600,
+      "path": "scripts/agentware_lib/core/saysetup.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
       "path": "scripts/agentware_lib/core/saystart.py"
     },
     {
@@ -675,6 +680,11 @@
     {
       "layer": "lib",
       "line_cap": 600,
+      "path": "scripts/agentware_lib/features/placesetup.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
       "path": "scripts/agentware_lib/features/planbackfill.py"
     },
     {
@@ -711,6 +721,26 @@
       "layer": "lib",
       "line_cap": 600,
       "path": "scripts/agentware_lib/features/setupcmd.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
+      "path": "scripts/agentware_lib/features/setupcopy.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
+      "path": "scripts/agentware_lib/features/setupfound.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
+      "path": "scripts/agentware_lib/features/setupharness.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
+      "path": "scripts/agentware_lib/features/setuprepo.py"
     },
     {
       "layer": "lib",
@@ -890,6 +920,11 @@
     {
       "layer": "lib",
       "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/asking.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
       "path": "scripts/agentware_lib/ops/audit.py"
     },
     {
@@ -931,6 +966,11 @@
       "layer": "lib",
       "line_cap": 600,
       "path": "scripts/agentware_lib/ops/codexopts.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/codexrules.py"
     },
     {
       "layer": "lib",
@@ -3065,6 +3105,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/integration/test_new_person.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/integration/test_night_keeps_chats.py"
     },
     {
@@ -3186,6 +3231,16 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/integration/test_session_shell.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/integration/test_setup.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/integration/test_setup_session.py"
     },
     {
       "layer": "tests",
@@ -3470,6 +3525,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/core/test_saysetup.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/core/test_saystart.py"
     },
     {
@@ -3591,6 +3651,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/features/_schemaguard_support.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/features/_setup_support.py"
     },
     {
       "layer": "tests",
@@ -3825,6 +3890,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/features/test_placesetup.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/features/test_plan_graph.py"
     },
     {
@@ -3891,6 +3961,26 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/features/test_setupcmd_profile.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/features/test_setupcopy.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/features/test_setupfound.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/features/test_setupharness.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/features/test_setuprepo.py"
     },
     {
       "layer": "tests",
@@ -4245,6 +4335,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/ops/test_asking.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/ops/test_audit.py"
     },
     {
@@ -4296,6 +4391,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/ops/test_codexopts.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/ops/test_codexrules.py"
     },
     {
       "layer": "tests",
@@ -5899,6 +5999,7 @@
       ],
       "depended_on_by": [
         "agentware_lib.cli",
+        "agentware_lib.features.placesetup",
         "agentware_lib.ops.startcmd",
         "agentware_lib.ops.statuscmd"
       ],
@@ -6133,12 +6234,17 @@
         "agentware_lib.core.config.sessionplace",
         "agentware_lib.core.config.whichteam",
         "agentware_lib.core.mayuse",
+        "agentware_lib.features.placesetup",
+        "agentware_lib.features.setupfound",
+        "agentware_lib.features.setupharness",
+        "agentware_lib.features.setuprepo",
         "agentware_lib.ops.closedplaces",
         "agentware_lib.ops.gate",
         "agentware_lib.ops.harnessopts",
         "agentware_lib.ops.metrics.usageday",
         "agentware_lib.ops.metrics.usagedue",
         "agentware_lib.ops.namedplaces",
+        "agentware_lib.ops.savelook",
         "agentware_lib.ops.startcmd",
         "agentware_lib.ops.statuscmd",
         "agentware_lib.ops.team"
@@ -6168,12 +6274,16 @@
         "_full",
         "_lines_of",
         "_said",
+        "every",
         "find",
         "repository_around",
-        "team_names"
+        "team_names",
+        "without_variables"
       ],
       "depended_on_by": [
-        "agentware_lib.core.config.whichteam"
+        "agentware_lib.core.config.whichteam",
+        "agentware_lib.features.placesetup",
+        "agentware_lib.features.setupfound"
       ],
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [
@@ -6183,7 +6293,7 @@
       "layer": "core",
       "name": "agentware_lib.core.config.oldplace",
       "not_owns": "the lookup that the commands of today use (agentware_lib.core.config. configresolve; a test holds the two together); whether a memory is there at all (agentware_lib.core.placecheck); what follows from the answer (…config.whichteam).",
-      "owns": "find(), the folder that today's variables and config.env name, with the one name that says it; repository_around() and team_names(), about the memory there.",
+      "owns": "find(), the folder that today's variables and config.env name, with the one name that says it; without_variables(), that of config.env alone; every(), all of them, for `memfor setup`; repository_around() and team_names(), about the memory there.",
       "path": "scripts/agentware_lib/core/config/oldplace.py",
       "test_file": "tests/unit/core/test_oldplace.py",
       "test_file_present": true,
@@ -6237,6 +6347,7 @@
         "agentware_lib.core.kblayout",
         "agentware_lib.features.aftercommand",
         "agentware_lib.features.migratecmd",
+        "agentware_lib.features.placesetup",
         "agentware_lib.knowledge.index.indexlock",
         "agentware_lib.ops.memorymake",
         "agentware_lib.ops.metrics.usagecount",
@@ -6308,6 +6419,8 @@
       "depended_on_by": [
         "agentware_lib.core.cmdline",
         "agentware_lib.core.config.sessionplace",
+        "agentware_lib.features.placesetup",
+        "agentware_lib.features.setupharness",
         "agentware_lib.ops.startcmd",
         "agentware_lib.ops.statuscmd"
       ],
@@ -6774,6 +6887,7 @@
         "agentware_lib.features.pkgupdater",
         "agentware_lib.features.proposals.proposalreport",
         "agentware_lib.features.setupcmd",
+        "agentware_lib.features.setuprepo",
         "agentware_lib.knowledge.attach",
         "agentware_lib.knowledge.curation.curationingest",
         "agentware_lib.knowledge.index.indexlock",
@@ -6839,6 +6953,7 @@
         "agentware_lib.core.foreignfolder",
         "agentware_lib.core.mayuse",
         "agentware_lib.core.placecheck",
+        "agentware_lib.features.setuprepo",
         "agentware_lib.features.skilllock",
         "agentware_lib.knowledge.curation.curationingest",
         "agentware_lib.knowledge.index.indexrebuild",
@@ -6927,6 +7042,7 @@
         "agentware_lib.core.config.sessionplace",
         "agentware_lib.core.config.whichteam",
         "agentware_lib.core.startrecord",
+        "agentware_lib.features.placesetup",
         "agentware_lib.ops.gate",
         "agentware_lib.ops.harnessopts",
         "agentware_lib.ops.metrics.usagedue",
@@ -7045,6 +7161,7 @@
         "agentware_lib.core.sayteam",
         "agentware_lib.features.aftercommand",
         "agentware_lib.features.configcmd.cfgorg",
+        "agentware_lib.features.setuprepo",
         "agentware_lib.knowledge.readguard",
         "agentware_lib.ops.closedplaces",
         "agentware_lib.ops.fetchedlook",
@@ -7106,8 +7223,11 @@
         "agentware_lib.features.pkgapply",
         "agentware_lib.features.pkgreconcile",
         "agentware_lib.features.pkgupdater",
+        "agentware_lib.features.placesetup",
         "agentware_lib.features.reviewagent",
         "agentware_lib.features.setupcmd",
+        "agentware_lib.features.setupfound",
+        "agentware_lib.features.setupharness",
         "agentware_lib.features.skillpropose",
         "agentware_lib.features.skills",
         "agentware_lib.features.skillsync",
@@ -7116,6 +7236,7 @@
         "agentware_lib.ops.audit",
         "agentware_lib.ops.closedplaces",
         "agentware_lib.ops.codexopts",
+        "agentware_lib.ops.codexrules",
         "agentware_lib.ops.fleet.fleetshard",
         "agentware_lib.ops.gitguards",
         "agentware_lib.ops.kbsync",
@@ -7165,6 +7286,7 @@
         "agentware_lib.core.config.whichteam",
         "agentware_lib.core.typedline",
         "agentware_lib.ops.asideword",
+        "agentware_lib.ops.asking",
         "agentware_lib.ops.kbsync"
       ],
       "dependency_direction": "core -> (nothing above)",
@@ -7351,6 +7473,7 @@
         "agentware_lib.core.config.whichteam",
         "agentware_lib.core.sayteam",
         "agentware_lib.features.aftercommand",
+        "agentware_lib.features.setupfound",
         "agentware_lib.knowledge.index.indexlock",
         "agentware_lib.ops.kbpull",
         "agentware_lib.ops.team"
@@ -7441,6 +7564,7 @@
         "agentware_lib.features.indexcmd",
         "agentware_lib.features.proposals.proposalpromote",
         "agentware_lib.features.proposals.proposeauthor",
+        "agentware_lib.features.setuprepo",
         "agentware_lib.knowledge.privacy",
         "agentware_lib.ops.audit",
         "agentware_lib.ops.checkuphealth",
@@ -7488,12 +7612,18 @@
         "agentware_lib.core.config.mysettings",
         "agentware_lib.core.config.whichteam",
         "agentware_lib.core.mayuse",
+        "agentware_lib.core.saysetup",
         "agentware_lib.core.saystart",
         "agentware_lib.core.sayteam",
         "agentware_lib.core.startrecord",
         "agentware_lib.features.aftercommand",
         "agentware_lib.features.dreamsteps.dreamgit",
+        "agentware_lib.features.placesetup",
+        "agentware_lib.features.setupcopy",
+        "agentware_lib.features.setupfound",
+        "agentware_lib.features.setuprepo",
         "agentware_lib.ops.asideword",
+        "agentware_lib.ops.codexrules",
         "agentware_lib.ops.gitenv",
         "agentware_lib.ops.kbgit",
         "agentware_lib.ops.kbsync",
@@ -7518,6 +7648,36 @@
       "owns": "the answers after a save (saved(), the table _SAVED) and the refusal of a writer that got no lock (no_lock(), the table _NO_LOCK); and how a name or an address may be shown (shown, without_login).",
       "path": "scripts/agentware_lib/core/say.py",
       "test_file": "tests/unit/core/test_say.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "HELP",
+        "Stop",
+        "_filled",
+        "line",
+        "row",
+        "short",
+        "told"
+      ],
+      "depended_on_by": [
+        "agentware_lib.features.placesetup",
+        "agentware_lib.features.setupcopy",
+        "agentware_lib.features.setupharness",
+        "agentware_lib.features.setuprepo",
+        "agentware_lib.ops.asking"
+      ],
+      "dependency_direction": "core -> (nothing above)",
+      "depends_on": [
+        "agentware_lib.core.say"
+      ],
+      "layer": "core",
+      "name": "agentware_lib.core.saysetup",
+      "not_owns": "which of them is true (agentware_lib.features.placesetup and the modules it calls); the refusals that a start says too (agentware_lib.core.saystart); what is said of a save, and the quoting of a line (agentware_lib.core.say).",
+      "owns": "what a person reads and is asked while memfor is set up on a computer (told(), the table _TOLD, and HELP); Stop, the refusal that says one of them; and short(), a folder as a person writes it.",
+      "path": "scripts/agentware_lib/core/saysetup.py",
+      "test_file": "tests/unit/core/test_saysetup.py",
       "test_file_present": true,
       "verbs": []
     },
@@ -7555,6 +7715,8 @@
         "agentware_lib.core.mayuse",
         "agentware_lib.core.startrecord",
         "agentware_lib.features.aftercommand",
+        "agentware_lib.features.placesetup",
+        "agentware_lib.features.setupharness",
         "agentware_lib.ops.codexopts",
         "agentware_lib.ops.gate",
         "agentware_lib.ops.harnessopts",
@@ -7662,6 +7824,8 @@
         "agentware_lib.core.jobrecord",
         "agentware_lib.core.mayuse",
         "agentware_lib.features.aftercommand",
+        "agentware_lib.features.placesetup",
+        "agentware_lib.features.setupharness",
         "agentware_lib.ops.closedplaces",
         "agentware_lib.ops.codexopts",
         "agentware_lib.ops.fleet.fleetshard",
@@ -7714,6 +7878,7 @@
         "agentware_lib.core.mayuse",
         "agentware_lib.core.placecheck",
         "agentware_lib.features.aftercommand",
+        "agentware_lib.features.setuprepo",
         "agentware_lib.ops.fetchedlook",
         "agentware_lib.ops.memorymake",
         "agentware_lib.ops.savehidden",
@@ -7828,11 +7993,13 @@
         "agentware_lib.features.installrecord",
         "agentware_lib.features.proposals.proposalpromote",
         "agentware_lib.features.proposals.proposeauthor",
+        "agentware_lib.features.setuprepo",
         "agentware_lib.features.skills",
         "agentware_lib.knowledge.curation.curationingest",
         "agentware_lib.knowledge.index.indexwrite",
         "agentware_lib.knowledge.relatecmd",
         "agentware_lib.knowledge.skillentry",
+        "agentware_lib.ops.codexrules",
         "agentware_lib.ops.harnessopts",
         "agentware_lib.ops.hookadds",
         "agentware_lib.ops.kbstage",
@@ -8367,6 +8534,7 @@
         "agentware_lib.features.pkgapply",
         "agentware_lib.features.pkgupdater",
         "agentware_lib.features.planbackfill",
+        "agentware_lib.features.setupfound",
         "agentware_lib.features.updatecmd"
       ],
       "dependency_direction": "features -> core, knowledge, ops, retrieval",
@@ -8437,6 +8605,7 @@
       "depended_on_by": [
         "agentware_lib.features.dream",
         "agentware_lib.features.dreamsteps.stephealthgate",
+        "agentware_lib.features.setupfound",
         "agentware_lib.ops.tickcmd"
       ],
       "dependency_direction": "features -> core, knowledge, ops, retrieval",
@@ -9763,6 +9932,73 @@
     },
     {
       "anchor_symbols": [
+        "PERSONAL",
+        "_Before",
+        "_again",
+        "_agreed",
+        "_alone",
+        "_apart",
+        "_by_a_person",
+        "_default",
+        "_entered",
+        "_entries",
+        "_first",
+        "_free_name",
+        "_harness",
+        "_harness_word",
+        "_lines_to_put",
+        "_may_ask",
+        "_my_name",
+        "_place",
+        "_program",
+        "_read",
+        "_ready",
+        "_refused",
+        "_repo",
+        "_setup",
+        "_still_to_do",
+        "_taken_now",
+        "_wall",
+        "_what_goes_on",
+        "_which_program",
+        "_wish",
+        "called"
+      ],
+      "depended_on_by": [],
+      "dependency_direction": "features -> core, knowledge, ops, retrieval",
+      "depends_on": [
+        "agentware_lib.core.cmdline",
+        "agentware_lib.core.config.mysettings",
+        "agentware_lib.core.config.oldplace",
+        "agentware_lib.core.config.sessionplace",
+        "agentware_lib.core.config.whichteam",
+        "agentware_lib.core.mayuse",
+        "agentware_lib.core.paths",
+        "agentware_lib.core.say",
+        "agentware_lib.core.saysetup",
+        "agentware_lib.core.saystart",
+        "agentware_lib.core.startrecord",
+        "agentware_lib.features.setupcopy",
+        "agentware_lib.features.setupfound",
+        "agentware_lib.features.setupharness",
+        "agentware_lib.features.setuprepo",
+        "agentware_lib.ops.asking",
+        "agentware_lib.ops.codexrules",
+        "agentware_lib.ops.gitenv",
+        "agentware_lib.ops.memorymake",
+        "agentware_lib.ops.savebranch"
+      ],
+      "layer": "features",
+      "name": "agentware_lib.features.placesetup",
+      "not_owns": "how a memory is made (agentware_lib.ops.memorymake); how one is entered (agentware_lib.features.setuprepo) and sent to a second place (agentware_lib.features.setupcopy); a harness (agentware_lib.features.setupharness); the sentences (agentware_lib.core.saysetup); what was there before (agentware_lib.features. setupfound).",
+      "owns": "called(), its words; what `setup` does on an empty computer and on one where memfor is set up already; the one question; `setup default`.",
+      "path": "scripts/agentware_lib/features/placesetup.py",
+      "test_file": "tests/unit/features/test_placesetup.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
         "_backfill_existing_status_lines",
         "_backfill_plan_features",
         "_backfill_read_plan",
@@ -10009,6 +10245,178 @@
     },
     {
       "anchor_symbols": [
+        "Wish",
+        "_checked_too",
+        "_holds",
+        "_is_folder",
+        "_looked_at",
+        "_made_ready",
+        "_nobody_else_reads",
+        "_noted",
+        "_push",
+        "_pushed_to",
+        "_refs",
+        "_remote",
+        "_web_twin",
+        "_without_a_key",
+        "_without_login",
+        "fill",
+        "place"
+      ],
+      "depended_on_by": [
+        "agentware_lib.features.placesetup",
+        "agentware_lib.features.setuprepo"
+      ],
+      "dependency_direction": "features -> core, knowledge, ops, retrieval",
+      "depends_on": [
+        "agentware_lib.core.say",
+        "agentware_lib.core.saysetup",
+        "agentware_lib.ops.gitenv",
+        "agentware_lib.ops.gitlogin",
+        "agentware_lib.ops.saveagain",
+        "agentware_lib.ops.savebranch",
+        "agentware_lib.ops.savekeys",
+        "agentware_lib.ops.saveserver"
+      ],
+      "layer": "features",
+      "name": "agentware_lib.features.setupcopy",
+      "not_owns": "every later sending (agentware_lib.ops.savesend); the push itself (agentware_lib.ops.saveserver) and what a key looks like (agentware_lib.ops.savekeys); the note of the branch and its place (agentware_lib.ops.savebranch); why a login fails (agentware_lib.ops.gitlogin); the sentences (agentware_lib.core.saysetup).",
+      "owns": "fill(), which brings the memory to the address that a person has typed, only if nothing else lies there, and notes that it is kept there from now on; the question to a server whether it answers without a login; a folder on another drive that is made ready for it.",
+      "path": "scripts/agentware_lib/features/setupcopy.py",
+      "test_file": "tests/unit/features/test_setupcopy.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "Found",
+        "_add",
+        "_old_lines",
+        "_switches",
+        "_whole",
+        "alias",
+        "aliases",
+        "look",
+        "old_engine",
+        "running"
+      ],
+      "depended_on_by": [
+        "agentware_lib.features.placesetup"
+      ],
+      "dependency_direction": "features -> core, knowledge, ops, retrieval",
+      "depends_on": [
+        "agentware_lib.core.config.mysettings",
+        "agentware_lib.core.config.oldplace",
+        "agentware_lib.core.paths",
+        "agentware_lib.core.placecheck",
+        "agentware_lib.core.say",
+        "agentware_lib.features.dreamgate",
+        "agentware_lib.features.dreamsched",
+        "agentware_lib.features.skilllock"
+      ],
+      "layer": "features",
+      "name": "agentware_lib.features.setupfound",
+      "not_owns": "where the commands of today are led (agentware_lib.core.config.oldplace); how a memory is entered (agentware_lib.features.setuprepo); the sentences (agentware_lib.core.saysetup).",
+      "owns": "look(), every memory that the names of before lead to, and the folder of settings that AGENTWARE_CONFIG_HOME names; aliases(), the lines that open chats the old way and what stands in their place; what a person has to know on that day: running plans, an older engine in the nightly job.",
+      "path": "scripts/agentware_lib/features/setupfound.py",
+      "test_file": "tests/unit/features/test_setupfound.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "CLAUDE_FROM",
+        "_answer",
+        "_behind_cmd",
+        "_claude",
+        "_codex",
+        "_dotted",
+        "_forget",
+        "_has_mark",
+        "_reason",
+        "_try_chat",
+        "_version",
+        "_what_is_wrong",
+        "set_up",
+        "there",
+        "usable"
+      ],
+      "depended_on_by": [
+        "agentware_lib.features.placesetup"
+      ],
+      "dependency_direction": "features -> core, knowledge, ops, retrieval",
+      "depends_on": [
+        "agentware_lib.core.config.mysettings",
+        "agentware_lib.core.config.whichteam",
+        "agentware_lib.core.paths",
+        "agentware_lib.core.saysetup",
+        "agentware_lib.core.saystart",
+        "agentware_lib.core.startrecord",
+        "agentware_lib.ops.codexrules",
+        "agentware_lib.ops.gitenv",
+        "agentware_lib.ops.harnessopts",
+        "agentware_lib.ops.programrun",
+        "agentware_lib.ops.startcmd"
+      ],
+      "layer": "features",
+      "name": "agentware_lib.features.setupharness",
+      "not_owns": "what a start hands over to it (agentware_lib.ops.harnessopts, codexopts); the rule file of Codex (agentware_lib.ops.codexrules); the settings themselves (agentware_lib.core.config.mysettings); the sentences (agentware_lib.core.saysetup).",
+      "owns": "there(), which of the two are on this computer and which file is really opened; usable(), can this one be used at all; set_up(), which tries one and enters it in the settings; the test chat of Claude Code.",
+      "path": "scripts/agentware_lib/features/setupharness.py",
+      "test_file": "tests/unit/features/test_setupharness.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "Entry",
+        "_answer",
+        "_fits",
+        "_id",
+        "_registry",
+        "_waits",
+        "_who",
+        "branch",
+        "handle",
+        "login_names",
+        "look"
+      ],
+      "depended_on_by": [
+        "agentware_lib.features.placesetup"
+      ],
+      "dependency_direction": "features -> core, knowledge, ops, retrieval",
+      "depends_on": [
+        "agentware_lib.core.config.mysettings",
+        "agentware_lib.core.kblayout",
+        "agentware_lib.core.linkedpath",
+        "agentware_lib.core.orgkeys",
+        "agentware_lib.core.routing",
+        "agentware_lib.core.say",
+        "agentware_lib.core.saysetup",
+        "agentware_lib.core.teamid",
+        "agentware_lib.core.wholefile",
+        "agentware_lib.features.setupcopy",
+        "agentware_lib.ops.asking",
+        "agentware_lib.ops.branchword",
+        "agentware_lib.ops.gitenv",
+        "agentware_lib.ops.gitlogin",
+        "agentware_lib.ops.memorymake",
+        "agentware_lib.ops.saveanswer",
+        "agentware_lib.ops.savebranch",
+        "agentware_lib.ops.saver",
+        "agentware_lib.ops.savesend"
+      ],
+      "layer": "features",
+      "name": "agentware_lib.features.setuprepo",
+      "not_owns": "a new memory (agentware_lib.ops.memorymake); the second copy that a typed address begins (agentware_lib.features.setupcopy); every other sending (agentware_lib.ops.savesend); the settings themselves (agentware_lib.core.config.mysettings); the words of the command (agentware_lib.features.placesetup); every sentence (agentware_lib.core.saysetup and say).",
+      "owns": "look(), what a folder holds and who I am in it, with every reason why it cannot be entered; Entry.do(), which gives ids, sets git up for it, enters it in the settings, notes its branch, tries the login and has it sent; branch(), the question on which branch or in which place it is kept.",
+      "path": "scripts/agentware_lib/features/setuprepo.py",
+      "test_file": "tests/unit/features/test_setuprepo.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
         "_print_skill_propose_report",
         "_skp_score",
         "cmd_skill_candidate_propose"
@@ -10051,6 +10459,7 @@
         "save_skill_lock"
       ],
       "depended_on_by": [
+        "agentware_lib.features.setupfound",
         "agentware_lib.features.skillsync",
         "agentware_lib.ops.closedplaces",
         "agentware_lib.ops.kbpull",
@@ -11077,6 +11486,31 @@
     },
     {
       "anchor_symbols": [
+        "_typed",
+        "can_ask",
+        "number",
+        "yes"
+      ],
+      "depended_on_by": [
+        "agentware_lib.features.placesetup",
+        "agentware_lib.features.setuprepo"
+      ],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [
+        "agentware_lib.core.personterminal",
+        "agentware_lib.core.saysetup"
+      ],
+      "layer": "ops",
+      "name": "agentware_lib.ops.asking",
+      "not_owns": "the words of a question (agentware_lib.core.saysetup); what a command does where nobody can be asked (the command).",
+      "owns": "can_ask(), whether a person can answer here at all; yes() and number(), one question and its answer.",
+      "path": "scripts/agentware_lib/ops/asking.py",
+      "test_file": "tests/unit/ops/test_asking.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
         "_append_graph_health_metric",
         "_audit_bm25_cache_check",
         "_audit_gate_check",
@@ -11156,6 +11590,7 @@
         "unsent"
       ],
       "depended_on_by": [
+        "agentware_lib.features.setuprepo",
         "agentware_lib.ops.kbgit",
         "agentware_lib.ops.kbsync",
         "agentware_lib.ops.savelook",
@@ -11403,6 +11838,7 @@
       ],
       "depended_on_by": [
         "agentware_lib.ops.codexopts",
+        "agentware_lib.ops.codexrules",
         "agentware_lib.ops.harnessopts",
         "agentware_lib.ops.namedplaces",
         "agentware_lib.ops.shelllock"
@@ -11486,6 +11922,41 @@
       "owns": "argv(), all arguments for Codex; the permission profile, which closes the other memories by the operating system; which chat may go on in a session; what Codex's own settings say about it; lock_of(), what closes the other memories to a chat: a wall, or which guard.",
       "path": "scripts/agentware_lib/ops/codexopts.py",
       "test_file": "tests/unit/ops/test_codexopts.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "NotTried",
+        "_allows",
+        "_last",
+        "_said",
+        "_there",
+        "_try",
+        "fits",
+        "is_foreign",
+        "path",
+        "text",
+        "write"
+      ],
+      "depended_on_by": [
+        "agentware_lib.features.placesetup",
+        "agentware_lib.features.setupharness"
+      ],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [
+        "agentware_lib.core.paths",
+        "agentware_lib.core.say",
+        "agentware_lib.core.wholefile",
+        "agentware_lib.ops.closedplaces",
+        "agentware_lib.ops.programrun"
+      ],
+      "layer": "ops",
+      "name": "agentware_lib.ops.codexrules",
+      "not_owns": "the words (agentware_lib.ops.harnessopts, SAVING_WORDS); when it is written and what is said about it (agentware_lib.features.setupharness); the line at a start if it does not fit (agentware_lib.ops.harnessopts).",
+      "owns": "path() and text() of `~/.codex/rules/memfor.rules`; fits(), is it the one of this engine; write(), which tries it with Codex itself before it counts.",
+      "path": "scripts/agentware_lib/ops/codexrules.py",
+      "test_file": "tests/unit/ops/test_codexrules.py",
       "test_file_present": true,
       "verbs": []
     },
@@ -11916,6 +12387,10 @@
       "depended_on_by": [
         "agentware_lib.features.aftercommand",
         "agentware_lib.features.dreamsteps.dreamgit",
+        "agentware_lib.features.placesetup",
+        "agentware_lib.features.setupcopy",
+        "agentware_lib.features.setupharness",
+        "agentware_lib.features.setuprepo",
         "agentware_lib.ops.asideword",
         "agentware_lib.ops.branchword",
         "agentware_lib.ops.codexopts",
@@ -12057,7 +12532,10 @@
         "_needed",
         "can_reach"
       ],
-      "depended_on_by": [],
+      "depended_on_by": [
+        "agentware_lib.features.setupcopy",
+        "agentware_lib.features.setuprepo"
+      ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
         "agentware_lib.core.filelock",
@@ -12148,6 +12626,7 @@
         "options"
       ],
       "depended_on_by": [
+        "agentware_lib.features.setupharness",
         "agentware_lib.ops.startcmd",
         "agentware_lib.ops.statuscmd"
       ],
@@ -12532,6 +13011,8 @@
         "team_folder"
       ],
       "depended_on_by": [
+        "agentware_lib.features.placesetup",
+        "agentware_lib.features.setuprepo",
         "agentware_lib.ops.team"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
@@ -14375,6 +14856,8 @@
         "run"
       ],
       "depended_on_by": [
+        "agentware_lib.features.setupharness",
+        "agentware_lib.ops.codexrules",
         "agentware_lib.ops.gitenv"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
@@ -14767,6 +15250,7 @@
         "without"
       ],
       "depended_on_by": [
+        "agentware_lib.features.setupcopy",
         "agentware_lib.ops.savesend"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
@@ -14811,6 +15295,7 @@
       ],
       "depended_on_by": [
         "agentware_lib.features.aftercommand",
+        "agentware_lib.features.setuprepo",
         "agentware_lib.ops.savewritten",
         "agentware_lib.ops.staging",
         "agentware_lib.ops.typedword"
@@ -14886,6 +15371,9 @@
         "written"
       ],
       "depended_on_by": [
+        "agentware_lib.features.placesetup",
+        "agentware_lib.features.setupcopy",
+        "agentware_lib.features.setuprepo",
         "agentware_lib.ops.branchword",
         "agentware_lib.ops.memorymake",
         "agentware_lib.ops.saveagain",
@@ -15081,6 +15569,7 @@
         "not_meant"
       ],
       "depended_on_by": [
+        "agentware_lib.features.setupcopy",
         "agentware_lib.features.skills",
         "agentware_lib.ops.saveadded",
         "agentware_lib.ops.saveagain",
@@ -15224,10 +15713,13 @@
     },
     {
       "anchor_symbols": [
+        "_address",
         "_another_clone",
         "_before",
         "_called",
         "_commits",
+        "_entered",
+        "_fill_again",
         "_had_a_branch",
         "_kept",
         "_lines_back",
@@ -15239,6 +15731,7 @@
         "_setting",
         "_taken_back",
         "_title",
+        "_to_new_folder",
         "apart",
         "foreign",
         "goes_on",
@@ -15255,6 +15748,7 @@
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
+        "agentware_lib.core.config.mysettings",
         "agentware_lib.ops.branchword",
         "agentware_lib.ops.fetchedlook",
         "agentware_lib.ops.gitenv",
@@ -15399,6 +15893,7 @@
       ],
       "depended_on_by": [
         "agentware_lib.features.aftercommand",
+        "agentware_lib.features.setuprepo",
         "agentware_lib.ops.kbgit",
         "agentware_lib.ops.saveagain",
         "agentware_lib.ops.saveanswer",
@@ -15526,6 +16021,7 @@
       ],
       "depended_on_by": [
         "agentware_lib.features.aftercommand",
+        "agentware_lib.features.setuprepo",
         "agentware_lib.ops.savewritten",
         "agentware_lib.ops.typedword"
       ],
@@ -15579,6 +16075,7 @@
         "shown"
       ],
       "depended_on_by": [
+        "agentware_lib.features.setupcopy",
         "agentware_lib.ops.saveagain",
         "agentware_lib.ops.savelook",
         "agentware_lib.ops.savesend"
@@ -16388,6 +16885,7 @@
         "_start",
         "called",
         "environment",
+        "jq_is_there",
         "open_child",
         "open_harness",
         "programs_are_there",
@@ -16395,6 +16893,7 @@
         "say_start"
       ],
       "depended_on_by": [
+        "agentware_lib.features.setupharness",
         "agentware_lib.ops.statuscmd"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",

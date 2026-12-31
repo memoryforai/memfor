@@ -7,16 +7,14 @@ arrives byte by byte; the same note on the line itself is refused.
 
 from tests.integration.test_harness_present import LIMIT
 from tests.integration.test_start_real import TypedLineTestCase
+from tests.unit.features._setup_support import windows_program
 
-import ensurepip
-import io
 import json
 import os
 import subprocess
 import sys
 import tempfile
 import unittest
-import zipfile
 
 from _ci_gate import leave_to_start_yml as load_tests  # noqa: F401
 
@@ -28,19 +26,6 @@ time.sleep(1)
 print(json.dumps(dict(os.environ)), flush=True)
 sys.exit(7)
 """
-
-
-def windows_program(text):
-    """A real .exe that runs this Python text: the small starter that pip puts in front of
-    its own programs. It lies in the wheel that comes with Python."""
-    folder = os.path.join(os.path.dirname(ensurepip.__file__), "_bundled")
-    wheel = next(n for n in os.listdir(folder) if n.startswith("pip-"))
-    with zipfile.ZipFile(os.path.join(folder, wheel)) as f:
-        starter = f.read("pip/_vendor/distlib/t64.exe")
-    code = io.BytesIO()
-    with zipfile.ZipFile(code, "w") as f:
-        f.writestr("__main__.py", text)
-    return starter + ('#!"%s"\r\n' % sys.executable).encode() + code.getvalue()
 
 
 def quoted(word):

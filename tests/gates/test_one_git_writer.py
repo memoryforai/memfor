@@ -53,6 +53,10 @@ EXCEPTIONS = (
      "Lines that a person can type. This module starts no program."),
     (OPS + "memorymake.py", {"commit"},
      "The first commit of a repository that it has just made and nobody else has."),
+    ("scripts/agentware_lib/core/saysetup.py", {"pull"},
+     "A line for the folder of memfor itself. This module starts no program either."),
+    (OPS + "codexrules.py", {"push"},
+     "Words that Codex is asked about: would it run them without a question?"),
 )
 
 #: What makes a commit, joins two states or sends. `add`, `fetch`, `tag` and the

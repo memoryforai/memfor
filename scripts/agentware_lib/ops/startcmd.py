@@ -80,6 +80,7 @@ _GONE = frozenset((
 HELP = """usage: memfor [FOLDER] [--team TEAM] [--harness claude|codex] [--repo REPO]
               [--role work|plan] [-- WORDS]
        memfor status [--json]
+       {setup}
 
 Opens a chat that remembers, in this folder or in FOLDER.
 
@@ -90,9 +91,10 @@ Opens a chat that remembers, in this folder or in FOLDER.
   --role       work (without a word) or plan
   WORDS        go to the harness as they are, for example a first message
   status       says where your notes go, and what is not in git or not sent yet
+  setup        sets memfor up on this computer; it can be typed again at any time
 
 MEMFOR_TEAM, MEMFOR_REPO and MEMFOR_HARNESS mean the same as the options.
-"""
+""".replace("{setup}", " ".join(("memfor", "setup", "[--help]")))
 
 
 def called(argv=None, commands=None):
@@ -332,11 +334,16 @@ def project_of(folder):
 
 
 def programs_are_there(choice):
-    """The harness of a session was looked for long ago. And jq: without it our hooks
-    say nothing and record nothing."""
+    """The harness of a session was looked for long ago. And jq."""
     if not os.path.isfile(choice.program or ""):
         raise Refused("program gone", harness=saystart.HARNESSES[choice.harness],
                       word=choice.harness, path=choice.program)
+    jq_is_there()
+
+
+def jq_is_there():
+    """Without it our hooks say nothing and record nothing. `setup` asks too: it must not
+    say that a chat can be opened, and the first one is refused."""
     if gitenv.find_program("jq", os.environ) is None:
         install = _install_line("jq")
         raise Refused("no jq", install=[install] if install else None)

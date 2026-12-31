@@ -41,12 +41,13 @@ _ASIDE = ("lost a conflict", "cut move, kept", "no text", "name taken", "team go
           "plan held", "plan changed", "lost then")
 
 
-def me():
+def me(name=None):
     """Who asks: for a locked team and for the member list. None if nobody knows. In a
-    chat it is the chat: another one of the same person may have locked the team."""
+    chat it is the chat: another one of the same person may have locked the team. `name`:
+    who it is in this memory, if the caller knows it better than the settings."""
     record = startrecord.current()
     try:
-        name = routing.resolve_user_handle()
+        name = name or routing.resolve_user_handle()
     except startrecord.Refused:
         if record is None:
             raise

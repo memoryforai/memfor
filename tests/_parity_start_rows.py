@@ -1,6 +1,6 @@
 """The parity rows of ONE START: which processes live, the record, which
 repositories and teams are mine, may a folder be used, which one a command means,
-that every lookup asks, the typed line, and `memfor`.
+that every lookup asks, the typed line, `memfor`, and its setup.
 
 Rows and probes in one file, as in `_parity_saving_rows.py`, whose words on the
 grammar and on the number 22 hold here too. This file imports nothing.
@@ -166,6 +166,39 @@ START_ROWS = (
      LOCAL, 22, "tests.unit.ops.test_memorymake",
      "leave out `.initialized`: the first chat of a new memory hears FIRST_RUN and is "
      "sent into the onboarding"),
+    ("cli:memfor-setup", "kb_integrity",
+     "`memfor setup` (`features.placesetup`): on an empty computer one question and then "
+     "there is a memory, on another one only what is missing; it looks and asks before it "
+     "writes, and a no has changed nothing",
+     LOCAL, 22, "tests.unit.features.test_placesetup",
+     "let it run in a chat: an agent could then name another default memory, or send the "
+     "notes to a public address"),
+    ("kb:a-memory-is-entered-with-one-id-everywhere", "kb_integrity",
+     "An existing memory is entered (`features.setuprepo`): the id of a team is calculated, "
+     "so that every computer writes the same one, nobody is added to the member list, and a "
+     "branch that is not clear is asked about, never guessed",
+     LOCAL, 22, "tests.unit.features.test_setuprepo",
+     "calculate the id in a clone without its beginning: this computer then calls the team "
+     "by another id than all the others"),
+    ("kb:a-second-copy-goes-to-an-empty-place", "kb_integrity",
+     "`--address` (`features.setupcopy`) sends one branch, the noted one, to a place where "
+     "nothing else lies, and to one that everybody can read only with `--public`",
+     LOCAL, 22, "tests.unit.features.test_setupcopy",
+     "do not ask the server without a login: the notes of a person then stand open to "
+     "everybody"),
+    ("cli:memfor-setup-harness", "kb_integrity",
+     "`memfor setup harness claude|codex` (`features.setupharness`) opens one chat in Claude "
+     "Code and says if the hook of memfor did not run in it; for Codex it writes one file of "
+     "our own, tried with Codex before it counts, and changes nothing of the person",
+     LOCAL, 22, "tests.unit.features.test_setupharness",
+     "do not look for the mark of the gate: with hooks switched off every chat then opens "
+     "and can save nothing"),
+    ("kb:only-our-programs-leave-the-sandbox", "kb_integrity",
+     "The rule file of Codex (`ops.codexrules`) names the words that save and the two "
+     "programs they may start; a start says so if the file is missing or old",
+     LOCAL, 22, "tests.unit.ops.test_codexrules",
+     "leave out `host_executable`: a program called agentware in a project then runs "
+     "outside of the sandbox without a question"),
 )
 
 START_PROBES = {
@@ -312,5 +345,35 @@ START_PROBES = {
         "path": "scripts/agentware_lib/ops/memorymake.py",
         "find": "    initialized(folder, me)\n    # Written",
         "replace": "    # Written"
+    },
+    "cli:memfor-setup": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/features/placesetup.py",
+        "find": "        _by_a_person(line)\n",
+        "replace": ""
+    },
+    "kb:a-memory-is-entered-with-one-id-everywhere": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/features/setuprepo.py",
+        "find": "teamid.calculate(first, team, shallow)",
+        "replace": "teamid.calculate(first, team)"
+    },
+    "kb:a-second-copy-goes-to-an-empty-place": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/features/setupcopy.py",
+        "find": "    if not wish.public:\n        _nobody_else",
+        "replace": "    if False:\n        _nobody_else"
+    },
+    "cli:memfor-setup-harness": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/features/setupharness.py",
+        "find": "    if not _has_mark(number, record):",
+        "replace": "    if False:"
+    },
+    "kb:only-our-programs-leave-the-sandbox": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/codexrules.py",
+        "find": "        + [\"host_executable(name=%s, paths=[%s])\"",
+        "replace": "        + [\"# %s %s\""
     },
 }

@@ -31,6 +31,7 @@ except ImportError:  # Windows has none
 
 BASH = git_bash() if os.name == "nt" else shutil.which("bash")
 AGENTWARE = [sys.executable, os.path.join(SCRIPTS, "agentware")]
+MEMFOR = [sys.executable, os.path.join(SCRIPTS, "memfor")]
 #: For a system without `pty`: the same program, and it takes this for a terminal.
 A_PERSON = """
 import sys

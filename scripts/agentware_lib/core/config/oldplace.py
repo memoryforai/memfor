@@ -1,7 +1,8 @@
 """agentware_lib.core.config.oldplace — where the names of before lead (layer: core).
 
 Owns: find(), the folder that today's variables and config.env name, with the one
-name that says it; repository_around() and team_names(), about the memory there.
+name that says it; without_variables(), that of config.env alone; every(), all of them, for
+`memfor setup`; repository_around() and team_names(), about the memory there.
 Does NOT own: the lookup that the commands of today use (agentware_lib.core.config.
 configresolve; a test holds the two together); whether a memory is there at all
 (agentware_lib.core.placecheck); what follows from the answer (…config.whichteam).
@@ -29,35 +30,58 @@ def _said(name):
     return (os.environ.get(name) or "").strip()
 
 
-def find():
+def find(said=_said):
     """Where today's lookup leads (configresolve.resolve_knowledge_dir), or None.
 
     The same order, name by name, because the answer has to say WHICH name leads
     there. A test holds the two together.
     """
-    folder = _said(config.CONFIG_KEY)
+    folder = said(config.CONFIG_KEY)
     if folder:
         return OldPlace(_full(folder), config.CONFIG_KEY, True)
     for name in config.CONFIG_PATHS:
         for folder in filter(None, _lines_of(name, config.CONFIG_KEY)):
             return OldPlace(_full(folder), *_file_says(name))
-    said = []
+    both = []
     for key in (orgkeys.ORG_ROOT_KEY, orgkeys.ORG_TEAM_KEY):
-        if _said(key):
-            said.append((_said(key), key, True))
+        if said(key):
+            both.append((said(key), key, True))
             continue
         for name in config.CONFIG_PATHS:
             words = _lines_of(name, key)
             if words:  # an empty one counts here, as it does today
-                said.append((words[0],) + _file_says(name))
+                both.append((words[0],) + _file_says(name))
                 break
-    if len(said) < 2 or not all(word for word, _by, _set in said):
+    if len(both) < 2 or not all(word for word, _by, _set in both):
         return None
-    (root, _by, _set), (team, _by, _set) = said
+    (root, _by, _set), (team, _by, _set) = both
     # The name of the team is the one that is mistyped; it speaks if both are set.
-    by = next((name for _word, name, is_set in reversed(said) if is_set), said[1][1])
+    by = next((name for _word, name, is_set in reversed(both) if is_set), both[1][1])
     return OldPlace(os.path.abspath(os.path.join(_full(root), orgkeys.ORG_TEAMS_DIR, team)),
-                    by, any(is_set for _word, _name, is_set in said))
+                    by, any(is_set for _word, _name, is_set in both))
+
+
+def without_variables():
+    """Where config.env leads by itself. A scheduled line and the next terminal know
+    nothing of a variable that is set in this one."""
+    return find(said=lambda name: "")
+
+
+def every():
+    """[(folder, is it a repository)]: all that the variables and each config.env name,
+    also what another name hides; the one of find() is among them. The file in the home
+    is read too if AGENTWARE_CONFIG_HOME names another one.
+    """
+    files = list(config.CONFIG_PATHS)
+    usual = os.path.join(os.path.expanduser("~"), ".agentware", "config.env")
+    if usual not in files:
+        files.append(usual)
+    out = []
+    for key, is_root in ((config.CONFIG_KEY, False), (orgkeys.ORG_ROOT_KEY, True)):
+        for folder in [_said(key)] + [w for name in files for w in _lines_of(name, key)]:
+            if folder and (_full(folder), is_root) not in out:
+                out.append((_full(folder), is_root))
+    return out
 
 
 def _full(folder):
@@ -108,6 +132,8 @@ def team_names(root):
 _EXPORTS = [
     "OldPlace",
     "find",
+    "without_variables",
+    "every",
     "repository_around",
     "team_names",
 ]

@@ -56,6 +56,10 @@ _LINES = {
                     "ADDRESS-OR-FOLDER"),
     "name_any": ("agentware", "config", "{pointer}", "NEW-FOLDER"),
     "name_new": ("agentware", "config", "{pointer}", "{memory}"),
+    # The same for a memory that `memfor setup` has entered.
+    "enter_any": ("memfor", "setup", "repo", "{repository}", "NEW-FOLDER"),
+    "enter_new": ("memfor", "setup", "repo", "{repository}", "{memory}"),
+    "fill": ("memfor", "setup", "repo", "{repository}", "--address", "{address}"),
     "clone": ("git", "clone", "-b", "{take}", "{address}", "{fresh}"),
     "bring_back": ("git", "pull", "--no-rebase", "--ff", "--no-edit", "{remote}",
                    "{goal}"),
@@ -82,7 +86,7 @@ _WHERE = "in a terminal, in the folder {folder}"
 _CLONE_ANEW = (
     "Clone anew and copy over only what you have written since. What is missing "
     "there may have been taken out on purpose. {fits?}To clone, type, " + _WHERE + ":\n"
-    "  {clone}\nthen, to name the new folder to memfor:\n  {name_new}")
+    "  {clone}\nthen, to name the new folder to memfor:\n  {ways}")
 _NO_BEGINNING = (
     "somebody has made this memory anew, or this folder was begun on its own. Ask "
     "who did it, and do not mix the two, or all that was taken out comes back. ")
@@ -146,7 +150,7 @@ _SAVED = {
     "taken back": (
         "saved", "Not sent: " + _TAKEN_BACK + "\nAsk who did it. Until then nothing "
         "is mixed or sent. If it was meant so: clone the memory again beside this "
-        "folder and name the new one to memfor:  {name_any}\n"
+        "folder and name the new one to memfor:  {ways}\n"
         "Notes that were not sent yet lie only in this folder: copy them over.\n"
         "If it was a mistake: this clone still has the notes. To bring them back, "
         "type, " + _WHERE + ":\n  {bring_back}  then  {send_back}"),
@@ -173,7 +177,7 @@ _SAVED = {
         "saved", "Not sent: the server is empty, it has no branch at all. memfor does "
         "not fill it by itself. If somebody else has emptied it, ask first, or all "
         "that was taken out comes back. If it is your new one, type once, " + _WHERE
-        + ":\n  {send_back}"),
+        + ":\n  {ways}"),
     "two places": (
         "saved", _TWO_PLACES + "to {new}, branch {main} there now. " + _WHAT_GIT_SAYS
         + "{ways}"),

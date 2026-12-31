@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 679,
+    "rows": 684,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 133,
@@ -42,7 +42,7 @@
       "dream_maintenance": 7,
       "env_config": 83,
       "evaluation_quality": 4,
-      "kb_integrity": 97,
+      "kb_integrity": 102,
       "loop_orchestration": 7,
       "modularity": 37,
       "org_team": 7,
@@ -51,13 +51,13 @@
       "test_corpus": 256
     },
     "by_status": {
-      "required": 668,
+      "required": 673,
       "excluded": 5,
       "superseded": 6
     },
     "by_verification": {
       "generated": 485,
-      "curated": 189,
+      "curated": 194,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -3427,6 +3427,48 @@
       }
     },
     {
+      "id": "cli:memfor-setup",
+      "dimension": "kb_integrity",
+      "capability": "`memfor setup` (`features.placesetup`): on an empty computer one question and then there is a memory, on another one only what is missing; it looks and asks before it writes, and a no has changed nothing",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.features.test_placesetup",
+        "mutation": "let it run in a chat: an agent could then name another default memory, or send the notes to a public address",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/features/placesetup.py",
+          "find": "        _by_a_person(line)\n",
+          "replace": ""
+        }
+      }
+    },
+    {
+      "id": "cli:memfor-setup-harness",
+      "dimension": "kb_integrity",
+      "capability": "`memfor setup harness claude|codex` (`features.setupharness`) opens one chat in Claude Code and says if the hook of memfor did not run in it; for Codex it writes one file of our own, tried with Codex before it counts, and changes nothing of the person",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.features.test_setupharness",
+        "mutation": "do not look for the mark of the gate: with hooks switched off every chat then opens and can save nothing",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/features/setupharness.py",
+          "find": "    if not _has_mark(number, record):",
+          "replace": "    if False:"
+        }
+      }
+    },
+    {
       "id": "cli:the-words-arrive-as-they-were-typed",
       "dimension": "kb_integrity",
       "capability": "No shortened option on any level, `--team` and `--repo` before each command, and `--args-file`, whose words arrive byte for byte (`core.cmdline`); a note is not saved into the default team if there are several",
@@ -3847,6 +3889,27 @@
       }
     },
     {
+      "id": "kb:a-memory-is-entered-with-one-id-everywhere",
+      "dimension": "kb_integrity",
+      "capability": "An existing memory is entered (`features.setuprepo`): the id of a team is calculated, so that every computer writes the same one, nobody is added to the member list, and a branch that is not clear is asked about, never guessed",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.features.test_setuprepo",
+        "mutation": "calculate the id in a clone without its beginning: this computer then calls the team by another id than all the others",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/features/setuprepo.py",
+          "find": "teamid.calculate(first, team, shallow)",
+          "replace": "teamid.calculate(first, team)"
+        }
+      }
+    },
+    {
       "id": "kb:a-merge-never-loses-a-text",
       "dimension": "kb_integrity",
       "capability": "Two sides are merged beside the folder (`ops.savemerge`): where both changed one line the server's stands and mine goes to the shelf, a line that somebody took out of a log does not come back, and names that are one file elsewhere never stand side by side",
@@ -4242,6 +4305,27 @@
           "path": "scripts/agentware_lib/ops/hookadds.py",
           "find": "            todo += [part[:middle], part[middle:]]",
           "replace": "            no += [(name, bad) for name in part]"
+        }
+      }
+    },
+    {
+      "id": "kb:a-second-copy-goes-to-an-empty-place",
+      "dimension": "kb_integrity",
+      "capability": "`--address` (`features.setupcopy`) sends one branch, the noted one, to a place where nothing else lies, and to one that everybody can read only with `--public`",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.features.test_setupcopy",
+        "mutation": "do not ask the server without a login: the notes of a person then stand open to everybody",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/features/setupcopy.py",
+          "find": "    if not wish.public:\n        _nobody_else",
+          "replace": "    if False:\n        _nobody_else"
         }
       }
     },
@@ -4874,6 +4958,27 @@
           "path": "scripts/agentware_lib/core/personterminal.py",
           "find": "            and not any(os.environ.get(mark) for mark in CHAT_MARKS))",
           "replace": "            )"
+        }
+      }
+    },
+    {
+      "id": "kb:only-our-programs-leave-the-sandbox",
+      "dimension": "kb_integrity",
+      "capability": "The rule file of Codex (`ops.codexrules`) names the words that save and the two programs they may start; a start says so if the file is missing or old",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_codexrules",
+        "mutation": "leave out `host_executable`: a program called agentware in a project then runs outside of the sandbox without a question",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/codexrules.py",
+          "find": "        + [\"host_executable(name=%s, paths=[%s])\"",
+          "replace": "        + [\"# %s %s\""
         }
       }
     },

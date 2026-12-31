@@ -177,9 +177,11 @@ class LinesTest(unittest.TestCase):
 
     def test_every_line_belongs_to_a_sentence(self):
         used = {n for _h, text in say._SAVED.values() for n in say._PART_RE.findall(text)}
-        # The ways out of "two places": the one who asks names those of his case.
-        self.assertEqual(set(say._LINES) - used,
-                         {"set_address", "add_remote", "stay", "stay_goal"})
+        # The ways out of "two places", and those to a new folder or a new server: the
+        # one who asks names those of his case.
+        self.assertEqual(set(say._LINES) - used, {
+            "set_address", "add_remote", "stay", "stay_goal",
+            "name_any", "name_new", "enter_any", "enter_new", "fill"})
 
     def test_the_ways_of_one_case_stand_behind_each_other(self):
         said = say.saved("two places", **dict(PARTS, old="/srv/my notes",
