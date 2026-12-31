@@ -97,7 +97,7 @@ class PartsTest(unittest.TestCase):
             self.assertEqual(self.main("--verdict", broken)[0], 1, broken)
 
     def test_start_the_parts_are_together_the_whole_profile(self):
-        for system in cg.SYSTEMS:       # Windows is the one that has a job for each
+        for system in cg.SYSTEMS:
             with self.subTest(system), mock.patch.object(cg, "system_name", lambda: system):
                 ran = [self.main("--profile", cg.START, "--part", part)[2]
                        for part in cg.START_PARTS]
@@ -105,8 +105,12 @@ class PartsTest(unittest.TestCase):
                 self.assertEqual(sorted(sum(ran, [])), sorted(
                     cg._start_id(module) for module, systems, _why in cg.START_MODULES
                     if system in systems))
-        self.assertIn("start-wall_trial", ran[0])   # the job `start (windows)` has its answer
-        self.assertIn("start-two_clones", ran[1])
+        programs, modules, saver = ran
+        self.assertIn("start-wall_trial", modules)  # the job `start (windows)` has its answer
+        self.assertIn("start-two_clones", saver)
+        self.assertEqual(set(programs) | {"start-wall_trial"},
+                         {cg._start_id(module) for module in cg.NEEDS_REAL_PROGRAMS
+                          if module != "tests.integration.test_start_terminal"})
 
 
 class SharesTest(unittest.TestCase):

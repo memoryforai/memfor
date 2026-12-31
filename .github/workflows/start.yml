@@ -5,8 +5,8 @@
 # and on which system, stands in ONE constant there, START_MODULES.
 #
 #   local:  python3 tests/_ci_gate.py --profile start      (needs both programs)
-#   CI:     the same line on macOS and Linux. Windows starts a program much slower, so
-#           there two jobs share it: `--part modules` and `--part saver`.
+#   CI:     the same line on Linux. macOS and Windows are slower, so there several jobs
+#           share it: `--part programs`, `--part modules` and `--part saver`.
 #
 # ci.yml installs nothing and leaves the modules that need the real programs to
 # this file; it prints their names. Here nothing is skipped: a skipped test is
@@ -59,7 +59,34 @@ jobs:
         run: claude --version && codex --version
 
       - name: Run the gate
-        run: python3 tests/_ci_gate.py --profile start
+        run: python3 tests/_ci_gate.py --profile start --part modules
+
+      - name: Run the gate, the saver
+        run: python3 tests/_ci_gate.py --profile start --part saver
+
+  macos-programs:
+    name: start (macos, the real programs)
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install the two real programs
+        run: npm install --global --no-fund --no-audit @anthropic-ai/claude-code@2.1.358 @openai/codex@0.180.0
+
+      - name: Print both versions
+        run: claude --version && codex --version
+
+      - name: Run the gate
+        run: python3 tests/_ci_gate.py --profile start --part programs
 
   linux:
     name: start (linux)
@@ -119,6 +146,30 @@ jobs:
 
       - name: Run the gate
         run: python3 tests/_ci_gate.py --profile start --part modules
+
+  windows-programs:
+    name: start (windows, the real programs)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install the two real programs
+        run: npm install --global --no-fund --no-audit @anthropic-ai/claude-code@2.1.358 @openai/codex@0.180.0
+
+      - name: Print both versions
+        run: claude --version && codex --version
+
+      - name: Run the gate
+        run: python3 tests/_ci_gate.py --profile start --part programs
 
   windows-saver:
     name: start (windows, the saver)

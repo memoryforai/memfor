@@ -1,7 +1,7 @@
 """The profile `start`: which test modules must hold on macOS, Linux and Windows.
 
 `tests/_ci_gate.py` makes one stage of each module here, and `start.yml` runs them in
-one job per system, on Windows in two (`START_PARTS`). The table grows with every new test
+one job on Linux and in several on macOS and Windows (`START_PARTS`). The table grows with every new test
 module, the runner does not: so it is a file of its own. `_ci_gate` hands all these names on.
 """
 
@@ -33,8 +33,10 @@ START_MODULES = (
     ("tests.integration.test_session_lookup", SYSTEMS, ""),
     ("tests.integration.test_session_shell", SYSTEMS, ""),
     ("tests.integration.test_start", SYSTEMS, ""),
+    ("tests.integration.test_start_codex", SYSTEMS, ""),
     ("tests.integration.test_start_gate", SYSTEMS, ""),
     ("tests.integration.test_start_harness", SYSTEMS, ""),
+    ("tests.integration.test_start_real", SYSTEMS, ""),
     ("tests.integration.test_start_terminal", ("macos", "linux"),
      "Python can open no terminal of its own on Windows, and only its screen knows /resume."),
     ("tests.integration.test_two_clones", SYSTEMS, ""),
@@ -77,6 +79,7 @@ START_MODULES = (
     ("tests.unit.ops.test_asideword", SYSTEMS, ""),
     ("tests.unit.ops.test_branchword", SYSTEMS, ""),
     ("tests.unit.ops.test_closedplaces", SYSTEMS, ""),
+    ("tests.unit.ops.test_codexopts", SYSTEMS, ""),
     ("tests.unit.ops.test_emptymerge", SYSTEMS, ""),
     ("tests.unit.ops.test_fetchedlook", SYSTEMS, ""),
     ("tests.unit.ops.test_fleetshard", SYSTEMS, ""),
@@ -128,8 +131,10 @@ START_MODULES = (
 #: (`leave_to_start_yml`) and a run of the suite prints their names.
 NEEDS_REAL_PROGRAMS = (
     "tests.integration.test_harness_present",
+    "tests.integration.test_start_codex",
     "tests.integration.test_start_gate",
     "tests.integration.test_start_harness",
+    "tests.integration.test_start_real",
     "tests.integration.test_start_terminal",
     "tests.integration.test_wall_trial",
 )
@@ -148,20 +153,25 @@ ALONE_ON_WINDOWS = (
 )
 
 
-#: THE PARTS OF THE PROFILE `start`: on Windows, where one git takes a tenth of a second,
-#: each is a job of its own, or the job goes over its limit. A module has its part by a
+#: THE PARTS OF THE PROFILE `start`: on macOS and Windows, where a program starts slowly,
+#: several jobs share them, or the job goes over its limit. A module has its part by a
 #: rule, so a new one stands in exactly one by itself.
-#: Minutes on a slow Windows of GitHub, reckoned from commit d9dc406: 23, 25.
-START_PARTS = ("modules", "saver")
+#: Minutes on GitHub before `programs` was a part of its own (commit 37d1a3b): macOS 31 for
+#: all, Windows 20 and 30.
+START_PARTS = ("programs", "modules", "saver")
 
 
 def part_of(module):
     """The part of the profile `start` in which this module stands.
 
-    `saver`: the parts of memfor that write, save and send, with all that has to run alone
-    for them. `modules`: everything else, with what opens the real programs.
+    `programs`: what opens the real programs. `saver`: the parts of memfor that write, save
+    and send, with all that has to run alone for them. `modules`: everything else, and the
+    wall trial: `ci_jobs.py` of the maintainers reads its answer in `start (windows)`.
     """
-    return START_PARTS[module.startswith("tests.unit.ops.") or module in ALONE_ON_WINDOWS]
+    if module in NEEDS_REAL_PROGRAMS and module != "tests.integration.test_wall_trial":
+        return "programs"
+    saver = module.startswith("tests.unit.ops.") or module in ALONE_ON_WINDOWS
+    return "saver" if saver else "modules"
 
 
 def system_name(platform=None):

@@ -23,6 +23,7 @@ import unittest
 from unittest import mock
 
 import agentware_lib.core.mayuse as mayuse  # noqa: E402
+import agentware_lib.core.saystart as saystart  # noqa: E402
 import agentware_lib.core.teamname as teamname  # noqa: E402
 import agentware_lib.ops.harnessopts as harnessopts  # noqa: E402
 import agentware_lib.ops.startcmd as startcmd  # noqa: E402
@@ -39,7 +40,8 @@ NEVER = """BASH_ENV AGENTWARE_KNOWLEDGE_DIR AGENTWARE_ORG_ROOT AGENTWARE_TEAM
     CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS CLAUDE_CODE_PERSONS_COREDUMP_FILTER
     CLAUDE_PID CLAUDE_EFFORT AI_AGENT CLAUDE_PROJECT_DIR CLAUDE_ENV_FILE CODEX_THREAD_ID
     CODEX_CI CODEX_SANDBOX CODEX_SANDBOX_NETWORK_DISABLED CODEX_SESSION_ID
-    CODEX_TOOL_CALL_ID CLAUDE_CODE_SIMPLE CLAUDE_CODE_SAFE_MODE""".split()
+    CODEX_TOOL_CALL_ID CODEX_PERMISSION_PROFILE CODEX_VERSION CODEX_MANAGED_BY_NPM
+    CODEX_MANAGED_PACKAGE_ROOT CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS CLAUDE_CODE_SIMPLE CLAUDE_CODE_SAFE_MODE""".split()
 
 
 class LineTestCase(WorldTestCase):
@@ -277,6 +279,8 @@ class StartTest(LineTestCase):
 
     def test_the_record(self):
         self.build("memories", "work")
+        with open(os.path.join(self.folder("code", "shop", ".git"), "HEAD"), "w") as f:
+            f.write("ref: refs/heads/main\n")
         said = self.opens("./shop", "--team", "work/ops", "--harness", "codex")
         self.assertEqual(said, "memfor: shop, Codex, team ops (you typed it).\n")
         record = self.record()
@@ -286,7 +290,7 @@ class StartTest(LineTestCase):
                 "WHY": "typed", "PARENT": "", "PID": str(os.getpid()),
                 "MEMORY": os.path.join(self.tmp, "work", "teams", "ops")}
         self.assertEqual({name: record[name] for name in want}, want)
-        self.assertEqual(self.opened[0], [self.programs["codex"]])
+        self.assertEqual(self.opened[0][0], self.programs["codex"])
 
     def test_a_chat_that_has_lost_its_session_opens_no_other(self):
         """`MEMFOR_START= memfor --team ui`, typed by an agent in a chat of ops, would
@@ -366,16 +370,25 @@ class StartTest(LineTestCase):
         self.assertNotIn("TAKEN", env)
         self.assertEqual(said, "memfor: shop, Claude Code.\nmemfor: one more line.\n")
 
-    def test_the_real_options(self):
+    def test_the_real_options_of_both(self):
         """The start and the module of the options fit together, for each harness."""
         self.build("memories", "work")
         self.opens("--team", "ops", "--role", "plan", "./shop", "--", "hi")
+        line = self.opened[0]
         path = self.record().beside(".claude.json")
-        self.assertEqual(self.opened[0][1:],
-                         ["--settings", path, "--agent", "agentware-planner", "hi"])
+        self.assertEqual(line[1:], ["--settings", path, "--agent", "agentware-planner", "hi"])
         self.assertTrue(os.path.isfile(path))
-        self.opens("--team", "ops", "--harness", "codex", "./shop", "--", "exec", "hi")
-        self.assertEqual(self.opened[0][1:], ["exec", "hi"])
+        said = self.opens("--team", "ops", "--harness", "codex", "./shop", "--", "exec", "hi")
+        line = self.opened[0]
+        self.assertEqual(line[1:3], ["exec", "hi"])
+        self.assertIn("shell_environment_policy.set.AGENTWARE_KNOWLEDGE_DIR=" + json.dumps(
+            self.record()["MEMORY"], ensure_ascii=False), line)
+        if os.name == "nt":  # no profile holds there, so none is handed over
+            self.assertFalse([w for w in line if "permissions" in w.partition("=")[0]])
+            self.assertNotIn(saystart.told("no git"), said)
+        else:
+            self.assertIn('default_permissions="memfor"', line)
+            self.assertIn(saystart.told("no git"), said)
         for role in startcmd.ROLES.values():
             self.assertTrue(os.path.isfile(
                 os.path.join(REPO_ROOT, ".claude", "agents", role + ".md")))
@@ -388,6 +401,9 @@ class StartTest(LineTestCase):
         self.refused("--", "--fork-session", want=(
             'to which team the chat of "--fork-session" belongs',
             "memfor -- --resume NUMBER"))
+        said = self.refused("--harness", "codex", "--", "resume", "--last",
+                            want="to which team the chat of \"resume --last\" belongs")
+        self.assertIn("Go on with a chat by its number:  memfor -- resume NUMBER\n", said)
 
     def test_what_fails_after_the_record_takes_it_back(self):
         self.build("memories")

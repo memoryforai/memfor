@@ -139,6 +139,13 @@ START_ROWS = (
      LOCAL, 30, "tests.unit.ops.test_namedplaces",
      "look only at the full path: a relative path and a link lead into the other "
      "memory"),
+    ("kb:codex-shows-only-one-memory", "kb_integrity",
+     "The permission profile for Codex (`ops.codexopts`): what is open is named, never "
+     "what is closed, so that a rule still lets `agentware learn` out; the engine and "
+     "the notes can only be read, a leading chat writes nothing",
+     LOCAL, 31, "tests.unit.ops.test_codexopts",
+     "build on `:workspace` with another memory there: the whole drive is open for "
+     "reading"),
 )
 
 START_PROBES = {
@@ -261,5 +268,11 @@ START_PROBES = {
         "path": "scripts/agentware_lib/ops/namedplaces.py",
         "find": "        if any(_below(real, place) for place in lock.closed):",
         "replace": "        if False:"
+    },
+    "kb:codex-shows-only-one-memory": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/codexopts.py",
+        "find": "        profile = {}\n",
+        "replace": "        profile = {\"extends\": \":workspace\"}\n"
     },
 }

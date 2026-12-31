@@ -105,6 +105,14 @@ class HarnessTestCase(StartTestCase):
             self.assertEqual(len(model.answers()), len(steps), self.said[-3000:])
         return model
 
+    def saving_rules(self):
+        """The rule file for Codex: these words, and only of our program, leave its sandbox."""
+        self.write(self.home + "/.codex/rules/memfor.rules", "".join(
+            ["host_executable(name=\"agentware\", paths=[%s])\n" % json.dumps(
+                self.engine + "/scripts/agentware")]
+            + ['prefix_rule(pattern=%s, decision="allow")\n' % json.dumps(words.split())
+               for words in harnessopts.SAVING_WORDS]))
+
     def read(self, path):
         with open(path, encoding="utf-8") as f:
             return f.read()

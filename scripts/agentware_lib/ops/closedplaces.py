@@ -1,11 +1,11 @@
 """agentware_lib.ops.closedplaces — what a session may not read (layer: ops).
 
-Owns: closed(), the paths of every other memory on this computer; below(), is a path in a
-folder; foreign_skills(), the
-approved skills of other teams in the folder of the harness; chat_texts(), where Claude
-Code and Codex keep what was said; unchanging(), what a chat may read and must not write,
-because the lock hangs on it.
-Does NOT own: the words of a harness for "closed" (ops.harnessopts); is there another
+Owns: closed(), the paths of every other memory on this computer, and all_but(), the rest
+of the computer; below(), is a path in a folder; foreign_skills() and own_skills(), the
+approved skills in the folder of the harness; chat_texts(), where Claude Code and Codex
+keep what was said; unchanging(), what a chat may read and must not write, because the
+lock hangs on it.
+Does NOT own: the words of a harness for "closed" (ops.harnessopts, ops.codexopts); is there another
 memory at all (core.mayuse.others); which repositories and teams there are
 (core.config.mysettings).
 Layer deps: ops -> core (config.configkeys, config.mysettings, orgkeys, paths,
@@ -23,6 +23,8 @@ The price: what a later pull brings is not in the list before the next start.
 import json
 import os
 import re
+import string
+import tempfile
 
 import agentware_lib.core.config.configkeys as configkeys
 import agentware_lib.core.config.mysettings as mysettings
@@ -78,6 +80,48 @@ class _Walk:
                 self.close(path)
             elif not any(below(m, real) for m in self.mine):
                 self.found.add(real)
+
+
+def all_but(places):
+    """Everything on this computer except `places`, as few paths as possible.
+
+    A folder is named as a whole unless one of the places lies in it. A link is named
+    only if it leads into none of them. What cannot be read is left out, and so is what
+    comes later directly beside a closed place. In a folder for passing files only the way
+    to a place is followed: the rest there may be gone in the next moment.
+    """
+    found, places = [], set(places)
+    passing = {os.path.realpath(f) for f in ("/tmp", tempfile.gettempdir())}
+
+    def look(folder):
+        try:
+            names = sorted(os.listdir(folder))
+        except OSError:
+            return
+        for name in names:
+            path = os.path.join(folder, name)
+            real = os.path.realpath(path)
+            inner = any(below(place, real) for place in places)
+            if path in _SECOND_NAMES or any(below(real, place) for place in places):
+                continue
+            if inner and real == path:
+                look(path)
+            elif not inner and folder not in passing and os.access(path, os.R_OK):
+                found.append(path)
+
+    for top in _tops():
+        look(top)
+    return found
+
+
+#: On a Mac the whole drive lies in here a second time. The other two every sandbox makes.
+_SECOND_NAMES = ("/System/Volumes/Data", "/proc", "/dev")
+
+
+def _tops():
+    if os.name != "nt":
+        return ["/"]
+    return [d for d in (c + ":\\" for c in string.ascii_uppercase) if os.path.isdir(d)]
 
 
 def below(path, folder):
@@ -140,9 +184,18 @@ def _skill_list():
 
 # --- skills ------------------------------------------------------------------------
 def foreign_skills(record):
-    """{name: folder} of the approved skills that are not of this session's team.
+    """{name: folder} of the approved skills that are not of this session's team."""
+    return _skills(record, ours=False)
 
-    `skill sync` copies them into one folder for all chats and notes it in its lock file.
+
+def own_skills(record):
+    """{name: folder} of the approved skills of this session's team."""
+    return _skills(record, ours=True)
+
+
+def _skills(record, ours):
+    """`skill sync` copies them into one folder for all chats and notes it in its lock file.
+
     A row with a `team_id` says whose skill it is. An older row does not: then it counts
     as ours only if our memory holds a skill of this name.
     """
@@ -156,9 +209,9 @@ def foreign_skills(record):
     for name, row in rows:
         if not isinstance(row, dict) or row.get("status") != "installed":
             continue
-        ours = row["team_id"] == record["TEAM_ID"] if row.get("team_id") else os.path.isdir(
+        mine = row["team_id"] == record["TEAM_ID"] if row.get("team_id") else os.path.isdir(
             os.path.join(record["MEMORY"], "skills", name))
-        if not ours:
+        if mine == ours:
             folder = row.get("harness_dir") or data.get("harness_dir") or os.path.join(
                 "~", ".claude", "skills")
             out[name] = os.path.realpath(os.path.join(os.path.expanduser(folder), name))
@@ -183,8 +236,10 @@ def chat_texts(harness):
 
 _EXPORTS = [
     "closed",
+    "all_but",
     "below",
     "foreign_skills",
+    "own_skills",
     "harness_home",
     "chat_texts",
     "unchanging",

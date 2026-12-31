@@ -276,9 +276,12 @@ class MemforTest(StartTestCase):
                  "BASH_ENV": "/x", "CLAUDE_CODE_ENTRYPOINT": "cli", "AI_AGENT": "x",
                  "KEPT": "a \u00fc\nb", "PWD": self.shop, "ANTHROPIC_MODEL": "m"}
         words = ["--", self.got, "a b", 'c"d', "\u00fc", "--team", "--", ""]
+        self.write(os.path.join(self.folder("code", "shop", ".git"), "HEAD"), "")
         got, said = self.memfor("--team", "ops", *words, **outer)
         self.assertEqual(said, "memfor: shop, Codex, team ops (you typed it).\n")
-        self.assertEqual(got["words"], words[2:])
+        ours = got["words"][4:-2]       # the options of memfor stand before a `--`
+        self.assertEqual(got["words"][:4] + got["words"][-2:], words[2:])
+        self.assertEqual(set(ours[::2]), {"-c"})
         self.assertTrue(os.path.samefile(got["folder"], REPO_ROOT))
         record = startrecord.read(got["env"][startrecord.VARIABLE])
         self.assertEqual((record["TEAM"], record["PROJECT"]), ("ops", self.shop))
@@ -315,6 +318,7 @@ class MemforTest(StartTestCase):
     def test_the_folder_of_a_team_and_a_folder_of_its_name(self):
         self.build("memories", "work", harness="codex")
         folder = self.folder("code", "shop", "ui")
+        self.write(os.path.join(self.folder("code", "shop", ".git"), "HEAD"), "")
         got, said = self.memfor("./ui", "--", self.got)
         self.assertEqual(said, "memfor: ui, Codex, team personal (your default).\n")
         self.assertEqual(got["env"]["AGENTWARE_INVOKED_FROM"], folder)

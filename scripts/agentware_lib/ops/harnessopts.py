@@ -5,10 +5,11 @@ the settings file of Claude Code beside the start record, with the lines of our 
 it; the words of the person that no
 harness gets; SAVING_WORDS, the one list of commands that may write a note from inside a
 sandbox.
-Does NOT own: what the hook decides (ops.gate); which places are closed (ops.closedplaces); the start itself, the program
-and the variables of the calling shell that are dropped (ops.startcmd).
+Does NOT own: the arguments of Codex (ops.codexopts); what the hook decides (ops.gate);
+which places are closed (ops.closedplaces); the start itself, the program and the
+variables of the calling shell that are dropped (ops.startcmd).
 Layer deps: ops -> core (config.mysettings, mayuse, orgkeys, saystart, startrecord,
-wholefile) and ops.closedplaces.
+wholefile), ops.closedplaces and ops.codexopts.
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 Nothing here changes a file of the person. All that memfor wants stands in the options of
@@ -31,6 +32,7 @@ import agentware_lib.core.saystart as saystart
 import agentware_lib.core.startrecord as startrecord
 import agentware_lib.core.wholefile as wholefile
 import agentware_lib.ops.closedplaces as closedplaces
+import agentware_lib.ops.codexopts as codexopts
 
 #: argv: every argument for the harness, without the program. environ: {name: text}, or
 #: None for a name that has to go. files: what was written; it lies beside the record and
@@ -54,7 +56,6 @@ SAVING_WORDS = tuple("agentware " + words for words in (
     "graph add-edge", "graph rm-edge", "recall", "query")) + ("memfor status",)
 
 _ONE_FILE = "memfor hands over a settings file, and only the last one counts"
-_NO_LOCK = "such a chat opens without the lock of this start"
 _NO_HOOKS = "the hooks of memfor would not run, and nothing would be recorded"
 #: Words that take away from Claude Code what a start needs.
 _CLAUDE_NEVER = {"--settings": _ONE_FILE, "--bare": _NO_HOOKS, "--safe-mode": _NO_HOOKS,
@@ -75,7 +76,7 @@ def options(record, project, role, words=()):
     except mysettings.Unusable as exc:
         raise startrecord.Refused(mysettings.situation(exc, None), **exc.parts) from None
     others = mayuse.others(record, settings)
-    environ = dict(startrecord.handover(record), AGENTWARE_INVOKED_FROM=project or None)
+    environ = _handed(record, project)
     try:
         make = {"claude": _claude, "codex": _codex}[record["HARNESS"]]
         argv, files, says = make(record, project, role, list(words),
@@ -86,6 +87,10 @@ def options(record, project, role, words=()):
         refused.parts.setdefault("alone", not others)
         raise
     return Options(argv, environ, files, says)
+
+
+def _handed(record, project):
+    return dict(startrecord.handover(record), AGENTWARE_INVOKED_FROM=project or None)
 
 
 # --- Claude Code -------------------------------------------------------------------
@@ -99,7 +104,7 @@ def _claude(record, project, role, words, settings):
                                       reason=_CLAUDE_NEVER[name])
         if name in _CLAUDE_ELSEWHERE and settings is not None:
             raise startrecord.Refused("word not passed on", word=name, harness="Claude Code",
-                                      reason=_NO_LOCK)
+                                      reason=codexopts.NO_LOCK)
         if name == "--fork-session" and settings is not None:
             raise startrecord.Refused("chat of nobody", word=name,
                                       way=[("memfor", "--", "--resume", "NUMBER")])
@@ -109,10 +114,10 @@ def _claude(record, project, role, words, settings):
     return ["--settings", path, "--agent", PERSONAS[role]] + words, [path], []
 
 
-def _codex(_record, _project, _role, words, _settings):
-    """Its options come with a module of their own. Until then nothing is closed, and no
-    command enters Codex into the settings of a person."""
-    return words, [], []
+def _codex(record, project, role, words, settings):
+    argv, says = codexopts.argv(record, project, role, words, settings, PERSONAS[role],
+                                _handed(record, project))
+    return argv, [], says
 
 
 def _claude_settings(record, project, settings):

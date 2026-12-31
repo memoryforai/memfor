@@ -149,15 +149,6 @@ class ClaudeTest(OptionsTestCase):
         self.assertEqual(self.refused(project=self.ui), "other memory")
 
 
-class CodexTest(OptionsTestCase):
-
-    def test_until_its_options_are_there(self):
-        """The words of the person and the hand-over. Nothing is written."""
-        done = self.options("exec", "--settings", HARNESS="codex")
-        self.assertEqual((done.argv, done.files, done.says), (["exec", "--settings"], [], []))
-        self.assertEqual(done.environ["AGENTWARE_CLI"], "codex")
-
-
 class PathTest(unittest.TestCase):
 
     def test_a_path_in_a_rule(self):

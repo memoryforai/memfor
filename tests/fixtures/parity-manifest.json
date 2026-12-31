@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 658,
+    "rows": 659,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 133,
@@ -42,7 +42,7 @@
       "dream_maintenance": 7,
       "env_config": 83,
       "evaluation_quality": 4,
-      "kb_integrity": 92,
+      "kb_integrity": 93,
       "loop_orchestration": 7,
       "modularity": 21,
       "org_team": 7,
@@ -51,13 +51,13 @@
       "test_corpus": 256
     },
     "by_status": {
-      "required": 647,
+      "required": 648,
       "excluded": 5,
       "superseded": 6
     },
     "by_verification": {
       "generated": 485,
-      "curated": 168,
+      "curated": 169,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -172,6 +172,7 @@
         28,
         29,
         30,
+        31,
         53,
         57,
         91
@@ -4344,6 +4345,27 @@
           "path": "scripts/agentware_lib/knowledge/index/indexread.py",
           "find": "def load_index(kdir, _allow_rebuild=True):",
           "replace": "def load_index(kdir, _allow_rebuild=False):"
+        }
+      }
+    },
+    {
+      "id": "kb:codex-shows-only-one-memory",
+      "dimension": "kb_integrity",
+      "capability": "The permission profile for Codex (`ops.codexopts`): what is open is named, never what is closed, so that a rule still lets `agentware learn` out; the engine and the notes can only be read, a leading chat writes nothing",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 31,
+      "evidence": {
+        "test": "tests.unit.ops.test_codexopts",
+        "mutation": "build on `:workspace` with another memory there: the whole drive is open for reading",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/codexopts.py",
+          "find": "        profile = {}\n",
+          "replace": "        profile = {\"extends\": \":workspace\"}\n"
         }
       }
     },

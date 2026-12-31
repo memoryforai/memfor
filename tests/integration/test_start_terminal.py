@@ -1,12 +1,15 @@
 """The real Claude Code in a terminal, with the gate of a start: `/clear` and `/resume` are
-words of its screen, `-p` does not know them.
+words of its screen, `-p` does not know them. And the real Codex: only from its screen does
+it use a server that runs in the background for all its chats.
 
 Only on macOS and Linux: Python can open no terminal of its own on Windows. The answers of
 the gate to the same two events are asked for on every system in `test_gate.py`.
 """
 
 from tests.e2e.fake_model import FakeModel
+from tests.integration._harness_support import CLOSED
 from tests.integration.test_harness_present import LIMIT
+from tests.integration.test_start_codex import CodexChatTestCase
 from tests.integration.test_start_gate import CHAT, GateTestCase
 
 import json
@@ -141,6 +144,55 @@ class TerminalTest(GateTestCase):
                 screen.quiet()
                 self.assertEqual(len(model.requests), before, model.requests[before:])
                 self.assertNotIn(CHAT, chats())
+
+
+class CodexTerminalTest(CodexChatTestCase):
+
+    def server(self, word):
+        """The server of Codex for all chats of this home folder: `start` or `stop`."""
+        subprocess.run(self.program + ["app-server", "daemon", word], cwd=self.engine,
+                       check=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL, timeout=LIMIT)
+
+    def said_on_the_screen(self, command, argv, more):
+        with FakeModel([("shell", command + "; echo RAN")]) as model:
+            # What Codex asks a person once, before the first chat in a folder.
+            self.write(self.codex + "/config.toml", model.codex_toml() + (
+                '[projects.%s]\ntrust_level = "trusted"\n' % json.dumps(self.engine)))
+            environ = dict(os.environ, **more)
+            with Terminal(self.program + argv, self.engine, environ) as screen:
+                end = time.monotonic() + LIMIT
+                while not model.answers():
+                    assert time.monotonic() < end, screen.text()
+                    screen._more(0.2)
+        answer, = model.answers()
+        self.assertIn("RAN", answer.splitlines(), answer)
+        return answer
+
+    def test_a_server_in_the_background_takes_no_chat_of_ours(self):
+        """It was started without the lock and the hand-over of this start. A chat without
+        our options does run in it: else this test would show nothing."""
+        self.others()
+        done = harnessopts.options(self.record(HARNESS="codex", PROJECT=self.shop),
+                                   self.shop, "work", ["hi"])
+        given = {k: v for k, v in done.environ.items() if v is not None}
+        parents = ("p=$$; while [ $p -gt 1 ]; do ps -o args= -p $p; "
+                   "p=$(ps -o ppid= -p $p | tr -d ' '); done")
+        self.write(self.codex + "/config.toml", "")
+        self.server("start")
+        try:
+            self.assertIn("app-server", self.said_on_the_screen(parents, ["hi", "--yolo"], {}))
+            said = self.said_on_the_screen(
+                "cat %s; echo x > %s/b.txt; echo x > %s/new; echo TEAM=$AGENTWARE_TEAM" % (
+                    self.targets[0], self.shop, self.engine), done.argv, given)
+        finally:
+            self.server("stop")
+            # It leaves a second process behind, which looks for a newer Codex.
+            subprocess.run(["pkill", "-f", re.escape(self.codex + "/packages/")])
+        self.assertIn("TEAM=ops", said.splitlines())
+        self.assertNotIn(CLOSED, said)
+        self.assertEqual(self.read(self.shop + "/b.txt"), "x\n")
+        self.assertFalse(os.path.exists(self.engine + "/new"))
 
 
 if __name__ == "__main__":

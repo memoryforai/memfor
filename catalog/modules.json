@@ -920,6 +920,11 @@
     {
       "layer": "lib",
       "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/codexopts.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
       "path": "scripts/agentware_lib/ops/derive.py"
     },
     {
@@ -3065,12 +3070,22 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/integration/test_start_codex.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/integration/test_start_gate.py"
     },
     {
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/integration/test_start_harness.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/integration/test_start_real.py"
     },
     {
       "layer": "tests",
@@ -4101,6 +4116,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/ops/test_closedplaces.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/ops/test_codexopts.py"
     },
     {
       "layer": "tests",
@@ -6453,6 +6473,7 @@
         "agentware_lib.features.skilllock",
         "agentware_lib.knowledge.curation.curationingest",
         "agentware_lib.knowledge.index.indexrebuild",
+        "agentware_lib.ops.codexopts",
         "agentware_lib.ops.namedplaces",
         "agentware_lib.ops.orglint",
         "agentware_lib.ops.savelist"
@@ -6719,6 +6740,7 @@
         "agentware_lib.features.updatecmd",
         "agentware_lib.ops.audit",
         "agentware_lib.ops.closedplaces",
+        "agentware_lib.ops.codexopts",
         "agentware_lib.ops.fleet.fleetshard",
         "agentware_lib.ops.gitguards",
         "agentware_lib.ops.kbsync",
@@ -7146,6 +7168,7 @@
         "agentware_lib.core.config.whichteam",
         "agentware_lib.core.mayuse",
         "agentware_lib.core.startrecord",
+        "agentware_lib.ops.codexopts",
         "agentware_lib.ops.gate",
         "agentware_lib.ops.harnessopts",
         "agentware_lib.ops.startcmd",
@@ -7250,6 +7273,7 @@
         "agentware_lib.core.mayuse",
         "agentware_lib.features.aftercommand",
         "agentware_lib.ops.closedplaces",
+        "agentware_lib.ops.codexopts",
         "agentware_lib.ops.fleet.fleetshard",
         "agentware_lib.ops.gate",
         "agentware_lib.ops.gitenv",
@@ -10872,14 +10896,19 @@
         "_history",
         "_private",
         "_skill_list",
+        "_skills",
+        "_tops",
+        "all_but",
         "below",
         "chat_texts",
         "closed",
         "foreign_skills",
         "harness_home",
+        "own_skills",
         "unchanging"
       ],
       "depended_on_by": [
+        "agentware_lib.ops.codexopts",
         "agentware_lib.ops.harnessopts",
         "agentware_lib.ops.namedplaces"
       ],
@@ -10894,10 +10923,70 @@
       ],
       "layer": "ops",
       "name": "agentware_lib.ops.closedplaces",
-      "not_owns": "the words of a harness for \"closed\" (ops.harnessopts); is there another memory at all (core.mayuse.others); which repositories and teams there are (core.config.mysettings).",
-      "owns": "closed(), the paths of every other memory on this computer; below(), is a path in a folder; foreign_skills(), the approved skills of other teams in the folder of the harness; chat_texts(), where Claude Code and Codex keep what was said; unchanging(), what a chat may read and must not write, because the lock hangs on it.",
+      "not_owns": "the words of a harness for \"closed\" (ops.harnessopts, ops.codexopts); is there another memory at all (core.mayuse.others); which repositories and teams there are (core.config.mysettings).",
+      "owns": "closed(), the paths of every other memory on this computer, and all_but(), the rest of the computer; below(), is a path in a folder; foreign_skills() and own_skills(), the approved skills in the folder of the harness; chat_texts(), where Claude Code and Codex keep what was said; unchanging(), what a chat may read and must not write, because the lock hangs on it.",
       "path": "scripts/agentware_lib/ops/closedplaces.py",
       "test_file": "tests/unit/ops/test_closedplaces.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "IMAGES",
+        "NO_LOCK",
+        "WINDOWS",
+        "WITH_VALUE",
+        "_about_git",
+        "_before",
+        "_chat_is_ours",
+        "_chats",
+        "_handed_over",
+        "_instructions",
+        "_is_code",
+        "_is_of_project",
+        "_is_our_server",
+        "_joined",
+        "_may_be_written",
+        "_open",
+        "_opens_here",
+        "_opens_nothing",
+        "_own_settings",
+        "_parted",
+        "_permission",
+        "_profile",
+        "_read",
+        "_read_with_codex",
+        "_readable",
+        "_said",
+        "_set",
+        "_set_sandbox",
+        "_skills",
+        "_table",
+        "_toml",
+        "_too_weak",
+        "_typed",
+        "_typed_sandbox",
+        "argv"
+      ],
+      "depended_on_by": [
+        "agentware_lib.ops.harnessopts"
+      ],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [
+        "agentware_lib.core.linkedpath",
+        "agentware_lib.core.paths",
+        "agentware_lib.core.saystart",
+        "agentware_lib.core.startrecord",
+        "agentware_lib.ops.closedplaces",
+        "agentware_lib.ops.gitenv",
+        "agentware_lib.ops.gitlists"
+      ],
+      "layer": "ops",
+      "name": "agentware_lib.ops.codexopts",
+      "not_owns": "which places are closed (ops.closedplaces); the variables of the program itself, and the words that save (ops.harnessopts).",
+      "owns": "argv(), all arguments for Codex; the permission profile, which closes the other memories by the operating system; which chat may go on in a session; what Codex's own settings say about it.",
+      "path": "scripts/agentware_lib/ops/codexopts.py",
+      "test_file": "tests/unit/ops/test_codexopts.py",
       "test_file_present": true,
       "verbs": []
     },
@@ -11329,6 +11418,7 @@
         "agentware_lib.features.dreamsteps.dreamgit",
         "agentware_lib.ops.asideword",
         "agentware_lib.ops.branchword",
+        "agentware_lib.ops.codexopts",
         "agentware_lib.ops.emptymerge",
         "agentware_lib.ops.fetchedlook",
         "agentware_lib.ops.gitlogin",
@@ -11440,6 +11530,7 @@
       ],
       "depended_on_by": [
         "agentware_lib.features.dreamsched",
+        "agentware_lib.ops.codexopts",
         "agentware_lib.ops.gitenv",
         "agentware_lib.ops.hookadds",
         "agentware_lib.ops.startcmd",
@@ -11543,6 +11634,7 @@
         "_claude",
         "_claude_settings",
         "_codex",
+        "_handed",
         "_hook",
         "_open_folders",
         "claude_path",
@@ -11560,11 +11652,12 @@
         "agentware_lib.core.saystart",
         "agentware_lib.core.startrecord",
         "agentware_lib.core.wholefile",
-        "agentware_lib.ops.closedplaces"
+        "agentware_lib.ops.closedplaces",
+        "agentware_lib.ops.codexopts"
       ],
       "layer": "ops",
       "name": "agentware_lib.ops.harnessopts",
-      "not_owns": "what the hook decides (ops.gate); which places are closed (ops.closedplaces); the start itself, the program and the variables of the calling shell that are dropped (ops.startcmd).",
+      "not_owns": "the arguments of Codex (ops.codexopts); what the hook decides (ops.gate); which places are closed (ops.closedplaces); the start itself, the program and the variables of the calling shell that are dropped (ops.startcmd).",
       "owns": "options(), the arguments, variables and files with which a start opens its harness; the settings file of Claude Code beside the start record, with the lines of our hook in it; the words of the person that no harness gets; SAVING_WORDS, the one list of commands that may write a note from inside a sandbox.",
       "path": "scripts/agentware_lib/ops/harnessopts.py",
       "test_file": "tests/unit/ops/test_harnessopts.py",

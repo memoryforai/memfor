@@ -343,17 +343,21 @@ class StartWorkflowTest(unittest.TestCase):
              "sudo apparmor_parser -r /etc/apparmor.d/bwrap")
     #: Every shell line of each job, in order.
     LINES = {
-        "macos": (PROGRAMS, VERSIONS, PYTHON),
+        "macos": (PROGRAMS, VERSIONS, PYTHON + " --part modules", PYTHON + " --part saver"),
+        "macos-programs": (PROGRAMS, VERSIONS, PYTHON + " --part programs"),
         "linux": LINUX + (PROGRAMS, VERSIONS, PYTHON),
         "windows": (PROGRAMS, VERSIONS, PYTHON + " --part modules"),
+        "windows-programs": (PROGRAMS, VERSIONS, PYTHON + " --part programs"),
         "windows-saver": (PROGRAMS, VERSIONS, PYTHON + " --part saver"),
     }
     #: GitHub asks for a check by its name. With another one here, a pull request waits
     #: for a job that never comes.
     NAMES = {
         "macos": "start (macos)",
+        "macos-programs": "start (macos, the real programs)",
         "linux": "start (linux)",
         "windows": "start (windows)",
+        "windows-programs": "start (windows, the real programs)",
         "windows-saver": "start (windows, the saver)",
     }
 
@@ -378,7 +382,7 @@ class StartWorkflowTest(unittest.TestCase):
             bad.append("permissions: %s" % rights)
         return bad
 
-    def test_start_a_job_for_each_system_and_two_for_windows(self):
+    def test_start_the_jobs_of_each_system(self):
         self.assertEqual(sorted(self.jobs()), sorted(self.LINES))
         self.assertEqual({job: re.findall(r"(?m)^    name: (.+)$", body)
                           for job, body in self.jobs().items()},
@@ -404,14 +408,14 @@ class StartWorkflowTest(unittest.TestCase):
                 self.assertEqual(len(limit), 1, job)
                 self.assertLessEqual(int(limit[0]), 45, job)
 
-    def test_start_each_part_has_one_job_on_windows(self):
+    def test_start_each_part_runs_once_on_macos_and_on_windows(self):
         """A part without a job would be stages that never run there."""
-        parts = [re.findall(r"--part (\S+)", line) for job, body in self.jobs().items()
-                 for line in run_lines(body) if job.startswith("windows")
-                 and "_ci_gate.py" in line]
-        self.assertEqual(sorted(parts), sorted([part] for part in cg.START_PARTS))
-        for job in ("macos", "linux"):
-            self.assertNotIn("--part", _uncommented(self.jobs()[job]))
+        for system in ("macos", "windows"):
+            parts = [re.findall(r"--part (\S+)", line) for job, body in self.jobs().items()
+                     for line in run_lines(body) if job.split("-")[0] == system
+                     and "_ci_gate.py" in line]
+            self.assertEqual(sorted(parts), sorted([part] for part in cg.START_PARTS), system)
+        self.assertNotIn("--part", _uncommented(self.jobs()["linux"]))
 
     def test_start_runs_exactly_these_lines_and_nothing_else(self):
         self.assertEqual(self.problems(self.text), [])

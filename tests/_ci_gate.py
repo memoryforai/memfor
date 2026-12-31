@@ -83,7 +83,7 @@ from _suite_gate import SHARES  # noqa: E402
 FULL = "full"
 BOOTSTRAP = "bootstrap"
 #: What must hold on macOS, Linux AND Windows, with the real harness programs:
-#: `.github/workflows/start.yml` runs it in one job per system, on Windows in two.
+#: `.github/workflows/start.yml` runs it, on macOS and Windows in several jobs.
 START = "start"
 PROFILES = (FULL, BOOTSTRAP, START)
 
