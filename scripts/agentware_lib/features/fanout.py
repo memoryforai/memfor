@@ -398,6 +398,12 @@ def cmd_fanout_list(args):
     return 0
 
 
+#: On Windows bash.exe takes its command line apart by rules of its own and makes one
+#: backslash of two, so a line that a person wrote does not travel there.
+_GATE_LINE = "MEMFOR_GATE_LINE"
+_RUN_GATE_LINE = 'line=$%s; unset %s; eval "$line"' % (_GATE_LINE, _GATE_LINE)
+
+
 def _run_gate(cmd, repo, kb_repo):
     """Run one post-merge gate (shell) in `repo` with the integration KB pinned.
 
@@ -409,14 +415,15 @@ def _run_gate(cmd, repo, kb_repo):
     A gate is written for a POSIX shell. shell=True is cmd.exe on Windows, which
     cannot run `scripts/agentware`, so there Git's bash runs it.
     """
-    shell = True
+    shell, line = True, {}
     if os.name == "nt":
         bash = git_bash()
         if bash is None:
             return 1, "cannot run the gate: bash from Git for Windows was not found"
-        cmd, shell = [bash, "-c", cmd], False
+        line = {_GATE_LINE: cmd}
+        cmd, shell = [bash, "-c", _RUN_GATE_LINE], False
     env, record = jobrecord.for_job(os.environ, kb_repo, repo)
-    env["GIT_TERMINAL_PROMPT"] = "0"
+    env.update(line, GIT_TERMINAL_PROMPT="0")
     try:
         cp = subprocess.run(cmd, shell=shell, cwd=repo, env=env,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,

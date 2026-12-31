@@ -12,6 +12,7 @@ import sys
 import unittest
 from unittest import mock
 
+from tests.integration._twin_support import BASH
 from tests.unit.core import _whichteam_cases as cases
 from tests.unit.core._session_support import IMPORTS
 from tests.unit.core._whichteam_support import WorldTestCase, startrecord
@@ -59,14 +60,19 @@ class PlacesTest(WorldTestCase):
         super().tearDown()
 
     def given(self, module, start):
-        """The variables that the child of start() gets; no program is started."""
+        """The variables that the child of start() gets; it is not started. Only `module`
+        gets the stand-in: whether the session lives is asked of a real `ps` on a Mac and
+        in Git Bash."""
         seen = []
 
         def run(*_args, env=None, **_more):
             record = startrecord.read(env["MEMFOR_START"]) if "MEMFOR_START" in env else None
             seen.append((env, record))
             return subprocess.CompletedProcess((), 0, "{}", "")
-        with mock.patch.object(module.subprocess, "run", run):
+        stand_in = mock.Mock(wraps=subprocess, PIPE=subprocess.PIPE,
+                             TimeoutExpired=subprocess.TimeoutExpired)
+        stand_in.run = run
+        with mock.patch.object(module, "subprocess", stand_in):
             start()
         self.assertEqual(len(seen), 1)
         return seen[0]
@@ -81,6 +87,22 @@ class PlacesTest(WorldTestCase):
         code, said = fanout._run_gate(gate, self.tmp, self.lane)
         self.assertEqual((code, said.split(None, 1)), (0, [
             "job", os.path.join(self.lane, "teams", "ops") + "\n"]))
+
+    def test_the_line_of_a_gate_arrives_as_it_was_written(self):
+        """bash.exe makes one backslash of two in its command line; a path has them."""
+        jobrecord.made(self.lane)
+        text = r"""\\server\share C:\\x\y a\\\\b "q" $HOME * %PATH% ü"""
+        code, said = fanout._run_gate("printf '%%s|' '%s'; echo \"${%s-gone}\"" % (
+            text, fanout._GATE_LINE), self.tmp, self.lane)
+        self.assertEqual((code, said), (0, text + "|gone\n"))
+        self.assertEqual(fanout._run_gate("exit 7", self.tmp, self.lane)[0], 7)
+
+    def test_the_way_of_a_gate_on_windows(self):
+        """Asked on every system, with the bash that is here."""
+        with mock.patch.dict(os.environ, {fanout._GATE_LINE: r"""printf '%s' 'a\\b "c"'; exit 3"""}):
+            done = subprocess.run([BASH, "-c", fanout._RUN_GATE_LINE], stdout=subprocess.PIPE)
+        self.assertEqual((done.returncode, done.stdout), (3, rb'a\\b "c"'))
+        self.assertNotIn("\\", fanout._RUN_GATE_LINE)
 
     def test_the_loop_of_a_lane_outlives_this_command(self):
         jobrecord.made(self.lane)
