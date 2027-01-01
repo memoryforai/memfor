@@ -52,7 +52,7 @@ PARTS.update((part, [("memfor", "--", "it's %PATH%")]) for part in (
 SAYS_IT_ITSELF = {"no hook": "Nothing was started. Open it with memfor, not with claude.",
                   "no hook, run": "No task was started.",
                   "no hook, run ends": "The run ends after this step. No note of it was saved.",
-                  "memory locked": "Nothing was started. A person can end it",
+                  "memory locked": "Nothing was started. This memfor is too old to end it",
                   "skill taken": "was not taken over", "skill unclear": "was not taken over"}
 #: What was typed, with a name, a text of several lines and a word of the harness.
 TYPED = ("agentware", "recall", "--team=persnal", "it's\n%PATH% \u00fc", "--", "--team", "x")
