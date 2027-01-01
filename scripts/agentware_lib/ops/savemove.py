@@ -59,6 +59,8 @@ def news(clone, team, path, how, stays):
     """
     owner, parts = clone.team_of(path), dict(file=path, how=how)
     why = stays.get(path) or _never_goes(clone, path, owner)
+    if not why and _by_force(clone, path):
+        why, parts["how"] = savelist.IGNORED, IN_THE_WAY
     if why:
         return "news, for good", dict(parts, why=why)
     if not owner and (not clone.flat or clone.inner(path) is None):
@@ -77,6 +79,12 @@ def _never_goes(clone, path, owner):
     if owner and not why:  # it can wait for a person's `git add`
         why = savehidden.Waits(clone).hold([path]).get(path)
     return why
+
+
+def _by_force(clone, path):
+    """A person has staged it against an ignore list, and it is in no commit here."""
+    return (gitenv.asked(clone.top, "rev-parse", "-q", "--verify", "HEAD:" + path) is None
+            and bool(savelist.against_a_list(clone, [path])))
 
 
 def _several_teams(clone):
@@ -186,11 +194,25 @@ def _unsaved(clone, head):
                             "HEAD"))
 
 
+def _forget(clone, now, came):
+    """A file that is staged here, in no commit, and lies here no more: git would take the
+    one that comes for a file that the person has deleted, and the next save would delete
+    it for everybody. Each save forgets such files; this is for one that has just gone.
+    """
+    new = {path for path, (old, _) in came.items()
+           if not old and not os.path.lexists(clone.on_disk(path))}
+    if now and new:
+        saverundo.unstage(clone, sorted(new.intersection(gitenv.names(
+            clone.top, "diff-index", "--cached", "-z", "--name-only", "--no-renames",
+            "--diff-filter=A", now))))
+
+
 def _moved(clone, opened, now, to, came, say, waits):
     """move() with the locks; `opened`: the branch. `waits(path, how)`: see news()."""
     def here(path):
         return os.path.lexists(clone.on_disk(path))
 
+    _forget(clone, now, came)
     unsaved = _unsaved(clone, now)
     for path in sorted(unsaved.intersection(came)):
         if here(path):  # a missing file has no text, it comes back

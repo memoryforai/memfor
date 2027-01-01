@@ -14,7 +14,9 @@ from tests._paths import REPO_ROOT
 from tests.unit.ops._gitenv_support import gitenv
 from tests.unit.ops._merge_support import LIST, NEW, UI_LIST, MoveTestCase, tag
 from tests.unit.ops._saver_support import At, Watch
+from tests.unit.ops._send_support import SendTestCase
 
+import agentware_lib.core.say as say  # noqa: E402
 import agentware_lib.knowledge.index.indexlock as indexlock  # noqa: E402
 import agentware_lib.ops.gitobjects as gitobjects  # noqa: E402
 import agentware_lib.ops.saveindex as saveindex  # noqa: E402
@@ -319,6 +321,103 @@ class OpenFilesTest(MoveTestCase):
         with self.stopped(lambda: None, at_new=True):
             self.assertIsNone(self.move())
         self.assertThere(NEW, LIST)
+
+
+class AgainstAListTest(SendTestCase):
+    """I have typed `git add -f` for a file that my ignore list names, and the same one comes
+    from a colleague. It stays staged, see tests/unit/ops/test_savehidden.py.
+    """
+
+    KEEP = "teams/ops/work/keep.log"
+
+    def setUp(self):
+        super().setUp()
+        self.first_save()
+        self.write(self.clone.common + "/info/exclude", "*.log\n")
+
+    def both(self, mine="his\n"):
+        self.put(self.KEEP, mine)
+        self.git("add", "-f", self.KEEP)
+        self.he({self.KEEP: "his\n", NEW: "news\n"})
+
+    def away(self):
+        os.replace(self.path(self.KEEP), os.path.join(self.tmp, "away.log"))
+
+    def news_wait(self):
+        said = self.saves("ops").news
+        return said and say.saved(said[0], **said[1])
+
+    def assertHisStays(self):
+        """The news are here, and no later save takes his file from the others."""
+        for _ in range(2):
+            self.assertIsNone(self.news_wait())
+            self.assertEqual(self.there(self.KEEP), b"his\n")
+        self.assertEqual(self.read(NEW), b"news\n")
+        self.assertEqual(self.read(self.KEEP), b"his\n")
+
+    def test_the_answer_says_that_it_does_not_end_by_itself(self):
+        self.both()
+        for _ in range(2):
+            said = self.news_wait()
+            self.assertIn(self.KEEP + " lies in the way here. It cannot go into git: git "
+                          "ignores it. This does not end by itself", said)
+            self.assertEqual(self.git("diff", "--cached", "--name-only"), self.KEEP)
+
+    def test_each_way_out_that_it_names_brings_the_news(self):
+        ways = {"committed": lambda: self.git("commit", "-q", "-m", "x", "--", self.KEEP),
+                "no longer on the list":
+                    lambda: self.write(self.clone.common + "/info/exclude", ""),
+                "moved away": self.away}
+        for name, way in ways.items():
+            with self.subTest(name):
+                self.both()
+                self.assertTrue(self.news_wait())
+                way()
+                self.assertHisStays()
+                self.write(self.clone.common + "/info/exclude", "*.log\n")
+                self.he({self.KEEP: None, NEW: None})
+                self.assertIsNone(self.news_wait())
+
+    def test_another_text_moved_away(self):
+        self.both("mine\n")
+        self.assertTrue(self.news_wait())
+        self.away()
+        self.assertHisStays()
+
+    def test_moved_away_while_the_save_runs(self):
+        self.both()
+        with At(self.away, before=lambda words: "fetch" in words) as at:
+            self.saves("ops")
+        self.assertTrue(at.done)
+        self.assertHisStays()
+
+    def test_moved_away_and_then_a_pull_by_hand(self):
+        """git alone takes a staged file that is gone for one that he has deleted."""
+        self.put(self.KEEP, "his\n")
+        self.git("add", "-f", self.KEEP)
+        self.saves("ops")
+        self.away()
+        self.saves("ops")
+        self.he({self.KEEP: "his\n", NEW: "news\n"})
+        self.git("pull", "-q", "--ff-only")
+        self.assertHisStays()
+
+    def test_killed_before_git_writes(self):
+        self.both()
+        self.away()
+        with mock.patch.object(savemove, "_git_moves", side_effect=KeyboardInterrupt), \
+                self.assertRaises(KeyboardInterrupt):
+            self.saves("ops")
+        self.assertHisStays()
+
+    def test_what_a_person_deletes_on_purpose_still_goes(self):
+        """It is in the last commit here, whatever a list says."""
+        self.both()
+        self.git("commit", "-q", "-m", "x", "--", self.KEEP)
+        self.assertHisStays()
+        os.unlink(self.path(self.KEEP))
+        self.assertIsNone(self.news_wait())
+        self.assertIsNone(self.there(self.KEEP))
 
 
 class SettleTest(MoveTestCase):

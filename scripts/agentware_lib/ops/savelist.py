@@ -182,9 +182,12 @@ def is_file(clone, path):
 
 def against_a_list(clone, added):
     """Those among these new and staged files that an ignore list names: a person has typed
-    `git add -f`. No save takes them along; see savehidden.against_a_list.
+    `git add -f`. No save takes them along; see savehidden.against_a_list. What lies here no
+    more is none of them: it would look like a file that he has deleted, once the same one
+    comes from the server.
     """
-    added = [f for f in added if not notenames.local(clone.inner(f))]
+    added = [f for f in added if not notenames.local(clone.inner(f))
+             and os.path.lexists(clone.on_disk(f))]
     said = gitenv.git(clone.top, "check-ignore", "--no-index", "-z", "--stdin", ok=False,
                       inp=gitenv.feed(added)) if added else None
     if said and said.returncode not in (0, 1):  # no answer is no "no"
