@@ -293,20 +293,25 @@ def _again(words, data, found, said):
                 entries[0].me if entries else "HANDLE")
     with _alone():
         words.begun.extend(todo)
-        if not entries:
-            mysettings.change(before.edit)
-            said += before.told()
-        for at, entry in enumerate(before.in_order(entries)):
-            entry.do(before.edit, ask=_may_ask(words))
-            said += before.told() if at == 0 else []
-            said.append(_entered(entry))
-            said += entry.said
+        _enter(words, before, entries, said)
         for harness in harnesses:
             code = _ready(harness, said) or code
     _what_goes_on(entries, before, said, bool(todo))
     if entries:
         _lines_to_put(entries, said, first)
     return code
+
+
+def _enter(words, before, entries, said):
+    """The memories go into the settings, and the first write holds all that has to go on."""
+    if not entries:
+        mysettings.change(before.edit)
+        said += before.told()
+    for at, entry in enumerate(before.in_order(entries)):
+        entry.do(before.edit, ask=_may_ask(words))
+        said += before.told() if at == 0 else []
+        said.append(_entered(entry))
+        said += entry.said
 
 
 def _to_try(data):

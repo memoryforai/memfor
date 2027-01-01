@@ -282,6 +282,12 @@ class Waits:
         self._made.update(_in_their_place(clone, before, self.at, self._made, free))
         out |= {f for f in _by_hand(clone, before, self.at) if self._stands(f)}
         names = _renamed(clone, before, self.at)
+        self.out = self._still_out(out, names)
+        self._follow(names, before)
+
+    def _still_out(self, out, names):
+        """Those of `out` that lie here still, under the names of today."""
+        clone = self.clone
         # The news can have come without memfor: then it lies in the old folder still.
         was = {new + f[len(old):]: f for old, new in names.items()
                for f in out if f.startswith(old)}
@@ -292,8 +298,12 @@ class Waits:
                 [was[f]] + [clone.folder(t) + clone.inner(f) for t in left] if f in was else ())))
 
         # Seen once that it is gone here too, the next file of this name is a new one.
-        self.out = sorted(f for f in {*out, *was}.difference(self.tracked())
-                          if lies_here(f)) if out else []
+        return sorted(f for f in {*out, *was}.difference(self.tracked())
+                      if lies_here(f)) if out else []
+
+    def _follow(self, names, before):
+        """What waits because its team has another name, {old folder: new one} in `names`."""
+        clone = self.clone
         if self.moved:
             self.moved = self._still_bare({
                 next((new + f[len(old):] for old, new in names.items() if f.startswith(old)),

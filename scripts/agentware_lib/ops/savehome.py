@@ -72,10 +72,11 @@ def _bring(clone, job, team, now):
     mine = {name: text for name, text in job.wrote.items() if name not in aside}
     if now:
         job.came += [_elsewhere(clone, name, team, now) for name in went]  # for its lists
-        more = [_elsewhere(clone, name, team, now) for name in went if name in files
-                and name not in held and name not in mine and clone.inner(name)[0] != "."]
+        more = {name for name in went if clone.inner(name)[0] != "."}.intersection(
+            files).difference(held, mine)
         if more:
-            job.say("team renamed, more", file=more, **renamed(clone, team, now))
+            job.say("team renamed, more", **renamed(clone, team, now), file=sorted(
+                _elsewhere(clone, name, team, now) for name in more))
         elif team == job.team and (mine or aside):
             job.say("team renamed", **renamed(clone, team, now))
         mine = {_elsewhere(clone, name, team, now): text for name, text in mine.items()}
