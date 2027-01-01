@@ -6,7 +6,7 @@ Does NOT own: how a memory is made (agentware_lib.ops.memorymake); how one is en
 (agentware_lib.features.setuprepo) and sent to a second place
 (agentware_lib.features.setupcopy); a harness (agentware_lib.features.setupharness); the
 sentences (agentware_lib.core.saysetup); what was there before (agentware_lib.features.
-setupfound).
+setupfound) and how it goes on (agentware_lib.features.setupbefore).
 Layer deps: features -> core, ops.
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
@@ -31,6 +31,7 @@ import agentware_lib.core.say as say
 import agentware_lib.core.saysetup as saysetup
 import agentware_lib.core.saystart as saystart
 import agentware_lib.core.startrecord as startrecord
+import agentware_lib.features.setupbefore as setupbefore
 import agentware_lib.features.setupcopy as setupcopy
 import agentware_lib.features.setupfound as setupfound
 import agentware_lib.features.setupharness as setupharness
@@ -181,23 +182,20 @@ def _agreed(words, question, me, no="no"):
 
 # --- setup ----------------------------------------------------------------------------
 def _setup(words, said):
-    data, found = mysettings.load() or {}, setupfound.look()
+    data, found = mysettings.written() or {}, setupfound.look()
     if data.get("repositories") or found.roots:
         return _again(words, data, found, said)
     flat = data.get("flat") or next(iter(found.flat), None)
-    if flat and not os.path.isdir(flat):
-        _gone(flat)
+    if data.get("flat") and not os.path.isdir(flat):
+        situation, parts = oldplace.gone(flat)
+        raise Refused(situation, **parts)
     if flat:  # it works as today, and memfor cannot open it (D 7.5)
         said.append(_why(Refused("flat", path=flat), words.line))
         return 0
+    setupbefore.Before(data, found).may_enter([])
     if found.gone:
-        _gone(found.gone[0])
+        raise setupbefore.not_there(oldplace.OldPlace(found.gone[0], None, False))
     return _first(words, said)
-
-
-def _gone(folder):
-    situation, parts = oldplace.gone(folder)
-    raise Refused(situation, **parts)
 
 
 def _first(words, said):
@@ -278,26 +276,31 @@ def _which_program(words):
 def _again(words, data, found, said):
     """memfor is set up here, or was in use before: only what is missing."""
     typed = _harness_word(words.options.get("--harness"))
-    before = _Before(data, found)
+    before = setupbefore.Before(data, found)
     entries, code = _entries(words, data, found, said)
+    if code and before.would_lead_away(entries):
+        said.append(saysetup.told("nothing entered"))
+        return code
+    before.may_enter(entries)
     harnesses = [typed] if typed else _to_try(data) if data.get("harnesses") else [
         _program(words)]
     todo = _still_to_do(before, entries, harnesses, data)
     # Until a program is set up, the day of the change is not over: also after a kill.
-    first = not data.get("harnesses") and any(found)
+    first = not (data.get("harnesses") and data.get("repositories")) and any(found)
     if todo:
         _agreed(words, saysetup.told("do it, from before?" if first else "do it?",
                                      list="\n".join(todo)),
                 entries[0].me if entries else "HANDLE")
     with _alone():
         words.begun.extend(todo)
-        before.keep(said)
-        for entry in entries:
-            entry.do(ask=_may_ask(words))
+        if not entries:
+            mysettings.change(before.edit)
+            said += before.told()
+        for at, entry in enumerate(before.in_order(entries)):
+            entry.do(before.edit, ask=_may_ask(words))
+            said += before.told() if at == 0 else []
             said.append(_entered(entry))
             said += entry.said
-        if entries:
-            before.default()
         for harness in harnesses:
             code = _ready(harness, said) or code
     _what_goes_on(entries, before, said, bool(todo))
@@ -355,56 +358,6 @@ def _free_name(root, taken):
         name = "memory"
     return next(n for n in [name] + ["%s-%d" % (name, i) for i in range(2, len(taken) + 3)]
                 if n not in taken)
-
-
-class _Before:
-    """What is there from before memfor: the old memory and the folder of settings."""
-
-    def __init__(self, data, found):
-        self.found = found
-        flat = [f for f in found.flat if not mysettings.moved_to(data, f)]
-        self.flat = data.get("flat") or next(iter(flat), None)
-        self.more = [f for f in flat if not mysettings.same_folder(f, self.flat)]
-        self.new_flat = self.flat if self.flat != data.get("flat") else None
-        # Only a variable of this terminal leads to the old memory: then the team of
-        # config.env stays the one of every line that says nothing (D 7.5).
-        usual = oldplace.without_variables()
-        self.usual = usual.folder if usual and oldplace.repository_around(
-            usual.folder) else None
-        self.new_switches = (found.switches if found.switches != data.get("switches")
-                             else None)
-
-    def rows(self):
-        rows = [saysetup.row("flat, by a variable" if self.usual else "flat",
-                             flat=self.new_flat)] if self.new_flat else []
-        return rows + ([saysetup.row("switches", switches=self.new_switches)]
-                       if self.new_switches else [])
-
-    def keep(self, said):
-        """Before anything is entered, so that no other memory becomes the default."""
-        def edit(data):
-            data.update((k, v) for k, v in (("flat", self.new_flat),
-                                            ("switches", self.new_switches)) if v)
-        if self.new_flat or self.new_switches:
-            mysettings.change(edit, create=True)
-        if self.new_flat:
-            said.append(saysetup.told("flat stays, by a variable" if self.usual
-                                      else "flat stays", flat=self.flat))
-        said += [saysetup.told("flat, more", path=f, flat=self.flat) for f in self.more]
-        said += [saysetup.told("gone", path=f) for f in self.found.gone]
-
-    def default(self):
-        """Commands go on in the team to which config.env leads, but not if they went
-        into an old memory until now."""
-        found = oldplace.find()
-        place = self.usual or found and found.folder
-
-        def edit(data):
-            team = place and mysettings.team_at(data, place)
-            if team and (self.usual or not data.get("flat")) \
-                    and "team_id" not in data.get("default", {}):
-                mysettings.choose_default(data, team.id)
-        mysettings.change(edit)
 
 
 def _one_of_mine(data):
@@ -481,25 +434,23 @@ def _repo(words, said):
     branch, if that is not clear."""
     if not words.names:
         raise Refused("no name", option="setup repo")
-    name, data = words.names[0], mysettings.load() or {}
+    name, data = words.names[0], mysettings.written() or {}
     old = (data.get("repositories", {}).get(name) or {}).get("folder")
     folder = words.names[1] if len(words.names) > 1 else old
     if not folder:
         raise Refused("no repository", word=name, add=True,
                       repositories=sorted(data.get("repositories", {})))
     entry = setuprepo.look(name, folder, words.options.get("--me"), data)
-    before = _Before(data, setupfound.look())
+    before = setupbefore.Before(data, setupfound.look())
+    before.may_enter([entry])
     changed = bool(entry.missing(data) or before.rows())
     with _alone():
         words.begun.extend([name] * changed)
-        kept = []
-        before.keep(kept)
         try:
-            entry.do(ask=asking.can_ask(), copy=_wish(words.options))
+            entry.do(before.edit, ask=asking.can_ask(), copy=_wish(words.options))
         finally:
             said += entry.said
-        before.default()
-    said += kept
+    said += before.told()
     said.insert(0, _entered(entry))
     if old and not mysettings.same_folder(old, entry.folder):
         said.insert(1, saysetup.told("moved from", old=old))
@@ -520,7 +471,7 @@ def _default(words, said):
     if not team and not harness:
         raise Stop("say which default")
     _harness_word(harness)
-    data, id_ = mysettings.load() or {}, None
+    data, id_ = mysettings.written() or {}, None
     if team or not data:
         id_ = whichteam.decide(whichteam.READ, whichteam.Typed(team=team),
                                words.line).team_id

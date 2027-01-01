@@ -65,7 +65,7 @@ def _begin(pid, plan, team, repo, harness):
         ("--team", "--repo", "--harness"), typed) if value for word in (option, value)]
     # Before `memfor setup` a folder without a note is the loop's own business, as ever.
     choice = whichteam.decide(whichteam.RUN, typed, line,
-                              makes=not os.path.exists(mysettings.path()))
+                              makes=not mysettings.is_there())
     wanted = harness or os.environ.get("MEMFOR_HARNESS", "").strip()
     if choice.team_id is None:
         _print(_without_record(wanted))

@@ -8,7 +8,7 @@
  },
  "counts": {
   "legacy": 227,
-  "lib": 1102,
+  "lib": 1101,
   "legacy_only": 248,
   "shared": 227,
   "divergent": 17
@@ -55,6 +55,10 @@
    2
   ],
   "OPEN": [
+   0,
+   2
+  ],
+  "OPTIONS": [
    0,
    2
   ],
@@ -156,7 +160,7 @@
   ],
   "_EXPORTS": [
    0,
-   298
+   299
   ],
   "_FOUND": [
    0,

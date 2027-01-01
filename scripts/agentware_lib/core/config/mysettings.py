@@ -1,7 +1,7 @@
 """agentware_lib.core.config.mysettings — which repositories and teams are mine (layer: core).
 
-Owns: `~/.memfor/settings.json`: load(), the one reader, is_there(), and change(), the ONLY
-writer; the edits that go through it (enter_repository, enter_team, enter_harness,
+Owns: `~/.memfor/settings.json`: load(), the one reader, written(), is_there(), and change(), the
+ONLY writer; the edits that go through it (enter_repository, enter_team, enter_harness,
 choose_default); what the file says about teams (teams, short_name, split_name,
 ids_called, others, team_at, moved_to) and repositories (roots, the_repository,
 repository_at, repository_in);
@@ -117,6 +117,17 @@ def _checked(data):
 def load():
     """What the settings say, or None if this computer has none.
 
+    None too as long as no memory is entered: `memfor setup` can have stopped before that,
+    or only a harness was set up. What worked until then goes on as it did (written() for
+    who wants the rest).
+    """
+    data = written()
+    return data if data and (data.get("repositories") or data.get("flat")) else None
+
+
+def written():
+    """All that the file holds, None without one: for `memfor setup`.
+
     A file that is there and cannot be used is Unusable, never "none": else a
     broken file would send the notes back to the place of before. While a writer moves
     the new file into place, Windows can say for a moment that there is none. So who finds
@@ -143,11 +154,9 @@ def _read_alone():
 
 
 def is_there():
-    """Are there settings on this computer, readable or not? With the care of load()."""
-    if os.path.lexists(path()):
-        return True
+    """Are there settings on this computer, as load() means it, readable or not?"""
     try:
-        return load() is not None
+        return load() is not None or os.path.islink(path()) and not os.path.exists(path())
     except Unusable:
         return True
 
@@ -200,10 +209,10 @@ def change(edit, create=False):
     """
     if create:
         os.makedirs(home(), mode=0o700, exist_ok=True)
-    elif not is_there():
+    elif written() is None:
         return None
     with _locked():
-        before = load()
+        before = written()
         if before is None and not create:
             return None
         data = copy.deepcopy(before) if before else {"format": FORMAT, "repositories": {}}
@@ -522,6 +531,7 @@ _EXPORTS = [
     "home",
     "path",
     "load",
+    "written",
     "is_there",
     "change",
     "proposed_name",

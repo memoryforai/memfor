@@ -82,7 +82,7 @@ modules import it, i.e. what a change here ripples into).
 
 <!-- BEGIN GENERATED: module-map (python3 tests/_doc_sync.py --write) -->
 
-_307 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in the [router table](../scripts/agentware_lib/README.md) beside it._
+_308 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in the [router table](../scripts/agentware_lib/README.md) beside it._
 
 #### `core/` — 44 modules
 
@@ -94,11 +94,11 @@ _307 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.config.configresolve` | `tests/unit/core/test_configresolve.py` | 0 |
 | `agentware_lib.core.config.configvalidate` | `tests/unit/core/test_configvalidate.py` | 1 |
 | `agentware_lib.core.config.configwrite` | `tests/unit/core/test_configwrite.py` | 0 |
-| `agentware_lib.core.config.mysettings` | `tests/unit/core/test_mysettings.py` | 25 |
-| `agentware_lib.core.config.oldplace` | `tests/unit/core/test_oldplace.py` | 4 |
+| `agentware_lib.core.config.mysettings` | `tests/unit/core/test_mysettings.py` | 26 |
+| `agentware_lib.core.config.oldplace` | `tests/unit/core/test_oldplace.py` | 7 |
 | `agentware_lib.core.config.orgresolve` | `tests/unit/core/test_orgresolve.py` | 0 |
 | `agentware_lib.core.config.sessionplace` | `tests/unit/core/test_sessionplace.py` | 26 |
-| `agentware_lib.core.config.whichteam` | `tests/unit/core/test_whichteam.py` | 8 |
+| `agentware_lib.core.config.whichteam` | `tests/unit/core/test_whichteam.py` | 9 |
 | `agentware_lib.core.dates` | `tests/unit/core/test_dates.py` | 60 |
 | `agentware_lib.core.embedderapi` | `tests/unit/core/test_embedderapi.py` | 1 |
 | `agentware_lib.core.filelock` | `tests/unit/core/test_filelock.py` | 29 |
@@ -112,19 +112,19 @@ _307 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.mayuse` | `tests/unit/core/test_mayuse.py` | 11 |
 | `agentware_lib.core.notenames` | `tests/unit/core/test_notenames.py` | 12 |
 | `agentware_lib.core.orgidentity` | `tests/unit/core/test_orgidentity.py` | 2 |
-| `agentware_lib.core.orgkeys` | `tests/unit/core/test_orgkeys.py` | 33 |
+| `agentware_lib.core.orgkeys` | `tests/unit/core/test_orgkeys.py` | 34 |
 | `agentware_lib.core.paths` | `tests/unit/core/test_paths.py` | 62 |
 | `agentware_lib.core.personterminal` | `tests/unit/core/test_personterminal.py` | 5 |
 | `agentware_lib.core.pkgchannel` | `tests/unit/core/test_pkgchannel.py` | 6 |
 | `agentware_lib.core.pkghome` | `tests/unit/core/test_pkghome.py` | 10 |
 | `agentware_lib.core.pkgstate` | `tests/unit/core/test_pkgstate.py` | 6 |
 | `agentware_lib.core.pkgtrust` | `tests/unit/core/test_pkgtrust.py` | 6 |
-| `agentware_lib.core.placecheck` | `tests/unit/core/test_placecheck.py` | 9 |
+| `agentware_lib.core.placecheck` | `tests/unit/core/test_placecheck.py` | 10 |
 | `agentware_lib.core.placewords` | `tests/unit/core/test_placewords.py` | 1 |
 | `agentware_lib.core.projectcontext` | `tests/unit/core/test_projectcontext.py` | 7 |
 | `agentware_lib.core.routing` | `tests/unit/core/test_routing.py` | 28 |
-| `agentware_lib.core.say` | `tests/unit/core/test_say.py` | 28 |
-| `agentware_lib.core.saysetup` | `tests/unit/core/test_saysetup.py` | 5 |
+| `agentware_lib.core.say` | `tests/unit/core/test_say.py` | 29 |
+| `agentware_lib.core.saysetup` | `tests/unit/core/test_saysetup.py` | 6 |
 | `agentware_lib.core.saystart` | `tests/unit/core/test_saystart.py` | 18 |
 | `agentware_lib.core.sayteam` | `tests/unit/core/test_sayteam.py` | 5 |
 | `agentware_lib.core.startrecord` | `tests/unit/core/test_startrecord.py` | 31 |
@@ -328,7 +328,7 @@ _307 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.ops.tickcmd` | `tests/unit/ops/test_tickcmd.py` | 0 |
 | `agentware_lib.ops.typedword` | `tests/unit/ops/test_typedword.py` | 8 |
 
-#### `features/` — 80 modules
+#### `features/` — 81 modules
 
 | Module | Owning test | Fan-in |
 |--------|-------------|--------|
@@ -395,6 +395,7 @@ _307 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.features.proposals.proposeauthor` | `tests/unit/features/test_proposeauthor.py` | 1 |
 | `agentware_lib.features.reviewagent` | `tests/unit/features/test_reviewagent.py` | 3 |
 | `agentware_lib.features.reviewoutput` | `tests/unit/features/test_reviewoutput.py` | 7 |
+| `agentware_lib.features.setupbefore` | `tests/unit/features/test_setupbefore.py` | 1 |
 | `agentware_lib.features.setupcmd` | `tests/unit/features/test_setupcmd.py` | 0 |
 | `agentware_lib.features.setupcopy` | `tests/unit/features/test_setupcopy.py` | 2 |
 | `agentware_lib.features.setupfound` | `tests/unit/features/test_setupfound.py` | 1 |

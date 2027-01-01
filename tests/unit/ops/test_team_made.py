@@ -207,8 +207,7 @@ class SettingsTest(_TeamCase):
 
     def test_settings_that_cannot_decide_make_nothing(self):
         for text, said in (("{ rubbish", "settings.json cannot be read"),
-                           ('{"format": 2}', "made by a newer memfor"),
-                           ('{"format": 1}', "nothing is set up on this computer yet")):
+                           ('{"format": 2}', "made by a newer memfor")):
             _write(mysettings.path(), text)
             rc, out, err = self.run_cmd(team_cmd="create", name="ops")
             self.assertEqual((rc, out), (125, ""))
@@ -219,6 +218,16 @@ class SettingsTest(_TeamCase):
         self.assertEqual(rc, 125)
         self.assertIn("nothing is set up on this computer yet", err)
         self.assertEqual(os.listdir(self.org), [])
+
+    def test_settings_without_a_memory_count_like_none(self):
+        """A setup that has stopped early takes nothing away: the folder that the variables
+        name is the memory still. With a word of this person for a repository it is not."""
+        _write(mysettings.path(), '{"format": 1}')
+        rc, _out, err = self.run_cmd(team_cmd="create", name="ops", repo="work")
+        self.assertEqual((rc, os.listdir(self.org)), (125, []))
+        self.assertIn("nothing is set up on this computer yet", err)
+        self.assertEqual(self.run_cmd(team_cmd="create", name="ops")[0], 0)
+        self.assertTrue(os.path.isdir(os.path.join(self.org, "teams", "ops")))
 
     def test_a_team_that_cannot_be_entered_is_made_and_the_person_is_told(self):
         self.settings()

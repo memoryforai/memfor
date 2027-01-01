@@ -48,11 +48,13 @@ def look():
     flat, roots, gone = [], [], []
     for folder, is_root in oldplace.every():
         root = folder if is_root else oldplace.repository_around(folder)
-        if not os.path.isdir(folder):
+        # A drive that is not connected leaves the empty folder on which it hangs.
+        if not os.path.isdir(folder) or root in (None, folder) \
+                and not placecheck.holds_something(folder):
             _add(gone, folder)
         elif root is not None:
             _add(roots, root)
-        elif placecheck.holds_something(folder):
+        else:
             _add(flat, folder)
     return Found(flat, roots, gone, _switches())
 

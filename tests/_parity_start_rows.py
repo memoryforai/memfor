@@ -462,8 +462,8 @@ START_PROBES = {
     "kb:setup-leaves-what-was-there": {
         "kind": "replace",
         "path": "scripts/agentware_lib/features/placesetup.py",
-        "find": "        before.keep(said)\n",
-        "replace": ""
+        "find": "            entry.do(before.edit, ask=_may_ask(words))\n",
+        "replace": "            entry.do(ask=_may_ask(words))\n"
     },
     "cli:memfor-setup-harness": {
         "kind": "replace",

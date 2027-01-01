@@ -533,6 +533,16 @@ def nobody_says():
         return question.data is not None and _variables(question) is None
 
 
+def unsaid():
+    """Where a command reads if nobody says a memory, no variable either: "flat" for the one
+    of the old kind, "team", or None for a refusal."""
+    question = _Question(READ, Typed(), ("memfor",))
+    try:
+        return "flat" if isinstance(_usual(question), Choice) else "team"
+    except (Refused, mysettings.Unusable):
+        return None
+
+
 def every(command, line=("memfor",)):
     """For a nightly job: (team, its Choice or its Refused) for each of my teams. It
     has no default, and a team that cannot be opened does not stop the others."""
@@ -580,6 +590,7 @@ _EXPORTS = [
     "decide",
     "for_record",
     "nobody_says",
+    "unsaid",
     "every",
     "old_start",
 ]

@@ -24,7 +24,8 @@ this repository.
 - **`memfor`** opens Claude Code or Codex in your project with your memory. With more than
   one team, `--team`, `--repo` and `--harness` say which.
 - **`memfor setup`** sets up a computer: it makes a memory or enters the one you have, asks
-  once, and never deletes one. It can be typed again at any time.
+  once, and never deletes one. It can be typed again at any time. If it stops halfway, your
+  commands go on where they did.
 - **`memfor status`** says where your notes go, what is not in git or not sent and why, and
   whether the other memories are closed to your chat by a wall or only by a guard.
 - **A chat belongs to one memory from its start to its end**, with all it starts: helpers,

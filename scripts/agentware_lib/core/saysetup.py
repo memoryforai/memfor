@@ -56,6 +56,7 @@ _LINES = {
     "enter_known": ("memfor", "setup", "repo", "{repository}", "{path}"),
     "register": ("agentware", "--repo", "{path}", "team", "register", "{one}", "--handle",
                  "{me}"),
+    "set_team": ("agentware", "config", "--set-team", "TEAM"),
     "say_me": ("memfor", "setup", "repo", "{repository}", "{path}", "--me", "HANDLE"),
     "complete": ("git", "-C", "{path}", "fetch", "--unshallow"),
     "public": ("memfor", "setup", "repo", "{repository}", "--address", "{address}",
@@ -141,6 +142,21 @@ _TOLD = {
                       "one another name." + _NOTHING,
     "entered already": 'the memory in {path} is entered already, as repository '
                        '"{repository}".' + _NOTHING,
+    "memory not there": "there is no memory at {path}. On a drive that is not connected? Then "
+                        "connect it, and type the same line again.\n"
+                        "If it moved:  {moved}\n"
+                        "You want to begin a new one? Type this, and after it the same line "
+                        "again:  {anew}" + _NOTHING,
+    "today's memory": "your commands work in the memory in {path}, and then they would go into "
+                      "this one. Enter that one first:  {setup}" + _NOTHING,
+    "today's team": "your commands work in the team {one} of the memory in {path}, and {me} is "
+                    "not in its member list. Type this, and after it the same line again:  "
+                    "{register}" + _NOTHING,
+    "today's team gone": "your settings name the team {one}, and it has no folder in the memory "
+                         "in {path}. Your teams there: {teams}. Type the one you mean, and "
+                         "after it the same line again:  {set_team}" + _NOTHING,
+    "nothing entered": "nothing was changed. Until this is right, your commands go on where "
+                       "they work today.",
     "entered elsewhere": 'this memory is entered already, as repository "{repository}" in '
                          "{old}. If {path} is its new folder:  {enter_known}" + _NOTHING,
     # --- what has happened
@@ -283,7 +299,7 @@ _ROWS = {
     "switches": "take the settings and approved skills in {switches} along into every chat",
 }
 #: Parts that are lines of ours, and stay as they are.
-_OURS = ("typed", "list", "example")
+_OURS = ("typed", "list", "example", "moved", "anew")
 _ADDRESSES = ("address", "old", "new", "other")
 _PART_RE = re.compile(r"\{(\w+)\}")
 

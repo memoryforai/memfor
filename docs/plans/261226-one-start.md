@@ -237,7 +237,10 @@ Each is repaired, with a test that fails without the repair:
 | A skill of before that a colleague had changed stayed active with its old text and could not be approved | It is asked about again |
 
 And `memfor setup` said "Nothing was changed" in two cases where something was, and after a move of the folder
-of a memory with teams it printed a line that would have begun a second one. Both are right now.
+of a memory with teams it printed a line that would have begun a second one. Both are right now. A setup that
+stopped or was killed halfway could leave commands without a memory, or send them into another one, until it
+was typed again. It was tried with a stop at each step and five kinds of memories from before: now the
+commands go on where they did, or it has entered that memory first.
 
 ## Test proof
 

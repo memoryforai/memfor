@@ -147,12 +147,21 @@ class OldMemoryTest(Shapes, SetupTestCase):
         self.plain(AGENTWARE_KNOWLEDGE_DIR=self.old_notes())
         more = self.folder("home", "more")
         self.write(more + "/a.md", "a\n")
+        # The one of config.env is noted, where commands go in the next terminal too. In this
+        # one the variable leads to the other before and after.
         os.environ["AGENTWARE_KNOWLEDGE_DIR"] = more
-        self.assertIn(shown("~/notes is an old memory too"), self.done("--yes"))
+        self.assertIn(shown("~/more is an old memory too"), self.done("--yes"))
+        self.assertEqual(whichteam.decide(whichteam.READ).memory, more)
+        del os.environ["AGENTWARE_KNOWLEDGE_DIR"]
+        self.assertEqual(whichteam.decide(whichteam.READ).memory, self.notes)
 
     def test_a_memory_that_is_not_there(self):
         self.write(self.old_config, "AGENTWARE_KNOWLEDGE_DIR=%s/usb\n" % self.home)
-        self.assertIn("your memory is not at", self.refused("--yes"))
+        # Nobody can tell a drive that is away from a memory that was never begun there.
+        said = self.refused("--yes")
+        self.assertIn(shown("there is no memory at ~/usb. On a drive that is not connected?"), said)
+        self.assertRegex(said, r"If it moved: .* config --set-knowledge-dir NEW-FOLDER\n")
+        self.assertRegex(said, r"begin a new one\? .* config --unset-knowledge-dir\n")
         self.assertFalse(os.path.exists(mysettings.path()))
         # The same if only our own settings still name it.
         os.unlink(self.old_config)
@@ -160,7 +169,15 @@ class OldMemoryTest(Shapes, SetupTestCase):
         self.assertIn("your memory is not at", self.refused("--yes"))
         os.unlink(mysettings.path())
         self.plain(AGENTWARE_KNOWLEDGE_DIR=self.home + "/usb")
-        self.assertIn(shown("there is no memory at ~/usb any more"), self.done("--yes"))
+        # Beside a team too: config.env leads to the drive, and when it is back the notes of
+        # this computer would go on in the team without a word.
+        self.assertIn(shown("there is no memory at ~/usb."), self.refused("--yes"))
+        self.write(self.old_config, "AGENTWARE_ORG_ROOT=%s\nAGENTWARE_TEAM=ops\n" % self.root)
+        with mock.patch.dict(os.environ, AGENTWARE_KNOWLEDGE_DIR=self.home + "/usb"):
+            self.assertRegex(self.refused("--yes"), r"begin a new one\? .*:  unset AGENTWARE_KN")
+        self.done("--yes")
+        with mock.patch.dict(os.environ, AGENTWARE_KNOWLEDGE_DIR=self.home + "/usb"):
+            self.assertIn(shown("there is no memory at ~/usb any more"), self.done("--yes"))
 
 
 class DayOfTheChangeTest(Shapes, SetupTestCase):
@@ -202,7 +219,8 @@ class DayOfTheChangeTest(Shapes, SetupTestCase):
         self.assertEqual(code, 125)
         self.assertIn("zoe is not in the member list", said)
         self.assertEqual(self.not_ours(before), [])
-        self.assertEqual(self.data().get("repositories"), {})
+        # Not one setting: with it the memory that has worked until now would be switched off.
+        self.assertFalse(os.path.exists(mysettings.path()), said)
 
     def test_wall(self):
         for words in (["on"], ["off"], ["off", self.home]):

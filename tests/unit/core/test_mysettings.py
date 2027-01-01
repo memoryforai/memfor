@@ -229,7 +229,23 @@ class FileTest(HomeTestCase):
 
     def test_an_editor_on_windows_puts_a_mark_in_front(self):
         self.write(mysettings.path(), '\ufeff{"format": 1}')
-        self.assertEqual(mysettings.load(), {"format": 1})
+        self.assertEqual(mysettings.written(), {"format": 1})
+
+    def test_as_long_as_no_memory_is_entered_there_are_none(self):
+        """A setup that has stopped, or `setup harness` typed first. What worked before goes
+        on, and the next write loses nothing of what stands there."""
+        self.write(mysettings.path(), '{"format": 1, "kind": "x"}')
+        mysettings.change(lambda data: mysettings.enter_harness(data, "claude", "/c"))
+        self.assertEqual((mysettings.load(), mysettings.is_there()), (None, False))
+        mysettings.change(lambda data: mysettings.choose_default(data, harness="claude"),
+                          create=True)
+        whole = {"format": 1, "kind": "x", "harnesses": {"claude": {"program": "/c"}},
+                 "default": {"harness": "claude"}}
+        self.assertEqual((mysettings.written(), mysettings.load()), (whole, None))
+        for more in ({"flat": "/kb"}, {"repositories": {"work": {}}}):
+            self.write(mysettings.path(), json.dumps(dict(whole, **more)))
+            self.assertEqual(mysettings.load(), dict(whole, **more))
+            self.assertTrue(mysettings.is_there())
 
     def test_an_edit_that_fails_or_changes_nothing_writes_nothing(self):
         self.ready()
