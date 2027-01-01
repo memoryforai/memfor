@@ -174,11 +174,31 @@ class PrivateTest(RenamedTestCase):
         self.saves("ux", self.note("ux", "later.md"))
         self.assertHeld()
 
-    def test_a_new_team_has_the_free_name(self):
-        """What lies there is from before it, and its own list names nothing of it."""
-        for name, text in ((".team-id", "id-another\n"), ("MAIN.md", "the new ui\n")):
+    def new_team(self, *first):
+        """It has the free name: what lies there is from before it, and its own list names
+        nothing of it."""
+        for name, text in first:
             self.he({"teams/ui/" + name: text})
         self.news()
+        self.still_held()
+
+    def test_a_new_team_has_the_free_name(self):
+        self.new_team((".team-id", "id-another\n"), ("MAIN.md", "the new ui\n"))
+
+    def test_a_new_team_without_an_id_has_it(self):
+        """An older memfor makes one like that."""
+        self.new_team(("MAIN.md", "the new ui\n"))
+
+    def test_a_new_team_of_which_only_a_list_is_in_git_has_it(self):
+        self.new_team((".gitignore", "logs/\n"))
+
+    def test_a_new_team_that_is_made_here_has_it(self):
+        """Its id lies in the folder and is in no commit yet."""
+        self.news()
+        self.put("teams/ui/.team-id", "id-another\n")
+        self.still_held()
+
+    def still_held(self):
         for team in ("ops", "ui", "ux", "ui"):
             self.saves(team, self.note(team, "later.md", team))
             self.assertHeld("ui")

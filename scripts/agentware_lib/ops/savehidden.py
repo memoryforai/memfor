@@ -309,7 +309,8 @@ class Waits:
                 next((new + f[len(old):] for old, new in names.items() if f.startswith(old)),
                      f): how for f, how in self.moved.items()}, before != self.at)
         for old in names:  # another team has it now, and what lies there is from before
-            if old + teamid.FILE in self.tracked():
+            team = clone.team_of(old + teamid.FILE)
+            if fetchedlook.name_now(clone, team) == team:  # with an id in git or without
                 was_open = formerly.last_state(clone, old, teamid.first_line(
                     gitobjects.blobs(clone.top, ["%s:%s%s" % (before, old, teamid.FILE)])[0]))
                 self.moved.update(self._still_bare(formerly.held_back(
