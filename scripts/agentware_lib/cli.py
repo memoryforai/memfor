@@ -27,8 +27,8 @@ import os
 import sys
 
 from . import verbs
-from .core import (cmdline, config, filelock, placecheck, placewords, projectcontext, sayteam,
-                   startrecord, wholefile)
+from .core import (cmdline, config, filelock, linkedpath, placecheck, placewords, projectcontext,
+                   sayteam, startrecord, wholefile)
 from .core.config import sessionplace
 from .features import aftercommand, migratecmd
 from .ops import kbsync, typedword
@@ -196,7 +196,10 @@ def cmd_whereami(args):
     repository layout. This handler only chooses the starting directory and
     renders — no layout knowledge lives here.
     """
-    start_dir = getattr(args, "dir", None) or os.environ.get("AGENTWARE_INVOKED_FROM") or os.getcwd()
+    start_dir = (getattr(args, "dir", None) or os.environ.get("AGENTWARE_INVOKED_FROM")
+                 or linkedpath.here())
+    if start_dir is None:
+        raise startrecord.Refused("folder removed")
     sessionplace.may_read(start_dir)
     result = projectcontext.whereami_payload(start_dir)
 

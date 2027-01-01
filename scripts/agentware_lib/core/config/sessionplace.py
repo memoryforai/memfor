@@ -128,8 +128,8 @@ def _state():
         about = about.st_mtime_ns, about.st_size, about.st_ino
     except OSError:
         about = None
-    return (tuple(map(os.environ.get, _NAMES)), tuple(config.CONFIG_PATHS), os.getcwd(),
-            os.getpid(), about)
+    return (tuple(map(os.environ.get, _NAMES)), tuple(config.CONFIG_PATHS),
+            linkedpath.here(), os.getpid(), about)
 
 
 def place():

@@ -20,6 +20,7 @@ START_MODULES = (
     ("tests.gates.test_one_git_writer", SYSTEMS, ""),
     ("tests.gates.test_one_harness_door", SYSTEMS, ""),
     ("tests.integration.test_day_of_change", SYSTEMS, ""),
+    ("tests.integration.test_folder_removed", SYSTEMS, ""),
     ("tests.integration.test_harness_present", SYSTEMS, ""),
     ("tests.integration.test_job_places", SYSTEMS, ""),
     ("tests.integration.test_lock_matrix", SYSTEMS, ""),

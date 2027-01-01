@@ -174,6 +174,8 @@ _REFUSED = {
                   "have taken it out. This says who:\n{history}", (), ""),
     "one id twice": ("these folders have the same id:\n{folders}\n{copy} is the copy? "
                      "This gives it an id of its own:\n{own_id}", (), ""),
+    "folder removed": ("the folder in which this terminal stands has been removed. Go to another "
+                       "one with cd, and type the line again.", (), ""),
     "file unreadable": ("{path} cannot be read: {reason}.", (), ""),
     "file unreadable, several": (
         "{path} cannot be read: {reason}. Other repositories go on working.", (), ""),

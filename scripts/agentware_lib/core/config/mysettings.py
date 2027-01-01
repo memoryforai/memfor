@@ -9,7 +9,7 @@ Repository, one of my repositories as it lies on the disk; and is_shared().
 Does NOT own: which team a command means; the sentence for a refusal (agentware_lib.core.saystart); when the file is made
 (`memfor setup`); config.env (…config.configwrite); git, so the caller says whether
 a repository has a server.
-Layer deps: core -> core only (filelock, orgkeys, paths, say, teamid, wholefile).
+Layer deps: core -> core only (filelock, linkedpath, orgkeys, paths, say, teamid, wholefile).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 Every writer holds `settings.lock`, reads the file anew, changes it and moves the
@@ -29,6 +29,7 @@ import re
 import threading
 
 import agentware_lib.core.filelock as filelock
+import agentware_lib.core.linkedpath as linkedpath
 import agentware_lib.core.orgkeys as orgkeys
 import agentware_lib.core.paths as paths
 import agentware_lib.core.say as say
@@ -227,12 +228,16 @@ def real_folder(folder):
     is written there. The process goes into the folder for a moment, so this is for a
     command, not for a server with several threads.
     """
-    back = os.getcwd()
+    back = linkedpath.here()
+    if back is None:    # removed: its name leads nowhere, but the folder can be held open
+        back = os.open(".", os.O_RDONLY)
     try:
         os.chdir(os.path.expanduser(folder))
         return os.path.realpath(os.getcwd())  # Windows says it only when asked twice
     finally:
         os.chdir(back)
+        if isinstance(back, int):
+            os.close(back)
 
 
 def may_name(name):

@@ -107,7 +107,7 @@ _307 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.gitio` | `tests/unit/core/test_gitio.py` | 29 |
 | `agentware_lib.core.jobrecord` | `tests/unit/core/test_jobrecord.py` | 11 |
 | `agentware_lib.core.kblayout` | `tests/unit/core/test_kblayout.py` | 55 |
-| `agentware_lib.core.linkedpath` | `tests/unit/core/test_linkedpath.py` | 13 |
+| `agentware_lib.core.linkedpath` | `tests/unit/core/test_linkedpath.py` | 17 |
 | `agentware_lib.core.livingprocs` | `tests/unit/core/test_livingprocs.py` | 2 |
 | `agentware_lib.core.mayuse` | `tests/unit/core/test_mayuse.py` | 11 |
 | `agentware_lib.core.notenames` | `tests/unit/core/test_notenames.py` | 12 |

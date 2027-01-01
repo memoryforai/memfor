@@ -313,6 +313,14 @@ class EditTest(HomeTestCase):
             with self.assertRaises(OSError):
                 mysettings.real_folder(typed)
         self.assertEqual(os.getcwd(), before)
+        gone = self.folder("gone")
+        self.addCleanup(os.chdir, before)
+        os.chdir(gone)
+        if os.name != "nt":     # Windows removes no folder in which a program stands
+            os.rmdir(gone)
+        self.assertEqual(mysettings.real_folder(shop), shop)
+        self.assertEqual(mysettings.linkedpath.here(), None if os.name != "nt" else gone,
+                         "it stands where it stood")
 
     def test_a_team_that_took_the_name_of_another_one(self):
         root = self.repository("work", teams=["ops"])

@@ -15,6 +15,20 @@ if os.path.join(REPO_ROOT, "scripts") not in sys.path:
 import agentware_lib.core.linkedpath as linkedpath  # noqa: E402
 
 
+class HereTest(unittest.TestCase):
+
+    def test_a_folder_that_has_been_removed(self):
+        self.addCleanup(os.chdir, os.getcwd())
+        with tempfile.TemporaryDirectory() as folder:
+            gone = os.path.realpath(os.path.join(folder, "gone"))
+            os.mkdir(gone)
+            os.chdir(gone)
+            self.assertEqual(linkedpath.here(), gone)
+            with mock.patch.object(linkedpath.os, "getcwd", side_effect=FileNotFoundError(2, "")):
+                self.assertIsNone(linkedpath.here())
+            os.chdir(folder)
+
+
 class IsLinkTest(unittest.TestCase):
 
     def test_what_is_one(self):

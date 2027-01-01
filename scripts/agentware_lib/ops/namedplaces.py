@@ -263,7 +263,8 @@ class _Look:
     """One call of a tool."""
 
     def __init__(self, lock, cwd, chat):
-        self.lock, self.cwd, self.chat = lock, linkedpath.real(cwd or os.getcwd()), chat
+        self.lock, self.cwd, self.chat = lock, linkedpath.real(
+            cwd or linkedpath.here() or os.sep), chat
         self.shell = False      # is it a command that is looked at?
         self.seen = 0           # so many words of it
 

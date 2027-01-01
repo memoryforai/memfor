@@ -266,7 +266,7 @@ class RefusedTest(unittest.TestCase):
         for name in ("harness not set up", "no harness", "program gone", "which harness",
                      "no harness yet", "memory gone", "old memory gone", "old name wrong",
                      "file unreadable", "settings unreadable", "newer settings",
-                     "nothing set up", "nothing set up, no terminal", "not entered",
+                     "folder removed", "nothing set up", "nothing set up, no terminal", "not entered",
                      "flat", "moved", "elsewhere", "sign in a path", "set up already",
                      "too many names"):
             text = saystart.refused(name, "start", **dict(PARTS, by=None, near=None,

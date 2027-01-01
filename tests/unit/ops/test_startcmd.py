@@ -270,6 +270,8 @@ class ProjectTest(LineTestCase):
         with mock.patch.object(startcmd.mysettings, "real_folder",
                                side_effect=FileNotFoundError(2, "No such file")):
             self.refused(want="cannot be read: No such file")
+            with mock.patch.object(startcmd.linkedpath, "here", lambda: None):
+                self.refused(want="the folder in which this terminal stands has been removed.")
 
     def test_a_project_in_another_memory(self):
         self.build("memories", "work")

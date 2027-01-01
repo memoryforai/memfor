@@ -3075,6 +3075,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/integration/test_folder_removed.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/integration/test_gates_run_in_bash.py"
     },
     {
@@ -6068,6 +6073,7 @@
         "agentware_lib.core.cmdline",
         "agentware_lib.core.config.sessionplace",
         "agentware_lib.core.filelock",
+        "agentware_lib.core.linkedpath",
         "agentware_lib.core.placecheck",
         "agentware_lib.core.placewords",
         "agentware_lib.core.projectcontext",
@@ -6406,6 +6412,7 @@
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [
         "agentware_lib.core.filelock",
+        "agentware_lib.core.linkedpath",
         "agentware_lib.core.orgkeys",
         "agentware_lib.core.paths",
         "agentware_lib.core.say",
@@ -7125,15 +7132,19 @@
     },
     {
       "anchor_symbols": [
+        "here",
         "is_link",
         "real",
         "walk"
       ],
       "depended_on_by": [
+        "agentware_lib.cli",
+        "agentware_lib.core.config.mysettings",
         "agentware_lib.core.config.sessionplace",
         "agentware_lib.core.foreignfolder",
         "agentware_lib.core.mayuse",
         "agentware_lib.core.placecheck",
+        "agentware_lib.core.placewords",
         "agentware_lib.features.setuprepo",
         "agentware_lib.features.skilllock",
         "agentware_lib.knowledge.curation.curationingest",
@@ -7142,14 +7153,15 @@
         "agentware_lib.ops.codexopts",
         "agentware_lib.ops.namedplaces",
         "agentware_lib.ops.orglint",
-        "agentware_lib.ops.savelist"
+        "agentware_lib.ops.savelist",
+        "agentware_lib.ops.startcmd"
       ],
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [],
       "layer": "core",
       "name": "agentware_lib.core.linkedpath",
       "not_owns": "what is done about it (ops.savelist for a save, core.config.sessionplace for a session, which no link may lead into another memory).",
-      "owns": "is_link(), for a link and for a junction of Windows; walk(), `os.walk` that goes into neither and says what it left out; real(), where a path leads, with an answer also if a disk gives none.",
+      "owns": "is_link(), for a link and for a junction of Windows; walk(), `os.walk` that goes into neither and says what it left out; real(), where a path leads, with an answer also if a disk gives none; here(), where this program stands, if that folder is there still.",
       "path": "scripts/agentware_lib/core/linkedpath.py",
       "test_file": "tests/unit/core/test_linkedpath.py",
       "test_file_present": true,
@@ -7700,6 +7712,7 @@
       "depends_on": [
         "agentware_lib.core.config.mysettings",
         "agentware_lib.core.config.sessionplace",
+        "agentware_lib.core.linkedpath",
         "agentware_lib.core.saystart",
         "agentware_lib.core.startrecord"
       ],
@@ -17304,6 +17317,7 @@
         "agentware_lib.core.cmdline",
         "agentware_lib.core.config.mysettings",
         "agentware_lib.core.config.whichteam",
+        "agentware_lib.core.linkedpath",
         "agentware_lib.core.mayuse",
         "agentware_lib.core.paths",
         "agentware_lib.core.say",

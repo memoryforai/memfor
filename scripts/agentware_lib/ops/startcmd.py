@@ -27,6 +27,7 @@ import sys
 import agentware_lib.core.cmdline as cmdline
 import agentware_lib.core.config.mysettings as mysettings
 import agentware_lib.core.config.whichteam as whichteam
+import agentware_lib.core.linkedpath as linkedpath
 import agentware_lib.core.mayuse as mayuse
 import agentware_lib.core.paths as paths
 import agentware_lib.core.say as say
@@ -323,6 +324,8 @@ def project_of(folder):
     try:
         real = mysettings.real_folder(wanted)
     except OSError as exc:  # locked, or somebody has deleted the folder of this terminal
+        if not folder and linkedpath.here() is None:
+            raise Refused("folder removed") from None
         raise Refused("file unreadable", path=wanted if folder else os.environ.get("PWD", "."),
                       reason=exc.strerror or str(exc)) from None
     above = os.path.realpath(os.path.expanduser("~"))

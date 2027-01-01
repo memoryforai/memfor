@@ -2,7 +2,7 @@
 
 Owns: is_link(), for a link and for a junction of Windows; walk(), `os.walk` that goes
 into neither and says what it left out; real(), where a path leads, with an answer also
-if a disk gives none.
+if a disk gives none; here(), where this program stands, if that folder is there still.
 Does NOT own: what is done about it (ops.savelist for a save, core.config.sessionplace
 for a session, which no link may lead into another memory).
 Layer deps: none.
@@ -26,6 +26,15 @@ def is_link(path):
     except (OSError, ValueError):
         return False
     return stat.S_ISLNK(found.st_mode) or getattr(found, "st_reparse_tag", 0) == _JUNCTION
+
+
+def here():
+    """The folder in which this program stands; None if somebody has removed it meanwhile
+    (`git worktree remove`, a folder for tests). Most commands need none, and go on."""
+    try:
+        return os.getcwd()
+    except OSError:
+        return None
 
 
 def real(path):
@@ -67,6 +76,7 @@ def walk(top, left_out=None, **how):
 
 
 _EXPORTS = [
+    "here",
     "is_link",
     "real",
     "walk",

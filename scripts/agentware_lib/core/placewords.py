@@ -6,8 +6,8 @@ the command runs.
 Does NOT own: whether a place may be used (agentware_lib.core.mayuse); the memory of the
 session (agentware_lib.core.config.sessionplace); files that a command finds on its way,
 in a folder or in the index: whoever opens them asks sessionplace.
-Layer deps: core -> core only (config, config.mysettings, config.sessionplace, saystart,
-startrecord).
+Layer deps: core -> core only (config, config.mysettings, config.sessionplace, linkedpath,
+saystart, startrecord).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 Two kinds. What a command reads or writes as its memory (the plans, a row of the index,
@@ -26,6 +26,7 @@ import os
 import agentware_lib.core.config as config
 import agentware_lib.core.config.mysettings as mysettings
 import agentware_lib.core.config.sessionplace as sessionplace
+import agentware_lib.core.linkedpath as linkedpath
 import agentware_lib.core.saystart as saystart
 import agentware_lib.core.startrecord as startrecord
 
@@ -113,7 +114,7 @@ def ask(parser, args):
     if inside and args.command == "config" and startrecord.may_use(None, False):
         _no_settings(parser, args)
     for base, word in named:
-        folder = _folder(base)
+        folder = _folder(base, word)
         if folder is None:
             continue
         # The places that the word can mean: a command may put a home folder for its `~`.
@@ -136,10 +137,14 @@ def _typed(parser, args, command=()):
             yield label(command, action), [value] if isinstance(value, str) else value
 
 
-def _folder(base):
-    """From where a relative path is meant; None: there is no memory."""
+def _folder(base, word):
+    """From where a relative path is meant; None: there is no memory. Refused if that
+    folder has been removed: then only a full path means something."""
     if base in (HERE, GIT, CLONE):
-        return os.getcwd()
+        folder = linkedpath.here()
+        if folder is None and not os.path.isabs(os.path.expanduser(word)):
+            raise startrecord.Refused("folder removed")
+        return folder or os.sep
     memory = config.resolve_knowledge_dir()
     return os.path.join(memory, *base) if memory else None
 
