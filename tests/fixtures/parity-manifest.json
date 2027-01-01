@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 688,
+    "rows": 690,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 133,
@@ -42,7 +42,7 @@
       "dream_maintenance": 7,
       "env_config": 83,
       "evaluation_quality": 4,
-      "kb_integrity": 106,
+      "kb_integrity": 108,
       "loop_orchestration": 7,
       "modularity": 37,
       "org_team": 7,
@@ -51,13 +51,13 @@
       "test_corpus": 256
     },
     "by_status": {
-      "required": 677,
+      "required": 679,
       "excluded": 5,
       "superseded": 6
     },
     "by_verification": {
       "generated": 485,
-      "curated": 198,
+      "curated": 200,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -3470,6 +3470,27 @@
       }
     },
     {
+      "id": "cli:one-door-opens-a-harness",
+      "dimension": "kb_integrity",
+      "capability": "Every place in the engine that starts a program is known, and a chat is opened in one of them only (`ops.startcmd`): `open_child` where a start waits, on Windows",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.gates.test_one_harness_door",
+        "mutation": "open Claude Code from a second place: it has no record and no lock",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/statuscmd.py",
+          "find": "import os\n",
+          "replace": "import os\nimport subprocess\n\n\ndef _second():\n    subprocess.run([\"claude\"])\n"
+        }
+      }
+    },
+    {
       "id": "cli:the-words-arrive-as-they-were-typed",
       "dimension": "kb_integrity",
       "capability": "No shortened option on any level, `--team` and `--repo` before each command, and `--args-file`, whose words arrive byte for byte (`core.cmdline`); a note is not saved into the default team if there are several",
@@ -3487,6 +3508,27 @@
           "path": "scripts/agentware_lib/core/cmdline.py",
           "find": "    if not _FILE_NAME.fullmatch(name):",
           "replace": "    if False:"
+        }
+      }
+    },
+    {
+      "id": "kb:a-chat-does-not-move-a-terminal",
+      "dimension": "kb_integrity",
+      "capability": "`init` in a chat makes the folder and leaves the settings of the computer alone, as `config --set-knowledge-dir` does there: a plain terminal goes on in its own memory",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.features.test_setupcmd",
+        "mutation": "write the settings in a chat too: the next plain terminal saves into the folder that an agent has made",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/features/setupcmd.py",
+          "find": "    points = not (place and place.team_id)\n",
+          "replace": "    points = True\n"
         }
       }
     },

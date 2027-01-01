@@ -224,9 +224,32 @@ START_ROWS = (
      LOCAL, 22, "tests.unit.features.test_skillowner",
      "take every entry for the own one: the sync of one team removes the approved "
      "skills of the other"),
+    ("kb:a-chat-does-not-move-a-terminal", "kb_integrity",
+     "`init` in a chat makes the folder and leaves the settings of the computer alone, as "
+     "`config --set-knowledge-dir` does there: a plain terminal goes on in its own memory",
+     LOCAL, 22, "tests.unit.features.test_setupcmd",
+     "write the settings in a chat too: the next plain terminal saves into the folder that "
+     "an agent has made"),
+    ("cli:one-door-opens-a-harness", "kb_integrity",
+     "Every place in the engine that starts a program is known, and a chat is opened in one "
+     "of them only (`ops.startcmd`): `open_child` where a start waits, on Windows",
+     LOCAL, 22, "tests.gates.test_one_harness_door",
+     "open Claude Code from a second place: it has no record and no lock"),
 )
 
 START_PROBES = {
+    "kb:a-chat-does-not-move-a-terminal": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/features/setupcmd.py",
+        "find": "    points = not (place and place.team_id)\n",
+        "replace": "    points = True\n"
+    },
+    "cli:one-door-opens-a-harness": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/statuscmd.py",
+        "find": "import os\n",
+        "replace": "import os\nimport subprocess\n\n\ndef _second():\n    subprocess.run([\"claude\"])\n"
+    },
     "kb:no-word-names-a-place-in-another-memory": {
         "kind": "replace",
         "path": "scripts/agentware_lib/core/placewords.py",

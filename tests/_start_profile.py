@@ -13,14 +13,18 @@ SYSTEMS = ("macos", "linux", "windows")
 #: some systems only names them, with the reason; an empty reason means all three.
 #: No module here may skip a test: `tests/gates/test_ci_gate_stages.py`.
 START_MODULES = (
+    ("tests.e2e.test_read_wall", SYSTEMS, ""),
     ("tests.gates.test_ci_parts", SYSTEMS, ""),
     ("tests.gates.test_clean_wrapper", SYSTEMS, ""),
     ("tests.gates.test_facade_names", SYSTEMS, ""),
     ("tests.gates.test_one_git_writer", SYSTEMS, ""),
+    ("tests.gates.test_one_harness_door", SYSTEMS, ""),
     ("tests.integration.test_day_of_change", SYSTEMS, ""),
     ("tests.integration.test_harness_present", SYSTEMS, ""),
     ("tests.integration.test_job_places", SYSTEMS, ""),
+    ("tests.integration.test_lock_matrix", SYSTEMS, ""),
     ("tests.integration.test_lock_reading", SYSTEMS, ""),
+    ("tests.integration.test_lock_servers", SYSTEMS, ""),
     ("tests.integration.test_new_person", SYSTEMS, ""),
     ("tests.integration.test_no_lock_no_write", SYSTEMS, ""),
     ("tests.integration.test_night_keeps_chats", SYSTEMS, ""),
@@ -35,6 +39,7 @@ START_MODULES = (
     ("tests.integration.test_refused_half_way", SYSTEMS, ""),
     ("tests.integration.test_renamed_team", SYSTEMS, ""),
     ("tests.integration.test_session_lookup", SYSTEMS, ""),
+    ("tests.integration.test_session_save", SYSTEMS, ""),
     ("tests.integration.test_session_shell", SYSTEMS, ""),
     ("tests.integration.test_setup", SYSTEMS, ""),
     ("tests.integration.test_setup_before", SYSTEMS, ""),
@@ -157,6 +162,7 @@ START_MODULES = (
 #: `start.yml` installs those, so every collection by folder leaves these out
 #: (`leave_to_start_yml`) and a run of the suite prints their names.
 NEEDS_REAL_PROGRAMS = (
+    "tests.e2e.test_read_wall",
     "tests.integration.test_harness_present",
     "tests.integration.test_setup_harness",
     "tests.integration.test_start_codex",

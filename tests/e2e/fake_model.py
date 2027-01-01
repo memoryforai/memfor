@@ -87,7 +87,8 @@ class FakeModel:
         tool, given = steps[done]
         if tool == "shell":
             tool, word = next((s for s in SHELLS if s[0] in offered), ("shell", "command"))
-            given = {word: given}
+            more = given if isinstance(given, dict) else {"command": given}
+            given = {word if name == "command" else name: v for name, v in more.items()}
             if tool == "exec_command":
                 given["yield_time_ms"] = _WAIT_MS
         if tool not in offered:

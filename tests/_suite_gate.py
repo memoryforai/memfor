@@ -110,6 +110,7 @@ SHARES = {
             "tests.integration.test_two_clones",
         ),
         "typed": (
+            "tests.integration.test_lock_matrix",
             "tests.integration.test_older_engine",
             "tests.integration.test_own_places",
             "tests.integration.test_printed_lines",

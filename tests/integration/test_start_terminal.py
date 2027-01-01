@@ -137,6 +137,14 @@ class TerminalTest(GateTestCase):
                 self.assertIn("the second prompt", asked)
                 self.assertNotIn("the first prompt", asked)
 
+                known = chats()
+                screen.until("notes go to ops.", screen.type("/compact"))
+                screen.quiet()
+                self.assertEqual(chats(), known, "it is the same chat, with a shorter text")
+                screen.type("the prompt behind it")
+                screen.quiet()
+                self.assertIn("the prompt behind it", json.dumps(model.requests[-1]))
+
                 before = len(model.requests)
                 screen.until("does not know to which team", screen.type("/resume " + CHAT))
                 screen.quiet()

@@ -191,5 +191,19 @@ class LogsTest(SessionTestCase):
         self.assertEqual(self.git(root, "status", "--porcelain"), "")
 
 
+class SettingsTest(SessionTestCase):
+
+    def test_the_words_of_before_change_nothing_from_inside(self):
+        """`memfor setup` is refused there, and so is what set the memory before it."""
+        self.entered()
+        harness, record = self.start("ops")
+        before = self.everything()
+        for word in ("--set-knowledge-dir", "--set-org-root", "--set-team"):
+            _, said = self.inside(harness, record, "agentware", "config", word, self.home,
+                                  code=125)
+            self.assertIn("Nothing was", said)
+        self.assertEqual(self.changed(before), [])
+
+
 if __name__ == "__main__":
     unittest.main()

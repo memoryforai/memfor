@@ -2565,6 +2565,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/e2e/test_read_wall.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/e2e/test_skill_e2e.py"
     },
     {
@@ -2775,6 +2780,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/gates/test_one_harness_door.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/gates/test_one_logs_dir.py"
     },
     {
@@ -2945,6 +2955,16 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/integration/_lock_rows.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/integration/_lock_support.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/integration/_loop_model_support.py"
     },
     {
@@ -3050,7 +3070,17 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/integration/test_lock_matrix.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/integration/test_lock_reading.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/integration/test_lock_servers.py"
     },
     {
       "layer": "tests",
@@ -3251,6 +3281,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/integration/test_session_lookup.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/integration/test_session_save.py"
     },
     {
       "layer": "tests",
@@ -10642,8 +10677,10 @@
         "load_or_say",
         "refusal",
         "refuse",
+        "reset_text",
         "save",
-        "say_refused"
+        "say_refused",
+        "staying"
       ],
       "depended_on_by": [
         "agentware_lib.features.skillsync",
@@ -10661,7 +10698,7 @@
       "layer": "features",
       "name": "agentware_lib.features.skillowner",
       "not_owns": "the file and its entries -> features.skilllock; vetting, installing and removing -> features.skillsync; what a chat of another team sees of a skill -> the options of a start.",
-      "owns": "the field `team_id` of an entry in the skill lock file, and the lock file as one team sees it: load() and load_or_say(), save(), forget_all(); and which names another team holds (free, refusal, refuse, say_refused).",
+      "owns": "the field `team_id` of an entry in the skill lock file, and the lock file as one team sees it: load() and load_or_say(), save(), forget_all() and what it says; and which names another team holds (free, refusal, refuse, say_refused).",
       "path": "scripts/agentware_lib/features/skillowner.py",
       "test_file": "tests/unit/features/test_skillowner.py",
       "test_file_present": true,
