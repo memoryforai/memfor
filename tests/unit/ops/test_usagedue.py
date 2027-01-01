@@ -50,7 +50,7 @@ class DueTestCase(UsageHomeTestCase):
         memories = memories or {"a" * 16: (HALF_PAST, self.kdir)}
         self.write(os.path.join(self.usage, ".lock"), "")
         self.write(os.path.join(self.usage, "state.json"), json.dumps(
-            {"since": since, "key": "ab" * 32, "id": own, "memories": {
+            {"since": since, "key": "ab" * 32, "folder": usageswitch.place(), "id": own, "memories": {
                 name: {"id": own_id, "path": path}
                 for name, (own_id, path) in memories.items()}}))
 
@@ -217,11 +217,14 @@ class ConditionTest(DueTestCase):
         self.write(other, self.read(self.home_config))
         self.write(self.home_config, usageswitch.CHOICE_KEY + "=no\n")
         with mock.patch.object(config, "HOME_CONFIG", other):
-            self.write(os.path.join(usageswitch.folder(), "state.json"),
-                       self.read(os.path.join(self.usage, "state.json")))
+            state = json.loads(self.read(os.path.join(self.usage, "state.json")))
+            path = self.write(os.path.join(usageswitch.folder(), "state.json"), json.dumps(state))
+            self.assertFalse(usageswitch.counting(), "a copy is not the yes for this folder")
+            self.assertFalse(self.claim())
+            self.write(path, json.dumps(dict(state, folder=usageswitch.place())))
             self.assertTrue(usageswitch.counting(), "so this test means something")
-            self.assertEqual(usagedue.usageswitch.saved_state(), json.loads(
-                self.read(os.path.join(self.usage, "state.json"))))
+            self.assertEqual(usagedue.usageswitch.saved_state(),
+                             dict(state, folder=usageswitch.place()))
             self.assertFalse(self.claim())
 
     def test_the_process_that_sends_starts_no_other_one(self):

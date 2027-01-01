@@ -216,6 +216,7 @@ class OddMemoryTest(OddTestCase):
         data["entries"].append({"id": name, "path": "learnings/%s.md" % name,
                                 "created": DAY})
         self.index(data)
+        self.saved_here("learnings/%s.md" % name)
 
     def test_a_note_with_a_byte_that_is_no_text(self):
         self.note_file("odd", "category: decisions\ntags: [x]\n", b"caf\xe9\n")

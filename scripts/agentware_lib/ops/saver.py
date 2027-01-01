@@ -11,7 +11,7 @@ the memory is kept (agentware_lib.ops.savebranch); sending and receiving; the
 sentences (agentware_lib.core.say); the lock of the index, which the writer holds.
 Layer deps: ops -> core (kblayout, notenames, paths) and ops (emptymerge, gitenv,
 gitobjects, hookadds, keyscan, saveadded, savebranch, savecopy, savehidden, saveindex, savekeys,
-savelist, savemove, saverundo, shelf, shelfcopy).
+savelist, savemove, saverundo, shelf, shelfcopy; metrics.usagecount counts the faults).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 A save never raises for something that git, a hook or the disk says no to: the note
@@ -31,6 +31,7 @@ import agentware_lib.ops.emptymerge as emptymerge
 import agentware_lib.ops.gitenv as gitenv
 import agentware_lib.ops.gitobjects as gitobjects
 import agentware_lib.ops.keyscan as keyscan
+import agentware_lib.ops.metrics.usagecount as usagecount
 import agentware_lib.ops.saveadded as saveadded
 import agentware_lib.ops.savebranch as savebranch
 import agentware_lib.ops.savecopy as savecopy
@@ -455,6 +456,7 @@ def reason_of(exc):
         return exc.strerror or str(exc)
     if isinstance(exc, (gitenv.GitError, NotYet, gitenv.Busy)):
         return str(exc)
+    usagecount.ended(None, None, exc)  # no command ends with it, so nobody else sees it
     FAULTS.append((type(exc).__name__, "".join(
         traceback.format_exception(type(exc), exc, exc.__traceback__))))
     return "%s (%s)" % (FAULT, type(exc).__name__)

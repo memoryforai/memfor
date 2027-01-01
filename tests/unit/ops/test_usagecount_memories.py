@@ -102,12 +102,13 @@ class EachLineTest(MemoryTestCase):
     def test_a_state_of_the_version_before_is_no_proof_and_a_new_yes_begins_anew(self):
         path = os.path.join(self.usage, "state.json")
         self.write(path, json.dumps({"since": "2026-12-01T08:00:00Z", "key": "ab" * 32,
+                                     "folder": usageswitch.place(),
                                      "id": "8fa26415-0fe4-4860-89e3-87a62d6c2603"}))
         self.write(os.path.join(self.usage, "2026-12-01.jsonl"),
                    '{"t": "2026-12-01T09:00:00Z", "e": "search"}\n')
         self.run_ok("recall", "geofence")
         self.assertEqual(len(self.lines()), 1, "it knows no memories, so nothing is counted")
-        self.assertTrue(usageswitch.to_ask())
+        self.assertTrue(usageconsent.to_ask())
         self.assertEqual(usageconsent.switch_on(), "")
         self.run_ok("recall", "geofence")
         self.assertEqual(self.events(), [{"e": "search"}])

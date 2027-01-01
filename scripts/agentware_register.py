@@ -19,7 +19,7 @@ on stdin and reads one JSON line back, {"state": ...}:
     registered  a record: the server has it
     stored      a day: the server has it, now or from before (201, 200)
     rejected    a day: the server will never take it (400, 413)
-    stop        a day: the server wants nothing more from here (410)
+    stop        the server wants nothing more from here (410)
     failed      everything else; try again another time
 
 It never raises and always exits 0: a server that is slow, gone or refuses must
@@ -30,21 +30,65 @@ lead somebody's message to another server. `server` is for our own trials: the e
 takes it from the person's own settings file only (agentware_lib.ops.metrics.usageswitch),
 and here it can only name a computer of the own network. This program itself reads no
 file and no variable. What a day may hold is checked by the engine before
-(agentware_lib.ops.metrics.usagemessage).
+(agentware_lib.ops.metrics.usagemessage); what a record may hold, here (`FORMS`): it comes
+from a file that somebody can have edited.
 """
 
+import datetime
 import json
 import os
 import re
 import sys
+import uuid
 
 #: The address that accepts a message. Empty = off.
 SERVER = ""
 
-#: The only fields of a record that may ever leave the computer. Anything else is dropped.
-FIELDS = ("installId", "installedAt", "platform", "architecture",
-          "packageVersion", "pythonVersion", "harnessInstalled",
-          "installMethod", "result", "missingPrograms", "usageMetrics")
+
+def _text(pattern):
+    return lambda value: type(value) is str and re.fullmatch(pattern, value) is not None
+
+
+def _some_of(*words):
+    return lambda value: (type(value) is list and all(type(word) is str for word in value)
+                          and len(set(value)) == len(value) and set(value) <= set(words))
+
+
+def _is_id(value):
+    """Only a random one: other ids can hold the address of the computer or a time."""
+    try:
+        return type(value) is str and str(uuid.UUID(value)) == value and (
+            uuid.UUID(value).version == 4)
+    except ValueError:
+        return False
+
+
+def _is_day(value):
+    try:
+        return value is None or (_text(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")(value)
+                                 and bool(datetime.date.fromisoformat(value)))
+    except ValueError:
+        return False
+
+
+#: The only fields of a record that may ever leave the computer, and what each can hold. A
+#: field that is not here, or that holds something else, is left out. A test compares the words
+#: with those of the engine.
+FORMS = {
+    "installId": _is_id,
+    "installedAt": _is_day,
+    "platform": _text("windows|mac|linux|wsl|other"),
+    "architecture": _text("x64|arm64|other"),
+    "packageVersion": _text(r"[0-9]{1,3}(\.[0-9]{1,3}){2}(-[0-9]{1,5})?|main@[0-9a-f]{7,40}"
+                            "|changed|unknown"),
+    "pythonVersion": _text(r"[0-9]\.[0-9]{1,2}"),
+    "harnessInstalled": _some_of("claude", "codex"),
+    "installMethod": _text(r"npm|install\.sh|install\.ps1|clone"),
+    "result": _text("successful|incomplete"),
+    "missingPrograms": _some_of("git", "bash", "jq", "harness"),
+    "usageMetrics": _text("yes|no|not-asked"),
+}
+FIELDS = tuple(FORMS)
 
 #: For the whole way there and back.
 TIMEOUT_SECONDS = 5
@@ -148,10 +192,16 @@ def send(record, server=None, numbers=None):
     missing = _missing(server, numbers)
     if missing:
         return missing
-    allowed = {name: record[name] for name in FIELDS if name in record}
-    message = {"schema": 1, "type": "install", "installId": allowed.pop("installId", None),
+    allowed = {name: record[name] for name, fits in FORMS.items()
+               if name in record and fits(record[name])}
+    if "installId" not in allowed:
+        return "failed"
+    message = {"schema": 1, "type": "install", "installId": allowed.pop("installId"),
                "install": allowed}
-    return "registered" if _deliver(message, server) in _STORED else "failed"
+    answer = _deliver(message, server)
+    if answer in _STORED:
+        return "registered"
+    return "stop" if answer == _STOP else "failed"
 
 
 def send_day(message, server=None, numbers=None):

@@ -134,7 +134,8 @@ was wrong for a while costs no later day.
 Each is rare, and only a number is wrong:
 
 - a step in which a chat changes the memory it works in;
-- one memory on two computers: each counts its own part;
+- one memory on two computers: each counts its own part (notes too since
+  [`261231-metrics-before-switching-on`](261231-metrics-before-switching-on.md));
 - the days before a memory got a new name;
 - a log that begins with a copy of an older one;
 - a person who goes on in the chat of a step;

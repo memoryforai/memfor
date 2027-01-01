@@ -13,7 +13,7 @@ Does NOT own: the flag DECLARATIONS (`cfgports`); the token PARSERS and *_KEY
       a yes begins and a no deletes (`ops.metrics.usageswitch`); the record of
       the installation, which a yes lets go (`features.installrecord`); the
       guard-hook machinery (`ops.gitguards`); the flag->handler ORDER
-      (`cfgroutes`).
+      (`cfgroutes`); the words about the usage numbers (`features.usagenotice`).
 
 WHY THIS MODULE EXISTS
 ----------------------
@@ -32,7 +32,7 @@ bare token for shell consumers. `_set_usage_metrics` is newer than the monolith.
 
 Layer deps: features.configcmd.cfgsettings -> core (config), ops (checkupconfig,
       gitguards, metrics.usageconsent, metrics.usageswitch), features (pkgupdater,
-      installrecord) -- all DOWNWARD or same-layer.
+      installrecord, usagenotice) -- all DOWNWARD or same-layer.
 """
 
 import json
@@ -120,8 +120,9 @@ def _checkup_only(args, as_json):
 def _usage_now(wanted):
     """What is true after the choice was saved: the saved word may not decide."""
     if usageswitch.counting():
-        return ("memfor counts its own use on this computer, in the folder %s"
-                % usageswitch.folder())
+        return ("memfor counts its own use on this computer, in the folder %s%s" % (
+            usageswitch.folder(),
+            ", and sends the numbers of each day" if usageswitch.sending() else ""))
     if not wanted:
         return "Nothing is counted, and no numbers are left on this computer"
     if not usageswitch.gate_open():
@@ -143,12 +144,22 @@ def _usage_problem(wrong):
     return wrong
 
 
-def _set_usage_metrics(args, as_json):
-    """--set-usage-metrics on|off: may memfor count its own use on this computer.
+def _say_yes(as_json):
+    """Before a yes does anything: what it lets go, in the words of the question. Nobody may
+    have seen them yet. Not while the main switch is off, because then nothing is counted."""
+    if usageswitch.gate_open():
+        # Local, like the record below: hooks call `config` all the time.
+        import agentware_lib.features.usagenotice as usagenotice
+        print(usagenotice.NOTICE + "\n", file=sys.stderr if as_json else sys.stdout, flush=True)
+    return usageconsent.switch_on()
 
-    `off` also deletes what was counted. If something did not work (a file that is open or
-    cannot be written, a folder that is not ours, the settings of another folder), a sentence
-    says so, and the exit code is 1.
+
+def _set_usage_metrics(args, as_json):
+    """--set-usage-metrics on|off: may memfor count its own use on this computer and send it.
+
+    `on` first shows what is sent. `off` also deletes what was counted. If something did not
+    work (a file that is open or cannot be written, a folder that is not ours, the settings of
+    another folder), a sentence says so, and the exit code is 1.
     """
     val = getattr(args, "set_usage_metrics", None)
     norm = config._parse_autocommit_strict(val)
@@ -158,8 +169,7 @@ def _set_usage_metrics(args, as_json):
             "on|off|1|0|yes|no)\n" % val)
         return 2
     wanted, sent_before = norm == "1", usageswitch.sending()
-    problem = _usage_problem(
-        usageconsent.switch_on() if wanted else usageconsent.switch_off())
+    problem = _usage_problem(_say_yes(as_json) if wanted else usageconsent.switch_off())
     word = "yes" if wanted else "no"
     if problem:
         sys.stderr.write("agentware: %s\n" % problem)

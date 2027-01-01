@@ -17,7 +17,9 @@ from tests._paths import REPO_ROOT
 from tests.unit.ops._usage_support import (
     UsageHomeTestCase, config, usageconsent, usageswitch)
 
+import agentware_lib.features.configcmd.cfgsettings as cfgsettings  # noqa: E402
 import agentware_lib.features.installrecord as installrecord  # noqa: E402
+import agentware_lib.features.usagenotice as usagenotice  # noqa: E402
 
 GATE, CHOICE, EMIT = (usageswitch.GATE_KEY, usageswitch.CHOICE_KEY,
                       usageswitch.EMIT_KEY)
@@ -42,6 +44,7 @@ class UsageConfigTest(UsageHomeTestCase):
     def test_on_is_saved_and_says_that_this_version_counts_nothing(self):
         code, out, err = self.set("on")
         self.assertEqual((code, err), (0, ""))
+        self.assertNotIn("sends", out, "nothing is sent, so nothing speaks of it")
         self.assertEqual(self.saved(), [CHOICE + "=yes"])
         self.assertIn("Nothing is counted in this version", out)
         self.assertFalse(os.path.exists(self.usage))
@@ -82,6 +85,25 @@ class UsageConfigTest(UsageHomeTestCase):
         self.assertIsNotNone(first)
         self.set("yes")
         self.assertEqual(usageswitch.saved_state(), first)
+
+    def test_on_shows_what_is_sent_before_anything_goes(self):
+        """Who types the option may never have seen the question."""
+        self.open_gate()
+        words = usagenotice.NOTICE + "\n\n"
+        for more, screen in (((), 1), (("--format", "json"), 2)):
+            order = []
+            with mock.patch.object(usageconsent, "switch_on",
+                                   side_effect=lambda: order.append("yes") or ""), \
+                    mock.patch.object(cfgsettings, "print", create=True,
+                                      side_effect=lambda text, **_how: order.append(text)):
+                self.set("on", *more)
+            self.assertEqual(order[:2], [usagenotice.NOTICE + "\n", "yes"], more)
+            answer = self.set("on", *more)
+            self.assertEqual(answer[0], 0)
+            self.assertTrue(answer[screen].startswith(words), answer)
+            self.assertNotIn(words, answer[3 - screen])
+            self.assertNotIn("makers", "".join(self.set("off", *more)[1:]), "a no needs none")
+        self.assertIn(", and sends the numbers of each day.", self.set("on")[1])
 
     def test_only_a_yes_that_holds_lets_the_record_of_the_installation_go(self):
         self.open_gate()
@@ -235,7 +257,9 @@ class UsageConfigTest(UsageHomeTestCase):
         text = self.help()
         self.assertIn("--set-checkup", text)
         self.assertNotIn("usage-metrics", text)
-        self.assertIn(OPTION, self.help(**{GATE: "1"}))
+        text = " ".join(self.help(**{GATE: "1"}).split())
+        self.assertIn(OPTION, text)
+        self.assertIn("send the numbers to its makers once a day", text)
 
 
 if __name__ == "__main__":

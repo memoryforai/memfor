@@ -52,8 +52,9 @@ class DayTestCase(UsageHomeTestCase):
 
     def since(self, when):
         self.write(os.path.join(self.usage, "state.json"), json.dumps(
-            {"since": when, "key": KEY, "memories": {self.memory: {
-                "path": self.kdir, "id": "8fa26415-0fe4-4860-89e3-87a62d6c2603"}}}))
+            {"since": when, "key": KEY, "folder": usageswitch.place(),
+             "id": "0f0e1c52-0f43-4f0c-9d55-1f6c1d5a7a11", "memories": {self.memory: {
+                 "path": self.kdir, "id": "8fa26415-0fe4-4860-89e3-87a62d6c2603"}}}))
 
     def clock(self, now, hours=0):
         """What the PC says: the time in UTC, and how far its own clock is before it."""
@@ -79,12 +80,21 @@ class DayTestCase(UsageHomeTestCase):
             f.write(text + "\n")
 
     def note(self, name, category="learnings", created=DAY, author="me", tags=(),
-             folder=None):
+             folder=None, here=True):
+        """A note, and the line of the command that saved it on this PC, unless not `here`."""
+        path = "%s/%s.md" % (folder or category, name)
         self.entries.append({
-            "id": name, "title": name, "category": category, "created": created,
-            "path": "%s/%s.md" % (folder or category, name), "summary": name,
-            "tags": list(tags) or ["x"], "author": author, "body": "\n# x\n"})
+            "id": name, "title": name, "category": category, "created": created, "path": path,
+            "summary": name, "tags": list(tags) or ["x"], "author": author, "body": "\n# x\n"})
         build_synthetic_kb(self.kdir, self.entries)
+        if here:
+            self.saved_here(path, created)
+
+    def saved_here(self, path, day=DAY):
+        """The line of the command that saved this note at noon of the PC."""
+        noon = datetime.datetime.fromisoformat(day + "T12:00").replace(tzinfo=usageday._ZONE)
+        self.lines((noon.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), "note", {
+            "note": usagecount._fingerprint(os.path.join(self.kdir, path), KEY)}))
 
     def log(self, chat, *times, helper=None):
         """The log of a chat, or of a helper of it: one line for each time."""

@@ -91,13 +91,12 @@ def _ids(state):
     line: under another name, or on another PC, it can have been sent already."""
     found = [(memory["id"], memory["path"], memory.get("first", ""))
              for memory in state["memories"].values()]
-    return found + ([(state["id"], None, "")] if "id" in state else [])
+    return found + [(state["id"], None, "")]
 
 
 def _begins(state, day):
     """When the sending of the date `day` begins on this PC."""
-    ids = [found[0] for found in _ids(state)]
-    minute = uuid.UUID(min(ids)).int % _MINUTES if ids else 0
+    minute = uuid.UUID(min(found[0] for found in _ids(state))).int % _MINUTES
     return _over(day) + datetime.timedelta(minutes=minute)
 
 
@@ -225,7 +224,7 @@ def note(own_id, day, word):
             sent[usageswitch.STOP] = True
         else:
             days.setdefault(own_id, {})[day] = word
-        usageswitch.write_sent(dict(sent, days=days))
+        usageswitch.write_sent(dict(sent, days=days), patient=True)
     return True
 
 

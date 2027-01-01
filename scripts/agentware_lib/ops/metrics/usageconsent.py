@@ -1,12 +1,13 @@
 """agentware_lib.ops.metrics.usageconsent — what a yes and a no about the usage numbers do (layer: ops).
 
-Owns: switch_on(), which saves the yes and makes its proof, the file state.json; switch_off(),
+Owns: to_ask(), whether the person is still to be asked; why no yes can be taken here
+(_refused()); switch_on(), which saves the yes and makes its proof, the file state.json; switch_off(),
 which saves the no and deletes everything that was counted; clean_up(), which finishes a no that
 was typed into the file; after a new yes, ending the stop of the server.
 Does NOT own: what counts as a yes, the folder, its lock and its files (the sibling usageswitch);
 the question (agentware_lib.features.usagenotice); the option `config --set-usage-metrics`
 (agentware_lib.features.configcmd); the writer of config.env (agentware_lib.core.config).
-Layer deps: ops -> core (config, dates, filelock), DOWNWARD; the sibling usageswitch, same layer.
+Layer deps: ops -> core (config, dates, filelock, orgkeys), DOWNWARD; the sibling usageswitch, same layer.
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 A no has to hold in every case. So switch_off() does both things, each also if the other one
@@ -21,34 +22,37 @@ import uuid
 import agentware_lib.core.config as config
 import agentware_lib.core.dates as dates
 import agentware_lib.core.filelock as filelock
+import agentware_lib.core.orgkeys as orgkeys
 import agentware_lib.ops.metrics.usageswitch as usageswitch
 
 
 # --- deleting ----------------------------------------------------------------
-def _forget(proof_first=False, seconds=usageswitch.CLEAR_SECONDS):
+def _forget(proof_first=False, patient=True):
     """Delete everything that was counted; True if nothing of it is left. Only if there is no
     usageswitch.trouble().
 
     The proof goes last: if this is stopped half way, the next command goes on. It goes first
     if the no does not stand in the file. Without the lock it deletes too: a promise to delete
-    does not depend on it.
+    does not depend on it. Who is not `patient` leaves a file that is busy to the next command.
     """
+    waits = None if patient else filelock.SHORT_WAITS
     folder, proof = usageswitch.folder(), usageswitch._state_path()
     if not os.path.isdir(folder) or not os.listdir(folder):
         return True
     done = True
-    with usageswitch.held(seconds):
+    with usageswitch.held(usageswitch.CLEAR_SECONDS if patient else usageswitch.LOCK_SECONDS):
         for path in sorted(usageswitch._files(usageswitch._NUMBERS),
                            key=lambda path: (path == proof) != proof_first):
             try:
-                filelock.retry_busy(os.remove, path)
+                filelock.retry_busy(os.remove, path, waits=waits)
             except FileNotFoundError:
                 pass
             except OSError:
                 done = False
     try:
         with contextlib.suppress(FileNotFoundError):
-            filelock.retry_busy(os.remove, os.path.join(folder, usageswitch._LOCK_NAME))
+            filelock.retry_busy(os.remove, os.path.join(folder, usageswitch._LOCK_NAME),
+                                waits=waits)
         os.rmdir(folder)
     except OSError:
         pass  # something that is not ours lies there, or somebody waits for the lock
@@ -63,7 +67,40 @@ def numbers_left():
 def clean_up():
     """After a no that was typed into the file: delete what is left of before."""
     if usageswitch.own_choice() == usageswitch.NO and numbers_left():
-        _forget(seconds=usageswitch.LOCK_SECONDS)
+        _forget(patient=False)
+
+
+# --- may there be a yes ------------------------------------------------------
+def _in_a_memory():
+    """Do the settings lie in the memory that they name, or beside its teams?"""
+    try:
+        memory = os.path.realpath(config.resolve_knowledge_dir())
+    except Exception:  # noqa: BLE001 - there is none, or nobody can say which
+        return False
+    above = os.path.dirname(memory)
+    if os.path.basename(above) == orgkeys.ORG_TEAMS_DIR:
+        memory = os.path.dirname(above)
+    here = os.path.realpath(os.path.dirname(config.HOME_CONFIG))
+    return os.path.normcase(os.path.join(here, "")).startswith(
+        os.path.normcase(os.path.join(memory, "")))
+
+
+def _refused():
+    """Why no yes can be taken here, as a sentence, else ''."""
+    wrong = usageswitch.trouble()
+    if not wrong and _in_a_memory():
+        wrong = ("The folder of your settings lies in a memory, and the numbers would lie "
+                 "between your notes: %s." % os.path.dirname(config.HOME_CONFIG))
+    return wrong
+
+
+def to_ask():
+    """Is the person still to be asked? Not while an answer would change nothing."""
+    own = usageswitch.own_choice()
+    given = usageswitch._word(usageswitch._variable(usageswitch.CHOICE_KEY))
+    return (usageswitch.gate_open() and not usageswitch._all_metrics_off() and not _refused()
+            and usageswitch.NO not in (own, given)
+            and not (own == usageswitch.YES and usageswitch.saved_state() is not None))
 
 
 # --- the choice --------------------------------------------------------------
@@ -89,7 +126,8 @@ def _prove():
         if ours and usageswitch._read_state() is None:
             usageswitch._write_state({
                 "since": dates.utc_now_iso(), "key": os.urandom(32).hex(),
-                "id": str(uuid.uuid4()), "memories": {}})
+                "folder": usageswitch.place(), "id": str(uuid.uuid4()), "memories": {}},
+                patient=True)
     return "" if ours else _not_now()
 
 
@@ -101,7 +139,7 @@ def _go_on():
         if ours:
             saved = usageswitch.read_sent()
             saved.pop(usageswitch.STOP, None)
-            usageswitch.write_sent(saved)
+            usageswitch.write_sent(saved, patient=True)
     return "" if ours else _not_now()
 
 
@@ -112,7 +150,7 @@ def switch_on():
     switch is closed there is no proof: nobody has seen yet what is counted, so the question
     comes when it is open.
     """
-    wrong = usageswitch.trouble()
+    wrong = _refused()
     if wrong:
         return wrong
     try:
@@ -141,6 +179,7 @@ def switch_off():
 
 
 _EXPORTS = [
+    "to_ask",
     "numbers_left",
     "clean_up",
     "switch_on",

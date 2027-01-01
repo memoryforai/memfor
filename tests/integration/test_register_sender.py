@@ -22,6 +22,9 @@ from unittest import mock
 if os.path.join(REPO_ROOT, "scripts") not in sys.path:
     sys.path.insert(0, os.path.join(REPO_ROOT, "scripts"))
 
+import agentware_lib.features.installrecord as installrecord  # noqa: E402
+import agentware_lib.ops.metrics.usagesource as usagesource  # noqa: E402
+import agentware_lib.ops.metrics.usageswitch as usageswitch  # noqa: E402
 import agentware_register as sender  # noqa: E402
 
 PROGRAM = os.path.join(REPO_ROOT, "scripts", "agentware_register.py")
@@ -142,6 +145,58 @@ class RegisterSenderTest(SenderTestCase):
         self.send(given)
         self.assertEqual(self.server.got[0][1], INSTALL)
 
+    def test_a_field_with_something_else_in_it_never_leaves(self):
+        """The file of the record can have been edited, and this is the last place that looks."""
+        good = {"installedAt": [None, "2026-12-31"], "platform": ["windows", "mac", "wsl"],
+                "packageVersion": ["0.0.1", "1.20.300-41", "main@4c7aaa0", "changed", "unknown"],
+                "pythonVersion": ["3.9", "3.14"], "harnessInstalled": [[], ["claude", "codex"]],
+                "missingPrograms": [[], ["git", "bash", "jq", "harness"]],
+                "installMethod": ["npm", "install.sh", "install.ps1", "clone"],
+                "architecture": ["arm64", "other"], "result": ["incomplete"],
+                "usageMetrics": ["yes", "no", "not-asked"]}
+        names = ["", "Somebody", "/home/somebody", "a@example.com", "clone\n", " clone", 7, True,
+                 {"a": 1}, ["Somebody"], ["claude", "claude"], [["claude"]], [7]]
+        odd = {"installedAt": ["31.12.2026", "2026-13-01", "2026-12-31\n", "2026-12-31T08:00"],
+               "packageVersion": ["1.2", "4915.1234.5678", "1.2.3-123456", "main@", "main@xyz",
+                                  "main@4c7aaa0 of somebody", None],
+               "pythonVersion": ["3", "3.10.4", "192.168", None], "platform": ["Windows", None]}
+        self.assertEqual(set(good) | {"installId"}, set(sender.FIELDS))
+        for field, values in good.items():
+            for value in values:
+                self.send(dict(RECORD, **{field: value}))
+                self.assertEqual(self.server.got.pop()[1]["install"][field], value)
+            for value in names + odd.get(field, []):
+                self.send(dict(RECORD, **{field: value}))
+                self.assertNotIn(field, self.server.got.pop()[1]["install"], (field, value))
+
+    def test_a_record_without_a_random_id_stays_here(self):
+        """The first one holds the address of a computer and a time."""
+        with self.nothing_leaves() as post:
+            for odd in ("5f0c9c1e-7d1e-11ee-9a53-0d3c0b7f2a11", "Somebody", "", None, 7,
+                        RECORD["installId"].upper(), RECORD["installId"] + "\n"):
+                self.assertEqual(self.send(dict(RECORD, installId=odd)), "failed", odd)
+        post.assert_not_called()
+
+    def test_the_words_are_those_of_the_engine(self):
+        """This program knows nothing of the engine, so each new word there needs one here."""
+        words = {"installMethod": installrecord.INSTALL_METHODS,
+                 "architecture": [*installrecord._ARCHITECTURES.values(), "other"],
+                 "platform": ["windows", "mac", "linux", "wsl", "other"],
+                 "usageMetrics": [usageswitch.YES, usageswitch.NO, usageswitch.NOT_ASKED],
+                 "harnessInstalled": [list(installrecord.HARNESSES)],
+                 "missingPrograms": [[*installrecord.PROGRAMS, "harness"]]}
+        for field, values in words.items():
+            for value in values:
+                self.assertTrue(sender.FORMS[field](value), (field, value))
+        for number in ("0.0.1", "999.999.999-99999", "1000.0.0", "1.2.3-100000", "1.2"):
+            self.assertIs(sender.FORMS["packageVersion"](number),
+                          usagesource.NUMBER.fullmatch(number) is not None, number)
+        with tempfile.TemporaryDirectory() as home, mock.patch.object(
+                installrecord.config, "HOME_CONFIG", os.path.join(home, "config.env")):
+            record = installrecord.build_record({}, None)
+        for field, value in record.items():
+            self.assertTrue(sender.FORMS[field](value), (field, value))
+
     def test_the_word_in_the_record_is_no_yes(self):
         """It says what was chosen at the installation. What counts is the yes of now."""
         given = dict(RECORD, usageMetrics="yes")
@@ -257,7 +312,7 @@ class RegisterSenderTest(SenderTestCase):
                                    "installId": record.pop("installId"),
                                    "install": record})
         self.assertEqual(record["usageMetrics"], "no", "the choice at the installation stays")
-        self.assertEqual(set(saved), {"record", "registered"}, "no second yes")
+        self.assertEqual(set(saved), {"record", "registered", "folder"}, "no second yes")
 
     def test_a_yes_after_the_installation_sends_the_record_once(self):
         """An agent did the last step, where nobody can answer, asked, and saved the yes."""
@@ -282,6 +337,27 @@ class RegisterSenderTest(SenderTestCase):
         self.assertEqual(arrived["installId"], saved["record"]["installId"])
         self.assertEqual(arrived["install"]["usageMetrics"], "yes")
 
+    def test_after_a_stop_nothing_is_sent_before_the_next_yes(self):
+        with tempfile.TemporaryDirectory() as base:
+            home = os.path.join(base, ".agentware")
+            os.mkdir(home)
+            os.environ.pop("AGENTWARE_CONFIG_HOME", None)
+            own = {"HOME": base, "USERPROFILE": base}
+            with open(os.path.join(home, "config.env"), "w", encoding="utf-8") as f:
+                f.write("AGENTWARE_USAGE_GATE=1\nAGENTWARE_USAGE_SERVER=%s\n" % self.address)
+            self.run_command(home, **own)
+            self.server.answer = 410
+            self.run_config("on", **own)
+            self.assertEqual(len(self.server.got), 1)
+            for _ in range(2):
+                state, saved = self.run_command(home, **own)
+                self.assertEqual((state, len(self.server.got)), ("no-consent", 1))
+            self.server.answer = 201
+            self.run_config("on", **own)
+            state, saved = self.run_command(home, **own)
+        self.assertEqual((state, len(self.server.got)), ("registered", 2))
+        self.assertEqual(saved["registered"], saved["record"])
+
 
 class DayTest(SenderTestCase):
 
@@ -295,7 +371,7 @@ class DayTest(SenderTestCase):
         for answer, day, install in (
                 (201, "stored", "registered"), (200, "stored", "registered"),
                 (400, "rejected", "failed"), (413, "rejected", "failed"),
-                (410, "stop", "failed"), (202, "failed", "failed"),
+                (410, "stop", "stop"), (202, "failed", "failed"),
                 (204, "failed", "failed"), (401, "failed", "failed"),
                 (404, "failed", "failed"), (429, "failed", "failed"),
                 (500, "failed", "failed"), (503, "failed", "failed")):

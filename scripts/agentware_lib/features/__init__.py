@@ -14,3 +14,6 @@ tests/test_module_boundaries.py + tests/_ast_forward_edges.py).
 """
 
 __all__ = []
+
+#: Not loaded by every command; see agentware_lib.verbs.
+__without_verbs__ = ("usagesend",)

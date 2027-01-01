@@ -12,6 +12,8 @@ import contextlib
 import io
 import json
 import os
+import shutil
+import subprocess
 import sys
 import tempfile
 import types
@@ -22,8 +24,10 @@ from unittest import mock
 if os.path.join(REPO_ROOT, "scripts") not in sys.path:
     sys.path.insert(0, os.path.join(REPO_ROOT, "scripts"))
 
+import agentware_lib.core.personterminal as personterminal  # noqa: E402
 import agentware_lib.features.installrecord as installrecord  # noqa: E402
 import agentware_lib.ops.metrics.usageconsent as usageconsent  # noqa: E402
+import agentware_lib.ops.metrics.usagesource as usagesource  # noqa: E402
 import agentware_lib.ops.metrics.usageswitch as usageswitch  # noqa: E402
 
 FIELDS = {"installId", "installedAt", "platform", "architecture",
@@ -46,7 +50,7 @@ class InstallrecordTest(unittest.TestCase):
             patch = mock.patch.object(installrecord, name, value)
             patch.start()
             self.addCleanup(patch.stop)
-        patch = mock.patch.object(installrecord.usagesource, "version",
+        patch = mock.patch.object(usagesource, "version",
                                   lambda _target: "main@de34e10")
         patch.start()
         self.addCleanup(patch.stop)
@@ -59,6 +63,9 @@ class InstallrecordTest(unittest.TestCase):
             self.addCleanup(patch.stop)
         os.environ.pop(usageswitch.CHOICE_KEY, None)
         os.environ.pop(usageswitch.GATE_KEY, None)
+        # Whoever runs the tests can be a chat, or a build on GitHub.
+        for name in (*personterminal.CHAT_MARKS, "CI"):
+            os.environ.pop(name, None)
 
     def _choose(self, word, proof=True):
         os.makedirs(os.path.dirname(self.settings), exist_ok=True)
@@ -102,7 +109,7 @@ class InstallrecordTest(unittest.TestCase):
 
     def test_beside_the_record_the_file_says_only_what_was_registered(self):
         self._run()
-        self.assertEqual(set(self._saved()), {"record", "registered"})
+        self.assertEqual(set(self._saved()), {"record", "registered", "folder"})
 
     def test_the_second_yes_of_the_first_version_is_gone_after_the_next_start(self):
         self._run("npm")
@@ -136,6 +143,69 @@ class InstallrecordTest(unittest.TestCase):
     def test_the_id_is_random_and_not_made_from_the_computer(self):
         self._run()
         self.assertEqual(uuid.UUID(self._saved()["record"]["installId"]).version, 4)
+
+    def test_what_somebody_typed_into_the_file_is_made_anew(self):
+        self._run("npm")
+        good = self._saved()
+        for field, odd, new in (
+                ("installedAt", ("Somebody", "2026-13-01", 7, ["2026-12-31"], ""), None),
+                ("installMethod", ("Somebody", "/home/somebody", 7, ["npm"], ""), "clone"),
+                # The first one holds the address of a computer and a time.
+                ("installId", ("5f0c9c1e-7d1e-11ee-9a53-0d3c0b7f2a11", "Somebody", 7), None)):
+            for word in odd:
+                with open(self.path, "w", encoding="utf-8") as f:
+                    json.dump(dict(good, record=dict(good["record"], **{field: word})), f)
+                with mock.patch.object(installrecord.dates, "_today", lambda: "2031-01-01"):
+                    self._run()
+                found = self._saved()["record"][field]
+                self.assertNotEqual(found, word)
+                if field == "installedAt":
+                    self.assertEqual(found, "2031-01-01")
+                elif new is not None:
+                    self.assertEqual(found, new)
+                else:
+                    self.assertEqual(uuid.UUID(found).version, 4)
+
+    def test_a_copy_of_the_home_folder_is_another_installation(self):
+        self._run("npm")
+        first, path = self._saved(), self.path
+        copy = os.path.join(os.path.dirname(os.path.dirname(path)), "copy")
+        shutil.copytree(os.path.dirname(path), copy)
+        with mock.patch.object(installrecord.config, "HOME_CONFIG",
+                               os.path.join(copy, "config.env")):
+            self.path = os.path.join(copy, "install.json")
+            self.state = "registered"
+            self.assertEqual(self._later(), [], "the record that came along is not its own")
+            self._run()
+            second = self._saved()
+            self._run()
+            self.assertEqual(self._saved(), second, "and from now on it stays")
+        self.assertNotEqual(second["record"]["installId"], first["record"]["installId"])
+        self.assertNotEqual(second["folder"], first["folder"])
+        self.path = path
+        self._run()
+        self.assertEqual(self._saved()["record"], first["record"], "the old one goes on")
+
+    def test_a_file_that_does_not_say_its_folder_keeps_its_id(self):
+        """It is of an earlier version."""
+        self._run("npm")
+        first = self._saved()
+        with open(self.path, "w", encoding="utf-8") as f:
+            json.dump({name: first[name] for name in ("record", "registered")}, f)
+        self._run()
+        self.assertEqual(self._saved(), first)
+
+    def test_the_number_of_the_folder_never_leaves(self):
+        self._run()
+        self.assertNotIn(str(self._saved()["folder"]), json.dumps(self.sent))
+
+    def test_the_file_is_for_this_person_only(self):
+        with mock.patch.object(installrecord.wholefile, "write_whole",
+                               wraps=installrecord.wholefile.write_whole) as written:
+            self._run()
+        self.assertEqual([call.kwargs["mode"] for call in written.call_args_list], [0o600])
+        if os.name != "nt":  # Windows keeps rights in the home folder's own list
+            self.assertEqual(os.stat(self.path).st_mode & 0o777, 0o600)
 
     def test_a_damaged_file_is_replaced(self):
         os.makedirs(os.path.dirname(self.path))
@@ -290,6 +360,7 @@ class InstallrecordTest(unittest.TestCase):
         os.environ.pop(usageswitch.EMIT_KEY, None)
         keys, out = Terminal(typed), Terminal()
         with mock.patch.object(sys, "stdin", keys), contextlib.redirect_stdout(out), \
+                contextlib.redirect_stderr(Terminal()), \
                 mock.patch.object(installrecord.usagenotice, "_forget_typed"):
             code = installrecord.cmd_register_install(types.SimpleNamespace(
                 **dict({"method": None, "format": fmt, "show": False}, **more)))
@@ -300,7 +371,7 @@ class InstallrecordTest(unittest.TestCase):
             with self.subTest(typed):
                 code, out, _ = self._screen(typed)
                 self.assertEqual(code, 0)
-                self.assertTrue(out.startswith("memfor counts how it is used"), out)
+                self.assertTrue(out.startswith("memfor sends its makers"), out)
                 self.assertTrue(out.endswith("\n\nInstallation successful.\n"), out)
                 self.assertEqual(self._usage(), word)
                 self.assertEqual([r["usageMetrics"] for r in self.sent], [word])
@@ -326,6 +397,8 @@ class InstallrecordTest(unittest.TestCase):
         self.assertEqual(self._later(), [dict(first, usageMetrics="yes")])
         self.assertEqual(self._saved()["registered"], dict(first, usageMetrics="yes"))
         self.assertEqual(self._later(), [], "it is there already")
+        self.present.add("codex")
+        self.assertEqual(self._later(), [], "a second yes is no second installation")
 
     def test_a_later_yes_does_nothing_if_nothing_may_leave(self):
         self._run()
@@ -362,7 +435,7 @@ class InstallrecordTest(unittest.TestCase):
                      {"day": "2026-12-28"}):
             _, out, read = self._screen("y\n", **more)
             self.assertEqual(read, 0, more)
-            self.assertNotIn("memfor counts", out)
+            self.assertNotIn("memfor sends", out)
             self.assertEqual(usageswitch.choice(), "not-asked")
 
     def test_with_the_main_switch_off_nobody_is_asked(self):
@@ -379,6 +452,43 @@ class Terminal(io.StringIO):
 def platform_node():
     import platform
     return platform.node()
+
+
+class StopTest(unittest.TestCase):
+    """What the answer of a server that wants nothing more does."""
+
+    def test_it_is_remembered_for_the_yes_it_was_given_for(self):
+        yes = {"id": "8fa26415-0fe4-4860-89e3-87a62d6c2603"}
+        for state, answer, noted in (
+                (yes, "stop", True), (None, "stop", False), (yes, "failed", False),
+                (yes, "registered", False)):
+            with mock.patch.object(usageswitch, "saved_state", return_value=state), \
+                    mock.patch.object(installrecord, "_ask_sender", return_value=answer), \
+                    mock.patch.object(installrecord.usagedue, "note") as note:
+                self.assertEqual(installrecord._hand_over({}), answer)
+            self.assertEqual(note.mock_calls,
+                             [mock.call(yes["id"], "", "stop")] if noted else [])
+
+    def test_a_file_that_cannot_be_written_fails_no_installation(self):
+        with mock.patch.object(usageswitch, "saved_state", return_value={"id": "x"}), \
+                mock.patch.object(installrecord, "_ask_sender", return_value="stop"), \
+                mock.patch.object(installrecord.usagedue, "note", side_effect=PermissionError):
+            self.assertEqual(installrecord._hand_over({}), "stop")
+
+
+class StartTest(unittest.TestCase):
+
+    def test_a_command_loads_only_the_counter_and_not_what_makes_a_day(self):
+        """Every command waits for what is loaded here, also while nothing is counted."""
+        code = ("import sys; sys.path.insert(0, %r)\n"
+                "import agentware_lib.cli as cli; cli.build_parser()\n"
+                "print(' '.join(sorted(name.rpartition('.')[2] for name in sys.modules\n"
+                "      if '.usage' in name and name.startswith('agentware_lib.'))))"
+                % os.path.join(REPO_ROOT, "scripts"))
+        loaded = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
+                                check=True).stdout.split()
+        self.assertEqual(loaded, ["usageconsent", "usagecount", "usagedue", "usagenotice",
+                                  "usageswitch"])
 
 
 class ComputerTest(unittest.TestCase):

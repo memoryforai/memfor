@@ -111,9 +111,10 @@ def _register_usage_flag(p_cfg):
     While the main switch is off nothing is counted, and --help does not speak of
     things that are not there.
     """
-    text = ("save whether memfor may count its own use on this computer to "
-            "~/.agentware/config.env (off also deletes what was counted; env "
-            "AGENTWARE_USAGE_METRICS overrides per-run)")
+    text = ("save to ~/.agentware/config.env whether memfor may count its own use on "
+            "this computer and send the numbers to its makers once a day (on shows "
+            "first what is sent; off also deletes what was counted; "
+            "AGENTWARE_USAGE_METRICS=no in the environment is a no too)")
     p_cfg.add_argument("--set-usage-metrics", dest="set_usage_metrics",
                        metavar="on|off",
                        help=text if usageswitch.gate_open() else argparse.SUPPRESS)

@@ -31,6 +31,10 @@ clock of the PC. A note counts for the day with the same date, so a day is over 
 it is over in both. Loops, chats and models are in UTC only, and nothing that happened
 after the day is looked at, so a finished day stays the same. Only a note that is
 deleted or renamed later is missing in it: the index has the notes of today.
+
+A PERSON WITH TWO COMPUTERS has all notes on both, because a save brings them. So a note counts
+only where a command has left a line about it. Whoever writes the file of a note by hand has to
+register it with `index add`, as the rules say; after an `index rebuild` alone it does not count.
 """
 
 import collections
@@ -107,6 +111,7 @@ _FITS = {
                                 and isinstance(line["passed"], bool)),
     "loop-start": lambda line: _has(line, "plan", _FINGERPRINT),
     "loop-note": lambda line: _has(line, "note", _FINGERPRINT),
+    "note": lambda line: _has(line, "note", _FINGERPRINT),
     "skill": lambda line: line["what"] in ("proposed", "approved"),
     "crash": lambda line: (_has(line, "place", _PLACE)
                            and _has(line, "error", _ERROR)),
@@ -236,28 +241,52 @@ def _header(path):
     return frontmatter._parse_legacy_header(text) if fields is None else fields
 
 
-def _notes(kdir, entries, day):
-    """How many notes this person saved on `day`, by kind. The header decides."""
+def _saved_here(kdir, state, day):
+    """(the fingerprints of the notes that were saved on this PC on `day`, by its own clock, is
+    no line missing?). In UTC a part of that day is the day before or after."""
+    noon, found, whole = _moment(day + "T12:00:00Z"), [], True
+    near = {_date(noon + datetime.timedelta(days=days)) for days in (-1, 0, 1)}
+    for path in usageswitch.day_files():
+        name = os.path.basename(path)[:10]
+        if name in near:
+            events, whole_file = _read(path, name)
+            found, whole = found + events, whole and whole_file
+    return {event["note"] for event in _of_memory(found, kdir, state)
+            if event["e"] in ("note", "loop-note") and _date_here(event["t"]) == day}, whole
+
+
+def _notes(kdir, entries, day, here):
+    """(how many notes this person saved on `day`, by kind, and how many more are not among the
+    notes saved `here`, a function). The header decides.
+    """
     person = routing.resolve_user_handle() or frontmatter._operator_handle(kdir)
-    kinds = collections.Counter()
+    kinds, others = collections.Counter(), 0
     for path, created in entries.items():
         if created != day or path.startswith(_SKILL_FOLDERS):
             continue
         header = _header(os.path.join(kdir, path))
         if header.get("created") == day and header.get("author") == person:
+            if not here(path):
+                others += 1
+                continue
             tags, category = frontmatter._entry_list_field(header, "tags"), header.get("category")
             kinds["preference" if "preference" in tags else _KINDS.get(category, "other")
                   if isinstance(category, str) else "other"] += 1
-    return dict(kinds)
+    return dict(kinds), others
 
 
-def _saved(kdir, day, since):
-    """When each note was made, by its path, how many this person saved on `day`, and
+def _saved(kdir, state, day, since):
+    """When each note was made, by its path, how many this person saved on `day` on this PC, and
     whether all notes are known."""
     entries, whole = _entries(kdir)
     # A header has no time, so on the day of switching on nobody knows which notes
-    # were saved before it.
-    return entries, _notes(kdir, entries, day) if day > _date_here(since) else {}, whole
+    # were saved before it. No note is of tomorrow.
+    if not _date_here(since) < day <= _date_here(_now()):
+        return entries, {}, whole
+    lines, no_line_missing = _saved_here(kdir, state, day)
+    notes, others = _notes(kdir, entries, day, lambda path: usagecount._fingerprint(
+        os.path.join(kdir, path), state["key"]) in lines)
+    return entries, notes, whole and (no_line_missing or not others)
 
 
 # --- the plans ---------------------------------------------------------------
@@ -415,7 +444,7 @@ def summary(day, kdir):
     events = _of_memory(events, kdir, state)
     of_day = [event for event in events if _date(event["t"]) == day]
     searches = [event for event in of_day if event["e"] == "search"]
-    created, notes, all_notes = _saved(kdir, day, since) if kdir else ({}, {}, True)
+    created, notes, all_notes = _saved(kdir, state, day, since) if kdir else ({}, {}, True)
     collector = usagefailures.Collector(
         usagenotes.looker(created, usagenotes.SHIPPED), usagecards.program)
     counted = state and kdir and _date(since) <= day <= _date(now)

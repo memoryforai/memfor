@@ -75,6 +75,12 @@ text pre-filter that greps for the declaration before importing costs ~11 ms
 and buys a silent-miss failure mode — a declaration the pre-filter's pattern
 does not match would simply vanish from ``--help`` with nothing red.
 
+A module that holds no verb and that only a few commands need can still be kept
+out of every start. Its own PACKAGE names it in ``__without_verbs__``, beside the
+code and not in a list here, and the walk leaves it alone; whoever needs it imports
+it. A verb in such a module would vanish, so ``tests/unit/cli/test_verbs.py``
+imports each one that is named and refuses a declaration in it.
+
 NO CACHE
 --------
 ``discover()`` recomputes on every call. A module-level cache would be mutable
@@ -88,10 +94,15 @@ milliseconds and cannot go stale.
 import importlib
 import pkgutil
 import re
+import sys
 
 #: The module attribute each owning module declares. See the docstring for why
 #: it is a dunder rather than an UPPER_SNAKE constant.
 DECLARATION = "__verbs__"
+
+#: The package attribute that names modules of it without a verb; see WHY THE WALK
+#: IS AFFORDABLE.
+WITHOUT = "__without_verbs__"
 
 #: The step between issued order keys. Not enforced (a verb inserted into a gap
 #: is the whole point); published so the next author picks a key the same way.
@@ -133,6 +144,15 @@ def module_names(package="agentware_lib"):
     return tuple(sorted(names))
 
 
+def without_verbs(names):
+    """The modules that the packages among ``names`` say to leave alone.
+
+    The walk has imported every package by now, and nothing else can name one.
+    """
+    return {"%s.%s" % (name, module) for name in names
+            for module in getattr(sys.modules.get(name), WITHOUT, ())}
+
+
 def declarations(package="agentware_lib"):
     """``((module_name, declaration), ...)`` for every module that declares one.
 
@@ -140,7 +160,11 @@ def declarations(package="agentware_lib"):
     nothing, which is the overwhelming majority of the package.
     """
     out = []
-    for name in module_names(package):
+    names = module_names(package)
+    left = without_verbs(names)
+    for name in names:
+        if name in left:
+            continue
         decl = getattr(importlib.import_module(name), DECLARATION, None)
         if decl is not None:
             out.append((name, decl))
@@ -230,4 +254,4 @@ def resolve(verb, module, attr):
 
 __all__ = ["DECLARATION", "ORDER_STEP", "VerbDeclarationError", "collect",
            "declarations", "discover", "module_names", "registration",
-           "resolve"]
+           "resolve", "without_verbs"]

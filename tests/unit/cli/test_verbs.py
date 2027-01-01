@@ -12,6 +12,7 @@ pass it proves nothing about the declaration that will be written next.
 
 from tests._paths import TESTS_DIR  # noqa: F401  (puts the repo root on sys.path)
 
+import importlib
 import os
 import shutil
 import sys
@@ -219,6 +220,16 @@ class SyntheticPackageDiscoveryTest(unittest.TestCase):
         self._module("loud.py", ("loud", 100, "register_loud"))
         self.assertEqual([r[0] for r in verbs.discover(self.package)], ["loud"])
 
+    def test_a_module_that_its_package_names_is_not_imported(self):
+        """Each package only for its own; the others with that name are found as before."""
+        self._write(os.path.join("sub", "__init__.py"), '__without_verbs__ = ("slow",)\n')
+        self._write(os.path.join("sub", "slow.py"), "raise RuntimeError('boom')\n")
+        self._module("slow.py", ("loud", 100, "register_loud"))
+        self._module(os.path.join("sub", "deep.py"), ("deep", 200, "register_deep"))
+        self.assertEqual([r[0] for r in verbs.discover(self.package)], ["loud", "deep"])
+        self.assertNotIn("%s.sub.slow" % self.package, sys.modules)
+        self.assertIn("%s.sub.slow" % self.package, verbs.module_names(self.package))
+
     def test_two_modules_declaring_the_same_verb_fail_the_real_walk(self):
         self._module("one.py", ("clash", 100, "register_clash"))
         self._module("two.py", ("clash", 900, "register_clash"))
@@ -252,6 +263,15 @@ class LiveDeclarationsTest(unittest.TestCase):
     def test_every_discovered_row_resolves(self):
         for verb, _order, module, attr in verbs.discover():
             self.assertTrue(callable(verbs.resolve(verb, module, attr)))
+
+    def test_a_module_that_is_left_out_is_there_and_has_no_verb(self):
+        """Its verb would vanish from --help, and nothing would say so."""
+        names = verbs.module_names()
+        left = verbs.without_verbs(names)
+        self.assertTrue(left, "so this test means something")
+        self.assertLessEqual(left, set(names), "a name without a module")
+        for name in sorted(left):
+            self.assertFalse(hasattr(importlib.import_module(name), verbs.DECLARATION), name)
 
     def test_discovery_is_stable_across_calls(self):
         self.assertEqual(verbs.discover(), verbs.discover())

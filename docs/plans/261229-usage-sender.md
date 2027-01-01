@@ -66,6 +66,8 @@ helps against that.
   and no, and nobody has answered. `--format json` never asks.
 - The same answer decides about the record of the installation. It needed a second yes at first, see
   [`261230-one-yes`](261230-one-yes.md).
+- The words above were the first ones. Those of today, and who may answer, stand in
+  [`261231-metrics-before-switching-on`](261231-metrics-before-switching-on.md).
 
 **The message:** one for each memory and day, with a random id of that memory. It is not the id of the
 installation, and it is a new one after each no and yes.
