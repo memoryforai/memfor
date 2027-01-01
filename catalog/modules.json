@@ -1040,6 +1040,11 @@
     {
       "layer": "lib",
       "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/formerly.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
       "path": "scripts/agentware_lib/ops/freshness.py"
     },
     {
@@ -4600,6 +4605,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/ops/test_formerly.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/ops/test_freshness.py"
     },
     {
@@ -7390,6 +7400,7 @@
         "agentware_lib.ops.fetchedlook",
         "agentware_lib.ops.fleet.fleetguard",
         "agentware_lib.ops.fleet.fleetshard",
+        "agentware_lib.ops.formerly",
         "agentware_lib.ops.harnessopts",
         "agentware_lib.ops.kbstage",
         "agentware_lib.ops.memorymake",
@@ -8152,8 +8163,10 @@
         "agentware_lib.features.skillowner",
         "agentware_lib.ops.closedplaces",
         "agentware_lib.ops.fetchedlook",
+        "agentware_lib.ops.formerly",
         "agentware_lib.ops.memorymake",
         "agentware_lib.ops.savehidden",
+        "agentware_lib.ops.savehome",
         "agentware_lib.ops.savelist",
         "agentware_lib.ops.savemove",
         "agentware_lib.ops.shelf",
@@ -12487,7 +12500,6 @@
         "_join_fields",
         "_join_rows",
         "_key",
-        "_last_id",
         "_my_name",
         "_name_of",
         "_renamed",
@@ -12500,6 +12512,7 @@
         "called_here",
         "is_mine",
         "join_registry",
+        "last_id",
         "memory_lock",
         "moved",
         "name_now",
@@ -12674,6 +12687,33 @@
     },
     {
       "anchor_symbols": [
+        "_above",
+        "held_back",
+        "last_state",
+        "left"
+      ],
+      "depended_on_by": [
+        "agentware_lib.ops.savehidden",
+        "agentware_lib.ops.savehome"
+      ],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [
+        "agentware_lib.core.orgkeys",
+        "agentware_lib.core.teamid",
+        "agentware_lib.ops.gitenv",
+        "agentware_lib.ops.gitobjects"
+      ],
+      "layer": "ops",
+      "name": "agentware_lib.ops.formerly",
+      "not_owns": "the name that a team has now (agentware_lib.ops.fetchedlook.name_now); what the lists of today say (agentware_lib.ops.savelist); what becomes of such a file (agentware_lib.ops.savehidden).",
+      "owns": "left(), the folders from which a team has gone; last_state(), the newest state in which this clone still had the team in that folder; and held_back(), which files the ignore lists and the filters of that state would have kept here or changed.",
+      "path": "scripts/agentware_lib/ops/formerly.py",
+      "test_file": "tests/unit/ops/test_formerly.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
         "STALE_MAX_AGE_DAYS",
         "VOLATILE_CATEGORIES",
         "_CONFLICT_JACCARD",
@@ -12781,6 +12821,7 @@
         "agentware_lib.ops.codexopts",
         "agentware_lib.ops.emptymerge",
         "agentware_lib.ops.fetchedlook",
+        "agentware_lib.ops.formerly",
         "agentware_lib.ops.gitlogin",
         "agentware_lib.ops.gitobjects",
         "agentware_lib.ops.hookadds",
@@ -12794,6 +12835,7 @@
         "agentware_lib.ops.savebranch",
         "agentware_lib.ops.savecopy",
         "agentware_lib.ops.savehidden",
+        "agentware_lib.ops.savehome",
         "agentware_lib.ops.saveindex",
         "agentware_lib.ops.savekeys",
         "agentware_lib.ops.savelist",
@@ -12957,6 +12999,7 @@
         "agentware_lib.ops.branchword",
         "agentware_lib.ops.emptymerge",
         "agentware_lib.ops.fetchedlook",
+        "agentware_lib.ops.formerly",
         "agentware_lib.ops.hookadds",
         "agentware_lib.ops.saveadded",
         "agentware_lib.ops.saveagain",
@@ -15944,6 +15987,7 @@
         "agentware_lib.core.teamid",
         "agentware_lib.core.wholefile",
         "agentware_lib.ops.fetchedlook",
+        "agentware_lib.ops.formerly",
         "agentware_lib.ops.gitenv",
         "agentware_lib.ops.gitobjects",
         "agentware_lib.ops.savelist"
@@ -15959,6 +16003,7 @@
     },
     {
       "anchor_symbols": [
+        "_bring",
         "_elsewhere",
         "bring",
         "paths_now",
@@ -15970,7 +16015,10 @@
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
+        "agentware_lib.core.teamid",
         "agentware_lib.ops.fetchedlook",
+        "agentware_lib.ops.formerly",
+        "agentware_lib.ops.gitenv",
         "agentware_lib.ops.gitobjects",
         "agentware_lib.ops.savehidden",
         "agentware_lib.ops.savelist",
@@ -15978,8 +16026,8 @@
       ],
       "layer": "ops",
       "name": "agentware_lib.ops.savehome",
-      "not_owns": "the name that a team has now (agentware_lib.ops.fetchedlook.name_now); how unsaved files follow a team while the folder goes to the news of the others (agentware_lib.ops.savemove, whose follow_to() does it here); what waits for a person's word (agentware_lib.ops.savehidden); a team without `.team-id` that git still has (agentware_lib.ops.savelist.lost_id); the sentences (agentware_lib.core.say).",
-      "owns": "bring(), which takes what a command has written into the old folder of a team to the new one, before the save; paths_now(), where files lie after a save; and renamed(), the parts of the sentence about it.",
+      "not_owns": "the name that a team has now (agentware_lib.ops.fetchedlook.name_now); how unsaved files follow a team (agentware_lib.ops.savemove); what the lists of before said (agentware_lib.ops.formerly); what waits for a person's word (agentware_lib.ops.savehidden); a team without `.team-id` that git still has (agentware_lib.ops.savelist.lost_id); the sentences (agentware_lib.core.say).",
+      "owns": "bring(), which takes what lies in the old folder of a team to its new one, before the save; paths_now(), where files lie after a save; and renamed(), the parts of the sentence about it.",
       "path": "scripts/agentware_lib/ops/savehome.py",
       "test_file": "tests/unit/ops/test_savehome.py",
       "test_file_present": true,
@@ -16288,6 +16336,7 @@
         "_forget",
         "_git_moves",
         "_half_done",
+        "_has_grown",
         "_moved",
         "_never_goes",
         "_nothing_open",

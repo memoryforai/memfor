@@ -118,6 +118,7 @@ START_MODULES = (
     ("tests.unit.ops.test_emptymerge", SYSTEMS, ""),
     ("tests.unit.ops.test_fetchedlook", SYSTEMS, ""),
     ("tests.unit.ops.test_fleetshard", SYSTEMS, ""),
+    ("tests.unit.ops.test_formerly", SYSTEMS, ""),
     ("tests.unit.ops.test_gate", SYSTEMS, ""),
     ("tests.unit.ops.test_gitenv", SYSTEMS, ""),
     ("tests.unit.ops.test_gitindex", SYSTEMS, ""),

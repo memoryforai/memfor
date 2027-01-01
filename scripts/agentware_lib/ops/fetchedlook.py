@@ -173,7 +173,7 @@ def _was_a_copy(had, name, mine, now):
 
 
 # --- a folder from which its team has gone -------------------------------------
-def _last_id(clone, path):
+def last_id(clone, path):
     """The id that git had at this path when it was last there, or None: never one."""
     commit = gitenv.asked(clone.top, "--literal-pathspecs", "log", "-1", "--format=%H",
                           "--no-renames", "--diff-filter=AM", "HEAD", "--", path)
@@ -202,7 +202,7 @@ def name_now(clone, team):
     found = teams(clone, head)
     if not found or _stands(clone, clone.folder(team), head):
         return team
-    number = _last_id(clone, path)
+    number = last_id(clone, path)
     if not number:
         return team
     return next((t.name for t in found if t.id == number), None)
@@ -490,6 +490,7 @@ _EXPORTS = [
     "teams",
     "called_here",
     "moved",
+    "last_id",
     "name_now",
     "Look",
     "join_registry",

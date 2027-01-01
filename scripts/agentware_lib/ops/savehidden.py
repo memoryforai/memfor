@@ -34,6 +34,7 @@ import agentware_lib.core.notenames as notenames
 import agentware_lib.core.teamid as teamid
 import agentware_lib.core.wholefile as wholefile
 import agentware_lib.ops.fetchedlook as fetchedlook
+import agentware_lib.ops.formerly as formerly
 import agentware_lib.ops.gitenv as gitenv
 import agentware_lib.ops.gitobjects as gitobjects
 import agentware_lib.ops.savelist as savelist
@@ -51,6 +52,9 @@ _PLAIN_MOVED = "in the old folder of its team the filter `%s` encrypted it" + _A
 _PLAIN = "it is in git through the filter `%s`, and now it would go out without it" + _ADD
 _MOVED = ("git ignored it until its team got another name, and no line of an ignore list "
           "names it in the new folder" + _ADD)
+_NOBODY = "?"  # in the place of a filter: see comes_over()
+_NO_LOG = ("its team has another name now, and git's log of this clone does not say whether an "
+           "ignore list named it in the old folder" + _ADD)
 _LEFT = ("its team is %s now, and nobody can say whether an ignore list named it here"
          "%s")
 #: git's own words in its log for a commit that was made in this clone.
@@ -277,17 +281,29 @@ class Waits:
             before = None
         self._made.update(_in_their_place(clone, before, self.at, self._made, free))
         out |= {f for f in _by_hand(clone, before, self.at) if self._stands(f)}
-        names = _renamed(clone, before, self.at) if out or self.moved else {}
+        names = _renamed(clone, before, self.at)
         # The news can have come without memfor: then it lies in the old folder still.
         was = {new + f[len(old):]: f for old, new in names.items()
                for f in out if f.startswith(old)}
+        left = formerly.left(clone) if was else ()
+
+        def lies_here(f):  # or under a name that came in between, which neither commit has
+            return any(os.path.lexists(clone.on_disk(at)) for at in (f, *(
+                [was[f]] + [clone.folder(t) + clone.inner(f) for t in left] if f in was else ())))
+
         # Seen once that it is gone here too, the next file of this name is a new one.
-        self.out = sorted(f for f in {*out, *was}.difference(self.tracked()) if any(
-            os.path.lexists(clone.on_disk(at)) for at in (f, was.get(f, f)))) if out else []
+        self.out = sorted(f for f in {*out, *was}.difference(self.tracked())
+                          if lies_here(f)) if out else []
         if self.moved:
             self.moved = self._still_bare({
                 next((new + f[len(old):] for old, new in names.items() if f.startswith(old)),
                      f): how for f, how in self.moved.items()}, before != self.at)
+        for old in names:  # another team has it now, and what lies there is from before
+            if old + teamid.FILE in self.tracked():
+                was_open = formerly.last_state(clone, old, teamid.first_line(
+                    gitobjects.blobs(clone.top, ["%s:%s%s" % (before, old, teamid.FILE)])[0]))
+                self.moved.update(self._still_bare(formerly.held_back(
+                    clone, was_open or before, self.lying_in(old)), True))
 
     def _still_bare(self, moved, arrived):
         """Those that are not in git yet. If they have `arrived`: without those that are
@@ -303,30 +319,51 @@ class Waits:
         return {f: how for f, how in moved.items()
                 if f not in ignored and not (how and now.get(f) == how)}
 
+    def lying_in(self, folder):
+        """The new files there, also those that a person has staged. Without what never leaves
+        this computer."""
+        clone, mine = self.clone, {}
+        for words in (("ls-files", "-z", "-o"), (
+                "diff-index", "--cached", "-z", "--name-only", "--no-renames",
+                "--diff-filter=A", self.at)):
+            mine.update(dict.fromkeys(gitenv.names(
+                clone.top, savelist.LITERAL, *words, "--", folder)))
+        return sorted(f for f in mine
+                      if not f.endswith("/") and not notenames.local(clone.inner(f)))
+
+    def _kept_here(self, files):
+        """{file: its filter, or "" if git ignores it}, as the lists say it now. Staged with
+        `git add -f` is no word for another folder."""
+        kept = savelist.filters_now(self.clone, files)
+        kept.update(dict.fromkeys(savelist.against_a_list(self.clone, files), ""))
+        return kept
+
     def goes_to(self, commit):
         """The folder is about to go to this commit. If a team has another name there, its
         files that git does not have go along: which of them does git ignore here, and
         which would a filter encrypt?
         """
-        clone = self.clone
-        for old in _renamed(clone, self.at, commit):
-            new = [f for f in gitenv.names(
-                clone.top, savelist.LITERAL, "ls-files", "-z", "-o", "--", old)
-                if not f.endswith("/") and not notenames.local(clone.inner(f))]
-            seen = set(gitenv.names(clone.top, savelist.LITERAL, "ls-files", "-z", "-o",
-                                    "--exclude-standard", "--", old))
-            self.moved.update({f: "" for f in new if f not in seen})
-            self.moved.update(savelist.filters_now(clone, [f for f in new if f in seen]))
+        for old in _renamed(self.clone, self.at, commit):
+            self.moved.update(self._kept_here(self.lying_in(old)))
 
-    def goes_along(self, files):
-        """The same for {file: its name in the new folder}, when the news are here already."""
-        said = gitenv.git(self.clone.top, "check-ignore", "-z", "--stdin", ok=False,
-                          inp=gitenv.feed(files)) if files else None
-        if said and said.returncode not in (0, 1):  # no answer is no "no"
-            raise gitenv.GitError(gitenv.why(said))
-        had = savelist.filters_now(self.clone, sorted(files)) if files else {}
-        had.update(dict.fromkeys(gitenv.in_groups(said.stdout) if said else (), ""))
-        self.moved.update(self._still_bare({files[f]: how for f, how in had.items()}, True))
+    def comes_over(self, files, old, new, was, wrote):
+        """The same if the news are here already, for a person has typed `git pull`: `files`
+        are about to go from the folder `old` to `new`. What the lists of today say, those of
+        the commit `was` have said too (see formerly). None: nobody knows what they said, and only
+        what the command has written just now, `wrote`, may go.
+        -> those of them that wait.
+        """
+        kept, there = self._kept_here(files), {f: new + f[len(old):] for f in files}
+        before = formerly.held_back(self.clone, was, files) if was else {
+            f: _NOBODY for f in files if f not in wrote}
+        before.update((f, self.moved[g]) for f in files for g in (f, there[f])
+                      if g in self.moved)
+        for f, how in before.items():
+            kept[f] = how if kept.get(f, how) else ""
+        out = {f for f in files if f in self.out or there[f] in self.out}
+        self.out = sorted({*self.out, *(there[f] for f in out)}.difference(self.tracked()))
+        self.moved.update(self._still_bare({there[f]: how for f, how in kept.items()}, True))
+        return {*kept, *out}
 
     def _stands(self, path):
         """Does it lie here still? Not one like `.team-id`: that is no note, and memfor has
@@ -388,7 +425,8 @@ class Waits:
     def _new(self, path):
         """Why a file that git does not have waits, None if it goes."""
         if path in self.moved and self._bare_here(path):
-            return _PLAIN_MOVED % self.moved[path] if self.moved[path] else _MOVED
+            how = self.moved[path]
+            return _NO_LOG if how == _NOBODY else _PLAIN_MOVED % how if how else _MOVED
         if path in self.out:
             return _OUT
         team = self.clone.team_of(path)

@@ -298,9 +298,9 @@ _SAVED = {
     "team renamed": (
         None, "the folder {old} is {new} now, somebody has renamed it. This "
         "went there."),
-    "left behind": (
-        None, "not saved, it lies in {old} still: {file}. If it is for everybody, move it "
-        "to {new}."),
+    "team renamed, more": (
+        None, "the folder {old} is {new} now, somebody has renamed it. What was not saved "
+        "in {old} went there too: {file}."),
     "folder is back": (
         None, "{path} had lost its .team-id: {n} missing [file is|files are] back."),
     "a clash": (

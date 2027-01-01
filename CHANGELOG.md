@@ -65,9 +65,10 @@ These things change without `memfor setup` too:
   chat names it.
 - **`team create` makes the team ready for its first chat**: no onboarding, and its templates are
   there.
-- **If a colleague has given your team another name and you have typed `git pull` yourself**, a
-  command under the old name saves its note in the new folder. What else lies unsaved in the
-  old folder stays there and is named: move it if it is for everybody.
+- **If a colleague has given your team another name and you have typed `git pull` yourself**, the
+  next save takes everything that lies unsaved in the old folder to the new one, as it does when
+  memfor brings the name. What an ignore list or a filter held back there stays on your
+  computer, and the save and `memfor status` name it.
 
 **How to switch over**
 

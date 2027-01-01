@@ -28,7 +28,7 @@ What was wrong before:
 | The first note of a new team | It was never committed |
 | One misspelled team name | It became a new folder, then a new team on the server |
 | One default team for the whole computer | `team create` changed it, and the next note of an open chat went to the other team |
-| Prompts and logs lay inside the memory | One pushed `.gitignore` was enough to publish them |
+| Prompts and logs lay inside the memory | Their folder is one whose files are sent, and only a list kept them back |
 | Hooks went by the open folder | They stopped when a chat changed its folder |
 | A run without its plan | It counted as "0 tasks open", so as finished |
 
@@ -52,8 +52,9 @@ and scheduled lines go on as before, but for these changes:
 - An approved skill belongs to the team that approved it. `skill sync` of another team leaves it alone, so its
   text stays visible to the chats of both, and a second skill of the same name is refused.
 - `team create` makes the team ready for its first chat, without the onboarding.
-- If a colleague has given the team another name and the person has typed `git pull` herself, a command under the
-  old name saves its note in the new folder. What else lies unsaved in the old one stays there and is named.
+- If a colleague has given the team another name and the person has typed `git pull` herself, the next save takes
+  everything that lies unsaved in the old folder to the new one, as when memfor brings the name. What an ignore
+  list or a filter held back there stays on the computer and is named.
 
 What a search returns, and in which order, is not changed.
 
@@ -231,7 +232,7 @@ Each is repaired, with a test that fails without the repair:
 | What was worse than on `main` | Now |
 |---|---|
 | A command typed in a folder that has been removed ended with an error of Python, and its note was lost | It is saved |
-| A team had a new name, and the person had typed `git pull` herself: everything unsaved in the old folder went along, also what was not meant for the others | Only the note of the command goes along |
+| A team had a new name, and the person had typed `git pull` herself: everything unsaved in the old folder went along, also what was not meant for the others | It goes along, and what was held back in the old folder is held back in the new one |
 | A new team with the free old name, without a `.team-id`: its notes went to the renamed team or to the shelf | It keeps them |
 | An older chat of which nobody knows the team was stopped, but had been shown the notes of this team before | It is shown one sentence |
 | A skill of before that a colleague had changed stayed active with its old text and could not be approved | It is asked about again |

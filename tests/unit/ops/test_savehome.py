@@ -9,8 +9,10 @@ import unittest
 
 from tests.unit.ops._send_support import SendTestCase
 
+import agentware_lib.core.kblayout as kblayout  # noqa: E402
 import agentware_lib.ops.fetchedlook as fetchedlook  # noqa: E402
 import agentware_lib.ops.gitenv as gitenv  # noqa: E402
+import agentware_lib.ops.savehidden as savehidden  # noqa: E402
 import agentware_lib.ops.savehome as savehome  # noqa: E402
 import agentware_lib.ops.saver as saver  # noqa: E402
 
@@ -135,39 +137,116 @@ class PrivateTest(RenamedTestCase):
         self.held["filter"] = self.note("ui", "filter.md", "private filter\n")
         self.he_renames()
 
-    def assertHeld(self):
+    def assertHeld(self, team="ux"):
+        """Nothing of it is on the server, and all of it lies here in this folder."""
         for name in self.on_server():
             self.assertNotIn(b"private", self.there(name) or b"", name)
         for how, name in self.held.items():
-            self.assertEqual(self.read(name), b"private %s\n" % how.encode())
+            self.assertEqual(self.read(name.replace("/ui/", "/%s/" % team)),
+                             b"private %s\n" % how.encode())
+
+    def why(self, how):
+        """What `memfor status` says of this one, in the new folder."""
+        name = "teams/ux/work/%s.md" % how
+        return savehidden.Waits(self.clone).hold([name]).get(name)
 
     def test_after_a_pull_by_hand(self):
+        """As if memfor had brought the new name. Whichever team saves first, and days later."""
         self.news()
         sent = self.saves("ui", self.note("ui", "n.md", "mine\n"))
-        self.assertHeld()
-        said = self.told(self.saved)
-        self.assertIn("not saved, it lies in teams/ui still: teams/ui/work/", said)
         self.assertEqual(sent.state, "sent")
-        self.assertSent(self.saves("ux", self.note("ux", "later.md")))
+        self.assertHeld()
+        self.assertIn("exclude.md and 4 more: git ignored it until its team got another name",
+                      self.told(self.saved))
+        self.assertIn("the filter `lock` encrypted it", self.why("filter"))
+        for team in ("ux", "ops", None, "ux"):
+            self.saves(team, *([self.note(team, "later.md", team)] if team else []))
+            self.assertHeld()
+        self.git("add", "teams/ux/work/exclude.md")
+        self.saves(None)
+        self.assertEqual(self.there("teams/ux/work/exclude.md"), b"private exclude\n",
+                         "a person has said that it is for everybody")
+
+    def test_a_save_of_another_team_comes_first(self):
+        self.news()
+        self.assertSent(self.saves("ops", self.note("ops", "later.md")))
+        self.assertHeld()
+        self.saves("ux", self.note("ux", "later.md"))
         self.assertHeld()
 
-    def test_a_save_under_the_new_name_and_one_of_the_whole_memory(self):
+    def test_a_new_team_has_the_free_name(self):
+        """What lies there is from before it, and its own list names nothing of it."""
+        for name, text in ((".team-id", "id-another\n"), ("MAIN.md", "the new ui\n")):
+            self.he({"teams/ui/" + name: text})
         self.news()
-        self.assertSent(self.saves("ux", self.note("ux", "later.md")))
+        for team in ("ops", "ui", "ux", "ui"):
+            self.saves(team, self.note(team, "later.md", team))
+            self.assertHeld("ui")
+        self.assertEqual(self.there("teams/ui/work/later.md"), b"ui")
+
+    def test_memfor_brings_one_name_and_a_pull_by_hand_the_next(self):
+        """No commit that memfor has noted knows the folder in which the file lies then."""
+        del self.held["filter"]  # it goes out encrypted, before the new name comes
+        self.held["mine"] = self.note("ui", "mine.md", "private mine\n")
+        self.by_hand("one more")
+        self.git("rm", "-q", "--cached", self.held["mine"])
+        self.git("commit", "-q", "-m", "this one is mine, and no list says so")
+        self.saves("ui", self.note("ui", "n.md"))
         self.assertHeld()
-        self.saves(None)
+        self.he_renames("ux", "uy")
+        self.news()
+        for team in ("ux", "uy", "ops", "uy"):
+            self.saves(team, self.note(team, "later.md", team))
+            self.assertHeld("uy")
+
+    def test_the_renaming_has_changed_the_lists_too(self):
+        """Nobody sees any more that they named something: the state of before says it."""
+        self.he({".gitignore": "", "teams/ux/.gitignore": ""})
+        self.news()
+        self.saves("ui", self.note("ui", "n.md", "mine\n"))
+        self.saves("ux", self.note("ux", "later.md"))
         self.assertHeld()
-        self.assertIn("its team is teams/ux now", self.told(self.saved))
-        self.git("add", self.held["team"])
-        self.saves(None)
-        self.assertEqual(self.there(self.held["team"]), b"private team\n",
-                         "a person has said that it is for everybody")
+
+    def staged(self, by_hand):
+        """`git add -f` was for the old folder; whoever brings the new name."""
+        self.git("add", "-f", self.held["exclude"])
+        if by_hand:
+            self.news()
+        for team in ("ui", "ux", "ux"):
+            self.saves(team, self.note(team, "n.md", team))
+            self.assertHeld()
+
+    def test_staged_with_force_and_a_pull_by_hand(self):
+        self.staged(True)
+
+    def test_staged_with_force_and_memfor_brings_the_name(self):
+        del self.held["filter"]  # it goes out encrypted, before the new name comes
+        self.staged(False)
+
+    def test_taken_out_of_git_and_not_in_a_commit(self):
+        """Git itself stops such a pull; the next save says how to end that."""
+        self.git("rm", "-q", "--cached", "teams/ui/work/list.md")
+        with self.assertRaises(gitenv.GitError):
+            self.news()
+        self.assertTrue(os.path.exists(self.path("teams/ui/work/list.md")))
+
+    def test_nobody_knows_what_the_lists_said(self):
+        """Without git's log. What the command itself has written goes, the rest waits."""
+        self.news()
+        self.note("ui", "by-hand.md", "by hand\n")
+        for log in ("HEAD", "refs/heads/main"):
+            os.unlink(self.path(".git/logs/" + log))
+        self.saves("ui", self.note("ui", "n.md", "mine\n"))
+        self.assertEqual((self.there(NEW), self.there("teams/ux/work/by-hand.md")),
+                         (b"mine\n", None))
+        self.assertIn("git's log of this clone does not say", self.why("by-hand"))
+        self.assertHeld()
 
     def test_the_whole_memory_when_the_team_is_gone(self):
         self.he({name: None for name in self.on_server() if name.startswith("teams/ux/")})
         self.news()
         self.saves(None)
-        self.assertHeld()
+        self.assertHeld("ui")
         self.assertIn("its team is gone now", self.told(self.saved))
 
     def test_the_command_itself_has_written_one(self):
@@ -175,7 +254,7 @@ class PrivateTest(RenamedTestCase):
         self.news()
         names = [self.held[how] for how in ("filter", "exclude", "top", "global", "out")]
         self.saves("ui", names[0])
-        self.assertIn("the filter `lock` encrypted it", self.told(self.saved))
+        self.assertIn("the filter `lock` encrypted it", self.why("filter"))
         self.saves("ui", *names[1:], self.note("ui", "n.md", "mine\n"))
         self.assertIn("git ignored it until its team got another name", self.told(self.saved))
         self.saves("ux", self.note("ux", "later.md"))
@@ -200,6 +279,79 @@ class BringTest(RenamedTestCase):
         self.assertEqual((self.saved.team, list(self.saved.wrote)), ("ux", [NEW]))
         self.assertIn(NEW, self.saved.came, "its lists have to be made anew")
         self.assertFalse(os.path.exists(self.path(OLD)))
+
+    def test_what_was_there_before_the_pull_goes_too(self):
+        """A note that was written by hand, whichever team saves first."""
+        for team in ("ui", "ux", "ops", None):
+            with self.subTest(team=team):
+                name = "hand-%s.md" % team
+                self.note("ui", name, "by hand\n")
+                self.he_renames()
+                self.news()
+                self.saves(team, *([self.note(team, "a.md", "a\n")] if team else []))
+                self.assertIn("What was not saved in teams/ui went there too: teams/ux/work/"
+                              + name, self.told(self.saved))
+                self.saves("ux", self.note("ux", "b.md", str(team)))
+                self.assertEqual(self.there("teams/ux/work/" + name), b"by hand\n")
+                self.assertEqual(os.path.lexists(self.path("teams/ui/work")), False)
+                self.he_renames("ux", "ui")
+                self.send("ops")
+
+    def test_a_text_that_was_open_in_an_editor(self):
+        """It is stored after the pull, under the old name and without the colleague's line."""
+        place, new = "teams/ui/work/list.md", "teams/ux/work/list.md"
+        old = self.read(place)
+        self.he_renames()
+        self.he({new: b"his\n" + old})
+        self.news()
+        self.put(place, old + b"mine\n")
+        self.saves("ui", self.note("ui", "n.md", "x\n"))
+        self.assertEqual(self.there(new), b"his\n" + old + b"mine\n")
+        self.assertFalse(os.path.exists(self.path(place)))
+
+    def test_another_text_under_the_name_of_an_old_one(self):
+        """Somebody begins a new team with the old name by hand: its first page is no edit of
+        the one that the others have, and deletes none of its lines."""
+        self.by_hand_list = "".join("line %d\n" % n for n in range(9))
+        self.put("teams/ui/MAIN.md", self.by_hand_list)
+        self.assertSent(self.saves("ui", "teams/ui/MAIN.md"))
+        self.he_renames()
+        self.news()
+        self.put("teams/ui/MAIN.md", "the new ui\n")
+        self.saves("ui", self.note("ui", "n.md", "x\n"))
+        self.assertEqual(self.there("teams/ux/MAIN.md"), self.by_hand_list.encode())
+        self.assertEqual(len(self.kept("MAIN.md")), 1)
+
+    def test_the_list_that_memfor_has_made_anew(self):
+        """Its lines are no word of a person, and the one of the team stands."""
+        self.put("teams/ui/.gitignore", "private/\n")
+        self.by_hand("a list")
+        self.git("push", "-q")
+        self.he_renames()
+        self.news()
+        os.makedirs(self.path("teams/ui"), exist_ok=True)
+        kblayout._ensure_kb_gitignore(self.path("teams/ui"))
+        self.saves("ui", self.note("ui", "n.md", "x\n"))
+        self.assertEqual(self.there("teams/ux/.gitignore"), b"private/\n")
+        self.assertNotIn(".gitignore", self.told(self.saved))
+        self.assertFalse(os.path.exists(self.path("teams/ui/.gitignore")))
+
+    def test_two_names_in_a_row(self):
+        """Each of them typed or brought by memfor."""
+        for first, second in ((True, True), (True, False), (False, True)):
+            with self.subTest(first=first, second=second):
+                name = "%s-%s.md" % (first, second)
+                self.note("ui", name, "x\n")
+                self.he_renames()
+                self.news() if first else self.send("ops")
+                self.he_renames("ux", "uy")
+                self.news() if second else self.send("ops")
+                self.saves("ui", self.note("ui", "a-" + name, "x\n"))
+                self.saves("uy", self.note("uy", "b.md", name))
+                for one in (name, "a-" + name):
+                    self.assertEqual(self.there("teams/uy/work/" + one), b"x\n")
+                self.he_renames("uy", "ui")
+                self.send("ops")
 
     def test_the_note_is_there_already(self):
         """The news came with another save, which took the unsaved note along."""
