@@ -136,10 +136,18 @@ class TwoTeams(SkillsCase):
     def test_reset_removes_only_the_own_ones(self):
         self.approve("ui", "review")
         self.approve("ops", "deploy")
-        self.assertIn("removed 1 owned cache dir(s): deploy", self.sync("ops", reset=True)[1])
+        said = self.sync("ops", reset=True)[1]
+        self.assertIn("removed 1 owned cache dir(s): deploy", said)
+        self.assertIn("cleared the entries of this team, the skills of other teams stay (1)",
+                      said)
+        self.assertNotIn("cleared lockfile", said, "the entry of the other team is still there")
+        self.assertNotIn("review", said)
         self.assertEqual(self.rows(), {"review": (UI, "installed")})
         self.assertIsNotNone(self.copy("review"))
-        self.sync("ui", reset=True)
+        self.assertEqual(json.loads(self.sync("ops", reset=True, format="json")[1]), {
+            "ok": True, "reset": True, "removed": [],
+            "staying": {"of_other_teams": 1, "of_no_team_yet": 0}})
+        self.assertIn("reset — cleared lockfile + removed 1 owned", self.sync("ui", reset=True)[1])
         self.assertEqual(self.file(), {"schema": 1, "skills": {}}, "nobody has one: as new")
 
     def test_the_list_shows_only_the_own_ones(self):
@@ -337,6 +345,16 @@ class FromBeforeTheIds(SkillsCase):
         self.assertEqual(self.sync("ops", approve="review", force_conflict=True)[0], 1)
         self.assertEqual(self.sync("ops", reject="review")[0], 1)
         self.assertEqual((self.read(self.lock), self.copy("review")), before)
+
+    def test_a_reset_says_that_a_skill_of_no_team_stays(self):
+        self.skill("ops", "deploy")
+        self.approve("ops", "deploy")
+        said = self.sync("ops", reset=True)[1]
+        self.assertIn("cleared the entries of this team, skills that belong to no team yet "
+                      "stay (1) + removed 1 owned cache dir(s): deploy", said)
+        self.assertEqual(self.rows(), {"review": (None, "installed")})
+        self.assertEqual(json.loads(self.sync("ops", reset=True, format="json")[1])["staying"],
+                         {"of_other_teams": 0, "of_no_team_yet": 1})
 
     def test_the_way_out_that_the_sentence_names(self):
         self.gets_its_id("ui", UI)

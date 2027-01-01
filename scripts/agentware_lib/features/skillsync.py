@@ -413,7 +413,7 @@ def _skill_status(lock, fmt):
 
 
 def _skill_sync_reset(lock, cache_dir, fmt):
-    """`--reset`: drop every OWNED cache copy and clear the lockfile. Ownership
+    """`--reset`: drop every OWNED cache copy and this team's entries. Ownership
     is by provenance, so only `installed` entries are removed — each from its OWN
     `harness_dir`, never the pass default, or a multi-cache install (S3) leaves a
     live copy behind an emptied lockfile that no longer knows where it is."""
@@ -424,12 +424,13 @@ def _skill_sync_reset(lock, cache_dir, fmt):
             removed.append(name)
     skillowner.forget_all(lock)
     if fmt == "json":
-        json.dump({"ok": True, "reset": True, "removed": sorted(removed)},
-                  sys.stdout, ensure_ascii=False, indent=2)
+        json.dump(dict({"ok": True, "reset": True, "removed": sorted(removed)},
+                       **skillowner.staying(lock)), sys.stdout, ensure_ascii=False, indent=2)
         sys.stdout.write("\n")
     else:
-        print("skill sync: reset — cleared lockfile + removed %d owned cache dir(s)%s"
-              % (len(removed), (": " + ", ".join(sorted(removed))) if removed else ""))
+        print("skill sync: reset — %s + removed %d owned cache dir(s)%s" % (
+            skillowner.reset_text(lock), len(removed),
+            (": " + ", ".join(sorted(removed))) if removed else ""))
     return 0
 
 

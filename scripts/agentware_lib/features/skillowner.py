@@ -1,8 +1,8 @@
 """agentware_lib.features.skillowner -- whose an approved skill is (layer: features).
 
 Owns: the field `team_id` of an entry in the skill lock file, and the lock file as one
-team sees it: load() and load_or_say(), save(), forget_all(); and which names another
-team holds (free, refusal, refuse, say_refused).
+team sees it: load() and load_or_say(), save(), forget_all() and what it says; and which
+names another team holds (free, refusal, refuse, say_refused).
 Does NOT own: the file and its entries -> features.skilllock; vetting, installing and
 removing -> features.skillsync; what a chat of another team sees of a skill -> the
 options of a start.
@@ -147,6 +147,26 @@ def forget_all(lock):
     save(lock)
 
 
+def staying(lock):
+    """What a reset leaves in the file, as numbers: {} if nothing stays."""
+    teams = sum(1 for entry in lock.others.values() if entry.get(FIELD))
+    rest = {"of_other_teams": teams, "of_no_team_yet": len(lock.others) - teams}
+    return {"staying": rest} if lock.others else {}
+
+
+def reset_text(lock):
+    """What forget_all() has done to the file, in words. It never names another team."""
+    rest = staying(lock).get("staying")
+    if not rest:
+        return "cleared lockfile"
+    said = "cleared the entries of this team"
+    if rest["of_other_teams"]:
+        said += ", the skills of other teams stay (%d)" % rest["of_other_teams"]
+    if rest["of_no_team_yet"]:
+        said += ", skills that belong to no team yet stay (%d)" % rest["of_no_team_yet"]
+    return said
+
+
 # --- names that another team holds ----------------------------------------------
 def free(lock, skills):
     """`skills` (name -> folder) without the names that another team holds."""
@@ -189,6 +209,8 @@ _EXPORTS = [
     "load_or_say",
     "save",
     "forget_all",
+    "staying",
+    "reset_text",
     "free",
     "refusal",
     "refuse",
