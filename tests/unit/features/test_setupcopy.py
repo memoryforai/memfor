@@ -74,6 +74,27 @@ class FolderTest(CopyTestCase):
         gitenv.git(self.tmp, "clone", "-q", stick, clone)
         self.assertTrue(os.path.isfile(clone + "/teams/personal/.initialized"))
 
+    def test_sent_and_not_noted_here(self):
+        """A lock file that a killed git has left. Nobody may read "Nothing was changed"."""
+        self.done("--yes")
+        stick = self.folder("stick")
+        self.git(self.place, "remote", "add", "stick", stick)
+        lock = self.write(self.place + "/.git/config.lock", "")
+        said = self.half("repo", "personal", "--address", stick)
+        self.assertEqual(self.branches(stick), "main")
+        for part in ("your memory is on", "could not note that here", "could not lock",
+                     "type the same line again"):
+            self.assertIn(part, said)
+        for part in ("Nothing was", "no second copy"):
+            self.assertNotIn(part, said)
+        os.unlink(lock)
+        with mock.patch.object(setupcopy, "_noted", side_effect=gitenv.Busy("a save")):
+            self.assertIn("could not note that here: a save.",
+                          self.setup("repo", "personal", "--address", stick)[1])
+        self.done("repo", "personal", "--address", stick)
+        self.assertEqual(self.data()["repositories"]["personal"]["address"],
+                         stick.replace(os.sep, "/"))
+
     def test_folders_that_get_nothing(self):
         self.done("--yes")
         used = self.folder("used")

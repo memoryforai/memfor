@@ -88,6 +88,20 @@ class EmptyComputerTest(SetupTestCase):
         with mock.patch.object(paths, "REPO_ROOT", self.folder("home", "memfor", "engine")):
             self.assertIn("memfor-notes", self.refused(answers=["n"]))
 
+    def test_a_folder_that_was_only_begun(self):
+        """git refuses the person's own setting after the folder is there."""
+        path = os.path.join(self.home, ".gitconfig")
+        before = self.read(path).decode("utf-8")
+        self.write(path, before + "[init]\n\tdefaultBranch = my notes\n")
+        said = self.half("--yes")
+        self.assertTrue(os.path.isdir(self.place + "/.git"))
+        self.assertIn("personal has been begun, and there is no memory in it yet", said)
+        self.assertIn("type the same line again", said)
+        self.assertNotIn("Nothing was changed", said)
+        self.write(path, before)
+        self.done("--yes")
+        self.assertTrue(os.path.isfile(self.place + "/teams/personal/.initialized"))
+
     def test_no_git_and_an_old_one(self):
         with mock.patch.object(placesetup.gitenv, "find_git", return_value=None):
             self.assertIn("git is not on the PATH", self.refused("--yes"))

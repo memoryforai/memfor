@@ -125,6 +125,8 @@ _TOLD = {
     "inside git": "{path} lies inside the git folder of something else. A memory needs a "
                   "folder of its own." + _NOTHING,
     "git fails": "{reason}." + _NOTHING,
+    "git fails, begun": "{reason}.\nThe folder {path} has been begun, and there is no memory "
+                        "in it yet. Put that right, then type the same line again.",
     "newer memory": "{path} was made by a newer memfor. Update this one." + _NOTHING,
     "no memory there": "there is no memory in {path}. A memory has a folder teams/ with a "
                        "member list." + _NOTHING,
@@ -250,6 +252,9 @@ _TOLD = {
     "copy elsewhere": "git sends what is meant for {address} to {other}, and that is another "
                       "place. memfor notes no second copy. This shows the setting, take it "
                       "out or name the right place:\n  {pushes}",
+    "copy not noted": "your memory is on {address} now, but memfor could not note that here: "
+                      "{reason}. So what is saved from now on does not go there yet. Put "
+                      "that right, then type the same line again.",
     "copy is there": "your memory is on {address} too. What is saved from now on goes "
                      "there.",
 }

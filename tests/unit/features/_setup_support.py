@@ -196,6 +196,14 @@ class SetupTestCase(HomeTestCase):
         self.assertEqual(self.changed(before), [])
         return said
 
+    def half(self, *words):
+        """It stops with 125 after it has written something, and says so."""
+        before = self.everything()
+        code, said = self.setup(*words)
+        self.assertEqual(code, 125, said)
+        self.assertTrue(self.changed(before), said)
+        return said
+
     # --- looking
     def changed(self, before):
         """What is another one now. A lock says who held it last, and nothing else; and

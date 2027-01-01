@@ -219,7 +219,9 @@ def _first(words, said):
     except memorymake.NotMade as exc:
         raise Stop(exc.situation, **exc.parts) from exc
     except (gitenv.GitError, OSError) as exc:
-        raise Stop("git fails", reason=str(exc).strip().rstrip(".")) from exc
+        begun = memorymake.being_made(folder)
+        raise Stop("git fails, begun" if begun else "git fails", path=folder,
+                   reason=str(exc).strip().rstrip(".")) from exc
 
 
 def _my_name(words):

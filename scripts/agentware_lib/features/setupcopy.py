@@ -183,8 +183,12 @@ def fill(entry, wish):
                 _push(clone, address, dict(remote=remote, goal=goal), commit, there)
                 if other and _refs(clone, address).get(goal) != commit:
                     raise Stop("copy elsewhere", address=address, other=other, path=clone.top)
-            with gitenv.Lock(clone.save_lock, _WAIT):
-                return _noted(clone, kept["branch"], remote, goal)
+            try:
+                with gitenv.Lock(clone.save_lock, _WAIT):
+                    return _noted(clone, kept["branch"], remote, goal)
+            except (gitenv.GitError, gitenv.NotYet, gitenv.Busy, OSError) as exc:
+                raise Stop("copy not noted", address=address,
+                           reason=str(exc).strip().rstrip(".")) from exc
     except gitenv.Busy as exc:
         raise Stop("copy, save at work", holder=str(exc).strip()) from exc
     except gitenv.NotYet as exc:
