@@ -184,6 +184,12 @@ _REFUSED = {
     "nothing set up, no terminal": (
         "nothing is set up on this computer yet.\n"
         "Type:  {setup}          (without a terminal:  {setup_yes})", (), ""),
+    "set up already": (
+        "your memory is set up, at {path}. This chat was not opened with memfor, so it has "
+        "none.", (("In a terminal:", _WORDS, "opens"),), ""),
+    "set up already, several": (
+        "{n} memories are set up on this computer. This chat was not opened with memfor, so it "
+        "has none.", (("In a terminal:", _WORDS, "opens"),), ""),
     "not entered": ("the memory at {path} is not entered on this computer{by}.\n"
                     "Enter it:  {enter}", (), ""),
     "flat": ("your memory at {path} is of the old kind. It goes on working as today.\n"

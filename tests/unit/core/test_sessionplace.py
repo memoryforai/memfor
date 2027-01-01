@@ -160,9 +160,10 @@ class SessionPlaceTest(PlaceTestCase):
         self.is_team("memories", "personal", "ana")
         for name in ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID"):
             self.no("lost start", **{name: CHAT})
-            with mock.patch.dict(os.environ, {name: "../settings.json"}):
-                self.assertIsNone(config.resolve_knowledge_dir(), "a chat from before")
+            self.no("set up already", **{name: "../settings.json"})     # a chat from before
         os.remove(os.path.join(startrecord.home(), "settings.json"))
+        with mock.patch.dict(os.environ, {"CLAUDE_CODE_SESSION_ID": "../settings.json"}):
+            self.assertIsNone(config.resolve_knowledge_dir(), "and nothing is set up")
         self.no("lost start", CLAUDE_CODE_SESSION_ID=CHAT)
 
     def test_another_session_beside_mine_is_nothing_to_me(self):

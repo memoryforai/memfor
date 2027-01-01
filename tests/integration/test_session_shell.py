@@ -8,7 +8,7 @@ engine, and no run begins.
 
 from tests._paths import REPO_ROOT, link_folder
 from tests.integration._twin_support import BASH
-from tests.integration.test_session_lookup import CHAT, OLD, LookupTestCase
+from tests.integration.test_session_lookup import CHAT, CLI, OLD, LookupTestCase
 from tests.unit.core import _whichteam_cases as cases
 from tests.unit.core._session_support import Session
 from tests.unit.core._whichteam_support import startrecord
@@ -215,6 +215,41 @@ class HookTest(ShellTestCase):
             "session-start.sh", dict(old, AGENTWARE_ORIGIN="loop-exec")))
         os.remove(os.path.join(startrecord.home(), "settings.json"))
         self.assertNotIn("systemMessage", self.hook("session-start.sh", old))
+
+    def test_a_chat_makes_no_second_memory_beside_the_one_that_is_set_up(self):
+        """A chat that memfor did not open, and nothing of before leads it to a memory. It
+        was FIRST_RUN: the chat made another memory, and the later notes went there. A person
+        in a terminal may make one, and where nothing is set up all is as before."""
+        second = os.path.join(self.tmp, "second")
+        init = [sys.executable, CLI, "init", "--knowledge-dir", second]
+        learn = [sys.executable, CLI, "learn", "--topic", "t", "--summary", "s", "--tags", "a",
+                 "--content", "c"]
+        for mark in ({"CLAUDECODE": "1"}, {"CODEX_THREAD_ID": CHAT}):
+            context = json.loads(self.hook("session-start.sh", mark))[
+                "hookSpecificOutput"]["additionalContext"]
+            self.assertIn("AGENTWARE_STATUS: refused", context)
+            self.assertIn("your memory is set up, at ", context)
+            self.assertIn("In a terminal:  ", context)
+            self.assertNotIn("FIRST_RUN", context)
+            before = self.everything()
+            for words, end in ((init + ["--force"], "changed"), (learn, "saved")):
+                code, _, said = self.run_it(words, mark)
+                self.assertEqual(code, 125, said)
+                self.assertIn("your memory is set up, at ", said)
+                self.assertIn("Nothing was %s." % end, said)
+            self.assertEqual(self.everything(), before)
+        code, _, said = self.run_it(init)
+        self.assertEqual(code, 0, said)
+        self.assertTrue(os.path.isfile(os.path.join(second, "index.json")))
+
+    def test_where_nothing_is_set_up_a_chat_is_sent_into_the_onboarding(self):
+        os.remove(os.path.join(startrecord.home(), "settings.json"))
+        mark, second = {"CLAUDECODE": "1"}, os.path.join(self.tmp, "second")
+        self.assertIn("FIRST_RUN", self.hook("session-start.sh", mark))
+        code, _, said = self.run_it([sys.executable, CLI, "init", "--knowledge-dir", second],
+                                    mark)
+        self.assertEqual(code, 0, said)
+        self.assertTrue(os.path.isfile(os.path.join(second, "index.json")))
 
     def test_on_windows_a_chat_hears_how_a_text_is_saved(self):
         """There the model types into PowerShell, which starts our .cmd files. Any other

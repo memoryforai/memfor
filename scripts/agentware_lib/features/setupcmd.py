@@ -179,6 +179,10 @@ def _init_report(kdir, as_json, seeded, created_dirs, installed_templates,
           "state never committed)" % gitignore_action)
     if installed_templates:
         print("  templates installed: %s" % ", ".join(installed_templates))
+    if not points:
+        print("This chat keeps the memory that is set up. Do not run the onboarding: it would "
+              "write into that one.")
+        return
     print("Next: run onboarding (.claude/skills/onboarding/SKILL.md) to "
           "personalize MAIN.md and write the .initialized sentinel.")
 

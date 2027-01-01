@@ -199,7 +199,7 @@ def _in_old_start(q):
     marks = [harness for mark, harness in _MARKS.items() if _env(mark)]
     needs_team = q.command == START or any(q.typed) or any(map(_env, _TEAM_NAMES))
     if place is None:
-        return None if needs_team else Choice("old start", "chat")
+        return None if needs_team else _without_a_place(q, marks)
     if q.data is None and needs_team:
         return _without_settings(q)
     if marks or place.is_set:
@@ -212,6 +212,38 @@ def _in_old_start(q):
         return _as_today(q, place)
     _refuse_wrong(q, place)
     return Choice("old start", "chat", place.by, memory=place.folder)
+
+
+def _without_a_place(q, marks):
+    """Nothing of before leads this chat to a memory. If the settings know one, it is no first
+    run: what begins a second memory here would keep the notes of all such chats apart from the
+    others, and nobody would see it. As before if the settings know none, for a run that lives
+    in no chat, and for what changes the settings. Who wants a second memory types `agentware
+    init` in a terminal."""
+    if marks and q.data is not None and not _changes_settings(q.line):
+        if q.line[1:2] == ("init",):
+            q.command = saystart.SETUP
+        default = q.data.get("default", {}).get("team_id")
+        if q.data.get("flat") and not default:
+            return _flat(q, q.data["flat"])
+        _say_what_is_set_up(q, default)
+    return Choice("old start", "chat")
+
+
+def _changes_settings(line):
+    return line[1:2] == ("setup",) or line[1:2] == ("config",) and any(
+        word.startswith(("--set-", "--unset-")) for word in line)
+
+
+def _say_what_is_set_up(q, default):
+    """Refused with the lines that open a memory, the default alone if there is one."""
+    teams = [t for t in q.teams if t.id == default] or q.teams
+    if len(teams) == 1:
+        home = mysettings.Repository(q.data, teams[0].repository)
+        q.refuse("set up already", path=home.memory(teams[0].id), opens=[("memfor",)])
+    if teams:
+        q.refuse("set up already, several", n=len(teams),
+                 opens=[("memfor", "--team", q.name(t)) for t in teams])
 
 
 def _refuse_another_than(q, place, marks):

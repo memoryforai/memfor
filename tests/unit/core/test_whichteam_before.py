@@ -236,16 +236,56 @@ class OldStartTest(WorldTestCase):
         self.assertIsNone(self.told(**self.session(cases.ALIVE)), "a start of memfor")
         self.new_terminal()
         os.remove(self.old_config)
-        self.assertIsNone(self.told(), "no memory")
+        with self.assertRaises(whichteam.Refused, msg="no memory: the hook says the refusal"):
+            self.told()
         self.write(self.old_config, "AGENTWARE_KNOWLEDGE_DIR=%s\n" % self.ops)
         os.remove(mysettings.path())
         self.assertIsNone(self.told(), "nobody has typed `memfor setup`")
 
-    def test_without_any_memory(self):
+    def test_a_memory_that_is_set_up_is_named(self):
+        """Nothing of before leads this chat anywhere. That is no first run: the chat would
+        begin a second memory, and its notes would go there from then on."""
+        os.remove(self.old_config)
+        for chat in ({"CLAUDECODE": "1"}, {"CODEX_THREAD_ID": "t1"}):
+            for line, end in (("learn x", "saved"), ("recall x", "read"),
+                              ("config --knowledge-dir-only", "read"),
+                              ("init --knowledge-dir x --force", "changed")):
+                said = self.refusal("agentware " + line, "your memory is set up, at %s." %
+                                    os.path.join(self.tmp, "memories", "teams", "personal"),
+                                    "Nothing was %s." % end, env=chat, makes=end != "saved")
+                self.assertRegex(said, r"In a terminal:  memfor\n")
+            self.assertEqual(self.short(self.ask("memfor", chat)), "memories/personal default")
+
+    def test_without_a_default_each_line_names_its_team(self):
         os.remove(self.old_config)
         chat = {"CLAUDECODE": "1"}
-        self.assertEqual(self.short(self.ask("agentware learn x", chat)), ("old start", None))
-        self.assertEqual(self.short(self.ask("memfor", chat)), "memories/personal default")
+        self.build("memories", "work", default={"harness": "claude"})
+        said = self.refusal("agentware learn x", "memories are set up", env=chat)
+        self.assertGreater(len(self.suggested(said)), 1)
+        for line in self.suggested(said):
+            self.assertRegex(self.short(self.ask(line, chat)), " typed$")
+        self.build("client", default={"harness": "claude"})
+        self.assertRegex(self.refusal("agentware learn x", "your memory is set up", env=chat),
+                         r"In a terminal:  memfor\n")
+
+    def test_a_memory_of_the_old_kind_is_used_as_in_a_terminal(self):
+        os.remove(self.old_config)
+        notes = self.folder("notes")
+        self.build("memories", "work", default={"harness": "claude"}, flat=notes)
+        self.assertEqual(self.short(self.ask("agentware learn x", {"CLAUDECODE": "1"})),
+                         ("flat", notes))
+
+    def test_who_goes_on_without_any_memory(self):
+        os.remove(self.old_config)
+        chat = {"CLAUDECODE": "1"}
+        for line in ("agentware config --set-push on", "agentware config --unset-knowledge-dir"):
+            self.assertEqual(self.short(self.ask(line, chat, makes=True)), ("old start", None))
+        self.assertEqual(self.short(self.ask("agentware learn x", {"AGENTWARE_ORIGIN": "loop"})),
+                         ("old start", None), "a run that lives in no chat")
+        os.remove(mysettings.path())
+        for line in ("agentware init --knowledge-dir x", "agentware learn x"):
+            self.assertEqual(self.short(self.ask(line, chat, makes=True)),
+                             ("old start", None), "nothing is set up: as today")
 
 
 class FlatTest(WorldTestCase):

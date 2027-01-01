@@ -22,7 +22,7 @@ import agentware_lib.core.startrecord as startrecord  # noqa: E402
 MINE = {"memories": ("ana", ["personal"], []), "work": ("a.miller", ["ui", "ops"], ["black"]),
         "client": ("ana", ["ui"], [])}
 COMMANDS = {"learn": whichteam.SAVE, "recall": whichteam.READ, "loop": whichteam.RUN,
-            "config": whichteam.READ, "kb-git": whichteam.READ}
+            "config": whichteam.READ, "init": whichteam.READ, "kb-git": whichteam.READ}
 
 
 def bare(refused):

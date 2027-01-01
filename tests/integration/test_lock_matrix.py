@@ -167,6 +167,8 @@ class WaysInTest(MatrixTestCase):
                     code, said = self.type(["init", "--knowledge-dir", new] + more, inside)
                     self.assertEqual(code, 0, said)
                     self.assertIn("(left unchanged: a chat does not change it)", said)
+                    self.assertIn("This chat keeps the memory that is set up. Do not", said)
+                    self.assertNotIn("Next: run onboarding", said)
                     self.assertNotIn("--force", said)
                     self.assertEqual(self.read(config.HOME_CONFIG).decode() if os.path.exists(
                         config.HOME_CONFIG) else None, old)

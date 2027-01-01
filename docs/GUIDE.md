@@ -1295,6 +1295,10 @@ day-to-day work can never silently alter the orchestrator.
 - **It says NO_MEMORY, or a command ends with exit code 125** — your settings name a
   folder or a team that is not on this computer. The line names the setting, and any
   command names the way out. Do not onboard again: nothing is lost.
+- **It says "your memory is set up, at ..."** — `memfor setup` has made your memory, and
+  this chat was opened without `memfor`. Open it with the line that stands there. For a
+  second memory on purpose, type `scripts/agentware init --knowledge-dir <path>` in a
+  terminal: a chat is refused, because its notes would go there unseen.
 - **An alias "command not found"** — run `source ~/.zshrc` (or your rc) or open a
   new terminal; confirm the block between `# >>> agentware aliases >>>` markers
   exists.

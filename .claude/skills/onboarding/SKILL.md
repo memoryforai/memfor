@@ -5,6 +5,10 @@
 > with `scripts/agentware config --knowledge-dir-only`. This is a one-time
 > procedure per operator. Once it finishes, the sentinel is written and this
 > skill never runs again for this instance.
+>
+> **When not**: if that command, or the `AGENTWARE_STATUS:` line, answers that a
+> memory is set up already (exit code 125), onboard nothing and make no second
+> memory. Tell the user the sentence: it names the memory and the line that opens it.
 
 agentware ships as a generic, **personal-data-free** steering framework. The
 repo contains ONLY the steering: methodology, agents, skills, the loop runner,

@@ -47,7 +47,7 @@ PARTS = {
 #: Rows whose line is its part.
 PARTS.update((part, [("memfor", "--", "it's %PATH%")]) for part in (
     "as_folder", "as_team", "as_harness", "meant", "passed_on", "open", "message", "does",
-    "install", "way"))
+    "install", "way", "opens"))
 #: Refusals that say themselves what did not happen, not at their end.
 SAYS_IT_ITSELF = {"no hook": "Nothing was started. Open it with memfor, not with claude.",
                   "no hook, run": "No task was started.",
@@ -267,7 +267,7 @@ class RefusedTest(unittest.TestCase):
                      "no harness yet", "memory gone", "old memory gone", "old name wrong",
                      "file unreadable", "settings unreadable", "newer settings",
                      "nothing set up", "nothing set up, no terminal", "not entered",
-                     "flat", "moved", "elsewhere", "sign in a path",
+                     "flat", "moved", "elsewhere", "sign in a path", "set up already",
                      "too many names"):
             text = saystart.refused(name, "start", **dict(PARTS, by=None, near=None,
                                                           each=[], path="/m"))
