@@ -337,19 +337,21 @@ def follow(clone, now, to, say):
         todo.pop(0).go(say)
 
 
-def follow_to(clone, team, name, say):
-    """The unsaved files of one team go to the folder `name`, or None: to the shelf. For a
-    save that finds the news here already, and its note in the old folder. NotYet if
-    somebody is writing there. -> (the files that went, those whose text lies aside).
+def follow_to(clone, team, name, say, wrote):
+    """What a command has written, `wrote`, goes to the folder `name` of its team, or None:
+    all that is unsaved goes to the shelf. For a save that finds the news here already, and
+    its note in the old folder. NotYet if somebody is writing there.
+    -> (the files that went, those whose text lies aside, those that stay).
     """
     at = [clone.folder(t) + teamid.FILE for t in (team, name) if t]
     try:
         with _writers_wait(clone, at):
             one = _Following(clone, clone.head(), clone.head(), team, name)
             one.look()
+            stay = one.only(wrote) if name else []
             one.go(say)
             aside = sum(one.aside.values(), [])
-            return [f for f in one.gone if f not in aside], aside
+            return [f for f in one.gone if f not in aside], aside, stay
     except filelock.NoLock as exc:
         raise gitenv.NotYet("not in git", reason=str(exc)) from None
 
@@ -382,6 +384,15 @@ class _Following:
                                    if not notenames.local(clone.inner(path))]
         # The rest was never in the memory: of a gone team it stays here.
         self.ignored = sorted(set(self._new()) - set(self.files)) if self.name else []
+
+    def only(self, wrote):
+        """Nothing but these files goes -> the others that a person may miss."""
+        clone = self.clone
+        rest = [f for f in self.files + self.ignored if f not in wrote and savelist.own(clone, f)
+                and not notenames.local(clone.inner(f)) and clone.inner(f) not in _MADE_HERE]
+        self.files = [f for f in self.files if f in wrote]
+        self.ignored = [f for f in self.ignored if f in wrote]
+        return sorted(rest)
 
     def go(self, say):
         clone = self.clone

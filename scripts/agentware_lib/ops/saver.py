@@ -9,7 +9,7 @@ what is written and cannot go into git now, asked without a lock
 the copy of what git may throw away (agentware_lib.ops.savecopy); on which branch
 the memory is kept (agentware_lib.ops.savebranch); sending and receiving; the
 sentences (agentware_lib.core.say); the lock of the index, which the writer holds.
-Layer deps: ops -> core (kblayout, notenames, paths) and ops (emptymerge, gitenv,
+Layer deps: ops -> core (kblayout, notenames, paths) and ops (emptymerge, fetchedlook, gitenv,
 gitobjects, hookadds, keyscan, saveadded, savebranch, savecopy, savehidden, savehome, saveindex,
 savekeys, savelist, savemove, saverundo, shelf, shelfcopy).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
@@ -28,6 +28,7 @@ import agentware_lib.core.kblayout as kblayout
 import agentware_lib.core.notenames as notenames
 import agentware_lib.core.paths as paths
 import agentware_lib.ops.emptymerge as emptymerge
+import agentware_lib.ops.fetchedlook as fetchedlook
 import agentware_lib.ops.gitenv as gitenv
 import agentware_lib.ops.gitobjects as gitobjects
 import agentware_lib.ops.keyscan as keyscan
@@ -499,7 +500,7 @@ def save(folder, team, wrote=None, area=None, title=None, limit=WAIT, beside=())
     """
     clone = gitenv.Clone(folder)
     if team and not os.path.isdir(os.path.join(folder, "teams", team)) \
-            and savehome.name_now(clone, team) in (team, None):
+            and fetchedlook.name_now(clone, team) in (team, None):
         raise FileNotFoundError("no team folder %s" % team)
     if clone.broken:
         return Answer("folder", [("not in git", {"reason": clone.broken})], failed=True)

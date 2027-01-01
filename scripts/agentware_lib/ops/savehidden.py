@@ -12,12 +12,14 @@ gitobjects, savelist).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 By hand a person sees in `git status` what a commit would take along. memfor adds by
-itself, so it takes only what lies where memfor writes. Four kinds of files wait:
+itself, so it takes only what lies where memfor writes. Five kinds of files wait:
   - a new one in any other place;
   - one that a person has taken out of git, and that still lies here;
   - a known one that is encrypted in git and that no filter would encrypt any more;
   - one that git has ignored, or would have encrypted, until memfor itself has moved it
-    into the new folder of its team, for there no line names it.
+    into the new folder of its team, for there no line names it;
+  - a new one in a folder whose team has another name now or is gone: the line that held
+    it back can have gone with the team.
 Released is a file that a person has added with git, as long as it is staged and lies
 here with the same text. It stays staged until it goes, and `git reset` takes the word
 back. A release holds for this one file, never for its folder.
@@ -43,11 +45,14 @@ _NAMED = "/memfor/named"  # beside it: see against_a_list()
 _AT_ONCE = 3
 _COMMIT = re.compile(r"[0-9a-f]{40,64}")
 _ADD = ". If it is for everybody, type  git add  and its name, then the next save takes it along"
+_MOVE = ". If it is for everybody, move it there"
 _OUT = "you have taken it out of git" + _ADD
 _PLAIN_MOVED = "in the old folder of its team the filter `%s` encrypted it" + _ADD
 _PLAIN = "it is in git through the filter `%s`, and now it would go out without it" + _ADD
 _MOVED = ("git ignored it until its team got another name, and no line of an ignore list "
           "names it in the new folder" + _ADD)
+_LEFT = ("its team is %s now, and nobody can say whether an ignore list named it here"
+         "%s")
 #: git's own words in its log for a commit that was made in this clone.
 _MADE_HERE = re.compile(r"commit\b|(rebase|pull)\b.*\((pick|reword|edit|squash|fixup|"
                         r"continue)\)|cherry-pick\b|am\b|revert\b")
@@ -262,7 +267,7 @@ class Waits:
 
     def __init__(self, clone, head=None):
         self.clone, self.at = clone, head or clone.head()
-        self._ids, self._yes = None, None
+        self._ids, self._yes, self._names = None, None, {}
         before, out, self._made, free, self.moved = _read(clone)
         self.out = []
         if not self.at:
@@ -273,11 +278,12 @@ class Waits:
         self._made.update(_in_their_place(clone, before, self.at, self._made, free))
         out |= {f for f in _by_hand(clone, before, self.at) if self._stands(f)}
         names = _renamed(clone, before, self.at) if out or self.moved else {}
-        out |= {new + f[len(old):] for old, new in names.items()
-                for f in out if f.startswith(old)}
+        # The news can have come without memfor: then it lies in the old folder still.
+        was = {new + f[len(old):]: f for old, new in names.items()
+               for f in out if f.startswith(old)}
         # Seen once that it is gone here too, the next file of this name is a new one.
-        self.out = sorted(f for f in out.difference(self.tracked())
-                          if os.path.lexists(clone.on_disk(f))) if out else []
+        self.out = sorted(f for f in {*out, *was}.difference(self.tracked()) if any(
+            os.path.lexists(clone.on_disk(at)) for at in (f, was.get(f, f)))) if out else []
         if self.moved:
             self.moved = self._still_bare({
                 next((new + f[len(old):] for old, new in names.items() if f.startswith(old)),
@@ -311,6 +317,16 @@ class Waits:
                                     "--exclude-standard", "--", old))
             self.moved.update({f: "" for f in new if f not in seen})
             self.moved.update(savelist.filters_now(clone, [f for f in new if f in seen]))
+
+    def goes_along(self, files):
+        """The same for {file: its name in the new folder}, when the news are here already."""
+        said = gitenv.git(self.clone.top, "check-ignore", "-z", "--stdin", ok=False,
+                          inp=gitenv.feed(files)) if files else None
+        if said and said.returncode not in (0, 1):  # no answer is no "no"
+            raise gitenv.GitError(gitenv.why(said))
+        had = savelist.filters_now(self.clone, sorted(files)) if files else {}
+        had.update(dict.fromkeys(gitenv.in_groups(said.stdout) if said else (), ""))
+        self.moved.update(self._still_bare({files[f]: how for f, how in had.items()}, True))
 
     def _stands(self, path):
         """Does it lie here still? Not one like `.team-id`: that is no note, and memfor has
@@ -375,6 +391,13 @@ class Waits:
             return _PLAIN_MOVED % self.moved[path] if self.moved[path] else _MOVED
         if path in self.out:
             return _OUT
+        team = self.clone.team_of(path)
+        if team not in self._names:
+            self._names[team] = fetchedlook.name_now(self.clone, team)
+        now = self._names[team]
+        if now != team:
+            return _LEFT % ((self.clone.folder(now).rstrip("/"), _MOVE) if now
+                            else ("gone", _ADD))
         return None if savelist.own(self.clone, path) else savelist.OUTSIDE
 
     def note(self, files, filters):

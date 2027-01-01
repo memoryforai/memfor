@@ -2,8 +2,9 @@
 
 Owns: Look, the questions to a fetched commit: which teams have moved or gone
 (moved, called_here, follow), who has locked a team (locks), whether a person is still a member
-(membership), which plans another run holds (held); and join_registry(), which joins
-the member list row by row.
+(membership), which plans another run holds (held); join_registry(), which joins the
+member list row by row; and name_now(), the name that the team of a folder here has today,
+by the id that this folder once had in git.
 Does NOT own: fetching, merging or sending; any file: it only reads. What a person is
 told, and the shelf, are the caller's. It writes no `run.json` and no lock.
 Layer deps: ops -> core (orgkeys, teamid) and ops (gitenv, gitobjects).
@@ -17,6 +18,7 @@ member list that cannot be read stops this repository only.
 import collections
 import functools
 import json
+import os
 import re
 
 import agentware_lib.core.orgkeys as orgkeys
@@ -168,6 +170,42 @@ def _was_a_copy(had, name, mine, now):
     if now is None or before.count(old) < 2 or old not in (mine, now):
         return False
     return (now if mine == old else mine) not in before
+
+
+# --- a folder from which its team has gone -------------------------------------
+def _last_id(clone, path):
+    """The id that git had at this path when it was last there, or None: never one."""
+    commit = gitenv.asked(clone.top, "--literal-pathspecs", "log", "-1", "--format=%H",
+                          "--no-renames", "--diff-filter=AM", "HEAD", "--", path)
+    if not commit:
+        return None
+    return teamid.first_line(gitobjects.texts(clone.top, commit, [path])[path])
+
+
+def _stands(clone, folder, commit):
+    """Has the commit any file in this folder? Then it is a team of its own, with an id or
+    without: an older memfor makes one without. The id that stood there once is another's.
+    """
+    return bool(gitenv.names(clone.top, "ls-tree", "-z", "--full-tree", "--name-only", commit,
+                             folder))
+
+
+def name_now(clone, team):
+    """The name that this team has now; None: it is gone. `team` itself if nothing says
+    otherwise: its folder has an id here, or files in the last commit, or never had an id.
+    """
+    if not team or clone.flat or not clone.known:
+        return team
+    path, head = clone.folder(team) + teamid.FILE, clone.head()
+    if os.path.lexists(clone.on_disk(path)) or not head:
+        return team
+    found = teams(clone, head)
+    if not found or _stands(clone, clone.folder(team), head):
+        return team
+    number = _last_id(clone, path)
+    if not number:
+        return team
+    return next((t.name for t in found if t.id == number), None)
 
 
 # --- the look -----------------------------------------------------------------
@@ -452,6 +490,7 @@ _EXPORTS = [
     "teams",
     "called_here",
     "moved",
+    "name_now",
     "Look",
     "join_registry",
 ]
