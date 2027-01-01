@@ -30,7 +30,8 @@ this repository.
   whether the other memories are closed to your chat by a wall or only by a guard.
 - **A chat belongs to one memory from its start to its end**, with all it starts: helpers,
   hooks, a resumed or compacted conversation. Two chats with two teams can be open side by
-  side. Within a chat the other memories of this computer are closed, and it cannot switch.
+  side. Within a chat the notes of the other memories on this computer are closed, and it
+  cannot switch. What this does not cover stands below, under "What it does not do".
 - **So does a run.** `./agentware.sh` takes `--team`, `--repo` and `--harness`. Started from
   a chat, it takes the memory of that chat.
 - **The night visits every memory** with the one scheduled line, one after the other. Its
@@ -122,8 +123,11 @@ older versions pay no attention to them.
   very many files lie directly beside a memory; memfor names the folder. On Linux it can also
   fail to open if another program deletes a folder there at that very moment: start it again.
 - **In Codex memfor keeps the notes, not the conversation.**
-- **A chat that began when you had one memory** has no lock for a second one that comes later.
-  The next chat has it.
+- **If a second memory comes to your computer while a chat is open**, by a pull or by
+  `memfor setup repo`, and you had one until then, that chat can read the new notes until you
+  close it. memfor says so at your next prompt. The next chat cannot.
+- **With several teams, a chat of Claude Code can read the plans** that chats of your other
+  teams have left in `~/.claude/plans`, and long texts that were pasted there.
 - **With several memories, a chat of Claude Code does not go on after the left arrow** has
   moved it into the background. It gets a new number there, and nothing says yet from which
   chat it comes, so memfor refuses it, also when you open it again. Your notes are safe. The

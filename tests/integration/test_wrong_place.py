@@ -143,8 +143,12 @@ class WrongPlaceTest(TwoClonesTestCase):
                     code, out, err = ana.command(
                         *words, **dict({"program": program} if program else {}, **env))
                     said = out + err
-                    self.assertIn(next(iter(names.values())), said, words)
-                    self.assertIn("On a drive that is not connected? Then connect it.", said)
+                    was_at = next(iter(names.values()))
+                    if words == ("setup",):  # a sentence of its own, with both ways on
+                        was_at = was_at.replace(ana.home, "~", 1)
+                        self.assertIn("You want to begin a new one?", said)
+                    self.assertIn(was_at, said, words)
+                    self.assertIn("On a drive that is not connected? Then connect it", said)
                     self.assertNotIn("of the old kind", said)
                     self.assertNotEqual(code, 0, said)
                     lines.add(next(r.split("If it moved:  ")[1] for r in said.split("\n")

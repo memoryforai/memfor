@@ -312,8 +312,11 @@ Part 2:
   than about 700; for Windows about 250, which is calculated and not tried). memfor names the folder.
 - **On Linux, with several memories, Codex may not open if another program deletes a folder beside a memory at
   that very moment.** Start it again.
-- **If a colleague's new team arrives while your chat is open, and you had one memory until then,** that chat can
-  read the new team's notes until you close it. The next one cannot.
+- **If a second memory comes to your computer while a chat is open,** by a pull or by `memfor setup repo`, and you
+  had one until then, that chat can read the new notes until you close it. memfor says so at your next prompt.
+  The next chat cannot.
+- **With several teams, a chat of Claude Code can read the plans** that chats of your other teams have left in
+  `~/.claude/plans`, and long texts that were pasted there.
 - **Two teams on one computer cannot have a skill of one name yet.** If a team is gone from the computer, the
   names of its skills stay taken. A skill from before that was deleted before it belonged to a team goes with
   `agentware skill sync --uninstall NAME`. An older version on the same computer takes out the skills of

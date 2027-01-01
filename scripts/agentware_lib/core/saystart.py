@@ -490,10 +490,10 @@ _TOLD = {
     "place, several": 'notes go to {memory}, written by {me}, repository "{repository}".',
     "wall": "other memories are closed to {chat} by a wall.",
     "guard, shell": "other memories are closed to {chat} by a guard only: the file tools "
-                    "cannot open them, but a command that hides the name can still read "
+                    "cannot open their notes, but a command that hides the name can still read "
                     "them. " + _FOR_A_WALL,
     "guard, reason": "other memories are closed to {chat} by a guard only: the file tools "
-                     "cannot open them, but a command that hides the name may still read "
+                     "cannot open their notes, but a command that hides the name may still read "
                      "them. The sandbox of Claude Code is on, and {reason}.",
     "guard, Windows": "other memories are closed to {chat} by a guard only, not by "
                       "Windows: not in this version.",
