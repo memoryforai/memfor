@@ -6,10 +6,11 @@
 #
 #   local:  python3 tests/_ci_gate.py --profile start      (needs both programs)
 #   CI:     the same line on Linux. macOS and Windows are slower, so there several jobs
-#           share it: `--part programs`, `--part modules` and `--part saver`.
+#           share it: `--part programs`, `--part modules`, `--part saver`, `--part setup`.
 #
 # AN ACCOUNT GETS FIVE MACS AT ONCE, and a job that finds none is cancelled after 15
-# minutes. ci.yml takes three, this file two: the real programs wait for the saver.
+# minutes. ci.yml takes three, this file two: the real programs wait for the saver, the
+# setup for the other modules.
 #
 # ci.yml installs nothing and leaves the modules that need the real programs to
 # this file; it prints their names. Here nothing is skipped: a skipped test is
@@ -117,6 +118,33 @@ jobs:
       - name: Run the gate
         run: python3 tests/_ci_gate.py --profile start --part saver
 
+  macos-setup:
+    name: start (macos, the setup)
+    # As above: it waits, and runs also when the other one is red.
+    needs: [macos]
+    if: ${{ !cancelled() }}
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install the two real programs
+        run: npm install --global --no-fund --no-audit @anthropic-ai/claude-code@2.1.358 @openai/codex@0.180.0
+
+      - name: Print both versions
+        run: claude --version && codex --version
+
+      - name: Run the gate
+        run: python3 tests/_ci_gate.py --profile start --part setup
+
   linux:
     name: start (linux)
     runs-on: ubuntu-24.04
@@ -223,3 +251,27 @@ jobs:
 
       - name: Run the gate
         run: python3 tests/_ci_gate.py --profile start --part saver
+
+  windows-setup:
+    name: start (windows, the setup)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install the two real programs
+        run: npm install --global --no-fund --no-audit @anthropic-ai/claude-code@2.1.358 @openai/codex@0.180.0
+
+      - name: Print both versions
+        run: claude --version && codex --version
+
+      - name: Run the gate
+        run: python3 tests/_ci_gate.py --profile start --part setup

@@ -200,21 +200,24 @@ ALONE_ON_WINDOWS = (
 #: each is a job of its own, or the job goes over its limit. A module has its part by a
 #: rule, so a new one stands in exactly one by itself.
 #: Minutes on GitHub (commits b83d331 and 3d600d5): macOS 12, 27 to 31, 14 and more; Windows
-#: 14 to 17, 26 to 29, 27 to 29.
-START_PARTS = ("programs", "modules", "saver")
+#: 14 to 17, 26 to 29, 27 to 29. On 1 January 2027 a slow Windows needed more than 45 for the
+#: modules, which were at 30: since then `setup` is a part.
+START_PARTS = ("programs", "modules", "saver", "setup")
 
 
 def part_of(module):
     """The part of the profile `start` in which this module stands.
 
     `programs`: what opens the real programs. `saver`: the parts of memfor that write, save
-    and send, with all that has to run alone for them. `modules`: everything else, and the
-    wall trial: `ci_jobs.py` of the maintainers reads its answer in `start (windows)`.
+    and send, with all that has to run alone for them. `setup`: what `memfor setup` does.
+    `modules`: everything else, and the wall trial: `ci_jobs.py` of the maintainers reads its
+    answer in `start (windows)`.
     """
     if module in NEEDS_REAL_PROGRAMS and module != "tests.integration.test_wall_trial":
         return "programs"
-    saver = module.startswith("tests.unit.ops.") or module in ALONE_ON_WINDOWS
-    return "saver" if saver else "modules"
+    if module.startswith("tests.unit.ops.") or module in ALONE_ON_WINDOWS:
+        return "saver"
+    return "setup" if "setup" in module else "modules"
 
 
 def system_name(platform=None):

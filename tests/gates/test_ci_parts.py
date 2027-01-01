@@ -4,20 +4,24 @@ GitHub runs the full test in five parts, three at a time, and a last job is gree
 every part is. What must never happen: a stage that stands in no part, or a part that did
 not run and is taken for a green one. That the workflow has a job for each part is held
 by `tests/gates/test_ci_workflow.py`. The same for a tier that runs in shares (`SHARES` of
-`tests/_suite_gate.py`), for the sweep (`SHARES` of `tests/_parity_sweep.py`) and for the jobs of the profile `start` on Windows.
+`tests/_suite_gate.py`), for the sweep (`SHARES` of `tests/_parity_sweep.py`) and for the jobs of the profile `start` on
+Windows. And that both workflows together never ask for more Macs than there are.
 """
 
 import contextlib
 import io
+import itertools
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
 import unittest
 from unittest import mock
 
-from tests.gates._ci_workflow_support import REPO_ROOT, cg, sg
+from tests.gates._ci_workflow_support import (
+    REPO_ROOT, START_REL, WORKFLOW_REL, _read, cg, job_bodies, sg)
 
 
 class PartsTest(unittest.TestCase):
@@ -111,12 +115,55 @@ class PartsTest(unittest.TestCase):
                 self.assertEqual(sorted(sum(ran, [])), sorted(
                     cg._start_id(module) for module, systems, _why in cg.START_MODULES
                     if system in systems))
-        programs, modules, saver = ran
+        programs, modules, saver, setup = ran
         self.assertIn("start-wall_trial", modules)  # the job `start (windows)` has its answer
         self.assertIn("start-two_clones", saver)
+        self.assertIn("start-setup_before", setup)
         self.assertEqual(set(programs) | {"start-wall_trial"},
                          {cg._start_id(module) for module in cg.NEEDS_REAL_PROGRAMS
                           if module != "tests.integration.test_start_terminal"})
+
+
+class FiveMacsTest(unittest.TestCase):
+    """An account gets five Macs at once. A sixth job waits, and after 15 minutes GitHub
+    cancels it: one push after the other was red for that alone."""
+
+    MACS = 5
+
+    @staticmethod
+    def at_once(*texts):
+        """The most Mac jobs of these workflows of which none waits for another."""
+        waits, macs = {}, []
+        for number, text in enumerate(texts):
+            for job, body in job_bodies(text).items():
+                needs = re.search(r"(?m)^    needs: \[?([^\]\n]*)", body)
+                waits[number, job] = [(number, name.strip()) for name in
+                                      (needs.group(1).split(",") if needs else ())]
+                if re.search(r"(?m)^    runs-on: macos", body):
+                    macs.append((number, job))
+
+        def before(job):
+            return {one for name in waits[job] for one in {name} | before(name)}
+
+        return max(size for size in range(len(macs) + 1)
+                   for some in itertools.combinations(macs, size)
+                   if not any(before(job) & set(some) for job in some))
+
+    def test_both_workflows_together_never_ask_for_a_sixth_mac(self):
+        self.assertLessEqual(self.at_once(_read(WORKFLOW_REL), _read(START_REL)), self.MACS)
+
+    def test_a_sixth_mac_is_seen(self):
+        ci, start = _read(WORKFLOW_REL), _read(START_REL)
+        for waits in ("    needs: [macos]\n", "    needs: [macos-saver]\n"):
+            self.assertEqual(start.count(waits), 1)
+            self.assertEqual(self.at_once(ci, start.replace(waits, "")), 6)
+        self.assertEqual(self.at_once(ci, start.replace(waits, "    needs: [linux]\n")), 6)
+        # through a job of another system it is still one after the other
+        self.assertEqual(self.at_once(ci, start.replace(waits, "    needs: [linux]\n").replace(
+            "    name: start (linux)\n", "    name: start (linux)\n" + waits)), 5)
+        # and in ci.yml: a second half that does not wait asks for one more
+        for part in ("unit", "sweep-first"):
+            self.assertEqual(self.at_once(ci.replace("needs: [%s]" % part, ""), start), 6)
 
 
 class SharesTest(unittest.TestCase):

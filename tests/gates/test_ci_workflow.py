@@ -53,7 +53,6 @@ that stops running the day the dependency is unavailable.
 """
 
 
-import itertools
 import json
 import os
 import re
@@ -360,10 +359,12 @@ class StartWorkflowTest(unittest.TestCase):
         "macos": (PROGRAMS, VERSIONS, PYTHON + " --part modules"),
         "macos-programs": (PROGRAMS, VERSIONS, PYTHON + " --part programs"),
         "macos-saver": (PROGRAMS, VERSIONS, PYTHON + " --part saver"),
+        "macos-setup": (PROGRAMS, VERSIONS, PYTHON + " --part setup"),
         "linux": LINUX + (PROGRAMS, VERSIONS, PYTHON),
         "windows": (PROGRAMS, VERSIONS, PYTHON + " --part modules"),
         "windows-programs": (PROGRAMS, VERSIONS, PYTHON + " --part programs"),
         "windows-saver": (PROGRAMS, VERSIONS, PYTHON + " --part saver"),
+        "windows-setup": (PROGRAMS, VERSIONS, PYTHON + " --part setup"),
     }
     #: GitHub asks for a check by its name. With another one here, a pull request waits
     #: for a job that never comes.
@@ -371,10 +372,12 @@ class StartWorkflowTest(unittest.TestCase):
         "macos": "start (macos)",
         "macos-programs": "start (macos, the real programs)",
         "macos-saver": "start (macos, the saver)",
+        "macos-setup": "start (macos, the setup)",
         "linux": "start (linux)",
         "windows": "start (windows)",
         "windows-programs": "start (windows, the real programs)",
         "windows-saver": "start (windows, the saver)",
+        "windows-setup": "start (windows, the setup)",
     }
 
     def setUp(self):
@@ -452,17 +455,19 @@ class StartWorkflowTest(unittest.TestCase):
             self.assertNotEqual(planted, self.text, old)
             self.assertTrue(self.problems(planted), "%r went unseen" % new)
 
-    #: The one job that waits for another, so that five Macs are enough. With `success()`,
-    #: which GitHub puts there by itself, a red saver would skip it.
-    WAITS = "    needs: [macos-saver]\n    if: ${{ !cancelled() }}\n"
+    #: The two jobs that wait for another, so that five Macs are enough. With `success()`,
+    #: which GitHub puts there by itself, a red one before them would skip them.
+    WAITS = {job: "    needs: [%s]\n    if: ${{ !cancelled() }}\n" % first for job, first in
+             (("macos-programs", "macos-saver"), ("macos-setup", "macos"))}
 
     def test_start_no_step_is_conditional_or_may_fail(self):
         """`if:` is a skip in YAML, `continue-on-error` a red that looks green."""
         text = _uncommented(self.text)
-        self.assertEqual(text.count(self.WAITS), 1)
-        self.assertIn(self.WAITS, _uncommented(self.jobs()["macos-programs"]))
-        self.assertNotRegex(text.replace(self.WAITS, ""),
-                            r"(?m)^\s*-?\s*(if|needs|continue-on-error):")
+        for job, waits in self.WAITS.items():
+            self.assertEqual(text.count(waits), 1)
+            self.assertIn(waits, _uncommented(self.jobs()[job]))
+            text = text.replace(waits, "")
+        self.assertNotRegex(text, r"(?m)^\s*-?\s*(if|needs|continue-on-error):")
         self.assertNotIn("secrets.", _uncommented(self.text))
 
     def test_start_installs_the_versions_that_the_rows_expect(self):
@@ -475,48 +480,6 @@ class StartWorkflowTest(unittest.TestCase):
     def test_start_ci_yml_still_installs_nothing(self):
         self.assertNotRegex(_uncommented(_read(WORKFLOW_REL)),
                             r"npm|pip|brew|apt-get|--profile")
-
-
-class FiveMacsTest(unittest.TestCase):
-    """An account gets five Macs at once. A sixth job waits, and after 15 minutes GitHub
-    cancels it: one push after the other was red for that alone."""
-
-    MACS = 5
-
-    @staticmethod
-    def at_once(*texts):
-        """The most Mac jobs of these workflows of which none waits for another."""
-        waits, macs = {}, []
-        for number, text in enumerate(texts):
-            for job, body in job_bodies(text).items():
-                needs = re.search(r"(?m)^    needs: \[?([^\]\n]*)", body)
-                waits[number, job] = [(number, name.strip()) for name in
-                                      (needs.group(1).split(",") if needs else ())]
-                if re.search(r"(?m)^    runs-on: macos", body):
-                    macs.append((number, job))
-
-        def before(job):
-            return {one for name in waits[job] for one in {name} | before(name)}
-
-        return max(size for size in range(len(macs) + 1)
-                   for some in itertools.combinations(macs, size)
-                   if not any(before(job) & set(some) for job in some))
-
-    def test_both_workflows_together_never_ask_for_a_sixth_mac(self):
-        self.assertLessEqual(self.at_once(_read(WORKFLOW_REL), _read(START_REL)), self.MACS)
-
-    def test_a_sixth_mac_is_seen(self):
-        ci, start = _read(WORKFLOW_REL), _read(START_REL)
-        waits = "    needs: [macos-saver]\n"
-        self.assertEqual(start.count(waits), 1)
-        self.assertEqual(self.at_once(ci, start.replace(waits, "")), 6)
-        self.assertEqual(self.at_once(ci, start.replace(waits, "    needs: [linux]\n")), 6)
-        # through a job of another system it is still one after the other
-        self.assertEqual(self.at_once(ci, start.replace(waits, "    needs: [linux]\n").replace(
-            "    name: start (linux)\n", "    name: start (linux)\n" + waits)), 5)
-        # and in ci.yml: a second half that does not wait asks for one more
-        for part in ("unit", "sweep-first"):
-            self.assertEqual(self.at_once(ci.replace("needs: [%s]" % part, ""), start), 6)
 
 
 class StageTableCoversTheTaskTest(unittest.TestCase):

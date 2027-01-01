@@ -183,7 +183,7 @@ Nothing in it may skip: a skipped test ends the job. A module that means somethi
 on some systems only names them there, with the reason.
 
 On macOS and Windows several jobs share the profile: `--part programs` (what opens the real
-programs), `--part modules` and `--part saver`. Which module runs where is a rule (`part_of` in the same file), so a new one has its place by itself.
+programs), `--part modules`, `--part saver` and `--part setup`. Which module runs where is a rule (`part_of` in the same file), so a new one has its place by itself.
 
 A module that opens the real programs also stands in `NEEDS_REAL_PROGRAMS` and
 has the line `from _ci_gate import leave_to_start_yml as load_tests`. A run by
