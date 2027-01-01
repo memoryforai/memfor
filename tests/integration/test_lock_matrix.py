@@ -22,10 +22,12 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 import agentware_lib.cli as cli
 import agentware_lib.core.config as config
 import agentware_lib.core.placewords as placewords
+import agentware_lib.features.dreamgate as dreamgate
 import agentware_lib.features.migratecmd as migratecmd
 
 
@@ -220,10 +222,24 @@ class LeadingOutTest(MatrixTestCase):
         self.write(self.mine + "/index.json", index)    # no row leads out
         self.write(self.mine + "/.schema", "%d\n" % migratecmd.KB_SCHEMA_VERSION)
         inside = self.session(cases.ALIVE)
-        codes = {line: code for line, code, _ in self.each(
-            ["index rebuild", "index sync", "audit", "dream"], inside)}
-        self.assertEqual(codes, {"index rebuild": 125, "index sync": 125, "audit": 125,
-                                 "dream": 1})
+        for line, code, said in self.each(
+                ["index rebuild", "index sync", "audit", "dream"], inside):
+            self.assertEqual(code, 1 if line == "dream" else 125, said)
+            self.assertEqual(self.read(self.mine + "/index.json").decode(), index, said)
+            if line == "dream":     # a warning of another step gives 1, too
+                for step in ("index-rebuild", "audit", "stale-propose"):
+                    self.assertRegex(said, r"\[error\] \w \(%s\) .*Refused: .* belongs to "
+                                           r"another team" % step)
+
+    def test_a_night_that_is_put_off(self):
+        """On a busy computer `dream` does nothing at all, says so and ends with 0."""
+        inside = self.session(cases.ALIVE)
+        before = self.everything()
+        with mock.patch.object(dreamgate, "_dream_load_state", return_value=(True, 99, 12)):
+            code, said = self.type(["dream"], inside)
+        self.assertEqual(code, 0, said)
+        self.assertRegex(said, r"\ADREAM SKIPPED \(idle-gate\): system load is high")
+        self.assertEqual(self.everything(), before)
 
     def test_teams_without_notes(self):
         """`org lint` looks at the one team of a session, and nothing stops it before it

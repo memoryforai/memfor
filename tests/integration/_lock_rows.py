@@ -55,7 +55,7 @@ ROWS = {
     "team create": "--name late --handle ana --no-set-default",
     "team register": "--name ops --handle ana --no-set-default",
     "dashboard": "--port 0 --no-open",
-    "dream": "",
+    "dream": "--force",         # else a busy computer puts it off, and nothing was tried
     "kb-git status": "",
     "kb-git commit": "",
     "kb-git aside": "",
