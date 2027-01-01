@@ -14,8 +14,8 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
 ## [Unreleased]
 
 **In short: one word opens a chat that remembers, and each chat belongs to one memory.**
-It begins on your computer when you type `memfor setup`; only the two things that are named
-below hold without it. If you share a memory, read the first lines under "Changed" too. In
+It begins on your computer when you type `memfor setup`; only what is named below under
+"without `memfor setup` too" holds before. If you share a memory, read the first lines under "Changed" too. In
 this text `memfor` and `agentware` stand for the two programs in the folder `scripts/` of
 this repository.
 
@@ -40,17 +40,23 @@ this repository.
   the second is refused, with the reason. An older version on the same computer does not
   know this and takes out the skills of the other teams.
 - **Prompts, logs and what lies aside** are kept in `~/.memfor/private/`, outside of every
-  memory, for chats, for runs, and for a plain terminal in which an old variable names a
-  team of yours.
+  memory, for chats that `memfor` opens and for runs. A command typed in a plain terminal
+  logs in `logs/` of the memory, as before; git never sends that folder.
 - **The words have one meaning each**: [`docs/names.md`](docs/names.md).
 
-Two things change without `memfor setup` too:
+These things change without `memfor setup` too:
 
 - **A run whose plan is gone or empty has failed**, with exit code 1. It used to count as
   finished.
 - **`org lint` ends with 1 only for mistakes of your own team, in `shared/` or in the member
   list.** Those in the folder of another team are warnings with its name (`neighbour` in the
   JSON), and they no longer stop a run.
+- **If all notes of a memory of one person are gone from the folder at once**, their deletion
+  waits, as it does for a team. In a memory that `agentware init` had made it went out to
+  everybody.
+- **Options have to be written out.** `recall pot --top 3` and `learn --summ …` used to work
+  and now end with exit code 2: type `--top-k` and `--summary`. `agentware recall --help`
+  shows the whole names. Look through your own scripts.
 
 **How to switch over**
 
@@ -70,13 +76,14 @@ not for the nightly job, and not where an old variable names the memory.
 
 A chat that you open without `memfor` goes on in the memory that `~/.agentware/config.env` or
 an old variable names. If nothing names one, it has no memory: it says so, and names the line
-that opens one.
+that opens one. Within a chat of `memfor`, `agentware init` makes a folder and leaves your
+settings alone.
 
 **How to go back**
 
 1. Close the chats and runs that `memfor` has opened.
-2. `agentware kb-git push` has to say "sent", and `agentware kb-git aside` must list nothing:
-   an older version does not know what lies aside. With several teams, do this for each one:
+2. The last line of `agentware kb-git push` has to say "pushed" or "up to date", and
+   `agentware kb-git aside` must list nothing: an older version does not know what lies aside. With several teams, do this for each one:
    `agentware --team TEAM kb-git push`. A memory without a server has nothing to send.
 3. Two files have to go. Rename `~/.memfor/settings.json`, and delete
    `~/.codex/rules/memfor.rules` if it is there: with it Codex goes on running memfor's words
@@ -127,7 +134,8 @@ older versions pay no attention to them.
 - **Lost access to the server looks like no network** until somebody else has sent something.
 - **Desktop apps, editors and cloud sessions** are not opened by `memfor`. What is said above
   about a chat without `memfor` holds for them.
-- **There is no command** to rename or archive a team or to move a note to another one.
+- **There is no command** to rename or archive a team or to move a note to another one. If a
+  team is gone from this computer, the names of its skills stay taken.
 - **A second user of the same computer, and Windows and WSL on one memory,** were not tried.
 
 ### Changed
@@ -172,8 +180,12 @@ GitHub's computers only), and a chat with a real Codex model (the tests use the 
 program with a stand-in for the model).
 
 **Known faults:** do not use `graph resume` and `fanout merge-queue` on a memory you need.
-They can delete unfinished work. This is not new, and a later version refuses them in a
-memory with teams. `docs/plans/261226-one-start.md` has the full list.
+They can delete unfinished work, and `fanout merge-queue` can send a private file that lies
+beside memfor's folders. This is not new, and a later version refuses them in a memory with
+teams. Two more to know: after `git mv` of a note to another team, save in that team too, or
+the note is gone for the others; and after a `git reset` that undoes how you took a private file
+out of git, take it out again before the next save. The full list, with what to do:
+[`docs/plans/261226-one-start.md`](docs/plans/261226-one-start.md#known-and-not-repaired-here).
 
 - **README, SECURITY and the guide say "100% private memory"** in place of "no
   account, no telemetry". Nothing is sent to memfor as of this change.

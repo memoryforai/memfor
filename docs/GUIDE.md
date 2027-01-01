@@ -34,7 +34,8 @@ they are for PowerShell and Git Bash, not for the old command prompt.
 
 1. Clone this repository into your home folder, as the [README](../README.md#quickstart) says.
    It lies in `~/memfor` then and stays there.
-2. Type `~/memfor/scripts/memfor setup`. It asks one question: where your memory goes
+2. Type `~/memfor/scripts/memfor setup`. If both programs are on your computer, it first asks
+   which one you want to use. Then it shows what it would do: where your memory goes
    (`~/memfor-notes/personal`), what you are called in it, and which program opens. Answer
    `y`. You already have a memory on a server? Answer `n`; it prints the two lines for that.
 3. Go to the folder of a project and type `~/memfor/scripts/memfor`. A chat opens. The first
@@ -90,8 +91,8 @@ Did the folder of that memory move? Every command then prints the line that says
 now: `~/memfor/scripts/agentware config --set-knowledge-dir NEW-FOLDER`.
 
 The way back: close the chats that `memfor` has opened. Type
-`~/memfor/scripts/agentware --team TEAM kb-git push` for each of your teams until it says
-"sent" (a memory without a server has nothing to send), and
+`~/memfor/scripts/agentware --team TEAM kb-git push` for each of your teams until its last line
+says "pushed" or "up to date" (a memory without a server has nothing to send), and
 `~/memfor/scripts/agentware --team TEAM kb-git aside` until nothing lies there: older
 versions do not know that place. Then put your old lines back into the file
 of your shell, rename `~/.memfor/settings.json` and delete `~/.codex/rules/memfor.rules`, if

@@ -1,15 +1,21 @@
-# One start, part 1: a save is safe
+# One start: a save is safe, and a chat belongs to one memory
 
 - **Plan:** `261226-one-start`
-- **Date:** 2026-12-26, this document 2026-12-30
+- **Date:** 2026-12-26, this document 2027-01-01
 - **Type:** change to the package itself (self-extension)
-- **This pull request delivers:** phase A, tasks 1 to 18 of 48. Phase B, one start that fixes team,
-  harness and memory for a chat, is a second pull request and not in here.
+- **Part 1**, a save is safe: tasks 1 to 18, merged on 2026-12-30.
+- **This pull request delivers part 2**, one start: tasks 19 to 47 of 48. Task 47, the first hour of
+  a newcomer played from the clone to the second chat, is added to it last. Task 48 only writes down what
+  was learned and changes nothing here.
 
 ## Goal
 
-A note that memfor writes is saved in git and sent at once, without a word from anybody. No save
-loses text. "Sent" is said only if the note is on the server. Nothing private goes out by itself.
+**Part 1.** A note that memfor writes is saved in git and sent at once, without a word from anybody. No
+save loses text. "Sent" is said only if the note is on the server. Nothing private goes out by itself.
+
+**Part 2.** `memfor` opens a chat, and from then on one small file decides team, harness and memory for
+everything in it. Chats of different teams work side by side, and none of them gets into the memory of
+another one by mistake. Somebody with one memory notices one new line.
 
 What was wrong before:
 
@@ -21,12 +27,33 @@ What was wrong before:
 | Files were written over in place | A computer that stopped in that moment left half a note |
 | The first note of a new team | It was never committed |
 | One misspelled team name | It became a new folder, then a new team on the server |
+| One default team for the whole computer | `team create` changed it, and the next note of an open chat went to the other team |
+| Prompts and logs lay inside the memory | One pushed `.gitignore` was enough to publish them |
+| Hooks went by the open folder | They stopped when a chat changed its folder |
+| A run without its plan | It counted as "0 tasks open", so as finished |
 
 ## Does the engine behave differently?
 
-Yes, and that is the purpose. `CHANGELOG.md` begins with what everybody who shares a memory has to
-know. The words and options of `kb-git` stay; `--on-prose-conflict` and `--max-retries` are accepted
-and have no effect. One exit code is new: a `kb-git push` that the server refuses ends with 0 and says
+Yes, and that is the purpose. `CHANGELOG.md` says what is new, how to switch over, how to go back, and
+what everybody who shares a memory has to know.
+
+**Part 2 begins on a computer when somebody types `memfor setup`.** Without it, commands, chats, runs
+and scheduled lines go on as before, but for these changes:
+
+- A run whose plan is gone or empty has failed, with exit code 1.
+- `org lint` ends with 1 only for mistakes of one's own team, in `shared/` or in the member list. Those of
+  another team are warnings.
+- If all notes of a memory of one person are gone from the folder at once, their deletion waits, as it
+  did for teams. In a memory made by `agentware init` it went out.
+- A file added with `git add -f` against an ignore list is named by the next save and stays staged. It was
+  taken out of the index without a word.
+- Options have to be written out. A shortened one (`recall pot --top 3`, `learn --summ …`,
+  `config --knowledge-dir`) is refused with exit code 2.
+
+What a search returns, and in which order, is not changed.
+
+**Part 1** kept the words and options of `kb-git`; `--on-prose-conflict` and `--max-retries` are
+accepted and have no effect. One exit code is new: a `kb-git push` that the server refuses ends with 0 and says
 "not sent yet" with the reason, where it ended with 1. The notes are safe here, and the next save tries
 again. A script has to read the answer. An older engine can work beside this one in the same memory.
 
@@ -35,9 +62,9 @@ only what lies in the folders it makes (`work/`, `learnings/`, `projects/` and s
 file stays here, is named, and waits for one `git add`. The owner of the engine approved it on
 29 December 2026. Who puts a private file into one of memfor's own folders carries the risk himself.
 
-**Today's `main` has the same hole, and a wider one.** There every new file below the folder of a team
-goes to everybody at the next save. This pull request closes it for all files outside memfor's folders. A
-private file that somebody puts into `learnings/` is still sent, unless git ignores it there.
+**Before part 1 the hole was wider.** Every new file below the folder of a team went to everybody at the
+next save. Part 1 closed that for all files outside memfor's folders. A private file that somebody puts
+into `learnings/` is still sent, unless git ignores it there.
 
 Other changes to what is sent:
 
@@ -66,6 +93,25 @@ Other changes to what is sent:
 7. **Teams have ids** (`core/teamid.py`), so a new name or two teams of one name mix nothing.
 8. **One place writes git.** `tests/gates/test_one_git_writer.py` reads the whole engine for it.
 
+Part 2:
+
+9. **The start record** (`core/startrecord.py`). One start writes one file, `~/.memfor/starts/<id>.env`,
+   once. It says the team, the harness, the repository and the person. Everything that the chat starts
+   reads it: commands, hooks, helpers, a resumed conversation. The shell scripts have a reader of their
+   own, `scripts/aw-record`, and a test holds both to the same answers.
+10. **One question before each read and write** (`core/mayuse.py`). May this session use this folder? It
+    compares the ids of teams, never names. A refusal ends with exit code 125 and says what to type.
+11. **Who decides** (`core/config/whichteam.py`). One order for every command: the session, what is typed,
+    the variables, the settings. If that gives no clear answer, memfor asks for a name and guesses nothing.
+12. **A wall where the system or the harness holds one, else a guard.** Claude Code's file tools and
+    Codex's sandbox on macOS and Linux close the other memories. Shell commands in Claude Code are only
+    guarded: a hook refuses what names another memory. `memfor status` says which of the two one has.
+13. **`memfor setup`** (`features/placesetup.py`) makes a memory or enters the one that is there. It shows
+    what it found, asks once, changes no file of the shell and nothing in `config.env`, and deletes nothing.
+14. **Private files** of chats that `memfor` opens and of runs lie in `~/.memfor/private/<team id>/`,
+    outside every memory. A command in a plain terminal logs in `logs/` of the memory, as before.
+15. **Runs and the night** have a record too. The one scheduled line visits every memory, one after the other.
+
 ## Tasks and their checks
 
 | # | Task | Checked by |
@@ -85,9 +131,38 @@ Other changes to what is sent:
 | 13 | The night uses the same save; one place writes git | `test_stepkbgit.py`, `test_one_git_writer.py` |
 | 14 | Teams with ids; `team create` and `team register` save by themselves | `test_teamid.py`, `test_team_made.py` |
 | 15 | One file per run in `fleet/` | `test_fleetshard.py`, `test_day_of_change.py` |
-| 16 | The older engine beside the new one; load; attacks | `test_older_engine.py`, `tests/load/`, see below |
+| 16 | The older engine beside the new one; load; programs that try to break a save | `test_older_engine.py`, `tests/load/`, see below |
 | 17 | Rehearsal of the day of the change | `test_day_of_change.py`, and a rehearsal on a copy of a memory in use |
 | 18 | This document, the guide, the changelog, all checks on one commit | The checks named below |
+| 19 | Who is alive: processes with parent and start time, on three systems | `test_livingprocs.py` |
+| 20 | The start record | `test_startrecord.py` |
+| 21 | The settings `~/.memfor/settings.json`, with one writer | `test_mysettings.py` |
+| 22 | The one question before each read and write | `test_mayuse.py` |
+| 23 | Every lookup in Python asks the session first | `test_session_lookup.py` |
+| 24 | The reader of the record for shell scripts and hooks | `test_record_twin.py` |
+| 25 | Private logs | `test_private_logs.py`; `test_one_logs_dir.py` reads the whole engine |
+| 26 | Who decides, in one order | `test_whichteam.py`: 106 cases, the living sessions with real processes |
+| 27 | `--team` and `--repo` before each command, words from a file | `test_cmdline.py` |
+| 28 | `memfor` | `test_startcmd.py`, `test_start.py` |
+| 29 | Claude Code opens with the lock | `test_harnessopts.py`, `test_start_harness.py`: the real program, a stand-in for the model |
+| 30 | The gate: three hooks that know whose chat it is | `test_start_gate.py` |
+| 31 | Codex opens with the lock | `test_codexopts.py`, `test_start_codex.py`: the real program and its real sandbox |
+| 32 | `memfor status` | `test_statuscmd.py`, `test_start_status.py` |
+| 33 | Windows: `memfor.cmd`, PowerShell, notes from a file | `test_start_windows.py` |
+| 34 | One function makes a memory | `test_memorymake.py` |
+| 35 | `memfor setup` on an empty computer | `test_placesetup.py`, `test_setup.py` |
+| 36 | `memfor setup` where memfor is in use | `test_setup_before.py`, `test_setup_old_memory.py` |
+| 37 | `memfor setup harness` | `test_setup_harness.py` |
+| 38 | No command of a session reads in another memory | `test_lock_reading.py` |
+| 39 | An approved skill belongs to one team | `test_skillowner.py` |
+| 40 | Every command and option is tried in a locked chat | `test_lock_matrix.py`: the list comes from the parser, so a new word without a row is red. `test_read_wall.py` with both real programs |
+| 41 | A run belongs to one memory | `test_run_record.py`, `test_runstart.py` |
+| 42 | A run without its plan has failed; a neighbour's mistake stops nobody | `test_loop_guards.py`, `test_orglint.py` |
+| 43 | The night visits every memory; the updater waits for chats and runs | `test_night.py`, `test_nightround.py` |
+| 44 | The rules, and [the words](../names.md) | `steering lint`, `gate release` |
+| 45 | Rehearsal of the day of part 2, and load with records | See "Test proof" |
+| 46 | This document, the changelog, all checks on one commit | The checks named below |
+| 47 | The first hour of a newcomer | Comes last, a test of its own |
 
 ## Decisions
 
@@ -105,22 +180,46 @@ Other changes to what is sent:
 - **A merge that git calls open although nothing could be merged is closed**, and memfor says so.
 - **If git cannot be started, memfor stops** and does not take silence for "nothing is ignored".
 
-## Audits and attacks
+Part 2:
+
+- **A chat cannot switch its team.** A new chat is one line; a switch in the middle would put notes of two
+  teams into one conversation.
+- **A start sets nothing up.** Whoever has not typed `memfor setup` is told to, and nothing is written.
+- **memfor does not switch on Claude Code's sandbox.** ssh, docker and database programs fail in it until
+  each is allowed. `memfor status` names the two settings for whoever wants the wall.
+- **With one memory the gate stops nobody.** No note can go to a wrong place there.
+- **With several memories and no answer, a save is refused** and names the option to type. The default team
+  counts for chats, not for a note that is typed outside of one.
+- **A chat that memfor did not open has no memory after `setup`**, unless `config.env` or an old variable
+  names one. It says so. It used to start the first steps and make a second memory.
+- **In a chat, `agentware init` makes the folder and leaves the settings of the person alone.**
+- **The engine is open to a run**, closed to a chat of Codex: a plan may be about memfor itself.
+- **Another model that approves commands in Codex makes the wall a guard**, since it may let one out.
+
+## Audits and reviews
 
 Before the first line of code the plan was read by several agents that tried to refute it, in five
 groups: can it be built, does it fit the other plans, security, notes in the wrong memory, and what
-people expect. Most of their findings were right. The ones that shaped this part: "sent" must be looked
-up and not assumed; a name is not bound to its team, so teams have ids; the lock protects a write, not
-the open folder; settings of a downloaded project must not reach memfor's git.
+people expect. Of 63 findings 62 were right. The ones that shaped the work:
 
-The finished save was then attacked in more than twenty rounds. In each one agents that had not built it wrote
-programs to lose a text, to publish a private one, or to make "sent" untrue. What was high was
-repaired, and the program ran again until it found nothing. Most of what they found concerned: a kill
-between two steps, git typed beside memfor, private files whose rule had gone, hooks that change a
-commit, renamed teams, and keys written in unusual ways.
+| Finding | Answer |
+|---|---|
+| "Sent" was assumed | It is looked up at the server |
+| A name is not bound to its team | Teams have ids, and memfor compares only these |
+| The lock protects a write, not the open folder | The folder follows only after the merge was made beside it |
+| Settings of a downloaded project can reach git and the harness | Git gets a fixed environment; a project is handed over without its skills and settings |
+| A chat of before could be continued in a locked chat | It is refused at the first prompt |
+| Many options can name another memory | The list of them comes from the parser, and each is tried |
+| The night would be skipped beside any open chat | Only the updater waits for chats |
 
-**The last round had high findings too.** They are repaired and its programs find them no more, but no
-further round followed. The review of the whole difference before the merge begins with these repairs.
+The finished save was then tried in many rounds by agents that had not built it: they wrote programs to lose
+a text, to publish a private one, or to make "sent" untrue. What was high in part 1 was repaired before the
+merge, but for what stands under "Known", and five fresh readers went through the whole difference.
+
+For part 2 all programs of these rounds ran again, and one more round on the save. No note was lost, and
+nothing was called sent that was not. Where the last round found something, `main` does the same, so part 2
+makes none of it worse. Nothing of it is repaired here: it stands below under "Known", and a plan of its own
+follows before the release.
 
 ## Test proof
 
@@ -130,32 +229,115 @@ The results for exactly the commit that is offered stand in the text of the pull
 |---|---|
 | Full test | All tests, all gates of `tests/_ci_gate.py`. A skipped test that is not on a fixed list is red |
 | Load | 305 cases, and nine series: among them a kill after every step, two and more computers at once, a full disk, slow and refusing servers, a person who types git at every step |
-| `tests/load/` | Many saves at once, with a kill (at least 290 of them), with disturbances, and by hand |
-| Three systems | The jobs `start` on macOS, Linux and Windows; the full test on macOS; load on macOS |
+| `tests/load/` | Many saves at once, with a kill (nearly 300 of them), with disturbances, and by hand. Each runs twice: once in plain terminals, once in chats with a start record |
+| Three systems | The nine jobs `start` on macOS, Linux and Windows; the full test on macOS; load on macOS |
 | The older engine | The engine of `c8ca279` and this one save and send in turn on two clones |
-| Rehearsal | Copies of a memory in use: the day of the change, with a loop of the old engine at work, and the way back |
+| Rehearsal | Copies of a memory in use: the day of the change, with a chat and a loop of the old engine at work, and the way back. For part 2 with two kinds of settings, begun once with the engine from before part 1 and once with part 1: 230 steps |
+| Real programs | Claude Code 2.1.358 and Codex 0.180.0 on three systems, with a stand-in for the model. By a program on one Linux computer also Claude Code with its real model |
 | Two versions of git | 2.43 and 2.56 |
 
-No test was skipped or made weaker for this. Before there were 7,676 tests, now there are 8,895. 116
-are gone: most of them described the old way with its rebase, the others functions that nothing calls
-any more. What they protected has tests of the new way.
+No test was skipped or made weaker for this.
+
+- **Part 1:** 7,676 tests before, 8,895 after. 116 are gone: most of them described the old way with its
+  rebase, the others functions that nothing calls any more. What they protected has tests of the new way.
+- **Part 2:** 10,009 tests on `main`, 11,181 here. 11 names of `main` are gone. Nine tests have moved or ask
+  the start record now; two described the former jobs on GitHub, and the new jobs have tests of their own.
 
 ## What turned out differently
 
 - Six modules for the save were planned. It became many small ones, because no file may be longer than
   600 lines and each kind of trouble (hooks, hidden files, renamed teams, branches) needed a place.
-- memfor did not lock out a person's git at first. The attacks showed that looking first and working
+- memfor did not lock out a person's git at first. The review showed that looking first and working
   then is not enough, so it holds git's own lock now.
 - Remembered lines of `.gitignore` were built to keep private files in, and taken out again. The rule
   "only memfor's own folders go by themselves" is simpler and does more.
 - The full test on GitHub runs in parts beside each other, since one job took too long.
 
+Part 2:
+
+- **No wall on Windows.** A lock by Windows itself was planned. In the trial on GitHub's computers it kept
+  the other memory closed, but git over https and other programs that sign in through Windows did not
+  work inside it. So it is not built, and `memfor status` says "guard" there.
+- **On Windows Codex has only the guard too.** None of its sandboxes that can close a folder started on
+  GitHub's computers.
+- **Codex needs a list of what is open.** With several memories the list can get too long for the system.
+  memfor says so and names the folder, where Codex ended with an error of the system.
+- **A chat that begins in the background came too early.** Claude Code runs its hooks side by side, so such a
+  chat asked for its memory before memfor knew it. Found with the real program. It waits up to 5 seconds now.
+- **Two repairs of the save belong to part 2**, both described above: the deletion that waits, and the file
+  added against an ignore list.
+- **The usage metrics came into `main` meanwhile.** They were joined with this and stay switched off: nobody
+  is asked, nothing is counted, nothing is sent.
+
 ## What no person has tried
 
-Windows and macOS by hand: both were tested by programs on GitHub's computers only. And a chat with a
-real Codex model: the tests use the real Codex program with a stand-in for the model.
+- **Windows and macOS by hand.** Both were tested by programs on GitHub's computers only.
+- **A chat with a real Codex model.** The tests use the real Codex program with a stand-in for the model.
+- **An editor with windows that is opened from a chat.** A small program stood in for it.
+- **`/resume` on the screen on Windows.** Its hook is tested there, the screen is not.
 
 ## Known, and not repaired here
+
+### One start (part 2)
+
+- **On macOS and Linux a shell command in Claude Code can read another memory** if it hides the folder's name,
+  as long as Claude Code's own sandbox is off. On Windows this holds for Codex too, and everywhere for runs.
+  memfor stops mistakes, not intent. `CHANGELOG.md` has the whole list under "What it does not do".
+- **With several memories, a chat of Claude Code that the left arrow has moved into the background is
+  refused.** It gets a new number and no sign of where it came from. The chat from before goes on with
+  `memfor -- --resume NUMBER`; the files in `~/.memfor/chats` have the numbers as names.
+- **With several memories, Codex does not open if very many files lie directly beside a memory** (on Linux more
+  than about 700; for Windows about 250, which is calculated and not tried). memfor names the folder.
+- **On Linux, with several memories, Codex may not open if another program deletes a folder beside a memory at
+  that very moment.** Start it again.
+- **If a colleague's new team arrives while your chat is open, and you had one memory until then,** that chat can
+  read the new team's notes until you close it. The next one cannot.
+- **Two teams on one computer cannot have a skill of one name yet.** If a team is gone from the computer, the
+  names of its skills stay taken. A skill from before that was deleted before it belonged to a team goes with
+  `agentware skill sync --uninstall NAME`. An older version on the same computer takes out the skills of
+  other teams.
+- **Without `memfor setup`, somebody with several teams** who changes the default while a run is going on finds
+  the rest of its notes in the new team. As before; read in the code, not tried.
+- **`./agentware.sh` has to be typed in the folder of the engine.** From another folder it says that no memory
+  is set up. As before.
+- **Each visit of the night runs the whole audit**, now once for each memory and without a time limit.
+
+### Saving, found while part 2 was built
+
+On `main` each of these is the same.
+
+- If you undo by hand, with `git reset`, the commit that took a private file out of git, take it out again
+  before the next save.
+- If you move a note with `git mv` to another team or to `shared/`, it goes away for the others with your next
+  save, and nobody tells you that its new place has not been sent. Save in the other team right after it;
+  what lies in `shared/` waits for a review.
+- If all files of a team are gone from your folder, do not save with `--path` and the whole memory: the
+  deletion goes to everybody then. A save of the one team lets it wait.
+- If your own list of ignored files (`.git/info/exclude`, or the one for all repositories) names a note that
+  the others have, memfor does not send your changes to it and says that the others have made it private.
+  Take the line out of your list.
+- A file with the name `HEAD` at the top of a memory of one person stops the news of others. Give it
+  another name.
+- If a save is ended from outside while it clears up, git can answer `index.lock: File exists` until the
+  next save of memfor. Save once more.
+- A team with very many notes (15,000 in the trial) cannot be saved after its folder has got another name.
+  Give it the old name back.
+- After you undo the saves of two teams with `git reset --soft`, memfor can say that you have taken a note out
+  of git though you have not. The note stays in the folder; `git add` and its name puts it back.
+- If a worklog has Windows line ends here and others there, and both have added lines, the old lines can
+  stand in it twice.
+- A note that you move to `logs/` or beside memfor's folders goes away for the others; the answer does not say
+  where it stays.
+- If a script of yours types `git pull; git add -A; git commit; git push`, join the commands with `&&`. If its
+  pull meets a save of memfor and fails, the rest takes the news of the others off the branch, and they
+  stand only in git's history.
+- If memfor saves while your `git pull` still fetches, git can break the pull off and advise
+  `git reset --hard`. Do not type that: it throws away what is not in git yet. Save or commit your own
+  changes and type the pull again.
+- If you clear a note away with `git rm` and a file of the same name is written before the next save, memfor
+  asks once whether it is for everybody: type `git add` and its name.
+
+### Saving (part 1)
 
 - **Do not use `graph resume` and `fanout merge-queue` on a memory you need: they can delete
   unfinished work.** This is not new. Plan 2 refuses them in a memory with teams.
@@ -209,19 +391,33 @@ real Codex model: the tests use the real Codex program with a stand-in for the m
 - What was sent once stays in the history of git, also if the file is taken out later. The title of a
   note that memfor holds back can stand in an older commit.
 - `fanout merge-queue` can publish a new file that lies beside memfor's folders.
-- If the disk is full, the answer holds git's own words.
+- If the disk is full, the answer holds git's own words, and `learn` can end with the error text of Python.
 - A few cases on Windows: a lock file of a `git.exe` that was started elsewhere stays until that ends.
-- The dashboard, `audit` and `eval` are not changed.
 
 ## How to undo it
 
-1. In every clone: `agentware kb-git push` has to say that all is sent, and `agentware kb-git aside`
-   that nothing lies aside. The older engine knows neither the shelf nor `--as-one`.
+**Part 2, on one computer:**
+
+1. Close the chats and runs that `memfor` has opened.
+2. For each team, the last line of `agentware --team TEAM kb-git push` has to say "pushed" or "up to
+   date" (a memory without a server has nothing to send), and `agentware --team TEAM kb-git aside` must
+   list nothing.
+3. Rename `~/.memfor/settings.json`, and delete `~/.codex/rules/memfor.rules` if it is there: with it Codex
+   goes on running memfor's words without a question.
+4. Put the old lines back into the file of your shell. Logs and what lies aside stay in `~/.memfor/private/`.
+
+**Part 2, for everybody:** first take the jobs that it brought out of the required checks, if they were made
+required, then revert the merge commit of this pull request. It goes before part 1.
+
+**Part 1, for everybody:**
+
+1. In every clone: the last line of `agentware kb-git push` has to say "pushed" or "up to date", and
+   `agentware kb-git aside` that nothing lies aside. The older engine knows neither the shelf nor `--as-one`.
 2. **In every clone, look at `git status` and move every file that must not go to the others out of the
    memory, or ignore it.** The older engine sends every new file at its next save: also those that this
    version has kept back and named, for example a private file or a note with a key.
 3. Take the jobs `start (…)` out of the required checks, if they were made required.
-4. Revert the merge commit of this pull request.
+4. Revert the merge commit of part 1 (pull request 30).
 
 Nothing was converted, so there is nothing to convert back: the history is plain git. `.team-id` and
 the ids in the member list stay, and the older engine ignores them. It will send working files of
