@@ -10242,6 +10242,7 @@
         "_alone",
         "_apart",
         "_by_a_person",
+        "_came",
         "_default",
         "_enter",
         "_entered",
@@ -10516,6 +10517,7 @@
       "anchor_symbols": [
         "Before",
         "_away",
+        "_other_team",
         "not_there"
       ],
       "depended_on_by": [
@@ -10665,6 +10667,7 @@
       "anchor_symbols": [
         "CLAUDE_FROM",
         "_answer",
+        "_any_team",
         "_behind_cmd",
         "_claude",
         "_codex",
@@ -10708,8 +10711,10 @@
     {
       "anchor_symbols": [
         "Entry",
+        "_another",
         "_answer",
         "_fits",
+        "_forget",
         "_id",
         "_registry",
         "_waits",

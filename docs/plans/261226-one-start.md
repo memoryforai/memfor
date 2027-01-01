@@ -240,8 +240,9 @@ Each is repaired, with a test that fails without the repair:
 And `memfor setup` said "Nothing was changed" in two cases where something was, and after a move of the folder
 of a memory with teams it printed a line that would have begun a second one. Both are right now. A setup that
 stopped or was killed halfway could leave commands without a memory, or send them into another one, until it
-was typed again. It was tried with a stop at each step and five kinds of memories from before: now the
-commands go on where they did, or it has entered that memory first.
+was typed again. It was tried with a stop at each step and five kinds of memories from before: now no note
+goes into another memory than before. Until it is typed again, a run can be refused, and with several teams a
+command that saves without naming one. The refusal prints the line that helps.
 
 ## Test proof
 
@@ -316,7 +317,8 @@ Part 2:
   had one until then, that chat can read the new notes until you close it. memfor says so at your next prompt.
   The next chat cannot.
 - **With several teams, a chat of Claude Code can read the plans** that chats of your other teams have left in
-  `~/.claude/plans`, and long texts that were pasted there.
+  `~/.claude/plans`, and long texts that were pasted into them, which Claude Code keeps in
+  `~/.claude/paste-cache`.
 - **Two teams on one computer cannot have a skill of one name yet.** If a team is gone from the computer, the
   names of its skills stay taken. A skill from before that was deleted before it belonged to a team goes with
   `agentware skill sync --uninstall NAME`. An older version on the same computer takes out the skills of

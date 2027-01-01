@@ -56,7 +56,6 @@ _LINES = {
     "enter_known": ("memfor", "setup", "repo", "{repository}", "{path}"),
     "register": ("agentware", "--repo", "{path}", "team", "register", "{one}", "--handle",
                  "{me}"),
-    "set_team": ("agentware", "config", "--set-team", "TEAM"),
     "say_me": ("memfor", "setup", "repo", "{repository}", "{path}", "--me", "HANDLE"),
     "complete": ("git", "-C", "{path}", "fetch", "--unshallow"),
     "public": ("memfor", "setup", "repo", "{repository}", "--address", "{address}",
@@ -74,6 +73,9 @@ _LINES = {
 
 _NOTHING = "\nNothing was changed."
 _NOT_SENT = "\nNothing was sent."
+#: Behind a team of before that memfor cannot go on with.
+_TAKE = (" Your teams there: {teams}. Type the one you mean, and after it the same line again:  "
+         "{take}" + _NOTHING)
 #: Behind a line that names a team which nobody has chosen.
 EXAMPLE = "\n{one} stands there as an example. Put the team there that you mean."
 _LATER = ("\nIf it starts processes that save later, they have to drop MEMFOR_*, "
@@ -140,6 +142,10 @@ _TOLD = {
                "their number. This completes it:  {complete}" + _NOTHING,
     "another memory": 'the repository "{repository}" is another memory, in {old}. Give this '
                       "one another name." + _NOTHING,
+    "another one there": 'the memory in {path} is another one than the repository "{repository}", '
+                         "which was entered there. Is it on a drive that is connected again, or "
+                         "was it put there? To use this one from now on:  {enter_known}"
+                         + _NOTHING,
     "entered already": 'the memory in {path} is entered already, as repository '
                        '"{repository}".' + _NOTHING,
     "memory not there": "there is no memory at {path}. On a drive that is not connected? Then "
@@ -153,13 +159,17 @@ _TOLD = {
                     "not in its member list. Type this, and after it the same line again:  "
                     "{register}" + _NOTHING,
     "today's team gone": "your settings name the team {one}, and it has no folder in the memory "
-                         "in {path}. Your teams there: {teams}. Type the one you mean, and "
-                         "after it the same line again:  {set_team}" + _NOTHING,
+                         "in {path}." + _TAKE,
+    "today's team, no such one": "your settings name the team {one}, and the member list of the "
+                                 "memory in {path} has no such team. Somebody may have given it "
+                                 "another name." + _TAKE,
     "nothing entered": "nothing was changed. Until this is right, your commands go on where "
                        "they work today.",
     "entered elsewhere": 'this memory is entered already, as repository "{repository}" in '
                          "{old}. If {path} is its new folder:  {enter_known}" + _NOTHING,
     # --- what has happened
+    "another one before": 'repository "{repository}" was another memory in the same folder until '
+                          "now. memfor has deleted nothing of it.",
     "made": "your memory is {path}. To open a chat, go to the folder of a project and type:"
             "  {start}",
     "entered, alone": "your memory is {path}. Your name in it is {me}.",
@@ -299,7 +309,7 @@ _ROWS = {
     "switches": "take the settings and approved skills in {switches} along into every chat",
 }
 #: Parts that are lines of ours, and stay as they are.
-_OURS = ("typed", "list", "example", "moved", "anew")
+_OURS = ("typed", "list", "example", "moved", "anew", "take")
 _ADDRESSES = ("address", "old", "new", "other")
 _PART_RE = re.compile(r"\{(\w+)\}")
 

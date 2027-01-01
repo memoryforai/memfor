@@ -23,7 +23,8 @@ PARTS = dict(
     files=["a.md"], what=["commit.gpgSign = true"], address="https://ana:secret@host/a",
     more="src", needs="Git needs X.", one="ops", flat="/old",
     other="https://ana:secret@host/b", place="a.md, line 2", also="", plan="p", team="ops", switches="/cfg", found="2.1.1", wanted="2.1.295",
-    engine="/engine", example="", moved="agentware config", anew="unset NAME")
+    engine="/engine", example="", moved="agentware config", anew="unset NAME",
+    take="agentware config --set-team TEAM")
 
 
 class SentencesTest(unittest.TestCase):

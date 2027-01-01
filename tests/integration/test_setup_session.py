@@ -11,6 +11,7 @@ from tests.unit.features._setup_support import SetupTestCase
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -118,6 +119,45 @@ class InAChatTest(SessionTestCase):
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         self.assertEqual(done.returncode, 0, done.stdout)
         self.assertTrue(os.path.exists(os.path.join(self.root, "teams", "late", ".schema")))
+
+
+class InAnOlderChatTest(SessionTestCase):
+    """A chat that memfor did not open. An agent types there what a person would type: what it
+    names is meant for the whole computer, and the trial is a chat of its own."""
+
+    def setUp(self):
+        super().setUp()
+        os.environ.update(CLAUDECODE="1", CLAUDE_CODE_SESSION_ID=CHAT)
+
+    def before(self, *teams):
+        root = self.memory(teams=teams, server=False)
+        self.write(self.old_config, "AGENTWARE_ORG_ROOT=%s\nAGENTWARE_TEAM=%s\n" % (
+            root, teams[-1]))
+        return root
+
+    def test_the_whole_setup(self):
+        for teams in (("ops",), ("ops", "ui")):
+            with self.subTest(teams=teams):
+                self.before(*teams)
+                said = self.done("--yes")
+                self.assertNotIn("locked", said)
+                self.assertEqual(self.data()["harnesses"]["claude"]["checked"], "2.1.358")
+                shutil.rmtree(os.path.join(self.home, "work"))
+                shutil.rmtree(mysettings.home())
+
+    def test_another_default(self):
+        self.before("ops", "ui")
+        self.done("--yes")
+        self.assertIn("ops", self.done("default", "--team", "ops"))
+
+    def test_one_memory_that_is_away_does_not_stop_the_trial(self):
+        root = self.before("ops")
+        self.done("--yes")
+        self.done("repo", "client", self.memory("client", ("web",), (), server=False))
+        os.rename(root, root + "-away")
+        self.assertNotIn("is not at", self.done("harness", "claude"))
+        os.rename(os.path.join(self.home, "client"), os.path.join(self.home, "client-away"))
+        self.assertIn("is not at", self.refused("harness", "claude"))
 
 
 class AfterASessionTest(SessionTestCase):

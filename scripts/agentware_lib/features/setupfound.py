@@ -48,11 +48,13 @@ def look():
     flat, roots, gone = [], [], []
     for folder, is_root in oldplace.every():
         root = folder if is_root else oldplace.repository_around(folder)
-        # A drive that is not connected leaves the empty folder on which it hangs.
-        if not os.path.isdir(folder) or root in (None, folder) \
-                and not placecheck.holds_something(folder):
+        # A team that is not there is not a memory that is not there. And a drive that is not
+        # connected leaves the empty folder on which it hangs.
+        if root not in (None, folder):
+            _add(roots, root)
+        elif not os.path.isdir(folder) or not placecheck.holds_something(folder):
             _add(gone, folder)
-        elif root is not None:
+        elif root:
             _add(roots, root)
         else:
             _add(flat, folder)
