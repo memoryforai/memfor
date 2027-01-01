@@ -19,6 +19,7 @@ START_MODULES = (
     ("tests.gates.test_facade_names", SYSTEMS, ""),
     ("tests.gates.test_one_git_writer", SYSTEMS, ""),
     ("tests.gates.test_one_harness_door", SYSTEMS, ""),
+    ("tests.gates.test_one_logs_dir", SYSTEMS, ""),
     ("tests.integration.test_day_of_change", SYSTEMS, ""),
     ("tests.integration.test_folder_removed", SYSTEMS, ""),
     ("tests.integration.test_harness_present", SYSTEMS, ""),
@@ -166,6 +167,9 @@ START_MODULES = (
     ("tests.unit.ops.test_teamsave", SYSTEMS, ""),
     ("tests.unit.ops.test_staging", SYSTEMS, ""),
     ("tests.unit.ops.test_typedword", SYSTEMS, ""),
+    ("tests.unit.ops.test_usagecount_session", SYSTEMS, ""),
+    ("tests.unit.ops.test_usageday_session", SYSTEMS, ""),
+    ("tests.unit.ops.test_usagedue_session", SYSTEMS, ""),
 )
 
 #: The modules of START_MODULES that open the real Claude Code and Codex. Only
