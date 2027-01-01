@@ -62,6 +62,29 @@ class FindTest(HomeTestCase):
         with mock.patch.dict(os.environ, {DIRECT: "/d"}):
             self.assertIsNone(oldplace.without_variables())
 
+    def test_which_name_leads_to_a_folder_that_is_gone(self):
+        """A refusal prints the line that changes this name, and no other."""
+        def gone(folder):
+            return oldplace.gone(os.path.abspath(folder))
+        away = os.path.abspath("/r")
+        self.write(self.old_config, "%s=/r\n%s=ops\n" % (ROOT, TEAM))
+        for folder in ("/r", "/r/teams/ops"):
+            self.assertEqual(gone(folder), (
+                "old memory gone", dict(path=away, option="--set-org-root")))
+        self.write(self.old_config, "%s=/d\n" % DIRECT)
+        flat = ("old memory gone", dict(path=os.path.abspath("/d"), option="--set-knowledge-dir"))
+        self.assertEqual(gone("/d"), flat)
+        os.remove(self.old_config)
+        self.assertEqual(gone("/d"), flat, "only the settings of memfor name it")
+        for name, value, folder in ((DIRECT, "/d", "/d"), (ROOT, "/r", "/r/teams/ops")):
+            with mock.patch.dict(os.environ, {name: value}):
+                self.assertEqual(gone(folder), ("old name wrong", dict(
+                    path=os.path.abspath(value), by=name, name=name)))
+        there = self.folder("notes")
+        with mock.patch.dict(os.environ, {ROOT: there}):
+            folder = os.path.join(there, "teams", "ops")
+            self.assertEqual(gone(folder)[1]["path"], folder, "the repository is there")
+
     def test_every_name_also_a_hidden_one(self):
         """The variable hides the file, the direct name hides the repository."""
         self.write(self.old_config, "%s=/one\n%s=/r\n%s=ops\n" % (DIRECT, ROOT, TEAM))

@@ -186,13 +186,18 @@ def _setup(words, said):
         return _again(words, data, found, said)
     flat = data.get("flat") or next(iter(found.flat), None)
     if flat and not os.path.isdir(flat):
-        raise Refused("old memory gone", path=flat)
+        _gone(flat)
     if flat:  # it works as today, and memfor cannot open it (D 7.5)
         said.append(_why(Refused("flat", path=flat), words.line))
         return 0
     if found.gone:
-        raise Refused("old memory gone", path=found.gone[0])
+        _gone(found.gone[0])
     return _first(words, said)
+
+
+def _gone(folder):
+    situation, parts = oldplace.gone(folder)
+    raise Refused(situation, **parts)
 
 
 def _first(words, said):

@@ -46,7 +46,8 @@ _LINES = {
     "setup_repo": ("memfor", "setup", "repo", "NAME", "FOLDER"),
     "enter": ("memfor", "setup", "repo", "NAME", "{root}"),
     "moved_repo": ("memfor", "setup", "repo", "{repository}", "NEW-FOLDER"),
-    "moved_flat": ("agentware", "config", "--set-knowledge-dir", "NEW-FOLDER"),
+    "moved_old": ("agentware", "config", "{option}", "NEW-FOLDER"),
+    "moved_name": ("export", "{name}=NEW-FOLDER"),
     "create": ("agentware", "team", "create", "{value}"),
     "own_id": ("agentware", "team", "register", "{copy}", "--new-id"),
     "pull": ("agentware", "kb-git", "pull"),
@@ -64,7 +65,7 @@ _LINES = {
 
 _EDITOR = ("In an editor: close it completely and open it again from the Dock or the "
            "start menu.")
-_MOVED = "Moved? On a drive that is not connected?\nIf it moved:  "
+_MOVED = "On a drive that is not connected? Then connect it.\nIf it moved:  "
 _AGAIN = "Close this chat and start again:  {again}"
 _TYPED = "typed"  # a row whose line is the typed one, with the options in its part
 _WORDS = "words"  # a row whose line is its part: all the words of it
@@ -166,10 +167,9 @@ _REFUSED = {
                         + "{moved_repo}", (), ""),
     "memory gone": ("your memory {repository} is not at {path}. " + _MOVED
                     + "{moved_repo}", (), ""),
-    "old memory gone": ("your memory is not at {path}. " + _MOVED + "{moved_flat}",
+    "old memory gone": ("your memory is not at {path}. " + _MOVED + "{moved_old}",
                         (), ""),
-    "old name wrong": ("there is no memory at {path}{by}.\nMoved? On a drive that is not "
-                       "connected? If it moved, put the new folder there.", (), ""),
+    "old name wrong": ("there is no memory at {path}{by}. " + _MOVED + "{moved_name}", (), ""),
     "team gone": ("no folder in {path} carries the id of {team} any more. Somebody may "
                   "have taken it out. This says who:\n{history}", (), ""),
     "one id twice": ("these folders have the same id:\n{folders}\n{copy} is the copy? "

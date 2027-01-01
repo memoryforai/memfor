@@ -129,8 +129,8 @@ class RefusedTest(unittest.TestCase):
                 ("nothing set up", {},
                  ["nothing is set up on this computer yet.", "Type:  memfor setup"]),
                 ("memory gone", {"repository": "personal", "path": "/m"},
-                 ["your memory personal is not at /m. Moved? On a drive that is not "
-                  "connected?",
+                 ["your memory personal is not at /m. On a drive that is not connected? "
+                  "Then connect it.",
                   "If it moved:  memfor setup repo personal NEW-FOLDER"]),
                 ("file unreadable, several", {"path": "/r", "reason": "x"},
                  ["/r cannot be read: x. Other repositories go on working."]),
@@ -269,8 +269,8 @@ class RefusedTest(unittest.TestCase):
                      "folder removed", "nothing set up", "nothing set up, no terminal", "not entered",
                      "flat", "moved", "elsewhere", "sign in a path", "set up already",
                      "too many names"):
-            text = saystart.refused(name, "start", **dict(PARTS, by=None, near=None,
-                                                          each=[], path="/m"))
+            text = saystart.refused(name, "start", **dict(
+                PARTS, by=None, near=None, each=[], path="/m", option="--set-knowledge-dir"))
             self.assertNotRegex(text.replace(REPO_ROOT, ""), r"\bteams?\b", name)
         for name in ("lost start", "newer record", "bad value", "id gone", "other chat",
                      "chat not noted", "no hook", "no hook, run", "variable inside",

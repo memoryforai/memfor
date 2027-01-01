@@ -5,7 +5,7 @@ Owns: wrong_place(), the refusal of every command whose settings lead to no memo
 Does NOT own: whether a setting is wrong (agentware_lib.core.placecheck); which name is
 allowed (agentware_lib.core.teamname); the sentences after a save, and the function that
 builds a line to type (agentware_lib.core.say).
-Layer deps: core -> core only (config, orgkeys, placecheck, say, teamname).
+Layer deps: core -> core only (config, config.oldplace, orgkeys, placecheck, say, teamname).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 Every line that a person is to type stands behind a word and a colon, complete, with
@@ -16,6 +16,7 @@ import difflib
 import os
 
 import agentware_lib.core.config as config
+import agentware_lib.core.config.oldplace as oldplace
 import agentware_lib.core.orgkeys as orgkeys
 import agentware_lib.core.placecheck as placecheck
 import agentware_lib.core.say as say
@@ -23,9 +24,6 @@ import agentware_lib.core.teamname as teamname
 
 SAVED, READ = "Nothing was saved.", "Nothing was read."
 
-#: The option of `config` that changes a setting.
-_OPTION = {config.CONFIG_KEY: "--set-knowledge-dir", orgkeys.ORG_ROOT_KEY: "--set-org-root",
-           orgkeys.ORG_TEAM_KEY: "--set-team"}
 _BESIDE = ("Everybody who can push to this repository can write what your agents read, "
            "and can read all teams in it.\nClose open chats once.")
 
@@ -82,7 +80,7 @@ def _change(wrong, value):
     """The line that puts the wrong setting right, where it stands."""
     if wrong.by_env:
         return say.suggest(["export", "%s=%s" % (wrong.key, value)])
-    return say.suggest(["agentware", "config", _OPTION[wrong.key], value])
+    return say.suggest(["agentware", "config", oldplace.OPTIONS[wrong.key], value])
 
 
 def _another_team(wrong, name):
@@ -110,7 +108,7 @@ def _no_team(wrong, pulled):
 
 
 def _no_memory(wrong):
-    rows = ["your memory is not at %s. Moved? On a drive that is not connected?"
+    rows = ["your memory is not at %s. On a drive that is not connected? Then connect it."
             % say.shown(wrong.missing),
             "If it moved:  " + _change(wrong, "NEW-FOLDER")]
     if wrong.key == config.CONFIG_KEY:

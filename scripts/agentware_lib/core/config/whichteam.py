@@ -402,9 +402,12 @@ def _refuse_wrong(q, place):
                  teams=[n for n in oldplace.team_names(root) if n],
                  near=_near_team(q, name),
                  new=None if name in oldplace.team_names(root) else _new_name(name))
-    if place.is_set:
-        q.refuse("old name wrong", path=place.folder, by=place.by)
-    q.refuse("old memory gone", path=place.folder)
+    _refuse_gone(q, place.folder)
+
+
+def _refuse_gone(q, folder):
+    situation, parts = oldplace.gone(folder)
+    q.refuse(situation, **parts)
 
 
 def _as_today(q, place):
@@ -426,6 +429,9 @@ def _without_settings(q):
     if any(q.typed) or any(map(_env, _TEAM_NAMES)):
         q.refuse("nothing set up")
     if q.command == START:
+        if place and not os.path.isdir(place.folder) \
+                and not oldplace.repository_around(place.folder):
+            _refuse_gone(q, place.folder)
         if place and placecheck.holds_something(place.folder) \
                 and not oldplace.repository_around(place.folder):
             q.refuse("flat", path=place.folder)
@@ -462,7 +468,7 @@ def _flat(q, folder):
     """A memory of the old kind: every command as today, only a start cannot open it."""
     # Only `config` goes on: its --set-knowledge-dir is the line that this refusal prints.
     if not os.path.isdir(folder) and not (q.makes and q.line[1:2] == ("config",)):
-        q.refuse("old memory gone", path=folder)
+        _refuse_gone(q, folder)
     if q.command == START:
         q.refuse("flat", path=folder)
     return Choice("flat", "default", memory=folder)

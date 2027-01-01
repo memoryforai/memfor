@@ -23,6 +23,7 @@ import sys
 
 import agentware_lib.core.config as config
 import agentware_lib.core.config.mysettings as mysettings
+import agentware_lib.core.config.oldplace as oldplace
 import agentware_lib.core.config.whichteam as whichteam
 import agentware_lib.core.jobrecord as jobrecord
 import agentware_lib.core.kblayout as kblayout
@@ -100,8 +101,13 @@ def _memories(data, line):
     flat = data.get("flat")
     if flat:
         found.append((flat, whichteam.Choice("flat", "default", memory=flat)
-                      if os.path.isdir(flat) else Refused("old memory gone", path=flat)))
+                      if os.path.isdir(flat) else _gone(flat)))
     return found
+
+
+def _gone(folder):
+    situation, parts = oldplace.gone(folder)
+    return Refused(situation, **parts)
 
 
 def _visit(choice, data, line):

@@ -103,7 +103,7 @@ class WrongPlaceTest(PlaceTestCase):
         gone = os.path.join(self.tmp, "go ne")
         self.set(ORG_ROOT=gone, TEAM="ops")
         said = self.said()
-        self.assertIn("your memory is not at %s. Moved? On a drive that is not connected?"
+        self.assertIn("your memory is not at %s. On a drive that is not connected? Then connect it."
                       % gone, said)
         self.assertEqual(self.typed(said, "If it moved:")[1:],
                          ["config", "--set-org-root", "NEW-FOLDER"])

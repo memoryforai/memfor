@@ -78,7 +78,7 @@ JUDGED = (
      {"AGENTWARE_KNOWLEDGE_DIR": "{tmp}/work/teams/ops"}, "work/ops variable"),
     ("58 old variables, unknown place", "several", NONE, "memfor",
      {"AGENTWARE_ORG_ROOT": "{tmp}/nowhere", "AGENTWARE_TEAM": "x"},
-     ["there is no memory at", "(AGENTWARE_TEAM)"]),
+     ["there is no memory at", "(AGENTWARE_ORG_ROOT)"]),
     ("58 old variable, same place", "several", NONE, "memfor",
      {"AGENTWARE_KNOWLEDGE_DIR": "{tmp}/memories/teams/personal"},
      "memories/personal variable"),

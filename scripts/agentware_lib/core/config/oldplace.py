@@ -2,7 +2,9 @@
 
 Owns: find(), the folder that today's variables and config.env name, with the one
 name that says it; without_variables(), that of config.env alone; every(), all of them, for
-`memfor setup`; repository_around() and team_names(), about the memory there.
+`memfor setup`; gone(), how a refusal names one that is not there, and OPTIONS, which
+option of `config` puts which name right; repository_around() and team_names(), about the
+memory there.
 Does NOT own: the lookup that the commands of today use (agentware_lib.core.config.
 configresolve; a test holds the two together); whether a memory is there at all
 (agentware_lib.core.placecheck); what follows from the answer (…config.whichteam).
@@ -24,6 +26,8 @@ import agentware_lib.core.orgkeys as orgkeys
 #: `by`: the name that says it; `is_set`: a variable really says it, not only the
 #: config.env that every command reads.
 OldPlace = collections.namedtuple("OldPlace", "folder by is_set")
+OPTIONS = {config.CONFIG_KEY: "--set-knowledge-dir", orgkeys.ORG_ROOT_KEY: "--set-org-root",
+           orgkeys.ORG_TEAM_KEY: "--set-team"}
 
 
 def _said(name):
@@ -84,6 +88,25 @@ def every():
     return out
 
 
+def gone(folder):
+    """(situation, its parts) for startrecord.Refused, if no memory lies at `folder`. The
+    line has to change the name that leads there: another option begins a second memory, and
+    a variable goes on hiding what stands in config.env.
+    """
+    for key, is_root in ((config.CONFIG_KEY, False), (orgkeys.ORG_ROOT_KEY, True)):
+        for named, by_env in [(_said(key), True)] + [
+                (w, False) for name in config.CONFIG_PATHS for w in _lines_of(name, key)]:
+            named = named and _full(named)
+            if not named or folder != named and not (is_root and folder.startswith(
+                    os.path.join(named, orgkeys.ORG_TEAMS_DIR) + os.sep)):
+                continue
+            path = folder if os.path.isdir(named) else named
+            if by_env:
+                return "old name wrong", dict(path=path, by=key, name=key)
+            return "old memory gone", dict(path=path, option=OPTIONS[key])
+    return "old memory gone", dict(path=folder, option=OPTIONS[config.CONFIG_KEY])
+
+
 def _full(folder):
     return os.path.abspath(os.path.expanduser(folder))
 
@@ -131,9 +154,11 @@ def team_names(root):
 
 _EXPORTS = [
     "OldPlace",
+    "OPTIONS",
     "find",
     "without_variables",
     "every",
+    "gone",
     "repository_around",
     "team_names",
 ]
