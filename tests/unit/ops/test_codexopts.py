@@ -435,8 +435,7 @@ class PermissionTest(CodexTestCase):
         text = json.dumps([{"path": {"type": "path", "path": path}, "access": access}
                            for path, access in files.items()], ensure_ascii=False,
                           separators=(",", ":"))
-        # On Windows a backslash counts twice, and the quotes of a command line count too.
-        size = len(subprocess.list2cmdline([text]) if os.name == "nt" else os.fsencode(text))
+        size = len(os.fsencode(text))       # as on Linux, see setUp
         for role in ("work", "plan"):
             with mock.patch.object(codexopts, "_LONGEST", size):
                 self.options(role=role)
@@ -447,11 +446,15 @@ class PermissionTest(CodexTestCase):
             self.assertEqual(caught.exception.parts["path"], self.home)
             self.assertGreaterEqual(caught.exception.parts["n"], 400)
             self.options("--yolo")
-        # Windows counts signs, and those before a quote with it.
-        with mock.patch.multiple(codexopts, WINDOWS=True, _LONGEST=70):
-            codexopts._must_fit([("a", "read")])
+        # Windows counts the signs of the command line, where each quote has one before it.
+        odd = [("C:\\a \u00e9", "read")]
+        line = (r'"[{\"path\":{\"type\":\"path\",\"path\":\"C:\\a %s\"},\"access\":\"read\"}]"'
+                % "\u00e9")
+        with mock.patch.multiple(codexopts, WINDOWS=True, _LONGEST=len(line)):
+            codexopts._must_fit(odd)
+        with mock.patch.multiple(codexopts, WINDOWS=True, _LONGEST=len(line) - 1):
             with self.assertRaises(startrecord.Refused):
-                codexopts._must_fit([("a" * 6, "read")])
+                codexopts._must_fit(odd)
 
     def test_a_name_that_is_code_on_a_mac(self):
         sign = '"' if os.name != "nt" else "'"      # no name can have the real one there
