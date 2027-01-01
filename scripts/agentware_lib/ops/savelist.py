@@ -513,6 +513,19 @@ def _put_in_order(clone, go, old):
             if any(have.issuperset(gitobjects.lines(text)) for have in new)}
 
 
+def _all_gone(clone, area, known, wrote, gone):
+    """All notes of the team, or of a memory without teams, if they are all among the
+    missing ones, else None. Each new team has templates. They are no notes, so that they
+    still lie there says nothing; gone with one single note, that is the whole team too.
+    """
+    old = [f for f in known if f not in wrote and f.startswith(area)
+           and not clone.inner(f).startswith((".", "fleet/"))
+           and clone.inner(f) not in kblayout.OWN_FILES]  # memfor makes that one itself
+    notes = [f for f in old if not clone.inner(f).startswith("templates/")]
+    return next((files for files in (old, notes)
+                 if len(files) > 1 and gone.issuperset(files)), None)
+
+
 def emptied(clone, team, area, go, known, wrote, whole):
     """The deletions that wait because all known notes of the team are gone at once.
 
@@ -525,10 +538,8 @@ def emptied(clone, team, area, go, known, wrote, whole):
     hold = set(before) & gone
     if not whole:
         return hold
-    old = [f for f in known if f not in wrote and f.startswith(area)
-           and not clone.inner(f).startswith((".", "fleet/"))
-           and clone.inner(f) not in kblayout.OWN_FILES]  # memfor makes that one itself
-    if len(old) > 1 and gone.issuperset(old) and set(old) - _put_in_order(clone, go, old):
+    team_gone = _all_gone(clone, area, known, wrote, gone)
+    if team_gone and set(team_gone) - _put_in_order(clone, go, team_gone):
         hold = gone
     now = [f for f in before if clone.team_of(f) != team] + sorted(hold)
     if now != before:

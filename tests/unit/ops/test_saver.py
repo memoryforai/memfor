@@ -465,6 +465,33 @@ class DeletionThatWaitsTest(SaverTestCase):
         self.assertIn(there, told)
         self.assertLessEqual({self.plan, self.old}, self.files())
 
+    def with_templates(self):
+        """What memfor lays into each new team, or a team has made for itself."""
+        made = [self.put("teams/ops/templates/%s.md" % n, "# form %s\n" % n) for n in "ab"]
+        self.by_hand()
+        return made
+
+    def test_the_templates_that_still_lie_there_are_no_notes(self):
+        made = self.with_templates()
+        for name in (self.plan, self.old, "teams/ops/work/list.md"):
+            os.unlink(self.path(name))
+        self.assertIn("3 notes are gone from teams/ops at once",
+                      self.told(self.save("ops", self.note("ops", "new.md"))))
+        self.assertLessEqual({self.plan, self.old, *made}, self.files())
+
+    def test_one_note_and_the_templates_are_a_whole_team_too(self):
+        self.with_templates()
+        self.git("rm", "-q", self.old, "teams/ops/work/list.md")
+        self.git("commit", "-q", "-m", "one note is left")
+        for folder in ("work", "templates"):
+            shutil.rmtree(self.path("teams/ops/" + folder))
+        self.assertIn("3 notes are gone from teams/ops at once", self.told(self.save("ops")))
+        self.assertIn(self.plan, self.files())
+
+    def test_put_in_order_beside_templates(self):
+        self.with_templates()
+        self.test_a_folder_put_in_order_is_not_emptied()
+
     def test_a_folder_put_in_order_is_not_emptied(self):
         for name in ("plan.md", "old.md", "list.md"):
             self.move("teams/ops/work/" + name, "teams/ops/work/2026/" + name)

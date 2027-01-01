@@ -15997,6 +15997,7 @@
         "IGNORED",
         "LITERAL",
         "OUTSIDE",
+        "_all_gone",
         "_as_a_link",
         "_as_git_spells",
         "_candidates",

@@ -118,6 +118,19 @@ class RepositoryTest(MakeTestCase):
         self.assertEqual((answer.state, answer.notes), ("here", []))
         self.assertIn("teams/personal/learnings/note.md", self.in_git())
 
+    def test_nothing_that_it_lays_into_a_team_hides_that_all_notes_are_gone(self):
+        folder = memorymake.repository(self.place, "personal", "ana")
+        notes = [os.path.join(folder, "learnings", "%d.md" % n) for n in range(2)]
+        for note in notes:
+            with open(note, "w", encoding="utf-8") as f:
+                f.write("text of %s\n" % os.path.basename(note))
+        saver.save(self.place, "personal")
+        for note in notes:
+            os.unlink(note)
+        said = [situation for situation, _ in saver.save(self.place, "personal").notes]
+        self.assertEqual(said, ["notes gone"])
+        self.assertIn("teams/personal/learnings/1.md", self.in_git())
+
     def test_a_person_whom_git_does_not_know(self):
         os.unlink(os.path.join(self.home, ".gitconfig"))
         memorymake.repository(self.place, "personal", "ana")
