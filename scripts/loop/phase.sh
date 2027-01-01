@@ -42,6 +42,7 @@ run_phase() {
     fi
     it_wall=$(( $(date +%s) - it_t0 ))
     if [[ -n "${RUN_RECORD:-}" ]]; then check_run "$phase_name" "$output"; fi
+    require_plan
     rem=$(open_markers)
     # Per-task transition events (Task 7): diff plan.md marker states vs the prior
     # snapshot and emit one event per changed task (best-effort, never blocks).

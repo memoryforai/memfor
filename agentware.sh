@@ -162,6 +162,9 @@ if ! run_selfheal_review; then
   exit 1
 fi
 
+# The review can take long. Without its plan the run is not done (scripts/loop/markers.sh).
+require_plan
+
 # ---- PLAN STATE: DONE on success (feature 260710-plan-state-machine) ----
 # The run completed (all markers ✅, learnings promoted). Stamp running->done so
 # the terminal state is team-visible in plan.md. Best-effort: never fail an

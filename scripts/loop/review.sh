@@ -21,9 +21,9 @@
 run_selfheal_review() {
   # Toolkit / init guards — a no-op (PROCEED) when the gate cannot run, mirroring
   # run_post_hooks' early returns so an uninitialized or non-KB run is unaffected.
-  # NOTE the DOCS_DIR/KDIR equality guard: run_post_hooks re-resolves KDIR live, so
-  # if the resolver ever moves mid-run while DOCS_DIR stays on the old path, this
-  # gate silently returns PROCEED and never runs (plan task 4 records this).
+  # NOTE the DOCS_DIR/KDIR equality guard: run_post_hooks asks again for the memory only
+  # in a run that began before onboarding, and INITIALIZED is false there. In every other
+  # run KDIR stays, so this leaves out nothing but a plan in docs/design.
   [[ -x scripts/agentware ]] || return 0
   [[ "$INITIALIZED" == true ]] || return 0
   [[ -n "$KDIR" ]] || return 0

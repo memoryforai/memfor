@@ -55,6 +55,10 @@ import agentware_lib.ops.staging as staging
 import agentware_lib.ops.team as _team
 
 
+#: So O13 names the team whose agent has written into another folder.
+_DECLARES = "declares team:%s ("
+
+
 def _lint_entry(tdir, team, rel, merged_ids, err):
     """O1/O2/O4/O13 for ONE entry file under teams/<team>.
 
@@ -83,9 +87,9 @@ def _lint_entry(tdir, team, rel, merged_ids, err):
     declared = fm.get("team")
     if declared and declared != team:
         err("O13", rel_disp, 0,
-            "entry under teams/%s declares team:%s (cross-team "
+            "entry under teams/%s %scross-team "
             "contamination — an agent wrote outside its team)"
-            % (team, declared))
+            % (team, _DECLARES % declared))
     # O2 — no team-qualified id collision in the merged view.
     if eid:
         key = "%s::%s" % (res_team or team, eid)
@@ -244,19 +248,31 @@ def _lint_team_templates(teams_dir, team_names, strict, err, warnings):
                              "line": w["line"], "message": w["message"]})
 
 
-def _teams_to_look_at(teams_dir):
-    """(names, is it all of them). A session is locked to its own team."""
+def _teams_to_look_at(teams_dir, mine):
+    """(names, is it all of them). `mine` comes first, so that a number which two teams
+    use is a mistake of the other one. A session is locked to its own team."""
     if not os.path.isdir(teams_dir):
         return [], True
-    names = sorted(d for d in os.listdir(teams_dir)
-                   if os.path.isdir(os.path.join(teams_dir, d)))
+    names = sorted((d for d in os.listdir(teams_dir)
+                    if os.path.isdir(os.path.join(teams_dir, d))), key=lambda d: (d != mine, d))
     here = sessionplace.place()
     if here is None or here.team_id is None:
         return names, True
     return [n for n in names if n == here.team], len(names) < 2
 
 
-def lint_org(kdir, strict=False):
+def _neighbours(errors, mine, names):
+    """(errors that stop my team, those of the others). What is wrong in `shared/` or in
+    the member list stops everybody, and so does a note of `mine` in another folder."""
+    def is_mine(row):
+        area, _, rest = row["file"].partition("/")
+        team = rest.partition("/")[0]
+        return area != orgkeys.ORG_TEAMS_DIR or team not in names or team == mine \
+            or (row["rule"] == "O13" and _DECLARES % mine in row["message"])
+    return [e for e in errors if is_mine(e)], [e for e in errors if not is_mine(e)]
+
+
+def lint_org(kdir, strict=False, mine=None):
     """Read-only org invariant lint. Returns {ok, errors[], warnings[]}.
 
     NO-OP (ok:true) when AGENTWARE_ORG_ROOT is unset — a flat install never engages
@@ -266,7 +282,10 @@ def lint_org(kdir, strict=False):
     is a claim about the whole org tree, so team A and team B running it must get
     byte-identical reports. Keeping the parameter keeps every call site (the loop
     gate passes the resolved kdir) working while the report stays caller-neutral.
-    Only a session looks at its own team alone, and then `looked_at` names it.
+
+    `mine` is the one word that says for whom: the errors of the other teams are
+    warnings then, because a team must not be stopped by its neighbour. In a session
+    only its own team is looked at, and `looked_at` names it.
     """
     org_root = config.resolve_org_root()
     if not org_root:
@@ -278,7 +297,7 @@ def lint_org(kdir, strict=False):
         errors.append({"rule": rule, "file": file, "line": line, "message": message})
 
     teams_dir = os.path.join(org_root, orgkeys.ORG_TEAMS_DIR)
-    team_names, is_all = _teams_to_look_at(teams_dir)
+    team_names, is_all = _teams_to_look_at(teams_dir, mine)
 
     # O5 — registry.json well-formed + unique (user, team).
     reg = _team.load_registry(org_root)
@@ -291,6 +310,9 @@ def lint_org(kdir, strict=False):
     _lint_fleet_sinks(teams_dir, team_names, err)
     _lint_team_templates(teams_dir, team_names, strict, err, warnings)
 
+    if mine in team_names:
+        errors, others = _neighbours(errors, mine, team_names)
+        warnings += [dict(e, neighbour=True) for e in others]
     report = {"ok": not errors, "errors": errors, "warnings": warnings, "engaged": True}
     return report if is_all else dict(report, looked_at=team_names)
 
@@ -299,7 +321,10 @@ def cmd_org_lint(args):
     """`agentware org lint` — run lint_org; exit 1 on any error. No-op when unset."""
     strict = bool(getattr(args, "strict", False))
     as_json = getattr(args, "format", "text") == "json"
-    result = lint_org(config.require_knowledge_dir(), strict=strict)
+    kdir = config.require_knowledge_dir()
+    # The folder decides, as it does for the memory: a team in the settings may be another.
+    mine = config._infer_team_from_kdir(kdir) or config.resolve_team()
+    result = lint_org(kdir, strict=strict, mine=mine)
     if as_json:
         json.dump(result, sys.stdout, ensure_ascii=False, indent=2)
         sys.stdout.write("\n")
@@ -312,6 +337,10 @@ def cmd_org_lint(args):
                  len(result["errors"]), len(result["warnings"])))
         for e in result["errors"]:
             print("  [%s] %s:%s — %s" % (e["rule"], e["file"], e["line"], e["message"]))
+        for w in result["warnings"]:
+            if w.get("neighbour"):
+                print("  warning, not of your team: [%s] %s:%s — %s"
+                      % (w["rule"], w["file"], w["line"], w["message"]))
         if "looked_at" in result:
             print("  looked at %s only: this session is locked to it"
                   % ", ".join(result["looked_at"]))

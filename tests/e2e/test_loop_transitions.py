@@ -238,6 +238,28 @@ class LoopTransitionTest(unittest.TestCase):
         self.assertEqual(terminals[0]["max"], 1)
         self.assertEqual(terminals[0]["promise_status"], "pending")
 
+    def test_a_plan_that_disappears_ends_the_run_as_failed(self):
+        """In whatever phase its folder goes: never "done", never "fully complete"."""
+        for phase in ("loop-pre", "loop-main", "loop-post"):
+            with self.subTest(phase=phase):
+                self._write_cli(FAKE_CLI + 'if [[ "$AGENTWARE_STAGE" == %s ]]; then\n'
+                                '  mv "$(dirname "$FAKE_PLAN")" "$(dirname "$FAKE_PLAN")/../../away.%s"\nfi\n'
+                                % (phase, phase))
+                os.makedirs(self.docs, exist_ok=True)
+                with open(self.plan, "w", encoding="utf-8") as f:
+                    f.write(PLAN_MD)
+                if os.path.exists(self.metrics):
+                    os.remove(self.metrics)
+                proc = self._run(self._env())
+                self.assertEqual(proc.returncode, 1, proc.stdout)
+                self.assertIn("the plan of this run is gone or empty", proc.stdout)
+                self.assertNotIn("fully complete", proc.stdout)
+                term, = [e for e in self._read_events() if e.get("event") == "terminal"]
+                self.assertEqual((term["outcome"], term["promise_status"], term["tasks_done"]),
+                                 ("unknown", "pending", 0))
+                self.assertEqual(set(term), TERMINAL_KEYS | {
+                    "gen_ai.operation.name", "gen_ai.system"})
+
 
 if __name__ == "__main__":
     unittest.main()

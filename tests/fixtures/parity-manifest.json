@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 692,
+    "rows": 694,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 133,
@@ -42,7 +42,7 @@
       "dream_maintenance": 7,
       "env_config": 83,
       "evaluation_quality": 4,
-      "kb_integrity": 110,
+      "kb_integrity": 112,
       "loop_orchestration": 7,
       "modularity": 37,
       "org_team": 7,
@@ -51,13 +51,13 @@
       "test_corpus": 256
     },
     "by_status": {
-      "required": 681,
+      "required": 683,
       "excluded": 5,
       "superseded": 6
     },
     "by_verification": {
       "generated": 485,
-      "curated": 202,
+      "curated": 204,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -3428,6 +3428,27 @@
       }
     },
     {
+      "id": "cli:a-run-without-its-plan-has-failed",
+      "dimension": "kb_integrity",
+      "capability": "A plan.md that is gone ends a run with an error (`scripts/loop/markers.sh`), and the gates at its end ask in the memory with which it began",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.integration.test_loop_guards",
+        "mutation": "answer 0 open tasks for a plan that is not there: the run says that it is complete",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/loop/markers.sh",
+          "find": "  [[ -f \"$DOCS_DIR/plan.md\" && -s \"$DOCS_DIR/plan.md\" ]] || return 1",
+          "replace": "  true"
+        }
+      }
+    },
+    {
       "id": "cli:a-text-on-windows-comes-from-a-file",
       "dimension": "kb_integrity",
       "capability": "scripts/agentware.cmd and scripts/memfor.cmd start our programs from PowerShell and `cmd`; learn, decide, relate and prefer are refused there without `--args-file`",
@@ -3529,6 +3550,27 @@
           "path": "scripts/agentware_lib/ops/statuscmd.py",
           "find": "import os\n",
           "replace": "import os\nimport subprocess\n\n\ndef _second():\n    subprocess.run([\"claude\"])\n"
+        }
+      }
+    },
+    {
+      "id": "cli:org-lint-stops-nobody-for-a-neighbour",
+      "dimension": "kb_integrity",
+      "capability": "What `org lint` finds in the files of another team is a warning for mine, and a session looks at its own team only",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_orglint",
+        "mutation": "count the mistakes of every team: the runs of all teams stand still until one of them has mended its file",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/orglint.py",
+          "find": "    if mine in team_names:",
+          "replace": "    if False:"
         }
       }
     },

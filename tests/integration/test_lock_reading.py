@@ -244,7 +244,8 @@ class ListsTest(ReadingTestCase):
             self.assertIn("locked to ops", said)
 
     def test_the_check_of_a_whole_repository(self):
-        """In a session `org lint` looks at its own team, and says so."""
+        """In a session `org lint` looks at its own team, and says so. In a terminal it looks
+        at every team, and only the mistakes of the own one stop somebody."""
         self.write(os.path.join(self.ui, "learnings", "secret.md"),
                    "---\nid: learn-secret\nteam: black\n---\n\n%s\n" % CLOSED)
         code, said = self.ours("org", "lint")
@@ -252,9 +253,12 @@ class ListsTest(ReadingTestCase):
         self.assertNotIn("teams/ui", said)
         self.new_terminal()
         code, said = self.ours("--team", "ops", "org", "lint", env={})
-        self.assertEqual(code, 1, said)
-        self.assertIn("teams/ui/learnings/secret.md", said)
+        self.assertEqual(code, 0, said)
+        self.assertIn("warning, not of your team: [O13] teams/ui/learnings/secret.md", said)
         self.assertNotIn("looked at", said)
+        code, said = self.ours("--team", "work/ui", "org", "lint", env={})
+        self.assertEqual(code, 1, said)
+        self.assertIn("  [O13] teams/ui/learnings/secret.md", said)
 
     def test_the_same_check_and_a_link(self):
         """What all teams share can hold one, and so can the folder of the runs."""

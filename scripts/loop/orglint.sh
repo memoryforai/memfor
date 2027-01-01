@@ -12,6 +12,9 @@
 # spawn and again AFTER the run, so a write that violated one fails loud before the
 # KB commit rather than after it.
 #
+# What is wrong in the files of another team is a warning in that report and stops nobody
+# here: a team must not wait for its neighbour (agentware_lib.ops.orglint).
+#
 # ---- THREE NO-OPS, IN PRECEDENCE ORDER — each one load-bearing ----
 #
 #  1. KILL SWITCH. AGENTWARE_DISABLE_ORG_LINT skips the gate, logged, never silent.

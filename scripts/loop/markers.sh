@@ -12,10 +12,26 @@
 # stay byte-identical to PLAN_TASK_MARKER_RE in scripts/agentware (the linter derives
 # its Python form from those same POSIX-ERE bytes). The byte-identity is pinned by the
 # contract test in tests/unit/ops/test_plan_lint.py (locates this line by the `⬜|🟡` token).
+#
+# Without a plan.md, or with an empty one, there is no number: it says nothing and returns 1.
+# "0" would mean that everything is done.
 open_markers() {
   local n
+  [[ -f "$DOCS_DIR/plan.md" && -s "$DOCS_DIR/plan.md" ]] || return 1
   n=$(grep -cE '^[[:space:]]*-[[:space:]]*(⬜|🟡)[[:space:]]*\*\*[0-9]' "$DOCS_DIR/plan.md" 2>/dev/null || true)
   echo "${n:-0}"
+}
+
+# require_plan — after every step, and before the run is called done: a run whose plan is
+# gone (its folder was moved or deleted, the memory is no longer there, the file is empty)
+# has failed. It is never "nothing left to do".
+require_plan() {
+  [[ ! -f "$DOCS_DIR/plan.md" || ! -s "$DOCS_DIR/plan.md" ]] || return 0
+  echo "Error: the plan of this run is gone or empty: $DOCS_DIR/plan.md"
+  echo "The run is NOT complete. Put the plan back and run it again."
+  LOOP_OUTCOME="unknown"
+  notify "stopped, its plan is gone"
+  exit 1
 }
 
 # snapshot_task_states — print "<task_id> <state>" lines for EVERY plan.md task
@@ -117,8 +133,11 @@ current_task_model() {
 # entrypoint turns this gate into an unconditional PASS with nothing turning red.
 learnings_promoted() {
   [[ -x scripts/agentware ]] || return 0
-  local kdir
-  kdir="$(scripts/agentware config --knowledge-dir-only 2>/dev/null || true)"
+  local kdir="${KDIR:-}"
+  # The memory of a run stays the same. Only one that began before onboarding looks again.
+  if [[ "${INITIALIZED:-false}" != true ]]; then
+    kdir="$(scripts/agentware config --knowledge-dir-only 2>/dev/null || true)"
+  fi
   [[ -n "$kdir" && -f "$kdir/.initialized" ]] || return 0
   # Worklog-presence gate (Task 4, 260710-learning-repair-p1). A loop that
   # ACTUALLY RAN a task this session (LOOP_ITERATIONS_USED >= 1) MUST have left a
