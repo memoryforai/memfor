@@ -212,8 +212,13 @@ class SkillTest(StartTestCase):
         self.held("ours", self.ops)
         ours = self.skill("ours")
         self.write(self.ops + "/skills/lent/SKILL.md", "x")
-        self.write(self.ops + "/skills/older/SKILL.md", "another text than the approved one")
+        # Changed since it was approved, and from before the ids: ui has one of that name too,
+        # so nobody knows. The other one only ops can have.
+        for memory in (self.ops, self.work + "/teams/ui"):
+            self.write(memory + "/skills/older/SKILL.md", "another text than the approved one")
         older = self.skill("older")
+        self.write(self.ops + "/skills/changed/SKILL.md", "another text than the approved one")
+        changed = self.skill("changed")
         self.skill("theirs")
         mine = self.skill("mine", team_id="id-ops")
         lent = self.skill("lent", self.folder("cache"), team_id="id-ui")
@@ -221,7 +226,8 @@ class SkillTest(StartTestCase):
         found = closedplaces.foreign_skills(self.record())
         self.assertEqual(found, {"lent": lent, "older": older, "theirs": os.path.join(
             self.home, ".claude", "skills", "theirs")})
-        self.assertEqual(closedplaces.own_skills(self.record()), {"mine": mine, "ours": ours})
+        self.assertEqual(closedplaces.own_skills(self.record()), {
+            "mine": mine, "ours": ours, "changed": changed})
         lock = skillowner.load(self.ops)
         self.assertEqual(sorted(lock.others), sorted([*found, "asked"]))
 

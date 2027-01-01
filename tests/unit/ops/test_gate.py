@@ -100,6 +100,12 @@ class StartTest(GateTestCase):
         """The hook of the engine gets the same answer, and notes nothing itself."""
         sources = ("startup", "clear", "resume", "compact", None)
         self.assertEqual([self.no_page(s) for s in sources], [None] * 5)
+        # Who has one memory sees it whatever this or another version of Claude Code sends.
+        for given in ("{}", '{"session_id": "s1"}', "no json"):
+            self.assertIsNone(gate.no_page(given), given)
+        startrecord.note_chat(CHAT, self.record(TEAM_ID="id-gone"))
+        self.assertIsNone(self.no_page("resume"))
+        os.remove(os.path.join(startrecord.chats(), CHAT))
         self.more_memories()
         self.assertEqual([self.no_page(s) for s in sources[:2]], [None] * 2)
         for source in sources[2:]:

@@ -167,7 +167,10 @@ class TwinLookupTest(ShellTestCase):
 class HookTest(ShellTestCase):
 
     def hook(self, name, env, **event):
-        event = dict({"session_id": CHAT, "prompt": "marker", "tool_name": "Bash",
+        """`source` always stands there when a chat begins: without it nobody knows whether
+        the chat is an older one, and with two teams it would not see the page."""
+        event = dict({"session_id": CHAT, "source": "startup", "prompt": "marker",
+                      "tool_name": "Bash",
                       "tool_input": {"command": "agentware recall x"},
                       "transcript_path": self.write(os.path.join(self.shop, "t.jsonl"),
                                                     "{}\n"), "cwd": self.shop}, **event)
@@ -290,6 +293,23 @@ class HookTest(ShellTestCase):
                 said = self.hook("session-start.sh", dict(env, OSTYPE=system))
                 self.assertEqual("STATUS: initialized" in said, env is inside, said)
                 self.assertEqual(line in said, env is inside and system == "cygwin", said)
+
+    def test_with_one_memory_the_page_comes_whatever_the_event_holds(self):
+        """An older Claude Code names no `source`, and its chats can have another number."""
+        ops, place = self.ready(self.memory("work", "ops")), startrecord.home()
+        self.write(os.path.join(ops, "MAIN.md"), "the page of ops\n")
+        inside = self.session(cases.ALIVE)
+        with open(os.path.join(place, "settings.json"), encoding="utf-8") as f:
+            data = json.load(f)
+        row = data["repositories"]["work"]
+        row["teams"] = {n: t for n, t in row["teams"].items() if t == "ops"}
+        data["repositories"] = {"work": row}
+        self.write(os.path.join(place, "settings.json"), json.dumps(data))
+        teams = os.path.dirname(ops)
+        for other in set(os.listdir(teams)) - {"ops"}:
+            os.rename(os.path.join(teams, other), os.path.join(self.shop, other))
+        self.assertIn("the page of ops", self.hook(
+            "session-start.sh", inside, source="", session_id="s1"))
 
     def test_a_page_that_leads_into_another_memory_is_not_shown(self):
         """A pull can bring a link. The start of a chat shows three files of the memory."""

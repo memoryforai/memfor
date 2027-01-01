@@ -140,6 +140,8 @@ def no_page(given):
         except mysettings.Unusable:
             pass
         strict = mayuse.others(record, settings)
+        if not strict:  # one memory: whatever Claude Code sends, there is no other page
+            return None
         _may_go_on(json.loads(given), record, strict)
         return None
     except Exception as exc:  # noqa: BLE001 — as in called()

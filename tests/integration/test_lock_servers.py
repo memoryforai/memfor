@@ -23,6 +23,7 @@ from unittest import mock
 import agentware_dashboard.httpserver as httpserver
 import agentware_dashboard.routes as routes
 
+CHAT = "0a1b2c3d-1111-4222-8333-444455556666"
 
 
 class ServersTest(MatrixTestCase):
@@ -53,7 +54,8 @@ class ServersTest(MatrixTestCase):
     def page(self, env):
         done = subprocess.run(
             [BASH, os.path.join(REPO_ROOT, "scripts", "hooks", "session-start.sh").replace(
-                "\\", "/")], input=b'{"session_id": "s1", "source": "startup"}',
+                "\\", "/")], input=json.dumps(
+                    {"session_id": CHAT, "source": "startup"}).encode(),
             env=dict(os.environ, **env), cwd=self.shop, stdout=subprocess.PIPE,
             stderr=subprocess.PIPE)
         self.assertEqual(done.returncode, 0, done.stderr)
