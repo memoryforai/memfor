@@ -1,8 +1,9 @@
 """agentware_lib.ops.formerly — what git said of a team's folder under its old name (layer: ops).
 
-Owns: left(), the folders from which a team has gone; last_state(), the newest state in which
-this clone still had the team in that folder; and held_back(), which files the ignore lists and
-the filters of that state would have kept here or changed.
+Owns: left(), the folders from which a team has gone; last_state(), the state that was open
+here before that; of_others(), those in which a folder was still another team's; and
+held_back() and held_by_any(), which files the ignore lists and the filters of such a state
+would have kept here or changed.
 Does NOT own: the name that a team has now (agentware_lib.ops.fetchedlook.name_now); what the
 lists of today say (agentware_lib.ops.savelist); what becomes of such a file
 (agentware_lib.ops.savehidden).
@@ -28,26 +29,77 @@ import agentware_lib.ops.gitobjects as gitobjects
 _LISTS = (".gitignore", ".gitattributes")
 
 
-def left(clone):
-    """The teams whose folder here has no id, sorted: another name can have come for them."""
+def _folders(clone, with_id):
     top, names = clone.on_disk(clone.pre + orgkeys.ORG_TEAMS_DIR), []
     if not clone.flat:
         with contextlib.suppress(OSError):
             with os.scandir(top) as found:
                 names = sorted(e.name for e in found if e.name[0] != "." and e.is_dir()
-                               and not os.path.lexists(os.path.join(e.path, teamid.FILE)))
+                               and os.path.lexists(os.path.join(
+                                   e.path, teamid.FILE)) == with_id)
     return names
 
 
-def last_state(clone, folder, number):
-    """The newest commit that was open here with the id `number` in `folder`, or None: this
-    is a fresh clone, or the log is switched off or too old.
+def left(clone):
+    """The teams whose folder here has no id, sorted: another name can have come for them."""
+    return _folders(clone, False)
+
+
+def with_an_id(clone):
+    """The teams whose folder here has one, sorted."""
+    return _folders(clone, True)
+
+
+def _ids(clone, folder, commits):
+    """{commit: the id that it has in this folder, or None}."""
+    every = list(dict.fromkeys(commits))
+    return {c: teamid.first_line(text) for c, text in zip(every, gitobjects.blobs(
+        clone.top, ["%s:%s%s" % (c, folder, teamid.FILE) for c in every]))}
+
+
+def id_in(clone, commit, folder):
+    return _ids(clone, folder, [commit])[commit]
+
+
+def _changes(clone, folder, now=None):
+    """[(commit, its id)]: what was open here just before the folder stopped being the one of
+    that team, the newest first. What somebody has only looked at, with `git checkout`, comes
+    last. `now`: the id there today. None: git keeps no log here.
     """
-    said = gitenv.asked(clone.top, "reflog", "show", "--format=%H", "HEAD", "--")
-    commits = list(dict.fromkeys((said or "").split()))
-    ids = gitobjects.blobs(clone.top, ["%s:%s%s" % (c, folder, teamid.FILE) for c in commits])
-    return next((commit for commit, text in zip(commits, ids)
-                 if teamid.first_line(text) == number), None)
+    said = gitenv.asked(clone.top, "reflog", "show", "--format=%H %gs", "HEAD", "--")
+    log = [row.partition(" ")[::2] for row in (said or "").split("\n") if row]
+    ids, newer, left_by, out = _ids(clone, folder, [c for c, _ in log]), now, "", []
+    for commit, words in log:
+        if ids[commit] and ids[commit] != newer:
+            out.append((left_by.startswith("checkout:"), commit, ids[commit]))
+        newer, left_by = ids[commit], words
+    return [row[1:] for row in sorted(out, key=lambda row: row[0])] if log else None
+
+
+def last_state(clone, folder, number):
+    """The commit that was open here before the team with the id `number` left `folder`, or
+    None: this is a fresh clone, or the log is switched off or too old.
+    """
+    return next((c for c, id_ in _changes(clone, folder) or () if id_ == number), None)
+
+
+def of_this(clone, folder, number):
+    """All states that last_state() chooses from: each can have had other lists."""
+    return list(dict.fromkeys(c for c, id_ in _changes(clone, folder) or () if id_ == number))
+
+
+def of_others(clone, folder, now, noted):
+    """The states that were open here just before `folder` stopped being the one of another
+    team than `now`, its id today or "". Without a log: `noted`, the last one that memfor has
+    seen, and the newest one in the history.
+    """
+    rows = _changes(clone, folder, now or None)
+    if rows is None:
+        said = gitenv.asked(clone.top, "--literal-pathspecs", "log", "--format=%P", "HEAD",
+                            "--", folder + teamid.FILE)
+        ids = _ids(clone, folder, [noted] * bool(noted) + (said or "").split())
+        rows = [(c, id_) for c, id_ in ids.items() if id_ and id_ != now][:2]
+    return list(dict.fromkeys(c for c, id_ in rows if id_ != now))
 
 
 def _above(files):
@@ -96,10 +148,25 @@ def held_back(clone, commit, files):
     return out
 
 
+def held_by_any(clone, commits, files):
+    """The same for several states. If they do not agree on the filter, it is as good as
+    ignored: there is no right one."""
+    out = {}
+    for commit in commits:
+        for path, how in held_back(clone, commit, files).items():
+            out[path] = how if out.get(path, how) == how else ""
+    return out
+
+
 _EXPORTS = [
     "left",
+    "with_an_id",
+    "id_in",
     "last_state",
+    "of_this",
+    "of_others",
     "held_back",
+    "held_by_any",
 ]
 
 __all__ = list(_EXPORTS)

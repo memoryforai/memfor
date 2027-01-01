@@ -336,6 +336,12 @@ Part 2:
   open a new one.
 - **A chat that is opened out of a run keeps two variables of it**, `AGENTWARE_LIVE_LOG` and `AGENTWARE_ORIGIN`, so
   memfor can take it for a part of the run in its counts. Read in the code, not tried.
+- **A folder of a team that somebody makes by hand, with a name that a renamed team had before,** is taken for
+  that team: its notes go to the new name, and are sent there. `agentware team create NAME` begins a team of its
+  own.
+- **What lay in the folder of a team before the name went to another team** waits if an ignore list or a filter
+  of then held it back. git's own log of this clone says which lists those were. Where that log is switched off
+  or too old, the last state that memfor has seen is asked, and the history.
 - **If `memfor setup repo NAME --address PLACE --as-one` is refused by the place,** nothing was sent, but the
   history here is one commit already. The answer does not say that. The notes are all there.
 

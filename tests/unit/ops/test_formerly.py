@@ -25,6 +25,7 @@ class LeftTest(RenamedTestCase):
         self.put("teams/a file.md", "x\n")
         self.news()
         self.assertEqual(formerly.left(self.clone), ["ui"])
+        self.assertEqual(formerly.with_an_id(self.clone), ["ops", "ux"])
 
 
 class LastStateTest(RenamedTestCase):
@@ -63,7 +64,74 @@ class LastStateTest(RenamedTestCase):
         self.assertIsNone(self.asked())
 
 
+class StatesTest(RenamedTestCase):
+    """Every state in which the folder was still a team's counts: each can have had other
+    lists."""
+
+    def head(self):
+        return self.git("rev-parse", "HEAD")
+
+    def setUp(self):
+        super().setUp()
+        self.was = self.head()
+        self.number = formerly.id_in(self.clone, "HEAD", FOLDER)
+
+    def another_team_comes(self, number="id-new"):
+        self.he_renames()
+        self.he({FOLDER + ".team-id": number + "\n"})
+        self.news()
+
+    def others(self, now="id-new", noted=None):
+        return formerly.of_others(self.clone, FOLDER, now, noted)
+
+    def test_before_another_team_had_it(self):
+        self.assertEqual(self.others(self.number), [], "it is this team's all the time")
+        self.another_team_comes()
+        self.assertEqual(self.others(), [self.was])
+        self.assertEqual(formerly.of_this(self.clone, FOLDER, self.number), [self.was])
+        self.assertEqual(self.others("id-of-a-third"), [self.head(), self.was])
+        self.saves("ops", self.note("ops", "a.md"))
+        self.assertEqual(self.others(), [self.was])
+
+    def test_what_was_only_looked_at_comes_last(self):
+        self.saves("ops", self.note("ops", "a.md"))
+        mine = self.head()
+        self.another_team_comes()
+        now = self.git("rev-parse", "--abbrev-ref", "HEAD")
+        self.git("checkout", "-q", "--detach", self.was)
+        self.git("checkout", "-q", now)
+        self.assertEqual(self.others(), [mine, self.was])
+        self.assertEqual(formerly.last_state(self.clone, FOLDER, self.number), mine)
+
+    def test_without_a_log(self):
+        """The state that memfor has noted, and the one in the history."""
+        self.saves("ops", self.note("ops", "a.md"))
+        noted = self.head()
+        self.another_team_comes()
+        for name in ("HEAD", "refs/heads/main"):
+            os.unlink(self.path(".git/logs/" + name))
+        self.assertEqual(self.others(noted=noted)[0], noted)
+        found = self.others()
+        self.assertEqual([formerly.id_in(self.clone, c, FOLDER) for c in found],
+                         [self.number] * len(found))
+        self.assertTrue(found)
+        self.assertEqual(formerly.of_this(self.clone, FOLDER, self.number), [])
+
+
 class HeldBackTest(RenamedTestCase):
+
+    def test_two_states_that_do_not_agree(self):
+        """Any of them that ignored the file counts, and with two filters there is no right
+        one."""
+        commits, name = [], [FOLDER + "work/%s.md" % n for n in "abc"]
+        for text in ("a.md filter=lock\nb.md filter=lock\n", "a.md filter=lock\nb.md filter=key\n"):
+            self.put(".gitattributes", text)
+            self.put(".gitignore", "c.md\n" if not commits else "")
+            self.by_hand("lists")
+            commits.append(self.git("rev-parse", "HEAD"))
+        self.assertEqual(formerly.held_by_any(self.clone, commits, name),
+                         dict(zip(name, ("lock", "", ""))))
+        self.assertEqual(formerly.held_by_any(self.clone, [], name), {})
 
     def test_every_list_of_then_and_no_other(self):
         for place, text in ((".gitignore", "/teams/ui/work/top.md\n*.secret\n"),

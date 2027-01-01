@@ -12691,9 +12691,17 @@
     {
       "anchor_symbols": [
         "_above",
+        "_changes",
+        "_folders",
+        "_ids",
         "held_back",
+        "held_by_any",
+        "id_in",
         "last_state",
-        "left"
+        "left",
+        "of_others",
+        "of_this",
+        "with_an_id"
       ],
       "depended_on_by": [
         "agentware_lib.ops.savehidden",
@@ -12709,7 +12717,7 @@
       "layer": "ops",
       "name": "agentware_lib.ops.formerly",
       "not_owns": "the name that a team has now (agentware_lib.ops.fetchedlook.name_now); what the lists of today say (agentware_lib.ops.savelist); what becomes of such a file (agentware_lib.ops.savehidden).",
-      "owns": "left(), the folders from which a team has gone; last_state(), the newest state in which this clone still had the team in that folder; and held_back(), which files the ignore lists and the filters of that state would have kept here or changed.",
+      "owns": "left(), the folders from which a team has gone; last_state(), the state that was open here before that; of_others(), those in which a folder was still another team's; and held_back() and held_by_any(), which files the ignore lists and the filters of such a state would have kept here or changed.",
       "path": "scripts/agentware_lib/ops/formerly.py",
       "test_file": "tests/unit/ops/test_formerly.py",
       "test_file_present": true,
