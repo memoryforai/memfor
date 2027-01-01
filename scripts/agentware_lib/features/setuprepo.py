@@ -74,6 +74,7 @@ class Entry:
         self.teams = teams            # {name of the folder: its id}
         self.clone = clone
         self.said = []                # what a person reads when it is done
+        self.instead = False          # of another memory that was entered in this folder
 
     def tell(self, situation, **parts):
         self.said.append(saysetup.told(situation, **parts))
@@ -148,8 +149,10 @@ class Entry:
             memorymake.initialized(folder, self.me)
 
     def _enter(self, data, more):
+        self.instead = _fits(data, self.name, self.folder, self.teams, self.instead)
+        if self.instead:
+            _forget(data, self.name)
         known = data.get("repositories", {}).get(self.name)
-        _fits(data, self.name, self.folder, self.teams)
         mysettings.enter_repository(data, self.name, self.folder, self.me)
         for team, id_ in self.teams.items():
             mysettings.enter_team(data, self.name, id_, team)
@@ -249,9 +252,10 @@ def _registry(folder):
     return mysettings.repository_in(folder).registry()
 
 
-def look(name, folder, me=None, data=None):
+def look(name, folder, me=None, data=None, instead=False):
     """What `setup repo NAME FOLDER --me HANDLE` would enter -> Entry. Stop, or
-    mysettings.Unusable, if it cannot be; nothing was changed then."""
+    mysettings.Unusable, if it cannot be; nothing was changed then. `instead`: also if another
+    memory was entered under this name in the same folder."""
     folder = os.path.expanduser(folder)
     if not os.path.isdir(folder):
         raise Stop("no memory there", path=folder)
@@ -267,8 +271,9 @@ def look(name, folder, me=None, data=None):
         os.path.join(folder, orgkeys.ORG_TEAMS_DIR, t))}
     if there and not teams:
         raise mysettings.Unusable("team gone", team=there[0], repository=name, path=folder)
-    _fits(data or {}, name, folder, teams)
-    return Entry(name, folder, me, teams, clone)
+    entry = Entry(name, folder, me, teams, clone)
+    entry.instead = _fits(data or {}, name, folder, teams, instead)
+    return entry
 
 
 def _who(rows, me, known, folder, name):
@@ -305,8 +310,31 @@ def _id(clone, folder, team):
         raise Stop("shallow", path=folder) from None
 
 
-def _fits(data, name, folder, teams):
-    """The name is free, or this is the new folder of the memory that has it."""
+def _forget(data, name):
+    """The memory that was entered under this name cannot be opened as long as another one lies
+    in its folder. Its row goes, and a default that was one of its teams."""
+    gone = set(data["repositories"].pop(name).get("teams") or {})
+    default = data.get("default", {})
+    if default.get("team_id") in gone:
+        del default["team_id"]
+
+
+def _another(row, name, folder, ids, instead):
+    """Is this another memory than the one that has the name? Only in the same folder, and if
+    the person said so (`instead`): then the other one cannot be opened anyway."""
+    theirs = set(row.get("teams") or {})
+    if not (theirs and ids) or theirs & ids:
+        return False
+    if not mysettings.same_folder(folder, row.get("folder") or ""):
+        raise Stop("another memory", repository=name, old=row.get("folder"))
+    if not instead:
+        raise Stop("another one there", repository=name, path=folder)
+    return True
+
+
+def _fits(data, name, folder, teams, instead=False):
+    """The name is free, or this is the new folder of the memory that has it -> _another()."""
+    another = False
     if not mysettings.may_name(name):
         raise Stop("bad name", word=name)
     ids = set(teams.values())
@@ -314,13 +342,13 @@ def _fits(data, name, folder, teams):
         row = row if isinstance(row, dict) else {}
         theirs = set(row.get("teams") or {})
         if other == name:
-            if theirs and ids and not theirs & ids:
-                raise Stop("another memory", repository=name, old=row.get("folder"))
+            another = _another(row, name, folder, ids, instead)
         elif mysettings.same_folder(folder, row.get("folder") or ""):
             raise Stop("entered already", path=folder, repository=other)
         elif theirs & ids:
             raise Stop("entered elsewhere", path=folder, repository=other,
                        old=row.get("folder"))
+    return another
 
 
 # --- the branch -----------------------------------------------------------------------

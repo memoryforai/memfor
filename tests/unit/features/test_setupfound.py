@@ -36,6 +36,11 @@ class LookTest(SetupTestCase):
         os.environ["AGENTWARE_ORG_ROOT"] = gone = os.path.join(self.tmp, "gone")
         self.assertEqual(setupfound.look(), ([flat], [root], [gone], None))
 
+    def test_a_team_that_is_gone_from_a_memory_that_is_there(self):
+        root = self.memory()
+        self.write(self.old_config, "AGENTWARE_KNOWLEDGE_DIR=%s/teams/ui\n" % root)
+        self.assertEqual(setupfound.look(), ([], [root], [], None))
+
     def test_a_folder_without_a_note_is_no_memory(self):
         flat = self.folder("home", "notes")
         self.write(flat + "/.gitignore", "x\n")

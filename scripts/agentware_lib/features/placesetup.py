@@ -427,6 +427,16 @@ def _entered(entry):
 
 
 # --- setup repo -----------------------------------------------------------------------
+def _came(entry, old):
+    """The memory that is entered now, and what the name meant before: `old` is its folder."""
+    said = [_entered(entry)]
+    if entry.instead:
+        said.append(saysetup.told("another one before", repository=entry.name))
+    if old and not mysettings.same_folder(old, entry.folder):
+        said.append(saysetup.told("moved from", old=old))
+    return said
+
+
 def _wish(options):
     """Where the second copy goes, or None if no address was typed."""
     address = options.get("--address")
@@ -445,7 +455,7 @@ def _repo(words, said):
     if not folder:
         raise Refused("no repository", word=name, add=True,
                       repositories=sorted(data.get("repositories", {})))
-    entry = setuprepo.look(name, folder, words.options.get("--me"), data)
+    entry = setuprepo.look(name, folder, words.options.get("--me"), data, instead=True)
     before = setupbefore.Before(data, setupfound.look())
     before.may_enter([entry])
     changed = bool(entry.missing(data) or before.rows())
@@ -456,9 +466,7 @@ def _repo(words, said):
         finally:
             said += entry.said
     said += before.told()
-    said.insert(0, _entered(entry))
-    if old and not mysettings.same_folder(old, entry.folder):
-        said.insert(1, saysetup.told("moved from", old=old))
+    said[:0] = _came(entry, old)
     data = mysettings.load()
     mine = mysettings.teams(data)
     if len(mine) > 1 and "team_id" not in data.get("default", {}) and not data.get("flat"):

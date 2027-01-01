@@ -9,7 +9,9 @@ from tests.unit.features._setup_support import SetupTestCase
 import os
 import types
 import unittest
+from unittest import mock
 
+import agentware_lib.core.say as say
 import agentware_lib.features.setupbefore as setupbefore
 import agentware_lib.features.setupfound as setupfound
 from agentware_lib.core.saysetup import Stop
@@ -51,6 +53,36 @@ class BeforeTest(SetupTestCase):
         self.assertEqual(self.stops(self.entry(self.work, "ui")), "today's team")
         os.rename(self.work + "/teams/ops", self.work + "/teams/.ops")
         self.assertEqual(self.stops(self.entry(self.work, "ui")), "today's team gone")
+
+    def refusal(self, *entries):
+        """Its situation, and the line that it prints."""
+        with self.assertRaises(Stop) as got:
+            self.now.may_enter(list(entries))
+        return got.exception.situation, str(got.exception).split("again:  ")[1].split("\n")[0]
+
+    def test_a_team_with_another_name_since_a_pull(self):
+        """What git does not know stays in the old folder, so that one is still there."""
+        self.registry(self.work, [("design", "ana"), ("ui", "ana")])
+        self.assertEqual(self.refusal(self.entry(self.work, "design", "ui")), (
+            "today's team, no such one", say.suggest(("agentware", "config", "--set-team", "TEAM"))))
+
+    def test_the_line_changes_the_name_that_leads_there(self):
+        gone, mine = (os.path.join(self.work, "teams", name) for name in ("late", "TEAM"))
+        for said, line in (
+                ({}, ("agentware", "config", "--set-knowledge-dir", mine)),
+                ({"AGENTWARE_KNOWLEDGE_DIR": gone}, ("export", "AGENTWARE_KNOWLEDGE_DIR=" + mine)),
+                ({"AGENTWARE_ORG_ROOT": self.work, "AGENTWARE_TEAM": "late"},
+                 ("export", "AGENTWARE_TEAM=TEAM"))):
+            with self.subTest(said=said), mock.patch.dict(os.environ, said):
+                self.before(**({"AGENTWARE_USER_HANDLE": "ana"} if said else
+                               {"AGENTWARE_KNOWLEDGE_DIR": gone}))
+                self.assertEqual(self.refusal(self.entry(self.work, "ops", "ui")),
+                                 ("today's team gone", say.suggest(line)))
+
+    def test_a_variable_that_leads_to_a_team_of_others(self):
+        """It goes on leading there, so nothing has to be said."""
+        os.environ.update(AGENTWARE_ORG_ROOT=self.work, AGENTWARE_TEAM="web")
+        self.before().may_enter([self.entry(self.work, "ops", "ui")])
 
     def test_from_the_first_entry_on_the_settings_decide(self):
         for data in ({"repositories": {"x": {}}}, {"flat": "/x"}):

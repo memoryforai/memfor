@@ -24,8 +24,10 @@ this repository.
 - **`memfor`** opens Claude Code or Codex in your project with your memory. With more than
   one team, `--team`, `--repo` and `--harness` say which.
 - **`memfor setup`** sets up a computer: it makes a memory or enters the one you have, asks
-  once, and never deletes one. It can be typed again at any time. If it stops halfway, your
-  commands go on where they did.
+  once, and never deletes one. It can be typed again at any time. If it stops halfway, no
+  note goes into another memory than before. Until you type it again, a run can be refused, and
+  with several teams a command that saves without naming one; the refusal prints the line that
+  helps.
 - **`memfor status`** says where your notes go, what is not in git or not sent and why, and
   whether the other memories are closed to your chat by a wall or only by a guard.
 - **A chat belongs to one memory from its start to its end**, with all it starts: helpers,
@@ -127,7 +129,8 @@ older versions pay no attention to them.
   `memfor setup repo`, and you had one until then, that chat can read the new notes until you
   close it. memfor says so at your next prompt. The next chat cannot.
 - **With several teams, a chat of Claude Code can read the plans** that chats of your other
-  teams have left in `~/.claude/plans`, and long texts that were pasted there.
+  teams have left in `~/.claude/plans`, and long texts that were pasted into them, which
+  Claude Code keeps in `~/.claude/paste-cache`.
 - **With several memories, a chat of Claude Code does not go on after the left arrow** has
   moved it into the background. It gets a new number there, and nothing says yet from which
   chat it comes, so memfor refuses it, also when you open it again. Your notes are safe. The

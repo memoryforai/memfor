@@ -44,6 +44,37 @@ class EnterTest(SetupTestCase):
         self.assertNotIn("team", said)
         self.assertEqual(whichteam.decide(whichteam.READ).team, "ops")
 
+    def test_another_memory_in_the_same_folder(self):
+        """A drive that was away: a new memory was begun in the empty folder on which it hangs,
+        and now it is connected again. One line opens it, and nothing is deleted."""
+        root = self.memory("kb", ("ops",), server=False)
+        self.done("repo", "kb", root)
+        self.done("harness", "claude")
+        os.rename(root, root + "-hidden")
+        self.assertEqual(self.memory("kb", ("ops", "ui"), server=False), root)
+        self.write(root + "/src.md", "another beginning\n")
+        for team in ("ops", "ui"):
+            self.write(root + "/teams/%s/.team-id" % team, "id-of-%s-there\n" % team)
+        hidden = {p: d for p, d in self.everything().items() if "-hidden" in p}
+        with self.assertRaises(whichteam.Refused) as got:
+            whichteam.decide(whichteam.READ)
+        said = str(got.exception)
+        self.assertIn("carries the id of", said)
+        self.assertIn("setup repo kb", said)
+        code, said = self.setup()
+        self.assertEqual(code, 125, said)
+        self.assertIn("is another one than the repository", said)
+        self.assertEqual(len(self.data()["repositories"]["kb"]["teams"]), 1)
+        said = self.done("repo", "kb", root)
+        self.assertIn('"kb" was another memory in the same folder until now', said)
+        self.assertEqual(self.data()["repositories"]["kb"]["teams"],
+                         {"id-of-ops-there": "ops", "id-of-ui-there": "ui"})
+        self.assertNotIn("team_id", self.data()["default"])
+        self.assertEqual(whichteam.decide(whichteam.READ, whichteam.Typed("ui")).memory,
+                         os.path.join(root, "teams", "ui"))
+        self.assertEqual({p: d for p, d in self.everything().items() if "-hidden" in p}, hidden)
+        self.assertNotIn("until now", self.done("repo", "kb", root))
+
     def test_a_clone_without_its_beginning(self):
         root = self.memory()
         self.write(root + "/teams/ops/two.md", "2\n")

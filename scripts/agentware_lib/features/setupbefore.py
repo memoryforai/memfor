@@ -17,6 +17,7 @@ is killed at any place has either changed nothing for the commands, or has done 
 
 import os
 
+import agentware_lib.core.config as config
 import agentware_lib.core.config.mysettings as mysettings
 import agentware_lib.core.config.oldplace as oldplace
 import agentware_lib.core.config.whichteam as whichteam
@@ -49,6 +50,17 @@ def not_there(place):
         anew = ("unset", name) if by_env else ("agentware", "config", "--unset-knowledge-dir")
     return Stop("memory not there", path=parts["path"], moved=say.suggest(moved),
                 anew=say.suggest(anew))
+
+
+def _other_team(place, root):
+    """The line that takes another team, where the name stands that leads to this one."""
+    _situation, parts = oldplace.gone(place.folder)
+    key, team = orgkeys.ORG_TEAM_KEY, "TEAM"
+    if config.CONFIG_KEY in (parts.get("name"), place.by) \
+            or parts.get("option") == oldplace.OPTIONS[config.CONFIG_KEY]:
+        key, team = config.CONFIG_KEY, os.path.join(root, orgkeys.ORG_TEAMS_DIR, team)
+    return say.suggest(("export", "%s=%s" % (key, team)) if place.by == key else (
+        "agentware", "config", oldplace.OPTIONS[key], team))
 
 
 class Before:
@@ -113,11 +125,24 @@ class Before:
         elsewhere = self._elsewhere(entries)
         if elsewhere:
             raise Stop("today's memory", path=elsewhere)
-        entry = next(filter(self._is_today, entries), None)
-        team = self.usual and os.path.basename(self.usual)
-        if entry and team not in entry.teams:
-            raise Stop("today's team" if os.path.isdir(self.usual) else "today's team gone",
-                       path=entry.folder, one=team, me=entry.me, teams=sorted(entry.teams))
+        for place in (self.place, oldplace.find()):
+            self._its_team(place, entries)
+
+    def _its_team(self, place, entries):
+        """Stop if a name of before leads to a team of one of these memories that is not mine,
+        or is none. The printed line has to change just that name, or it leads nowhere."""
+        root = place and oldplace.repository_around(place.folder)
+        entry = next((e for e in entries if root and mysettings.same_folder(e.folder, root)),
+                     None)
+        team = place and os.path.basename(place.folder)
+        if entry is None or team in entry.teams:
+            return
+        there, listed = os.path.isdir(place.folder), team in oldplace.team_names(root)
+        if there and listed and place != self.place:
+            return  # only a variable leads there, and it goes on doing so
+        raise Stop("today's team" if there and listed else "today's team, no such one" if there
+                   else "today's team gone", path=entry.folder, one=team, me=entry.me,
+                   teams=sorted(entry.teams), take=_other_team(place, root))
 
     # --- the write
     def edit(self, data):

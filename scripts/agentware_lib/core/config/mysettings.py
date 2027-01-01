@@ -490,12 +490,15 @@ class Repository:
     def memory(self, id_):
         """The folder of the team with this id, whatever it is called by now."""
         self.registry()
-        names = self.folders().get(id_, [])
+        folders = self.folders()
+        names = folders.get(id_, [])
         label = self._labels.get(id_)
         if len(names) == 1:
             return self.team_folder(names[0])
         if not names:
-            raise Unusable("team gone", team=label, repository=self.name, path=self.folder)
+            raise Unusable("team gone" if folders.keys() & self._labels.keys() else
+                           "none of its teams", team=label, repository=self.name,
+                           path=self.folder)
         copies = [n for n in names if n != label]
         raise Unusable("one id twice", folders=[self.team_folder(n) for n in names],
                        copy=copies[-1])

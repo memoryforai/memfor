@@ -46,6 +46,7 @@ _LINES = {
     "setup_repo": ("memfor", "setup", "repo", "NAME", "FOLDER"),
     "enter": ("memfor", "setup", "repo", "NAME", "{root}"),
     "moved_repo": ("memfor", "setup", "repo", "{repository}", "NEW-FOLDER"),
+    "known_repo": ("memfor", "setup", "repo", "{repository}", "{path}"),
     "moved_old": ("agentware", "config", "{option}", "NEW-FOLDER"),
     "moved_name": ("export", "{name}=NEW-FOLDER"),
     "create": ("agentware", "team", "create", "{value}"),
@@ -172,6 +173,10 @@ _REFUSED = {
     "old name wrong": ("there is no memory at {path}{by}. " + _MOVED + "{moved_name}", (), ""),
     "team gone": ("no folder in {path} carries the id of {team} any more. Somebody may "
                   "have taken it out. This says who:\n{history}", (), ""),
+    "none of its teams": ("no folder in {path} carries the id of {team} any more. Does another "
+                          "memory lie there now, for example since a drive was connected or taken "
+                          "away? To use the one that lies there:\n{known_repo}\nOr has somebody "
+                          "taken {team} out? This says who:\n{history}", (), ""),
     "one id twice": ("these folders have the same id:\n{folders}\n{copy} is the copy? "
                      "This gives it an id of its own:\n{own_id}", (), ""),
     "folder removed": ("the folder in which this terminal stands has been removed. Go to another "
