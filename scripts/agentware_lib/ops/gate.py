@@ -69,7 +69,6 @@ def answer(event, locked, path, given):
         case = _Case(event, given, record, settings, locked, strict)
         return {START: _start, PROMPT: _prompt, TOOL: _tool}[event](case)
     except Refused as refused:
-        refused.doing = saystart.TOOL if event == TOOL else saystart.ASK
         refused.parts.setdefault("alone", not strict)
         refused.parts.setdefault("team", _team(path, settings))
         return _stopped(event, refused, strict)
@@ -98,7 +97,10 @@ def _name(record, settings):
 
 
 def _stopped(event, refused, strict):
-    """A refusal, in the words that this event understands."""
+    """A refusal, in the words that this event understands. That something did not happen
+    stands there only if this answer stops it."""
+    stops = {TOOL: saystart.TOOL, PROMPT: saystart.ASK} if strict else {}
+    refused.doing = stops.get(event, saystart.WOULD)
     text = str(refused)
     if event == TOOL and strict:
         return {"hookSpecificOutput": {
@@ -147,7 +149,7 @@ def no_page(given):
     except Exception as exc:  # noqa: BLE001 — as in called()
         refused = exc if isinstance(exc, Refused) else Refused(
             "gate broken", reason="%s: %s" % (type(exc).__name__, exc))
-        refused.doing = saystart.ASK
+        refused.doing = saystart.WOULD
         refused.parts.update(alone=not strict, team=_name(record, settings) if record else None)
         return str(refused)
 

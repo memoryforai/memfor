@@ -51,6 +51,8 @@ class GateTestCase(StartTestCase):
             self.assertIsNone(said)
         else:
             self.assertIn(text, said["systemMessage"])
+            for untrue in ("was not asked", "did not run", "Nothing was"):
+                self.assertNotIn(untrue, said["systemMessage"])
 
 
 class StartTest(GateTestCase):
@@ -111,7 +113,7 @@ class StartTest(GateTestCase):
         for source in sources[2:]:
             said = self.no_page(source)
             self.assertIn("does not know to which team this chat", said)
-            self.assertIn("The model was not asked.", said)
+            self.assertNotIn("The model was not asked.", said, "nobody has stopped it")
         self.assertIsNone(startrecord.chat(CHAT))
         startrecord.note_chat(CHAT, self.record(TEAM_ID="id-ui"))
         for source in sources:
