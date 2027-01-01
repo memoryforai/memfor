@@ -2500,6 +2500,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/e2e/_stranger_support.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/e2e/fake_model.py"
     },
     {
@@ -3461,6 +3466,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/integration/test_wrong_place.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/load/_load_chats.py"
     },
     {
       "layer": "tests",
