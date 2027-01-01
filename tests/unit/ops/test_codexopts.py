@@ -6,6 +6,7 @@ What the real Codex makes of them: tests/integration/test_start_harness.py.
 from tests._paths import network_away
 from tests.unit.ops._start_support import StartTestCase
 
+import json
 import os
 import subprocess
 import tomllib
@@ -424,14 +425,18 @@ class PermissionTest(CodexTestCase):
             most = max(most, len(os.listdir(above)) if os.access(above, os.R_OK) else 0)
         for number in range(most + 400):
             self.folder("ana", "folder-%d" % number)
+        self.folder("ana", "a\\b")      # counts twice here too
         with mock.patch.object(codexopts, "_LONGEST", 10):
             self.options()                      # nothing is closed, so there is no list
         self.more_memories()
         with mock.patch.object(codexopts, "_LONGEST", 10 ** 9):     # beside many others
             files = self.profile()["filesystem"]
         files.pop(":workspace_roots")
-        size = sum(len('{"path":{"type":"path","path":"%s"},"access":"%s"},' % row)
-                   for row in files.items()) + 1
+        text = json.dumps([{"path": {"type": "path", "path": path}, "access": access}
+                           for path, access in files.items()], ensure_ascii=False,
+                          separators=(",", ":"))
+        # On Windows a backslash counts twice, and the quotes of a command line count too.
+        size = len(subprocess.list2cmdline([text]) if os.name == "nt" else os.fsencode(text))
         for role in ("work", "plan"):
             with mock.patch.object(codexopts, "_LONGEST", size):
                 self.options(role=role)
