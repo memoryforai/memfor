@@ -9,12 +9,16 @@ from tests.integration.test_setup import NAME
 from tests.unit.features._setup_support import SetupTestCase, gitenv, placesetup, shown
 
 import os
+import re
+import shutil
 import unittest
 from unittest import mock
 
 import agentware_lib.core.config.mysettings as mysettings
 import agentware_lib.core.config.oldplace as oldplace
+import agentware_lib.core.orgkeys as orgkeys
 import agentware_lib.core.config.whichteam as whichteam
+import agentware_lib.core.saystart as saystart
 import agentware_lib.core.startrecord as startrecord
 
 
@@ -65,6 +69,71 @@ class OldMemoryTest(Shapes, SetupTestCase):
                 self.assertEqual(whichteam.decide(whichteam.READ).team, "ops")
                 self.assertEqual(self.data()["flat"], self.notes)
             os.unlink(os.path.join(startrecord.home(), "settings.json"))
+
+    def test_the_lines_to_copy_name_the_team_that_is_meant(self):
+        """A person copies them as they stand. The first team of the alphabet would get the
+        notes of the one that config.env names."""
+        ours = (r"agentware:  --team (\w+)", r"Let it call:  .*--team (\w+) --role work")
+        self.plain(AGENTWARE_TEAM="ui")
+        said = self.done("--yes")
+        self.assertEqual([re.findall(line, said) for line in ours], [["ui"], ["ui"]], said)
+        self.assertNotIn("as an example", said)
+        os.unlink(mysettings.path())
+        self.write(self.old_config, "AGENTWARE_KNOWLEDGE_DIR=%s\n" % self.old_notes())
+        with mock.patch.dict(os.environ, AGENTWARE_ORG_ROOT=self.root, AGENTWARE_TEAM="ui"):
+            said = self.done("--yes")
+        self.assertEqual(re.findall(ours[1], said), ["ops"], said)
+        self.assertIn("ops stands there as an example", said, "no line leads to a team")
+
+    def test_a_default_that_nobody_has_chosen(self):
+        root = self.memory(teams=("ops", "ui"))
+        said = self.done("repo", "work", root)
+        self.assertRegex(said, r"setup default --team ops\n +ops stands there as an example")
+        self.done("default", "--team", "ui")
+        said = self.done("repo", "home", self.memory("home2", teams=("own",)))
+        self.assertIn("agentware:  --team ui", said)
+        self.assertNotIn("as an example", said)
+
+    def test_a_variable_that_leads_somewhere_else(self):
+        """It is gone in the next terminal, and then the team of config.env counts."""
+        other = self.memory("home2", teams=("own",))
+        self.plain(AGENTWARE_TEAM="ui")
+        with mock.patch.dict(os.environ, AGENTWARE_ORG_ROOT=other, AGENTWARE_TEAM="own"):
+            said = self.done("repo", "work", self.root)
+        self.assertIn("agentware:  --team ui", said)
+        self.assertNotIn("setup default", said)
+        self.assertNotIn("as an example", said)
+
+    def test_a_copied_team_folder(self):
+        """The memory is entered, and then one id stands for two folders: what was done is
+        not denied. Where nothing was done, it says that."""
+        self.plain()
+        self.done("repo", "work", self.root)
+        ops = os.path.join(self.root, "teams", "ops")
+        shutil.copytree(ops, os.path.join(self.root, "teams", "dev"))
+        os.unlink(mysettings.path())
+        code, said = self.setup("--yes")
+        self.assertEqual(code, 125, said)
+        self.assertIn("have the same id", said)
+        self.assertIn("work", self.data()["repositories"])
+        self.assertIn(saystart.HALF_DONE, said)
+        self.assertNotIn("Nothing was changed", said)
+        self.assertIn("Nothing was changed.", self.refused("harness", "claude"))
+
+    def test_repositories_that_are_left_out(self):
+        """The command goes on without them, so each one says only what is wrong with it."""
+        gone, empty = (self.memory(name, teams=(name,)) for name in ("gone", "empty"))
+        self.done("repo", "gone", gone)
+        self.done("repo", "empty", empty)
+        os.rename(gone, gone + "-2")
+        os.unlink(os.path.join(empty, *orgkeys.ORG_REGISTRY_REL.split("/")))
+        self.plain()
+        code, said = self.setup("--yes")
+        self.assertEqual(code, 125, said)
+        self.assertIn("work", self.data()["repositories"], said)
+        for folder in (gone, empty):
+            self.assertRegex(said, r"memfor: .*%s\b" % re.escape(shown(folder)))
+        self.assertNotIn("Nothing was changed", said)
 
     def test_setup_repo_beside_it(self):
         self.write(self.old_config, "AGENTWARE_KNOWLEDGE_DIR=%s\n" % self.old_notes())

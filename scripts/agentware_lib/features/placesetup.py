@@ -57,14 +57,14 @@ _WORDS = {None: (("--me", "--harness"), ("--yes",), 0),
 _VALUED = {option for with_, _, _ in _WORDS.values() for option in with_}
 _BARE = {option for _, without, _ in _WORDS.values() for option in without}
 
-_Words = collections.namedtuple("_Words", "command names options line")
+_Words = collections.namedtuple("_Words", "command names options line begun")
 
 
 def called(argv=None):
     """Run `memfor setup` and return its exit code."""
     argv = list(sys.argv[1:] if argv is None else argv)
     line = (cmdline.called("memfor"), "setup") + tuple(argv)
-    said = []
+    said, words = [], None
     try:
         words = _read(argv, line)
         if words is None:
@@ -74,21 +74,24 @@ def called(argv=None):
             _by_a_person(line)
         with sessionplace.meaning(None):
             return _DO[words.command](words, said)
-    except Stop as stop:
-        said.append(str(stop))
-    except mysettings.Unusable as exc:
-        said.append(str(_refused(Refused(exc.situation, **exc.parts), line)))
-    except Refused as refused:
-        said.append(str(_refused(refused, line)))
+    except (Stop, mysettings.Unusable, Refused) as exc:
+        said.append(_why(exc, line, saystart.HALF if words and words.begun
+                         else saystart.SETUP))
     finally:
         sys.stderr.write("".join(text + "\n" for text in said))
     return Stop.code
 
 
-def _refused(refused, line):
-    refused.doing = saystart.SETUP
+def _why(exc, line, doing=saystart.SETUP):
+    """The sentence of a refusal. `doing` says how it ends: SETUP, nothing was changed; HALF,
+    something was written before (`words.begun`); WOULD, this is not the whole command."""
+    if isinstance(exc, Stop):
+        exc.ending = {saystart.HALF: saystart.HALF_DONE, saystart.WOULD: ""}.get(doing)
+        return str(exc)
+    refused = exc if isinstance(exc, Refused) else Refused(exc.situation, **exc.parts)
+    refused.doing = doing
     refused.parts.setdefault("line", line)
-    return refused
+    return str(refused)
 
 
 # --- the words ------------------------------------------------------------------------
@@ -106,7 +109,7 @@ def _read(argv, line):
             raise Refused("no option", option=option)
     if len(names) > most:
         raise Stop("too many words", word=names[most])
-    return _Words(command, names, options, line)
+    return _Words(command, names, options, line, [])
 
 
 def _apart(rest):
@@ -185,7 +188,7 @@ def _setup(words, said):
     if flat and not os.path.isdir(flat):
         raise Refused("old memory gone", path=flat)
     if flat:  # it works as today, and memfor cannot open it (D 7.5)
-        said.append(str(_refused(Refused("flat", path=flat), words.line)))
+        said.append(_why(Refused("flat", path=flat), words.line))
         return 0
     if found.gone:
         raise Refused("old memory gone", path=found.gone[0])
@@ -207,6 +210,7 @@ def _first(words, said):
                 "no, a memory is there")
         with _alone():
             memorymake.repository(folder, PERSONAL, me)
+            words.begun.append(folder)
             entry = setuprepo.look(PERSONAL, folder, me, mysettings.load())
             entry.do()
             said.append(saysetup.told("made", path=folder))
@@ -279,6 +283,7 @@ def _again(words, data, found, said):
                                      list="\n".join(todo)),
                 entries[0].me if entries else "HANDLE")
     with _alone():
+        words.begun.extend(todo)
         before.keep(said)
         for entry in entries:
             entry.do(ask=_may_ask(words))
@@ -325,11 +330,11 @@ def _entries(words, data, found, said):
         except Stop as stop:
             if at >= known and stop.situation == "entered elsewhere":
                 continue  # config.env still names the folder that this one had before
-            said.append(str(stop))
+            said.append(_why(stop, words.line, saystart.WOULD))
             code = Stop.code
         except mysettings.Unusable as exc:
-            said.append(str(_refused(Refused(mysettings.situation(exc, data), **exc.parts),
-                                     words.line)))
+            said.append(_why(Refused(mysettings.situation(exc, data), **exc.parts),
+                             words.line, saystart.WOULD))
             code = Stop.code
     return entries, code
 
@@ -395,6 +400,18 @@ class _Before:
         mysettings.change(edit)
 
 
+def _one_of_mine(data):
+    """The parts `one` and `example` of a line with a team in it, which a person copies: the
+    default. config.env needs no look here, its team has just become the default. Is there
+    none, it is any of them, and that is said: copied as it stands, the line would save into
+    a team that nobody chose."""
+    mine = mysettings.teams(data)
+    usual = data.get("default", {}).get("team_id")
+    chosen = mine[0] if len(mine) == 1 else next((t for t in mine if t.id == usual), None)
+    one = mysettings.short_name(data, chosen or mine[0])
+    return {"one": one, "example": "" if chosen else saysetup.EXAMPLE.format(one=one)}
+
+
 def _what_goes_on(entries, before, said, changed):
     """What a person has to know on the day of the change (D 10, 8.6)."""
     data = mysettings.load() or {}
@@ -411,8 +428,7 @@ def _what_goes_on(entries, before, said, changed):
     # The rule itself: whichteam._usual().
     if changed and len(mine) > 1 and (data.get("default", {}).get("team_id")
                                       or not data.get("flat")):
-        said.append(saysetup.told("name the team", n=len(mine),
-                                  one=mysettings.short_name(data, mine[0])))
+        said.append(saysetup.told("name the team", n=len(mine), **_one_of_mine(data)))
     engine = setupfound.old_engine()
     if engine:
         said.append(saysetup.told("old engine", path=engine))
@@ -428,10 +444,9 @@ def _lines_to_put(entries, said, first):
                     else saysetup.told("aliases, nowhere", list=text))
     if first:
         data = mysettings.load()
-        mine = mysettings.teams(data)
-        several = len(mine) > 1 or data.get("flat")
+        several = len(mysettings.teams(data)) > 1 or data.get("flat")
         said.append(saysetup.told("launcher, several" if several else "launcher",
-                                  one=mysettings.short_name(data, mine[0])))
+                                  **_one_of_mine(data)))
 
 
 def _entered(entry):
@@ -469,6 +484,7 @@ def _repo(words, said):
     before = _Before(data, setupfound.look())
     changed = bool(entry.missing(data) or before.rows())
     with _alone():
+        words.begun.extend([name] * changed)
         kept = []
         before.keep(kept)
         try:
@@ -483,8 +499,7 @@ def _repo(words, said):
     data = mysettings.load()
     mine = mysettings.teams(data)
     if len(mine) > 1 and "team_id" not in data.get("default", {}) and not data.get("flat"):
-        said.append(saysetup.told("say a default", n=len(mine),
-                                  one=mysettings.short_name(data, mine[0])))
+        said.append(saysetup.told("say a default", n=len(mine), **_one_of_mine(data)))
     _what_goes_on([entry], before, said, changed)
     if not data.get("harnesses"):
         said.append(saysetup.told("no harness yet"))

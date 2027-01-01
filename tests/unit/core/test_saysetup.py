@@ -23,7 +23,7 @@ PARTS = dict(
     files=["a.md"], what=["commit.gpgSign = true"], address="https://ana:secret@host/a",
     more="src", needs="Git needs X.", one="ops", flat="/old",
     other="https://ana:secret@host/b", place="a.md, line 2", also="", plan="p", team="ops", switches="/cfg", found="2.1.1", wanted="2.1.295",
-    engine="/engine")
+    engine="/engine", example="")
 
 
 class SentencesTest(unittest.TestCase):
@@ -67,6 +67,14 @@ class SentencesTest(unittest.TestCase):
     def test_no_promise_that_the_owner_has_ruled_out(self):
         text = " ".join(saysetup._TOLD.values()) + saysetup.HELP
         self.assertIsNone(re.search(r"no account|no telemetry", text, re.I))
+
+    def test_the_last_line_says_what_is_true(self):
+        stop = saysetup.Stop("git fails", reason="no")
+        self.assertEqual(str(stop), "memfor: no.\n      Nothing was changed.")
+        stop.ending = "The rest was not done."
+        self.assertEqual(str(stop), "memfor: no.\n      The rest was not done.")
+        stop.ending = ""
+        self.assertEqual(str(stop), "memfor: no.")
 
 
 if __name__ == "__main__":

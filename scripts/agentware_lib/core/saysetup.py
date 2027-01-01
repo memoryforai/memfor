@@ -73,6 +73,8 @@ _LINES = {
 
 _NOTHING = "\nNothing was changed."
 _NOT_SENT = "\nNothing was sent."
+#: Behind a line that names a team which nobody has chosen.
+EXAMPLE = "\n{one} stands there as an example. Put the team there that you mean."
 _LATER = ("\nIf it starts processes that save later, they have to drop MEMFOR_*, "
           "CLAUDE_CODE_SESSION_ID and CODEX_THREAD_ID and keep the old variables.")
 
@@ -148,7 +150,7 @@ _TOLD = {
                         "name in it is {me}, your teams: {teams}.",
     "moved from": "The old folder {old} stays as it is.",
     "say a default": "You have {n} teams, and no default yet. With this line a new chat takes "
-                     "one of them:  {default_team}",
+                     "one of them:  {default_team}{example}",
     "no harness yet": "no program is set up for memfor yet:  {setup}",
     "links": "these links in {path} are not followed by memfor if they lead out of the "
              "memory: {files}.",
@@ -203,7 +205,7 @@ _TOLD = {
                      "name one of them, or it saves nothing. That holds for scheduled lines "
                      "and scripts too, but not for the nightly job: `agentware dream` and "
                      "`agentware tick` go to each team by themselves. Put it right behind "
-                     "agentware:  --team {one}",
+                     "agentware:  --team {one}{example}",
     "plan runs": "the plan {plan} is running in {path}. It goes on to its end as it began.",
     "old engine": "the nightly job starts an older memfor, in {path}. It knows neither the "
                   "lock nor the new settings. This updates it:  {update_engine}",
@@ -212,7 +214,7 @@ _TOLD = {
     "aliases, nowhere": "to open chats with memfor, put this into the file of your shell, in "
                         "the place of the old lines:\n{list}",
     "launcher": "you have a launcher of your own? Let it call:  {launch}" + _LATER,
-    "launcher, several": "you have a launcher of your own? Let it call:  {launch_team}"
+    "launcher, several": "you have a launcher of your own? Let it call:  {launch_team}{example}"
                          + _LATER,
     "only Windows": "Only Windows has this.",
     "no wall yet": "other memories are closed to chats by a guard only, not by Windows: not in "
@@ -276,7 +278,7 @@ _ROWS = {
     "switches": "take the settings and approved skills in {switches} along into every chat",
 }
 #: Parts that are lines of ours, and stay as they are.
-_OURS = ("typed", "list")
+_OURS = ("typed", "list", "example")
 _ADDRESSES = ("address", "old", "new", "other")
 _PART_RE = re.compile(r"\{(\w+)\}")
 
@@ -287,12 +289,19 @@ class Stop(Exception):
 
     code = 125
 
+    #: The last line instead of "Nothing was changed.", where that is not true.
+    ending = None
+
     def __init__(self, situation, **parts):
         super().__init__(situation)
         self.situation, self.parts = situation, parts
 
     def __str__(self):
-        return told(self.situation, **self.parts)
+        said = told(self.situation, **self.parts)
+        if self.ending is None:
+            return said
+        return said.replace(_indented(_NOTHING),
+                            _indented("\n" + self.ending) if self.ending else "")
 
 
 def short(path):
@@ -338,7 +347,11 @@ def told(situation, **parts):
     """
     text = re.sub(r"\[([^|\]]*)\|([^\]]*)\]",
                   lambda m: m.group(1 if parts["n"] == 1 else 2), _TOLD[situation])
-    return "memfor: " + _filled(text, parts).replace("\n", "\n      ")
+    return "memfor: " + _indented(_filled(text, parts))
+
+
+def _indented(text):
+    return text.replace("\n", "\n      ")
 
 
 _EXPORTS = [
