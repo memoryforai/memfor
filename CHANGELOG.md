@@ -107,8 +107,10 @@ older versions pay no attention to them.
   The next chat has it.
 - **With several memories, a chat of Claude Code does not go on after the left arrow** has
   moved it into the background. It gets a new number there, and nothing says yet from which
-  chat it comes, so memfor refuses it. Your notes are safe, and the chat itself can be
-  opened again with `memfor -- --resume`. A chat that begins there, with `--bg`, works.
+  chat it comes, so memfor refuses it, also when you open it again. Your notes are safe. The
+  chat as it was before the left arrow goes on with `memfor -- --resume NUMBER`; the files
+  in `~/.memfor/chats` have the numbers as names, and the list of `--resume` leaves that
+  chat out. A chat that begins in the background, with `--bg`, works.
 - **With a second memory, chats of Claude Code that `memfor` opens take no messages** from
   other chats, not even from those of the same team. Your harness still lists the names of
   all chats.
