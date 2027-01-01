@@ -10582,6 +10582,7 @@
       "anchor_symbols": [
         "Wish",
         "_checked_too",
+        "_has_news",
         "_holds",
         "_is_folder",
         "_looked_at",
@@ -10611,7 +10612,8 @@
         "agentware_lib.ops.saveagain",
         "agentware_lib.ops.savebranch",
         "agentware_lib.ops.savekeys",
-        "agentware_lib.ops.saveserver"
+        "agentware_lib.ops.saveserver",
+        "agentware_lib.ops.teamsave"
       ],
       "layer": "features",
       "name": "agentware_lib.features.setupcopy",
@@ -17635,6 +17637,7 @@
         "write"
       ],
       "depended_on_by": [
+        "agentware_lib.features.setupcopy",
         "agentware_lib.ops.team"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",

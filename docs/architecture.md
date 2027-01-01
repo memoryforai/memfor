@@ -324,7 +324,7 @@ _309 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.ops.statuscmd` | `tests/unit/ops/test_statuscmd.py` | 0 |
 | `agentware_lib.ops.steering` | `tests/unit/ops/test_steering.py` | 2 |
 | `agentware_lib.ops.team` | `tests/unit/ops/test_team.py` | 3 |
-| `agentware_lib.ops.teamsave` | `tests/unit/ops/test_teamsave.py` | 1 |
+| `agentware_lib.ops.teamsave` | `tests/unit/ops/test_teamsave.py` | 2 |
 | `agentware_lib.ops.templaterefresh` | `tests/unit/ops/test_templaterefresh.py` | 2 |
 | `agentware_lib.ops.tickcmd` | `tests/unit/ops/test_tickcmd.py` | 0 |
 | `agentware_lib.ops.typedword` | `tests/unit/ops/test_typedword.py` | 8 |

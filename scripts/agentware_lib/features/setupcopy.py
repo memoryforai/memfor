@@ -30,6 +30,7 @@ import agentware_lib.ops.saveagain as saveagain
 import agentware_lib.ops.savebranch as savebranch
 import agentware_lib.ops.savekeys as savekeys
 import agentware_lib.ops.saveserver as saveserver
+import agentware_lib.ops.teamsave as teamsave
 from agentware_lib.core.saysetup import Stop
 
 #: What a person has typed. public: although everybody can read there. as_one: the notes as
@@ -166,6 +167,8 @@ def fill(entry, wish):
     if entry.larger:
         raise Stop("copy of other work", path=entry.folder, more=entry.larger)
     address = place(clone, address)
+    if _has_news(clone, address):
+        entry.said += teamsave.news(entry.folder)  # else it looks like a stranger's memory
     try:
         with gitenv.Lock(clone.send_lock, _WAIT):
             with gitenv.Lock(clone.save_lock, _WAIT):
@@ -193,6 +196,18 @@ def fill(entry, wish):
         raise Stop("copy, save at work", holder=str(exc).strip()) from exc
     except gitenv.NotYet as exc:
         raise Stop("copy needs a branch", address=address) from exc
+
+
+def _has_news(clone, address):
+    """Is it the place where this memory is kept already, and has a colleague sent there
+    since? A place that does not answer has none: whoever asks it next says why."""
+    at = savebranch.home(clone)
+    if not at.get("remote") or savebranch.spot(at["place"]) != savebranch.spot(address):
+        return False
+    done = gitenv.git(clone.top, "ls-remote", "--", address, at["goal"], ok=False,
+                      limit=_WAIT)
+    there = os.fsdecode(done.stdout).split() if done.returncode == 0 else ()
+    return bool(there) and not _holds(clone, at["branch"], there[0])
 
 
 def _looked_at(clone, name, wish, address, commit, goal):

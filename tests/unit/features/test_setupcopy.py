@@ -326,6 +326,22 @@ class LostServerTest(CopyTestCase):
         self.assertIn("there is no git repository in", said)
 
 
+class OwnServerTest(CopyTestCase):
+
+    def test_a_colleague_has_saved_there_since(self):
+        """It is no strange memory, only a newer one: her note is fetched first."""
+        root, his, note = self.memory(), self.tmp + "/his", "/teams/ops/learnings/his.md"
+        self.done("repo", "work", root)
+        self.git(self.tmp, "clone", "-q", self.hub, his)
+        self.write(his + note, "his\n")
+        self.by_hand(his)
+        self.git(his, "push", "-q")
+        for _ in range(2):
+            self.done("repo", "work", "--address", self.hub)
+            self.assertTrue(os.path.isfile(root + note))
+            self.assertEqual(self.kept(root)["place"], self.hub)
+
+
 class PublicTest(CopyTestCase):
 
     def setUp(self):
