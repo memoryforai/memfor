@@ -93,6 +93,29 @@ class StartTest(GateTestCase):
             self.goes_on(self.begin(source), "belongs to another team")
             self.assertEqual(startrecord.chat(CHAT)["TEAM_ID"], "id-ui")
 
+    def no_page(self, source):
+        return gate.no_page(json.dumps({"session_id": CHAT, "source": source}))
+
+    def test_the_page_of_the_memory_is_shown_where_the_chat_may_begin(self):
+        """The hook of the engine gets the same answer, and notes nothing itself."""
+        sources = ("startup", "clear", "resume", "compact", None)
+        self.assertEqual([self.no_page(s) for s in sources], [None] * 5)
+        self.more_memories()
+        self.assertEqual([self.no_page(s) for s in sources[:2]], [None] * 2)
+        for source in sources[2:]:
+            said = self.no_page(source)
+            self.assertIn("does not know to which team this chat", said)
+            self.assertIn("The model was not asked.", said)
+        self.assertIsNone(startrecord.chat(CHAT))
+        startrecord.note_chat(CHAT, self.record(TEAM_ID="id-ui"))
+        for source in sources:
+            self.assertIn("belongs to another team", self.no_page(source))
+        os.remove(os.path.join(startrecord.chats(), CHAT))
+        startrecord.note_chat(CHAT, self.made)
+        self.assertEqual([self.no_page(s) for s in sources], [None] * 5)
+        self.assertIn("the check of memfor", gate.no_page("no json"))
+        del os.environ[startrecord.VARIABLE]
+        self.assertIsNone(gate.no_page("{}"), "a chat that memfor has not opened")
 
     def test_one_memory_and_a_chat_of_one_that_is_gone(self):
         """Who has one memory never reads the word team."""

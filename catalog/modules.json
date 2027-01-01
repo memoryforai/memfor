@@ -12649,6 +12649,7 @@
         "PROMPT",
         "START",
         "TOOL",
+        "_may_go_on",
         "_name",
         "_note_process",
         "_prompt",
@@ -12659,7 +12660,8 @@
         "_tool",
         "_unknown",
         "answer",
-        "called"
+        "called",
+        "no_page"
       ],
       "depended_on_by": [],
       "dependency_direction": "ops -> core, knowledge, retrieval",
@@ -12674,7 +12676,7 @@
       "layer": "ops",
       "name": "agentware_lib.ops.gate",
       "not_owns": "the checks 1 to 9 (core.mayuse); which places a tool call names (ops.namedplaces); the record and the chat files (core.startrecord); the sentences (core.saystart); the line that names this hook (ops.harnessopts).",
-      "owns": "called(), behind `scripts/hooks/gate.sh EVENT open|locked RECORD`; the chat file of a chat in Claude Code; the note of a harness process that a start did not open itself; answer(), the decision for one event.",
+      "owns": "called(), behind `scripts/hooks/gate.sh EVENT open|locked RECORD`; no_page(), the same answer for `scripts/hooks/session-start.sh`, before it shows the notes; the chat file of a chat in Claude Code; the note of a harness process that a start did not open itself; answer(), the decision for one event.",
       "path": "scripts/agentware_lib/ops/gate.py",
       "test_file": "tests/unit/ops/test_gate.py",
       "test_file_present": true,

@@ -75,18 +75,43 @@ class WhoseChatTest(GateTestCase):
                            cwd=self.engine, env=dict(os.environ, **model.claude_env()),
                            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, timeout=LIMIT)
         self.others()
+        pages = ("PAGE-OF-OPS", "PROFILE-OF-OPS", "SKILLS-OF-OPS")
+        for name, page in zip(("MAIN.md", "profiles/ana.md", "skills/index.md"), pages):
+            self.write(self.ops + "/" + name, "- %s\n" % page)
+        self.write(self.ops + "/.initialized", "2026-01-01\n")
         for word in words:          # from before memfor
             self.chat([], "-p", "hi", *word, asked=False)
             self.assertIn("does not know to which team this chat", self.said)
+            self.assertNoPage(pages)
         self.assertIsNone(startrecord.chat(CHAT))
         startrecord.note_chat(CHAT, self.record(TEAM_ID="id-ui"))
         for word in words:
             self.chat([], "-p", "hi", *word, asked=False)
             self.assertIn("belongs to another team", self.said)
+            self.assertNoPage(pages)
+        # It goes on where it was: nothing of ops has stayed in it.
+        with FakeModel() as model:
+            subprocess.run(self.program + ["-p", "hi", "--resume", CHAT],
+                           cwd=self.engine, env=dict(os.environ, **model.claude_env()),
+                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, timeout=LIMIT)
+        self.assertTrue(model.requests)
+        self.assertFalse([p for p in pages if p in json.dumps(model.requests)])
         os.remove(os.path.join(startrecord.chats(), CHAT))
         startrecord.note_chat(CHAT, self.record())
         for word in words:
-            self.chat([], "-p", "hi", *word)
+            model = self.chat([], "-p", "hi", *word)
+            self.assertIn(pages[0], json.dumps(model.requests))
+
+    def assertNoPage(self, pages):
+        """Claude Code keeps in its file of the chat what a hook has shown."""
+        found = []
+        for folder, _, files in os.walk(self.home + "/.claude/projects"):
+            for name in files:
+                with open(os.path.join(folder, name), encoding="utf-8") as f:
+                    found.append(f.read())
+        self.assertIn("AGENTWARE_STATUS: refused", "".join(found))
+        for page in pages:
+            self.assertNotIn(page, "".join(found))
 
     def test_an_old_chat_with_one_memory(self):
         with FakeModel() as model:

@@ -27,6 +27,16 @@ if aw_refused; then
   aw_look_up
   if aw_refused; then _refusal="$("$AW_REPO_ROOT/scripts/aw-knowledge-dir" 2>&1 >/dev/null)"; fi
 fi
+# An older chat that goes on, and nobody knows of which memory: its first prompt is stopped
+# by gate.sh, but what is shown here would stay in the chat.
+if [[ -n "${MEMFOR_START:-}" ]] && ! aw_refused && aw_find_python; then
+  _refusal="$(printf '%s' "$_hook_input" | "$AW_PYTHON" -I -B -X utf8 -c 'import sys
+sys.path.insert(0, sys.argv[1])
+import agentware_lib.ops.gate as gate
+sys.stdout.write(gate.no_page(sys.stdin.read()) or "")' "$AW_REPO_ROOT/scripts" 2>/dev/null)" ||
+    _refusal="the check of memfor has failed."
+  if [[ -n "$_refusal" ]]; then AW_KDIR_RESOLVED=125 AW_KDIR="" AW_LOGS=""; fi
+fi
 KDIR="$(aw_knowledge_dir)"
 
 # Prechecks: what the hooks need but, being best-effort, would otherwise go

@@ -1,6 +1,7 @@
 """agentware_lib.ops.gate — what the hook of a start says to Claude Code (layer: ops).
 
-Owns: called(), behind `scripts/hooks/gate.sh EVENT open|locked RECORD`; the chat file of a
+Owns: called(), behind `scripts/hooks/gate.sh EVENT open|locked RECORD`; no_page(), the same
+answer for `scripts/hooks/session-start.sh`, before it shows the notes; the chat file of a
 chat in Claude Code; the note of a harness process that a start did not open itself;
 answer(), the decision for one event.
 Does NOT own: the checks 1 to 9 (core.mayuse); which places a tool call names
@@ -110,11 +111,47 @@ def _stopped(event, refused, strict):
 
 
 # --- a chat begins or goes on ------------------------------------------------------
-def _start(case):
-    number = case.given.get("session_id") or ""
+def _may_go_on(given, record, strict):
+    """The number of the chat that begins or goes on here. Refused if it is of another
+    memory, or an older one of which nobody knows whose it is.
+    """
+    number = given.get("session_id") or ""
     known = startrecord.chat(number)
-    if not known and case.strict and case.given.get("source") not in _BEGINS:
+    if known and known["TEAM_ID"] != record["TEAM_ID"]:
+        raise Refused("other chat", chat=number)
+    if not known and strict and given.get("source") not in _BEGINS:
         raise _unknown(number)
+    return number
+
+
+def no_page(given):
+    """Why this chat must not see the page of the memory, or None. Claude Code keeps what
+    it has seen in the chat, also if its prompt is stopped then, and a later start of
+    another team would send it to the model. Both hooks run at the same time, so neither
+    can wait for the other; `given` is what both are told.
+    """
+    settings = strict = record = None
+    try:
+        record = startrecord.current()
+        if record is None:
+            return None
+        try:
+            settings = mysettings.load() or {}
+        except mysettings.Unusable:
+            pass
+        strict = mayuse.others(record, settings)
+        _may_go_on(json.loads(given), record, strict)
+        return None
+    except Exception as exc:  # noqa: BLE001 — as in called()
+        refused = exc if isinstance(exc, Refused) else Refused(
+            "gate broken", reason="%s: %s" % (type(exc).__name__, exc))
+        refused.doing = saystart.ASK
+        refused.parts.update(alone=not strict, team=_name(record, settings) if record else None)
+        return str(refused)
+
+
+def _start(case):
+    number = _may_go_on(case.given, case.record, case.strict)
     startrecord.note_chat(number, case.record)
     _note_process(case.record, number)
     said = saystart.notes_line(_name(case.record, case.settings) if case.strict else None)
@@ -187,6 +224,7 @@ _EXPORTS = [
     "TOOL",
     "called",
     "answer",
+    "no_page",
 ]
 
 __all__ = list(_EXPORTS)
