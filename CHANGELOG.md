@@ -57,6 +57,16 @@ These things change without `memfor setup` too:
 - **Options have to be written out.** `recall pot --top 3` and `learn --summ …` used to work
   and now end with exit code 2: type `--top-k` and `--summary`. `agentware recall --help`
   shows the whole names. Look through your own scripts.
+- **An approved skill belongs to the team that approved it**, where a repository holds several.
+  `skill sync` of the other team no longer takes it out, so its text stays visible in
+  `~/.claude/skills` for a chat of the other team too, and a second skill of the same name is
+  refused. A skill from before, of which nobody can say whose it is, stays, and the start of a
+  chat names it.
+- **`team create` makes the team ready for its first chat**: no onboarding, and its templates are
+  there.
+- **If a colleague has given your team another name and you have typed `git pull` yourself**, a
+  command under the old name saves its note in the new folder. What else lies unsaved in the
+  old folder stays there and is named: move it if it is for everybody.
 
 **How to switch over**
 

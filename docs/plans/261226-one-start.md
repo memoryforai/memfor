@@ -216,10 +216,22 @@ The finished save was then tried in many rounds by agents that had not built it:
 a text, to publish a private one, or to make "sent" untrue. What was high in part 1 was repaired before the
 merge, but for what stands under "Known", and five fresh readers went through the whole difference.
 
-For part 2 all programs of these rounds ran again, and one more round on the save. No note was lost, and
-nothing was called sent that was not. Where the last round found something, `main` does the same, so part 2
-makes none of it worse. Nothing of it is repaired here: it stands below under "Known", and a plan of its own
+For part 2 all programs of these rounds ran again, and one more round on the save. Where that round found
+something, `main` does the same. It is not repaired here: it stands below under "Known", and a plan of its own
 follows before the release.
+
+Then fresh readers compared the whole difference with `main`, and here they found places where part 2 did worse.
+Each is repaired, with a test that fails without the repair:
+
+| What was worse than on `main` | Now |
+|---|---|
+| A command typed in a folder that has been removed ended with an error of Python, and its note was lost | It is saved |
+| A team had a new name, and the person had typed `git pull` herself: everything unsaved in the old folder went along, also what was not meant for the others | Only the note of the command goes along |
+| A new team with the free old name, without a `.team-id`: its notes went to the renamed team or to the shelf | It keeps them |
+| An older chat of which nobody knows the team was stopped, but had been shown the notes of this team before | It is shown one sentence |
+| A skill of before that a colleague had changed stayed active with its old text and could not be approved | It is asked about again |
+
+And `memfor setup` said "Nothing was changed" in two cases where something was.
 
 ## Test proof
 
@@ -301,6 +313,15 @@ Part 2:
 - **`./agentware.sh` has to be typed in the folder of the engine.** From another folder it says that no memory
   is set up. As before.
 - **Each visit of the night runs the whole audit**, now once for each memory and without a time limit.
+
+- **A skill of before that is in no memory any more stays installed** if there are several teams. The start of a
+  chat names it, with the line that takes it out. On `main` the next sync took it out.
+- **If two folders of teams swap their names while a chat is open,** close the chat and
+  open a new one.
+- **A chat that is opened out of a run keeps two variables of it**, `AGENTWARE_LIVE_LOG` and `AGENTWARE_ORIGIN`, so
+  memfor can take it for a part of the run in its counts. Read in the code, not tried.
+- **If `memfor setup repo NAME --address PLACE --as-one` is refused by the place,** nothing was sent, but the
+  history here is one commit already. The answer does not say that. The notes are all there.
 
 ### Saving, found while part 2 was built
 
