@@ -235,6 +235,19 @@ START_ROWS = (
      "of them only (`ops.startcmd`): `open_child` where a start waits, on Windows",
      LOCAL, 22, "tests.gates.test_one_harness_door",
      "open Claude Code from a second place: it has no record and no lock"),
+    ("cli:a-run-belongs-to-one-memory", "kb_integrity",
+     "`./agentware.sh` (`scripts/loop/record.sh`, `ops.runstart`) decides whose memory it is "
+     "before it makes anything, writes a record of its own (KIND=run) and opens each step "
+     "with the options of a start; a step in the other program has a record of its own",
+     LOCAL, 22, "tests.unit.ops.test_runstart",
+     "use the one record for both programs: a step in Codex then works all its time and "
+     "every save is refused"),
+    ("cli:a-run-ends-without-our-hook", "kb_integrity",
+     "A run whose Claude Code opened without the hook of memfor ends after that step and "
+     "says so (`ops.runstart` check), and so does one whose step was refused",
+     LOCAL, 22, "tests.unit.ops.test_runstart",
+     "do not look for the chat that the hook notes: the run goes on and nothing that it "
+     "finds is saved"),
 )
 
 START_PROBES = {
@@ -441,6 +454,18 @@ START_PROBES = {
         "path": "scripts/agentware_lib/ops/codexrules.py",
         "find": "        + [\"host_executable(name=%s, paths=[%s])\"",
         "replace": "        + [\"# %s %s\""
+    },
+    "cli:a-run-belongs-to-one-memory": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/runstart.py",
+        "find": "    if harness == record[\"HARNESS\"] and record[\"KIND\"] != \"chat\":",
+        "replace": "    if True:"
+    },
+    "cli:a-run-ends-without-our-hook": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/runstart.py",
+        "find": "    if opened and not _has_a_chat(",
+        "replace": "    if False and not _has_a_chat("
     },
     "kb:an-approved-skill-belongs-to-one-team": {
         "kind": "replace",

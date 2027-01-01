@@ -12,6 +12,7 @@
 #
 # Usage:
 #   ./agentware.sh <feature-name> [--max-iterations N] [--agent AGENT]
+#                                 [--team TEAM] [--repo REPO] [--harness claude|codex]
 #                                 [--skip-pre] [--skip-post]
 #                                 [--pre-prompt "extra"]
 #                                 [--main-prompt "extra"]
@@ -51,7 +52,7 @@ source "$LOOP_LIB_DIR/usage.sh"       # usage
 # --- source-time libs: parse the invocation, then gate it --------------------
 # args.sh is sourced with NO arguments on purpose: a bare `source` shares this
 # script's positional parameters, so its `shift`s consume OUR argv.
-source "$LOOP_LIB_DIR/args.sh"        # FEATURE, KDIR, DOCS_DIR, STATE_DIR, flags
+source "$LOOP_LIB_DIR/args.sh"        # the start record (record.sh), FEATURE, KDIR, DOCS_DIR, STATE_DIR, flags
 source "$LOOP_LIB_DIR/routing.sh"     # CLI/MODEL + per-phase runtime axes
 source "$LOOP_LIB_DIR/preflight.sh"   # deps, plan.md, INITIALIZED, state dir, live stream
 

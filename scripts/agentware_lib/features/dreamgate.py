@@ -13,7 +13,7 @@ family, the KB-repoint family, and cmd_dream + register_dream -- still resident 
 entrypoint, arriving in later wave-6 seams at agentware_lib/features/dream.py
 (+ dreamsteps); the scheduler installer -> agentware_lib.features.dreamsched; the
 dream-health heartbeat -> agentware_lib.features.dream (see catalog/modules.json).
-Layer deps: features.dreamgate -> core (kblayout, filelock) only -- all DOWNWARD; nothing above (ops/cli) is imported.
+Layer deps: features.dreamgate -> core (kblayout, filelock, startrecord) only -- all DOWNWARD; nothing above (ops/cli) is imported.
 Fan-in: 2 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 Determinism: the lock/gate are read-mostly over KB run-state (INV-2); `now`/`load`
 are injectable so tests are wall-clock-free; the lockfile lives under the already-
@@ -34,6 +34,7 @@ except ImportError:  # pragma: no cover - non-POSIX
     _fcntl = filelock.windows_flock()
 
 import agentware_lib.core.kblayout as kblayout
+import agentware_lib.core.startrecord as startrecord
 from agentware_lib.core.kblayout import _ensure_kb_gitignore
 
 
@@ -58,7 +59,13 @@ def is_session_active(kdir, now=None):
     (live-stream.log, else .iteration) was modified within DREAM_SESSION_TTL_SEC.
     Read-only; `now` is overridable for deterministic tests. Returns the FIRST
     (sorted) live feature so the idle-gate can name it in the skip reason.
+
+    A run with a start record is asked for by that: it is there as long as its process,
+    also in a step that touches no file for an hour.
     """
+    run = startrecord.living_run(kdir)
+    if run:
+        return run["PLAN"]
     now = now if now is not None else time.time()
     work = os.path.join(kdir, "work")
     if not os.path.isdir(work):

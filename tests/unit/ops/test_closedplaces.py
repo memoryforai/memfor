@@ -78,6 +78,14 @@ class ClosedTest(StartTestCase):
             with network_away(away):
                 self.assertEqual(closedplaces.closed(*given), want, away)
 
+    def test_the_engine_is_open_to_a_run_alone(self):
+        """A plan may be about memfor itself. The records stay closed to both."""
+        scripts = self.folder(self.engine, "scripts")
+        for kind in ("chat", "job", "run"):
+            fixed = closedplaces.unchanging(self.record(KIND=kind), self.shop)
+            self.assertEqual(scripts in fixed, kind != "run", kind)
+            self.assertIn(closedplaces.paths.memfor_home(), fixed)
+
     def test_the_other_lists_of_a_start_on_such_a_network(self):
         self.more_memories()
         self.write(self.work + "/.git", "gitdir: %s\n" % self.folder("history"))

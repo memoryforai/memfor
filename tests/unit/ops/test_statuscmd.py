@@ -15,6 +15,7 @@ import agentware_lib.core.startrecord as startrecord
 import agentware_lib.core.typedline as typedline
 import agentware_lib.ops.gitenv as gitenv
 import agentware_lib.ops.harnessopts as harnessopts
+import agentware_lib.ops.runstart as runstart
 import agentware_lib.ops.savebranch as savebranch
 import agentware_lib.ops.shelf as shelf
 import agentware_lib.ops.shelllock as shelllock
@@ -436,6 +437,23 @@ class LockTest(StatusTestCase):
         with mock.patch.object(shelllock, "WINDOWS", True):
             self.enter()
             self.closed("guard", "not by Windows: not in this version.")
+
+    def test_a_run(self):
+        """It works without questions, and may change the hooks and commands of memfor. So
+        nothing is a wall there, and the person has not chosen that for Codex."""
+        run = dict(KIND="run", PLAN="pot")
+        self.enter(**run)
+        self.more_memories()
+        self.closed(None, "The next step is locked to ops.")
+        self.settings["harnesses"]["codex"] = self.settings["harnesses"]["claude"]
+        self.save_settings()
+        self.write(os.path.join(self.home, ".codex", "config.toml"), "")
+        self.sandbox(enabled=True, allowUnsandboxedCommands=False)
+        for harness, words in runstart._ALONE.items():
+            with self.subTest(harness):
+                self.enter(HARNESS=harness, words=words + ["--", "x"], **run)
+                self.closed("guard", "closed to this run by a guard only: a run works "
+                            "without questions, and the folder of memfor itself is open")
 
     def test_a_memory_that_came_later(self):
         self.enter()

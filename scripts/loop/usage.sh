@@ -10,6 +10,7 @@
 
 usage() {
   echo "Usage: ./agentware.sh <feature-name> [--max-iterations N] [--agent AGENT]"
+  echo "                                     [--team TEAM] [--repo REPO] [--harness claude|codex]"
   echo "                                     [--skip-pre] [--skip-post]"
   echo "                                     [--pre-model M] [--main-model M] [--post-model M]"
   echo "                                     [--fallback-model M] [--escalate-after N]"
@@ -21,6 +22,9 @@ usage() {
   echo "Flags:"
   echo "  --max-iterations N   Cap main-phase iterations (default 100)"
   echo "  --agent AGENT        Override the agent (default agentware-execution)"
+  echo "  --team TEAM          The team whose memory the run uses (after 'memfor setup')"
+  echo "  --repo REPO          The repository of that team"
+  echo "  --harness NAME       claude or codex, for every phase"
   echo "  --skip-pre           Skip the pre (plan-review) phase"
   echo "  --skip-post          Skip the post (assessment) phase"
   echo "  --pre-model M        Override pre-phase model for this run"
@@ -33,6 +37,7 @@ usage() {
   echo "  --no-stream          Disable the live PostToolUse terminal auto-stream follower"
   echo ""
   echo "Env:"
+  echo "  MEMFOR_TEAM, MEMFOR_REPO, MEMFOR_HARNESS    the same as --team, --repo, --harness"
   echo "  AGENTWARE_CLI              agent runtime binary (default: claude)"
   echo "  AGENTWARE_MODEL            model passed to each spawn (default: subagent's own)"
   echo "  AGENTWARE_KNOWLEDGE_DIR    override the external knowledge dir"

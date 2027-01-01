@@ -88,7 +88,7 @@ check_no_progress() {
     # (b) Opt-in cloud fallback — re-run this SAME iteration once on cloud Claude
     # when the main executor is non-claude, giving a transient local stall a chance
     # to recover before the strike is counted.
-    if [[ "${AGENTWARE_MAIN_FALLBACK:-}" == claude && "$MAIN_CLI" != claude ]]; then
+    if [[ "${AGENTWARE_MAIN_FALLBACK:-}" == claude && "$MAIN_CLI" != claude && "${RUN_HARNESS:-${RUN_CLOUD:-claude}}" == claude ]]; then
       log "⚠ Stalled main iteration $i (no progress) — AGENTWARE_MAIN_FALLBACK=claude: re-running on cloud Claude."
       run_agent cloud "$CURRENT_PROMPT" || true
       after="$(progress_signature)"
@@ -100,7 +100,11 @@ check_no_progress() {
     if [[ $noprogress_streak -ge $NOPROGRESS_LIMIT ]]; then
       echo "AW_NOPROGRESS_ABORT: $noprogress_streak consecutive main iterations made no progress (no git diff AND no valid tool call AND no plan-status change)."
       echo "The main executor appears stalled; aborting cleanly so the iteration budget is not silently burned."
-      echo "Recover by re-running with AGENTWARE_MAIN_FALLBACK=claude, or revert routing with: scripts/agentware config --set-main-cli claude (effective next run)."
+      if [[ "${RUN_HARNESS:-${RUN_CLOUD:-claude}}" == claude ]]; then
+        echo "Recover by re-running with AGENTWARE_MAIN_FALLBACK=claude, or revert routing with: scripts/agentware config --set-main-cli claude (effective next run)."
+      else    # this run stays with its harness, so no other one steps in
+        echo "Recover by re-running with another model: --main-model MODEL."
+      fi
       notify "no-progress circuit breaker tripped (AW_NOPROGRESS_ABORT)"
       exit 1
     fi

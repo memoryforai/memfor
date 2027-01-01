@@ -67,9 +67,10 @@ _CLAUDE_NEVER = {"--settings": _ONE_FILE, "--bare": _NO_HOOKS, "--safe-mode": _N
 _CLAUDE_ELSEWHERE = ("--cloud", "--environment", "--teleport", "--desktop")
 
 
-def options(record, project, role, words=()):
+def options(record, project, role, words=(), persona=None):
     """How to open the harness of `record` for this project (a folder or "") and role
-    (`work` or `plan`), with the `words` that the person typed behind `--`.
+    (`work` or `plan`), with the `words` that the person typed behind `--`. `persona`:
+    the helper that it shall be, if it is not that of the role.
 
     Refused if a word would undo the lock, or if the settings cannot be read: what they
     do not say cannot be closed.
@@ -83,7 +84,7 @@ def options(record, project, role, words=()):
     try:
         make = {"claude": _claude, "codex": _codex}[record["HARNESS"]]
         argv, files, says = make(record, project, role, list(words),
-                                 settings if others else None)
+                                 settings if others else None, persona or PERSONAS[role])
     except startrecord.Refused as refused:
         refused.doing = saystart.START
         refused.parts.setdefault("team", record["TEAM"])
@@ -97,7 +98,7 @@ def _handed(record, project):
 
 
 # --- Claude Code -------------------------------------------------------------------
-def _claude(record, project, role, words, settings):
+def _claude(record, project, _role, words, settings, persona):
     """`settings` is None if there is no other memory."""
     before = words[:words.index("--")] if "--" in words else words
     for word in before:     # behind a bare `--` all is text for the model
@@ -115,11 +116,11 @@ def _claude(record, project, role, words, settings):
     wholefile.write_whole(path, json.dumps(
         _claude_settings(record, project, settings), indent=1) + "\n", 0o600)
     files = [path] + _note_lock(record, settings, shelllock.look(record["ENGINE"])[0])
-    return ["--settings", path, "--agent", PERSONAS[role]] + words, files, []
+    return ["--settings", path, "--agent", persona] + words, files, []
 
 
-def _codex(record, project, role, words, settings):
-    argv, says, lock = codexopts.argv(record, project, role, words, settings, PERSONAS[role],
+def _codex(record, project, role, words, settings, persona):
+    argv, says, lock = codexopts.argv(record, project, role, words, settings, persona,
                                       _handed(record, project))
     if not codexrules.fits(SAVING_WORDS) and not codexopts.never_asks(words, role):
         says = says + [saystart.told("Codex asks")]
@@ -149,6 +150,8 @@ def lock_of(record, noted=True):
             return "guard, unknown", {}
         if lock is None:
             return None, {}
+        if record["KIND"] == "run":     # it may change the hooks and commands that it runs
+            return "guard, run", {}
     if record["HARNESS"] == "codex":
         return (lock if noted else codexopts.lock_of(record)), {}
     now, parts = shelllock.look(record["ENGINE"])       # it reads its settings while it runs
@@ -169,7 +172,8 @@ def _claude_settings(record, project, settings):
         "autoMemoryEnabled": False,
         "permissions": {"additionalDirectories": _open_folders(record, project)},
         "sandbox": {"excludedCommands": [word + " *" for word in SAVING_WORDS],
-                    "filesystem": {"denyWrite": [record["ENGINE"]]}}}
+                    "filesystem": {"denyWrite": (
+                        [] if record["KIND"] == "run" else [record["ENGINE"]])}}}
     if settings is not None:
         events.append("PreToolUse")
         skills = closedplaces.foreign_skills(record)

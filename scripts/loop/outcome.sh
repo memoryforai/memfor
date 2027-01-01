@@ -80,6 +80,7 @@ emit_terminal_metric() {
 loop_on_exit() {
   [[ -n "${TAIL_PID:-}" ]] && kill "$TAIL_PID" 2>/dev/null || true
   [[ "$LOOP_STARTED" == true ]] && emit_terminal_metric || true
+  if [[ "$LOOP_STARTED" != true ]] && [[ -n "${RUN_RECORD:-}" ]]; then forget_run; fi
   # The COMMITTED org-fleet twin (R-ORG-06), failure paths only. A completed run
   # emits inside run_kb_sync and rides its commit; hit_max_iterations /
   # post_hook_failure / blocked_on_ambiguity / sync_failed all exit 1 BEFORE

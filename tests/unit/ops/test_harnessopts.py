@@ -69,6 +69,9 @@ class ClaudeTest(OptionsTestCase):
             "sandbox": {"excludedCommands": [w + " *" for w in harnessopts.SAVING_WORDS],
                         "filesystem": {"denyWrite": [self.engine]}}})
 
+    def test_a_run_may_write_into_its_engine(self):
+        self.assertEqual(self.file(KIND="run")["sandbox"]["filesystem"], {"denyWrite": []})
+
     def test_no_project_and_the_role_plan(self):
         done = self.options(role="plan", project="")
         self.assertIn("agentware-planner", done.argv)

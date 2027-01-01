@@ -51,10 +51,10 @@ way_to_review_again() {
   local last
   last="$(snapshot_task_states | sed -n 's/ done$//p' | tail -n 1)"
   if [[ "$last" =~ ^[0-9]+$ ]]; then
-    echo "To review again, type: scripts/agentware plan set-status $FEATURE $last todo && ./agentware.sh $FEATURE"
+    echo "To review again, type: scripts/agentware${RUN_PLACE:-} plan set-status $FEATURE $last todo && ./agentware.sh $FEATURE${RUN_AGAIN:-}"
     echo "That does task $last once more and reviews after it. Without it a new run ends with 'nothing to do'."
   else    # `plan set-status` takes no number like 3.2
-    echo "To review again, turn one ✅ in $DOCS_DIR/plan.md back into ⬜, then type: ./agentware.sh $FEATURE"
+    echo "To review again, turn one ✅ in $DOCS_DIR/plan.md back into ⬜, then type: ./agentware.sh $FEATURE${RUN_AGAIN:-}"
   fi
 }
 

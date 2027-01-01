@@ -1395,6 +1395,11 @@
     {
       "layer": "lib",
       "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/runstart.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
       "path": "scripts/agentware_lib/ops/saveadded.py"
     },
     {
@@ -1926,6 +1931,11 @@
       "layer": "loop",
       "line_cap": 250,
       "path": "scripts/loop/prompts.sh"
+    },
+    {
+      "layer": "loop",
+      "line_cap": 250,
+      "path": "scripts/loop/record.sh"
     },
     {
       "layer": "loop",
@@ -2970,6 +2980,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/integration/_run_support.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/integration/_setup_before_support.py"
     },
     {
@@ -3271,6 +3286,16 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/integration/test_resolver_windows.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/integration/test_run_begin.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/integration/test_run_record.py"
     },
     {
       "layer": "tests",
@@ -4940,6 +4965,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/unit/ops/test_runstart.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/unit/ops/test_saveadded.py"
     },
     {
@@ -6340,6 +6370,7 @@
         "agentware_lib.ops.metrics.usageday",
         "agentware_lib.ops.metrics.usagedue",
         "agentware_lib.ops.namedplaces",
+        "agentware_lib.ops.runstart",
         "agentware_lib.ops.savelook",
         "agentware_lib.ops.startcmd",
         "agentware_lib.ops.statuscmd",
@@ -6536,6 +6567,7 @@
         "agentware_lib.core.config.sessionplace",
         "agentware_lib.features.placesetup",
         "agentware_lib.features.setupharness",
+        "agentware_lib.ops.runstart",
         "agentware_lib.ops.startcmd",
         "agentware_lib.ops.statuscmd"
       ],
@@ -7164,6 +7196,7 @@
         "agentware_lib.ops.gate",
         "agentware_lib.ops.harnessopts",
         "agentware_lib.ops.metrics.usagedue",
+        "agentware_lib.ops.runstart",
         "agentware_lib.ops.startcmd",
         "agentware_lib.ops.statuscmd"
       ],
@@ -7870,6 +7903,7 @@
         "agentware_lib.ops.codexopts",
         "agentware_lib.ops.gate",
         "agentware_lib.ops.harnessopts",
+        "agentware_lib.ops.runstart",
         "agentware_lib.ops.savewritten",
         "agentware_lib.ops.startcmd",
         "agentware_lib.ops.statuscmd",
@@ -7976,6 +8010,7 @@
         "agentware_lib.core.placewords",
         "agentware_lib.features.aftercommand",
         "agentware_lib.features.configcmd.cfgidentity",
+        "agentware_lib.features.dreamgate",
         "agentware_lib.features.mcp",
         "agentware_lib.features.placesetup",
         "agentware_lib.features.setupharness",
@@ -7988,6 +8023,7 @@
         "agentware_lib.ops.metrics.usagecount",
         "agentware_lib.ops.metrics.usagedue",
         "agentware_lib.ops.namedplaces",
+        "agentware_lib.ops.runstart",
         "agentware_lib.ops.saveanswer",
         "agentware_lib.ops.savelists",
         "agentware_lib.ops.savewritten",
@@ -8166,6 +8202,7 @@
         "agentware_lib.ops.prefercapture",
         "agentware_lib.ops.reviewconfig",
         "agentware_lib.ops.reviewreport",
+        "agentware_lib.ops.runstart",
         "agentware_lib.ops.saveadded",
         "agentware_lib.ops.savebranch",
         "agentware_lib.ops.savehidden",
@@ -8699,7 +8736,8 @@
       "dependency_direction": "features -> core, knowledge, ops, retrieval",
       "depends_on": [
         "agentware_lib.core.filelock",
-        "agentware_lib.core.kblayout"
+        "agentware_lib.core.kblayout",
+        "agentware_lib.core.startrecord"
       ],
       "layer": "features",
       "name": "agentware_lib.features.dreamgate",
@@ -10329,7 +10367,8 @@
       "depends_on": [
         "agentware_lib.core.dates",
         "agentware_lib.core.paths",
-        "agentware_lib.features.reviewoutput"
+        "agentware_lib.features.reviewoutput",
+        "agentware_lib.ops.runstart"
       ],
       "layer": "features",
       "name": "agentware_lib.features.reviewagent",
@@ -12621,6 +12660,7 @@
         "agentware_lib.ops.kbgit",
         "agentware_lib.ops.kbsync",
         "agentware_lib.ops.memorymake",
+        "agentware_lib.ops.runstart",
         "agentware_lib.ops.saveadded",
         "agentware_lib.ops.saveagain",
         "agentware_lib.ops.saveanswer",
@@ -12846,6 +12886,7 @@
       ],
       "depended_on_by": [
         "agentware_lib.features.setupharness",
+        "agentware_lib.ops.runstart",
         "agentware_lib.ops.startcmd",
         "agentware_lib.ops.statuscmd"
       ],
@@ -15434,6 +15475,50 @@
     },
     {
       "anchor_symbols": [
+        "_begin",
+        "_check",
+        "_for_bash",
+        "_forget",
+        "_has_a_chat",
+        "_mine",
+        "_note",
+        "_open",
+        "_prepared",
+        "_print",
+        "_project",
+        "_record_of",
+        "_set_up",
+        "_show",
+        "_without_record",
+        "called",
+        "helper"
+      ],
+      "depended_on_by": [
+        "agentware_lib.features.reviewagent"
+      ],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [
+        "agentware_lib.core.config.mysettings",
+        "agentware_lib.core.config.whichteam",
+        "agentware_lib.core.mayuse",
+        "agentware_lib.core.saystart",
+        "agentware_lib.core.startrecord",
+        "agentware_lib.core.wholefile",
+        "agentware_lib.ops.gitenv",
+        "agentware_lib.ops.harnessopts",
+        "agentware_lib.ops.startcmd"
+      ],
+      "layer": "ops",
+      "name": "agentware_lib.ops.runstart",
+      "not_owns": "which team is meant (agentware_lib.core.config.whichteam); the options of each harness (ops.harnessopts); its variables, and the one place that opens it (ops.startcmd); the steps themselves and their models (scripts/loop/*.sh).",
+      "owns": "called(), behind `scripts/loop/record.sh`: `begin` decides which team, harness and memory `./agentware.sh` works with, writes the record (KIND=run) and says to bash which variables go and come; `open` and `show`, one harness for one step; `check`, did our hook run in Claude Code; `forget`, for a run that never began. helper(), the line with which a command of the run (the review) opens its harness.",
+      "path": "scripts/agentware_lib/ops/runstart.py",
+      "test_file": "tests/unit/ops/test_runstart.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
         "Commits",
         "settle"
       ],
@@ -17121,6 +17206,7 @@
       ],
       "depended_on_by": [
         "agentware_lib.features.setupharness",
+        "agentware_lib.ops.runstart",
         "agentware_lib.ops.statuscmd"
       ],
       "dependency_direction": "ops -> core, knowledge, retrieval",

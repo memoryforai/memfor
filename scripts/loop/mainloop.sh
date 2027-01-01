@@ -108,6 +108,7 @@ run_main_loop() {
       iter_output=$(run_agent "$main_role" "$CURRENT_PROMPT" 2>&1) || true
     fi
     it_wall=$(( $(date +%s) - it_t0 ))
+    if [[ -n "${RUN_RECORD:-}" ]]; then check_run main "$iter_output"; fi
 
     # SAFETY: blocker-halt — exit cleanly BEFORE re-spawning (scripts/loop/safety.sh).
     check_blocker_halt "$iter_output"
