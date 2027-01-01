@@ -11,12 +11,18 @@ import unittest
 from unittest import mock
 
 from tests._fixtures import run_cli
-from tests.unit.ops.test_usagecount import STAGE, CountTestCase, config, usageconsent
+from tests.unit.ops.test_usagecount import (
+    MARK, STAGE, CountTestCase, config, usageconsent, usageswitch)
 
 import agentware_lib.core.filelock as filelock  # noqa: E402
 import agentware_lib.core.placecheck as placecheck  # noqa: E402
 import agentware_lib.features.aftercommand as aftercommand  # noqa: E402
 import agentware_lib.knowledge.proposals as proposals  # noqa: E402
+import agentware_lib.ops.gitenv as gitenv  # noqa: E402
+import agentware_lib.ops.saveanswer as saveanswer  # noqa: E402
+import agentware_lib.ops.savelists as savelists  # noqa: E402
+import agentware_lib.ops.saver as saver  # noqa: E402
+import agentware_lib.ops.savesend as savesend  # noqa: E402
 
 LEARN = ("learn", "--topic", "quokka", "--summary", "About it", "--tags", "x", "--content",
          "It sleeps under the third bridge.")
@@ -88,6 +94,44 @@ class SavingTest(CountTestCase):
         self.assertEqual(seen[0][0], 0)
 
 
+class FaultTest(CountTestCase):
+    """A fault of memfor in the save ends no command: the note is written all the same."""
+
+    def learned(self, topic):
+        answer = run_cli([topic if word == "quokka" else word for word in LEARN] + ["--force"],
+                         self.kdir)
+        return [str(part).replace(topic, "T") for part in answer]
+
+    def places(self):
+        return ((saver, "save"), (savesend, "send"), (saveanswer, "lines"),
+                (aftercommand, "_by_team"), (savelists, "renew"))
+
+    def test_it_is_counted_wherever_it_is_caught_and_changes_nothing(self):
+        seen = {}
+        for counted in (False, True):
+            if counted:
+                self.both_on()
+            else:
+                usageconsent.switch_off()
+            for number, (module, name) in enumerate(self.places()):
+                with mock.patch.object(module, name, side_effect=ZeroDivisionError(MARK)):
+                    seen[counted, name] = self.learned("quokka-%d-%d" % (counted, number))
+        for _module, name in self.places():
+            self.assertEqual(seen[True, name], seen[False, name], name)
+            self.assertEqual(seen[True, name][0], "0", name)
+        events = self.events()
+        self.assertEqual([line["e"] for line in events], ["note", "crash"] * 5)
+        self.assertEqual({line["error"] for line in events[1::2]}, {"ZeroDivisionError"})
+        self.assertNotIn(MARK, str(self.lines()))
+
+    def test_what_git_or_the_disk_says_no_to_is_no_fault_of_memfor(self):
+        for error in (gitenv.GitError("no"), gitenv.NotYet("not in git", reason="x"),
+                      gitenv.Busy("held"), OSError(28, "full")):
+            with mock.patch.object(saver, "save", side_effect=error):
+                self.assertEqual(self.learned("quokka-%s" % type(error).__name__.lower())[0], "0")
+        self.assertEqual([line["e"] for line in self.events()], ["note"] * 4)
+
+
 class RefusedTest(CountTestCase):
 
     def test_somebody_else_is_saving(self):
@@ -105,6 +149,15 @@ class RefusedTest(CountTestCase):
                     self.assertRaises(KeyError):
                 run_cli(["recall", "x"], self.kdir)
         self.assertEqual([line["e"] for line in self.lines()], ["crash"] * 2)
+
+    def test_a_command_that_ctrl_c_ended_is_seen_too(self):
+        """It is no crash. But under a no its day is never sent, also if it was broken off."""
+        self.run_ok("recall", "x")
+        with mock.patch.dict(os.environ, {usageswitch.CHOICE_KEY: "no"}):
+            self.crash(KeyboardInterrupt())
+        self.assertEqual([line["e"] for line in self.events()], ["search"])
+        [memory] = usageswitch.saved_state()["memories"].values()
+        self.assertTrue(memory["off"])
 
 
 if __name__ == "__main__":

@@ -54,6 +54,8 @@ _HELD = _CONTENDED + (errno.EAGAIN, errno.EWOULDBLOCK)
 #: constant use is free only briefly. POSIX refuses neither, so a PermissionError
 #: there is real and is raised at once.
 BUSY_WAITS = (0.01,) * 150 if os.name == "nt" else ()
+#: The same for whoever can do without the file: about 50 ms, with the clock of Windows.
+SHORT_WAITS = BUSY_WAITS[:3]
 
 
 class NoLock(Exception):
@@ -72,9 +74,10 @@ class NoLock(Exception):
         self.reason = reason
 
 
-def retry_busy(operation, *args, **kwargs):
-    """operation(*args, **kwargs), retried on Windows while the file is busy."""
-    for wait in BUSY_WAITS:
+def retry_busy(operation, *args, waits=None, **kwargs):
+    """operation(*args, **kwargs), retried on Windows while the file is busy, with these
+    `waits` between the attempts, else BUSY_WAITS."""
+    for wait in BUSY_WAITS if waits is None else waits:
         try:
             return operation(*args, **kwargs)
         except PermissionError:
@@ -129,6 +132,7 @@ def windows_flock():
 
 _EXPORTS = [
     "BUSY_WAITS",
+    "SHORT_WAITS",
     "NoLock",
     "retry_busy",
     "LOCK_EX",

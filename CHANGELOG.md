@@ -432,6 +432,14 @@ memory with teams. `docs/plans/261226-one-start.md` has the full list.
   refusals and searches are counted as what they are. The whole plan, with the limits that
   stay: [`docs/plans/261230-metrics-repairs.md`](docs/plans/261230-metrics-repairs.md), and
   a last one: [`docs/plans/261230-one-yes.md`](docs/plans/261230-one-yes.md).
+- **What has to be right before the metrics are switched on is built, and they are still off.**
+  The question says that the numbers are sent, to whom, and what is in them, and
+  `config --set-usage-metrics on` shows the same words first. Only a person at a keyboard can
+  answer it, and the yes holds only for the settings folder it was given in: a copy of the home
+  folder is asked again. With one memory on two computers each counts the notes that were saved
+  on it. Commands no longer load the parts that make a message, so they start a little faster.
+  `install.json` has one more line, the number of its folder, which is never sent. The whole
+  plan: [`docs/plans/261231-metrics-before-switching-on.md`](docs/plans/261231-metrics-before-switching-on.md).
 - **Team setup is documented.** The README and `docs/GUIDE.md` now cover org mode:
   per-team folders, joining, the curated shared space, and its current limits.
 - **A layered, stdlib-only package.** All domain code moved out of a single

@@ -50,7 +50,6 @@ import agentware_lib.core.dates as dates
 from agentware_lib.core.paths import REPO_ROOT
 import agentware_lib.ops.derive as _derive
 import agentware_lib.ops.metrics as _metrics
-import agentware_lib.ops.metrics.usageday as usageday
 import agentware_lib.ops.metrics.usageswitch as usageswitch
 import agentware_lib.ops.planauthor as _planauthor
 import agentware_lib.ops.sessionparse as _sessionparse
@@ -254,6 +253,8 @@ def _report_day(args):
     if not usageswitch.counting():
         print(_why_nothing_is_counted())
         return 0
+    # Local: every command loads this module for its options, and only this report needs it.
+    import agentware_lib.ops.metrics.usageday as usageday
     day = usageday.today() if args.day is None else args.day
     if not dates._is_valid_date(day):
         sys.stderr.write("agentware: --day must be YYYY-MM-DD\n")

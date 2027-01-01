@@ -62,7 +62,7 @@ class SwitchTest(UsageHomeTestCase):
                 os.remove(path)
             self.assertEqual(usageswitch.choice(), "not-asked", text)
             self.assertFalse(usageswitch.counting() or usageswitch.sending(), text)
-            self.assertTrue(usageswitch.to_ask(), text)
+            self.assertTrue(usageconsent.to_ask(), text)
             self.assertIsNone(self.state_without_lock())
             self.assertEqual(os.path.exists(path), text is not None, "no event makes it")
 
@@ -114,7 +114,7 @@ class SwitchTest(UsageHomeTestCase):
                     self.write(self.home_config, GATE + "=1\n" + text)
                     self.assertEqual(usageswitch.choice(), "not-asked", "nobody was asked yet")
                     self.assertFalse(usageswitch.counting())
-                    self.assertTrue(usageswitch.to_ask(), "and it does not stop the question")
+                    self.assertTrue(usageconsent.to_ask(), "and it does not stop the question")
                 self.both_on()
 
     def test_a_no_in_the_file_holds_whatever_the_environment_says(self):
@@ -193,11 +193,11 @@ class SwitchTest(UsageHomeTestCase):
                 (GATE + "=1\n", {CHOICE: "yes"}, True)):
             self.write(self.home_config, text)
             with mock.patch.dict(os.environ, given):
-                self.assertIs(usageswitch.to_ask(), asked, (text, given))
+                self.assertIs(usageconsent.to_ask(), asked, (text, given))
         self.both_on()
         for given in ({}, {CHOICE: "no"}, {CHOICE: "perhaps"}, {EMIT: "0"}):
             with mock.patch.dict(os.environ, given):  # the answer stands in the file
-                self.assertIs(usageswitch.to_ask(), False, given)
+                self.assertIs(usageconsent.to_ask(), False, given)
 
 
 class SendingTest(UsageHomeTestCase):
@@ -296,10 +296,10 @@ class StateTest(UsageHomeTestCase):
 
     def test_a_missing_or_damaged_state_is_no_proof(self):
         kept = {"path": "/home/x/kb", "id": "0f0e1c52-0f43-4f0c-9d55-1f6c1d5a7a11"}
-        good = {"since": "2026-12-29T03:20:11Z", "key": "ab" * 32,
-                "memories": {"1" * 16: kept}}
         path = os.path.join(self.usage, "state.json")
         self.both_on()
+        good = {"since": "2026-12-29T03:20:11Z", "key": "ab" * 32, "id": kept["id"],
+                "folder": usageswitch.place(), "memories": {"1" * 16: kept}}
         for more in ({}, {"another": "field"}, {"off": ["2026-12-30"]},
                      {"memories": {"1" * 16: dict(kept, off=["2026-12-30"])}}):
             found = dict(good, **more)  # a field of a later version too
@@ -314,7 +314,11 @@ class StateTest(UsageHomeTestCase):
                            dict(kept, off=7), dict(kept, off=[7]))] + [
             json.dumps(dict(good, memories=[kept])), json.dumps(dict(good, id="x")),
             json.dumps(dict(good, off="2026-12-30")),
-            json.dumps({"since": good["since"], "key": good["key"], "id": kept["id"]})]
+            json.dumps(dict(good, folder=good["folder"] + 1)),
+            json.dumps(dict(good, folder=float(good["folder"]))),
+            json.dumps(dict(good, folder=str(good["folder"])))] + [
+            json.dumps({name: good[name] for name in good if name != field})
+            for field in good]
         for text in damaged:
             old = self.write(os.path.join(self.usage, "2026-12-29.jsonl"), '{"t": "x"}\n')
             if text is None:
@@ -328,17 +332,11 @@ class StateTest(UsageHomeTestCase):
             self.assertNotEqual(self.state()["key"], good["key"], text)
             self.assertFalse(os.path.exists(old), "its lines do not fit the new key")
 
-    def test_a_state_of_an_earlier_version_gets_the_id_that_it_lacks(self):
+    def test_the_sending_gets_the_state_as_it_is_and_none_after_a_no(self):
         self.both_on()
         first = self.state()
-        self.assertEqual(usageswitch.state_to_send(), first, "a whole one stays")
-        old = {name: first[name] for name in ("since", "key", "memories")}
-        self.write(os.path.join(self.usage, "state.json"), json.dumps(old))
-        self.assertEqual(self.state(), old, "an event leaves it as it is")
-        found = usageswitch.state_to_send()
-        self.assertEqual(dict(found, id=None), dict(old, id=None))
-        self.assertNotEqual(found["id"], first["id"])
-        self.assertEqual(usageswitch.saved_state(), found)
+        self.assertEqual(usageswitch.state_to_send(), first)
+        self.assertEqual(usageswitch.saved_state(), first)
         self.assertEqual(usageconsent.switch_off(), "")
         self.assertIsNone(usageswitch.state_to_send())
         self.assertFalse(os.path.exists(self.usage))
@@ -426,6 +424,33 @@ class StateTest(UsageHomeTestCase):
             usageswitch._write_state(dict(state, since="2020-01-01T00:00:00Z"))
         self.assertEqual(usageswitch.saved_state(), state)
         self.assertEqual(sorted(os.listdir(self.usage)), before)
+
+    def test_only_the_patient_wait_for_a_file_that_is_busy(self):
+        self.both_on()
+        state, seen = self.state(), []
+        with mock.patch.object(wholefile, "write_whole",
+                               lambda *_args, waits, **_more: seen.append(waits)):
+            for write, saved in ((usageswitch._write_state, state),
+                                 (usageswitch.write_sent, {"days": {}})):
+                write(saved)
+                write(saved, patient=True)
+        self.assertEqual(seen, [usageswitch.filelock.SHORT_WAITS, None] * 2)
+
+    @unittest.skipUnless(os.name == "nt", "only Windows refuses to replace an open file")
+    def test_a_command_goes_on_while_another_program_has_a_file_open(self):
+        self.both_on()
+        state = self.state()
+        usageswitch.write_sent({"days": {}})
+        for name, write in (
+                ("state.json", lambda: usageswitch.add_memory(
+                    state, "1" * 16, "/x/one", "2026-12-30")),
+                ("sent.json", lambda: usageswitch.write_sent({"days": {}}))):
+            with open(os.path.join(self.usage, name), encoding="utf-8"):
+                begin = time.monotonic()
+                with usageswitch.held(), self.assertRaises(PermissionError):
+                    write()
+                self.assertLess(time.monotonic() - begin, 0.3, name)
+        self.assertEqual(sorted(os.listdir(self.usage)), [".lock", "sent.json", "state.json"])
 
     def test_without_a_state_a_day_with_a_no_leaves_no_trace(self):
         usageswitch.add_pause(None, {"2026-12-28"})

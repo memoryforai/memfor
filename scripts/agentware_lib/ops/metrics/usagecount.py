@@ -1,6 +1,7 @@
 """agentware_lib.ops.metrics.usagecount — which command counts as what (layer: ops).
 
-Owns: ended(), which agentware_lib.cli.main calls after every command; the TABLE of
+Owns: ended(), which agentware_lib.cli.main calls after every command, and the save
+(agentware_lib.ops.saver) for a fault of memfor that ends no command; the TABLE of
 the metrics (one row for each command that counts); what is a crash of memfor and
 which words about it are kept; the fingerprint of a plan, a note and a memory; writing
 one line into the file of its day, with the age and the size at which such files stop.
@@ -9,8 +10,8 @@ Does NOT own: whether anything is counted, the folder, its lock and state.json
 a day (the sibling usageday); whether a day is to be sent (the sibling usagedue, which is
 asked after each line); the token report and logs/metrics.jsonl (the siblings
 metricspricing, metricsaggregate, metricsemit).
-Layer deps: ops -> core (config, dates, filelock) and knowledge (curation, index,
-proposals), DOWNWARD; ops.planauthor.planedit and the siblings usageconsent, usagedue and
+Layer deps: ops -> core (config, dates, filelock, wholefile) and knowledge (proposals),
+DOWNWARD; ops.planauthor.planedit and the siblings usageconsent, usagedue and
 usageswitch, same layer.
 Fan-in: 4 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
@@ -36,8 +37,7 @@ import sys
 import agentware_lib.core.config as config
 import agentware_lib.core.dates as dates
 import agentware_lib.core.filelock as filelock
-import agentware_lib.knowledge.curation as curation
-import agentware_lib.knowledge.index as index
+import agentware_lib.core.wholefile as wholefile
 import agentware_lib.knowledge.proposals as proposals
 import agentware_lib.ops.metrics.usageconsent as usageconsent
 import agentware_lib.ops.metrics.usagedue as usagedue
@@ -57,10 +57,6 @@ _CHAT_KEY = "CLAUDE_CODE_SESSION_ID"
 TRIAL_KEY = "AGENTWARE_USAGE_TRIAL"
 _CHAT = re.compile(r"[0-9A-Za-z_-]{1,64}")
 
-#: A topic that `learn` takes for the name of the file as it is: SLUG_RE of
-#: features.curationcmd, which this layer may not import. A test compares the two.
-_SLUG = re.compile(r"^[a-z0-9][a-z0-9-]*$")
-
 #: Python's own modules with error classes, for a Python before 3.10, which has no
 #: list of its modules.
 _PYTHON = frozenset((
@@ -71,8 +67,9 @@ _PYTHON = frozenset((
 
 
 # --- the table: what a command writes ----------------------------------------
-# Each gives the fields of the line, or None if this run does not count. `plan` and
-# `note` are paths here; only their fingerprints are written.
+# Each gives the fields of the line, or None if this run does not count; an `e` among them is
+# another event than the one of the TABLE. `plan` and `note` are paths here; only their
+# fingerprints are written.
 def _search(args, code):
     return _chat() if code == 0 else None
 
@@ -119,17 +116,24 @@ def _skill_approved(args, code):
     return {"what": "approved"} if code == 0 else None
 
 
-def _loop_note(args, code):
-    """Only a learning that a step of a loop saved: the note itself does not say it.
+def _note(args, code):
+    """The note that this command has saved here. Its header says who made it and when, but not
+    on which computer, and a save brings those of the other one.
 
-    `learn` refuses a note that is there already, so 0 always means a new one.
+    The list of the written files has it beside the index, which is no `.md`. A command that
+    says the same again writes it again, so one note can have several lines.
     """
-    if code != 0 or not os.environ.get("AGENTWARE_STAGE", "").startswith("loop-"):
-        return None
-    topic = args.topic.strip()
-    topic = topic if _SLUG.match(topic) else curation._slugify(topic)
-    return {"note": os.path.join(config.resolve_knowledge_dir(), index.LEARNINGS_REL,
-                                 topic + ".md")}
+    notes = [path for path, text in wholefile.written().items()
+             if text is not None and path.endswith(".md")]
+    return {"note": notes[0]} if code == 0 and notes else None
+
+
+def _learning(args, code):
+    """A learning that a step of a loop saved is an event of its own: the note does not say it."""
+    fields = _note(args, code)
+    if fields and os.environ.get("AGENTWARE_STAGE", "").startswith("loop-"):
+        fields["e"] = "loop-note"
+    return fields
 
 
 #: The command and its subcommand -> the event and its fields.
@@ -141,7 +145,10 @@ TABLE = {
     ("plan", "claim"): ("loop-start", _loop_start),
     ("skill", "propose"): ("skill", _skill_proposed),
     ("skill", "promote"): ("skill", _skill_approved),
-    ("learn", None): ("loop-note", _loop_note),
+    ("learn", None): ("note", _learning),
+    ("decide", None): ("note", _note),
+    ("prefer", "capture"): ("note", _note),
+    ("index", "add"): ("note", _note),
 }
 
 
@@ -189,7 +196,7 @@ def _event(args, code, exc):
     name, fields_of = TABLE.get(
         (command, getattr(args, "%s_command" % command, None)), (None, None))
     fields = fields_of(args, code) if name else None
-    return None if fields is None else dict(e=name, **fields)
+    return None if fields is None else {"e": name, **fields}
 
 
 def _fingerprint(path, key):

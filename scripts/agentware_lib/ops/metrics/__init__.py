@@ -91,3 +91,9 @@ from .metricspricing import (                             # noqa: F401
     apply_pricing,
     load_price_table,
 )
+
+#: What makes and checks the message of a day is not loaded by every command; see
+#: agentware_lib.verbs.
+__without_verbs__ = (
+    "usagecards", "usagechats", "usageday", "usagefailures", "usagejoined", "usageloops",
+    "usagemessage", "usagenotes", "usageplans", "usagesource")

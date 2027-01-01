@@ -24,8 +24,9 @@ import tempfile
 
 UNRELEASED = "unreleased"
 
-#: `X.Y.Z`, or `X.Y.Z-N` for a test version.
-NUMBER = re.compile(r"[0-9]{1,5}(?:\.[0-9]{1,5}){2}(?:-[0-9]{1,8})?")
+#: `X.Y.Z`, or `X.Y.Z-N` for a test version. Not longer than ours ever are: a copy of somebody
+#: else has its own file VERSION, and another number can stand in it.
+NUMBER = re.compile(r"[0-9]{1,3}(?:\.[0-9]{1,3}){2}(?:-[0-9]{1,5})?")
 
 #: The whole address, in each way git can write it: a private repository of ours can have a
 #: name that begins the same way.

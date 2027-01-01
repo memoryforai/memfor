@@ -1,19 +1,20 @@
 """agentware_lib.ops.metrics.usageswitch — may memfor count its own use, and where (layer: ops).
 
 Owns: the two switches (MAIN_SWITCH, which is ours and shipped OFF, and the choice
-of the person), counting(), whether the person is still to be asked (to_ask()), what the
-sending asks for (sending(), trial_server()), the folder `usage/` beside config.env with
-its lock and whether it is ours (trouble()), its `state.json` (since when, a random key, of
-each memory the path and a random id, and the days with a no: add_pause()), and reading and
-writing its `sent.json`.
-Does NOT own: what a yes and a no do, and deleting (the sibling usageconsent); which
+of the person), counting(), what the sending asks for (sending(), trial_server()), the
+folder `usage/` beside config.env with its lock and whether it is ours (trouble()), its
+`state.json` (since when, for which folder of settings (place()), a random key, of each memory
+the path and a random id, and the days with a no: add_pause()), and reading and writing its
+`sent.json`.
+Does NOT own: whether the person is still to be asked, what a yes and a no do, and deleting
+(the sibling usageconsent); which
 command counts as what, and writing the lines of a day (the sibling usagecount, which
 imports this module and never the other way round); what stands in sent.json and when
 something is sent (the sibling usagedue); the option
 `config --set-usage-metrics` (agentware_lib.features.configcmd); the writer of
 config.env (agentware_lib.core.config); the token report and logs/metrics.jsonl
 (the siblings metricspricing, metricsaggregate, metricsemit).
-Layer deps: ops -> core (config, wholefile), DOWNWARD; no sibling import.
+Layer deps: ops -> core (config, filelock, wholefile), DOWNWARD; no sibling import.
 Fan-in: 8 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 It counts only if the main switch is on AND the person said yes AND
@@ -22,7 +23,9 @@ AGENTWARE_METRICS_EMIT is not 0. Not asked yet is not a yes.
 A YES NEEDS ITS PROOF. The word in config.env can stand there by accident, come back when two
 programs write the file, or be impossible to take out. So it counts only together with a valid
 state.json, and only usageconsent.switch_on() makes that file: for the question and for
-`config --set-usage-metrics on`. A no deletes it. No event ever makes it.
+`config --set-usage-metrics on`. A no deletes it. No event ever makes it. It counts only in the
+folder of settings in which it was made: a copy of the home folder is another computer, or
+another person, and nobody there has said yes.
 
 The switches are read from the environment and from the person's own config.env,
 never through `config._read_config_key`: that one also reads the config.env of the
@@ -47,6 +50,7 @@ import time
 import uuid
 
 import agentware_lib.core.config as config
+import agentware_lib.core.filelock as filelock
 import agentware_lib.core.wholefile as wholefile
 
 try:
@@ -90,11 +94,11 @@ _NUMBERS = re.compile(_DAY.pattern + r"|(state|sent)\.json|\.tmp-[0-9a-f]{8}")
 #: (the sibling usagecount), and the state and what was sent.
 _ID = b"00000000-0000-0000-0000-000000000000"
 _DAY_BEGINS = (b'{"t": "',)
-_FILE_BEGINS = (b'{"id": "%s", "key": "' % _ID, b'{"key": "' + b"0" * 64,
+_FILE_BEGINS = (b'{"folder": 0', b'{"id": "%s", "key": "' % _ID, b'{"key": "' + b"0" * 64,
                 b'{"since": "0000-00-00T', b'{"days": {"%s": {' % _ID, b'{"days": {}',
                 b'{"next": "0000-00-00T', b'{"stop": ', b"{}")
 #: Every field of these two, and the most that is read to see whose a file is.
-_FIELDS = {"id", "key", "memories", "off", "since", "days", "next", STOP}
+_FIELDS = {"folder", "id", "key", "memories", "off", "since", "days", "next", STOP}
 _MOST_BYTES = 10 ** 6
 
 #: `NAME = value`. PowerShell's `>>` adds text with a zero after each letter, and an editor can
@@ -186,14 +190,6 @@ def counting():
     return gate_open() and choice() == YES and not _all_metrics_off()
 
 
-def to_ask():
-    """Is the person still to be asked? Not while an answer would change nothing."""
-    own = own_choice()
-    return (gate_open() and not _all_metrics_off() and not trouble()
-            and NO not in (own, _word(_variable(CHOICE_KEY)))
-            and not (own == YES and saved_state() is not None))
-
-
 def _home_config():
     return os.path.join(os.path.expanduser("~"), ".agentware", "config.env")
 
@@ -226,6 +222,12 @@ def trial_server():
 def folder():
     """Beside config.env and never in a memory, so git never sees it."""
     return os.path.join(os.path.dirname(config.HOME_CONFIG), "usage")
+
+
+def place():
+    """The number that the file system gives the folder of the settings. The folder keeps it, also
+    under a new name, and a copy gets another one. It never leaves the computer."""
+    return os.stat(os.path.dirname(config.HOME_CONFIG)).st_ino
 
 
 def _state_path():
@@ -273,7 +275,7 @@ def _made_by_us():
     with damage at its beginning needs a line of a day beside it that is ours."""
     try:
         names = os.listdir(folder())
-        if not names or _read_state() is not None:
+        if not names or _load_state() is not None:
             return True
         if _LOCK_NAME not in names or not all(
                 name == _LOCK_NAME or _NUMBERS.fullmatch(name) for name in names):
@@ -375,21 +377,28 @@ def _is_state(saved):
             if not (isinstance(memory["path"], str) and isinstance(memory.get("first", ""), str)
                     and _are_days(memory.get("off", []))):
                 return False
-        if "id" in saved:  # a state of an earlier version has none
-            uuid.UUID(saved["id"])
-        return _are_days(saved.get("off", [])) and len(bytes.fromhex(saved["key"])) == 32
+        uuid.UUID(saved["id"])
+        return (type(saved["folder"]) is int and _are_days(saved.get("off", []))
+                and len(bytes.fromhex(saved["key"])) == 32)
     except (KeyError, TypeError, ValueError, AttributeError):
         return False
 
 
-def _read_state():
-    """The state; None if missing or damaged; OSError if it cannot be read now."""
+def _load_state():
+    """The state that lies there, whoever it is of; None if missing or damaged; OSError if it
+    cannot be read now."""
     try:
         with open(_state_path(), encoding="utf-8") as f:
             saved = json.load(f)
     except (FileNotFoundError, NotADirectoryError, ValueError, RecursionError):
         return None
     return saved if _is_state(saved) else None
+
+
+def _read_state():
+    """The state; None also if it came here with a copy of the folder."""
+    saved = _load_state()
+    return saved if saved is not None and saved["folder"] == place() else None
 
 
 def saved_state():
@@ -411,13 +420,9 @@ def current_state():
 
 def state_to_send():
     """The state for the sending, or None. The lines that name no memory have an `id` of
-    their own in it; a state of an earlier version gets one here."""
+    their own in it."""
     with held(CLEAR_SECONDS, make=False) as ours:
-        state = _read_state() if ours else None
-        if state is not None and "id" not in state:
-            state["id"] = str(uuid.uuid4())
-            _write_state(state)
-    return state
+        return _read_state() if ours else None
 
 
 def add_memory(state, name, path, first):
@@ -457,18 +462,20 @@ def add_pause(name, days):
             _write_state(state)
 
 
-def _write_state(saved):
-    _write_file(_state_path(), saved)
+def _write_state(saved, patient=False):
+    _write_file(_state_path(), saved, patient)
 
 
-def _write_file(path, saved):
-    """Write the whole file or nothing. Only inside held().
+def _write_file(path, saved, patient):
+    """Write the whole file or nothing. Only inside held(). If another program has it open, a
+    command does not wait for its number: only who is `patient`, a yes or the sending, does.
 
     FileNotFoundError if the folder is gone. The writer would make it again, and a state
     in it would be the proof of a yes.
     """
     os.stat(os.path.dirname(path))
-    wholefile.write_whole(path, json.dumps(saved, sort_keys=True) + "\n", mode=0o600)
+    wholefile.write_whole(path, json.dumps(saved, sort_keys=True) + "\n", mode=0o600,
+                          waits=None if patient else filelock.SHORT_WAITS)
 
 
 # --- what was sent -----------------------------------------------------------
@@ -491,9 +498,9 @@ def read_sent():
     return saved if all(isinstance(word, str) for word in words) else {}
 
 
-def write_sent(saved):
+def write_sent(saved, patient=False):
     """Write sent.json. Only inside held()."""
-    _write_file(_sent_path(), saved)
+    _write_file(_sent_path(), saved, patient)
 
 
 def _stopped():
@@ -537,11 +544,11 @@ _EXPORTS = [
     "own_choice",
     "choice",
     "counting",
-    "to_ask",
     "own_file",
     "sending",
     "trial_server",
     "folder",
+    "place",
     "trouble",
     "held",
     "saved_state",

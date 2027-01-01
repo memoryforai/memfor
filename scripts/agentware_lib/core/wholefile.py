@@ -126,14 +126,15 @@ def _mode_of(path):
         return None
 
 
-def write_whole(path, text, mode=None):
+def write_whole(path, text, mode=None, waits=None):
     """Write `text` (str as UTF-8, or bytes) to `path`, whole or not at all.
 
     Line ends are written as they stand in `text`. `mode` are the permission bits;
     without it a file that is there keeps its own, and a new one gets what the
     file mask of the person gives. A link at `path` gives way to the file: nothing
     is ever written through it. If this raises, the old file is as it was and no
-    side file stays.
+    side file stays. `waits`: how long a file may be busy (filelock.SHORT_WAITS for
+    whoever would rather go on without it); without them as long as for a note.
     """
     data = text if isinstance(text, bytes) else text.encode("utf-8")
     folder = os.path.dirname(path) or "."
@@ -152,7 +153,7 @@ def write_whole(path, text, mode=None):
         if bits is not None:
             os.chmod(side, bits)
         # Readers take no lock, and on Windows any of them blocks the move.
-        filelock.retry_busy(lambda: os.replace(side, path))
+        filelock.retry_busy(lambda: os.replace(side, path), waits=waits)
     except BaseException:
         try:
             os.unlink(side)

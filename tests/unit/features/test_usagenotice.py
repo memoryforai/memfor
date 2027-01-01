@@ -17,20 +17,96 @@ from unittest import mock
 from tests.unit.ops._usage_support import (
     SCRIPTS, UsageHomeTestCase, config, usageconsent, usageswitch)
 
+import agentware_lib.core.personterminal as personterminal  # noqa: E402
 import agentware_lib.features.usagenotice as usagenotice  # noqa: E402
+
+import agentware_lib.ops.metrics.usagemessage as usagemessage  # noqa: E402
+import agentware_register as sender  # noqa: E402
 
 #: A copy on purpose: these words need a yes before the main switch is on, each change too.
 WORDS = (
-    "memfor counts how it is used, so that we can make it better: how many searches, "
-    "notes, plans and loops, how loops ended, what kind of errors came up, which models "
-    "and how many tokens. With it go the version of memfor, the system "
-    "and how the installation went. "
-    "Never your chats, notes, code, commands, file names or your name. "
-    "See all numbers: scripts/agentware metrics --summary "
+    "memfor sends its makers once a day how it is used, so that they can make it better: "
+    "how many chats, searches, notes, plans, tasks and loops, how loops and their reviews "
+    "ended, what kind of errors came up, which models and which skills of memfor, how many "
+    "tokens, how long things took, and roughly how large your team is (1, 2 to 5, 6 to 20, "
+    "or more). "
+    "With it go random numbers instead of your name, the version of memfor, the system and "
+    "the kind of processor, which agent and which Python you have, when and how memfor was "
+    "installed, which programs were missing then, and this answer. "
+    "Never your chats, notes, code, what you typed, file names or your name. If a loop "
+    "failed, the name of a common program such as npm can be in it. "
+    "See exactly what is sent of a day: "
+    "scripts/agentware register-install --day YYYY-MM-DD "
     "Stop at any time: scripts/agentware config --set-usage-metrics off "
     "Is that all right?")
 YES_COMMAND = "scripts/agentware config --set-usage-metrics on"
 NO_COMMAND = "scripts/agentware config --set-usage-metrics off"
+
+#: What the person reads -> the fields of the daily message that it stands for.
+DAILY = {
+    "sends its makers once a day": "schema type day complete",
+    "random numbers instead of your name": "id",
+    "the version of memfor": "client.version",
+    "the system": "client.platform",
+    "which agent": "client.harness",
+    "roughly how large your team is (1, 2 to 5, 6 to 20, or more)": "team",
+    "how many chats": "memory.chats memory.chatsWithSearch memory.chatsWithOpenedNote "
+                      "startText.chats.count startText.steps.count",
+    "searches": "memory.searches memory.emptySearches",
+    "notes": "memory.notesReused memory.notesSaved.* memory.stepNotes.*.*.tries "
+             "memory.stepNotes.*.*.finished skills.loopLearnings skills.loopLearningsOpened",
+    "plans": "plans.made plans.failedChecks plans.ended.*",
+    "tasks": "plans.tasks plans.tasksAddedMidway models.*.done models.*.firstTry "
+             "models.*.failedTries skills.tasksWith.done skills.tasksWith.firstTry "
+             "skills.tasksWithout.done skills.tasksWithout.firstTry failedLoops.openTasks",
+    "loops, ": "loops.started loops.emptySteps loops.selfRepairs",
+    "how loops and their reviews ended":
+        "loops.ended.* loops.reviewRounds loops.reviewsIncomplete loops.reviewFindings.*.* "
+        "failedLoops.outcome failedLoops.part failedLoops.tries failedLoops.emptySteps "
+        "failedLoopsLeftOut",
+    "what kind of errors came up":
+        "failures.total failures.refused failures.repeated failures.actions.*.* "
+        "failures.after.* failures.stoppedBy.* failures.crashes.place failures.crashes.error "
+        "failures.crashes.count failedLoops.tool failedLoops.kind failedLoops.exitCode",
+    "which models": "failedLoops.model",
+    "which skills of memfor": "skills.used.* skills.new.*",
+    "how many tokens": "startText.chats.middle startText.steps.middle " + " ".join(
+        "%s.tokens.%s" % (part, kind)
+        for part in ("models.*", "aroundTasks", "unfinished", "skills.tasksWith",
+                     "skills.tasksWithout") for kind in ("new", "cached", "written")),
+    "how long things took": "loops.partMinutes.* aroundTasks.minutes " + " ".join(
+        "%s.%s" % (part, kind)
+        for part in ("plans.minutes", "loops.minutes", "loops.taskMinutes")
+        for kind in ("count", "total", "longest")),
+    "If a loop failed, the name of a common program": "failedLoops.program",
+}
+#: The same for the record of the installation.
+INSTALLATION = {
+    "random numbers instead of your name": "installId",
+    "the version of memfor": "packageVersion",
+    "the system and the kind of processor": "platform architecture",
+    "which agent and which Python you have": "harnessInstalled pythonVersion",
+    "when and how memfor was installed": "installedAt installMethod",
+    "which programs were missing then": "result missingPrograms",
+    "and this answer": "usageMetrics",
+}
+
+
+def fields_of(form, at=""):
+    """The full name of every single value that a message of this `form` can hold."""
+    if isinstance(form, usagemessage._Fields):
+        form = {**form.needed, **form.more}
+    if isinstance(form, usagemessage._Table):
+        return fields_of(form.form, at + ".*")
+    if isinstance(form, usagemessage._List):
+        return fields_of(form.form, at)
+    if isinstance(form, tuple):  # several forms of one value
+        return {name for one in form for name in fields_of(one, at)
+                if isinstance(one, dict) or not any(isinstance(other, dict) for other in form)}
+    if isinstance(form, dict):
+        return {name for key, one in form.items()
+                for name in fields_of(one, "%s.%s" % (at, key) if at else key)}
+    return {at}
 
 
 class Screen(io.StringIO):
@@ -55,6 +131,9 @@ class NoticeTestCase(UsageHomeTestCase):
     def setUp(self):
         super().setUp()
         self.settings_file("%s=1\n" % usageswitch.GATE_KEY)
+        # Whoever runs the tests can be a chat, or a build on GitHub.
+        for name in (*personterminal.CHAT_MARKS, "CI"):
+            os.environ.pop(name, None)  # the base class puts it back
         # The Screen below is no real terminal; TypedBeforeTest has real ones.
         patch = mock.patch.object(usagenotice, "_forget_typed")
         self.forget = patch.start()
@@ -64,10 +143,12 @@ class NoticeTestCase(UsageHomeTestCase):
         self.write(self.home_config, text)
 
     def ask(self, typed="", terminal=(True, True), error=None):
-        """(what ask() says, what stood on the screen)"""
+        """(what ask() says, what stood on the screen). `terminal`: is the input one, is the
+        output, and are the errors shown on one."""
         self.stdin = Screen(typed, terminal[0], error)
         out = Screen("", terminal[1])
-        with mock.patch.object(sys, "stdin", self.stdin), contextlib.redirect_stdout(out):
+        with mock.patch.object(sys, "stdin", self.stdin), contextlib.redirect_stdout(out), \
+                contextlib.redirect_stderr(Screen("", terminal[-1])):
             word = usagenotice.ask()
         return word, out.getvalue()
 
@@ -111,6 +192,20 @@ class QuestionTest(NoticeTestCase):
         _, out = self.ask("n\n")
         self.assertEqual(" ".join(out.split("[Y/n]")[0].split()), WORDS)
 
+    def test_every_field_that_is_sent_has_a_word_in_the_text(self):
+        """A new field of a message needs a place here, and the words a yes again."""
+        for words_of, fields in ((DAILY, fields_of(usagemessage._MESSAGE)),
+                                 (INSTALLATION, set(sender.FIELDS))):
+            named = [name for names in words_of.values() for name in names.split()]
+            # `*` is a word of a table, for example the name of a model.
+            self.assertEqual(sorted(named), sorted(fields))
+            for words in words_of:
+                self.assertIn(words, WORDS)
+
+    def test_it_says_that_it_is_sent_and_by_whom_it_is_read(self):
+        self.assertTrue(WORDS.startswith("memfor sends its makers once a day"))
+        self.assertIn("Nothing is counted or sent before", usagenotice.LATER)
+
     def test_no_line_is_wider_than_a_small_window(self):
         for terminal in ((True, True), (False, False)):
             self.settings_file("%s=1\n" % usageswitch.GATE_KEY)
@@ -146,18 +241,29 @@ class QuestionTest(NoticeTestCase):
 class NobodyThereTest(NoticeTestCase):
 
     def test_without_a_terminal_it_only_shows_the_words_and_the_commands(self):
-        for terminal in ((False, False), (True, False), (False, True)):
+        for terminal in ((False, False), (True, False), (False, True), (True, False, True),
+                         (True, True, False)):
             with self.subTest(terminal):
                 out = self.assertNotAnswered("y\n", terminal=terminal)
                 self.assertTrue(" ".join(out.split()).startswith(WORDS))
                 self.assertNotIn("[Y/n]", out)
                 self.assertEqual(self.stdin.reads, 0)
 
+    def test_a_chat_or_a_build_in_a_real_terminal_is_no_person(self):
+        """An agent that opens a terminal for a command would press Enter for the person."""
+        for name in ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "CI"):
+            with self.subTest(name), mock.patch.dict(os.environ, {name: "true"}):
+                out = self.assertNotAnswered("\n")
+                self.assertTrue(" ".join(out.split()).startswith(WORDS))
+                self.assertNotIn("[Y/n]", out)
+                self.assertEqual(self.stdin.reads, 0)
+        self.assertEqual(self.ask("\n")[0], "yes", "and without it somebody is there")
+
     def test_the_empty_device_is_no_answer(self):
         # On Windows it says that it is a terminal, so the question comes and gets no answer.
         with open(os.devnull, encoding="utf-8") as nothing, \
                 mock.patch.object(sys, "stdin", nothing), \
-                contextlib.redirect_stdout(Screen()):
+                contextlib.redirect_stderr(Screen()), contextlib.redirect_stdout(Screen()):
             self.assertEqual(usagenotice.ask(), "not-asked")
         self.assertEqual(usageswitch.choice(), "not-asked")
 
@@ -166,7 +272,8 @@ class NobodyThereTest(NoticeTestCase):
         closed.close()
         for stdin in (closed, None):
             out = Screen()
-            with mock.patch.object(sys, "stdin", stdin), contextlib.redirect_stdout(out):
+            with mock.patch.object(sys, "stdin", stdin), contextlib.redirect_stdout(out), \
+                    contextlib.redirect_stderr(Screen()):
                 self.assertEqual(usagenotice.ask(), "not-asked")
             self.assertIn(YES_COMMAND, out.getvalue())
 
@@ -229,7 +336,7 @@ class SavingTest(NoticeTestCase):
         with mock.patch.object(usageconsent, "_prove", return_value="not now."):
             word, out = self.ask("y\n")
         self.assertEqual((word, usageswitch.choice()), ("not-asked", "not-asked"))
-        self.assertIn("could not be saved, so nothing is counted", out)
+        self.assertIn("could not be saved, so nothing is counted or sent", out)
 
     def test_a_no_is_a_no_if_the_deleting_fails(self):
         with mock.patch.object(usageconsent, "_forget", side_effect=OSError("busy")):

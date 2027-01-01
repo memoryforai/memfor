@@ -85,7 +85,7 @@ class WriteWholeTest(Folder):
         code = ("import os, sys; sys.path.insert(0, sys.argv[1])\n"
                 "import agentware_lib.core.filelock as f\n"
                 "import agentware_lib.core.wholefile as w\n"
-                "f.retry_busy = lambda *a: os.kill(os.getpid(), 9)\n"
+                "f.retry_busy = lambda *a, **k: os.kill(os.getpid(), 9)\n"
                 "w.write_whole(sys.argv[2], 'new ' * 9999)\n"
                 "print('still here')\n")
         done = subprocess.run([sys.executable, "-c", code, SCRIPTS, self.path],
@@ -108,6 +108,18 @@ class WriteWholeTest(Folder):
                         wholefile.write_whole(self.path, "new")
                     self.assertEqual(self.read(), b"old")
                     self.assertEqual(os.listdir(self.dir), ["note.md"])
+
+    def test_the_writer_says_how_long_a_busy_file_is_waited_for(self):
+        self.put(b"old")
+        for more, tries in (({}, 3), ({"waits": None}, 3), ({"waits": (0,)}, 2),
+                            ({"waits": ()}, 1)):
+            with mock.patch.object(filelock, "BUSY_WAITS", (0, 0)), \
+                    mock.patch.object(wholefile.os, "replace",
+                                      side_effect=PermissionError) as move, \
+                    self.assertRaises(PermissionError):
+                wholefile.write_whole(self.path, "new", **more)
+            self.assertEqual(move.call_count, tries, more)
+            self.assertEqual(os.listdir(self.dir), ["note.md"])
 
     def test_a_text_that_is_no_utf8_changes_nothing(self):
         self.put(b"old")

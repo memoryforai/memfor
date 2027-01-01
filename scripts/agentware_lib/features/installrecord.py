@@ -17,9 +17,15 @@ Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; re
 
 The record holds no name, path, address or computer name. It lies beside
 config.env and never in the knowledge dir: git would give a whole team one id.
+The file also keeps the number of its folder (usageswitch.place()): in a copy of the
+home folder the record is not the one of that installation, so a new one begins there.
+
+The parts that make a day are loaded only where a day is made or shown. Every command
+loads this module for its options, and nobody should wait for them.
 """
 
 import argparse
+import contextlib
 import json
 import os
 import platform
@@ -33,9 +39,7 @@ import agentware_lib.core.config as config
 import agentware_lib.core.dates as dates
 import agentware_lib.core.wholefile as wholefile
 import agentware_lib.features.usagenotice as usagenotice
-import agentware_lib.features.usagesend as usagesend
 import agentware_lib.ops.metrics.usagedue as usagedue
-import agentware_lib.ops.metrics.usagesource as usagesource
 import agentware_lib.ops.metrics.usageswitch as usageswitch
 import agentware_lib.ops.metricscmd as metricscmd
 from agentware_lib.core.gitio import git_bash
@@ -96,22 +100,25 @@ def _has(program):
 
 
 def _load(path):
-    """What was saved before; {} for a missing or damaged file."""
+    """What was saved before; {} for a missing or damaged file, and for one that came here with
+    a copy of its folder. The file of an earlier version does not say which folder it is of."""
     try:
         with open(path, encoding="utf-8") as f:
             saved = json.load(f)
-    except (OSError, ValueError):
+        here = usageswitch.place()
+        return saved if saved.get("folder", here) == here else {}
+    except (OSError, ValueError, AttributeError):  # the last one: it holds no object
         return {}
-    return saved if isinstance(saved, dict) else {}
 
 
 def _known_id(saved):
-    """The id of this computer if a valid one was saved, else None."""
+    """The id of this installation if a random one was saved, else None."""
     record = saved.get("record")
     try:
-        return str(uuid.UUID(record["installId"]))
+        known = uuid.UUID(record["installId"])
     except (KeyError, TypeError, ValueError, AttributeError):
         return None
+    return str(known) if known.version == 4 else None
 
 
 def _usage_metrics(before):
@@ -120,8 +127,21 @@ def _usage_metrics(before):
     return word if word in (usageswitch.YES, usageswitch.NO) else usageswitch.choice()
 
 
+def _first_day(before, missing):
+    """The day of the first good installation. The file can have been edited: only a date."""
+    day = before.get("installedAt")
+    return day if dates._is_valid_date(day) else None if missing else dates._today()
+
+
+def _method(before, method):
+    """How memfor was installed: what is known now, else what was saved, of the four words."""
+    return next((word for word in (method, before.get("installMethod"))
+                 if word in INSTALL_METHODS), "clone")
+
+
 def build_record(saved, method):
     """The record of this installation. The id and the first day stay for ever."""
+    import agentware_lib.ops.metrics.usagesource as usagesource  # see the top
     harnesses = [name for name in HARNESSES if _has(name)]
     missing = [name for name in PROGRAMS if not _has(name)]
     if not harnesses:
@@ -130,13 +150,13 @@ def build_record(saved, method):
     before = saved["record"] if known else {}
     return {
         "installId": known or str(uuid.uuid4()),
-        "installedAt": before.get("installedAt") or (None if missing else dates._today()),
+        "installedAt": _first_day(before, missing),
         "platform": _platform(),
         "architecture": _architecture(),
         "packageVersion": usagesource.version(REPO_ROOT),
         "pythonVersion": "%d.%d" % sys.version_info[:2],
         "harnessInstalled": harnesses,
-        "installMethod": method or before.get("installMethod") or "clone",
+        "installMethod": _method(before, method),
         "result": "incomplete" if missing else "successful",
         "missingPrograms": missing,
         "usageMetrics": _usage_metrics(before),
@@ -173,8 +193,14 @@ def _ask_sender(given):
 
 
 def _hand_over(record):
-    """Give the record to the sender; its state, or `failed`. Never raises."""
-    return _ask_sender({"record": record})
+    """Give the record to the sender; its state, or `failed`. Never raises. After a `stop` of
+    the server nothing at all goes there until the next yes, like after one for a day."""
+    yes = usageswitch.saved_state()
+    state = _ask_sender({"record": record})
+    if state == usageswitch.STOP and yes is not None:
+        with contextlib.suppress(OSError):
+            usagedue.note(yes["id"], "", state)
+    return state
 
 
 def _this_installation():
@@ -189,6 +215,7 @@ def _show_messages(day):
     if not dates._is_valid_date(day):
         sys.stderr.write("agentware: --day must be YYYY-MM-DD\n")
         return 1
+    import agentware_lib.features.usagesend as usagesend  # see the top
     going, staying = usagesend.messages(day, _this_installation)
     json.dump(going, sys.stdout, indent=2, sort_keys=True)
     sys.stdout.write("\n")
@@ -204,6 +231,7 @@ def _send_numbers():
               "server must not have said stop." if usageswitch.counting()
               else metricscmd._why_nothing_is_counted())
         return 0
+    import agentware_lib.features.usagesend as usagesend  # see the top
     if os.environ.get(usagedue.RUNNING_KEY) and hasattr(os, "nice"):
         os.nice(10)  # on Windows the start says it
     taken, end = usagesend.send_due(_this_installation,
@@ -218,6 +246,11 @@ def _register(method):
     saved = _load(path)
     record = build_record(saved, method)
     content = {"record": record, "registered": saved.get("registered")}
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        content["folder"] = usageswitch.place()
+    except OSError:
+        return record, "not-saved"
     if not _save(path, content):
         return record, "not-saved"
     if content["registered"] == record:
@@ -233,10 +266,12 @@ def register_later():
     """After a yes that came later than the last step of the installation: an agent did that
     step, where nobody could answer, and asked then. Says nothing.
 
-    Only the record that this step saved: an old installation is not made a new one. Without
-    it, or without a yes that holds now, nothing is started or written.
+    Only the record that this step saved, and only if it has not arrived yet: an old
+    installation is not made a new one, and a second yes is none either. Without it, or without
+    a yes that holds now, nothing is started or written.
     """
-    if usageswitch.sending() and _known_id(_load(record_path())):
+    saved = _load(record_path())
+    if usageswitch.sending() and _known_id(saved) and not saved.get("registered"):
         _register(None)
 
 

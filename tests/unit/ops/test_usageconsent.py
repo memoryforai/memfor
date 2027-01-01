@@ -7,6 +7,7 @@ in a folder that memfor did not make.
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -58,7 +59,7 @@ class YesTest(ConsentTestCase):
         before = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         self.assertEqual(usageconsent.switch_on(), "")
         saved = json.loads(self.read(self.file("state.json")))
-        self.assertEqual(sorted(saved), ["id", "key", "memories", "since"])
+        self.assertEqual(sorted(saved), ["folder", "id", "key", "memories", "since"])
         self.assertRegex(saved["id"], r"^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$")
         self.assertLessEqual(before, saved["since"])
         self.assertLessEqual(saved["since"],
@@ -104,7 +105,7 @@ class YesTest(ConsentTestCase):
         self.assertFalse(os.path.exists(self.usage))
         with mock.patch.dict(os.environ, {GATE: "1"}):
             self.assertFalse(usageswitch.counting(), "nobody saw yet what is counted")
-            self.assertTrue(usageswitch.to_ask())
+            self.assertTrue(usageconsent.to_ask())
 
     def test_on_says_so_if_another_line_says_no(self):
         for no in (b"\xef\xbb\xbf" + NO.encode(), b"export " + NO.encode()):
@@ -154,7 +155,7 @@ class NoTest(ConsentTestCase):
                 self.assertOff()
                 self.write(self.home_config, OPEN + YES)
                 self.assertFalse(usageswitch.counting(), "the yes that comes back is none")
-                self.assertTrue(usageswitch.to_ask())
+                self.assertTrue(usageconsent.to_ask())
 
     def test_only_a_clear_no_deletes(self):
         self.numbers()
@@ -233,7 +234,7 @@ class NoTest(ConsentTestCase):
         self.assertEqual(usageconsent.switch_off(), "")
         self.write(self.home_config, before)  # it had read the file before the no
         self.assertOff()
-        self.assertTrue(usageswitch.to_ask())
+        self.assertTrue(usageconsent.to_ask())
 
     def test_off_says_so_if_numbers_are_left(self):
         self.numbers()
@@ -283,7 +284,7 @@ class FolderTest(ConsentTestCase):
         """Neither on nor off nor a command touches it, and both say why."""
         for text in (OPEN, OPEN + YES, OPEN + NO, ""):
             self.write(self.home_config, text)
-            self.assertFalse(usageswitch.to_ask(), "a yes could not be saved")
+            self.assertFalse(usageconsent.to_ask(), "a yes could not be saved")
             for answer in (usageconsent.switch_on, usageconsent.switch_off):
                 self.assertIn(word, answer())
                 self.assertFalse(usageswitch.counting())
@@ -354,6 +355,18 @@ class FolderTest(ConsentTestCase):
         self.assertEqual(seen, [usageswitch.LOCK_SECONDS])
         self.assertOff()
 
+    def test_a_command_waits_only_shortly_for_a_file_that_is_busy(self):
+        """A yes and a no wait longer: they are what the person has asked for."""
+        self.numbers()
+        seen = []
+        with mock.patch.object(usageconsent.filelock, "retry_busy",
+                               lambda _do, *_args, waits=None: seen.append(waits)):
+            usageconsent._forget(patient=False)
+            self.assertEqual(set(seen), {usageconsent.filelock.SHORT_WAITS})
+            seen.clear()
+            usageconsent._forget()
+            self.assertEqual(set(seen), {None})
+
     def test_a_file_in_place_of_the_folder_is_never_touched(self):
         self.write(self.usage, "a file")
         for answer in (usageconsent.switch_on, usageconsent.switch_off):
@@ -382,6 +395,78 @@ class FolderTest(ConsentTestCase):
         self.assertEqual(usageconsent.switch_on(), "")
         self.assertTrue(usageswitch.counting())
 
+    def copy_of_the_home(self, name):
+        """Another home folder with a copy of everything; what its settings are called."""
+        shutil.copytree(self.settings, os.path.join(self.base, name, ".agentware"))
+        return mock.patch.object(config, "HOME_CONFIG", os.path.join(
+            self.base, name, ".agentware", "config.env"))
+
+    def test_a_copy_of_the_home_folder_is_no_yes_and_the_old_one_goes_on(self):
+        """Another computer, or another person, and nobody there was asked."""
+        self.numbers()
+        first = usageswitch.saved_state()
+        with self.copy_of_the_home("new"):
+            self.assertEqual(usageswitch.own_choice(), usageswitch.YES, "the word came along")
+            self.assertEqual(usageswitch.choice(), usageswitch.NOT_ASKED)
+            self.assertFalse(usageswitch.counting())
+            self.assertIsNone(usageswitch.state_to_send())
+            self.assertTrue(usageconsent.to_ask())
+            self.assertEqual(usageconsent.switch_on(), "")
+            second = usageswitch.saved_state()
+            self.assertTrue(usageswitch.counting())
+            self.assertEqual(sorted(os.listdir(usageswitch.folder())), [".lock", "state.json"],
+                             "the numbers of the other one are gone")
+            for field in ("id", "key", "folder"):
+                self.assertNotEqual(second[field], first[field], field)
+            self.assertEqual(second["memories"], {})
+        self.assertEqual(usageswitch.saved_state(), first)
+        self.assertTrue(usageswitch.counting())
+
+    def test_a_no_in_a_copy_deletes_what_came_along(self):
+        self.numbers()
+        with self.copy_of_the_home("new"):
+            self.assertEqual(usageconsent.switch_off(), "")
+            self.assertFalse(os.path.exists(usageswitch.folder()))
+        self.assertTrue(usageswitch.counting(), "the other one goes on")
+
+    def test_a_copy_without_the_lock_file_is_still_ours(self):
+        self.numbers()
+        with self.copy_of_the_home("new"):
+            os.remove(os.path.join(usageswitch.folder(), ".lock"))
+            self.assertEqual(usageswitch.trouble(), "")
+            self.assertEqual(usageconsent.switch_on(), "")
+
+    def test_a_folder_that_was_moved_or_renamed_keeps_its_yes(self):
+        self.numbers()
+        first, moved = usageswitch.saved_state(), os.path.join(self.base, "moved")
+        os.rename(self.settings, moved)
+        with mock.patch.object(config, "HOME_CONFIG", os.path.join(moved, "config.env")):
+            self.assertEqual(usageswitch.saved_state(), first)
+            self.assertTrue(usageswitch.counting())
+
+    def test_a_folder_inside_a_memory_takes_no_yes_and_every_no(self):
+        """Git would bring the numbers to everybody who has the memory."""
+        team = os.path.join(self.base, "org", "teams", "red")
+        for memory, settings, inside in (
+                (self.base, "", True), (self.settings, "", True),
+                (os.path.join(self.base, "kb"), "", False),
+                (os.path.join(self.base, "kb"), "kb-2", False),
+                (team, os.path.join("org", "teams", "red", "x"), True),
+                (team, os.path.join("org", "teams", "blue"), True),
+                (team, os.path.join("org", "x"), True), (team, "other", False)):
+            settings = os.path.join(self.base, settings, ".agentware", "config.env")
+            self.write(settings, OPEN)
+            with self.subTest(memory=memory, settings=settings), \
+                    mock.patch.object(config, "HOME_CONFIG", settings), \
+                    mock.patch.dict(os.environ, {"AGENTWARE_KNOWLEDGE_DIR": memory}):
+                self.assertIs(usageconsent.to_ask(), not inside)
+                answer = usageconsent.switch_on()
+                self.assertEqual("lies in a memory" in answer, inside, answer)
+                self.assertIs(usageswitch.counting(), not inside)
+                self.assertEqual(usageconsent.switch_off(), "")
+                self.assertEqual(usageswitch.own_choice(), usageswitch.NO)
+                self.assertFalse(os.path.exists(usageswitch.folder()))
+
     def test_without_a_full_path_nothing_is_written_anywhere(self):
         project = os.path.join(self.base, "project")
         os.makedirs(project)
@@ -392,14 +477,15 @@ class FolderTest(ConsentTestCase):
                                    os.path.join("~", ".agentware", "config.env")):
                 self.write(os.path.join("~", ".agentware", "config.env"), OPEN + YES)
                 self.write(os.path.join("~", ".agentware", "usage", "state.json"), json.dumps(
-                    {"since": "2026-12-01T00:00:00Z", "key": "ab" * 32, "memories": {}}))
+                    {"since": "2026-12-01T00:00:00Z", "key": "ab" * 32, "memories": {},
+                     "id": str(uuid.uuid4()), "folder": usageswitch.place()}))
                 text = self.read(config.HOME_CONFIG)
                 self.assertFalse(usageswitch.own_file())
                 self.assertFalse(usageswitch.counting())
-                self.assertFalse(usageswitch.to_ask())
+                self.assertFalse(usageconsent.to_ask())
                 with mock.patch.object(usageswitch, "MAIN_SWITCH", True):
                     self.assertFalse(usageswitch.counting() or usageswitch.sending())
-                    self.assertFalse(usageswitch.to_ask())
+                    self.assertFalse(usageconsent.to_ask())
                 for answer in (usageconsent.switch_on, usageconsent.switch_off):
                     self.assertIn("no full path", answer())
                 self.assertEqual(self.read(config.HOME_CONFIG), text)

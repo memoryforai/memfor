@@ -131,6 +131,16 @@ class FlockWithinTest(unittest.TestCase):
                 mock.patch.object(filelock, "_msvcrt", fake):
             self.assertFalse(filelock.flock_within(filelock, fh.fileno(), 0.2))
 
+    def test_who_can_do_without_the_file_waits_shortly(self):
+        for waits, tries in (((), 1), ((0, 0, 0), 4)):
+            busy = mock.Mock(side_effect=PermissionError)
+            with self.assertRaises(PermissionError):
+                filelock.retry_busy(busy, "a", b=1, waits=waits)
+            self.assertEqual(busy.mock_calls, [mock.call("a", b=1)] * tries)
+        self.assertLessEqual(sum(filelock.SHORT_WAITS), 0.05)
+        self.assertEqual(bool(filelock.SHORT_WAITS), os.name == "nt",
+                         "only Windows refuses a file that is busy")
+
     def test_no_lock_is_no_oserror(self):
         # Many places take an OSError for "this extra did not work" and go on.
         refused = filelock.NoLock("held", "/m", seconds=10)

@@ -96,7 +96,7 @@ _273 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.config.orgresolve` | `tests/unit/core/test_orgresolve.py` | 0 |
 | `agentware_lib.core.dates` | `tests/unit/core/test_dates.py` | 59 |
 | `agentware_lib.core.embedderapi` | `tests/unit/core/test_embedderapi.py` | 1 |
-| `agentware_lib.core.filelock` | `tests/unit/core/test_filelock.py` | 24 |
+| `agentware_lib.core.filelock` | `tests/unit/core/test_filelock.py` | 25 |
 | `agentware_lib.core.foreignfolder` | `tests/unit/core/test_foreignfolder.py` | 3 |
 | `agentware_lib.core.frontmatter` | `tests/unit/core/test_frontmatter.py` | 35 |
 | `agentware_lib.core.gitio` | `tests/unit/core/test_gitio.py` | 29 |
@@ -104,9 +104,9 @@ _273 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.linkedpath` | `tests/unit/core/test_linkedpath.py` | 7 |
 | `agentware_lib.core.notenames` | `tests/unit/core/test_notenames.py` | 12 |
 | `agentware_lib.core.orgidentity` | `tests/unit/core/test_orgidentity.py` | 2 |
-| `agentware_lib.core.orgkeys` | `tests/unit/core/test_orgkeys.py` | 21 |
+| `agentware_lib.core.orgkeys` | `tests/unit/core/test_orgkeys.py` | 22 |
 | `agentware_lib.core.paths` | `tests/unit/core/test_paths.py` | 47 |
-| `agentware_lib.core.personterminal` | `tests/unit/core/test_personterminal.py` | 2 |
+| `agentware_lib.core.personterminal` | `tests/unit/core/test_personterminal.py` | 3 |
 | `agentware_lib.core.pkgchannel` | `tests/unit/core/test_pkgchannel.py` | 6 |
 | `agentware_lib.core.pkghome` | `tests/unit/core/test_pkghome.py` | 10 |
 | `agentware_lib.core.pkgstate` | `tests/unit/core/test_pkgstate.py` | 6 |
@@ -118,7 +118,7 @@ _273 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.sayteam` | `tests/unit/core/test_sayteam.py` | 4 |
 | `agentware_lib.core.teamid` | `tests/unit/core/test_teamid.py` | 6 |
 | `agentware_lib.core.teamname` | `tests/unit/core/test_teamname.py` | 2 |
-| `agentware_lib.core.wholefile` | `tests/unit/core/test_wholefile.py` | 43 |
+| `agentware_lib.core.wholefile` | `tests/unit/core/test_wholefile.py` | 44 |
 
 #### `knowledge/` — 17 modules
 
@@ -214,7 +214,7 @@ _273 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.ops.metrics.usagecards` | `tests/unit/ops/test_usagecards.py` | 2 |
 | `agentware_lib.ops.metrics.usagechats` | `tests/unit/ops/test_usagechats.py` | 7 |
 | `agentware_lib.ops.metrics.usageconsent` | `tests/unit/ops/test_usageconsent.py` | 3 |
-| `agentware_lib.ops.metrics.usagecount` | `tests/unit/ops/test_usagecount.py` | 5 |
+| `agentware_lib.ops.metrics.usagecount` | `tests/unit/ops/test_usagecount.py` | 6 |
 | `agentware_lib.ops.metrics.usageday` | `tests/unit/ops/test_usageday.py` | 3 |
 | `agentware_lib.ops.metrics.usagedue` | `tests/unit/ops/test_usagedue.py` | 3 |
 | `agentware_lib.ops.metrics.usagefailures` | `tests/unit/ops/test_usagefailures.py` | 3 |
@@ -376,7 +376,7 @@ _273 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.features.staleproposal` | `tests/unit/features/test_staleproposal.py` | 1 |
 | `agentware_lib.features.trustcmd` | `tests/unit/features/test_trustcmd.py` | 0 |
 | `agentware_lib.features.updatecmd` | `tests/unit/features/test_updatecmd.py` | 0 |
-| `agentware_lib.features.usagenotice` | `tests/unit/features/test_usagenotice.py` | 1 |
+| `agentware_lib.features.usagenotice` | `tests/unit/features/test_usagenotice.py` | 2 |
 | `agentware_lib.features.usagesend` | `tests/unit/features/test_usagesend.py` | 1 |
 
 #### `cli/` — 3 modules

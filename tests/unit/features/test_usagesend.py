@@ -22,6 +22,7 @@ import agentware_lib.ops.metrics.usagecount as usagecount  # noqa: E402
 import agentware_lib.ops.metrics.usageday as usageday  # noqa: E402
 import agentware_lib.ops.metrics.usagedue as usagedue  # noqa: E402
 import agentware_lib.ops.metrics.usagemessage as usagemessage  # noqa: E402
+import agentware_lib.ops.metrics.usagesource as usagesource  # noqa: E402
 
 FIRST = "8fa26415-0fe4-4860-89e3-87a62d6c2603"
 SECOND = "9ab26415-0fe4-4860-89e3-87a62d6c2603"
@@ -53,7 +54,7 @@ class SendTestCase(DayTestCase):
     def yes_on(self, since, **fields):
         self.write(os.path.join(self.usage, ".lock"), "")
         self.write(os.path.join(self.usage, "state.json"), json.dumps(dict({
-            "since": since, "key": KEY, "id": NOBODY, "memories": {
+            "since": since, "key": KEY, "folder": usageswitch.place(), "id": NOBODY, "memories": {
                 self.memory: {"path": self.kdir, "id": FIRST},
                 self.second: {"path": self.other, "id": SECOND}}}, **fields)))
 
@@ -162,12 +163,16 @@ class MessageTest(SendTestCase):
         self.assertIs(usageday.summary("2026-12-30", renamed)["complete"], False)
 
     def test_a_state_of_an_earlier_version(self):
+        """It is no proof of a yes any more: the person is asked again."""
         self.crash(DAY)
-        self.yes_on("2026-12-27T12:00:00Z", id=None)
-        state = json.loads(self.read(os.path.join(self.usage, "state.json")))
-        del state["id"]
-        self.write(os.path.join(self.usage, "state.json"), json.dumps(state))
-        self.assertEqual(self.send(), [(usageswitch.saved_state()["id"], DAY)])
+        path = os.path.join(self.usage, "state.json")
+        whole = json.loads(self.read(path))
+        for lacks in ("id", "folder"):
+            self.write(path, json.dumps({name: whole[name] for name in whole if name != lacks}))
+            self.assertFalse(usageswitch.sending())
+            self.assertEqual(self.send(), [], lacks)
+        self.write(path, json.dumps(whole))
+        self.assertEqual(self.send(), [(NOBODY, DAY)], "so this test means something")
 
 
 class DayOnceTest(SendTestCase):
@@ -441,6 +446,9 @@ class ConditionTest(SendTestCase):
         self.write(os.path.join(other, "config.env"), self.read(self.home_config))
         self.write(self.home_config, usageswitch.CHOICE_KEY + "=no\n")
         with mock.patch.object(config, "HOME_CONFIG", os.path.join(other, "config.env")):
+            path = os.path.join(other, "usage", "state.json")
+            self.write(path, json.dumps(dict(json.loads(self.read(path)),
+                                             folder=usageswitch.place())))
             self.assertTrue(usageswitch.counting(), "so this test means something")
             self.assertEqual(self.send(), [])
 
@@ -460,7 +468,7 @@ class CommandTest(SendTestCase):
             "print(json.dumps({'state': 'stored'}))\n") % self.got)
         for owner, name, value in (
                 (installrecord, "SENDER", program),
-                (installrecord.usagesource, "version", lambda _target: "main@0a1b2c3")):
+                (usagesource, "version", lambda _target: "main@0a1b2c3")):
             patch = mock.patch.object(owner, name, value)
             patch.start()
             self.addCleanup(patch.stop)
