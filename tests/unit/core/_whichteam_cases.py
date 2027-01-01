@@ -76,6 +76,8 @@ JUDGED = (
     # it and decides.
     ("58 old variable, other place", "several", NONE, "memfor",
      {"AGENTWARE_KNOWLEDGE_DIR": "{tmp}/work/teams/ops"}, "work/ops variable"),
+    # The folder of the repository is missing, not that of the team: only its own variable
+    # can put that right. Before, this named AGENTWARE_TEAM, the wrong one.
     ("58 old variables, unknown place", "several", NONE, "memfor",
      {"AGENTWARE_ORG_ROOT": "{tmp}/nowhere", "AGENTWARE_TEAM": "x"},
      ["there is no memory at", "(AGENTWARE_ORG_ROOT)"]),
