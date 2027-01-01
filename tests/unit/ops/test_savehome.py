@@ -10,11 +10,13 @@ import unittest
 from tests.unit.ops._send_support import SendTestCase
 
 import agentware_lib.core.kblayout as kblayout  # noqa: E402
+import agentware_lib.core.wholefile as wholefile  # noqa: E402
 import agentware_lib.ops.fetchedlook as fetchedlook  # noqa: E402
 import agentware_lib.ops.gitenv as gitenv  # noqa: E402
 import agentware_lib.ops.savehidden as savehidden  # noqa: E402
 import agentware_lib.ops.savehome as savehome  # noqa: E402
 import agentware_lib.ops.saver as saver  # noqa: E402
+import agentware_lib.ops.typedword as typedword  # noqa: E402
 
 OLD, NEW = "teams/ui/work/n.md", "teams/ux/work/n.md"
 
@@ -198,8 +200,85 @@ class PrivateTest(RenamedTestCase):
         self.put("teams/ui/.team-id", "id-another\n")
         self.still_held()
 
-    def still_held(self):
-        for team in ("ops", "ui", "ux", "ui"):
+    def test_a_pull_of_memfor_comes_between(self):
+        """Each run begins with one. Then no look of memfor sees both changes at once."""
+        self.news()
+        self.he({"teams/ui/MAIN.md": "the new ui\n"})
+        self.assertEqual(typedword.received(self.repo + "/teams/ops").went, True)
+        self.assertTrue(os.path.exists(self.path("teams/ui/MAIN.md")))
+        self.still_held()
+
+    def test_memfor_has_not_saved_in_this_clone_yet(self):
+        """It has no note of a last look. git's own log of the clone says what was open."""
+        os.unlink(self.clone.own + savehidden._NOTE)
+        self.new_team((".team-id", "id-another\n"), ("MAIN.md", "the new ui\n"))
+
+    def test_the_team_was_deleted_and_not_renamed(self):
+        self.he({name: None for name in self.on_server() if name.startswith("teams/ux/")})
+        self.he({"teams/ui/MAIN.md": "the new ui\n"})
+        self.news()
+        self.still_held("ops", "ui", "ops", "ui")
+
+    def test_an_old_state_was_looked_at_in_between(self):
+        """Its lists do not name the files yet. The state before the pull counts too."""
+        old = self.git("rev-parse", "HEAD~4")
+        self.assertNotIn("teams/ui/work/top.md", self.git("show", old + ":.gitignore", ok=False))
+        self.he({".gitignore": "", "teams/ux/.gitignore": ""})
+        self.news()
+        self.git("checkout", "-q", old)
+        self.git("checkout", "-q", "main")
+        for team in ("ux", "ops", "ux"):
+            self.saves(team, self.note(team, "later.md", team))
+            self.assertHeld()
+
+    def test_git_keeps_no_log(self):
+        """Then the last state that memfor has seen says it."""
+        for log in ("HEAD", "refs/heads/main"):
+            os.unlink(self.path(".git/logs/" + log))
+        self.git("config", "core.logAllRefUpdates", "false")
+        self.new_team((".team-id", "id-another\n"), ("MAIN.md", "the new ui\n"))
+
+    def test_the_reason_is_true_in_the_folder_of_another_team(self):
+        self.new_team(("MAIN.md", "the new ui\n"))
+        waits = savehidden.Waits(self.clone)
+        names = [self.held[how] for how in ("team", "filter")]
+        said = waits.hold(names)
+        self.assertIn("another team had this folder before, and git ignored it then", said[names[0]])
+        self.assertNotIn(names[1], said, "its filter names the folder still")
+
+    def test_what_the_new_team_writes_itself_goes(self):
+        """Also if a list of the team of before would have named it: what the command has
+        made where no file was."""
+        mine = self.held.pop("team")
+        os.unlink(self.path(mine))
+        self.he({"teams/ui/MAIN.md": "the new ui\n"})
+        self.news()
+        wholefile.write_whole(self.path(mine), "by a command\n")
+        self.addCleanup(wholefile.begin)
+        self.saves("ui", mine)
+        self.assertEqual(self.there(mine), b"by a command\n")
+        self.assertHeld("ui")
+
+    def test_it_is_looked_at_once(self):
+        """What a person writes there by hand after the first save is the new team's."""
+        mine = self.held.pop("team")
+        os.unlink(self.path(mine))
+        self.new_team(("MAIN.md", "the new ui\n"))
+        self.put(mine, "by hand, later\n")
+        self.saves("ui")
+        self.assertEqual(self.there(mine), b"by hand, later\n")
+        self.assertHeld("ui")
+
+    def test_the_history_was_made_anew(self):
+        """After `git reset` to it nothing says that the folder was once a team's, but the log."""
+        self.anew(".gitignore")
+        self.git("fetch", "-q")
+        self.git("reset", "-q", "--hard", "origin/main")
+        self.saves("ui", self.note("ui", "n.md", "mine\n"))
+        self.assertHeld("ui")
+
+    def still_held(self, *teams):
+        for team in teams or ("ops", "ui", "ux", "ui"):
             self.saves(team, self.note(team, "later.md", team))
             self.assertHeld("ui")
         self.assertEqual(self.there("teams/ui/work/later.md"), b"ui")

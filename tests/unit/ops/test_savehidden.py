@@ -385,7 +385,8 @@ class HereTest(SaverTestCase):
         self.save("ops")
         self.assertEqual(os.stat(self.clone.own + savehidden._NOTE).st_mtime_ns, before)
         self.assertEqual(self.note_of_it(), dict(
-            at=self.clone.head(), out=[], made={}, free=[]))
+            at=self.clone.head(), out=[], made={}, free=[],
+            teams={"ops": "id-ops", "ui": "id-ui"}))
 
     def test_a_filter_that_is_gone(self):
         """The text that git has is encrypted; the next one would not be."""

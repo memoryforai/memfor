@@ -19,7 +19,9 @@ itself, so it takes only what lies where memfor writes. Five kinds of files wait
   - one that git has ignored, or would have encrypted, until memfor itself has moved it
     into the new folder of its team, for there no line names it;
   - a new one in a folder whose team has another name now or is gone: the line that held
-    it back can have gone with the team.
+    it back can have gone with the team;
+  - one that lay in a folder before that became another team's, if a list or a filter of
+    then held it back. Who owns the folder decides, not what was saved last.
 Released is a file that a person has added with git, as long as it is staged and lies
 here with the same text. It stays staged until it goes, and `git reset` takes the word
 back. A release holds for this one file, never for its folder.
@@ -53,6 +55,12 @@ _PLAIN = "it is in git through the filter `%s`, and now it would go out without 
 _MOVED = ("git ignored it until its team got another name, and no line of an ignore list "
           "names it in the new folder" + _ADD)
 _NOBODY = "?"  # in the place of a filter: see comes_over()
+_HERE = "="  # before a filter: not the file has moved, its folder is another team's now
+_BEFORE = "another team had this folder before, and "
+_HERE_SAYS = {"": "git ignored it then; no line of an ignore list names it now" + _ADD,
+              _NOBODY: ("git's log of this clone does not say whether an ignore list named it "
+                        "then" + _ADD)}
+_HERE_PLAIN = "the filter `%s` encrypted it then" + _ADD
 _NO_LOG = ("its team has another name now, and git's log of this clone does not say whether an "
            "ignore list named it in the old folder" + _ADD)
 _LEFT = ("its team is %s now, and nobody can say whether an ignore list named it here"
@@ -246,19 +254,19 @@ def _read(clone):
     """(the commit of the last look, the files that were taken out, {the id of a text that
     a filter has made: the filter}, the ids of those that a person has added without it
     in the save of that look, {a file that memfor is about to move: its filter, "" if git
-    ignores it}). A note that cannot be read is none.
+    ignores it}, {a team: the id that its folder had}). A note that cannot be read is none.
     """
     try:
         data = json.loads(savelist.read(clone.own + _NOTE) or b"{}")
         at, out, made, free = data["at"], data["out"], data["made"], data["free"]
-        moved = data.get("moved", {})
+        moved, teams = data.get("moved", {}), data.get("teams", {})
         if _COMMIT.fullmatch(at) and isinstance(out, list) and isinstance(free, list) \
                 and all(isinstance(x, str) for x in (
-                    *out, *free, *made.values(), *moved.values())):
-            return at, set(out), dict(made), free, dict(moved)
+                    *out, *free, *made.values(), *moved.values(), *teams.values())):
+            return at, set(out), dict(made), free, dict(moved), dict(teams)
     except (ValueError, TypeError, KeyError, AttributeError):
         pass
-    return None, set(), {}, [], {}
+    return None, set(), {}, [], {}, {}
 
 
 class Waits:
@@ -272,7 +280,7 @@ class Waits:
     def __init__(self, clone, head=None):
         self.clone, self.at = clone, head or clone.head()
         self._ids, self._yes, self._names = None, None, {}
-        before, out, self._made, free, self.moved = _read(clone)
+        before, out, self._made, free, self.moved, self._owners = _read(clone)
         self.out = []
         if not self.at:
             return
@@ -283,7 +291,10 @@ class Waits:
         out |= {f for f in _by_hand(clone, before, self.at) if self._stands(f)}
         names = _renamed(clone, before, self.at)
         self.out = self._still_out(out, names)
-        self._follow(names, before)
+        if self.moved:
+            self.moved = self._still_bare(dict(
+                self._there(f, how, names) for f, how in self.moved.items()), before != self.at)
+        self._taken_over(before)
 
     def _still_out(self, out, names):
         """Those of `out` that lie here still, under the names of today."""
@@ -301,20 +312,47 @@ class Waits:
         return sorted(f for f in {*out, *was}.difference(self.tracked())
                       if lies_here(f)) if out else []
 
-    def _follow(self, names, before):
-        """What waits because its team has another name, {old folder: new one} in `names`."""
-        clone = self.clone
-        if self.moved:
-            self.moved = self._still_bare({
-                next((new + f[len(old):] for old, new in names.items() if f.startswith(old)),
-                     f): how for f, how in self.moved.items()}, before != self.at)
-        for old in names:  # another team has it now, and what lies there is from before
-            team = clone.team_of(old + teamid.FILE)
-            if fetchedlook.name_now(clone, team) == team:  # with an id in git or without
-                was_open = formerly.last_state(clone, old, teamid.first_line(
-                    gitobjects.blobs(clone.top, ["%s:%s%s" % (before, old, teamid.FILE)])[0]))
-                self.moved.update(self._still_bare(formerly.held_back(
-                    clone, was_open or before, self.lying_in(old)), True))
+    @staticmethod
+    def _there(path, how, names):
+        """A file that waits, under the name of today: {old folder: new one} in `names`."""
+        for old, new in names.items():
+            if path.startswith(old):
+                return new + path[len(old):], how.lstrip(_HERE)
+        return path, how
+
+    def _owners_now(self):
+        """{team: its id, or "" if it has none} of each folder that is a team's: its id lies
+        there, also one that is in no commit yet, or git has a file of it, or a save of this
+        name would begin it."""
+        clone, out = self.clone, {}
+        teams = {clone.team_of(path) for path in self.tracked()} - {None}
+        for team in teams.union(formerly.with_an_id(clone), (
+                t for t in formerly.left(clone) if fetchedlook.name_now(clone, t) == t)):
+            path = clone.folder(team) + teamid.FILE
+            out[team] = teamid.first_line(savelist.read(clone.on_disk(path)))
+            if not out[team] and path in self.tracked():
+                out[team] = teamid.first_line(
+                    gitobjects.blobs(clone.top, [self.tracked()[path]])[0])
+        return {team: number or "" for team, number in out.items()}
+
+    def _taken_over(self, before):
+        """What lies in a folder from before it became another team's. Looked at once, when
+        its id is another one than in the note of the last look, or there is none: so it does
+        not matter what was saved or fetched in between. A folder that is nobody's keeps its
+        note. What this command has made itself, where no file was, is the new team's.
+        """
+        clone, now = self.clone, self._owners_now()
+        for team in sorted(t for t in now if self._owners.get(t) != now[t]):
+            files = [f for f in self.lying_in(clone.folder(team))
+                     if not wholefile.is_fresh(clone.on_disk(f))]
+            states = formerly.of_others(
+                clone, clone.folder(team), now[team], before) if files else ()
+            held = formerly.held_by_any(clone, states, files)
+            if files and not states and self._owners.get(team):
+                held = dict.fromkeys(files, _NOBODY)
+            self.moved.update({f: _HERE + how for f, how in self._still_bare(
+                held, True).items()})
+        self._owners.update(now)
 
     def _still_bare(self, moved, arrived):
         """Those that are not in git yet. If they have `arrived`: without those that are
@@ -328,7 +366,8 @@ class Waits:
         ignored = set(gitenv.in_groups(said.stdout))
         now = savelist.filters_now(self.clone, sorted(moved))
         return {f: how for f, how in moved.items()
-                if f not in ignored and not (how and now.get(f) == how)}
+                if f not in ignored and not (
+                    how.lstrip(_HERE) and now.get(f) == how.lstrip(_HERE))}
 
     def lying_in(self, folder):
         """The new files there, also those that a person has staged. Without what never leaves
@@ -365,9 +404,10 @@ class Waits:
         -> those of them that wait.
         """
         kept, there = self._kept_here(files), {f: new + f[len(old):] for f in files}
-        before = formerly.held_back(self.clone, was, files) if was else {
-            f: _NOBODY for f in files if f not in wrote}
-        before.update((f, self.moved[g]) for f in files for g in (f, there[f])
+        before = formerly.held_by_any(self.clone, formerly.of_this(
+            self.clone, old, formerly.id_in(self.clone, was, old)), files) if was else {
+                f: _NOBODY for f in files if f not in wrote}
+        before.update((f, self.moved[g].lstrip(_HERE)) for f in files for g in (f, there[f])
                       if g in self.moved)
         for f, how in before.items():
             kept[f] = how if kept.get(f, how) else ""
@@ -406,7 +446,7 @@ class Waits:
 
     def _bare_here(self, path):
         """It has no line here, or not the filter that it had."""
-        how = self.moved[path]
+        how = self.moved[path].lstrip(_HERE)
         return not how or savelist.filters_now(self.clone, [path]).get(path) != how
 
     def _plain(self, files, gone):
@@ -437,6 +477,8 @@ class Waits:
         """Why a file that git does not have waits, None if it goes."""
         if path in self.moved and self._bare_here(path):
             how = self.moved[path]
+            if how.startswith(_HERE):
+                return _BEFORE + (_HERE_SAYS.get(how[1:]) or _HERE_PLAIN % how[1:])
             return _NO_LOG if how == _NOBODY else _PLAIN_MOVED % how if how else _MOVED
         if path in self.out:
             return _OUT
@@ -465,7 +507,8 @@ class Waits:
         made.update((id_, name) for id_, name in self._made.items() if id_ in ids)
         free = [have[f] for f in files if f in have and f not in now] if self._made else []
         text = json.dumps(dict(at=self.at, out=self.out, made=made, free=free,
-                               **({"moved": self.moved} if self.moved else {}))).encode()
+                               **({"moved": self.moved} if self.moved else {}),
+                               **({"teams": self._owners} if self._owners else {}))).encode()
         if self.at and text != savelist.read(self.clone.own + _NOTE):
             wholefile.write_whole(self.clone.own + _NOTE, text)
 

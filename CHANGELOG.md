@@ -138,6 +138,9 @@ older versions pay no attention to them.
   other chats, not even from those of the same team. Your harness still lists the names of
   all chats.
 - **What a chat leaves running by itself cannot save** (`nohup`, `( … & )`): it is refused.
+- **A folder of a team that you make by hand**, with a name that a renamed team had before, is
+  taken for that team: its notes go to the new name, and are sent there. Begin a team with
+  `agentware team create NAME`.
 - **Two agents that write the same note with an editor tool** at the same time: on this
   computer the later one wins.
 - **`MEMFOR_TEAM` counts, whoever set it**, also a tool that reads files of a project.
