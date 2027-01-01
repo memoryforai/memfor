@@ -16,7 +16,7 @@ an `AGENTWARE_STATUS:` line each session reporting whether it is initialized.
 - IF the knowledge dir is unconfigured OR its .initialized sentinel is absent THEN RUN the onboarding skill in .claude/skills/onboarding/SKILL.md before any other work. [R-BOOT-01]
 - IF onboarding completes THEN write the .initialized sentinel (timestamp + handle) in the knowledge dir and resume the original request. [R-BOOT-02]
 - IF the knowledge dir is configured AND initialized THEN proceed with the request normally. [R-BOOT-03]
-- NEVER create the .initialized sentinel without actually running onboarding. [R-BOOT-04]
+- NEVER create .initialized in a chat without onboarding (`memfor setup`/`team create` may). [R-BOOT-04]
 - NEVER skip onboarding because the user gave a quick task; run it once, then do the task. [R-BOOT-05]
 
 ## Canonical methodology (imported, always-on)

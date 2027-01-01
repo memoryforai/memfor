@@ -29,7 +29,8 @@ that you own completely, and how everything is tracked deterministically.
 
 For a computer on which nothing is set up yet. You need git, jq, Python 3 and Claude Code or
 Codex, signed in. `memfor` alone is no command yet, so each line here begins with the folder
-of the clone. The lines that memfor prints do so too: copy them as they are.
+of the clone. The lines that memfor prints do so too: copy them as they are. On Windows
+they are for PowerShell and Git Bash, not for the old command prompt.
 
 1. Clone this repository into your home folder, as the [README](../README.md#quickstart) says.
    It lies in `~/memfor` then and stays there.
@@ -90,11 +91,14 @@ now: `~/memfor/scripts/agentware config --set-knowledge-dir NEW-FOLDER`.
 
 The way back: close the chats that `memfor` has opened. Type
 `~/memfor/scripts/agentware --team TEAM kb-git push` for each of your teams until it says
-"sent", and `~/memfor/scripts/agentware --team TEAM kb-git aside` until nothing lies there:
-older versions do not know that place. Then put your old lines back into the file
+"sent" (a memory without a server has nothing to send), and
+`~/memfor/scripts/agentware --team TEAM kb-git aside` until nothing lies there: older
+versions do not know that place. Then put your old lines back into the file
 of your shell, rename `~/.memfor/settings.json` and delete `~/.codex/rules/memfor.rules`, if
 it is there: with it Codex saves notes without a question. Everything is as before. The files
 `.team-id` in your memory stay; older versions pay no attention to them.
+
+What the words mean, and what lies where in `~/.memfor`: [names.md](names.md).
 
 ---
 
@@ -564,7 +568,7 @@ After that, `learn`, `recall` and the loop work as usual, inside the team folder
 | Provenance | Every entry records its `author`, `origin` and `team` |
 | Teams keep to their own folder | `kb-git commit` skips any path outside the caller's team, and says so |
 | Curated shared space | Writing to `shared/` needs `--to-shared` and a handle listed in `shared/OWNERS.md` |
-| A check on the whole repository | `scripts/agentware org lint` |
+| A check on the whole repository | `scripts/agentware org lint`. Only mistakes of your own team, in `shared/` or in the member list end with exit code 1; those of other teams are warnings |
 | Loop outcomes across teams | `scripts/agentware fleet issues` and `fleet impact` |
 
 **Shared knowledge.** A curator writes it by pointing one command at the folder,

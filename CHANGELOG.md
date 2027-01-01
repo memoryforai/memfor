@@ -13,6 +13,117 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
 
 ## [Unreleased]
 
+**In short: one word opens a chat that remembers, and each chat belongs to one memory.**
+It begins on your computer when you type `memfor setup`; only the two things that are named
+below hold without it. If you share a memory, read the first lines under "Changed" too. In
+this text `memfor` and `agentware` stand for the two programs in the folder `scripts/` of
+this repository.
+
+**New: one start**
+
+- **`memfor`** opens Claude Code or Codex in your project with your memory. With more than
+  one team, `--team`, `--repo` and `--harness` say which.
+- **`memfor setup`** sets up a computer: it makes a memory or enters the one you have, asks
+  once, and never deletes one. It can be typed again at any time.
+- **`memfor status`** says where your notes go, what is not in git or not sent and why, and
+  whether the other memories are closed to your chat by a wall or only by a guard.
+- **A chat belongs to one memory from its start to its end**, with all it starts: helpers,
+  hooks, a resumed or compacted conversation. Two chats with two teams can be open side by
+  side. Within a chat the other memories of this computer are closed, and it cannot switch.
+- **So does a run.** `./agentware.sh` takes `--team`, `--repo` and `--harness`. Started from
+  a chat, it takes the memory of that chat.
+- **The night visits every memory** with the one scheduled line, one after the other. Its
+  log is `~/.memfor/private/.night/dream-scheduler.log` then.
+- **No update while you work.** The updater waits while a chat or a run of any team is open.
+- **An approved skill belongs to the team whose memory it comes from.** A sync touches only
+  the skills of its own team. Two teams on one computer cannot have a skill of one name yet:
+  the second is refused, with the reason. An older version on the same computer does not
+  know this and takes out the skills of the other teams.
+- **Prompts, logs and what lies aside** are kept in `~/.memfor/private/`, outside of every
+  memory, for chats, for runs, and for a plain terminal in which an old variable names a
+  team of yours.
+- **The words have one meaning each**: [`docs/names.md`](docs/names.md).
+
+Two things change without `memfor setup` too:
+
+- **A run whose plan is gone or empty has failed**, with exit code 1. It used to count as
+  finished.
+- **`org lint` ends with 1 only for mistakes of your own team, in `shared/` or in the member
+  list.** Those in the folder of another team are warnings with its name (`neighbour` in the
+  JSON), and they no longer stop a run.
+
+**How to switch over**
+
+Chats and runs that are open go on as they began, and so do scripts that set the old
+variables. Only a run that you start in the same minute can meet both: wait with it.
+
+1. Type `memfor setup`. It shows what it found and asks once.
+2. Put the lines that it prints in the place of your old ones for `WORK_AW` and `PLAN_AW`.
+   memfor does not change the files of your shell.
+3. Start new chats with `memfor`. Close the old ones when it suits you.
+
+A memory without teams goes on as it is: commands without `--team` go there as long as
+`config.env` names it. If it is your only one, `setup` changes nothing.
+With several teams, a command that saves a note and is typed outside of a chat has to name
+one: `agentware --team TEAM learn …`. That holds for your scripts and scheduled lines too, but
+not for the nightly job, and not where an old variable names the memory.
+
+A chat that you open without `memfor` goes on in the memory that `~/.agentware/config.env` or
+an old variable names. If nothing names one, it has no memory: it says so, and names the line
+that opens one.
+
+**How to go back**
+
+1. Close the chats and runs that `memfor` has opened.
+2. `agentware kb-git push` has to say "sent", and `agentware kb-git aside` must list nothing:
+   an older version does not know what lies aside. With several teams, do this for each one:
+   `agentware --team TEAM kb-git push`. A memory without a server has nothing to send.
+3. Two files have to go. Rename `~/.memfor/settings.json`, and delete
+   `~/.codex/rules/memfor.rules` if it is there: with it Codex goes on running memfor's words
+   without a question.
+4. Put your old lines back into the file of your shell.
+
+Your notes are plain files in git and stay as they are. The files `.team-id` stay too;
+older versions pay no attention to them.
+
+**What it does not do**
+
+- **It stops mistakes, not intent.** Whoever works as you on this computer can do what you
+  can. Other memories are closed by a wall only where the system or the harness holds one.
+  Elsewhere a command that hides the name of a folder can still read it: on Windows, in
+  Claude Code as long as its sandbox is off, in Codex with a sandbox of your own choice, and
+  in every run. `memfor status` says what holds for you.
+- **Hooks, local servers (MCP) and the code of a project you trust** run as you, outside of
+  every sandbox.
+- **The port of the dashboard** can be read by every program that runs as you.
+- **Codex's rule file** `~/.codex/rules/memfor.rules` counts for every Codex chat on this
+  computer, also for one that memfor did not open: there too the words in it run without a
+  question.
+- **With several memories, Codex needs a list of all that is open to it.** It does not open if
+  very many files lie directly beside a memory; memfor names the folder. On Linux it can also
+  fail to open if another program deletes a folder there at that very moment: start it again.
+- **In Codex memfor keeps the notes, not the conversation.**
+- **A chat that began when you had one memory** has no lock for a second one that comes later.
+  The next chat has it.
+- **With a second memory, chats of Claude Code that `memfor` opens take no messages** from
+  other chats, not even from those of the same team. Your harness still lists the names of
+  all chats.
+- **What a chat leaves running by itself cannot save** (`nohup`, `( … & )`): it is refused.
+- **Two agents that write the same note with an editor tool** at the same time: on this
+  computer the later one wins.
+- **`MEMFOR_TEAM` counts, whoever set it**, also a tool that reads files of a project.
+- **Everybody who can send to a memory can write what your agents read.** memfor does not
+  judge texts. Share a memory only with people you trust.
+- **What was sent stays in the history of git.** memfor keeps known forms of keys out, but
+  not every key and no plain password. If one was sent, change it.
+- **Conversations, logs and what lies aside are never sent.** If this computer is lost, they
+  are lost, and so are the notes if there is no second copy.
+- **Lost access to the server looks like no network** until somebody else has sent something.
+- **Desktop apps, editors and cloud sessions** are not opened by `memfor`. What is said above
+  about a chat without `memfor` holds for them.
+- **There is no command** to rename or archive a team or to move a note to another one.
+- **A second user of the same computer, and Windows and WSL on one memory,** were not tried.
+
 ### Changed
 
 **If you share a memory, read this first: everybody who shares it should update.** An
