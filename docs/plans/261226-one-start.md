@@ -49,6 +49,11 @@ and scheduled lines go on as before, but for these changes:
   taken out of the index without a word.
 - Options have to be written out. A shortened one (`recall pot --top 3`, `learn --summ …`,
   `config --knowledge-dir`) is refused with exit code 2.
+- An approved skill belongs to the team that approved it. `skill sync` of another team leaves it alone, so its
+  text stays visible to the chats of both, and a second skill of the same name is refused.
+- `team create` makes the team ready for its first chat, without the onboarding.
+- If a colleague has given the team another name and the person has typed `git pull` herself, a command under the
+  old name saves its note in the new folder. What else lies unsaved in the old one stays there and is named.
 
 What a search returns, and in which order, is not changed.
 
@@ -231,7 +236,8 @@ Each is repaired, with a test that fails without the repair:
 | An older chat of which nobody knows the team was stopped, but had been shown the notes of this team before | It is shown one sentence |
 | A skill of before that a colleague had changed stayed active with its old text and could not be approved | It is asked about again |
 
-And `memfor setup` said "Nothing was changed" in two cases where something was.
+And `memfor setup` said "Nothing was changed" in two cases where something was, and after a move of the folder
+of a memory with teams it printed a line that would have begun a second one. Both are right now.
 
 ## Test proof
 
@@ -314,6 +320,9 @@ Part 2:
   is set up. As before.
 - **Each visit of the night runs the whole audit**, now once for each memory and without a time limit.
 
+- **A skill of before whose text a colleague has changed stays active with its old text** if another team in the
+  repository has a skill of the same name, also a team in which you are no member. The start of a chat names it.
+  Type `agentware skill sync --uninstall NAME` and approve it again.
 - **A skill of before that is in no memory any more stays installed** if there are several teams. The start of a
   chat names it, with the line that takes it out. On `main` the next sync took it out.
 - **If two folders of teams swap their names while a chat is open,** close the chat and

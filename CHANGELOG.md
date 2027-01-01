@@ -14,8 +14,8 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
 ## [Unreleased]
 
 **In short: one word opens a chat that remembers, and each chat belongs to one memory.**
-It begins on your computer when you type `memfor setup`; only what is named below under
-"without `memfor setup` too" holds before. If you share a memory, read the first lines under "Changed" too. In
+It begins on your computer when you type `memfor setup`. A few things change without it; they
+stand below. If you share a memory, read the first lines under "Changed" too. In
 this text `memfor` and `agentware` stand for the two programs in the folder `scripts/` of
 this repository.
 
