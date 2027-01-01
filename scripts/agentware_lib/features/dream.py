@@ -50,6 +50,7 @@ import agentware_lib.core.dates as dates
 import agentware_lib.core.kblayout as kblayout
 import agentware_lib.core.routing as routing
 import agentware_lib.knowledge.index as index
+import agentware_lib.ops.nightround as nightround
 
 import agentware_lib.features.dreamgate as dreamgate
 import agentware_lib.features.dreamjournal as dreamjournal
@@ -188,6 +189,15 @@ def _dream_min_interval_skip(kdir, now, force):
                 % (age / 3600.0, DREAM_CADENCE_INTERVAL_SEC // 3600))
     return None
 
+def _dream_schedule_words(args, kdir, as_json):
+    """`--install-schedule` and `--uninstall-schedule`: the exit code, None without them."""
+    if getattr(args, "install_schedule", False):
+        return dreamsched._dream_install_schedule(kdir, as_json)
+    if getattr(args, "uninstall_schedule", False):
+        return dreamsched._dream_uninstall_schedule(as_json)
+    return None
+
+
 def cmd_dream(args):
     """Run ONE deterministic, idle-gated KB-maintenance cycle (Phase 1).
 
@@ -200,20 +210,22 @@ def cmd_dream(args):
     as_json = getattr(args, "format", "text") == "json"
     dry_run = getattr(args, "dry_run", False)
 
-    kdir = config.require_knowledge_dir()
-    if not kdir:
+    everywhere = nightround.goes_round()    # then no memory is asked for here
+    kdir = None if everywhere else config.require_knowledge_dir()
+    if not kdir and not everywhere:
         return 1
 
-    if getattr(args, "install_schedule", False):
-        return dreamsched._dream_install_schedule(kdir, as_json)
-    if getattr(args, "uninstall_schedule", False):
-        return dreamsched._dream_uninstall_schedule(as_json)
+    schedule = _dream_schedule_words(args, kdir, as_json)
+    if schedule is not None:
+        return schedule
 
     force = getattr(args, "force", False)
     steps, err = dreamsteps._dream_parse_steps(getattr(args, "steps", None))
     if err:
         sys.stderr.write("agentware: %s\n" % err)
         return 2
+    if everywhere:
+        return nightround.go(args)
 
     def _run_cycle():
         started, wall0 = dates.utc_now_iso(), dreamsteps._dream_perf()

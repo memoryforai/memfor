@@ -16,7 +16,7 @@ dreamsteps.stepkbpull; the scheduler installer + cron-line renderer it calls ->
 features.dreamsched; the other steps -> dreamsteps.step<step>; the ordered
 registry that binds this handler to id "2" -> dreamsteps.registry. See
 catalog/modules.json.
-Layer deps: core (config, kblayout, paths, routing) + knowledge (index)
+Layer deps: core (config, config.mysettings, kblayout, orgkeys, paths, routing) + knowledge (index)
 -- all DOWNWARD -- plus ONE features SIBLING (dreamsched, which imports only core,
 so the edge is acyclic). No dreamsteps sibling is imported.
 Fan-in: 1 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
@@ -32,7 +32,9 @@ import os
 import subprocess
 
 import agentware_lib.core.config as config
+import agentware_lib.core.config.mysettings as mysettings
 import agentware_lib.core.kblayout as kblayout
+import agentware_lib.core.orgkeys as orgkeys
 import agentware_lib.core.paths as paths
 import agentware_lib.core.routing as routing
 import agentware_lib.knowledge.index as index
@@ -54,6 +56,13 @@ def _dream_hg_check_sentinel(kdir, issues):
         issues.append(".initialized sentinel malformed (no Handle line)")
 
 
+def _dream_hg_named_otherwise():
+    """Is the memory named without a folder in config.env: by the settings of `memfor
+    setup`, or as a team of a repository?"""
+    return mysettings.is_there() or all(
+        map(config._read_config_key, (orgkeys.ORG_ROOT_KEY, orgkeys.ORG_TEAM_KEY)))
+
+
 def _dream_hg_check_config(fixes, issues):
     """Check 2 — config completeness with safe-default forward-migration."""
     required_keys = [
@@ -70,7 +79,7 @@ def _dream_hg_check_config(fixes, issues):
             if default is not None:
                 config._set_config_value(key, default)
                 fixes.append("config %s missing, set to default '%s'" % (key, default))
-            else:
+            elif not _dream_hg_named_otherwise():
                 issues.append("config missing: %s (%s)" % (key, label))
 
 
@@ -213,6 +222,7 @@ def _dream_step_health_gate(kdir, dry_run):
 
 _EXPORTS = [
     "_dream_hg_check_sentinel",
+    "_dream_hg_named_otherwise",
     "_dream_hg_check_config",
     "_dream_hg_check_identity",
     "_dream_hg_check_cron",

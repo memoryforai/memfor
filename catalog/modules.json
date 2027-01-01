@@ -1230,6 +1230,11 @@
     {
       "layer": "lib",
       "line_cap": 600,
+      "path": "scripts/agentware_lib/ops/nightround.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
       "path": "scripts/agentware_lib/ops/orglint.py"
     },
     {
@@ -3180,6 +3185,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/integration/test_night.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/integration/test_night_keeps_chats.py"
     },
     {
@@ -4721,6 +4731,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/ops/test_namedplaces.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/ops/test_nightround.py"
     },
     {
       "layer": "tests",
@@ -6359,6 +6374,7 @@
         "agentware_lib.core.mayuse",
         "agentware_lib.core.placewords",
         "agentware_lib.features.configcmd.cfgidentity",
+        "agentware_lib.features.dreamsteps.stephealthgate",
         "agentware_lib.features.placesetup",
         "agentware_lib.features.setupfound",
         "agentware_lib.features.setupharness",
@@ -6370,6 +6386,7 @@
         "agentware_lib.ops.metrics.usageday",
         "agentware_lib.ops.metrics.usagedue",
         "agentware_lib.ops.namedplaces",
+        "agentware_lib.ops.nightround",
         "agentware_lib.ops.runstart",
         "agentware_lib.ops.savelook",
         "agentware_lib.ops.startcmd",
@@ -6560,6 +6577,7 @@
         "decide",
         "every",
         "for_record",
+        "nobody_says",
         "old_start"
       ],
       "depended_on_by": [
@@ -6567,6 +6585,7 @@
         "agentware_lib.core.config.sessionplace",
         "agentware_lib.features.placesetup",
         "agentware_lib.features.setupharness",
+        "agentware_lib.ops.nightround",
         "agentware_lib.ops.runstart",
         "agentware_lib.ops.startcmd",
         "agentware_lib.ops.statuscmd"
@@ -6966,6 +6985,7 @@
         "agentware_lib.features.pkgapply",
         "agentware_lib.ops.audit",
         "agentware_lib.ops.memorymake",
+        "agentware_lib.ops.nightround",
         "agentware_lib.ops.reviewremediate",
         "agentware_lib.retrieval.ledger",
         "agentware_lib.retrieval.regressiongate.abgate"
@@ -6996,6 +7016,7 @@
         "KB_INDEX_LOCK_REL",
         "LOGS_REL",
         "MAIN_REL",
+        "NIGHT_LOGS",
         "NON_INDEXED_DIRS",
         "OWN_DIRS",
         "OWN_FILES",
@@ -7014,6 +7035,7 @@
         "log_files",
         "logs_dir",
         "logs_dirs",
+        "make_private",
         "newest_log",
         "shown_log"
       ],
@@ -7027,7 +7049,6 @@
         "agentware_lib.features.dream",
         "agentware_lib.features.dreamgate",
         "agentware_lib.features.dreamjournal",
-        "agentware_lib.features.dreamsched",
         "agentware_lib.features.dreamsteps.stepdetectreport",
         "agentware_lib.features.dreamsteps.stephealthgate",
         "agentware_lib.features.graphdag.graphledger",
@@ -7045,6 +7066,7 @@
         "agentware_lib.ops.checkupcmd",
         "agentware_lib.ops.checkupconfig",
         "agentware_lib.ops.checkuphealth",
+        "agentware_lib.ops.closedplaces",
         "agentware_lib.ops.gitenv",
         "agentware_lib.ops.kbgit",
         "agentware_lib.ops.memorymake",
@@ -7052,6 +7074,7 @@
         "agentware_lib.ops.metrics.usagechats",
         "agentware_lib.ops.metrics.usageloops",
         "agentware_lib.ops.metricscmd",
+        "agentware_lib.ops.nightround",
         "agentware_lib.ops.orgmigrate",
         "agentware_lib.ops.planlint",
         "agentware_lib.ops.prefercapture",
@@ -7071,7 +7094,6 @@
         "agentware_lib.ops.sessionparse.sessionread",
         "agentware_lib.ops.staging",
         "agentware_lib.ops.team",
-        "agentware_lib.ops.tickcmd",
         "agentware_lib.retrieval.vectorcache"
       ],
       "dependency_direction": "core -> (nothing above)",
@@ -7312,6 +7334,7 @@
         "agentware_lib.core.sayteam",
         "agentware_lib.features.aftercommand",
         "agentware_lib.features.configcmd.cfgorg",
+        "agentware_lib.features.dreamsteps.stephealthgate",
         "agentware_lib.features.setuprepo",
         "agentware_lib.knowledge.readguard",
         "agentware_lib.ops.closedplaces",
@@ -7395,6 +7418,7 @@
         "agentware_lib.ops.metrics.usagemessage",
         "agentware_lib.ops.metricscmd",
         "agentware_lib.ops.namedplaces",
+        "agentware_lib.ops.nightround",
         "agentware_lib.ops.planauthor.plankernelpath",
         "agentware_lib.ops.prefercapture",
         "agentware_lib.ops.releasegate",
@@ -8012,6 +8036,7 @@
         "agentware_lib.features.configcmd.cfgidentity",
         "agentware_lib.features.dreamgate",
         "agentware_lib.features.mcp",
+        "agentware_lib.features.pkgupdater",
         "agentware_lib.features.placesetup",
         "agentware_lib.features.setupharness",
         "agentware_lib.ops.closedplaces",
@@ -8023,6 +8048,7 @@
         "agentware_lib.ops.metrics.usagecount",
         "agentware_lib.ops.metrics.usagedue",
         "agentware_lib.ops.namedplaces",
+        "agentware_lib.ops.nightround",
         "agentware_lib.ops.runstart",
         "agentware_lib.ops.saveanswer",
         "agentware_lib.ops.savelists",
@@ -8671,6 +8697,7 @@
         "_dream_last_cycle",
         "_dream_last_cycle_ts",
         "_dream_min_interval_skip",
+        "_dream_schedule_words",
         "_last_cycle_in",
         "cmd_dream",
         "register_dream"
@@ -8689,7 +8716,8 @@
         "agentware_lib.features.dreamgate",
         "agentware_lib.features.dreamjournal",
         "agentware_lib.features.dreamsched",
-        "agentware_lib.features.pkgupdater"
+        "agentware_lib.features.pkgupdater",
+        "agentware_lib.ops.nightround"
       ],
       "layer": "features",
       "name": "agentware_lib.features.dream",
@@ -8796,7 +8824,6 @@
         "_dream_schedule_hm",
         "_dream_scheduler_log_path",
         "_dream_uninstall_schedule",
-        "_make_log_folder",
         "_refuse_without_crontab"
       ],
       "depended_on_by": [
@@ -8808,12 +8835,12 @@
       "dependency_direction": "features -> core, knowledge, ops, retrieval",
       "depends_on": [
         "agentware_lib.core.capture",
-        "agentware_lib.core.kblayout",
         "agentware_lib.core.paths",
         "agentware_lib.core.routing",
         "agentware_lib.features.dream",
         "agentware_lib.features.pkgupdater",
-        "agentware_lib.ops.gitlists"
+        "agentware_lib.ops.gitlists",
+        "agentware_lib.ops.nightround"
       ],
       "layer": "features",
       "name": "agentware_lib.features.dreamsched",
@@ -9036,6 +9063,7 @@
         "_dream_hg_check_kb_structure",
         "_dream_hg_check_sentinel",
         "_dream_hg_check_templates",
+        "_dream_hg_named_otherwise",
         "_dream_step_health_gate"
       ],
       "depended_on_by": [
@@ -9043,7 +9071,9 @@
       ],
       "dependency_direction": "features -> core, knowledge, ops, retrieval",
       "depends_on": [
+        "agentware_lib.core.config.mysettings",
         "agentware_lib.core.kblayout",
+        "agentware_lib.core.orgkeys",
         "agentware_lib.core.paths",
         "agentware_lib.core.routing",
         "agentware_lib.features.dreamsched"
@@ -9983,6 +10013,7 @@
         "agentware_lib.core.dates",
         "agentware_lib.core.kblayout",
         "agentware_lib.features.planbackfill",
+        "agentware_lib.ops.nightround",
         "agentware_lib.ops.orgmigrate",
         "agentware_lib.ops.planauthor.planedit",
         "agentware_lib.ops.templaterefresh"
@@ -10099,6 +10130,7 @@
         "_pkg_staleness_prehook",
         "_pkg_updater_due",
         "_pkg_updater_run",
+        "_pkg_who_is_open",
         "resolve_updater"
       ],
       "depended_on_by": [
@@ -10119,10 +10151,12 @@
         "agentware_lib.core.pkgchannel",
         "agentware_lib.core.pkghome",
         "agentware_lib.core.pkgstate",
+        "agentware_lib.core.startrecord",
         "agentware_lib.features.dreamgate",
         "agentware_lib.features.migratecmd",
         "agentware_lib.features.pkgapply",
-        "agentware_lib.features.pkgreconcile"
+        "agentware_lib.features.pkgreconcile",
+        "agentware_lib.ops.nightround"
       ],
       "layer": "features",
       "name": "agentware_lib.features.pkgupdater",
@@ -12099,6 +12133,7 @@
       "depends_on": [
         "agentware_lib.core.config.configkeys",
         "agentware_lib.core.config.mysettings",
+        "agentware_lib.core.kblayout",
         "agentware_lib.core.linkedpath",
         "agentware_lib.core.orgkeys",
         "agentware_lib.core.paths",
@@ -14151,6 +14186,45 @@
       "owns": "check(), which refuses a call of a tool that names another memory, a chat of another team, a file of memfor itself, or on Windows a program outside of the session; check_prompt(), the same for a chat text that a prompt takes in; Lock, what it compares with.",
       "path": "scripts/agentware_lib/ops/namedplaces.py",
       "test_file": "tests/unit/ops/test_namedplaces.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "_answer",
+        "_line",
+        "_memories",
+        "_private",
+        "_record",
+        "_visit",
+        "folders",
+        "go",
+        "goes_round",
+        "log_folder",
+        "make_log_folder"
+      ],
+      "depended_on_by": [
+        "agentware_lib.features.dream",
+        "agentware_lib.features.dreamsched",
+        "agentware_lib.features.migratecmd",
+        "agentware_lib.features.pkgupdater",
+        "agentware_lib.ops.tickcmd"
+      ],
+      "dependency_direction": "ops -> core, knowledge, retrieval",
+      "depends_on": [
+        "agentware_lib.core.config.mysettings",
+        "agentware_lib.core.config.whichteam",
+        "agentware_lib.core.jobrecord",
+        "agentware_lib.core.kblayout",
+        "agentware_lib.core.paths",
+        "agentware_lib.core.startrecord"
+      ],
+      "layer": "ops",
+      "name": "agentware_lib.ops.nightround",
+      "not_owns": "what is done in a memory (features.dream, ops.tickcmd: each visit is that same command in a process of its own); which teams there are (core.config.whichteam); the record (core.startrecord).",
+      "owns": "goes_round(), whether this command of the night is for all of them; go(), one visit after the other: every team of settings.json with a start record of its own (KIND=job), and a memory of the old kind without one; folders(), where they lie; log_folder() and make_log_folder(), where the scheduler writes.",
+      "path": "scripts/agentware_lib/ops/nightround.py",
+      "test_file": "tests/unit/ops/test_nightround.py",
       "test_file_present": true,
       "verbs": []
     },
@@ -17490,6 +17564,7 @@
         "_tick_jobs",
         "_tick_launchd_plist",
         "_tick_launchd_plist_path",
+        "_tick_memory",
         "_tick_register_job",
         "_tick_scheduler_log_path",
         "_tick_uninstall_schedule",
@@ -17500,14 +17575,14 @@
       "depended_on_by": [],
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
-        "agentware_lib.core.kblayout",
         "agentware_lib.core.paths",
         "agentware_lib.core.routing",
         "agentware_lib.features.dreamsched",
         "agentware_lib.features.pkgupdater",
         "agentware_lib.ops.checkupcmd",
         "agentware_lib.ops.checkupconfig",
-        "agentware_lib.ops.gitlists"
+        "agentware_lib.ops.gitlists",
+        "agentware_lib.ops.nightround"
       ],
       "layer": "ops",
       "name": "agentware_lib.ops.tickcmd",

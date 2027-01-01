@@ -28,6 +28,7 @@ import tempfile
 
 import agentware_lib.core.config.configkeys as configkeys
 import agentware_lib.core.config.mysettings as mysettings
+import agentware_lib.core.kblayout as kblayout
 import agentware_lib.core.linkedpath as linkedpath
 import agentware_lib.core.orgkeys as orgkeys
 import agentware_lib.core.paths as paths
@@ -152,13 +153,14 @@ def _history(root):
 
 
 def _private(record, settings):
-    """`~/.memfor/private/<id>` of every other team, also of one that has none yet."""
+    """`~/.memfor/private/<id>` of every other team, also of one that has none yet, and
+    what the scheduler writes about all of them."""
     folder = linkedpath.real(os.path.join(paths.memfor_home(), "private"))
     try:
         ids = set(os.listdir(folder))
     except OSError:
         ids = set()
-    ids.update(team.id for team in mysettings.teams(settings))
+    ids.update([kblayout.NIGHT_LOGS], (team.id for team in mysettings.teams(settings)))
     return [os.path.join(folder, i) for i in ids - {record["TEAM_ID"]}]
 
 

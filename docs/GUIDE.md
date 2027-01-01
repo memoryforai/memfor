@@ -894,6 +894,10 @@ scripts/agentware dream                      # one full cycle (idle-gated)
 
 - **Default OFF / opt-in.** Nothing runs until you enable it:
   `config --set-dream on`.
+- **All your memories.** After `memfor setup`, `dream` and `tick` go to each of your teams,
+  one after the other, and to a memory of the old kind. One that cannot be opened is named
+  and stops no other. In a chat, or with `--team NAME` right behind `agentware`, they stay
+  with that one team. They also work beside an open chat.
 - **Idle-gate.** The cycle **skips with a logged reason** when an agentware loop
   session is active or system load is high, and runs at low priority (`nice`) so
   it never competes with interactive work. `--force` bypasses the idle-gate for a
@@ -931,7 +935,9 @@ needs no re-derivation.
   sets `StandardOutPath` + `StandardErrorPath`, and the cron line **appends**
   (`>> <log> 2>&1`) instead of the old `>/dev/null 2>&1` — both point at
   `<knowledge-dir>/logs/dream-scheduler.log` (gitignored), whose dir is created on
-  install (launchd will not create it itself). A scheduled run that fails is now
+  install (launchd will not create it itself). After `memfor setup` it is
+  `~/.memfor/private/.night/dream-scheduler.log`, one file for all your memories, and no
+  chat that is locked to one of several memories can read it. A scheduled run that fails is now
   fully recoverable from disk.
 - **Best-effort max-runtime guard.** `AGENTWARE_DREAM_MAX_RUNTIME`
   (default 30m, `off` to disable) caps the cycle's wall-clock so a hung/runaway
@@ -1022,7 +1028,9 @@ authorized R-GIT-02 exception), re-smokes to confirm restoration, and
 `logs/tick-scheduler.log`) dispatches a job-agnostic registry. The updater is the
 first job — it due-gates in-band (~6h since last check, wall-clock so a slept
 machine self-corrects), holds a single-writer lock distinct from `dream.lock`, and
-**defers while a loop session is active** so an apply never lands mid-loop. As with
+**defers while a loop session is active** so an apply never lands mid-loop. After
+`memfor setup` it also waits for every open chat and run of any team, and so does a typed
+`update`, which names what is open. As with
 dream, the install needs launchd or `crontab`, so it refuses on Windows for now.
 
 ```bash

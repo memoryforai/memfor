@@ -395,6 +395,15 @@ class ApplyResultTests(UpdateCase):
         self.assertIn("DEFERRED", out)
         self.assertIn("260813-feature", out)
 
+    def test_somebody_in_another_memory_defers_it(self):
+        never = {"_pkg_run_update": lambda t: self.fail("must not apply under a chat"),
+                 "_pkg_who_is_open": lambda: "a chat of team ui"}
+        rc, out, _ = self.run_update(_Args(), **never)
+        self.assertEqual(rc, 0)
+        self.assertIn("update: not now — a chat of team ui is open", out)
+        got = json.loads(self.run_update(_Args(format="json"), **never)[1])
+        self.assertEqual((got["applied"], got["result"]["status"]), (False, "deferred"))
+
     def test_the_defer_payload_names_the_status_and_stays_unapplied(self):
         rc, out, _ = self.run_update(_Args(format="json"),
                                      is_session_active=lambda k: "feat")

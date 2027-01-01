@@ -12,7 +12,7 @@ Does NOT own: the dream CYCLE machinery (locks, gate, steps, journal, repoint, c
 -- still resident in the entrypoint, arrives in a later wave-6 seam at
 agentware_lib/features/dream.py; the dream-health heartbeat -> agentware_lib.features.dream
 (see catalog/modules.json).
-Layer deps: features.dreamsched -> core (config, paths, routing) and ops (gitlists) -- all DOWNWARD.
+Layer deps: features.dreamsched -> core (paths, routing) and ops (gitlists, nightround) -- all DOWNWARD.
 Fan-in: 2 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 Determinism: the generators are pure string builders (INV-1: byte-stable for fixed
 inputs); install/uninstall write only under HOME and are skipped under
@@ -26,11 +26,10 @@ import shutil
 import subprocess
 import sys
 
-import agentware_lib.core.config as config
-import agentware_lib.core.kblayout as kblayout
 import agentware_lib.core.paths as paths
 import agentware_lib.core.routing as routing
 import agentware_lib.ops.gitlists as gitlists
+import agentware_lib.ops.nightround as nightround
 
 
 DREAM_LAUNCHD_LABEL = "com.agentware.dream"
@@ -50,23 +49,12 @@ def _dream_cli_path():
 def _dream_scheduler_log_path():
     """Absolute path to the gitignored scheduler stdout/stderr log.
 
-    Defaults to `<knowledge-dir>/logs/dream-scheduler.log` (already gitignored
-    via the `logs/` rule in `_ensure_kb_gitignore`). Falls back to
-    `~/.agentware/logs/` only when the knowledge dir is unconfigured, so the
-    generators are always deterministic and never emit a relative path."""
-    kdir = config.resolve_knowledge_dir()
-    folder = kblayout.logs_dir(kdir) if kdir else os.path.join(
-        os.path.expanduser("~"), ".agentware", "logs")
-    return os.path.join(folder, "dream-scheduler.log")
-
-
-def _make_log_folder(log_path):
-    """For the log of a schedule, before its first run: launchd does not make it. The
-    private folder of a team is open to nobody else."""
-    kdir = config.resolve_knowledge_dir()
-    if kdir:
-        kblayout.log_file(kdir, "logs/" + os.path.basename(log_path))
-    os.makedirs(os.path.dirname(log_path), exist_ok=True)
+    `ops.nightround` says where: `<knowledge-dir>/logs/` (already gitignored via the
+    `logs/` rule in `_ensure_kb_gitignore`), one private folder for all memories where
+    `memfor setup` was typed, `~/.agentware/logs/` when the knowledge dir is
+    unconfigured. So the generators are always deterministic and never emit a relative
+    path."""
+    return os.path.join(nightround.log_folder(), "dream-scheduler.log")
 
 
 def _dream_schedule_hm(schedule):
@@ -190,7 +178,7 @@ def _dream_install_schedule(kdir, as_json):
         os.makedirs(os.path.dirname(path), exist_ok=True)
         # Create the gitignored scheduler-log dir so the scheduler's first run
         # has a valid StandardOutPath/redirection target (launchd won't create it).
-        _make_log_folder(log_path)
+        nightround.make_log_folder()
         with open(path, "w", encoding="utf-8", newline="\n") as f:
             f.write(content)
     except OSError as exc:
@@ -293,7 +281,6 @@ _EXPORTS = [
     "DREAM_NICE",
     "_dream_cli_path",
     "_dream_scheduler_log_path",
-    "_make_log_folder",
     "_dream_schedule_hm",
     "_dream_launchd_plist",
     "_dream_cron_line",

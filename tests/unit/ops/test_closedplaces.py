@@ -28,7 +28,7 @@ class ClosedTest(StartTestCase):
         self.folder("work", ".git")
         private = os.path.join("ana", ".memfor", "private")
         self.assertEqual(self.names(), sorted(
-            [os.path.join(private, "id-own"), os.path.join(private, "id-ui"), "home",
+            [os.path.join(private, name) for name in (".night", "id-own", "id-ui")] + ["home",
              "old-notes", os.path.join("work", ".git"), os.path.join("work", "README.md"),
              os.path.join("work", "teams", "ui"), os.path.join("work", "teams", "web")]))
 

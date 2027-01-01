@@ -179,6 +179,9 @@ OWN_FILES = (MAIN_REL, "FEATURES.md", INDEX_REL, ".team-id", SCHEMA_REL,
 # folder of a memory (tests/gates/test_one_logs_dir.py); scripts/aw-knowledge-dir is
 # the twin for shell programs.
 LOGS_REL = "logs"
+#: Beside the folders of the teams: what the scheduler of this computer writes, about all of
+#: them. No team can have this name there (core.teamid.folder_name): it begins with a dot.
+NIGHT_LOGS = ".night"
 
 
 def _private_logs(number):
@@ -224,16 +227,23 @@ def _below(folder, rel):
     return os.path.join(folder, *rest)
 
 
+def make_private(folder):
+    """Make this folder below `~/.memfor/private`, and those above it, open to nobody else."""
+    private = os.path.join(paths.memfor_home(), "private")
+    parts = os.path.relpath(folder, private).split(os.sep)
+    for n in range(len(parts) + 1):
+        # On Windows a folder made with this mode takes nothing from above, and the
+        # wall between two memories is handed down from above.
+        os.makedirs(os.path.join(private, *parts[:n]), exist_ok=True,
+                    **({} if os.name == "nt" else {"mode": 0o700}))
+
+
 def log_file(kdir, rel):
     """Where this program writes the log `rel`. Its folder is there afterwards, open to
     nobody else if it is a private one; OSError if it cannot be made."""
     folder = logs_dir(kdir)
     if folder != os.path.join(kdir, LOGS_REL):
-        private = os.path.join(paths.memfor_home(), "private")
-        for one in (private, os.path.dirname(folder), folder):
-            # On Windows a folder made with this mode takes nothing from above, and the
-            # wall between two memories is handed down from above.
-            os.makedirs(one, exist_ok=True, **({} if os.name == "nt" else {"mode": 0o700}))
+        make_private(folder)
     path = _below(folder, rel)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     return path
@@ -386,8 +396,10 @@ _EXPORTS = [
     "KB_GITIGNORE_CONTENT",
     "NON_INDEXED_DIRS",
     "LOGS_REL",
+    "NIGHT_LOGS",
     "logs_dir",
     "logs_dirs",
+    "make_private",
     "log_file",
     "log_files",
     "newest_log",

@@ -515,6 +515,18 @@ def _opened(q, found):
                   program, q.data.get("switches") or None)
 
 
+def nobody_says():
+    """Are there settings, and does nothing here say which team is meant: no session, no
+    variable, no typed word (cmdline hands that on as a variable)? Only then a nightly job
+    goes to every one."""
+    question = _Question(READ, Typed(), ("agentware",))
+    if _env(startrecord.VARIABLE) or any(map(_env, _MARKS)) \
+            or _env("AGENTWARE_ORIGIN").startswith("loop"):
+        return False
+    with question.told():
+        return question.data is not None and _variables(question) is None
+
+
 def every(command, line=("memfor",)):
     """For a nightly job: (team, its Choice or its Refused) for each of my teams. It
     has no default, and a team that cannot be opened does not stop the others."""
@@ -561,6 +573,7 @@ _EXPORTS = [
     "Refused",
     "decide",
     "for_record",
+    "nobody_says",
     "every",
     "old_start",
 ]

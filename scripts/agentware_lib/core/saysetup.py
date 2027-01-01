@@ -201,7 +201,9 @@ _TOLD = {
                      "no messages from other chats, not even from those of the same team.",
     "name the team": "you have {n} teams. A command that saves a note outside of a chat has to "
                      "name one of them, or it saves nothing. That holds for scheduled lines "
-                     "and scripts too. Put it right behind agentware:  --team {one}",
+                     "and scripts too, but not for the nightly job: `agentware dream` and "
+                     "`agentware tick` go to each team by themselves. Put it right behind "
+                     "agentware:  --team {one}",
     "plan runs": "the plan {plan} is running in {path}. It goes on to its end as it began.",
     "old engine": "the nightly job starts an older memfor, in {path}. It knows neither the "
                   "lock nor the new settings. This updates it:  {update_engine}",

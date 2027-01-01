@@ -69,6 +69,7 @@ import agentware_lib.core.config.sessionplace as sessionplace
 import agentware_lib.core.dates as dates
 import agentware_lib.core.kblayout as kblayout
 import agentware_lib.knowledge.index as index
+import agentware_lib.ops.nightround as nightround
 import agentware_lib.ops.planauthor.planedit as planedit
 # The schema-sidecar READER moved DOWN to core.kblayout at task 39, beside the
 # SCHEMA_REL name it reads, and is re-exported here so `CLI._kb_schema_read` and
@@ -389,6 +390,8 @@ def _kb_predispatch_gate(args):
     func = getattr(args, "func", None)
     if func not in _kb_writer_funcs():
         return None
+    if getattr(args, "command", None) == "dream" and nightround.goes_round():
+        return None   # each of its visits comes here by itself
     kdir = config.resolve_knowledge_dir()
     if not kdir or not os.path.isdir(kdir):
         return None

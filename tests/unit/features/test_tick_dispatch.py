@@ -128,6 +128,18 @@ class ResolveAndDueTests(_Base):
         r = self.mod._pkg_updater_run(self.kdir, __import__("time").time())
         self.assertEqual(r["status"], "deferred")
 
+    def test_who_is_open(self):
+        """Whoever has one memory has no team to hear of."""
+        import agentware_lib.features.pkgupdater as pkgupdater     # the CLI has made its path
+        chat = {"KIND": "chat", "TEAM": "ops"}
+        for folders, said in ((["one"], "a chat"), (["one", "two"], "a chat of team ops")):
+            with mock.patch.object(pkgupdater.startrecord, "any_start_alive", lambda: chat), \
+                    mock.patch.object(pkgupdater.nightround, "folders", lambda: folders):
+                r = self.mod._pkg_updater_run(self.kdir, 0)
+            self.assertEqual(r, {"status": "deferred", "detail":
+                                 said + " is open — deferring apply to a later tick"})
+        self.assertNotIn("last_check_ts", self.mod._pkg_state_read(), "it was no attempt")
+
     def test_run_records_last_check(self):
         with mock.patch.object(self.mod, "_pkg_run_update",
                                return_value={"status": "no-trust", "detail": "x"}):

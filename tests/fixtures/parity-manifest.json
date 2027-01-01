@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 694,
+    "rows": 696,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 133,
@@ -42,7 +42,7 @@
       "dream_maintenance": 7,
       "env_config": 83,
       "evaluation_quality": 4,
-      "kb_integrity": 112,
+      "kb_integrity": 114,
       "loop_orchestration": 7,
       "modularity": 37,
       "org_team": 7,
@@ -51,13 +51,13 @@
       "test_corpus": 256
     },
     "by_status": {
-      "required": 683,
+      "required": 685,
       "excluded": 5,
       "superseded": 6
     },
     "by_verification": {
       "generated": 485,
-      "curated": 204,
+      "curated": 206,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -3533,6 +3533,27 @@
       }
     },
     {
+      "id": "cli:no-update-under-an-open-session",
+      "dimension": "kb_integrity",
+      "capability": "The updater waits while a chat or a run of whatever team is alive (`core.startrecord.any_start_alive`)",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.core.test_startrecord",
+        "mutation": "look for runs in one memory only: a chat of another team gets a new engine while it works",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/startrecord.py",
+          "find": "                 if record[\"KIND\"] != \"job\" and alive(record, sight) != ENDED), None)",
+          "replace": "                 if False), None)"
+        }
+      }
+    },
+    {
       "id": "cli:one-door-opens-a-harness",
       "dimension": "kb_integrity",
       "capability": "Every place in the engine that starts a program is known, and a chat is opened in one of them only (`ops.startcmd`): `open_child` where a start waits, on Windows",
@@ -3571,6 +3592,27 @@
           "path": "scripts/agentware_lib/ops/orglint.py",
           "find": "    if mine in team_names:",
           "replace": "    if False:"
+        }
+      }
+    },
+    {
+      "id": "cli:the-night-visits-every-memory",
+      "dimension": "kb_integrity",
+      "capability": "`dream` and `tick` of a scheduler go to each of my teams (`ops.nightround`), each with a start record of its own (KIND=job), and to a memory of the old kind without one",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_nightround",
+        "mutation": "let the default hold at night too: the other teams are never tended",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/nightround.py",
+          "find": "    if os.environ.get(_VISIT) or not whichteam.nobody_says():",
+          "replace": "    if True:"
         }
       }
     },

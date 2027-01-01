@@ -416,14 +416,15 @@ class ReadersTest(PrivateLogsTestCase):
         self.assertIn(b"the trace", self.read(path))
 
     def test_the_folder_for_the_log_of_a_schedule(self):
-        """Both schedules make it, open to nobody else. Nothing is really scheduled."""
+        """Both make the one of the night, open to nobody else, and schedule nothing here."""
+        night = os.path.join(os.path.dirname(os.path.dirname(self.new)), kblayout.NIGHT_LOGS)
         inside = dict(self.session(cases.ALIVE), AGENTWARE_NESTED_UNITTEST="1")
         for module, install, name in (
                 (dreamsched, lambda: dreamsched._dream_install_schedule(self.ops, True),
                  dreamsched._dream_scheduler_log_path),
                 (tickcmd, lambda: tickcmd._tick_install_schedule(self.ops, True),
                  tickcmd._tick_scheduler_log_path)):
-            shutil.rmtree(os.path.dirname(os.path.dirname(self.new)))
+            shutil.rmtree(os.path.dirname(night))
             with mock.patch.dict(os.environ, inside), \
                     mock.patch.object(module, "_refuse_without_crontab", lambda: False), \
                     mock.patch.object(dreamsched.routing, "resolve_dream", lambda: "1"), \
@@ -432,10 +433,10 @@ class ReadersTest(PrivateLogsTestCase):
                     mock.patch.object(tickcmd, "_tick_any_job_enabled", lambda jobs=None: True), \
                     contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(install(), 0, module.__name__)
-                self.assertEqual(os.path.dirname(name()), self.new)
-            self.assertTrue(os.path.isdir(self.new))
+                self.assertEqual(os.path.dirname(name()), night)
+            self.assertTrue(os.path.isdir(night))
             if os.name != "nt":
-                for folder in (self.new, os.path.dirname(self.new)):
+                for folder in (night, os.path.dirname(night)):
                     self.assertEqual(stat.S_IMODE(os.stat(folder).st_mode), 0o700, folder)
 
 

@@ -48,6 +48,7 @@ OTHER = {
     LIB + "ops/metrics/usagedue.py": {"start"},            # our own command, for the metrics
     LIB + "ops/metrics/usagesource.py": {"_ask"},          # git
     LIB + "ops/metricscmd.py": {"cmd_dashboard"},
+    LIB + "ops/nightround.py": {"_visit"},
     LIB + "ops/programrun.py": {"_started"},      # who calls it stands in these lists too
     LIB + "ops/releasegate.py": {"_gate4_swe_task"},
     LIB + "ops/releasepreflight.py": {"_pkg_preflight_selftest", "g"},

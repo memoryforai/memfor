@@ -16,6 +16,11 @@ _WRITES = ("`kblayout.log_file(kdir, rel)` says where the line goes and makes th
 _READS = ("`sessionread.session_dirs(kdir)` walks the sessions, for every report and in "
           "both places, sorted by name as before; the body no longer lists the folder and "
           "asks of each name whether it is one. What it does with a session is unchanged.")
+_NIGHT = ("`ops.nightround.log_folder` says the folder, for this line and for that of `tick`: "
+          "where `memfor setup` was typed it is one private folder, the same whichever memory "
+          "is visited, so that no visit writes the line anew. Before that it is the folder of "
+          "before. tests/integration/test_night.py and tests/unit/ops/test_nightround.py hold "
+          "where the log goes.")
 
 LOG_ROWS = {
     name: {"adjudication": "superseded", "floor_chars": chars, "rationale": why}
@@ -23,5 +28,6 @@ LOG_ROWS = {
                              ("_ingest_emit_metric", 551, _WRITES),
                              ("emit_onboarding_metric", 683, _WRITES),
                              ("_trace_session_dirs", 472, _READS),
-                             ("build_session_index", 1143, _READS))
+                             ("build_session_index", 1143, _READS),
+                             ("_dream_scheduler_log_path", 483, _NIGHT))
 }
