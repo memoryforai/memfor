@@ -418,12 +418,17 @@ class PermissionTest(CodexTestCase):
 
     def test_more_names_than_codex_can_hand_on(self):
         """It is counted as Codex writes the list: tests/integration/test_start_many_names.py."""
-        for number in range(400):
+        above, most = self.home, 0      # more than in any folder around this test
+        while above != os.path.dirname(above):
+            above = os.path.dirname(above)
+            most = max(most, len(os.listdir(above)) if os.access(above, os.R_OK) else 0)
+        for number in range(most + 400):
             self.folder("ana", "folder-%d" % number)
         with mock.patch.object(codexopts, "_LONGEST", 10):
             self.options()                      # nothing is closed, so there is no list
         self.more_memories()
-        files = self.profile()["filesystem"]
+        with mock.patch.object(codexopts, "_LONGEST", 10 ** 9):     # beside many others
+            files = self.profile()["filesystem"]
         files.pop(":workspace_roots")
         size = sum(len('{"path":{"type":"path","path":"%s"},"access":"%s"},' % row)
                    for row in files.items()) + 1
