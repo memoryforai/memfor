@@ -356,7 +356,39 @@ class FromBeforeTheIds(SkillsCase):
         self.assertEqual(json.loads(self.sync("ops", reset=True, format="json")[1])["staying"],
                          {"of_other_teams": 0, "of_no_team_yet": 1})
 
+    def test_a_changed_text_that_only_this_memory_can_have_is_asked_about_again(self):
+        """The change of a colleague comes together with the update, and nobody has typed
+        `memfor setup`. A second team lies in the repository."""
+        for settings in (True, False):
+            if not settings:
+                os.remove(mysettings.path())
+                self.approve("ui", "review")
+                file = self.file()
+                del file["skills"]["review"]["team_id"]
+                self.write(self.lock, json.dumps(file))
+            self.gets_its_id("ui", UI)
+            self.skill("ui", "review", "A new text, %s." % settings)
+            self.assertIn("quarantined=1", self.sync("ui")[1])
+            self.assertIsNone(self.copy("review"))
+            self.assertIn("1 pending-approval\n  pending-approval: review",
+                          self.sync("ui", status_line=True)[1])
+            self.approve("ui", "review")
+            self.assertEqual(self.rows(), {"review": (UI, "installed")})
+
+    def test_the_start_of_a_chat_names_what_is_unclear(self):
+        line = "installed, but of which team is unclear: review"
+        self.assertNotIn(line, self.sync("ops", status_line=True)[1], "ui has it")
+        self.skill("ops", "review", "Another text.")
+        self.assertIn(line, self.sync("ops", status_line=True)[1])
+        self.gets_its_id("ui", UI)
+        self.assertNotIn(line, self.sync("ui", status_line=True)[1], "the approved text")
+        for team in ("ui", "ops"):
+            shutil.rmtree(os.path.join(self.memory(team), "skills"))
+        for team in ("ui", "ops"):
+            self.assertIn(line, self.sync(team, status_line=True)[1], "nobody has it")
+
     def test_the_way_out_that_the_sentence_names(self):
+        self.skill("ops", "review", "Another text.")
         self.gets_its_id("ui", UI)
         self.skill("ui", "review", "A new text.")
         self.assertIn("--uninstall", self.sync("ui")[2])
@@ -369,6 +401,7 @@ class FromBeforeTheIds(SkillsCase):
 
     def test_a_link_in_the_skill_is_no_proof(self):
         """A text that cannot be hashed is not the approved one."""
+        self.skill("ops", "review", "Another text.")
         self.gets_its_id("ui", UI)
         with mock.patch.object(skillowner.skilllock, "_skill_tree_link", return_value="x"):
             self.assertEqual(sorted(skillowner.load(self.memory("ui")).others), ["review"])

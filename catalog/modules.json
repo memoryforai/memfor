@@ -7358,6 +7358,7 @@
         "agentware_lib.features.configcmd.cfgorg",
         "agentware_lib.features.dreamsteps.stephealthgate",
         "agentware_lib.features.setuprepo",
+        "agentware_lib.features.skillowner",
         "agentware_lib.knowledge.readguard",
         "agentware_lib.ops.closedplaces",
         "agentware_lib.ops.fetchedlook",
@@ -10773,6 +10774,7 @@
       "anchor_symbols": [
         "FIELD",
         "OneTeam",
+        "_another_holds",
         "_holds",
         "_is_ours",
         "_several",
@@ -10785,7 +10787,8 @@
         "reset_text",
         "save",
         "say_refused",
-        "staying"
+        "staying",
+        "unclear"
       ],
       "depended_on_by": [
         "agentware_lib.features.skillsync",
@@ -10796,6 +10799,7 @@
       "depends_on": [
         "agentware_lib.core.config.mysettings",
         "agentware_lib.core.mayuse",
+        "agentware_lib.core.orgkeys",
         "agentware_lib.core.saystart",
         "agentware_lib.core.teamid",
         "agentware_lib.features.skilllock"

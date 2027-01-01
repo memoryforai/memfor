@@ -353,16 +353,15 @@ def _skill_install_snapshot(kdir, name, cache_dir, lock, force_conflict):
 
 
 def _skill_status_line(lock):
-    """Read-only, FIXED-FORMAT, sanitized session-start roster (installed +
-    pending-approval). Prints NOTHING when empty (byte-identical no-op). Emits
-    only counts + _skill_name_ok-validated names + the approve hint — NO author,
-    NO reason, NO raw attacker metadata (R2-9)."""
+    """Read-only, FIXED-FORMAT, sanitized session-start roster. Prints NOTHING when empty.
+    Only counts, _skill_name_ok-validated names and hints — NO raw attacker metadata (R2-9)."""
     skills = (lock or {}).get("skills", {})
     installed = sorted(n for n, e in skills.items()
                        if e.get("status") == "installed" and _skill_name_ok(n))
     pending = sorted(n for n, e in skills.items()
                      if e.get("status") == "quarantined" and _skill_name_ok(n))
-    if not installed and not pending:
+    unclear = skillowner.unclear(lock) if lock else []
+    if not installed and not pending and not unclear:
         return 0  # power-user / empty -> print nothing
     lines = ["AGENTWARE_SKILLS: %d installed, %d pending-approval"
              % (len(installed), len(pending))]
@@ -371,7 +370,7 @@ def _skill_status_line(lock):
     if pending:
         lines.append("  pending-approval: " + ", ".join(pending))
         lines.append("  approve with: scripts/agentware skill sync --approve <name>")
-    print("\n".join(lines))
+    print("\n".join(lines + unclear))
     return 0
 
 

@@ -112,7 +112,7 @@ _307 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.mayuse` | `tests/unit/core/test_mayuse.py` | 11 |
 | `agentware_lib.core.notenames` | `tests/unit/core/test_notenames.py` | 12 |
 | `agentware_lib.core.orgidentity` | `tests/unit/core/test_orgidentity.py` | 2 |
-| `agentware_lib.core.orgkeys` | `tests/unit/core/test_orgkeys.py` | 32 |
+| `agentware_lib.core.orgkeys` | `tests/unit/core/test_orgkeys.py` | 33 |
 | `agentware_lib.core.paths` | `tests/unit/core/test_paths.py` | 62 |
 | `agentware_lib.core.personterminal` | `tests/unit/core/test_personterminal.py` | 5 |
 | `agentware_lib.core.pkgchannel` | `tests/unit/core/test_pkgchannel.py` | 6 |
