@@ -194,8 +194,8 @@ class RefusedTest(unittest.TestCase):
                 ("memory locked", dict(who="ana", computer="macbook", since="09:12",
                                        why="moving the memory"),
                  ['ops is locked by ana (macbook) since 09:12: "moving the memory".',
-                  "Nothing was saved. A person can end it in a terminal:  agentware memory "
-                  "unlock"])):
+                  "Nothing was saved. This memfor is too old to end it. Update it, then a person "
+                  "can type in a terminal:  agentware memory unlock"])):
             with self.subTest(situation=situation):
                 self.assertEqual(self.said(situation, "save", line, team="ops", **parts), want)
         self.assertEqual(self.said("no hook, run", "run"),

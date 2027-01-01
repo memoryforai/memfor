@@ -281,7 +281,8 @@ _REFUSED = {
     "no member": ("you are no longer a member of {team}. Ask who has changed the member "
                   "list.", (), ""),
     "memory locked": ("{team} is locked by {who} ({computer}) since {since}: \"{why}\".\n"
-                      "{nothing} A person can end it in a terminal:  {unlock}", (), None),
+                      "{nothing} This memfor is too old to end it. Update it, then a person can "
+                      "type in a terminal:  {unlock}", (), None),
 }
 #: Here the suggestion stands behind the sentence, not below it.
 _ONE_LINE = ("no harness",)
