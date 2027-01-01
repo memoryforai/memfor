@@ -105,6 +105,10 @@ older versions pay no attention to them.
 - **In Codex memfor keeps the notes, not the conversation.**
 - **A chat that began when you had one memory** has no lock for a second one that comes later.
   The next chat has it.
+- **With several memories, a chat of Claude Code does not go on after the left arrow** has
+  moved it into the background. It gets a new number there, and nothing says yet from which
+  chat it comes, so memfor refuses it. Your notes are safe, and the chat itself can be
+  opened again with `memfor -- --resume`. A chat that begins there, with `--bg`, works.
 - **With a second memory, chats of Claude Code that `memfor` opens take no messages** from
   other chats, not even from those of the same team. Your harness still lists the names of
   all chats.

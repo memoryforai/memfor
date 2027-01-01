@@ -11,6 +11,22 @@
 _hook_input="$(cat 2>/dev/null || true)"   # SessionStart JSON (carries session_id)
 
 aw_look_up
+# The hooks of one event run side by side. A chat that Claude Code has opened in the
+# background is not below the process of its start, until gate.sh has noted it, and that
+# happens at this very moment. So this one refusal counts only if it stays. What is asked
+# here is asked again and never written: a chat of somebody else stays refused.
+_refusal=""
+if aw_refused; then
+  # shellcheck source=../aw-record
+  . "$AW_REPO_ROOT/scripts/aw-record"
+  _until=$((SECONDS + 5))
+  while ! aw_record && [[ "$AW_RECORD_WHY" == elsewhere ]] && ((SECONDS < _until)); do
+    sleep 0.3
+  done
+  AW_KDIR_RESOLVED=""
+  aw_look_up
+  if aw_refused; then _refusal="$("$AW_REPO_ROOT/scripts/aw-knowledge-dir" 2>&1 >/dev/null)"; fi
+fi
 KDIR="$(aw_knowledge_dir)"
 
 # Prechecks: what the hooks need but, being best-effort, would otherwise go
@@ -80,7 +96,7 @@ fi
 
 if aw_refused; then
   # No onboarding: there is a memory, only not for this chat.
-  CTX="AGENTWARE_STATUS: refused — $("$AW_REPO_ROOT/scripts/aw-knowledge-dir" 2>&1 >/dev/null)
+  CTX="AGENTWARE_STATUS: refused — $_refusal
 Tell the operator this first. Do not start onboarding and do not look for another memory."
 elif [[ -n "$_no_memory" ]]; then
   CTX="$_no_memory"

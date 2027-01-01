@@ -16,10 +16,12 @@ from tests.unit.core._whichteam_support import startrecord
 import json
 import os
 import sys
+import threading
 import unittest
 from unittest import mock
 
 import agentware_lib.core.config as config
+import agentware_lib.core.livingprocs as livingprocs
 import agentware_lib.core.teamid as teamid
 
 RESOLVER = os.path.join(REPO_ROOT, "scripts", "aw-knowledge-dir").replace("\\", "/")
@@ -199,6 +201,27 @@ class HookTest(ShellTestCase):
                 self.stream(env)
                 self.assertEqual(self.everything(), before)
         self.assertEqual(self.repo_local(), engine)
+
+    def test_a_chat_in_the_background_waits_for_the_gate(self):
+        """Claude Code opens it in a process of its own and runs both hooks side by side:
+        this one asked before the gate had noted that process. The chat then began without
+        its memory and told the person "refused", without a reason."""
+        self.ready(self.memory("work", "ops"))
+        began = livingprocs.processes()[os.getpid()].began
+        for noted in (True, False):
+            with self.subTest(noted=noted):
+                inside = self.session(cases.ALIVE, pid=Session(self).pid)
+                record = startrecord.read(inside["MEMFOR_START"])
+                gate = threading.Timer(1.5, startrecord.add_living, (
+                    record, os.getpid(), began))
+                if noted:
+                    gate.start()
+                    self.addCleanup(gate.join)
+                said = self.hook("session-start.sh", inside)
+                self.assertEqual("STATUS: initialized" in said, noted, said)
+                self.assertEqual("STATUS: refused \\u2014 memfor: this terminal belongs to "
+                                 "another session that is still open" in json.dumps(
+                                     json.loads(said)), not noted, said)
 
     def test_a_chat_from_before_is_told_once_how_to_start_anew(self):
         """M17: to the person, not to the model, and only at the start of the chat."""
