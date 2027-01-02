@@ -319,7 +319,7 @@ MUTATION_PROBES = {
     "loop:session-start-roster-injection": {
         "kind": "replace",
         "path": "scripts/agentware_lib/features/skillsync.py",
-        "find": "    if not installed and not pending:\n        return 0",
+        "find": "    if not installed and not pending and not unclear:\n        return 0",
         "replace": "    if True:\n        return 0"
     },
     "context:marker-driven-project-context-resolution": {

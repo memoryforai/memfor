@@ -4240,9 +4240,9 @@
         "mutation": "save it where it lies: the server gets a team that nobody has made, and the person reads that the note is sent",
         "probe": {
           "kind": "replace",
-          "path": "scripts/agentware_lib/ops/savehome.py",
-          "find": "    if not number:",
-          "replace": "    if True:"
+          "path": "scripts/agentware_lib/ops/fetchedlook.py",
+          "find": "    if not number:\n        return team",
+          "replace": "    if True:\n        return team"
         }
       }
     },
@@ -4999,8 +4999,8 @@
         "probe": {
           "kind": "replace",
           "path": "scripts/agentware_lib/core/config/mysettings.py",
-          "find": "    with _locked():\n        before = load()",
-          "replace": "    if True:\n        before = load()"
+          "find": "    with _locked():\n        before = written()",
+          "replace": "    if True:\n        before = written()"
         }
       }
     },
@@ -5399,8 +5399,8 @@
         "probe": {
           "kind": "replace",
           "path": "scripts/agentware_lib/features/placesetup.py",
-          "find": "            entry.do(before.edit, ask=_may_ask(words))\n",
-          "replace": "            entry.do(ask=_may_ask(words))\n"
+          "find": "        entry.do(before.edit, ask=_may_ask(words))\n",
+          "replace": "        entry.do(ask=_may_ask(words))\n"
         }
       }
     },
@@ -5900,7 +5900,7 @@
         "probe": {
           "kind": "replace",
           "path": "scripts/agentware_lib/features/skillsync.py",
-          "find": "    if not installed and not pending:\n        return 0",
+          "find": "    if not installed and not pending and not unclear:\n        return 0",
           "replace": "    if True:\n        return 0"
         }
       }

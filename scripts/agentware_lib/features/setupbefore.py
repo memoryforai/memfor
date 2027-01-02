@@ -125,8 +125,8 @@ class Before:
         elsewhere = self._elsewhere(entries)
         if elsewhere:
             raise Stop("today's memory", path=elsewhere)
-        for place in (self.place, oldplace.find()):
-            self._its_team(place, entries)
+        # What config.env says holds for every terminal; the variables count if it says nothing.
+        self._its_team(self.place or oldplace.find(), entries)
 
     def _its_team(self, place, entries):
         """Stop if a name of before leads to a team of one of these memories that is not mine,

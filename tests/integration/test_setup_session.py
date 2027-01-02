@@ -150,15 +150,6 @@ class InAnOlderChatTest(SessionTestCase):
         self.done("--yes")
         self.assertIn("ops", self.done("default", "--team", "ops"))
 
-    def test_one_memory_that_is_away_does_not_stop_the_trial(self):
-        root = self.before("ops")
-        self.done("--yes")
-        self.done("repo", "client", self.memory("client", ("web",), (), server=False))
-        os.rename(root, root + "-away")
-        self.assertNotIn("is not at", self.done("harness", "claude"))
-        os.rename(os.path.join(self.home, "client"), os.path.join(self.home, "client-away"))
-        self.assertIn("is not at", self.refused("harness", "claude"))
-
 
 class AfterASessionTest(SessionTestCase):
 

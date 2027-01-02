@@ -107,6 +107,22 @@ class NewTeamTest(RenamedTestCase):
                 self.assertFalse(any("mine" in str(self.there(f)) for f in self.on_server()
                                      if not f.startswith("teams/ui/")))
 
+    def test_a_list_of_my_own_after_the_last_look(self):
+        """memfor has looked, then the person commits a list by hand: only git's own log knows
+        the state with that list."""
+        self.saves("ui", self.note("ui", "before.md"))
+        self.put("teams/ui/.gitignore", "work/mine.md\n")
+        self.by_hand("my list")
+        self.git("push", "-q")
+        mine = self.note("ui", "mine.md", "private\n")
+        self.he_renames()
+        self.he({"teams/ui/.team-id": "id-another\n", "teams/ui/MAIN.md": "new\n"})
+        self.news()
+        for team in ("ops", "ui"):
+            self.assertEqual(self.saves(team, self.note(team, "l.md", team)).state, "sent")
+        self.assertNotIn(b"private\n", [self.there(name) for name in self.on_server()])
+        self.assertEqual(self.read(mine), b"private\n")
+
 
 class PrivateTest(RenamedTestCase):
     """What was held back in the old folder goes from neither folder without a word of the
@@ -395,6 +411,20 @@ class BringTest(RenamedTestCase):
                 self.assertEqual(os.path.lexists(self.path("teams/ui/work")), False)
                 self.he_renames("ux", "ui")
                 self.send("ops")
+
+    def test_what_waits_is_not_told_as_gone_there(self):
+        """It lies in the new folder, and the next line says why it is not in git."""
+        self.put("teams/ui/.gitignore", "work/mine.md\n")
+        self.by_hand("my list")
+        self.git("push", "-q")
+        self.note("ui", "mine.md", "private\n")
+        self.he_renames()
+        self.he({"teams/ux/.gitignore": ""})
+        self.news()
+        self.saves("ui", self.note("ui", "n.md", "x\n"))
+        said = self.told(self.saved)
+        self.assertNotIn("went there too", said)
+        self.assertIn("teams/ux/work/mine.md: git ignored it until", said)
 
     def test_a_text_that_was_open_in_an_editor(self):
         """It is stored after the pull, under the old name and without the colleague's line."""
