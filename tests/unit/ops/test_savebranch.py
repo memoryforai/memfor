@@ -216,7 +216,8 @@ class PlaceTest(SaverTestCase):
         with mock.patch.object(savebranch.os, "sep", "\\"):
             self.assertEqual(spot("C:\\a\\notes"), spot("C:/a/notes"))
             self.assertNotEqual(spot("C:\\a\\notes"), spot("D:/a/notes"))
-        self.assertNotEqual(spot("/a\\b"), spot("/a/b"), "elsewhere it is a letter of a name")
+        with mock.patch.object(savebranch.os, "sep", "/"):
+            self.assertNotEqual(spot("/a\\b"), spot("/a/b"), "here it is a letter of a name")
 
     def test_a_remote_with_a_new_name_is_the_old_place(self):
         savebranch.noted(self.clone)

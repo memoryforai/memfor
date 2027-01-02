@@ -229,15 +229,19 @@ class NamesGoOnTest(RenamedTestCase):
         self.saved_often("uy", "ui", ops="ops", ui="uy")
 
     def test_a_new_team_has_it_after_a_pull_by_hand(self):
-        """Then a save takes what waits to the other folder, and its mark with it."""
-        self.he_gives(("ui", "uy"))
-        self.news()
-        self.saves("ui", self.note("ui", "n.md"))
-        self.assertHeld(ops="ops", ui="uy")
-        self.he({"teams/ui/.team-id": "id-another\n"})
+        """A save takes what has waited since an earlier name to the next folder, and its mark
+        with it."""
+        self.he_gives(("ui", "uw"))
         self.send("ops")
-        self.a_new_one("ui", "of-ui")
-        self.saved_often("uy", "ui", ops="ops", ui="uy")
+        self.saves("uw", self.note("uw", "n.md"))
+        self.he_gives(("uw", "uy"))
+        self.news()
+        self.saves("uw", self.note("uw", "n2.md"))
+        self.assertHeld(ops="ops", ui="uy")
+        self.he({"teams/uw/.team-id": "id-another\n"})
+        self.send("ops")
+        self.a_new_one("uw", "of-ui")
+        self.saved_often("uy", "uw", ops="ops", ui="uy")
 
     def test_the_names_do_not_come_after_all(self):
         """git refuses the move: everything waits where it waited before. Then a person types
