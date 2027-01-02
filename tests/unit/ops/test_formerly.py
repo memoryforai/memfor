@@ -103,6 +103,21 @@ class StatesTest(RenamedTestCase):
         self.assertEqual(self.others(), [mine, self.was])
         self.assertEqual(formerly.last_state(self.clone, FOLDER, self.number), mine)
 
+    def test_the_log_has_lost_its_beginning(self):
+        """Three teams had the name, and the log names the second one only."""
+        self.another_team_comes()
+        log = self.path(".git/logs/HEAD")
+        with open(log, encoding="utf-8") as f:
+            last = f.readlines()[-1]
+        with open(log, "w", encoding="utf-8", newline="\n") as f:
+            f.write(last)
+        self.he_renames("ui", "uz")
+        self.he({FOLDER + ".team-id": "id-third\n"})
+        self.news()
+        for noted in (None, self.was):
+            self.assertEqual({formerly.id_in(self.clone, c, FOLDER) for c in self.others(
+                "id-third", noted)}, {self.number, "id-new"})
+
     def test_without_a_log(self):
         """The state that memfor has noted, and the one in the history."""
         self.saves("ops", self.note("ops", "a.md"))

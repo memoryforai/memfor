@@ -229,10 +229,12 @@ def _moved(clone, opened, now, to, came, say, waits):
     done = _git_moves(clone, opened.replace("refs/heads/", "", 1), to)
     if done.returncode and not _half_done(clone, done, came, unsaved, in_the_way):
         os.unlink(clone.moving)
+        waits_here.stays()
         return _refusal(done, waits)
     if done.returncode:
         try:
             if not _put_right(clone, saverundo.Cut(now, to, in_the_way), came, say):
+                waits_here.stays()
                 return _refusal(done, waits)
         except gitenv.NotYet as exc:  # the note stays: the next save tries again
             return "news, git", dict(reason=str(exc))

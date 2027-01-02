@@ -64,10 +64,10 @@ def id_in(clone, commit, folder):
 
 
 def _changes(clone, folder, now=None):
-    """[(commit, its id)]: what was open here just before the folder stopped being the one of
-    that team, the newest first. What somebody has only looked at, with `git checkout`, comes
-    last. `now`: the id there today. None: git keeps no log here, or it names no other team and
-    does not go back to the beginning of this clone.
+    """([(commit, its id)], whether that is all): what was open here just before the folder
+    stopped being the one of that team, the newest first. What somebody has only looked at,
+    with `git checkout`, comes last. `now`: the id there today. It is not all if git keeps no
+    log here, or one that does not go back to the beginning of this clone.
     """
     said = gitenv.asked(clone.top, "reflog", "show", "--format=%H %gs", "HEAD", "--")
     log = [row.partition(" ")[::2] for row in (said or "").split("\n") if row]
@@ -76,34 +76,33 @@ def _changes(clone, folder, now=None):
         if ids[commit] and ids[commit] != newer:
             out.append((left_by.startswith("checkout:"), commit, ids[commit]))
         newer, left_by = ids[commit], words
-    if not out and not (log and log[-1][1].startswith(_BEGINS)):
-        return None
-    return [row[1:] for row in sorted(out, key=lambda row: row[0])]
+    return ([row[1:] for row in sorted(out, key=lambda row: row[0])],
+            bool(log) and log[-1][1].startswith(_BEGINS))
 
 
 def last_state(clone, folder, number):
     """The commit that was open here before the team with the id `number` left `folder`, or
     None: this is a fresh clone, or the log is switched off or too old.
     """
-    return next((c for c, id_ in _changes(clone, folder) or () if id_ == number), None)
+    return next((c for c, id_ in _changes(clone, folder)[0] if id_ == number), None)
 
 
 def of_this(clone, folder, number):
     """All states that last_state() chooses from: each can have had other lists."""
-    return list(dict.fromkeys(c for c, id_ in _changes(clone, folder) or () if id_ == number))
+    return list(dict.fromkeys(c for c, id_ in _changes(clone, folder)[0] if id_ == number))
 
 
 def of_others(clone, folder, now, noted):
     """The states that were open here just before `folder` stopped being the one of another
-    team than `now`, its id today or "". If the log does not say it: `noted`, the last one
-    that memfor has seen, and the newest one in the history.
+    team than `now`, its id today or "". If the log is not whole, one of them can be missing in
+    it: then also `noted`, the last one that memfor has seen, and those in the history.
     """
-    rows = _changes(clone, folder, now or None)
-    if rows is None:
+    rows, whole = _changes(clone, folder, now or None)
+    if not whole:
         said = gitenv.asked(clone.top, "--literal-pathspecs", "log", "--format=%P", "HEAD",
                             "--", folder + teamid.FILE)
         ids = _ids(clone, folder, [noted] * bool(noted) + (said or "").split())
-        rows = [(c, id_) for c, id_ in ids.items() if id_ and id_ != now][:2]
+        rows += [(c, id_) for c, id_ in ids.items() if id_]
     return list(dict.fromkeys(c for c, id_ in rows if id_ != now))
 
 

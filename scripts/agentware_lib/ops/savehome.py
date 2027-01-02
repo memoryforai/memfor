@@ -68,6 +68,7 @@ def _bring(clone, job, team, now):
         held = waits.comes_over(files, folder, clone.folder(now), was, job.wrote)
         waits.note((), savelist.filters(clone))  # first this: a kill can come in between
     went, aside = savemove.follow_to(clone, team, now, job.say, was, held) if files else ([], [])
+    waits.have_gone({*went, *aside})
     # A text on the shelf is told already, and is no matter of this save any more.
     mine = {name: text for name, text in job.wrote.items() if name not in aside}
     if now:
