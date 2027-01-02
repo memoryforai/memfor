@@ -119,7 +119,8 @@ class PartsTest(unittest.TestCase):
         self.assertIn("start-wall_trial", modules)  # the job `start (windows)` has its answer
         self.assertIn("start-two_clones", saver)
         self.assertIn("start-setup_before", setup)
-        self.assertEqual(set(programs) | {"start-wall_trial"},
+        self.assertIn("start-first_start_e2e", setup)   # with the programs the job took too long
+        self.assertEqual(set(programs) | {"start-wall_trial", "start-first_start_e2e"},
                          {cg._start_id(module) for module in cg.NEEDS_REAL_PROGRAMS
                           if module != "tests.integration.test_start_terminal"})
 
