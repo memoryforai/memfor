@@ -81,7 +81,7 @@ class FolderTest(CopyTestCase):
         self.git(self.place, "remote", "add", "stick", stick)
         lock = self.write(self.place + "/.git/config.lock", "")
         said = self.half("repo", "personal", "--address", stick)
-        self.assertEqual(self.branches(stick), "main")
+        self.assertEqual(self.branches(stick), "main", said)
         for part in ("your memory is on", "could not note that here", "could not lock",
                      "type the same line again"):
             self.assertIn(part, said)
@@ -91,9 +91,26 @@ class FolderTest(CopyTestCase):
         with mock.patch.object(setupcopy, "_noted", side_effect=gitenv.Busy("a save")):
             self.assertIn("could not note that here: a save.",
                           self.setup("repo", "personal", "--address", stick)[1])
+        for words in (("repo", "personal", "--address", stick), ("--yes",)):
+            self.done(*words)
+            self.assertEqual(self.data()["repositories"]["personal"]["address"],
+                             stick.replace(os.sep, "/"), words)
+        self.assertEqual(self.git(self.place, "remote"), "stick")
+
+    def test_git_cannot_enter_the_place(self):
+        """The same lock file, and a folder that git has no name for yet. It is a git
+        repository by then, so "Nothing was changed" would be wrong here too."""
+        self.done("--yes")
+        stick = self.folder("stick")
+        lock = self.write(self.place + "/.git/config.lock", "")
+        said = self.half("repo", "personal", "--address", stick)
+        self.assertIn("could not lock", said)
+        self.assertIn("Nothing was sent.", said)
+        self.assertNotIn("Nothing was changed", said)
+        self.assertEqual(self.branches(stick), "")
+        os.unlink(lock)
         self.done("repo", "personal", "--address", stick)
-        self.assertEqual(self.data()["repositories"]["personal"]["address"],
-                         stick.replace(os.sep, "/"))
+        self.assertEqual(self.branches(stick), "main")
 
     def test_folders_that_get_nothing(self):
         self.done("--yes")

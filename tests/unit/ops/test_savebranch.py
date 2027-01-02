@@ -6,6 +6,7 @@ The branch of a memory is noted, or obvious, or a person is asked. Never guessed
 import json
 import os
 import unittest
+from unittest import mock
 
 from tests.unit.ops._gitenv_support import gitenv
 from tests.unit.ops._saver_support import SaverTestCase
@@ -209,6 +210,13 @@ class PlaceTest(SaverTestCase):
         self.assertEqual(one, {"host/a/b"})
         self.assertNotEqual(spot("https://host/a/c"), "host/a/b")
         self.assertNotEqual(spot("https://other/a/b"), "host/a/b")
+
+    def test_a_folder_of_windows_with_both_strokes(self):
+        spot = savebranch.spot
+        with mock.patch.object(savebranch.os, "sep", "\\"):
+            self.assertEqual(spot("C:\\a\\notes"), spot("C:/a/notes"))
+            self.assertNotEqual(spot("C:\\a\\notes"), spot("D:/a/notes"))
+        self.assertNotEqual(spot("/a\\b"), spot("/a/b"), "elsewhere it is a letter of a name")
 
     def test_a_remote_with_a_new_name_is_the_old_place(self):
         savebranch.noted(self.clone)

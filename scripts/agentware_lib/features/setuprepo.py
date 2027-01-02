@@ -196,6 +196,7 @@ class Entry:
         self.tell("copy is there", address=there)
 
     def _note_address(self, there):
+        there = there.replace(os.sep, "/")  # as setupcopy.place() writes a folder
         mysettings.change(lambda data: mysettings.enter_repository(
             data, self.name, self.folder, self.me, there))
 

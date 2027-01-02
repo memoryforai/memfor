@@ -360,7 +360,7 @@ def _skill_status_line(lock):
                        if e.get("status") == "installed" and _skill_name_ok(n))
     pending = sorted(n for n, e in skills.items()
                      if e.get("status") == "quarantined" and _skill_name_ok(n))
-    unclear = skillowner.unclear(lock) if lock else []
+    unclear = skillowner.unclear(lock) if isinstance(lock, skillowner.OneTeam) else []
     if not installed and not pending and not unclear:
         return 0  # power-user / empty -> print nothing
     lines = ["AGENTWARE_SKILLS: %d installed, %d pending-approval"

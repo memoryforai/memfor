@@ -9,6 +9,7 @@ folder that is still there, and have to end in the same way.
 from tests.integration._chat_support import ChatTestCase
 
 import os
+import tempfile
 import unittest
 
 import agentware_lib.core.linkedpath as linkedpath
@@ -23,7 +24,7 @@ class FolderRemovedTest(ChatTestCase):
         self.note("ops", "learnings/pot.md", "---\nid: pot\ntitle: pot\n---\na pot\n")
 
     def stand_in_a_removed_folder(self):
-        gone = self.folder("gone")
+        gone = tempfile.mkdtemp(dir=self.tmp)  # a new one each time: Windows keeps them
         os.chdir(gone)
         try:
             os.rmdir(gone)

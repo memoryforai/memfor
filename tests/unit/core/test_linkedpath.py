@@ -18,7 +18,8 @@ import agentware_lib.core.linkedpath as linkedpath  # noqa: E402
 class HereTest(unittest.TestCase):
 
     def test_a_folder_that_has_been_removed(self):
-        self.addCleanup(os.chdir, os.getcwd())
+        before = os.getcwd()
+        self.addCleanup(os.chdir, before)
         with tempfile.TemporaryDirectory() as folder:
             gone = os.path.realpath(os.path.join(folder, "gone"))
             os.mkdir(gone)
@@ -26,7 +27,7 @@ class HereTest(unittest.TestCase):
             self.assertEqual(linkedpath.here(), gone)
             with mock.patch.object(linkedpath.os, "getcwd", side_effect=FileNotFoundError(2, "")):
                 self.assertIsNone(linkedpath.here())
-            os.chdir(folder)
+            os.chdir(before)  # Windows removes no folder in which somebody stands
 
 
 class IsLinkTest(unittest.TestCase):

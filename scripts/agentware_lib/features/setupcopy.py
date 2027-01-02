@@ -298,7 +298,11 @@ def _remote(clone, address):
             return remote
     name = next(n for n in ["origin", "memory"] + [
         "memory%d" % i for i in range(2, len(have) + 3)] if n not in have)
-    gitenv.git(clone.top, "remote", "add", name, address)
+    try:
+        gitenv.git(clone.top, "remote", "add", name, address)
+    except gitenv.GitError as exc:  # an empty folder has been made ready by now
+        raise Stop("copy has no name", address=address,
+                   reason=str(exc).strip().rstrip(".")) from exc
     return name
 
 

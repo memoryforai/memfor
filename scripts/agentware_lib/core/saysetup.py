@@ -274,6 +274,7 @@ _TOLD = {
                         + "\nTake it out, if it still stands there. Then this "
                         "sends the notes as they are now, without the commits before:\n"
                         "  {last_texts}",
+    "copy has no name": "git could not enter {address} here: {reason}." + _NOT_SENT,
     "copy refused": "{address} does not take the memory: {reason}." + _NOT_SENT,
     "copy elsewhere": "git sends what is meant for {address} to {other}, and that is another "
                       "place. memfor notes no second copy. This shows the setting, take it "
