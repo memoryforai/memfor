@@ -211,7 +211,7 @@ class WorkflowRunsOnlyTheEntrypointTest(unittest.TestCase):
 
 
 class PartsAndLastJobTest(unittest.TestCase):
-    """`ci.yml`: one Mac for each part, and one last job that `main` requires.
+    """`ci.yml`: one job for each part, and one last job that `main` requires.
 
     GitHub takes a SKIPPED required check for a passed one, and it skips a job
     whose `needs` failed. So the last job must run whatever happened, wait for
@@ -231,6 +231,9 @@ class PartsAndLastJobTest(unittest.TestCase):
           NEEDS: ${{ toJSON(needs) }}
         run: python3 tests/_ci_gate.py --verdict "$NEEDS\""""
 
+    #: These wait for another part, so that three Macs are enough (see StartWorkflowTest).
+    WAITS = {"sweep-rest": "unit", "wide-rest": "sweep-first"}
+
     def setUp(self):
         self.text = _read(WORKFLOW_REL)
 
@@ -241,8 +244,11 @@ class PartsAndLastJobTest(unittest.TestCase):
 
     def part_problems(self, part, body):
         bad = []
-        if self.keys(body) != {"name": "part (%s)" % part, "steps": "",
-                               "runs-on": "macos-latest", "timeout-minutes": "45"}:
+        want = {"name": "part (%s)" % part, "steps": "", "runs-on": "macos-latest",
+                "timeout-minutes": "45"}
+        if part in self.WAITS:
+            want.update({"needs": "[%s]" % self.WAITS[part], "if": "${{ !cancelled() }}"})
+        if self.keys(body) != want:
             bad.append("%s has the keys %s" % (part, self.keys(body)))
         if tuple(run_lines(body)) != self.SETUP + (
                 "python3 tests/_ci_gate.py --part " + part,):
@@ -251,7 +257,8 @@ class PartsAndLastJobTest(unittest.TestCase):
                 or not re.search(r"(?m)^          fetch-depth: 0$", body) \
                 or not re.search(r"(?m)^          python-version: '3\.13'$", body):
             bad.append("%s has another checkout or Python" % part)
-        if re.search(r"(?m)^ *-? *(if|env|shell|continue-on-error):", body):
+        if re.search(r"(?m)^ *-? *(if|env|shell|continue-on-error):",
+                     body.partition("\n    steps:")[2]):
             bad.append("a step of %s has a condition" % part)
         return bad
 
@@ -282,11 +289,17 @@ class PartsAndLastJobTest(unittest.TestCase):
 
     def test_ciwf_a_planted_fault_in_the_jobs_is_red(self):
         entry, always = "python3 tests/_ci_gate.py", "    if: ${{ always() }}\n"
-        unit = self.text[self.text.index("  unit:\n"):self.text.index("  wide:\n")]
+        unit = self.text[self.text.index("  unit:\n"):self.text.index("  wide-first:\n")]
+        needs, waits = ("needs: [%s]" % ", ".join(cg.PARTS),
+                        "    needs: [unit]\n    if: ${{ !cancelled() }}\n")
         for old, new in (
                 # a part that the last job does not wait for, or that is gone
-                ("needs: [sweep, unit, wide]", "needs: [sweep, wide]"),
-                ("    needs: [sweep, unit, wide]\n", ""),
+                (needs, needs.replace(", wide-rest", "")),
+                ("    " + needs + "\n", ""),
+                # a second half that begins at once, or is skipped after a red part
+                (waits, ""),
+                (waits, "    needs: [unit]\n"),
+                (waits, waits.replace("unit", "sweep-first")),
                 (unit, ""),
                 (unit, unit + unit.replace("unit", "more")),
                 # the last job is skipped, or takes cancelled for green
@@ -294,7 +307,7 @@ class PartsAndLastJobTest(unittest.TestCase):
                 ("\n" + always, "\n    if: ${{ !cancelled() }}\n"),
                 ("\n" + always, "\n    if: ${{ !contains(needs.*.result, 'failure') }}\n"),
                 ("    " + always, ""),
-                ("${{ toJSON(needs) }}", "${{ toJSON(needs.sweep) }}"),
+                ("${{ toJSON(needs) }}", "${{ toJSON(needs.unit) }}"),
                 ("name: gate (tests/_ci_gate.py)", "name: gate"),
                 # a red that does not count
                 ('--verdict "$NEEDS"', '--verdict "$NEEDS" || true'),
@@ -307,8 +320,8 @@ class PartsAndLastJobTest(unittest.TestCase):
                  "        if: ${{ github.event_name == 'push' }}"),
                 ("jobs:\n", "defaults:\n  run:\n    shell: bash {0} || true\njobs:\n"),
                 # other commands, also behind the one that is allowed
-                ("--part unit", "--part wide"),
-                ("--part unit", "--stage suite-unit"),
+                ("--part unit", "--part wide-rest"),
+                ("--part unit", "--stage suite-unit-rest"),
                 ("--part unit", "--part unit && python3 -m unittest tests.x"),
                 ("run: " + entry + " --part unit",
                  "run: |\n          " + entry + " --part unit\n          true"),
@@ -343,18 +356,28 @@ class StartWorkflowTest(unittest.TestCase):
              "sudo apparmor_parser -r /etc/apparmor.d/bwrap")
     #: Every shell line of each job, in order.
     LINES = {
-        "macos": (PROGRAMS, VERSIONS, PYTHON),
+        "macos": (PROGRAMS, VERSIONS, PYTHON + " --part modules"),
+        "macos-programs": (PROGRAMS, VERSIONS, PYTHON + " --part programs"),
+        "macos-saver": (PROGRAMS, VERSIONS, PYTHON + " --part saver"),
+        "macos-setup": (PROGRAMS, VERSIONS, PYTHON + " --part setup"),
         "linux": LINUX + (PROGRAMS, VERSIONS, PYTHON),
         "windows": (PROGRAMS, VERSIONS, PYTHON + " --part modules"),
+        "windows-programs": (PROGRAMS, VERSIONS, PYTHON + " --part programs"),
         "windows-saver": (PROGRAMS, VERSIONS, PYTHON + " --part saver"),
+        "windows-setup": (PROGRAMS, VERSIONS, PYTHON + " --part setup"),
     }
     #: GitHub asks for a check by its name. With another one here, a pull request waits
     #: for a job that never comes.
     NAMES = {
         "macos": "start (macos)",
+        "macos-programs": "start (macos, the real programs)",
+        "macos-saver": "start (macos, the saver)",
+        "macos-setup": "start (macos, the setup)",
         "linux": "start (linux)",
         "windows": "start (windows)",
+        "windows-programs": "start (windows, the real programs)",
         "windows-saver": "start (windows, the saver)",
+        "windows-setup": "start (windows, the setup)",
     }
 
     def setUp(self):
@@ -378,7 +401,7 @@ class StartWorkflowTest(unittest.TestCase):
             bad.append("permissions: %s" % rights)
         return bad
 
-    def test_start_a_job_for_each_system_and_two_for_windows(self):
+    def test_start_the_jobs_of_each_system(self):
         self.assertEqual(sorted(self.jobs()), sorted(self.LINES))
         self.assertEqual({job: re.findall(r"(?m)^    name: (.+)$", body)
                           for job, body in self.jobs().items()},
@@ -404,14 +427,14 @@ class StartWorkflowTest(unittest.TestCase):
                 self.assertEqual(len(limit), 1, job)
                 self.assertLessEqual(int(limit[0]), 45, job)
 
-    def test_start_each_part_has_one_job_on_windows(self):
+    def test_start_each_part_runs_once_on_macos_and_on_windows(self):
         """A part without a job would be stages that never run there."""
-        parts = [re.findall(r"--part (\S+)", line) for job, body in self.jobs().items()
-                 for line in run_lines(body) if job.startswith("windows")
-                 and "_ci_gate.py" in line]
-        self.assertEqual(sorted(parts), sorted([part] for part in cg.START_PARTS))
-        for job in ("macos", "linux"):
-            self.assertNotIn("--part", _uncommented(self.jobs()[job]))
+        for system in ("macos", "windows"):
+            parts = [re.findall(r"--part (\S+)", line) for job, body in self.jobs().items()
+                     for line in run_lines(body) if job.split("-")[0] == system
+                     and "_ci_gate.py" in line]
+            self.assertEqual(sorted(parts), sorted([part] for part in cg.START_PARTS), system)
+        self.assertNotIn("--part", _uncommented(self.jobs()["linux"]))
 
     def test_start_runs_exactly_these_lines_and_nothing_else(self):
         self.assertEqual(self.problems(self.text), [])
@@ -432,10 +455,19 @@ class StartWorkflowTest(unittest.TestCase):
             self.assertNotEqual(planted, self.text, old)
             self.assertTrue(self.problems(planted), "%r went unseen" % new)
 
+    #: The two jobs that wait for another, so that five Macs are enough. With `success()`,
+    #: which GitHub puts there by itself, a red one before them would skip them.
+    WAITS = {job: "    needs: [%s]\n    if: ${{ !cancelled() }}\n" % first for job, first in
+             (("macos-programs", "macos-saver"), ("macos-setup", "macos"))}
+
     def test_start_no_step_is_conditional_or_may_fail(self):
         """`if:` is a skip in YAML, `continue-on-error` a red that looks green."""
-        self.assertNotRegex(_uncommented(self.text),
-                            r"(?m)^\s*-?\s*(if|continue-on-error):")
+        text = _uncommented(self.text)
+        for job, waits in self.WAITS.items():
+            self.assertEqual(text.count(waits), 1)
+            self.assertIn(waits, _uncommented(self.jobs()[job]))
+            text = text.replace(waits, "")
+        self.assertNotRegex(text, r"(?m)^\s*-?\s*(if|needs|continue-on-error):")
         self.assertNotIn("secrets.", _uncommented(self.text))
 
     def test_start_installs_the_versions_that_the_rows_expect(self):

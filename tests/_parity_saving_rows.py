@@ -382,4 +382,11 @@ SAVING_ROWS = (
      "(`saveindex.Held.take`), for git takes that lock anew for each commit of it",
      LOCAL, 22, "tests.unit.ops.test_saveindex",
      "look only inside the lock: a running rebase breaks off in the middle"),
+    ("kb:a-note-follows-its-team", "kb_integrity",
+     "A colleague gives a team another name while a command waits or writes: nothing is "
+     "written into what is left of the old folder, or the save finds the team by the id "
+     "that git last had there and takes the note along (`ops.savehome`)",
+     LOCAL, 22, "tests.unit.ops.test_savehome",
+     "save it where it lies: the server gets a team that nobody has made, and the person "
+     "reads that the note is sent"),
 )

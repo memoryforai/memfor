@@ -139,6 +139,38 @@ class PushTest(SendTestCase):
             saveserver.FASTER)
         self.assertEqual(self.server("rev-parse", "main"), self.up)
 
+    def between(self, text):
+        """What happens on the server after it has begun to take a push."""
+        self.hook(os.path.join(self.hub, "hooks"), "update", text)
+
+    def test_another_push_comes_in_while_the_server_takes_ours(self):
+        his = self.he({OPS_LIST: lines("his")})
+        self.server("update-ref", "refs/heads/main", self.up)
+        self.between("git update-ref refs/heads/main %s\n" % his)
+        self.assertEqual(self.push()[0], saveserver.FASTER)
+        self.assertEqual(self.server("rev-parse", "main"), his)
+
+    def test_the_branch_is_made_while_the_server_takes_ours(self):
+        self.between("git update-ref refs/heads/new %s\n" % self.up)
+        self.assertEqual(saveserver.push(
+            self.clone, dict(self.noted(), goal="refs/heads/new"),
+            self.git("rev-parse", "HEAD"), None)[0], saveserver.FASTER)
+        self.assertEqual(self.server("rev-parse", "new"), self.up)
+
+    def test_a_lock_file_left_on_the_server_is_not_somebody_faster(self):
+        self.between(": > refs/heads/main.lock\n")
+        how, reason = self.push()
+        self.assertEqual(how, saveserver.REFUSED)
+        self.assertIn("main.lock", reason)
+        self.assertEqual(self.server("rev-parse", "main"), self.up)
+
+    def test_a_hook_that_declines_is_a_refusal_whatever_it_prints(self):
+        said = "cannot lock ref 'refs/heads/main': is at 1a but expected 2b"
+        self.between('echo "%s" >&2; exit 1\n' % said)
+        how, reason = self.push()
+        self.assertEqual(how, saveserver.REFUSED)
+        self.assertIn(said, reason)
+
     def test_the_server_refuses_and_its_whole_answer_comes(self):
         self.hook(os.path.join(self.hub, "hooks"), "pre-receive",
                   "echo 'first line' >&2; echo 'teams/ops/work/n.md' >&2; exit 1\n")
@@ -175,6 +207,30 @@ class AnswerTest(unittest.TestCase):
         done = subprocess.CompletedProcess((), 124, b"", b"")
         self.assertEqual(saveserver._answer(done, 0.4),
                          (saveserver.NO_ANSWER, "no answer within 1 seconds"))
+
+    def refused(self, row, server=""):
+        """What memfor makes of this row and these words of the server."""
+        return saveserver._answer(subprocess.CompletedProcess(
+            (), 1, b"To x\n!\ta:refs/heads/main\t[remote rejected] (%s)\nDone\n"
+            % row.encode(), server.encode()), None)[0]
+
+    def test_each_git_words_a_push_in_between_in_another_way(self):
+        moved = "cannot lock ref 'refs/heads/main': is at 12ab but expected 34cd"
+        made = "cannot lock ref 'refs/heads/main': reference already exists"
+        for row, server in (
+                ("failed to update ref", moved), ("incorrect old value provided", moved),
+                ("failed to update ref", made), ("reference already exists", made)):
+            with self.subTest(row=row, server=server):
+                self.assertEqual(self.refused(row, "remote: error: %s        \n" % server),
+                                 saveserver.FASTER)
+        self.assertEqual(self.refused(moved), saveserver.FASTER)  # a server that says it there
+
+    def test_a_lock_file_has_the_same_row_in_some(self):
+        left = ("remote: error: cannot lock ref 'refs/heads/main': Unable to create "
+                "'/srv/n.git/refs/heads/main.lock': File exists.\n")
+        for row in ("failed to update ref", "reference already exists"):
+            with self.subTest(row=row):
+                self.assertEqual(self.refused(row, left), saveserver.REFUSED)
 
     def test_what_a_person_reads_is_short_and_without_a_password(self):
         said = saveserver.shown("no https://ana:geheim@example.invalid/n.git " + "x" * 400)

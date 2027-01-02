@@ -24,7 +24,7 @@ the single source of truth shared with the CLI `recall` verb); the KB index load
 the CLI stays the sole writer of the index (R-KB-01) and an untrusted client cannot
 mutate the KB (INV-2).
 
-Layer deps: features.mcp -> core (config, dates) + knowledge (index) + retrieval
+Layer deps: features.mcp -> core (config, dates, startrecord) + knowledge (index) + retrieval
 (recallcmd), all DOWNWARD (none of them imports mcp, so no cycle). A LEAF: nothing
 imports it (fan-in 0); the scripts/agentware entrypoint re-exports its _EXPORTS BY
 NAME so the entrypoint-facade oracle (test_mcp_server: CLI.handle_mcp_request /
@@ -39,10 +39,13 @@ test_cli_imports_no_network_modules + test_cli_imports_are_stdlib_only stay gree
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 """
 import json
+import os
 import sys
 
 import agentware_lib.core.config as config
+import agentware_lib.core.config.sessionplace as sessionplace
 import agentware_lib.core.dates as dates
+import agentware_lib.core.startrecord as startrecord
 import agentware_lib.knowledge.index as index
 import agentware_lib.retrieval.recallcmd as _recall
 
@@ -294,6 +297,8 @@ def _mcp_handle_tools_call(req_id, params, kdir, data):
             return _mcp_error(req_id, -32602, "unknown tool: %r" % (name,))
     except _McpInvalidParams as e:
         return _mcp_error(req_id, -32602, str(e))
+    except startrecord.Refused as refused:
+        return _mcp_refused(req_id, refused)
     except Exception as e:  # a tool blew up -> structured error, server stays alive
         return _mcp_error(req_id, -32603, "tool execution error: %s" % e)
     return _mcp_result(req_id, {
@@ -340,6 +345,46 @@ def handle_mcp_request(req, kdir, data):
     return _mcp_error(req_id, -32601, "method not found: %s" % method)
 
 
+def _mcp_refused(req_id, refused):
+    """A refusal is what the tool answers, so the model reads the sentence."""
+    return _mcp_result(req_id, {
+        "content": [{"type": "text", "text": str(refused)}],
+        "isError": True,
+    })
+
+
+def _mcp_memory():
+    """(memory, its index, None), or (None, None, the refusal): a session whose record
+    cannot be used gets the server all the same, and hears why with every question."""
+    try:
+        kdir = config.require_knowledge_dir()
+    except startrecord.Refused as refused:
+        if not os.environ.get(startrecord.VARIABLE):
+            raise
+        return None, None, refused
+    if not kdir:
+        return None, None, None
+    data, err = index.load_index(kdir)
+    if err is not None:
+        sys.stderr.write("agentware: %s\n" % err)
+        return None, None, None
+    return kdir, data, None
+
+
+def _mcp_answer(req, kdir, data, refused):
+    """The answer to one request. A session can end, or be another one, while the server
+    runs, so each question for the memory asks for the record anew."""
+    asks = isinstance(req, dict) and req.get("method") == "tools/call" and "id" in req
+    if asks and os.environ.get(startrecord.VARIABLE):
+        try:
+            config.require_knowledge_dir()
+        except startrecord.Refused as now:
+            refused = now
+        if refused is not None:
+            return _mcp_refused(req["id"], refused)
+    return handle_mcp_request(req, kdir, data)
+
+
 def cmd_mcp(args):
     """Serve the read-only KB over MCP stdio (JSON-RPC 2.0, newline-delimited).
 
@@ -348,12 +393,8 @@ def cmd_mcp(args):
     null id. Exits 0 cleanly on stdin EOF (no hang). Read-only: the index is
     loaded ONCE at startup and never written (INV-2).
     """
-    kdir = config.require_knowledge_dir()
-    if not kdir:
-        return 1
-    data, err = index.load_index(kdir)
-    if err is not None:
-        sys.stderr.write("agentware: %s\n" % err)
+    kdir, data, refused = _mcp_memory()
+    if not kdir and refused is None:
         return 1
     out = sys.stdout
     for line in sys.stdin:
@@ -367,10 +408,11 @@ def cmd_mcp(args):
             out.write(json.dumps(resp, ensure_ascii=False) + "\n")
             out.flush()
             continue
-        resp = handle_mcp_request(req, kdir, data)
+        resp = _mcp_answer(req, kdir, data, refused)
         if resp is not None:
             out.write(json.dumps(resp, ensure_ascii=False) + "\n")
             out.flush()
+    sessionplace.answered()  # every refusal was the answer to a question
     return 0
 
 

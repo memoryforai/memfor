@@ -42,11 +42,11 @@ from agentware_lib.ops.prefercapture import (
 from agentware_lib.ops.prefergate import _pref_loosens_gate
 from agentware_lib.ops.preferqueue import (
     PREFER_QUEUE_ARCHIVE_REL,
-    PREFER_QUEUE_REL,
     _PREFER_QUEUE_CAP,
     _prefer_cand_fp,
     _prefer_queue_lock,
     _prefer_queue_records,
+    _prefer_queues,
 )
 from agentware_lib.ops.planauthor.plannew import (
     WORKORDER_DRAFT_CAP,
@@ -55,6 +55,7 @@ from agentware_lib.ops.planauthor.plannew import (
 from agentware_lib.ops.planauthor.planedit import _plan_path
 from agentware_lib.ops.planauthor.planstate import _PLAN_TERMINAL_STATES, _read_plan_status
 from agentware_lib.core.capture import _dream_capture
+import agentware_lib.core.kblayout as kblayout
 
 
 # Layer-3 CONSUMER (Task 7): the OFFLINE dream drain of the producer-agnostic
@@ -338,19 +339,17 @@ def _drain_classify_record(kdir, rec):
     return "proposed"
 
 
-def _drain_persist(kdir, qpath, recs, changed, body):
-    """Write everything the drain produced: the queue, the archive, the report.
+def _drain_persist(kdir, qpath, recs, changed):
+    """Write what the drain did with one queue: the queue itself, and the archive.
 
-    Returns the report's relative path, or None when it could not be written.
-    Ordering matters and is the reason this is one function rather than three
-    call sites: the queue rewrite carries the archival split, so the archive
-    append must follow the records it removed being decided, and the report was
-    already rendered from the FULL pre-rotation view so the run summary stays
-    complete.
+    Ordering matters and is the reason this is one function rather than two call
+    sites: the queue rewrite carries the archival split, so the archive append must
+    follow the records it removed being decided. A queue is written where it lies;
+    what leaves it goes where this program logs.
 
-    The archive and the report both degrade on OSError rather than failing the
-    drain — losing a rotation or a rendered report is recoverable next cycle,
-    while raising here would leave the offline dream cycle red for a report file.
+    The archive degrades on OSError rather than failing the drain — losing a
+    rotation is recoverable next cycle, while raising here would leave the offline
+    dream cycle red.
     """
     kept, archived = recs, []
     split = _prefer_rotate_split(recs)
@@ -361,21 +360,24 @@ def _drain_persist(kdir, qpath, recs, changed, body):
             json.dumps(r, ensure_ascii=False) for r in kept) + "\n")
     if archived:
         try:
-            apath = os.path.join(kdir, PREFER_QUEUE_ARCHIVE_REL)
-            os.makedirs(os.path.dirname(apath), exist_ok=True)
+            apath = kblayout.log_file(kdir, PREFER_QUEUE_ARCHIVE_REL)
             with open(apath, "a", encoding="utf-8", newline="\n") as af:
                 af.write("\n".join(
                     json.dumps(r, ensure_ascii=False) for r in archived) + "\n")
         except OSError:
             pass
-    rpath = os.path.join(kdir, PREFER_CLASSIFY_REPORT_REL)
+
+
+def _drain_report(kdir, body):
+    """Write the report of the drain. What a message calls it, or None when it could
+    not be written, which fails nothing."""
     try:
-        os.makedirs(os.path.dirname(rpath), exist_ok=True)
+        rpath = kblayout.log_file(kdir, PREFER_CLASSIFY_REPORT_REL)
         with open(rpath, "w", encoding="utf-8", newline="\n") as rf:
             rf.write(body)
     except OSError:
         return None
-    return PREFER_CLASSIFY_REPORT_REL
+    return kblayout.shown_log(kdir, PREFER_CLASSIFY_REPORT_REL)
 
 
 def _prefer_classify_drain(kdir):
@@ -387,46 +389,60 @@ def _prefer_classify_drain(kdir):
             "journaled": 0, "deferred": 0}
     if not kdir:
         return dict(base, status="error", errors=["no knowledge dir"])
-    qpath = os.path.join(kdir, PREFER_QUEUE_REL)
-    if not os.path.isfile(qpath):
+    queues = _prefer_queues(kdir)
+    if not queues:
         return base
+    counts = {"proposed": 0, "rejected": 0, "journaled": 0, "deferred": 0}
+    everything = []
     # The memory's lock first, then the queue's: the same order everywhere.
-    with index._index_lock(kdir), _prefer_queue_lock(qpath) as lf:
-        if lf is None:
-            return dict(base, status="error", errors=["cannot lock queue"])
+    with index._index_lock(kdir):
+        for qpath in queues:
+            with _prefer_queue_lock(qpath) as lf:
+                if lf is None:
+                    return dict(base, status="error", errors=["cannot lock queue"])
+                try:
+                    everything += _drain_queue(kdir, qpath, counts)
+                except Exception as exc:
+                    return dict(base, status="error", errors=[str(exc)])
         try:
-            # objects_only=False: the drain REWRITES the file it read, so a JSON
-            # line that is not an object must be carried through rather than
-            # silently deleted from another producer's queue.
-            recs = _prefer_queue_records(qpath, objects_only=False)
-            counts = {"proposed": 0, "rejected": 0,
-                      "journaled": 0, "deferred": 0}
-            changed = False
-            for rec in recs:
-                if not isinstance(rec, dict) or rec.get("status") != "queued":
-                    continue
-                outcome = _drain_classify_record(kdir, rec)
-                counts[outcome] += 1
-                changed = changed or outcome != "deferred"
-            # Render the report from this run's FULL record view BEFORE any
-            # archival rotation, so the run summary stays complete.
+            # The report shows this run's FULL record view, from BEFORE any archival
+            # rotation, so the run summary stays complete.
             body = _render_prefer_classify_report(
-                recs, counts["proposed"], counts["rejected"],
+                everything, counts["proposed"], counts["rejected"],
                 counts["journaled"], counts["deferred"])
-            # Bound the LIVE queue (Task 6, audit LOW): archive terminal records
-            # past the cap to a separate file so the live-queue read/rewrite
-            # stays bounded. The producer does NOT scan the whole archive, but
-            # DOES fold a BOUNDED tail of it into its dedup belt
-            # (`_prefer_archive_fingerprints`), so a watermark reset after
-            # archival still cannot re-queue an already-drained candidate. Below
-            # the cap nothing is archived (byte-identical small path).
-            report_rel = _drain_persist(kdir, qpath, recs, changed, body)
-            result = dict(base, **counts)
-            if report_rel:
-                result["report"] = report_rel
-            return result
+            report_rel = _drain_report(kdir, body)
         except Exception as exc:
             return dict(base, status="error", errors=[str(exc)])
+    result = dict(base, **counts)
+    if report_rel:
+        result["report"] = report_rel
+    return result
+
+
+def _drain_queue(kdir, qpath, counts):
+    """Drain one queue, whose lock is held. Its records, and `counts` counted up.
+
+    objects_only=False: the drain REWRITES the file it read, so a JSON line that is not
+    an object must be carried through rather than silently deleted from another
+    producer's queue.
+
+    Bound the LIVE queue (Task 6, audit LOW): archive terminal records past the cap to a
+    separate file so the live-queue read/rewrite stays bounded. The producer does NOT
+    scan the whole archive, but DOES fold a BOUNDED tail of it into its dedup belt
+    (`_prefer_archive_fingerprints`), so a watermark reset after archival still cannot
+    re-queue an already-drained candidate. Below the cap nothing is archived
+    (byte-identical small path).
+    """
+    recs = _prefer_queue_records(qpath, objects_only=False)
+    changed = False
+    for rec in recs:
+        if not isinstance(rec, dict) or rec.get("status") != "queued":
+            continue
+        outcome = _drain_classify_record(kdir, rec)
+        counts[outcome] += 1
+        changed = changed or outcome != "deferred"
+    _drain_persist(kdir, qpath, recs, changed)
+    return recs
 
 
 _EXPORTS = [
@@ -440,6 +456,8 @@ _EXPORTS = [
     "_drain_classify_record",
     "_drain_persist",
     "_prefer_classify_drain",
+    "_drain_queue",
+    "_drain_report",
 ]
 
 __all__ = list(_EXPORTS)

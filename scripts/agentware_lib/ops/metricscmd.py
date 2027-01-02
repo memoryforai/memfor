@@ -47,6 +47,7 @@ import sys
 import agentware_lib.core.config as config
 import agentware_lib.ops.deriveretrieval as _deriveret
 import agentware_lib.core.dates as dates
+import agentware_lib.core.kblayout as kblayout
 from agentware_lib.core.paths import REPO_ROOT
 import agentware_lib.ops.derive as _derive
 import agentware_lib.ops.metrics as _metrics
@@ -357,7 +358,7 @@ def cmd_metrics(args):
 
     if not rows:
         print("metrics: no matching sessions under %s"
-              % _sessionparse.logs_sessions_dir(kdir))
+              % " or ".join(kblayout.log_files(kdir, _sessionparse.LOGS_SESSIONS_REL)))
         return 1
     _print_metrics_text(rows, agg, flt)
     return 0

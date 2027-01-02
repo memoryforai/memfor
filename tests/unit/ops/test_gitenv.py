@@ -17,6 +17,7 @@ import time
 import unittest
 from unittest import mock
 
+import agentware_lib.core.startrecord as startrecord  # noqa: E402
 import agentware_lib.ops.gitenv as gitenv  # noqa: E402
 
 WINDOWS = os.name == "nt"
@@ -68,7 +69,7 @@ class EnvironmentTest(GitTestCase):
         self.assertEqual(env["HOME"], self.home)
         self.assertEqual([n for n in desktop if n in env], list(desktop) if LINUX else [])
         self.assertEqual([n for n in project if n in env], ["LC_ALL"])
-        listed = set(gitenv.PASSED + gitenv.PASSED_LINUX + gitenv.PASSED_WINDOWS)
+        listed = set(gitenv.PASSED + startrecord.GIT_PASS_LINUX + gitenv.PASSED_WINDOWS)
         self.assertLessEqual(set(env), listed | set(gitenv.FIXED))
 
     def test_git_itself_sees_nothing_of_a_project(self):
@@ -98,6 +99,13 @@ class EnvironmentTest(GitTestCase):
             self.assertIsNone(gitenv.find_git({"PATH": path}))
         self.assertEqual(gitenv.find_git({"PATH": planted}),
                          os.path.join(planted, name))
+        self.assertEqual(gitenv.find_program("git", {"PATH": planted}),
+                         os.path.join(planted, name))
+        self.assertIsNone(gitenv.find_program("jq", {"PATH": planted}))
+        # A file that nobody may run is no program; Windows knows no such sign.
+        os.chmod(os.path.join(planted, name), 0o644)
+        self.assertEqual(gitenv.find_git({"PATH": planted}),
+                         os.path.join(planted, name) if WINDOWS else None)
 
 
 class AnswerTest(GitTestCase):
@@ -127,7 +135,7 @@ class AnswerTest(GitTestCase):
     def test_a_full_disk_is_no_program_error(self):
         """There is no room for the files that take git's answers either. The small disk of
         the lab on a Mac: a save ended in a Python traceback before it began."""
-        with mock.patch.object(gitenv.tempfile, "TemporaryFile",
+        with mock.patch.object(gitenv.programrun.tempfile, "TemporaryFile",
                                side_effect=OSError(28, "No space left on device")):
             with self.assertRaises(gitenv.GitError) as caught:
                 gitenv.git(self.repo, "status", ok=False)  # no answer is no "no"
@@ -257,31 +265,6 @@ class KilledTest(GitTestCase):
                     saver.wait()
                     saver.stdout.close()
                 self.assertTrue(wait_for(lambda: not alive(pid)))
-
-    def test_our_own_job_ends_something_only_while_a_git_runs(self):
-        """Else what a hook leaves running on purpose would end with this process."""
-        jobs, both = [], gitenv._Job.END_ALL | gitenv._Job.MAY_LEAVE
-
-        class Job(gitenv._Job):
-            def __init__(self, flags):
-                self.seen = [flags]
-                jobs.append(self)
-
-            def take_us(self):
-                self.seen.append("us")
-                raise gitenv.GitError("a job around us forbids it")
-
-            def set(self, flags):
-                self.seen.append(flags)
-
-        with mock.patch.object(gitenv, "_Job", Job), \
-                mock.patch.object(gitenv, "_ours", None):
-            with gitenv._none_outlives_us():
-                with self.assertRaises(ValueError), gitenv._none_outlives_us():
-                    raise ValueError
-                self.assertEqual(jobs[0].seen[-1], both)
-        self.assertEqual(jobs[0].seen, [Job.MAY_LEAVE, "us", both, both, Job.MAY_LEAVE])
-        self.assertEqual(len(jobs), 1)
 
 
 class OneSaveAtATimeTest(GitTestCase):

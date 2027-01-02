@@ -9,12 +9,13 @@ _ensure_kb_gitignore landed in core.kblayout): the canonical-structure scaffolde
 _scaffold_team_dir, its `team list|create|register` handler cmd_team, and the `team`
 parser registrar register_team.
 
-Does NOT own: the org-invariant lint (lint_org / cmd_org_lint, still RESIDENT in
+Does NOT own: what makes a new team ready for its first chat, `.initialized`, its id and
+its templates (ops.memorymake, which `team create` calls); the org-invariant lint (lint_org / cmd_org_lint, still RESIDENT in
 scripts/agentware -- a later seam); the fleet telemetry/reporter + org/template lint +
 the fleet org-root resolver _fleet_org_root (ops.fleet); and fleet provenance emit
 (emit_onboarding_metric -> ops.metrics).
 
-Layer deps: ops.team -> core (config/dates/filelock/kblayout/orgkeys/placecheck/routing/sayteam/
+Layer deps: ops.team -> core (config/dates/filelock/kblayout/orgkeys/placecheck/routing/sayteam/startrecord/
 teamname/wholefile) DOWNWARD +
 knowledge.index (index_path/save_index/_index_lock/KNOWLEDGE_SUBDIRS) DOWNWARD + the SAME-LAYER
 ops.fleet (imported as _fleet, for _fleet._fleet_org_root -- acyclic: fleet does NOT
@@ -39,13 +40,17 @@ import sys
 import time
 
 import agentware_lib.core.config as config
+import agentware_lib.core.config.mysettings as mysettings
 import agentware_lib.core.dates as dates
 import agentware_lib.core.filelock as filelock
 import agentware_lib.core.kblayout as kblayout
 import agentware_lib.core.orgkeys as orgkeys
 import agentware_lib.core.placecheck as placecheck
 import agentware_lib.core.routing as routing
+import agentware_lib.core.say as say
+import agentware_lib.core.saystart as saystart
 import agentware_lib.core.sayteam as sayteam
+import agentware_lib.core.startrecord as startrecord
 import agentware_lib.core.teamname as teamname
 import agentware_lib.core.wholefile as wholefile
 import agentware_lib.knowledge.index as index
@@ -211,6 +216,43 @@ def _scaffold_team_dir(org_root, team):
     return tdir
 
 
+def _with_repository(args):
+    """The typed line once more, with the option that was missing."""
+    words = ["agentware", "team", args.team_cmd,
+             getattr(args, "name", None) or getattr(args, "team_name", None) or "NAME"]
+    if getattr(args, "handle", None):
+        words += ["--handle", args.handle]
+    return say.suggest(words + ["--repo", "NAME"])
+
+
+def _typed_repository(args):
+    """The folder of the repository that `--repo` names, or without it the only one that
+    the settings know. In a session it is always its own. None if the settings do not
+    decide: this computer has none, or a variable names the memory. teamsave.Refused if
+    nobody can say which one is meant.
+    """
+    typed = getattr(args, "repo", None)
+    mine = startrecord.may_use(None, True, typed={"repo": typed})
+    if mine is not None:
+        return mine["REPO"]
+    named = any((os.environ.get(key) or "").strip()
+                for key in (orgkeys.ORG_ROOT_KEY, config.CONFIG_KEY))
+    if typed is None and (named or not mysettings.is_there()):
+        return None
+    data = mysettings.load() or {}
+    known = data.get("repositories") or {}
+    if not known:
+        raise mysettings.Unusable("nothing set up")
+    if typed is None and len(known) > 1:
+        raise teamsave.Refused("which repository", n=len(known), names=", ".join(sorted(known)),
+                               again=_with_repository(args))
+    repository = mysettings.Repository(data, mysettings.the_repository(data, typed))
+    if not os.path.isdir(repository.folder):
+        raise mysettings.Unusable("repository gone", repository=repository.name,
+                                  path=repository.folder)
+    return repository.folder
+
+
 def _team_org_root():
     """The org root a `team` subcommand acts in, or None when there is none.
 
@@ -302,11 +344,11 @@ def _write_team(args, sub, org_root, team, handle, new):
         copy = getattr(args, "new_id", False) and team in placecheck.teams_here(org_root)
         if sub == "register" and not copy and not _is_listed(org_root, team):
             return None
-        made = _team_folder(args, sub, org_root, team)
+        made = _team_folder(args, sub, org_root, team, handle)
         return made, _registry_add_member(org_root, handle, team)
 
 
-def _team_folder(args, sub, org_root, team):
+def _team_folder(args, sub, org_root, team, handle):
     """The folder and the id of the team, before the member list names it
     -> the id of a team that `create` puts into the member list, or None.
     """
@@ -319,8 +361,13 @@ def _team_folder(args, sub, org_root, team):
     id_ = teamsave.number(org_root, team, made, another)
     creates = sub == "create" and not listed
     if creates:
-        _scaffold_team_dir(org_root, team)
-    if id_:
+        # Function-local: memorymake makes the folder with the parts of this module.
+        import agentware_lib.ops.memorymake as memorymake
+        try:
+            memorymake.team_folder(org_root, team, handle, id_)
+        except memorymake.NotMade as exc:
+            raise teamsave.Refused(exc.situation, team=team) from exc
+    elif id_:
         teamsave.write(org_root, team, id_)
     return teamsave.ids(org_root).get(team) if creates else None
 
@@ -333,6 +380,44 @@ def _set_default(org_root, team):
             or config._resolve_key_env_then_config(config.CONFIG_KEY)):
         config._set_config_value(orgkeys.ORG_TEAM_KEY, team)
         config._set_config_value(orgkeys.ORG_ROOT_KEY, org_root)
+
+
+def _known_from_now_on(org_root, team, handle, is_default=True):
+    """Enter the team into the settings of this computer -> sentences for the person.
+
+    Without settings nobody is switched over: they begin when he types `memfor setup`.
+    A chat changes none of them, so there the person gets the line for his terminal.
+    The team is made already, so whatever is wrong here is told and is no refusal.
+    With `--no-set-default` nothing here leads to the team, so a setup would not find it.
+    """
+    if not mysettings.is_there():
+        return [sayteam.said("next")] if is_default else []
+    if startrecord.may_use(None, False) is not None:
+        return [sayteam.said("not entered", team=team, root=org_root,
+                             why="a chat does not change them")]
+
+    def enter(data):
+        name = mysettings.repository_at(data, org_root)
+        if name is None:
+            raise mysettings.Unusable("not entered", reason="they do not hold this repository")
+        me = data["repositories"][name].get("me")
+        if not me or routing._normalize_user_handle(str(me)) != handle:
+            return  # it is the team of a colleague
+        id_ = teamsave.ids(org_root).get(team)
+        if not id_:
+            raise mysettings.Unusable("not entered", reason="it has no id yet")
+        mysettings.enter_team(data, name, id_, team)
+    try:
+        mysettings.change(enter)
+        return []
+    except mysettings.Unusable as exc:
+        why = exc.parts.get("reason") or "%s was made by a newer memfor" % mysettings.path()
+    except filelock.NoLock as exc:
+        why = ("another command is changing them" if exc.situation == "held"
+               else "they cannot be locked")
+    except (OSError, ValueError) as exc:
+        why = str(exc)
+    return [sayteam.said("not entered", team=team, why=why, root=org_root)]
 
 
 def _team_join(args, sub, org_root, handle, as_json):
@@ -381,8 +466,10 @@ def _team_joined(args, sub, org_root, handle, as_json, team):
     lines += more
     if made and len(load_registry(org_root)["teams"]) > 1:
         lines.append(sayteam.said("one more"))
-    if getattr(args, "set_default", True):
+    is_default = getattr(args, "set_default", True)
+    if is_default and not mysettings.is_there():
         _set_default(org_root, team)
+    lines += _known_from_now_on(org_root, team, handle, is_default)
     if lines:
         sys.stderr.write("\n".join(dict.fromkeys(lines)) + "\n")
     if as_json:
@@ -419,7 +506,14 @@ def cmd_team(args):
     picks the arm, and returns what the arm returns.
     """
     sub = getattr(args, "team_cmd", None)
-    org_root = _team_org_root()
+    try:
+        org_root = _typed_repository(args) or _team_org_root()
+    except teamsave.Refused as refused:
+        sys.stderr.write(sayteam.said(refused.situation, **refused.parts) + "\n")
+        return 125
+    except mysettings.Unusable as exc:
+        sys.stderr.write(saystart.refused(exc.situation, saystart.SETUP, **exc.parts) + "\n")
+        return 125
     if not org_root:
         sys.stderr.write("agentware team: no org root (set AGENTWARE_ORG_ROOT)\n")
         return 1
@@ -449,6 +543,12 @@ def _name_arguments(parser, text):
     one.add_argument("--name", help="the same as NAME")
 
 
+def _repository_argument(parser):
+    parser.add_argument("--repo", default=None,
+                        help="which of your repositories, by its name in "
+                             "~/.memfor/settings.json (default: the only one)")
+
+
 def register_team(sub, fmt_parent):
     # team -------------------------------------------------------------------
     # Org team onboarding: list/create/register against the
@@ -467,6 +567,7 @@ def register_team(sub, fmt_parent):
     p_team_create.add_argument("--no-set-default", dest="set_default",
                                action="store_false", default=True,
                                help="do NOT persist AGENTWARE_TEAM/ORG_ROOT to config")
+    _repository_argument(p_team_create)
     p_team_create.set_defaults(func=cmd_team)
     p_team_register = team_sub.add_parser("register", parents=[fmt_parent],
                                           help="JOIN an existing team (adds the caller)")
@@ -478,6 +579,7 @@ def register_team(sub, fmt_parent):
     p_team_register.add_argument("--no-set-default", dest="set_default",
                                  action="store_false", default=True,
                                  help="do NOT persist AGENTWARE_TEAM/ORG_ROOT to config")
+    _repository_argument(p_team_register)
     p_team_register.set_defaults(func=cmd_team)
 
 

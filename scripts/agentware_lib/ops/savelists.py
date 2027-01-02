@@ -5,17 +5,21 @@ makes the index and the lists of those folders anew, and the skill list, so that
 colleague's note is found at once.
 Does NOT own: how a list is made (agentware_lib.knowledge.index.indexrebuild); the
 move (agentware_lib.ops.savemove); the sentences (agentware_lib.core.say).
-Layer deps: ops -> core (kblayout), knowledge (index.indexrebuild) and ops (gitenv, saver,
-and inside one function kbpull).
+Layer deps: ops -> core (config.sessionplace, kblayout, startrecord), knowledge
+(index.indexlock, index.indexrebuild) and ops (gitenv, saver, and inside one function kbpull).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 These lists are not in git. They can be made anew at any time, so nothing here ends
 a save: what fails is named, and the next one makes them.
 """
 
+import contextlib
 import os
 
+import agentware_lib.core.config.sessionplace as sessionplace
 import agentware_lib.core.kblayout as kblayout
+import agentware_lib.core.startrecord as startrecord
+import agentware_lib.knowledge.index.indexlock as indexlock
 import agentware_lib.knowledge.index.indexrebuild as indexrebuild
 import agentware_lib.ops.gitenv as gitenv
 import agentware_lib.ops.saver as saver
@@ -37,6 +41,26 @@ def touched(clone, files):
     return out
 
 
+def _is_closed(here):
+    """A chat is locked to its memory: it reads no note of another team, not even for
+    a list."""
+    try:
+        sessionplace.may_read(here)
+    except startrecord.Refused:
+        return True
+    return False
+
+
+def _made_by_its_own(clone, folder):
+    """The list of another team goes, and whoever opens that memory next makes it anew
+    (indexread.load_index). One that lies in git came with the news."""
+    name = folder + kblayout.INDEX_REL
+    with indexlock.lock_for_git(clone.on_disk(folder)):
+        if not gitenv.names(clone.top, "ls-files", "-z", "--", name):
+            with contextlib.suppress(FileNotFoundError):
+                os.unlink(clone.on_disk(name))
+
+
 def renew(clone, folders):
     """Make the lists of these folders anew -> [(situation, parts)] of what fails.
 
@@ -51,6 +75,9 @@ def renew(clone, folders):
         if not os.path.isdir(here) or folder and gitenv.asked(
                 clone.top, "rev-parse", "--verify", "--quiet",
                 "HEAD:" + folder.rstrip("/")) is None:  # the last note of it has gone
+            continue
+        if _is_closed(here):
+            _made_by_its_own(clone, folder)
             continue
         try:
             errors = indexrebuild.rebuild_kb(here)[2]

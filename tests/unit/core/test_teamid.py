@@ -19,6 +19,13 @@ class ReadTest(GitTestCase):
             self.write(os.path.join(folder, teamid.FILE), text)
             self.assertEqual(teamid.read(folder), want, repr(text))
 
+    def test_a_space_is_what_it_is_for_a_shell(self):
+        """`scripts/aw-record` reads the same file, byte by byte."""
+        for data, want in (("abc\u00a0\n".encode(), "abc\u00a0"),
+                           ("\u0085\nabc\n".encode(), "\u0085"), (b"\t\v\f abc \r\n", "abc"),
+                           (b"ab\xff\n", "ab\ufffd"), (b" \n\t\n", None), (b"", None)):
+            self.assertEqual(teamid.first_line(data), want, data)
+
     def test_a_file_that_cannot_be_read_is_no_missing_id(self):
         os.makedirs(os.path.join(self.tmp, "ops", teamid.FILE))
         with self.assertRaises(OSError):

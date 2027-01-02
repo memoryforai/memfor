@@ -85,11 +85,34 @@ def resolve_knowledge_dir():
 
     Returns None when nothing is configured (every endpoint then reports
     `available: false`) and on any resolution failure — an unconfigured
-    workspace must degrade to an empty dashboard, never to a stack trace.
+    workspace must degrade to an empty dashboard, never to a stack trace. Only a
+    `Refused` goes through: this session may not use the memory, and that is no
+    empty dashboard.
     """
     try:
         get_cli()
-        from agentware_lib.core import config
-        return config.resolve_knowledge_dir()
+        from agentware_lib.core import config, startrecord
     except Exception:
         return None
+    try:
+        return config.resolve_knowledge_dir()
+    except startrecord.Refused:
+        raise
+    except Exception:
+        return None
+
+
+def refusal(kdir, at_start=False):
+    """Why this sidecar may not show the memory `kdir`, or None. Asked at the start and
+    again for every request: the session that has started it can end while it runs. In a
+    plain terminal only the start asks, whether this program has lost its session."""
+    get_cli()
+    from agentware_lib.core import mayuse, startrecord
+    try:
+        if os.environ.get(startrecord.VARIABLE):
+            startrecord.may_use(kdir, False)
+        elif at_start:
+            mayuse.not_lost()
+    except startrecord.Refused as refused:
+        return str(refused)
+    return None

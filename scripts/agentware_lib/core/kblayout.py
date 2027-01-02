@@ -5,12 +5,14 @@ entry document (`MAIN.md`), the derived index (`index.json`), the `.gitignore`
 rules/content, whether a memory is one without teams (`flat`, `has_teams`), the non-indexed dir tuple and the list of what memfor sends by
 itself (`OWN_DIRS`, `OWN_FILES`) — plus the idempotent
 `_ensure_kb_gitignore` scaffolder and the read-only `kb_pointable` target guard
-that answers "is this directory safe to point the KB pointer at?".
+that answers "is this directory safe to point the KB pointer at?"; and where the logs
+of a memory lie: logs_dir() to write, logs_dirs() to read, and the same for one file.
 Does NOT own: config.env values or knowledge-dir resolution (see agentware_lib.core.config),
 repo-root/CLI anchors (see agentware_lib.core.paths), or the index.json SCHEMA and
 its readers/writers (see agentware_lib.knowledge.index, which imports INDEX_REL
 from here so the filename has exactly one definition).
-Layer deps: core -> core only (orgkeys, and wholefile for the .gitignore it writes).
+Layer deps: core -> core only (orgkeys; paths; wholefile, for the .gitignore it writes;
+and, imported when they are asked, config.sessionplace and teamid).
 Fan-in: 12 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 These are STABLE, feature-independent primitives with high potential fan-in:
@@ -26,6 +28,7 @@ import json
 import os
 
 import agentware_lib.core.orgkeys as orgkeys
+import agentware_lib.core.paths as paths
 import agentware_lib.core.wholefile as wholefile
 
 
@@ -168,6 +171,105 @@ OWN_FILES = (MAIN_REL, "FEATURES.md", INDEX_REL, ".team-id", SCHEMA_REL,
              SENTINEL_REL, GITIGNORE_REL, ".gitattributes")
 
 
+# --- where the logs lie ----------------------------------------------------------
+# Prompts, chat texts, the tool log and the metrics of a session lie in the private
+# files of its team and not in the memory: a pushed `.gitignore` or a pushed link would
+# else publish them. Without a start they stay below the memory, where older ones lie.
+# So whoever reads looks into both places. No other module may put `logs` behind the
+# folder of a memory (tests/gates/test_one_logs_dir.py); scripts/aw-knowledge-dir is
+# the twin for shell programs.
+LOGS_REL = "logs"
+#: Beside the folders of the teams: what the scheduler of this computer writes, about all of
+#: them. No team can have this name there (core.teamid.folder_name): it begins with a dot.
+NIGHT_LOGS = ".night"
+
+
+def _private_logs(number):
+    return os.path.join(paths.memfor_home(), "private", _teamid().folder_name(number),
+                        LOGS_REL)
+
+
+def _teamid():
+    """Imported when it is asked: core.teamid reads the lists of this module."""
+    import agentware_lib.core.teamid as teamid
+    return teamid
+
+
+def logs_dir(kdir):
+    """The folder into which this program writes its logs about the memory `kdir`."""
+    # Imported when it is asked: core.config stands above this module.
+    import agentware_lib.core.config.sessionplace as sessionplace
+    place = sessionplace.place()
+    if place is not None and place.team_id \
+            and os.path.realpath(place.memory) == os.path.realpath(kdir):
+        return _private_logs(place.team_id)
+    return os.path.join(kdir, LOGS_REL)
+
+
+def logs_dirs(kdir):
+    """Every folder in which logs of this memory can lie, those of before first."""
+    found = [os.path.join(kdir, LOGS_REL)]
+    try:
+        number = _teamid().read(kdir)
+    except OSError:
+        number = None
+    private = _private_logs(number) if number else None
+    if private and os.path.isdir(private):
+        found.append(private)
+    return found
+
+
+def _below(folder, rel):
+    """`rel` is the name of before, `logs/prompts.log`: so it stands in messages too."""
+    first, *rest = rel.replace("\\", "/").split("/")
+    if first != LOGS_REL:
+        raise ValueError("no log: %s" % rel)
+    return os.path.join(folder, *rest)
+
+
+def make_private(folder):
+    """Make this folder below `~/.memfor/private`, and those above it, open to nobody else."""
+    private = os.path.join(paths.memfor_home(), "private")
+    parts = os.path.relpath(folder, private).split(os.sep)
+    for n in range(len(parts) + 1):
+        # On Windows a folder made with this mode takes nothing from above, and the
+        # wall between two memories is handed down from above.
+        os.makedirs(os.path.join(private, *parts[:n]), exist_ok=True,
+                    **({} if os.name == "nt" else {"mode": 0o700}))
+
+
+def log_file(kdir, rel):
+    """Where this program writes the log `rel`. Its folder is there afterwards, open to
+    nobody else if it is a private one; OSError if it cannot be made."""
+    folder = logs_dir(kdir)
+    if folder != os.path.join(kdir, LOGS_REL):
+        make_private(folder)
+    path = _below(folder, rel)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    return path
+
+
+def log_files(kdir, rel):
+    """Where the log `rel` can be read, in the order of logs_dirs(). Any may be missing."""
+    return [_below(folder, rel) for folder in logs_dirs(kdir)]
+
+
+def newest_log(kdir, rel):
+    """For a log that is written anew each time: the one that was written last."""
+    def written(path):
+        try:
+            return os.stat(path).st_mtime_ns
+        except OSError:
+            return -1
+    return max(log_files(kdir, rel), key=written)
+
+
+def shown_log(kdir, rel):
+    """What a message calls the log `rel`: its name in the memory, or where it lies."""
+    folder = logs_dir(kdir)
+    return rel if folder == os.path.join(kdir, LOGS_REL) else _below(folder, rel)
+
+
 def _ensure_kb_gitignore(kdir):
     """Ensure the KB `.gitignore` exists and ignores local-only run state.
 
@@ -293,6 +395,15 @@ _EXPORTS = [
     "KB_GITIGNORE_REQUIRED",
     "KB_GITIGNORE_CONTENT",
     "NON_INDEXED_DIRS",
+    "LOGS_REL",
+    "NIGHT_LOGS",
+    "logs_dir",
+    "logs_dirs",
+    "make_private",
+    "log_file",
+    "log_files",
+    "newest_log",
+    "shown_log",
     "OWN_DIRS",
     "OWN_FILES",
     "_ensure_kb_gitignore",

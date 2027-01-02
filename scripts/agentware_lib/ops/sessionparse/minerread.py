@@ -39,12 +39,13 @@ from agentware_lib.ops.sessionparse.minererrors import (
 )
 from agentware_lib.ops.sessionparse.minerfolds import (
     _parse_prompts_records,
-    _transcript_list_session_ids,
 )
 from agentware_lib.ops.sessionparse.minerstate import (
     MINER_SESSION_CAP,
+    _transcript_logs,
     _transcript_session_settled,
 )
+from agentware_lib.ops.sessionparse.sessionread import session_dirs
 
 
 def _transcript_read_session(sdir, sid):
@@ -92,7 +93,7 @@ def _mine_read_since(path, offs, key):
     return raw.decode("utf-8", "replace"), start + len(raw)
 
 
-def _mine_read_prompts(logs, offs):
+def _mine_read_prompts(logs, offs, mark=""):
     """New origin=human prompt turns since the watermark, as
     `[(sid, turn_id, body, cwd)]` plus the new offset.
 
@@ -102,7 +103,7 @@ def _mine_read_prompts(logs, offs):
     is dropped before it can normalise to an empty tally key.
     """
     text, new_off = _mine_read_since(os.path.join(logs, "prompts.log"),
-                                     offs, "prompts")
+                                     offs, mark + "prompts")
     if text is None:
         return [], new_off
     prompts = []
@@ -117,7 +118,7 @@ def _mine_read_prompts(logs, offs):
     return prompts, new_off
 
 
-def _mine_read_metrics(logs, offs):
+def _mine_read_metrics(logs, offs, mark=""):
     """New metrics events since the watermark, plus the new offset.
 
     Triage CONTEXT only — terminal events are feature-keyed, so corroboration is
@@ -125,7 +126,7 @@ def _mine_read_metrics(logs, offs):
     reported. Nothing here gates an emission.
     """
     text, new_off = _mine_read_since(os.path.join(logs, "metrics.jsonl"),
-                                     offs, "metrics")
+                                     offs, mark + "metrics")
     if text is None:
         return [], new_off
     events = []
@@ -142,7 +143,7 @@ def _mine_read_metrics(logs, offs):
     return events, new_off
 
 
-def _mine_select_sessions(kdir, logs, state, backfill, session_cap):
+def _mine_select_sessions(kdir, state, backfill, session_cap):
     """The bounded session selection, as `[(sid, [live_records], settled)]`.
 
     The two modes select DISJOINT sets on purpose. Incremental takes only sessions
@@ -151,7 +152,8 @@ def _mine_select_sessions(kdir, logs, state, backfill, session_cap):
     slice at a time. Intersecting with what is on disk in both arms is what keeps
     the state bounded by the live corpus rather than by history.
     """
-    on_disk = set(_transcript_list_session_ids(kdir))
+    folders = dict(session_dirs(kdir))
+    on_disk = set(folders)
     processed = set(state.get("processed_sessions") or [])
     pending = set(state.get("backfill_pending") or [])
     if backfill:
@@ -160,7 +162,7 @@ def _mine_select_sessions(kdir, logs, state, backfill, session_cap):
         cand_sids = sorted(on_disk - processed - pending)  # only NEW sessions
     scanned = []
     for sid in cand_sids[:session_cap]:
-        sdir = os.path.join(logs, "sessions", sid)
+        sdir = folders[sid]
         scanned.append((sid,
                         _transcript_read_session(sdir, sid),
                         _transcript_session_settled(sdir)))
@@ -183,14 +185,17 @@ def _transcript_mine_read(kdir, state, backfill, session_cap):
     but the state they read their watermark from, which is why the body is a
     dispatch rather than three inlined ladders.
     """
-    logs = os.path.join(kdir, "logs")
     offs = state.get("offsets") or {}
     session_cap = max(0, int(session_cap or MINER_SESSION_CAP))
-    prompts, p_new = _mine_read_prompts(logs, offs)
-    metrics, m_new = _mine_read_metrics(logs, offs)
-    scanned = _mine_select_sessions(kdir, logs, state, backfill, session_cap)
+    prompts, metrics, new = [], [], {}
+    for mark, logs in _transcript_logs(kdir):
+        some, new[mark + "prompts"] = _mine_read_prompts(logs, offs, mark)
+        prompts += some
+        some, new[mark + "metrics"] = _mine_read_metrics(logs, offs, mark)
+        metrics += some
+    scanned = _mine_select_sessions(kdir, state, backfill, session_cap)
     return {"prompts": prompts, "metrics": metrics, "scanned": scanned,
-            "new_offsets": {"prompts": p_new, "metrics": m_new},
+            "new_offsets": new,
             "mode": "backfill" if backfill else "incremental"}
 
 

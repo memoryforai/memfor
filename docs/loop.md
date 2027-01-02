@@ -34,6 +34,9 @@ updates a worklog as it goes. The runner is `agentware.sh`.
 ./agentware.sh my-feature --max-iterations 30
 ./agentware.sh my-feature --dry-run
 
+# After `memfor setup`: whose memory, and which program (see below).
+./agentware.sh my-feature --team ui --harness codex
+
 # Inject extra prompt fragments or pick phase models / fallback for one run.
 ./agentware.sh my-feature --main-prompt "Use the dev environment, not prod."
 ./agentware.sh my-feature --pre-model opus --main-model haiku --fallback-model opus --escalate-after 2
@@ -42,7 +45,39 @@ updates a worklog as it goes. The runner is `agentware.sh`.
 The loop supports two agent runtimes — **Claude Code** and **OpenAI Codex** —
 chosen at onboarding and overridable per-run with `AGENTWARE_CLI=claude|codex`
 (resolution: env → `config --set-cli` → default `claude`). Set `AGENTWARE_MODEL`
-to override the model for either runtime.
+to override the model for either runtime. After `memfor setup` your default program counts
+in the place of `--set-cli`: `memfor setup default --harness claude|codex`.
+
+### A run belongs to one memory
+
+On a computer where `memfor setup` was typed, a run gets a **start record** of its own
+before it looks for its plan. The record says the team, the memory folder, the program and
+the person, and every process of the run asks it: the workers, the review, the saving. What
+you change on the computer meanwhile, another default team for example, has no effect on it.
+
+| Option | Variable | Says |
+|---|---|---|
+| `--team TEAM` | `MEMFOR_TEAM` | the team; `work/ui` is team `ui` in repository `work` |
+| `--repo REPO` | `MEMFOR_REPO` | the repository of that team |
+| `--harness claude\|codex` | `MEMFOR_HARNESS` | the program of every phase |
+
+- **Without an option** your default team and program count. If it is not clear which team
+  you mean, nothing starts, the exit code is 125, and the lines to type stand there. The
+  routing per phase (next sections) goes on; only `--harness` or its variable holds for all
+  phases. The lines that a run prints to go on carry the options that you typed.
+- **Started from a chat**, a run belongs to the memory of that chat. Another one is refused.
+- **The plan must stay there.** A run whose `plan.md` is gone or empty, or whose memory
+  folder is gone, has failed: it says so and ends with exit code 1. It does not count as
+  finished, and it does not go on in another memory. Put the plan back and start it again.
+- **A mistake in another team's folder** is a warning at the end of a run and stops nobody.
+  A mistake in your own team, in `shared/` or in the member list still does.
+- **The other memories are closed to a run by a guard only**, not by a wall: a run works
+  without questions, and the folder of memfor itself is open to it, because a plan can be
+  about memfor.
+- **Without `memfor setup`**, and for a memory without teams, there is no record, and a run
+  finds its memory as described under [Knowledge is external](#knowledge-is-external).
+
+What the words mean: [names.md](names.md).
 
 ### Runtime adapter (Claude Code / OpenAI Codex)
 
@@ -344,9 +379,9 @@ isn't attached (e.g. a backgrounded or remote run), follow a session's live log
 directly. Tail the newest session:
 
 ```bash
-KDIR="$(scripts/aw-knowledge-dir)"
-sid="$(ls -t "$KDIR/logs/sessions" | head -1)"
-tail -f "$KDIR/logs/sessions/$sid/live.md"
+LOGS="$(scripts/aw-knowledge-dir logs | sed -n 2p)"
+sid="$(ls -t "$LOGS/sessions" | head -1)"
+tail -f "$LOGS/sessions/$sid/live.md"
 ```
 
 `live.md` is the human-readable stream (`[ts] 🔧 <tool> <input summary> → ok|ERR`);

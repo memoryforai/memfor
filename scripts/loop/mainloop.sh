@@ -19,6 +19,7 @@
 # assert_open_markers — refuse to start the main phase when plan.md has no open
 # work, disambiguating the three reasons that can be true.
 assert_open_markers() {
+  require_plan
   [[ "$(open_markers)" -eq 0 ]] || return 0
 
   # Disambiguate "zero open markers": this means EITHER every task is ✅ (done)
@@ -108,6 +109,8 @@ run_main_loop() {
       iter_output=$(run_agent "$main_role" "$CURRENT_PROMPT" 2>&1) || true
     fi
     it_wall=$(( $(date +%s) - it_t0 ))
+    if [[ -n "${RUN_RECORD:-}" ]]; then check_run main "$iter_output"; fi
+    require_plan
 
     # SAFETY: blocker-halt — exit cleanly BEFORE re-spawning (scripts/loop/safety.sh).
     check_blocker_halt "$iter_output"

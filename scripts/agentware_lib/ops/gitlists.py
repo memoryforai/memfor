@@ -19,6 +19,9 @@ import os
 import re
 import shlex
 
+#: Where the shell of a person says that git's settings lie. A chat gets these too.
+PLACES = ("XDG_CONFIG_HOME", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_CONFIG_NOSYSTEM")
+
 _LISTS = (("core.excludesfile", "ignore"), ("core.attributesfile", "attributes"))
 
 
@@ -83,6 +86,7 @@ def for_launchd():
 
 
 _EXPORTS = [
+    "PLACES",
     "front",
     "for_cron",
     "for_launchd",

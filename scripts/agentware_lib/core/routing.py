@@ -285,8 +285,12 @@ def resolve_user_handle():
 
     Precedence: AGENTWARE_USER_HANDLE env -> config.env -> None. None means the
     writer falls back to _operator_handle(kdir) — byte-identical to pre-team
-    behavior.
+    behavior. Before both comes ME, the name that this person has in the repository of
+    the session's team: it stands in the member list, so it is taken as it is.
     """
+    place = config.session_place()
+    if place is not None and place.me:
+        return place.me
     env = _normalize_user_handle(os.environ.get(config.USER_HANDLE_KEY))
     if env:
         return env

@@ -107,6 +107,7 @@ GREP_EXCLUDE_PATHS = (
     "tests/_parity_history_probes.py",
     "tests/_parity_saving_probes.py",
     "tests/_parity_saving_rows.py",
+    "tests/_parity_start_rows.py",
     "tests/_parity_mutations.py",
     "tests/_parity_sweep.py",
     "tests/gates/test_parity_sweep.py",
@@ -287,7 +288,9 @@ DIMENSIONS = [
         # the entry can never be seen as that marker's promotion. That is an
         # integrity defect in what the KB holds, not a CLI-surface question,
         # and it is the write path that has to refuse it.
-        "plan_tasks": [15, 22, 23, 24, 53, 57, 91],
+        # 25: a log in the memory is read by everybody who can read the memory.
+        # 38: a word that names a file of another team brings its notes into this one.
+        "plan_tasks": [15, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 38, 53, 57, 91],
     },
     {
         "name": "loop_orchestration",

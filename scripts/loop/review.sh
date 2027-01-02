@@ -21,9 +21,9 @@
 run_selfheal_review() {
   # Toolkit / init guards — a no-op (PROCEED) when the gate cannot run, mirroring
   # run_post_hooks' early returns so an uninitialized or non-KB run is unaffected.
-  # NOTE the DOCS_DIR/KDIR equality guard: run_post_hooks re-resolves KDIR live, so
-  # if the resolver ever moves mid-run while DOCS_DIR stays on the old path, this
-  # gate silently returns PROCEED and never runs (plan task 4 records this).
+  # NOTE the DOCS_DIR/KDIR equality guard: run_post_hooks asks again for the memory only
+  # in a run that began before onboarding, and INITIALIZED is false there. In every other
+  # run KDIR stays, so this leaves out nothing but a plan in docs/design.
   [[ -x scripts/agentware ]] || return 0
   [[ "$INITIALIZED" == true ]] || return 0
   [[ -n "$KDIR" ]] || return 0
@@ -44,7 +44,9 @@ run_selfheal_review() {
   _pkg_diff="$(git diff --name-only HEAD -- 2>/dev/null || true)"
   _pkg_diff="${_pkg_diff}$(git diff --name-only --cached 2>/dev/null || true)"
   _pkg_diff="${_pkg_diff}$(git status --porcelain 2>/dev/null | grep -E '^\s*[MADRCU]' | sed 's/^...//' || true)"
-  if ! printf '%s\n' "$_pkg_diff" "${AGENTWARE_REVIEW_DIFF_FILES_OVERRIDE:-}" | grep -qE "$_pkg_re"; then
+  # No pipe: `grep -q` ends at its first find, and under `pipefail` the writer that it
+  # leaves behind would turn "found" into "not found", and the review would not run.
+  if ! grep -qE "$_pkg_re" <<<"$_pkg_diff"$'\n'"${AGENTWARE_REVIEW_DIFF_FILES_OVERRIDE:-}"; then
     log "[review] non-self-extension diff — adversarial-review gate skipped"
     return 0
   fi

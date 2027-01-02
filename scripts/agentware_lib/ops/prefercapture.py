@@ -48,6 +48,7 @@ from agentware_lib.core.paths import REPO_ROOT
 from agentware_lib.knowledge.curation import _slugify
 from agentware_lib.knowledge.index import load_index
 from agentware_lib.core.frontmatter import _entry_list_field
+import agentware_lib.core.kblayout as kblayout
 from agentware_lib.knowledge.index import parse_tags
 from agentware_lib.ops.preferadmit import _pref_entry_is_user_source, _pref_is_capturable
 from agentware_lib.features.curationcmd import cmd_learn
@@ -56,9 +57,9 @@ from agentware_lib.knowledge.graph import cmd_query
 from agentware_lib.ops.prefergate import _pref_loosens_gate
 from agentware_lib.ops.preferqueue import (
     PREFER_QUEUE_ARCHIVE_REL,
-    PREFER_QUEUE_REL,
     _prefer_archive_tail_records,
     _prefer_queue_records,
+    _prefer_queues,
 )
 from agentware_lib.ops.planauthor.plankernelpath import (
     _KERNEL_CONFUSABLE_TT, _KERNEL_PATH_TOKENS, _pref_hits_kernel,
@@ -205,18 +206,17 @@ def _workorder_queue_hits(kdir, feature):
     falling through to the archive would turn "I could not read your queue" into
     "you never approved this", which is the wrong thing to tell an operator.
     """
-    qpath = os.path.join(kdir, PREFER_QUEUE_REL)
     recs = []
-    if os.path.isfile(qpath):
+    for qpath in _prefer_queues(kdir):
         try:
-            recs = _prefer_queue_records(qpath)
+            recs += _prefer_queue_records(qpath)
         except OSError:
             return [], "cannot read the prefer-queue"
     hits = [r for r in recs if r.get("workorder") == feature]
     if not hits:
-        hits = [r for r in _prefer_archive_tail_records(
-            os.path.join(kdir, PREFER_QUEUE_ARCHIVE_REL))
-            if r.get("workorder") == feature]
+        hits = [r for path in kblayout.log_files(kdir, PREFER_QUEUE_ARCHIVE_REL)
+                for r in _prefer_archive_tail_records(path)
+                if r.get("workorder") == feature]
     return hits, None
 
 
@@ -313,8 +313,8 @@ def _capture_resolve_text(args, kdir):
 # A bare `common.sh` or `review.sh` stays allowed, other projects have those too.
 _ENGINE_CODE_RE = re.compile(
     r"(?<![\w-])agentware_(?:(?:lib|dashboard)(?!\w)|embedder_(?:fastembed|ollama))"
-    r"|aw-knowledge-dir|codex_items\.py"
-    r"|(?<![\w-])scripts/agentware(?:[_*?{\[]|(?![\w.-]))"
+    r"|aw-knowledge-dir|(?<![\w-])aw-record(?![\w-])|codex_items\.py|saving-on-windows\.txt"
+    r"|(?<![\w-])scripts/(?:agentware(?:\.cmd(?!\w)|[_*?{\[]|(?![\w.-]))|memfor(?![\w-]))"
     r"|(?<![\w-])scripts/(?:\{(?:[^\s/}]*,)?|[\"'`])?loop(?![\w-]|\.\w)")
 
 
@@ -544,7 +544,8 @@ def _prefer_forget(args):
     archive_rel = os.path.join("logs", "steering", "forgotten")
     removed, err = _prefer_delete_entry(
         kdir, eid, require_preference=True,
-        archive_dir=os.path.join(kdir, archive_rel))
+        archive_dir=os.path.dirname(kblayout.log_file(
+            kdir, os.path.join(archive_rel, "one.md"))))
     if err is not None:
         sys.stderr.write("agentware: %s\n" % err)
         return 1
@@ -557,6 +558,7 @@ def _prefer_forget(args):
         archived_rel_file = os.path.join(archive_rel, os.path.basename(path))
         # HONEST ack (audit round-2): only claim unlinked+archived when it actually
         # happened — an ORPHANED capture (its .md was already gone) archives nothing.
+        archived_rel_file = kblayout.shown_log(kdir, archived_rel_file)
         if os.path.isfile(os.path.join(kdir, archived_rel_file)):
             print("forgot: %s — removed from the index and unlinked %s; archived "
                   "to %s (re-capture, or re-index the archived file, to restore)."

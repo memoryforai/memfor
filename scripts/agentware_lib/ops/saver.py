@@ -9,9 +9,9 @@ what is written and cannot go into git now, asked without a lock
 the copy of what git may throw away (agentware_lib.ops.savecopy); on which branch
 the memory is kept (agentware_lib.ops.savebranch); sending and receiving; the
 sentences (agentware_lib.core.say); the lock of the index, which the writer holds.
-Layer deps: ops -> core (kblayout, notenames, paths) and ops (emptymerge, gitenv,
-gitobjects, hookadds, keyscan, saveadded, savebranch, savecopy, savehidden, saveindex, savekeys,
-savelist, savemove, saverundo, shelf, shelfcopy).
+Layer deps: ops -> core (kblayout, notenames, paths) and ops (emptymerge, fetchedlook, gitenv,
+gitobjects, hookadds, keyscan, saveadded, savebranch, savecopy, savehidden, savehome, saveindex,
+savekeys, savelist, savemove, saverundo, shelf, shelfcopy).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 A save never raises for something that git, a hook or the disk says no to: the note
@@ -28,6 +28,7 @@ import agentware_lib.core.kblayout as kblayout
 import agentware_lib.core.notenames as notenames
 import agentware_lib.core.paths as paths
 import agentware_lib.ops.emptymerge as emptymerge
+import agentware_lib.ops.fetchedlook as fetchedlook
 import agentware_lib.ops.gitenv as gitenv
 import agentware_lib.ops.gitobjects as gitobjects
 import agentware_lib.ops.keyscan as keyscan
@@ -36,6 +37,7 @@ import agentware_lib.ops.savebranch as savebranch
 import agentware_lib.ops.savecopy as savecopy
 import agentware_lib.ops.hookadds as hookadds
 import agentware_lib.ops.savehidden as savehidden
+import agentware_lib.ops.savehome as savehome
 import agentware_lib.ops.saveindex as saveindex
 import agentware_lib.ops.savekeys as savekeys
 import agentware_lib.ops.savelist as savelist
@@ -85,6 +87,7 @@ class Answer:
     out     the files that are not in git with their text, `stays` {file: why}
     began   when the save began, in the numbers of the shelf
     came    the files of the others that a cut move has brought after all
+    team    whose save it was: the team can have another name by now
     """
 
     def __init__(self, state, notes=(), commit=None, new=False, failed=False):
@@ -92,7 +95,7 @@ class Answer:
         self.commit, self.new, self.failed = commit, new, failed
         self.aside, self.added = None, ()  # added: the new files that a person has staged
         self.wrote, self.out, self.stays, self.began = {}, set(), {}, 0
-        self.came = []
+        self.came, self.team = [], None
 
 
 class _Job:
@@ -113,6 +116,7 @@ class _Job:
         self.out = set()      # files that are not in git with their text
         self.stays = {}       # {file: why it cannot go into git}
         self.waits, self.his, self.shut = None, {}, {}  # see savehidden.Waits
+        self.forced = set()   # staged against an ignore list: savehidden.against_a_list
         self.held, self.came, self.added = {}, [], ()  # {new file: its text}; see Answer
         self.after = None     # the person's post-commit hook, if this save commits
 
@@ -184,6 +188,14 @@ def _refusal(clone, done):
 
 
 # --- before anything is added ------------------------------------------------
+def _forced(clone, job):
+    """The files that a person has staged against an ignore list, each named once."""
+    forced, new = savehidden.against_a_list(clone, job.added)
+    job.forced = set(forced)
+    for f in new:
+        job.say("left out, ignored", file=f, path=f, folder=savebranch.where(clone))
+
+
 def _tidy(clone, job):
     """What must leave git leaves it, and nothing that lies staged in the memory is
     taken along -> all that git has of the memory.
@@ -215,12 +227,14 @@ def _tidy(clone, job):
         job.new = True
     if by_hand:
         job.say("out of git", file=by_hand)
-    saverundo.unstage(clone, [f for f in staged if f not in half and f not in job.his
-                              and f not in old])
+    _forced(clone, job)
+    stay = {*half, *old, *job.his, *job.forced}
+    saverundo.unstage(clone, [f for f in staged if f not in stay])
     mine = clone.folder(job.team) if job.team or clone.flat else job.area
     if any(f.startswith(mine) for f in local):  # else each git status shows them
         kblayout._ensure_kb_gitignore(clone.on_disk(mine))
-    return gitenv.names(clone.top, "ls-files", "-z", "--", *clone.mem)
+    return [f for f in gitenv.names(clone.top, "ls-files", "-z", "--", *clone.mem)
+            if f not in job.forced]
 
 
 # --- one save ----------------------------------------------------------------
@@ -260,6 +274,7 @@ def _ready(clone, job):
         if opened != job.on:
             raise savebranch.elsewhere(clone, opened, job.on)
     saveadded.settle(clone, job.say)
+    savehome.bring(clone, job)
     if savelist.lost_id(clone, job.team):
         raise NotYet("lost folder", path="teams/" + job.team,
                      folder=savebranch.where(clone))
@@ -372,7 +387,7 @@ def _commit(clone, job, index):
     held, empty = _waiting_deletions(clone, job, go, no, known)
     go = [f for f in go if f not in held and f not in empty]
     no += [(f, savelist.IGNORED) for f in savelist.hidden(
-        clone, job.area, savelist.missing(clone, go))]
+        clone, job.area, savelist.missing(clone, go), job.forced)]
     go, here, have = _in_the_index(clone, go, no, known, was)
     saverundo.unstage(clone, list(held) + sorted(empty))
     made, refused = saveadded.Commits(clone, was, job.opened, job.area, go, here=here), []
@@ -483,9 +498,10 @@ def save(folder, team, wrote=None, area=None, title=None, limit=WAIT, beside=())
     title   title(files) -> the first line of the commit; it may raise Refused
     beside  files of no team that go along, as git names them: see savelist.listed
     """
-    if team and not os.path.isdir(os.path.join(folder, "teams", team)):
-        raise FileNotFoundError("no team folder %s" % team)
     clone = gitenv.Clone(folder)
+    if team and not os.path.isdir(os.path.join(folder, "teams", team)) \
+            and fetchedlook.name_now(clone, team) in (team, None):
+        raise FileNotFoundError("no team folder %s" % team)
     if clone.broken:
         return Answer("folder", [("not in git", {"reason": clone.broken})], failed=True)
     if not clone.known:  # no git, or no repository: on this computer only
@@ -498,7 +514,8 @@ def save(folder, team, wrote=None, area=None, title=None, limit=WAIT, beside=())
     if job.after and job.after.due:  # now that no lock is held any more
         job.after.run(lambda: gitenv.Lock(clone.save_lock, limit))
     answer.wrote, answer.out, answer.stays = job.wrote, job.out, job.stays
-    answer.began, answer.aside, answer.came = began, _lies(clone, team), job.came
+    answer.began, answer.aside, answer.came = began, _lies(clone, job.team), job.came
+    answer.team = job.team
     answer.added = job.added
     return answer
 

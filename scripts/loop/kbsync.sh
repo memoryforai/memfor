@@ -62,7 +62,7 @@ emit_fleet_line() {
   scripts/agentware fleet-emit --help >/dev/null 2>&1 || return 0
   local done_n open_n total promise name="$FEATURE_NAME"
   if plan_stays_here; then name=""; fi
-  open_n="$(open_markers 2>/dev/null || echo 0)"
+  open_n="$(open_markers 2>/dev/null)" || open_n=""
   done_n=$(grep -cE '^[[:space:]]*-[[:space:]]*✅[[:space:]]*\*\*[0-9]' "$DOCS_DIR/plan.md" 2>/dev/null || true)
   total=$(( ${open_n:-0} + ${done_n:-0} ))
   if [[ -f "$STATE_DIR/.done" ]] || [[ "${open_n:-1}" -eq 0 ]]; then
@@ -95,8 +95,10 @@ emit_fleet_line() {
 # the line cannot go into git now, the toolkit says why and the exit code stays.
 commit_fleet_sink_only() {
   [[ -x scripts/agentware ]] || return 0
-  local kdir
-  kdir="$(scripts/agentware config --knowledge-dir-only 2>/dev/null || true)"
+  local kdir="${KDIR:-}"
+  if [[ "${INITIALIZED:-false}" != true ]]; then
+    kdir="$(scripts/agentware config --knowledge-dir-only 2>/dev/null || true)"
+  fi
   [[ -z "$kdir" || ! -f "$kdir/.initialized" ]] && return 0
   emit_fleet_line
   [[ -d "$kdir/fleet" ]] || return 0
@@ -112,9 +114,11 @@ run_kb_sync() {
     return 0
   fi
 
-  # Re-resolve init state — onboarding may have run during the main phase.
-  local kdir
-  kdir="$(scripts/agentware config --knowledge-dir-only 2>/dev/null || true)"
+  # The memory of a run stays the same. One that began before onboarding looks again.
+  local kdir="${KDIR:-}"
+  if [[ "${INITIALIZED:-false}" != true ]]; then
+    kdir="$(scripts/agentware config --knowledge-dir-only 2>/dev/null || true)"
+  fi
   if [[ -z "$kdir" ]] || [[ ! -f "$kdir/.initialized" ]]; then
     return 0
   fi

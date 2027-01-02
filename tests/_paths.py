@@ -23,9 +23,11 @@ the repo root missing from `sys.path` -- exactly the state in which a
 silently-wrong root is most likely.
 """
 
+import contextlib
 import os
 import shutil
 import tempfile
+from unittest import mock
 
 #: `<repo>/tests` -- the corpus root, and the directory holding the gate
 #: helper modules (`_fixtures`, `_portability_gate`, ...) that layered tests
@@ -76,3 +78,21 @@ def link_or_copy_tree(src, dst):
 
 #: Windows files have no owner/group/other permission bits to set or lose.
 HAS_MODE_BITS = os.name != "nt"
+
+
+@contextlib.contextmanager
+def network_away(*places):
+    """`os.path.realpath` as on Windows while the network folder of these places is just away
+    (WinError 64): it raises for all below them, also through a link in between."""
+    real = os.path.realpath
+
+    def realpath(path, **how):
+        for one in (os.path.abspath(path), real(path)):
+            one = os.path.normcase(one)
+            if any(one == p or one.startswith(p.rstrip(os.sep) + os.sep)
+                   for p in map(os.path.normcase, places)):
+                raise OSError(64, "The specified network name is no longer available", path)
+        return real(path, **how)
+
+    with mock.patch.object(os.path, "realpath", realpath):
+        yield

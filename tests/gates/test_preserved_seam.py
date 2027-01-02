@@ -297,32 +297,37 @@ class MirroredNamesReachConsumersNotOnlyTheOwnerTest(unittest.TestCase):
         self.mod = _fixtures.load_cli()
 
     def test_a_mirrored_name_reaches_an_import_by_value_consumer(self):
-        """The live instance, asserted on the consumer's own module global."""
+        """Asserted on the consumer's own module global. `features.skilllock` was the
+        live instance until 31 December 2026; now it asks the owner, because a command
+        that takes the settings of a team moves the owner while it runs. So the consumer
+        is one of our own, imported by value as any module may do it again."""
         import agentware_lib.core.config as libconfig
-        import agentware_lib.features.skilllock as skilllock
+        consumer = types.ModuleType("agentware_lib.features.aw94_consumer")
+        exec("from agentware_lib.core.config import HOME_CONFIG", consumer.__dict__)
+        sys.modules[consumer.__name__] = consumer
+        self.addCleanup(sys.modules.pop, consumer.__name__)
         original = self.mod.HOME_CONFIG
+        self.assertEqual(consumer.HOME_CONFIG, original)
         redirected = os.path.join(os.sep, "tmp", "aw94-mirror-probe",
                                   ".agentware", "config.env")
         try:
             self.mod.HOME_CONFIG = redirected
             self.assertEqual(libconfig.HOME_CONFIG, redirected,
                              "the OWNER lost its write")
-            self.assertEqual(skilllock.HOME_CONFIG, redirected,
+            self.assertEqual(consumer.HOME_CONFIG, redirected,
                              "the CONSUMER kept the real home")
         finally:
             self.mod.HOME_CONFIG = original
         # The restore must reach the consumer too, or the next test in this
-        # process resolves a lockfile path under /tmp.
-        self.assertEqual(skilllock.HOME_CONFIG, original)
+        # process resolves a path under /tmp.
+        self.assertEqual(consumer.HOME_CONFIG, original)
         self.assertEqual(libconfig.HOME_CONFIG, original)
 
     def test_the_consumer_is_what_the_BEHAVIOUR_reads(self):
         """Not just the global: the function's answer has to move with it.
 
-        Asserting the module attribute alone would still pass if
-        `_skill_lock_path` had been rewritten to read the owner directly, which
-        is a different repair with different consequences. This pins the
-        observable the failing test actually asserted.
+        `_skill_lock_path` reads the owner directly by now. This pins the
+        observable the failing test actually asserted, whichever way it takes.
         """
         import agentware_lib.features.skilllock as skilllock
         prev_env = os.environ.pop("AGENTWARE_SKILLS_LOCK_PATH", None)

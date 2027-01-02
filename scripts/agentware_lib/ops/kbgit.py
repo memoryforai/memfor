@@ -15,8 +15,8 @@ runners (core.gitio -- _git/_git_capture/_git_noninteractive_env); and the
 words that send with the nothing-lost gate (agentware_lib.ops.kbsync).
 
 Layer deps: ops.kbgit -> core (core.config for the knowledge-dir resolver;
-core.gitio._git; core.say) and, function-local, ops.saver + ops.staging for the line of
-`kb-git status` about what waits. ops.staging imports it (same-layer ops).
+core.gitio._git; core.say) and, function-local, ops.branchword, saver, staging and
+typedword for the lines of `kb-git status` about what waits. ops.staging imports it (same-layer ops).
 
 Determinism: read-only git introspection (INV-2). No new dependency (shells `git` only);
 never raises on a non-repo target.
@@ -112,34 +112,38 @@ def cmd_kb_git_status(args):
 
 
 def _say_what_waits(target):
-    """To the error output: on which branch the memory is kept, what is written and
-    cannot go into git now, and what holds up the news of the others, each with why.
-    """
+    """To the error output: on which branch the memory is kept, and what waits. If the
+    branch is not known both have the same answer, which stands there once."""
     # Function-local: the saver stands on kbstage, and that on this module.
     import agentware_lib.ops.branchword as branchword
+    import agentware_lib.ops.saver as saver
+    import agentware_lib.ops.staging as staging
+    folder = staging._memory_of(target)[0]
+    if not git_is_work_tree(target) or saver.is_engine(gitenv.Clone(folder)):
+        return
+    said = [say.saved(situation, **parts) for situation, parts in
+            branchword.branch(folder)[1] + what_waits(target)]
+    if said:
+        sys.stderr.write("\n".join(dict.fromkeys(said)) + "\n")
+
+
+def what_waits(target):
+    """What is written in this memory and cannot go into git now, what holds up the news
+    of the others, each with why, and what lies on the shelf: [(situation, parts)] for
+    say.saved(). It asks no server and changes nothing."""
     import agentware_lib.ops.saver as saver
     import agentware_lib.ops.savewaits as savewaits
     import agentware_lib.ops.staging as staging
     import agentware_lib.ops.typedword as typedword
     folder, team, area = staging._memory_of(target)
-    if not git_is_work_tree(target) or saver.is_engine(gitenv.Clone(folder)):
-        return
-    waits = _refusal(savewaits.waiting(folder, team, area))
-    # If it is not known on which branch the memory is, both have the same answer.
-    said = [line for line in (say.saved(s, **parts) for s, parts in
-                              branchword.branch(folder)[1]) if line not in waits]
-    said += waits + [say.saved(s, **parts) for s, parts in
-                     savewaits.keys_waiting(folder, team, area)
-                     + typedword.what_waits(target)]
     aside = saver.lies(folder, team)
-    if aside:
-        said.append(say.saved(aside[0], **aside[1]))
-    if said:
-        sys.stderr.write("\n".join(said) + "\n")
+    return (_refusal(savewaits.waiting(folder, team, area))
+            + savewaits.keys_waiting(folder, team, area) + typedword.what_waits(target)
+            + ([aside] if aside else []))
 
 
 def _refusal(waits):
-    """The lines for the answer of savewaits.waiting()."""
+    """The situations for the answer of savewaits.waiting()."""
     if waits is None:
         return []
     refusal, files = waits
@@ -148,9 +152,9 @@ def _refusal(waits):
         situation, parts["n"] = "files not in git", len(files)
     elif files:
         parts["file"] = files
-    said = [say.saved(situation, **parts)]
+    said = [(situation, parts)]
     if situation.startswith("other branch"):
-        said.append(say.saved("other branch, wrong one", **parts))
+        said.append(("other branch, wrong one", parts))
     return said
 
 

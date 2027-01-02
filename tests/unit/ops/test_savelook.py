@@ -5,6 +5,7 @@ name. Nothing that he has taken out may ever come back from this clone, and no l
 that is printed may do it either.
 """
 
+import json
 import os
 import re
 import unittest
@@ -14,6 +15,7 @@ from tests.unit.ops._gitenv_support import gitenv
 from tests.unit.ops._send_support import OPS_LIST, SendTestCase, lines
 
 import agentware_lib.core.config as config  # noqa: E402
+import agentware_lib.core.config.mysettings as mysettings  # noqa: E402
 import agentware_lib.ops.fetchedlook as fetchedlook  # noqa: E402
 import agentware_lib.ops.savebranch as savebranch  # noqa: E402
 import agentware_lib.ops.savelook as savelook  # noqa: E402
@@ -507,6 +509,54 @@ class NewCloneTest(LookTestCase):
             "made anew", savelook.new_clone(self.clone, self.noted()))))
         self.assertTrue(re.search(r"git clone -b main https://example.invalid/n.git ", said))
         self.assertNotIn("geheim", said)
+
+
+class EnteredTest(LookTestCase):
+    """`memfor setup` has entered this memory: only its own word leads to a new folder."""
+
+    def setUp(self):
+        super().setUp()
+        os.makedirs(os.path.dirname(mysettings.path()), exist_ok=True)
+        self.write(mysettings.path(), json.dumps({"format": 1, "repositories": {
+            "work": {"folder": self.repo, "teams": {}}}}))
+
+    def test_made_anew(self):
+        self.first_save()
+        self.anew(OPS_LIST)
+        said = self.waits("taken back, made anew")
+        self.assertRegex(said, r"memfor\S* setup repo work \S*%s-new'?$"
+                         % re.escape(os.path.basename(self.repo)))
+        self.assertNotIn("--set-", said)
+
+    def test_taken_back(self):
+        self.first_save()
+        self.server("update-ref", "refs/heads/main", "main~1")
+        said = self.waits("taken back")
+        self.assertRegex(said, r"memfor\S* setup repo work NEW-FOLDER\n")
+        self.assertNotIn("--set-", said)
+
+    def test_an_emptied_server(self):
+        self.first_save()
+        self.server("update-ref", "-d", "refs/heads/main")
+        said = self.waits("empty server")
+        self.assertRegex(said, r"memfor\S* setup repo work --address \S*hub\.git")
+        self.assertNotIn("git push", said)
+
+    def test_a_login_in_the_address_is_not_printed_as_a_line(self):
+        self.save("ops")
+        self.git("remote", "set-url", "origin", "https://ana:geheim@example.invalid/n.git")
+        parts = savelook._fill_again(self.clone, self.noted())
+        self.assertEqual(parts["ways"], ["send_back"])
+        self.assertNotIn("geheim", str(parts))
+
+    def test_settings_that_cannot_be_read_or_name_another_memory(self):
+        self.save("ops")
+        for text in ("{ rubbish", json.dumps({"format": 1, "repositories": {
+                "other": {"folder": self.home, "teams": {}}}})):
+            self.write(mysettings.path(), text)
+            self.assertIsNone(savelook._entered(self.clone))
+            self.assertEqual(savelook.new_clone(self.clone, self.noted())["ways"],
+                             ["name_new"])
 
 
 if __name__ == "__main__":

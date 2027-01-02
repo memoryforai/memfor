@@ -13,9 +13,10 @@
 # This lib runs at SOURCE time (it exits on a bad invocation) rather than
 # defining functions, so it must be sourced after usage.sh and before routing.sh.
 #
-# Sets: FEATURE, KDIR, DOCS_DIR, STATE_DIR, MAX_ITERATIONS, MAX_PROMOTE_RETRIES,
+# Sets: FEATURE, KDIR, LOGS_DIR, DOCS_DIR, STATE_DIR, MAX_ITERATIONS, MAX_PROMOTE_RETRIES,
 #       AGENT, SKIP_PRE, SKIP_POST, DRY_RUN, VALIDATE, NO_STREAM,
-#       EXTRA_{PRE,MAIN,POST}_PROMPT; AW_PYTHON (from hooks/python.sh, for spawn.sh).
+#       EXTRA_{PRE,MAIN,POST}_PROMPT; AW_PYTHON (from hooks/python.sh, for spawn.sh);
+#       RUN_RECORD, RUN_CLOUD, RUN_HARNESS (record.sh).
 
 if [[ "$1" == "--help" ]] || [[ "$1" == "-h" ]]; then
   usage
@@ -48,42 +49,11 @@ if ! aw_find_python; then
   exit 1
 fi
 
-# Resolve the EXTERNAL knowledge dir up front — feature work artifacts
-# (plan/worklog/state) live there, NOT in the orchestrator package, so the
-# package stays read-only across projects.
-KDIR="$(scripts/agentware config --knowledge-dir-only 2>/dev/null || true)"
-# The settings lead to no memory: each command would refuse, so the run does not begin.
-if [[ -n "$KDIR" ]]; then
-  _place="$(scripts/agentware whereami 2>&1 >/dev/null)" || [[ $? -ne 125 ]] || {
-    echo "$_place"
-    exit 125
-  }
-fi
-
-# Find the feature's work directory. Preference order:
-#   1. <knowledge-dir>/work/<feature>   (the normal location for project work)
-#   2. docs/design/<feature>            (in-repo, for developing agentware itself)
-if [[ -n "$KDIR" ]] && [[ -d "$KDIR/work/$FEATURE" ]]; then
-  DOCS_DIR="$KDIR/work/$FEATURE"
-elif [[ -d "docs/design/$FEATURE" ]]; then
-  DOCS_DIR="docs/design/$FEATURE"
-else
-  echo "Error: Could not find a work directory for feature '$FEATURE'"
-  if [[ -n "$KDIR" ]]; then
-    echo "Searched: $KDIR/work/$FEATURE, docs/design/$FEATURE"
-    echo "Create a plan first (the agentware-planner writes to $KDIR/work/$FEATURE/plan.md)."
-  else
-    echo "Searched: docs/design/$FEATURE"
-    echo "The knowledge dir is not configured — run onboarding first (scripts/agentware config)."
-  fi
-  exit 1
-fi
-
+# The options are read first: --team, --repo and --harness say whose memory it is.
 MAX_ITERATIONS=100
 # Bounded self-heal: how many times the main phase may re-engage the agent to
 # promote unpromoted '> LEARNED:' markers before failing loud (zero-knowledge-loss).
 MAX_PROMOTE_RETRIES=3
-STATE_DIR="$DOCS_DIR/.loop"
 AGENT="agentware-execution"
 SKIP_PRE=false
 SKIP_POST=false
@@ -98,6 +68,9 @@ CLI_MAIN_MODEL=""
 CLI_POST_MODEL=""
 FALLBACK_MODEL=""
 ESCALATE_AFTER=2
+OPT_TEAM=""
+OPT_REPO=""
+OPT_HARNESS=""
 
 _require_flag_val() {
   local flag="$1" val="${2:-}"
@@ -111,6 +84,9 @@ while [[ $# -gt 0 ]]; do
   case $1 in
     --max-iterations) MAX_ITERATIONS="$2"; shift 2 ;;
     --agent) AGENT="$2"; shift 2 ;;
+    --team)           _require_flag_val "$1" "${2:-}"; OPT_TEAM="$2"; shift 2 ;;
+    --repo)           _require_flag_val "$1" "${2:-}"; OPT_REPO="$2"; shift 2 ;;
+    --harness)        _require_flag_val "$1" "${2:-}"; OPT_HARNESS="$2"; shift 2 ;;
     --skip-pre) SKIP_PRE=true; shift ;;
     --skip-post) SKIP_POST=true; shift ;;
     --pre-model)      _require_flag_val "$1" "${2:-}"; CLI_PRE_MODEL="$2"; shift 2 ;;
@@ -132,6 +108,54 @@ if ! [[ "$ESCALATE_AFTER" =~ ^[1-9][0-9]*$ ]]; then
   echo "Error: --escalate-after must be a positive integer (got '$ESCALATE_AFTER')" >&2
   exit 1
 fi
+
+# The record of this run, before anything asks for a memory (record.sh). 125 if the run
+# may not begin: then nothing is made and nothing is started.
+# shellcheck source=record.sh
+source "$LOOP_LIB_DIR/record.sh"
+begin_run "$OPT_TEAM" "$OPT_REPO" "$OPT_HARNESS"
+
+# Resolve the EXTERNAL knowledge dir up front — feature work artifacts
+# (plan/worklog/state) live there, NOT in the orchestrator package, so the
+# package stays read-only across projects.
+# 125: this session may use none. Then nothing is started, and no other place searched.
+aw_kdir_code=0
+KDIR="$(scripts/agentware config --knowledge-dir-only 2>/dev/null)" || aw_kdir_code=$?
+if [[ $aw_kdir_code -eq 125 ]]; then
+  scripts/agentware config --knowledge-dir-only || true
+  exit 125
+fi
+# The settings lead to no memory: each command would refuse, so the run does not begin.
+# With a record that was asked already.
+if [[ -n "$KDIR" && -z "${RUN_RECORD:-}" ]]; then
+  _place="$(scripts/agentware whereami 2>&1 >/dev/null)" || [[ $? -ne 125 ]] || {
+    echo "$_place"
+    exit 125
+  }
+fi
+# Where the hooks log too: the second line. Empty without a knowledge dir.
+LOGS_DIR=""
+[[ -z "$KDIR" ]] || LOGS_DIR="$(scripts/aw-knowledge-dir logs 2>/dev/null | sed -n 2p || true)"
+
+# Find the feature's work directory. Preference order:
+#   1. <knowledge-dir>/work/<feature>   (the normal location for project work)
+#   2. docs/design/<feature>            (in-repo, for developing agentware itself)
+if [[ -n "$KDIR" ]] && [[ -d "$KDIR/work/$FEATURE" ]]; then
+  DOCS_DIR="$KDIR/work/$FEATURE"
+elif [[ -d "docs/design/$FEATURE" ]]; then
+  DOCS_DIR="docs/design/$FEATURE"
+else
+  echo "Error: Could not find a work directory for feature '$FEATURE'"
+  if [[ -n "$KDIR" ]]; then
+    echo "Searched: $KDIR/work/$FEATURE, docs/design/$FEATURE"
+    echo "Create a plan first (the agentware-planner writes to $KDIR/work/$FEATURE/plan.md)."
+  else
+    echo "Searched: docs/design/$FEATURE"
+    echo "The knowledge dir is not configured — run onboarding first (scripts/agentware config)."
+  fi
+  exit 1
+fi
+STATE_DIR="$DOCS_DIR/.loop"
 
 # Env opt-out for the live terminal auto-stream (equivalent to --no-stream).
 [[ -n "${AGENTWARE_NO_STREAM:-}" ]] && NO_STREAM=true

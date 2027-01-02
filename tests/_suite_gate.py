@@ -83,7 +83,24 @@ TIERS = ("unit", "gates", "integration", "e2e")
 #: its place by itself. `share_errors`: each module stands in exactly one, or nothing runs.
 #: As one run `integration` took 38 minutes of GitHub's Mac on 29 December 2026 while the
 #: other cores had nothing to do, more than half of it for one table, `test_private_stays`.
+#: `unit` took 39 minutes on 31 December 2026; "saving" is half of that. "typed", what a
+#: person types in real processes, is half of what was left of `integration` then.
 SHARES = {
+    "unit": {
+        "saving": (
+            "tests.unit.ops.test_saveadded",
+            "tests.unit.ops.test_savehidden",
+            "tests.unit.ops.test_savekeys",
+            "tests.unit.ops.test_savelook",
+            "tests.unit.ops.test_savemerge",
+            "tests.unit.ops.test_saver",
+            "tests.unit.ops.test_saver_stopped",
+            "tests.unit.ops.test_savesend",
+            "tests.unit.ops.test_shelfcopy",
+            "tests.unit.ops.test_typedword",
+        ),
+        "rest": None,
+    },
     "integration": {
         "table": ("tests.integration.test_private_stays",),
         "saving": (
@@ -91,6 +108,20 @@ SHARES = {
             "tests.integration.test_no_lock_no_write",
             "tests.integration.test_private_inside",
             "tests.integration.test_two_clones",
+        ),
+        "typed": (
+            "tests.integration.test_lock_matrix",
+            "tests.integration.test_older_engine",
+            "tests.integration.test_own_places",
+            "tests.integration.test_printed_lines",
+            "tests.integration.test_refused_half_way",
+            "tests.integration.test_renamed_team",
+            "tests.integration.test_setup",
+            "tests.integration.test_setup_before",
+            "tests.integration.test_setup_old_memory",
+            "tests.integration.test_setup_session",
+            "tests.integration.test_writers_save",
+            "tests.integration.test_wrong_place",
         ),
         "rest": None,
     },
@@ -115,10 +146,17 @@ def share_modules(tier, share, root=None):
     return [module for module in tier_modules(tier, root) if module not in named]
 
 
-def share_errors(root=None):
-    """What is wrong with SHARES: a module in no share or in two, say."""
+def _files(modules):
+    """The names of their files, each once: two folders can have one of the same name."""
+    return list(dict.fromkeys(module.rsplit(".", 1)[1] + ".py" for module in modules))
+
+
+def share_errors(root=None, tiers=None):
+    """What is wrong with SHARES, or with these tiers of it: a module in no share or in
+    two, say."""
     errors = []
-    for tier, shares in SHARES.items():
+    for tier in tiers or SHARES:
+        shares = SHARES[tier]
         there = tier_modules(tier, root)
         runs = {share: share_modules(tier, share, root) for share in shares}
         placed = [module for modules in runs.values() for module in modules]
@@ -128,6 +166,13 @@ def share_errors(root=None):
                    for module in sorted(set(placed) - set(there))]
         errors += ["the share %s of the tier %s has no module" % (share, tier)
                    for share in shares if not runs[share]]
+        # A share finds its modules by the names of their files, in every folder.
+        where = {}
+        for share, modules in runs.items():
+            for module in modules:
+                where.setdefault(_files([module])[0], {})[module] = share
+        errors += ["%s: files of this name in the tier %s stand in two shares" % (name, tier)
+                   for name, at in sorted(where.items()) if len(set(at.values())) > 1]
     return errors
 
 
@@ -184,8 +229,7 @@ def run_in_process(tier, module, emit_path, share=None):
     else:
         # By folder also for a share: so a module that needs the real programs leaves
         # itself out (`leave_to_start_yml`), which it does not if it is named.
-        patterns = ["test*.py"] if not share else [
-            name.rsplit(".", 1)[1] + ".py" for name in share_modules(tier, share, os.getcwd())]
+        patterns = _files(share_modules(tier, share, os.getcwd())) if share else ["test*.py"]
         suite = _ut.TestSuite(loader.discover(
             start_dir=os.path.join("tests", tier), pattern=pattern, top_level_dir=".")
             for pattern in patterns)
@@ -276,7 +320,7 @@ def gate_tier(tier, ledger_path=None, root=None, share=None):
     data = load_ledger(ledger_path)
     errors, rows = schema_errors(data), data.get("rows", [])
     if share:
-        wrong = share_errors(root)
+        wrong = share_errors(root, [tier])
         if wrong:
             return [("SHARES", "nothing was run", e) for e in wrong], 0, [], "", ""
         mine = tuple(module + "." for module in share_modules(tier, share, root))

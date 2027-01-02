@@ -19,7 +19,8 @@ import urllib.parse
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler
 
-from agentware_dashboard import confine, routes
+from agentware_dashboard import confine, routes, toolkit
+from agentware_lib.core import startrecord
 
 
 class DashboardHandler(BaseHTTPRequestHandler):
@@ -118,7 +119,12 @@ class DashboardHandler(BaseHTTPRequestHandler):
         if handler is None:
             return self._not_found()
         try:
+            refused = toolkit.refusal(self.kdir)
+            if refused:
+                return self._send_json(HTTPStatus.FORBIDDEN, {"error": refused})
             status, payload = handler(self, **params)
+        except startrecord.Refused as refused:  # a link leads into another memory
+            return self._send_json(HTTPStatus.FORBIDDEN, {"error": str(refused)})
         except Exception as exc:  # never leak a stack trace to the client
             return self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR,
                                    {"error": "internal error",

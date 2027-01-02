@@ -36,6 +36,7 @@ import re
 import sys
 
 import agentware_lib.core.config as config
+import agentware_lib.core.config.sessionplace as sessionplace
 import agentware_lib.core.dates as dates
 import agentware_lib.core.foreignfolder as foreignfolder
 import agentware_lib.core.frontmatter as frontmatter
@@ -50,6 +51,7 @@ import agentware_lib.knowledge.index as index
 # line of output — holding the global index lock across file I/O and rendering
 # that touch no index at all.
 from agentware_lib.core.config import require_knowledge_dir
+import agentware_lib.core.kblayout as kblayout
 from agentware_lib.knowledge.index import (
     _index_lock, load_index, parse_tags, save_index)
 import agentware_lib.knowledge.curation.curationrender as curationrender
@@ -132,7 +134,7 @@ def _ingest_docs_adapter(path, extra_tags=None):
     stays = there.stays()
     rejected += [{"source_ref": rel, "reason": stays[rel]} for rel in there.links
                  if os.path.isdir(os.path.join(path, rel))]
-    for root, dirs, files in linkedpath.walk(path):
+    for root, dirs, files in linkedpath.walk(path, sessionplace.may_read):
         dirs.sort()
         for fn in sorted(files):
             if fn.endswith(".md"):
@@ -142,6 +144,7 @@ def _ingest_docs_adapter(path, extra_tags=None):
         if rel in stays:
             rejected.append({"source_ref": rel, "reason": stays[rel]})
             continue
+        sessionplace.may_read(abs_path)  # a memory can lie further down, or behind a link
         try:
             with open(abs_path, "r", encoding="utf-8") as f:
                 text = f.read()
@@ -321,23 +324,22 @@ def _ingest_write_staging(kdir, source, candidates):
     Lives under `logs/ingest-<source>/`: nobody has chosen these texts yet, and
     `logs/` never leaves this computer. Rewritten deterministically each run; what
     an older memfor has put below `work/`, which goes to everybody, is taken away.
-    Returns the staging dir (knowledge-dir-relative).
+    Returns the staging dir as a message calls it.
     """
-    name = "ingest-%s" % source
-    before = os.path.join(kdir, "work", name)
+    name = "logs/ingest-%s" % source
+    before = os.path.join(kdir, "work", "ingest-%s" % source)
     if os.path.isfile(os.path.join(before, "candidates.jsonl")):
         wholefile.remove(os.path.join(before, "candidates.jsonl"))
         wholefile.remove_tree(os.path.join(before, "previews"), ignore_errors=True)
         with contextlib.suppress(OSError):  # something else lies there
             os.rmdir(before)
-    rel_dir = os.path.join("logs", name)
-    abs_dir = os.path.join(kdir, rel_dir)
-    previews = os.path.join(abs_dir, "previews")
+    candidates_file = kblayout.log_file(kdir, name + "/candidates.jsonl")
+    previews = os.path.join(os.path.dirname(candidates_file), "previews")
     if os.path.isdir(previews):
         wholefile.remove_tree(previews, ignore_errors=True)
     os.makedirs(previews, exist_ok=True)
     wholefile.write_whole(
-        os.path.join(abs_dir, "candidates.jsonl"),
+        candidates_file,
         "".join(json.dumps(c, ensure_ascii=False, sort_keys=True) + "\n"
                 for c in candidates))
     for c in candidates:
@@ -351,7 +353,7 @@ def _ingest_write_staging(kdir, source, candidates):
                ", ".join(c["tags"]) or "_(none)_", c["content"]))
         wholefile.write_whole(
             os.path.join(previews, "%s.md" % (c["topic"] or "_empty")), preview)
-    return rel_dir.replace(os.sep, "/")
+    return kblayout.shown_log(kdir, name)
 
 
 def _ingest_emit_metric(kdir, source, counts, ts=None):
@@ -363,9 +365,7 @@ def _ingest_emit_metric(kdir, source, counts, ts=None):
     try:
         rec = {"event": "ingestion", "source": source, "ts": ts or dates.utc_now_iso()}
         rec.update(counts)
-        logs = os.path.join(kdir, "logs")
-        os.makedirs(logs, exist_ok=True)
-        with open(os.path.join(logs, "metrics.jsonl"), "a",
+        with open(kblayout.log_file(kdir, "logs/metrics.jsonl"), "a",
                   encoding="utf-8", newline="\n") as f:
             f.write(json.dumps(rec, ensure_ascii=False, sort_keys=True) + "\n")
     except OSError:

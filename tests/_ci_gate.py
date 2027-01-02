@@ -73,6 +73,7 @@ if HERE not in sys.path:
 from _start_profile import (  # noqa: E402,F401  (handed on)
     ALONE_ON_WINDOWS, NEEDS_REAL_PROGRAMS, START_MODULES, START_PARTS, SYSTEMS,
     leave_to_start_yml, part_of, runs_beside, system_name)
+from _parity_sweep import SHARES as SWEEP_SHARES  # noqa: E402
 from _suite_gate import SHARES  # noqa: E402
 
 #: The profiles a stage can belong to. `full` is what CI and a contributor run;
@@ -83,7 +84,7 @@ from _suite_gate import SHARES  # noqa: E402
 FULL = "full"
 BOOTSTRAP = "bootstrap"
 #: What must hold on macOS, Linux AND Windows, with the real harness programs:
-#: `.github/workflows/start.yml` runs it in one job per system, on Windows in two.
+#: `.github/workflows/start.yml` runs it, on macOS and Windows in several jobs.
 START = "start"
 PROFILES = (FULL, BOOTSTRAP, START)
 
@@ -100,16 +101,19 @@ SUITE_TIERS = ("unit", "gates", "integration", "e2e")
 #: the id of each part and a last job that asks `verdict`. Every stage of `full`
 #: stands in exactly one part, or `--part` runs nothing (`part_errors`). On one Mac
 #: the sweep shared three cores with the tiers, and a limit inside a test fell.
-#: Minutes on GitHub's Mac on 28 December 2026, of commits 1059a74 and 61ddb7d.
+#: Sweep and wide are two parts each since 31 December 2026, when they took 41 and 43 of
+#: the 45 minutes. `ci.yml` lets the second one wait, so three Macs are still enough.
 PARTS = {
-    "sweep": ("parity-sweep",),                                     # 13.0, 11.4
-    "unit": ("steering-lint", "module-manifest", "ceilings",        # 10.7, 10.7
-             "layer-direction", "test-ownership", "parity", "parity-probes",
-             "portability", "object-store", "neutrality-redaction",
-             "body-differ", "constant-differ", "solo-parity", "commit-series",
-             "modularity-negative", "bootstrap", "suite-unit"),
-    "wide": ("suite-gates", "suite-integration-table",
-             "suite-integration-saving", "suite-integration-rest", "suite-e2e"),
+    "sweep-first": ("parity-sweep-first",),
+    "unit": ("steering-lint", "module-manifest", "ceilings", "layer-direction",
+             "test-ownership", "parity", "parity-probes", "portability", "object-store",
+             "neutrality-redaction", "body-differ", "constant-differ", "solo-parity",
+             "commit-series", "modularity-negative", "bootstrap", "suite-unit-saving",
+             "suite-unit-rest"),
+    "wide-first": ("suite-integration-table", "suite-integration-saving"),
+    "sweep-rest": ("parity-sweep-rest",),
+    "wide-rest": ("suite-gates", "suite-integration-typed", "suite-integration-rest",
+                  "suite-e2e"),
 }
 
 
@@ -141,6 +145,22 @@ def _start_stages():
                systems, module in NEEDS_REAL_PROGRAMS,
                runs_beside(module, system_name()))
         for module, systems, reason in START_MODULES
+    ]
+
+
+def _sweep_stages():
+    """The parity sweep, one stage for each share of its rows (`SHARES` there)."""
+    return [
+        _stage("parity-sweep-" + share, "parity mutation sweep (share %s)" % share,
+               ("python3", "tests/_parity_sweep.py", "--share", share, "--jobs", "4"),
+               (FULL,),
+               "THE proof behind the parity ledger: each row's mutation is "
+               "applied in a throwaway clone and its named test must go RED. "
+               "The first run of this stage found eight rows whose named test "
+               "could not observe the capability at all and one capability "
+               "nothing guarded. All shares together hold every curated row.",
+               beside=True)
+        for share in SWEEP_SHARES
     ]
 
 
@@ -217,15 +237,6 @@ STAGES = tuple(
                "row's own test. Milliseconds, no clone -- it catches a probe "
                "gone stale from a rename before the sweep spends five minutes "
                "reporting the same thing as a no-op."),
-        _stage("parity-sweep", "parity mutation sweep (every curated row)",
-               ("python3", "tests/_parity_sweep.py", "--all", "--jobs", "4"),
-               (FULL,),
-               "THE proof behind the parity ledger: each row's mutation is "
-               "applied in a throwaway clone and its named test must go RED. "
-               "Costs ~5 minutes and is worth it -- the first run of this stage "
-               "found eight rows whose named test could not observe the "
-               "capability at all and one capability nothing guarded.",
-               beside=True),
         _stage("portability", "portability gate (under the debt ratchet)",
                ("python3", "tests/_portability_gate.py", "--debt"), (FULL,),
                "The shipped tree is vendor- and operator-neutral across all "
@@ -298,7 +309,7 @@ STAGES = tuple(
                "The health sequence itself: --help renders, init scaffolds, "
                "index validate passes, recall answers, audit is clean -- all "
                "against a temp HOME so the operator's real config is untouched."),
-    ] + _suite_stages() + _start_stages()
+    ] + _sweep_stages() + _suite_stages() + _start_stages()
 )
 
 #: TASK 78's OWN WORDS -> the stages that discharge them. The task names eight
@@ -314,7 +325,7 @@ TASK_COVERAGE = (
     # what makes dropping any of them fail by name instead of by silence.
     ("the portability gate",
      ("portability", "object-store", "neutrality-redaction")),
-    ("the parity gate", ("parity", "parity-probes", "parity-sweep")),
+    ("the parity gate", ("parity", "parity-probes", *(s["id"] for s in _sweep_stages()))),
     ("the body differ", ("body-differ",)),
     ("the constant differ", ("constant-differ",)),
     ("the modularity ratchet",

@@ -1,5 +1,6 @@
 usage: agentware team create [-h] [--format {text,json}] [--name NAME]
                              [--handle HANDLE] [--no-set-default]
+                             [--repo REPO]
                              [NAME]
 
 positional arguments:
@@ -11,3 +12,5 @@ options:
   --name NAME           the same as NAME
   --handle HANDLE       caller handle (default: resolved)
   --no-set-default      do NOT persist AGENTWARE_TEAM/ORG_ROOT to config
+  --repo REPO           which of your repositories, by its name in
+                        ~/.memfor/settings.json (default: the only one)

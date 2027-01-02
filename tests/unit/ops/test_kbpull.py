@@ -473,7 +473,7 @@ class PullFromAServerTest(SendTestCase):
     def test_the_server_is_asked_before_the_lock_is_taken(self):
         """A slow server must not make every save of this memory wait."""
         self.he({"teams/ops/work/n.md": "his\n"})
-        order, fetch, lock = [], saveserver.fetch, indexlock.lock_if_there
+        order, fetch, lock = [], saveserver.fetch, indexlock.lock_for_git
 
         def asked(*a):
             order.append("fetch")
@@ -484,7 +484,7 @@ class PullFromAServerTest(SendTestCase):
             return lock(folder)
 
         with mock.patch.object(saveserver, "fetch", asked), \
-                mock.patch.object(indexlock, "lock_if_there", locked):
+                mock.patch.object(indexlock, "lock_for_git", locked):
             self.assertEqual(self.pull()[0], 0)
         self.assertEqual(order, ["fetch", "lock"])
         self.assertEqual(self.read("teams/ops/work/n.md"), b"his\n")

@@ -33,6 +33,7 @@ import os
 import sys
 
 import agentware_lib.core.dates as dates
+import agentware_lib.core.kblayout as kblayout
 
 
 DREAM_JOURNAL_REL = os.path.join("logs", "dream-journal.md")
@@ -75,12 +76,10 @@ def _dream_write_failure_capture(kdir, started, step, text):
     aborts the cycle. Returns the relative log path on success, else None."""
     try:
         rel = _dream_failure_log_rel(started)
-        path = os.path.join(kdir, rel)
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "a", encoding="utf-8", newline="\n") as f:
+        with open(kblayout.log_file(kdir, rel), "a", encoding="utf-8", newline="\n") as f:
             f.write("===== dream %s step %s =====\n" % (started, step))
             f.write(text if text.endswith("\n") else text + "\n")
-        return rel
+        return kblayout.shown_log(kdir, rel)
     except OSError:
         return None
 
@@ -88,8 +87,7 @@ def _dream_write_failure_capture(kdir, started, step, text):
 def _dream_write_journal(kdir, cycle):
     """Append one entry to logs/dream-journal.md (gitignored; best-effort)."""
     try:
-        path = os.path.join(kdir, DREAM_JOURNAL_REL)
-        os.makedirs(os.path.dirname(path), exist_ok=True)
+        path = kblayout.log_file(kdir, DREAM_JOURNAL_REL)
         new = not os.path.exists(path)
         with open(path, "a", encoding="utf-8", newline="\n") as f:
             if new:
@@ -150,9 +148,7 @@ def _dream_emit_metric(kdir, cycle):
         fp = _dream_change_fp(kdir)
         if fp:
             rec["change_fp"] = fp
-        logs = os.path.join(kdir, "logs")
-        os.makedirs(logs, exist_ok=True)
-        with open(os.path.join(logs, "metrics.jsonl"), "a",
+        with open(kblayout.log_file(kdir, "logs/metrics.jsonl"), "a",
                   encoding="utf-8", newline="\n") as f:
             f.write(json.dumps(rec, ensure_ascii=False, sort_keys=True) + "\n")
     except OSError:

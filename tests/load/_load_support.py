@@ -1,8 +1,9 @@
 """Computers, a server and a judge for the load programs in this folder.
 
 They are no unit tests: each takes minutes, so they are run by hand before a release,
-through `tests/clean.sh`, on macOS or Linux. Notes are written by the real program, one
-process for each command, and the judge asks git on the server and nobody else.
+through `tests/clean.sh`, on macOS or Linux; with `--chats` once more, in chats of memfor.
+Notes are written by the real program, one process for each command, and the judge asks git
+on the server and nobody else.
 """
 
 import json
@@ -13,6 +14,8 @@ import subprocess
 import sys
 import tempfile
 import time
+
+import _load_chats as chats
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
 AGENTWARE = [sys.executable, os.path.join(ROOT, "scripts", "agentware")]
@@ -69,7 +72,7 @@ class Server:
             put(os.path.join(at, ".initialized"), b"x\n")
             put(os.path.join(at, ".gitignore"), IGNORED)
         put(os.path.join(first, "teams", "registry.json"), json.dumps({
-            "version": 1, "members": [], "teams": [
+            "version": 1, "members": [{"user": "ana", "team": t} for t in teams], "teams": [
                 {"name": t, "path": "teams/" + t, "created": "2026-01-01"} for t in teams]},
             indent=2).encode() + b"\n")
         self.by_hand(first, "the memory")
@@ -110,7 +113,8 @@ class Server:
 
 
 def environment(home, clone="", team=""):
-    """What a command inherits on this computer. No clone: the settings decide."""
+    """What a command inherits on this computer. No clone: the settings decide. With
+    `--chats` it is a command of the chat of this team."""
     env = {k: v for k, v in os.environ.items()
            if not k.startswith(("AGENTWARE_", "MEMFOR_", "GIT_", "XDG_", "CLAUDE", "CODEX"))}
     os.makedirs(home, exist_ok=True)
@@ -119,7 +123,8 @@ def environment(home, clone="", team=""):
             b"[user]\n\tname = ana\n\temail = ana@example.invalid\n")
     env.update(HOME=home, AGENTWARE_USER_HANDLE="ana", PYTHONDONTWRITEBYTECODE="1")
     if clone:
-        env.update(AGENTWARE_ORG_ROOT=clone, AGENTWARE_TEAM=team)
+        env.update(chats.opened(env, clone, team) if chats.wanted() else
+                   {"AGENTWARE_ORG_ROOT": clone, "AGENTWARE_TEAM": team})
     return env
 
 
@@ -191,6 +196,9 @@ def main(program, name):
     if not os.environ.get("AGENTWARE_TESTS_CLEAN"):
         print("%s: start it with tests/clean.sh" % name)
         return 2
+    if "--chats" in sys.argv:
+        sys.argv.remove("--chats")
+        os.environ[chats.SWITCH], name = "1", name + ", in chats"
     folder = os.path.realpath(tempfile.mkdtemp(prefix="load-"))
     begun = time.time()
     faults, facts = program(folder)

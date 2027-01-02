@@ -19,7 +19,7 @@ agentware_lib.core.kblayout, with the rest of the KB layout); the plan path +
 atomic write (-> agentware_lib.ops.planauthor.planedit); and any WRITER it guards
 — every one of those lives in its own module and is named here only as a gate
 TARGET.
-Layer deps: features.migratecmd -> core (config, dates, kblayout) +
+Layer deps: features.migratecmd -> core (config, config.sessionplace, dates, kblayout) +
 ops.planauthor.planedit (the atomic `.schema` write) — ALL DOWNWARD. The interlock
 stays homed in features because the bodies it schedules reach across ops AND
 features, and knowledge -> ops / knowledge -> features are the upward edges the
@@ -65,9 +65,11 @@ import os
 import sys
 
 import agentware_lib.core.config as config
+import agentware_lib.core.config.sessionplace as sessionplace
 import agentware_lib.core.dates as dates
 import agentware_lib.core.kblayout as kblayout
 import agentware_lib.knowledge.index as index
+import agentware_lib.ops.nightround as nightround
 import agentware_lib.ops.planauthor.planedit as planedit
 # The schema-sidecar READER moved DOWN to core.kblayout at task 39, beside the
 # SCHEMA_REL name it reads, and is re-exported here so `CLI._kb_schema_read` and
@@ -169,8 +171,7 @@ def _kb_pending_migrations(kdir):
 def _kb_journal_migration(kdir, record):
     """Append one JSON line to <kdir>/logs/migrations.jsonl (best-effort audit)."""
     try:
-        path = os.path.join(kdir, _KB_MIGRATION_JOURNAL_REL)
-        os.makedirs(os.path.dirname(path), exist_ok=True)
+        path = kblayout.log_file(kdir, _KB_MIGRATION_JOURNAL_REL)
         with open(path, "a", encoding="utf-8", newline="\n") as f:
             f.write(json.dumps(record, ensure_ascii=False) + "\n")
     except OSError as exc:
@@ -385,13 +386,16 @@ def _kb_predispatch_gate(args):
     + auto-apply of ADDITIVE migrations FIRST (the on-first-CLI-use trigger), for
     every writer EXCEPT the migration-runner verbs (the auto-apply subset). No-op
     for readers and for an unconfigured/uninitialized KB. Returns an exit code to
-    short-circuit, else None."""
+    short-circuit, else None. Raises startrecord.Refused if this session may not write."""
     func = getattr(args, "func", None)
     if func not in _kb_writer_funcs():
         return None
+    if getattr(args, "command", None) == "dream" and nightround.goes_round():
+        return None   # each of its visits comes here by itself
     kdir = config.resolve_knowledge_dir()
     if not kdir or not os.path.isdir(kdir):
         return None
+    sessionplace.may_write(kdir)   # refused before the first line, and again under the lock
     if not os.path.isfile(os.path.join(kdir, kblayout.SENTINEL_REL)):
         return None   # uninitialized: init/onboarding path — never migrate
     cur = _kb_schema_read(kdir)

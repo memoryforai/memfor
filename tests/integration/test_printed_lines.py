@@ -6,19 +6,22 @@ word NAME asks for something: there a person puts in what the answer lists. Afte
 next note arrives where the answer has promised it.
 """
 
+import json
 import os
 import re
 import shlex
 import shutil
 import subprocess
 import unittest
+from unittest import mock
 
 from tests.integration._two_clones_support import BASH, LedTestCase
 
 import agentware_lib.core.say as say
 
 #: The program stands in quotes on Windows, and wherever its folder has a space.
-LINE = re.compile(r"  ((?:git|'[^'\n]*agentware'|\S*agentware) \S.*?)(?=  |\n|$)")
+LINE = re.compile(
+    r"  ((?:git|(?:& )?'[^'\n]*agentware(?:\.cmd)?'|\S*agentware(?:\.cmd)?) \S.*?)(?=  |\n|$)")
 FOLDER = re.compile(r"in a terminal, in the folder (.+?):(?=  |\n)")
 OPS = "teams/ops/"
 #: Settings of a person that change what `git pull`, `git merge` and `git push` do.
@@ -38,7 +41,7 @@ class PrintedLinesTest(LedTestCase):
 
     def test_each_line_works_as_it_is_printed(self):
         """Every `way_…` of this class; then no git line of the table is left."""
-        self.seen = []
+        self.seen, self.turn = [], 0
         for way in [name for name in dir(self) if name.startswith("way_")]:
             with self.subTest(way=way):
                 self.setUp()
@@ -61,11 +64,12 @@ class PrintedLinesTest(LedTestCase):
         self.seen.append(line)
         line = line.replace("NAME", name) if name else line
         if " kb-git branch " in line:
-            code, said = self.ana.person(*shlex.split(line)[1:])
+            code, said = self.ana.person(*shlex.split(line)[1 + line.startswith("& "):])
             self.assertEqual(code, 0, said)
             return said
         if not line.startswith("git "):
-            return self.ana.typed(line)
+            self.turn += 1          # on Windows in PowerShell and in Git Bash, in turn
+            return self.ana.typed(line, powershell=self.turn % 2 or line.startswith("& "))
         folder = FOLDER.search(text)
         self.assertIsNotNone(folder, text)
         folder = folder[1].strip("'")
@@ -113,6 +117,15 @@ class PrintedLinesTest(LedTestCase):
         self.type_all(self.says("taken back"))
         self.goes_on("new")
 
+    def way_added_against_the_ignore_list(self):
+        name = OPS + "work/p/a list.log"
+        self.ana.write(OPS + "work/p/.gitignore", b"*.log\n")
+        self.ana.write(name, b"wanted\n")
+        self.ana.git("add", "-f", name)
+        self.type_all(self.says("your ignore list names it"))
+        self.goes_on("new")
+        self.assertEqual(self.there(name), b"wanted\n")
+
     def way_new_name_there(self):
         self.there_do("branch", "-m", "main", "trunk")
         self.there_do("symbolic-ref", "HEAD", "refs/heads/trunk")
@@ -124,6 +137,21 @@ class PrintedLinesTest(LedTestCase):
         self.there_do("symbolic-ref", "HEAD", "refs/heads/nothing")
         self.type_all(self.says("It has: trunk"), "trunk")
         self.goes_on("new", branch="trunk")
+
+    def way_not_in_the_member_list(self):
+        """The line names the memory, because this computer may know several."""
+        rows = {"teams": [{"name": "ops"}], "members": [{"user": "ben", "team": "ops"}]}
+        self.ana.write("teams/registry.json", json.dumps(rows).encode())
+        self.ana.git("add", "-A")
+        self.ana.git("commit", "-q", "-m", "a member list")
+        with mock.patch.dict(self.ana.env, AGENTWARE_USER_HANDLE="ana"):
+            text = self.says("you are not in the member list")
+        line = self.lines(text)[0]
+        self.assertIn(" --repo ", line)
+        self.type_it(line.replace("HANDLE", "ana"), text, "ops")
+        there = json.loads(self.ana.read("teams/registry.json"))["members"]
+        self.assertEqual(sorted(row["user"] for row in there), ["ana", "ben"])
+        self.goes_on("new")
 
     def way_empty_server(self):
         self.hub = self.hub[:-len("hub.git")] + "new.git"

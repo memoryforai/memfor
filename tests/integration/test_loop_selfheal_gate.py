@@ -495,6 +495,18 @@ class SelfHealGateLoopTest(unittest.TestCase):
                          "bypass over an un-audited diff:\n%s" % out)
         self.assertNotIn("fully complete", out, out)
 
+    def test_a_plan_that_goes_during_the_review_is_not_done(self):
+        """The one round ends well, but the plan is gone by then. Without a look the stamp
+        was left out in silence and the run said that it was complete."""
+        proc = self._run(self._env(
+            FAKE_FIXABLE="1", FAKE_FIXER_BREAKS_PLAN="1",
+            AGENTWARE_REVIEW_DIFF_FILES_OVERRIDE="scripts/agentware"))
+        self.assertEqual(proc.returncode, 1, proc.stdout)
+        self.assertIn("auto-remediating", proc.stdout)
+        self.assertNotIn("BLOCKED", proc.stdout)
+        self.assertIn("the plan of this run is gone or empty", proc.stdout)
+        self.assertNotIn("fully complete", proc.stdout)
+
     def test_mid_run_commit_vanishing_diff_blocks_clean_stamp(self):
         # Remediation round 9 (novel-input-edge-cases): the gate re-resolves
         # `git diff $diff_range` FRESH each round with no non-empty

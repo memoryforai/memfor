@@ -18,6 +18,8 @@ if SCRIPTS not in sys.path:
     sys.path.insert(0, SCRIPTS)
 
 import agentware_lib.core.config as config  # noqa: E402
+import agentware_lib.core.config.sessionplace as sessionplace  # noqa: E402
+import agentware_lib.core.filelock as filelock  # noqa: E402
 import agentware_lib.core.placecheck as placecheck  # noqa: E402
 
 #: What one `recall`, one `index rebuild` and the hooks leave in an empty folder.
@@ -162,6 +164,38 @@ class LookTest(PlaceTestCase):
     @mock.patch.object(placecheck.os, "walk", side_effect=PermissionError)
     def test_what_cannot_be_read_is_not_called_empty(self, _walk):
         self.assertTrue(placecheck.holds_something(self.folder("teams", "shut")))
+
+
+class StillThereTest(PlaceTestCase):
+    """Asked by a writer that has waited for its lock."""
+
+    def setUp(self):
+        super().setUp()
+        self.addCleanup(placecheck._FOUND.clear)
+        self.list_teams("ops", "ui")
+        self.put("teams/ui/.team-id", "id-ui\n")
+        self.old = os.path.join(self.root, "teams", "ui")
+
+    def rename(self):
+        """What git leaves: the lists that are made here."""
+        self.put("teams/ux/.team-id", "id-ui\n")
+        self.put("teams/ui/index.json")
+        os.unlink(os.path.join(self.old, ".team-id"))
+        self.list_teams("ops", "ux")
+
+    def test_the_team_has_left_meanwhile(self):
+        self.assertIsNone(self.team("ui"))
+        placecheck.still_there(self.old)
+        self.rename()
+        with self.assertRaises(placecheck.Gone) as caught:
+            placecheck.still_there(self.old)
+        wrong = caught.exception.wrong
+        self.assertEqual((wrong.team, wrong.key, wrong.by_env), ("ui", "AGENTWARE_TEAM", False))
+        self.assertIsInstance(caught.exception, filelock.NoLock)
+
+    def test_a_folder_that_look_has_not_found_is_no_matter_of_this(self):
+        """Whoever makes a team writes into an empty folder."""
+        placecheck.still_there(os.path.join(self.root, "teams", "fresh"))
 
 
 class LineTest(PlaceTestCase):

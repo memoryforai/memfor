@@ -20,9 +20,9 @@ SAVING_PROBES = {
     },
     "kb:one-table-of-sentences": {
         "kind": "replace",
-        "path": "scripts/agentware_lib/core/say.py",
-        "find": "    return \" \".join(quote(w) for w in words)",
-        "replace": "    return \" \".join(words)"
+        "path": "scripts/agentware_lib/core/typedline.py",
+        "find": "+ [quote(w) for w in others])",
+        "replace": "+ others)"
     },
     "kb:no-lock-no-write": {
         "kind": "replace",
@@ -137,9 +137,9 @@ SAVING_PROBES = {
     },
     "kb:a-text-that-git-does-not-have-lies-on-the-shelf": {
         "kind": "replace",
-        "path": "scripts/agentware_lib/ops/shelf.py",
-        "find": "    if not _PLAIN_ID.fullmatch(number) or notenames.bad_name(number):",
-        "replace": "    if False:"
+        "path": "scripts/agentware_lib/core/teamid.py",
+        "find": "    if _PLAIN.fullmatch(number) and not notenames.bad_name(number):",
+        "replace": "    if True:"
     },
     "kb:a-copy-goes-when-the-server-has-its-text": {
         "kind": "replace",
@@ -363,5 +363,11 @@ SAVING_PROBES = {
         "path": "scripts/agentware_lib/ops/saveindex.py",
         "find": "        if work and work.work != \"merge\":",
         "replace": "        if False:"
+    },
+    "kb:a-note-follows-its-team": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/ops/fetchedlook.py",
+        "find": "    if not number:\n        return team",
+        "replace": "    if True:\n        return team"
     },
 }

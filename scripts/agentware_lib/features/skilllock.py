@@ -52,7 +52,7 @@ import os
 import re
 import shutil
 
-from agentware_lib.core.config import HOME_CONFIG
+import agentware_lib.core.config as config
 from agentware_lib.core.dates import utc_now_iso
 from agentware_lib.core.gitio import _git
 from agentware_lib.core.linkedpath import is_link
@@ -74,13 +74,14 @@ def _skill_lock_path():
     Default `~/.agentware/skills.lock.json` (beside HOME_CONFIG), NEVER inside a
     KB (a poisoned pull must not be able to edit its own allowlist). Honors the
     `AGENTWARE_SKILLS_LOCK_PATH` env override (operator/harness-set, NOT reachable
-    over the sync channel) so hermetic tests can redirect it — HOME_CONFIG is
-    bound at import time and cannot be redirected in-process.
+    over the sync channel) so hermetic tests can redirect it. HOME_CONFIG is asked of its
+    owner at each call: a command with `--team` takes the settings of that team, and the
+    list that its chats read lies there (`core.cmdline`).
     """
     override = os.environ.get("AGENTWARE_SKILLS_LOCK_PATH")
     if override:
         return os.path.abspath(os.path.expanduser(override))
-    return os.path.join(os.path.dirname(HOME_CONFIG), "skills.lock.json")
+    return os.path.join(os.path.dirname(config.HOME_CONFIG), "skills.lock.json")
 
 
 def _empty_skill_lock():

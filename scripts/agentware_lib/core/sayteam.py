@@ -5,7 +5,7 @@ Owns: wrong_place(), the refusal of every command whose settings lead to no memo
 Does NOT own: whether a setting is wrong (agentware_lib.core.placecheck); which name is
 allowed (agentware_lib.core.teamname); the sentences after a save, and the function that
 builds a line to type (agentware_lib.core.say).
-Layer deps: core -> core only (config, orgkeys, placecheck, say, teamname).
+Layer deps: core -> core only (config, config.oldplace, orgkeys, placecheck, say, teamname).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 Every line that a person is to type stands behind a word and a colon, complete, with
@@ -16,6 +16,7 @@ import difflib
 import os
 
 import agentware_lib.core.config as config
+import agentware_lib.core.config.oldplace as oldplace
 import agentware_lib.core.orgkeys as orgkeys
 import agentware_lib.core.placecheck as placecheck
 import agentware_lib.core.say as say
@@ -23,9 +24,6 @@ import agentware_lib.core.teamname as teamname
 
 SAVED, READ = "Nothing was saved.", "Nothing was read."
 
-#: The option of `config` that changes a setting.
-_OPTION = {config.CONFIG_KEY: "--set-knowledge-dir", orgkeys.ORG_ROOT_KEY: "--set-org-root",
-           orgkeys.ORG_TEAM_KEY: "--set-team"}
 _BESIDE = ("Everybody who can push to this repository can write what your agents read, "
            "and can read all teams in it.\nClose open chats once.")
 
@@ -45,11 +43,20 @@ _SAID = {
     "no id": "{why}\nNothing was changed.",
     "unreadable": "{root}/teams/registry.json cannot be read: {why}.\nNothing was "
                   "changed.",
+    "newer memory": "the folder teams/{team} is there already, and a newer memfor has made it. "
+                    "Update this one.\nNothing was made.",
     "one more": _BESIDE,
+    "next": "To open chats with it, type once:  {setup}",
+    "not entered": "The team {team} stands in the member list, and your settings do not know "
+                   "it: {why}. This enters it:  {enter}",
+    "which repository": "you have {n} repositories: {names}. Say which one:  {again}\n"
+                        "Nothing was made.",
 }
 _LINES = {
     "new_id": ("agentware", "team", "register", "{team}", "--new-id"),
     "pull": ("agentware", "kb-git", "pull"),
+    "setup": ("memfor", "setup"),
+    "enter": ("memfor", "setup", "repo", "{repository}", "{root}"),
 }
 
 
@@ -61,7 +68,8 @@ def said(situation, **parts):
     """One answer, ready to be printed to the error output. A part that is missing
     raises KeyError.
     """
-    lines = {name: say.suggest([word.format(**{"team": "", **parts}) for word in words])
+    values = {"team": "", "repository": "NAME", "root": "", **parts}
+    lines = {name: say.suggest([word.format(**values) for word in words])
              for name, words in _LINES.items()}
     shown = {name: say.shown(value) for name, value in parts.items()}
     return _whole(_SAID[situation].format(**dict(lines, **shown)))
@@ -72,7 +80,7 @@ def _change(wrong, value):
     """The line that puts the wrong setting right, where it stands."""
     if wrong.by_env:
         return say.suggest(["export", "%s=%s" % (wrong.key, value)])
-    return say.suggest(["agentware", "config", _OPTION[wrong.key], value])
+    return say.suggest(["agentware", "config", oldplace.OPTIONS[wrong.key], value])
 
 
 def _another_team(wrong, name):
@@ -100,7 +108,7 @@ def _no_team(wrong, pulled):
 
 
 def _no_memory(wrong):
-    rows = ["your memory is not at %s. Moved? On a drive that is not connected?"
+    rows = ["your memory is not at %s. On a drive that is not connected? Then connect it."
             % say.shown(wrong.missing),
             "If it moved:  " + _change(wrong, "NEW-FOLDER")]
     if wrong.key == config.CONFIG_KEY:
@@ -111,10 +119,15 @@ def _no_memory(wrong):
 
 def wrong_place(wrong, writes):
     """`wrong`: a placecheck.Wrong; `writes`: the refused command would have written.
-    None: nothing was refused, a pull has just looked for the team and not found it.
+    None: nothing was refused, a pull has just looked for the team and not found it. A text:
+    the last sentence of a command that had written something before.
     """
-    rows = _no_memory(wrong) if wrong.team is None else _no_team(wrong, writes is None)
-    ending = {None: [], True: [SAVED], False: [READ]}[writes]
+    if wrong.key is None or isinstance(writes, str):
+        rows = ["the team %s has got another name while this command was waiting.%s" % (
+            say.shown(wrong.team), " Type the command once more." if writes is True else "")]
+    else:
+        rows = _no_memory(wrong) if wrong.team is None else _no_team(wrong, writes is None)
+    ending = {None: [], True: [SAVED], False: [READ]}.get(writes, [writes])
     return _whole("\n".join(rows + ending))
 
 

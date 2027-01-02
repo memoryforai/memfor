@@ -15,7 +15,9 @@ relative name (KB_INDEX_LOCK_REL lives with the rest of the KB layout in
 agentware_lib.core.kblayout, which also gitignores it) -> indexread / core;
 the rebuild orchestrators that TAKE this lock -> indexrebuild.
 Layer deps: knowledge -> core (module-level core.kblayout for KB_INDEX_LOCK_REL,
-core.filelock for the lock and core.config for the memory a command writes), all DOWNWARD. This module is a SINK of the index package: it imports no sibling,
+core.filelock for the lock, core.config for the memory a command writes and
+core.config.sessionplace for whether it may, core.placecheck for whether the team is
+still in its folder), all DOWNWARD. This module is a SINK of the index package: it imports no sibling,
 so it can never participate in an index-internal cycle.
 Fan-in: 1 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
@@ -66,7 +68,9 @@ import threading
 import time
 
 import agentware_lib.core.config as config
+import agentware_lib.core.config.sessionplace as sessionplace
 import agentware_lib.core.filelock as filelock
+import agentware_lib.core.placecheck as placecheck
 from agentware_lib.core.kblayout import KB_INDEX_LOCK_REL
 
 #: So long a writer waits for the one before it, then it is refused. A save takes
@@ -164,8 +168,21 @@ def _release_flock(f):
         pass
 
 
+def _still_mine(kdir, st):
+    """Asked under the lock and not before it: a git merge can put another team into
+    the same folder, or take the team out of it. Whoever waited for that merge would else
+    write into what is left."""
+    try:
+        sessionplace.may_write(kdir)
+        placecheck.still_there(kdir)
+    except BaseException:
+        _release_flock(st["file"])
+        st["file"] = None
+        raise
+
+
 @contextlib.contextmanager
-def _index_lock(kdir):
+def _index_lock(kdir, mine=True):
     """Serialize a `load_index -> mutate -> save_index` critical section.
 
     Re-entrant + thread-safe + cross-process (see the module note above). Acquire
@@ -173,7 +190,8 @@ def _index_lock(kdir):
     `save_index` would NOT prevent a lost update, because the read already
     happened. Always paired via the context manager so an exception or an early
     return releases it. Raises NoLock, before the block has begun, if there is no
-    lock to be had within LOCK_WAIT_SECONDS.
+    lock to be had within LOCK_WAIT_SECONDS, and startrecord.Refused if this session may
+    not write there. `mine=False`: see lock_for_git().
     """
     lockpath = _index_lock_path(kdir)
     st = _lock_state(lockpath)
@@ -189,6 +207,8 @@ def _index_lock(kdir):
         # ever read or written by the thread holding this record's RLock.
         if st["depth"] == 0:
             st["file"] = _acquire_flock(lockpath, end - time.monotonic())
+            if mine:
+                _still_mine(kdir, st)
         st["depth"] += 1
         try:
             yield
@@ -207,6 +227,14 @@ def lock_if_there(folder):
     What a missing folder means is for the command to say, not for the lock.
     """
     return _index_lock(folder) if os.path.isdir(folder) else contextlib.nullcontext()
+
+
+def lock_for_git(folder):
+    """The same for the saver, which brings the news of all teams into their folders, as
+    git does: in a chat too, although the chat itself may write and read nothing there.
+    """
+    return _index_lock(folder, mine=False) if os.path.isdir(folder) \
+        else contextlib.nullcontext()
 
 
 def wait_for_turn(kdir):

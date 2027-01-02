@@ -43,6 +43,7 @@ import sys
 import time
 
 from agentware_lib.core.config import require_knowledge_dir, resolve_knowledge_dir
+import agentware_lib.ops.nightround as nightround
 from agentware_lib.core.paths import REPO_ROOT
 import agentware_lib.ops.gitlists as gitlists
 from agentware_lib.features.dreamsched import (
@@ -88,11 +89,9 @@ def _tick_cli_path():
 
 
 def _tick_scheduler_log_path():
-    """Gitignored tick scheduler log (DISTINCT from dream's), under the KB's
-    logs/ (already gitignored) or ~/.agentware/logs/ when unconfigured."""
-    kdir = resolve_knowledge_dir()
-    base = kdir if kdir else os.path.join(os.path.expanduser("~"), ".agentware")
-    return os.path.join(base, "logs", "tick-scheduler.log")
+    """Gitignored tick scheduler log (DISTINCT from dream's), in the folder that
+    `ops.nightround` says for both."""
+    return os.path.join(nightround.log_folder(), "tick-scheduler.log")
 
 
 def _tick_launchd_plist(cli_path, log_path=None, interval=TICK_INTERVAL_SEC):
@@ -208,7 +207,7 @@ def _tick_install_schedule(kdir, as_json, jobs=None):
         platform = "cron"
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        os.makedirs(os.path.dirname(log_path), exist_ok=True)
+        nightround.make_log_folder()
         with open(path, "w", encoding="utf-8", newline="\n") as f:
             f.write(content)
     except OSError as exc:
@@ -369,6 +368,11 @@ def _tick_dispatch(kdir, now=None, jobs=None):
     return results
 
 
+def _tick_memory():
+    """The one memory of the schedule, None if it is for all of them."""
+    return None if nightround.goes_round() else require_knowledge_dir()
+
+
 def cmd_tick(args):
     """Shared 30-min tick: dispatch DUE jobs, or install/uninstall the schedule."""
     as_json = getattr(args, "format", "text") == "json"
@@ -377,9 +381,11 @@ def cmd_tick(args):
         print(_pkg_lock_status_word(kdir) if kdir else "free")
         return 0
     if getattr(args, "install_schedule", False):
-        return _tick_install_schedule(require_knowledge_dir(), as_json)
+        return _tick_install_schedule(_tick_memory(), as_json)
     if getattr(args, "uninstall_schedule", False):
         return _tick_uninstall_schedule(as_json)
+    if nightround.goes_round():
+        return nightround.go(args)
     kdir = resolve_knowledge_dir()
     if not kdir:
         if as_json:

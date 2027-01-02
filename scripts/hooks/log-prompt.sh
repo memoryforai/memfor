@@ -7,15 +7,17 @@
 # shellcheck source=common.sh
 . "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
+aw_look_up
 LOG_DIR="$(aw_log_dir)"
 
 input="$(cat)"
-if [[ -z "$LOG_DIR" ]]; then exit 0; fi   # the settings lead to no memory
+if [[ -z "$LOG_DIR" ]]; then exit 0; fi   # no memory for this session: nothing is logged
 mkdir -p "$LOG_DIR"
 # Read through the shared ladder. The old jq-ONLY read left every field empty on
 # a machine without jq, so this hook — whose entire job is that nothing is ever
 # lost — appended an empty prompt under an empty session id, silently.
 sid="$(aw_json_field "$input" .session_id unknown)"
+aw_go_on_with "$sid"
 prompt="$(aw_json_field "$input" .prompt)"
 cwd="$(aw_json_field "$input" .cwd)"
 

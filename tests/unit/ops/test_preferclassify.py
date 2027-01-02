@@ -124,21 +124,21 @@ class DrainPersistTest(unittest.TestCase):
     def test_an_unchanged_run_leaves_the_queue_file_untouched(self):
         """Nothing decided means nothing to write: a rewrite here would churn a
         file under a lock on every idle cycle."""
-        rel = _drain_persist(self.kdir, self.qpath, [_rec("x")], False, "body\n")
+        _drain_persist(self.kdir, self.qpath, [_rec("x")], False)
         with open(self.qpath, encoding="utf-8") as f:
             self.assertEqual(f.read(), "ORIGINAL\n")
-        self.assertEqual(rel, classify.PREFER_CLASSIFY_REPORT_REL)
 
     def test_a_changed_run_rewrites_the_queue_from_the_records(self):
         recs = [_rec("a", status="rejected"), _rec("b", status="journaled")]
-        _drain_persist(self.kdir, self.qpath, recs, True, "body\n")
+        _drain_persist(self.kdir, self.qpath, recs, True)
         with open(self.qpath, encoding="utf-8") as f:
             lines = [l for l in f.read().split("\n") if l]
         self.assertEqual(len(lines), 2)
         self.assertIn('"status": "rejected"', lines[0])
 
     def test_it_writes_the_report_and_returns_its_relative_path(self):
-        rel = _drain_persist(self.kdir, self.qpath, [], False, "REPORT BODY\n")
+        rel = classify._drain_report(self.kdir, "REPORT BODY\n")
+        self.assertEqual(rel, classify.PREFER_CLASSIFY_REPORT_REL)
         with open(os.path.join(self.kdir, rel), encoding="utf-8") as f:
             self.assertEqual(f.read(), "REPORT BODY\n")
 
@@ -147,14 +147,14 @@ class DrainPersistTest(unittest.TestCase):
         would make the offline dream cycle red for a file nobody read yet."""
         with mock.patch("agentware_lib.ops.preferclassify.os.makedirs",
                         side_effect=OSError("read-only")):
-            rel = _drain_persist(self.kdir, self.qpath, [], False, "body\n")
+            rel = classify._drain_report(self.kdir, "body\n")
         self.assertIsNone(rel)
 
     def test_rotation_archives_the_overflow_and_keeps_the_live_queue_bounded(self):
         cap = classify._PREFER_QUEUE_CAP
         recs = ([_rec("t%d" % i, status="rejected") for i in range(cap)] +
                 [_rec("live", status="queued")])
-        _drain_persist(self.kdir, self.qpath, recs, True, "body\n")
+        _drain_persist(self.kdir, self.qpath, recs, True)
         with open(self.qpath, encoding="utf-8") as f:
             kept = [l for l in f.read().split("\n") if l]
         self.assertEqual(len(kept), cap)

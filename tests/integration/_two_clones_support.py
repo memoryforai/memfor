@@ -31,6 +31,7 @@ except ImportError:  # Windows has none
 
 BASH = git_bash() if os.name == "nt" else shutil.which("bash")
 AGENTWARE = [sys.executable, os.path.join(SCRIPTS, "agentware")]
+MEMFOR = [sys.executable, os.path.join(SCRIPTS, "memfor")]
 #: For a system without `pty`: the same program, and it takes this for a terminal.
 A_PERSON = """
 import sys
@@ -76,8 +77,11 @@ class Computer:
     def git(self, *words):
         return self.run("git", *words).strip()
 
-    def typed(self, line):
+    def typed(self, line, powershell=False):
         """In a terminal, somewhere else than in the memory."""
+        if powershell and os.name == "nt":
+            return self.run("powershell", "-NoProfile", "-Command",
+                            line + "; exit $LASTEXITCODE", cwd=self.home)
         return self.run(BASH, "-c", line, cwd=self.home)
 
     # --- memfor

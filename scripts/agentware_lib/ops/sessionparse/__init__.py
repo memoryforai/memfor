@@ -83,5 +83,6 @@ from agentware_lib.ops.sessionparse.sessionread import (
     classify_stage,
     collect_sessions,
     logs_sessions_dir,
+    session_dirs,
     parse_session,
 )

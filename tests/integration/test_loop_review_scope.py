@@ -154,6 +154,17 @@ class ReviewScopeTest(unittest.TestCase):
         self.assertEqual(seen, "", "nothing is changed here, so there is no text")
         self.assertEqual(self._read("review-calls"), "HEAD\n", out)
 
+    def test_a_long_file_list_starts_the_review_like_a_short_one(self):
+        # The name that counts stands first. A search that ends at its first find and
+        # reads from a pipe leaves the writer behind with the rest of the list, and
+        # under `pipefail` that reads as "nothing found". More than a pipe holds.
+        names = "\n".join(["scripts/agentware"] + ["docs/%090d.md" % i
+                                                  for i in range(900)])
+        goes_on, out, _ = self._run(AGENTWARE_REVIEW_DIFF_FILES_OVERRIDE=names)
+        self.assertTrue(goes_on, out)
+        self.assertNotIn("adversarial-review gate skipped", out)
+        self.assertEqual(self._read("review-calls"), "HEAD\n", out)
+
     def test_without_a_package_change_the_gate_is_skipped(self):
         self._write("README.md", "changed\n")
         goes_on, out, _ = self._run()

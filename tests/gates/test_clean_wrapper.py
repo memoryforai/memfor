@@ -118,11 +118,18 @@ class NothingIsInheritedTest(CleanCase):
         self.assertFalse(os.path.exists(seen["TMPDIR"]))
 
     def test_clean_the_decoy_can_be_hit(self):
-        """The control: without the wrapper the same command changes the decoy."""
+        """The control: without the wrapper the same command changes the decoy. The start
+        that is not there refuses it by itself, so it is taken out for the control."""
         before = tree_digest(self.decoys)
-        subprocess.run([sys.executable, CLI, "config", "--set-user-handle", "ana"],
-                       env=self.planted(), stdout=subprocess.PIPE,
-                       stderr=subprocess.STDOUT)
+        planted = self.planted()
+
+        def command():
+            return subprocess.run(
+                [sys.executable, CLI, "config", "--set-user-handle", "ana"], env=planted,
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT).returncode
+        self.assertEqual((command(), tree_digest(self.decoys)), (125, before))
+        self.assertEqual(planted.pop("MEMFOR_START"), "a-start")
+        self.assertEqual(command(), 0)
         self.assertNotEqual(tree_digest(self.decoys), before)
 
     def test_clean_decoy_memory_and_settings_stay_byte_for_byte(self):
@@ -336,7 +343,8 @@ class TheEngineIsAskedFirstTest(CleanCase):
         self.root = os.path.join(self.tmp, "checkout")
         os.makedirs(os.path.join(self.root, "tests"))
         for name in ("clean.sh", "_clean_places.py", "_ci_gate.py",
-                     "_start_profile.py", "_suite_gate.py"):
+                     "_start_profile.py", "_suite_gate.py", "_parity_sweep.py",
+                     "_parity_mutations.py"):
             shutil.copy(os.path.join(REPO_ROOT, "tests", name),
                         os.path.join(self.root, "tests", name))
         shutil.copy(os.path.join(REPO_ROOT, "AGENTS.md"), self.root)  # root marker

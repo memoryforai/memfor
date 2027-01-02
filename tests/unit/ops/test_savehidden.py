@@ -6,20 +6,99 @@ that a person has taken out of git, or one whose filter has gone.
 
 import json
 import os
+import shlex
 import unittest
 
 from tests.unit.ops._gitenv_support import gitenv
-from tests.unit.ops._saver_support import At, SaverTestCase
+from tests.unit.ops._saver_support import At, SaverTestCase, plain_git
 from tests.unit.ops._send_support import SendTestCase
 
 import agentware_lib.core.wholefile as wholefile  # noqa: E402
 import agentware_lib.ops.savehidden as savehidden  # noqa: E402
+import agentware_lib.ops.savelist as savelist  # noqa: E402
 import agentware_lib.ops.saver as saver  # noqa: E402
 import agentware_lib.ops.savewaits as savewaits  # noqa: E402
 import agentware_lib.ops.typedword as typedword  # noqa: E402
 
 PAY, RULES = "teams/ops/private/pay.md", "teams/ops/.gitattributes"
 WAITS = "left out: %s: memfor sends by itself what lies in its own folders."
+
+
+class AgainstAListTest(SendTestCase):
+    """`git add -f` on a file that an ignore list names."""
+
+    KEEP = "teams/ops/work/keep.log"
+
+    def setUp(self):
+        super().setUp()
+        self.put(".gitignore", "*.log\n")
+        self.git("add", ".gitignore")
+        self.git("commit", "-q", "-m", "a list")
+        self.put(self.KEEP, "wanted\n")
+        self.git("add", "-f", self.KEEP)
+
+    def staged(self):
+        return self.git("diff", "--cached", "--name-only").split()
+
+    def test_it_is_named_once_and_stays_staged(self):
+        for name in ("one.md", "two.md"):
+            self.assertSent(self.saves("ops", self.note("ops", name)))
+            told = self.told(self.saved)
+            self.assertEqual("left out: %s: your ignore list names it" % self.KEEP in told,
+                             name == "one.md", told)
+            self.assertEqual(self.staged(), [self.KEEP])
+            self.assertIsNone(self.there(self.KEEP))
+            self.assertIsNotNone(self.there("teams/ops/work/" + name))
+        # Nor does `memfor status` say that it waits.
+        self.assertEqual(savelist.listed(self.clone, "teams/ops/", self.files()), ([], []))
+
+    def test_the_printed_line_brings_it_to_the_others(self):
+        self.saves("ops", self.note("ops", "one.md"))
+        line = next(row for row in self.told(self.saved).split("\n") if "git commit" in row)
+        plain_git(self.repo, *shlex.split(line)[1:])
+        self.assertSent(self.saves("ops", self.note("ops", "two.md")))
+        self.assertEqual(self.there(self.KEEP), b"wanted\n")
+        self.put(self.KEEP, "more\n")
+        self.assertSent(self.saves("ops", self.KEEP))
+        self.assertEqual(self.there(self.KEEP), b"more\n")
+
+    def test_another_team_and_taken_back_and_added_again(self):
+        self.saves("ui", self.note("ui", "one.md"))
+        self.assertIn(self.KEEP, self.told(self.saved))
+        self.git("rm", "-q", "--cached", self.KEEP)
+        self.assertSaved(self.save("ops", self.note("ops", "two.md")))
+        self.git("add", "-f", self.KEEP)
+        self.assertIn(self.KEEP, self.told(self.save("ops", self.note("ops", "three.md"))))
+
+    def test_many_are_named_three_at_a_time(self):
+        more = [self.put("teams/ops/work/%d.log" % n) for n in range(4)]
+        self.git("add", "-f", *more)
+        said = [self.told(self.save("ops", self.note("ops", name))).count("your ignore list")
+                for name in ("a.md", "b.md", "c.md")]
+        self.assertEqual(said, [3, 2, 0])
+
+    def test_a_note_that_got_such_a_name(self):
+        """Its deletion goes out, and the save says where the text is now."""
+        note = self.note("ops", "long.md", "a text that says something\n")
+        self.assertSent(self.saves("ops", note))
+        self.move(note, "teams/ops/work/long.log")
+        self.git("add", "-f", "teams/ops/work/long.log")
+        told = self.told(self.save("ops"))
+        self.assertIn("long.log: git ignores it", told)
+
+    def test_it_does_not_hide_that_all_notes_are_gone(self):
+        self.assertSent(self.saves("ops", self.note("ops", "one.md")))
+        for name in self.files():
+            if name.startswith("teams/ops/") and not name.endswith("/.team-id"):
+                os.unlink(self.path(name))
+        self.assertIn("notes are gone from", self.told(self.save("ops")))
+        self.assertIn("teams/ops/work/one.md", self.files())
+
+    def test_a_working_file_leaves_the_index_as_before(self):
+        self.put("teams/ops/work/p/.loop/x.log")
+        self.git("add", "-f", "teams/ops/work/p/.loop/x.log")
+        self.save("ops", self.note("ops", "one.md"))
+        self.assertEqual(self.staged(), [self.KEEP])
 
 
 class HereTest(SaverTestCase):
@@ -306,7 +385,8 @@ class HereTest(SaverTestCase):
         self.save("ops")
         self.assertEqual(os.stat(self.clone.own + savehidden._NOTE).st_mtime_ns, before)
         self.assertEqual(self.note_of_it(), dict(
-            at=self.clone.head(), out=[], made={}, free=[]))
+            at=self.clone.head(), out=[], made={}, free=[],
+            teams={"ops": "id-ops", "ui": "id-ui"}))
 
     def test_a_filter_that_is_gone(self):
         """The text that git has is encrypted; the next one would not be."""
@@ -385,6 +465,26 @@ class NewsTest(SendTestCase):
         self.saves("ops", self.note("ops", "later.md"))
         self.assertIn(WAITS % name, self.told(self.saved))
         self.assertNotIn(name, self.server("log", "--all", "--name-only", "--format="))
+
+    def test_an_empty_folder_whose_id_was_in_no_commit(self):
+        """A note that comes there later goes, and what a list names stays. Only if nobody has
+        looked at the folder since its id went does the note wait."""
+        self.first_save()
+        self.put(".git/info/exclude", "secret.md\n")
+        for team, looked in (("ghost", True), ("shade", False)):
+            with self.subTest(looked=looked):
+                number = self.put("teams/%s/.team-id" % team, "id-%s\n" % team)
+                self.put("teams/%s/index.json" % team)
+                self.saves("ops", self.note("ops", team + "-1.md"))
+                os.unlink(self.path(number))
+                if looked:
+                    self.saves("ops", self.note("ops", team + "-2.md"))
+                goes, _ = self.note(team, "goes.md"), self.note(team, "secret.md")
+                self.saves("ops", self.note("ops", team + "-3.md"))
+                mine = self.note(team, "mine.md")
+                self.saves(team, mine)
+                self.assertEqual(sorted(f for f in self.files() if f.startswith("teams/" + team)),
+                                 [goes] * looked + [mine])
 
     def test_a_line_that_goes_counts_no_more_in_memfors_folders(self):
         """Decided on 29 December: whoever puts a private file in there carries the risk.

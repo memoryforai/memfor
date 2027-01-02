@@ -82,23 +82,18 @@ def build_session_index(kdir, features):
     collapses the O(features × sessions × file) hot path to O(sessions × file):
     each transcript is matched + parsed exactly once and fanned out to its
     features. Read-only; safe to share across the bulk loop derivations."""
-    root = _sessionparse.logs_sessions_dir(kdir)
     features_key = hash(tuple(features))
     rows = {f: [] for f in features}
     dirs = {f: [] for f in features}
-    if os.path.isdir(root):
-        for name in sorted(os.listdir(root)):
-            sdir = os.path.join(root, name)
-            if not os.path.isdir(sdir):
-                continue
-            matched = _session_matched_features(sdir, features, features_key)
-            if not matched:
-                continue
-            row = _sessionparse.parse_session(sdir)
-            for f in matched:
-                dirs[f].append((name, sdir))
-                if row is not None:
-                    rows[f].append(row)
+    for name, sdir in _sessionparse.session_dirs(kdir):
+        matched = _session_matched_features(sdir, features, features_key)
+        if not matched:
+            continue
+        row = _sessionparse.parse_session(sdir)
+        for f in matched:
+            dirs[f].append((name, sdir))
+            if row is not None:
+                rows[f].append(row)
     for f in features:
         rows[f].sort(key=lambda r: (r.get("start") is None, r.get("start") or "",
                                     r.get("session_id") or ""))

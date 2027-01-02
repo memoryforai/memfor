@@ -22,11 +22,11 @@
 #     touched. Field names lean on OpenTelemetry GenAI conventions (gen_ai.*)
 #     where natural so the channel is later exportable.
 #
-# Path: lives under the knowledge dir's logs/ (the SAME tree `metrics` reads, i.e.
-# os.path.join(kdir, "logs", "metrics.jsonl")). Falls back to the in-repo docs
+# Path: lies where the hooks log too (args.sh, LOGS_DIR; `metrics` reads there and
+# in the knowledge dir's own logs/). Falls back to the in-repo docs
 # dir's .loop/ when no knowledge dir is configured (agentware self-development).
-if [[ -n "$KDIR" ]]; then
-  METRICS_LOG="$KDIR/logs/metrics.jsonl"
+if [[ -n "${LOGS_DIR:-}" ]]; then
+  METRICS_LOG="$LOGS_DIR/metrics.jsonl"
 else
   METRICS_LOG="$DOCS_DIR/.loop/metrics.jsonl"
 fi
@@ -36,6 +36,8 @@ fi
 SNAPSHOT_FILE="$STATE_DIR/.task_states"
 
 metrics_emit_enabled() {
+  # The memory is gone: a line would make an empty folder in its place.
+  [[ -z "${KDIR:-}" || -d "$KDIR" ]] || return 1
   # Opt-in/opt-out, default ON (mirrors KB autocommit). Per-run env override
   # AGENTWARE_METRICS_EMIT=0 disables emission. Best-effort observability only.
   [[ "${AGENTWARE_METRICS_EMIT:-1}" != "0" ]]
@@ -57,7 +59,7 @@ emit_metric() {
   # SOLE ⬜|🟡 grep — see the loop<->linter byte-identity contract) + done (a
   # ✅-only count). Deriving total this way keeps emit_metric off that contract.
   done_n=$(grep -cE '^[[:space:]]*-[[:space:]]*✅[[:space:]]*\*\*[0-9]' "$DOCS_DIR/plan.md" 2>/dev/null || true)
-  tasks_total=$(( $(open_markers) + ${done_n:-0} ))
+  tasks_total=$(( $(open_markers || echo 0) + ${done_n:-0} ))
   mkdir -p "$(dirname "$METRICS_LOG")" 2>/dev/null || true
   jq -cn \
     --arg ts "$ts" \

@@ -45,6 +45,7 @@ from agentware_lib.core.config import (
     resolve_knowledge_dir,
 )
 from agentware_lib.core.dates import _now_iso
+import agentware_lib.core.kblayout as kblayout
 from agentware_lib.core.gitio import (
     _git,
     _git_head,
@@ -61,6 +62,8 @@ from agentware_lib.core.pkgstate import (
     _pkg_state_read,
     _pkg_state_update,
 )
+import agentware_lib.core.startrecord as startrecord
+import agentware_lib.ops.nightround as nightround
 from agentware_lib.features.pkgapply import _pkg_run_update, _pkg_version
 from agentware_lib.features.pkgreconcile import _pkg_reconcile_pending
 import agentware_lib.features.migratecmd as _kbmigrate
@@ -135,6 +138,18 @@ def _pkg_updater_due(kdir, now):
     return (now - last) >= UPDATER_CHECK_INTERVAL_SEC
 
 
+def _pkg_who_is_open():
+    """Who works with this memfor in ANY memory of mine, in words, or None. A run from
+    before, or in a memory of the old kind, has no start record: it is looked for in the
+    folders."""
+    record, folders = startrecord.any_start_alive(), nightround.folders()
+    if record:
+        return "a %s%s" % (record["KIND"], " of team %s" % record["TEAM"]
+                           if len(folders) > 1 else "")
+    found = ((is_session_active(folder), folder) for folder in folders)
+    return next(("the run %s in %s" % pair for pair in found if pair[0]), None)
+
+
 def _pkg_updater_run(kdir, now, target=None):
     """The dedicated-updater tick job. Defers when a loop session is active (never
     lands an apply mid-loop), records last_check_ts on EVERY attempt (anti-thrash),
@@ -145,6 +160,10 @@ def _pkg_updater_run(kdir, now, target=None):
     if is_session_active(kdir):
         return {"status": "deferred",
                 "detail": "loop session active — deferring apply to a later tick"}
+    somebody = _pkg_who_is_open()
+    if somebody:
+        return {"status": "deferred",
+                "detail": "%s is open — deferring apply to a later tick" % somebody}
     now_iso = _now_iso()
     try:
         _pkg_state_update(last_check_ts=now_iso)   # every attempt, even on failure
@@ -239,9 +258,7 @@ def _pkg_emit_heartbeat(kdir):
                "pkg_version": _pkg_version(),
                "schema": _kbmigrate._kb_schema_read(kdir),
                "updater": resolve_updater()}
-        logs = os.path.join(kdir, "logs")
-        os.makedirs(logs, exist_ok=True)
-        with open(os.path.join(logs, "metrics.jsonl"), "a", encoding="utf-8", newline="\n") as f:
+        with open(kblayout.log_file(kdir, "logs/metrics.jsonl"), "a", encoding="utf-8", newline="\n") as f:
             f.write(json.dumps(rec, ensure_ascii=False, sort_keys=True) + "\n")
     except (OSError, _PkgStateError):
         # _pkg_version() falls back to _pkg_state_read().get("last_applied_version"),
@@ -259,6 +276,7 @@ _EXPORTS = [
     "resolve_updater",
     "_pkg_iso_to_epoch",
     "_pkg_updater_due",
+    "_pkg_who_is_open",
     "_pkg_updater_run",
     "_pkg_lock_status_word",
     "_pkg_self_heal",

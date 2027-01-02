@@ -8,6 +8,7 @@ Feature 260813-modular-core-adoption, task 79.
     python3 tests/_parity_sweep.py --row <id>       # one row, live
     python3 tests/_parity_sweep.py --all            # THE SWEEP
     python3 tests/_parity_sweep.py --all --jobs 6 --json out.json
+    python3 tests/_parity_sweep.py --share first    # one share of it (SHARES)
 
 WHAT A ROW CLAIMS AND WHAT THIS PROVES
 --------------------------------------
@@ -96,6 +97,36 @@ LOADER_MARKER = "_FailedTest"
 #: is not a red; it is a wedged sweep, and this repository has lost four
 #: autonomous iterations to runs that hung rather than failed (tests/README.md).
 MODULE_TIMEOUT = 900
+
+#: THE SWEEP IN SHARES, one Mac of CI for each: {share: the ids of its rows}. None means
+#: every row that no other share names, so a new row has its place by itself.
+#: `share_errors`: each row stands in exactly one, or nothing runs. As one run it took 41
+#: of the 45 minutes that a job may take (31 December 2026). "first" holds the rows that
+#: take longest; those that share a test stand together, its first run counts for them all.
+SHARES = {
+    "first": (
+        "loop:adversarial-review-gate",
+        "loop:outcome-value-union",
+        "context:marker-driven-project-context-resolution",
+        "sec:push-retry-backoff-jitter",
+        "dream:step-registry-package",
+        "kb:a-save-takes-one-team-and-stops-for-no-file",
+        "kb:a-new-file-goes-by-itself-only-from-memfor-s-folders",
+        "kb:a-hook-adds-nothing-that-nobody-has-seen",
+        "kb:a-copy-goes-when-the-server-has-its-text",
+        "kb:what-was-taken-out-never-comes-back",
+        "kb:a-note-is-saved-and-sent-by-itself",
+        "kb:a-lost-folder-comes-back-with-one-word",
+        "kb:a-team-s-new-name-goes-to-the-others",
+        "kb:what-others-made-private-does-not-come-back",
+        "kb:a-refusal-ends-the-command",
+        "kb:the-status-says-wall-or-guard",
+        "kb:a-second-copy-goes-to-an-empty-place",
+        "mod:per-function-caps",
+        "docs:walkthrough-is-executed",
+    ),
+    "rest": None,
+}
 
 
 # --------------------------------------------------------------------------
@@ -332,9 +363,30 @@ def curated_rows():
     return rows
 
 
+def share_rows(share):
+    """The rows of one share, in table order."""
+    named = {rid for ids in SHARES.values() for rid in ids or ()}
+    ids = SHARES[share]
+    return [row for row in curated_rows()
+            if (row[0] not in named if ids is None else row[0] in ids)]
+
+
+def share_errors():
+    """What is wrong with SHARES: a row in no share or in two, say."""
+    there = [row_id for row_id, _t, _s in curated_rows()]
+    placed = [row[0] for share in SHARES for row in share_rows(share)]
+    listed = [rid for ids in SHARES.values() for rid in ids or ()]
+    return (["row %s stands in %d shares, not in one" % (rid, placed.count(rid))
+             for rid in there if placed.count(rid) != 1]
+            + ["the share table names %s, which is no curated row" % rid
+               for rid in sorted(set(listed) - set(there))]
+            + ["the share %s has no row" % share for share in SHARES
+               if not share_rows(share)])
+
+
 def check_probes(root=REPO_ROOT):
     """STATIC gate: every curated row carries a valid, resolvable probe."""
-    bad = []
+    bad = share_errors()
     for row_id, dotted, spec in curated_rows():
         if not spec:
             bad.append("row %s carries no runnable mutation probe: its proof is "
@@ -356,8 +408,9 @@ def _probe_target_errors(root, row_id, spec, dotted=None):
     """A probe that names a path the tree no longer has is stale BEFORE it runs.
 
     This is the cheap half of the STALE-PROBE verdict: `--check` costs
-    milliseconds and catches a moved file without cloning anything, so a rename
-    in the package is reported by the fast gate rather than only by the sweep.
+    milliseconds and catches a moved file, or a line that reads otherwise now,
+    without cloning anything, so a change in the package is reported by the fast
+    gate rather than only by the sweep.
 
     It also refuses the CIRCULAR probe -- a mutation whose target is the named
     test's own file. Editing an assertion until it fails proves the assertion
@@ -369,6 +422,12 @@ def _probe_target_errors(root, row_id, spec, dotted=None):
     if kind != "write" and not os.path.exists(os.path.join(root, spec["path"])):
         bad.append("row %s: mutation %s names path %r, which does not exist -- "
                    "the probe is STALE" % (row_id, kind, spec["path"]))
+    # What `scaffold new` leaves for its author is not stale yet; the sweep refuses it.
+    elif kind == "replace" and not spec["find"].startswith("TODO(scaffold)"):
+        with open(os.path.join(root, spec["path"]), encoding="utf-8") as fh:
+            if spec["find"] not in fh.read():
+                bad.append("row %s: %s does not hold %r any more -- the probe is STALE"
+                           % (row_id, spec["path"], spec["find"]))
     if kind == "rename" and os.path.exists(os.path.join(root, spec["to"])):
         bad.append("row %s: rename destination %r already exists, so the "
                    "mutation could never apply" % (row_id, spec["to"]))
@@ -446,6 +505,8 @@ def main(argv=None):
                     help="static: every curated row has a valid probe")
     ap.add_argument("--list", action="store_true")
     ap.add_argument("--all", action="store_true")
+    ap.add_argument("--share", choices=tuple(SHARES),
+                    help="the rows of this share of --all")
     ap.add_argument("--row", action="append", default=[], metavar="ID")
     ap.add_argument("--spec", metavar="JSON",
                     help="ad-hoc probe: {\"row\":..,\"test\":..,\"mutation\":{..}}")
@@ -485,6 +546,11 @@ def _selection(args):
         spec = json.loads(args.spec)
         return [(spec.get("row", "<ad-hoc>"), spec["test"], spec["mutation"])]
     table = curated_rows()
+    if args.share:
+        wrong = share_errors()
+        if wrong:
+            raise SystemExit("nothing was run: " + "; ".join(wrong))
+        return share_rows(args.share)
     if args.all:
         return table
     if args.row:

@@ -180,6 +180,21 @@ def is_file(clone, path):
     return os.path.islink(here) or os.path.isfile(here)
 
 
+def against_a_list(clone, added):
+    """Those among these new and staged files that an ignore list names: a person has typed
+    `git add -f`. No save takes them along; see savehidden.against_a_list. What lies here no
+    more is none of them: it would look like a file that he has deleted, once the same one
+    comes from the server.
+    """
+    added = [f for f in added if not notenames.local(clone.inner(f))
+             and os.path.lexists(clone.on_disk(f))]
+    said = gitenv.git(clone.top, "check-ignore", "--no-index", "-z", "--stdin", ok=False,
+                      inp=gitenv.feed(added)) if added else None
+    if said and said.returncode not in (0, 1):  # no answer is no "no"
+        raise gitenv.GitError(gitenv.why(said))
+    return sorted(gitenv.in_groups(said.stdout)) if said else []
+
+
 def _pending(clone, area, beside=()):
     """What git status names below `area` and of `beside` -> (files, those that are half
     out of git: staged as deleted, and they still lie there).
@@ -188,7 +203,8 @@ def _pending(clone, area, beside=()):
                         "--no-renames", "--untracked-files=all", "--", area or ".",
                         *beside)
     half = {row[3:] for row in rows if row[:2] == "D " and is_file(clone, row[3:])}
-    return [row[3:] for row in rows if row[3:] not in half], half
+    stay = half.union(against_a_list(clone, [r[3:] for r in rows if r[0] == "A"]))
+    return [row[3:] for row in rows if row[3:] not in stay], half
 
 
 def _may_go(clone, path):
@@ -394,16 +410,17 @@ def named_badly(clone, gone, no, known):
     return {f: first[clone.team_of(f)] for f in gone if clone.team_of(f) in first}
 
 
-def hidden(clone, area, gone):
+def hidden(clone, area, gone, forced=()):
     """The files that hold the text of a missing note under a name git ignores.
 
-    They are named, no more: whoever gives a note such a name may mean it.
+    They are named, no more: whoever gives a note such a name may mean it. `forced`: those
+    that are staged against the ignore list; git does not count them as ignored.
     """
     if not gone:
         return []
     ignored = [f for f in gitenv.names(
         clone.top, LITERAL, "ls-files", "-z", "-o", "-i", "--exclude-standard", "--",
-        area or ".") if _may_go(clone, f)]
+        area or ".") if _may_go(clone, f)] + [f for f in forced if f.startswith(area)]
     found = only_renamed(clone, gone, [(f, IGNORED) for f in ignored])
     return sorted(set(found.values()))
 
@@ -496,6 +513,19 @@ def _put_in_order(clone, go, old):
             if any(have.issuperset(gitobjects.lines(text)) for have in new)}
 
 
+def _all_gone(clone, area, known, wrote, gone):
+    """All notes of the team, or of a memory without teams, if they are all among the
+    missing ones, else None. Each new team has templates. They are no notes, so that they
+    still lie there says nothing; gone with one single note, that is the whole team too.
+    """
+    old = [f for f in known if f not in wrote and f.startswith(area)
+           and not clone.inner(f).startswith((".", "fleet/"))
+           and clone.inner(f) not in kblayout.OWN_FILES]  # memfor makes that one itself
+    notes = [f for f in old if not clone.inner(f).startswith("templates/")]
+    return next((files for files in (old, notes)
+                 if len(files) > 1 and gone.issuperset(files)), None)
+
+
 def emptied(clone, team, area, go, known, wrote, whole):
     """The deletions that wait because all known notes of the team are gone at once.
 
@@ -508,10 +538,8 @@ def emptied(clone, team, area, go, known, wrote, whole):
     hold = set(before) & gone
     if not whole:
         return hold
-    old = [f for f in known if f not in wrote and f.startswith(area)
-           and not clone.inner(f).startswith((".", "fleet/"))
-           and clone.inner(f) not in kblayout.OWN_FILES]  # memfor makes that one itself
-    if len(old) > 1 and gone.issuperset(old) and set(old) - _put_in_order(clone, go, old):
+    team_gone = _all_gone(clone, area, known, wrote, gone)
+    if team_gone and set(team_gone) - _put_in_order(clone, go, team_gone):
         hold = gone
     now = [f for f in before if clone.team_of(f) != team] + sorted(hold)
     if now != before:
@@ -540,6 +568,7 @@ _EXPORTS = [
     "carried_away",
     "named_badly",
     "hidden",
+    "against_a_list",
     "ignored",
     "without_ignored",
     "may_stay",

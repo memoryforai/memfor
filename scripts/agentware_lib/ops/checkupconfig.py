@@ -45,6 +45,7 @@ from agentware_lib.core.config import (
     resolve_knowledge_dir,
 )
 from agentware_lib.core.dates import _iso_to_epoch, _now_iso
+import agentware_lib.core.kblayout as kblayout
 from agentware_lib.features.pkgupdater import _pkg_iso_to_epoch
 
 
@@ -160,13 +161,14 @@ def resolve_checkup_llm():
 
 
 def _checkup_report_path(kdir):
-    return os.path.join(kdir, CHECKUP_REPORT_REL)
+    return kblayout.log_file(kdir, CHECKUP_REPORT_REL)
 
 
 def _checkup_read_report(kdir):
     """The current report body, or None (tolerant of a missing file)."""
     try:
-        with open(_checkup_report_path(kdir), "r", encoding="utf-8") as f:
+        with open(kblayout.newest_log(kdir, CHECKUP_REPORT_REL), "r",
+                  encoding="utf-8") as f:
             return f.read()
     except OSError:
         return None
@@ -184,7 +186,7 @@ def _checkup_last_run_ts(kdir):
     if not kdir:
         return None
     try:
-        with open(os.path.join(kdir, CHECKUP_LASTRUN_REL), "r",
+        with open(kblayout.newest_log(kdir, CHECKUP_LASTRUN_REL), "r",
                   encoding="utf-8") as f:
             return f.read().strip() or None
     except OSError:
@@ -194,8 +196,7 @@ def _checkup_last_run_ts(kdir):
 def _checkup_write_last_run(kdir):
     """Stamp checkup's last-run watermark (best-effort; never raises)."""
     try:
-        p = os.path.join(kdir, CHECKUP_LASTRUN_REL)
-        os.makedirs(os.path.dirname(p), exist_ok=True)
+        p = kblayout.log_file(kdir, CHECKUP_LASTRUN_REL)
         with open(p, "w", encoding="utf-8", newline="\n") as f:
             f.write(_now_iso() + "\n")
     except OSError:

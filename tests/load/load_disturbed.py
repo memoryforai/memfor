@@ -9,7 +9,8 @@ The minimum: 1,000 accepted notes, none of them in a wrong place, none lost. A n
 the right place if the folder in which the server has it carries the id of a team that
 its writer meant: the one it has named, or a default of this computer at some moment
 while the command ran. What the program has refused must be nowhere. The share of refused
-commands is printed.
+commands is printed. With `--chats` a chat may be refused only because its team has a new
+name, then the writer opens another one; and nobody without a team may save.
 """
 
 import collections
@@ -22,6 +23,7 @@ import threading
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import _load_chats as chats  # noqa: E402
 from _load_support import (  # noqa: E402
     BY_HAND, REFUSED, Server, answer, environment, git, last_saves, learn, main, pushed, put, read,
     start)
@@ -30,6 +32,8 @@ WRITERS = 12
 LEAST = 1000
 #: {repository: its teams}. A renamed team keeps its id, and no name is used twice.
 TEAMS = {"one": ("ops", "ui"), "two": ("ops", "lab")}
+#: What a chat is told whose team has got another name: it ends, and a new one goes on.
+AGAIN = "Close this chat and start again"
 LOST, WRONG = "lost", "in a wrong place"
 MARK = re.compile(r"note-\d{6}")
 
@@ -46,6 +50,7 @@ class Day:
         self.lock, self.number, self.accepted = threading.Lock(), 0, 0
         self.over, self.faults, self.notes = threading.Event(), [], []
         self.said, self.changes, self.renames = collections.Counter(), 0, 0
+        self.no_word = set()    # the notes of writers who have named no team
         #: What the settings of a computer say, with the moments: [(from, repository, name)]
         self.defaults = {pc: [] for pc in self.homes}
         for pc in self.homes:
@@ -56,9 +61,16 @@ class Day:
     def settle(self, pc, key, repository, team):
         """Type one of the two lines, and remember what may hold from now on."""
         value = team if key == "team" else self.clones[pc, repository]
+        if chats.wanted() and team.split("-")[0] not in TEAMS[repository]:
+            return      # between the two lines; one move of the settings knows no such state
         with self.lock:
             self.defaults[pc].append((time.time(), repository, team))
-        code, said = answer(start(environment(self.homes[pc]), "config", "--set-" + key, value))
+        code, said = 0, ""
+        if chats.wanted():      # there memfor's settings say it, and in one move
+            chats.new_default(environment(self.homes[pc]), self.clones[pc, repository], team)
+        else:
+            code, said = answer(start(environment(self.homes[pc]), "config", "--set-" + key,
+                                      value))
         if code != 0:
             self.faults.append("config --set-%s: %s %s" % (key, code, said))
         with self.lock:
@@ -108,6 +120,9 @@ class Day:
                 for row in text["teams"]:
                     if row["name"] == old:
                         row.update(name=new, path="teams/" + new)
+                for row in text["members"]:
+                    if row["team"] == old:
+                        row.update(team=new)
                 put(rows, json.dumps(text, indent=2).encode() + b"\n")
                 git(desk, "commit", "-q", "-a", "-m", "%s%s is %s now" % (BY_HAND, old, new))
                 if pushed(desk):
@@ -130,9 +145,14 @@ class Day:
                 env = environment(self.homes[pc], self.clones[pc, repository], team)
             else:
                 env, id_ = environment(self.homes[pc]), None
+                self.no_word.add(mark)
+                if chats.wanted():      # a refusal is quick, and the others are to write most
+                    self.over.wait(rnd.uniform(4, 12))
             begun = time.time()
             code, said = answer(learn(env, mark, id_ or "the-default"))
             meant = {id_} if id_ else self.meant_by_default(pc, begun, time.time())
+            if AGAIN in said:
+                chats.close(env)
             with self.lock:
                 self.notes.append((mark, pc, meant, code, said))
                 self.accepted += code == 0
@@ -174,6 +194,7 @@ class Day:
             mine = [t for r, t in self.names.values() if r == repository]
             answer(start(environment(self.homes[pc], clone, mine[0]), "kb-git", "pull"))
         for _ in range(2):
+            chats.close()
             places = []
             for (pc, repository), clone in self.clones.items():
                 teams = sorted(t for r, t in self.names.values() if r == repository
@@ -214,6 +235,9 @@ class Day:
         for mark, pc, meant, code, said in self.notes:
             there = found.get(mark, [])
             what = {0: verdict(there, meant), "hangs": "hangs"}.get(code)
+            if chats.wanted() and (code == REFUSED) != (mark in self.no_word) \
+                    and AGAIN not in said:
+                what = "refused in a chat, or saved without a word"
             if code == REFUSED and (there or mark in disk):
                 what = "refused, and it is written"
             if what:

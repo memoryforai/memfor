@@ -89,6 +89,7 @@ _DEFAULTS = {
                                        "detail": "already current",
                                        "warnings": []},
     "is_session_active": lambda kdir: None,
+    "_pkg_who_is_open": lambda: None,
     "_pkg_version": lambda target: "1.0.0",
     "_pinned_ref": lambda: "v1.0.0",
     "_catalog_skill_names_at_ref": lambda ref: None,

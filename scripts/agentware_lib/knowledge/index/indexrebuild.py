@@ -13,8 +13,8 @@ insert_entry_sorted/add_tags_to_map) -> agentware_lib.knowledge.index.indexwrite
 validate_index + _render_roster (rebuild_kb CALLS both) ->
 agentware_lib.knowledge.index.indexvalidate; the `index rebuild`/`index sync`
 command handlers -> agentware_lib.features.indexcmd.
-Layer deps: knowledge -> core (module-level config/dates/frontmatter/linkedpath; lazy
-kblayout) + the SAME-PACKAGE siblings indexread/indexwrite/indexvalidate (module
+Layer deps: knowledge -> core (module-level config, config.sessionplace, dates,
+frontmatter, linkedpath; lazy kblayout) + the SAME-PACKAGE siblings indexread/indexwrite/indexvalidate (module
 aliases, so a monkeypatch of the owner propagates), all DOWNWARD.
 build_index_from_frontmatter + rebuild_kb carry FIVE M12-permitted irreducible
 upward SYMBOL edges via FUNCTION-LOCAL (lazy) imports: read_skill_frontmatter
@@ -34,6 +34,7 @@ import re
 import sys
 
 import agentware_lib.core.config as config
+import agentware_lib.core.config.sessionplace as sessionplace
 import agentware_lib.core.dates as dates
 import agentware_lib.core.frontmatter as frontmatter
 import agentware_lib.core.linkedpath as linkedpath
@@ -73,7 +74,7 @@ def scan_unindexed(kdir, data):
         d = os.path.join(kdir, sub)
         if not os.path.isdir(d):
             continue
-        for root, _dirs, files in linkedpath.walk(d):
+        for root, _dirs, files in linkedpath.walk(d, sessionplace.may_open):
             for fn in files:
                 if not fn.endswith(".md"):
                     continue
@@ -103,7 +104,7 @@ def scan_entry_files(kdir):
         d = os.path.join(kdir, sub)
         if not os.path.isdir(d):
             continue
-        for root, _dirs, files in linkedpath.walk(d):
+        for root, _dirs, files in linkedpath.walk(d, sessionplace.may_open):
             for fn in files:
                 if not fn.endswith(".md"):
                     continue

@@ -550,6 +550,36 @@ class CmdInitOrderTest(_InitCase):
 # the export surface
 # --------------------------------------------------------------------------
 
+class ChatTest(_InitCase):
+    """In a chat that memfor has opened, `init` makes the folder and moves nobody."""
+
+    def in_chat(self, team_id="id-ops", **how):
+        place = mock.Mock(team_id=team_id)
+        with mock.patch.object(config, "session_place", lambda: place):
+            return self.run_init(**how)
+
+    def test_the_folder_is_made_and_the_settings_stay(self):
+        for how in ({}, {"force": True}):
+            rc, out, err = self.in_chat(**how)
+            self.assertEqual((rc, err, self.written), (0, "", []))
+            self.assertIn("(left unchanged: a chat does not change it)", out)
+        self.assertTrue(os.path.isfile(os.path.join(self.kdir, "index.json")))
+        self.assertIs(json.loads(self.in_chat(fmt="json")[1])["config_left_unchanged"], True)
+
+    def test_it_advises_nothing_that_would_not_help(self):
+        """`--force` moves nothing here either, so the refusal that names it stays out."""
+        _write(self.cfg, "x\n")
+        self._patch(config, "_persisted_knowledge_dir", lambda: self.root + "/old")
+        self.assertEqual(self.run_init()[0], 3)
+        self.assertNotIn("--force", "".join(map(str, self.in_chat())))
+        self.assertEqual(self.written, [])
+
+    def test_a_plain_terminal_and_an_old_memory_are_as_before(self):
+        self.assertNotIn("left unchanged", self.in_chat(team_id=None)[1])
+        self.assertNotIn("config_left_unchanged", self.run_init(fmt="json")[1])
+        self.assertEqual(self.written, [self.kdir, self.kdir])
+
+
 class ExportSurfaceTest(unittest.TestCase):
     """The wave's six new helpers are deliberately ABSENT from the facade
     surface: they have no monolith counterpart, and exporting them would widen

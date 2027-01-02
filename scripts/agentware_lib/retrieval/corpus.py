@@ -26,6 +26,7 @@ import os
 import re
 
 from agentware_lib.core import frontmatter
+from agentware_lib.core.config import sessionplace
 # The WORK-scope corpus moved to its own module with its cache and its plan-status
 # weighting (task 55): it grows without bound, needs a stat-digest cache to stay
 # affordable, and carries a ranking multiplier the curated corpus must never see.
@@ -58,6 +59,7 @@ def _read_entry_body(kdir, entry):
     rel = entry.get("path")
     if not rel:
         return ""
+    sessionplace.may_open(os.path.join(kdir, rel))
     try:
         with open(os.path.join(kdir, rel), "r", encoding="utf-8") as f:
             return frontmatter.strip_frontmatter(f.read())

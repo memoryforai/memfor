@@ -13,6 +13,162 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
 
 ## [Unreleased]
 
+**In short: one word opens a chat that remembers, and each chat belongs to one memory.**
+It begins on your computer when you type `memfor setup`. A few things change without it; they
+stand below. If you share a memory, read the first lines under "Changed" too. In
+this text `memfor` and `agentware` stand for the two programs in the folder `scripts/` of
+this repository.
+
+**New: one start**
+
+- **`memfor`** opens Claude Code or Codex in your project with your memory. With more than
+  one team, `--team`, `--repo` and `--harness` say which.
+- **`memfor setup`** sets up a computer: it makes a memory or enters the one you have, asks
+  once, and never deletes one. It can be typed again at any time. If it stops halfway, no
+  note goes into another memory than before. Until you type it again, a run can be refused, and
+  with several teams a command that saves without naming one; the refusal prints the line that
+  helps.
+- **`memfor status`** says where your notes go, what is not in git or not sent and why, and
+  whether the other memories are closed to your chat by a wall or only by a guard.
+- **A chat belongs to one memory from its start to its end**, with all it starts: helpers,
+  hooks, a resumed or compacted conversation. Two chats with two teams can be open side by
+  side. Within a chat the notes of the other memories on this computer are closed, and it
+  cannot switch. What this does not cover stands below, under "What it does not do".
+- **So does a run.** `./agentware.sh` takes `--team`, `--repo` and `--harness`. Started from
+  a chat, it takes the memory of that chat.
+- **The night visits every memory** with the one scheduled line, one after the other. Its
+  log is `~/.memfor/private/.night/dream-scheduler.log` then.
+- **No update while you work.** The updater waits while a chat or a run of any team is open.
+- **An approved skill belongs to the team whose memory it comes from.** A sync touches only
+  the skills of its own team. Two teams on one computer cannot have a skill of one name yet:
+  the second is refused, with the reason. An older version on the same computer does not
+  know this and takes out the skills of the other teams.
+- **Prompts, logs and what lies aside** are kept in `~/.memfor/private/`, outside of every
+  memory, for chats that `memfor` opens and for runs. A command typed in a plain terminal
+  logs in `logs/` of the memory, as before; git never sends that folder.
+- **The words have one meaning each**: [`docs/names.md`](docs/names.md).
+- **The Quickstart of the README leads to `memfor setup`**, and the onboarding names it first.
+  The onboarding still makes a memory of the older kind, which `memfor` cannot open yet.
+
+These things change without `memfor setup` too:
+
+- **A run whose plan is gone or empty has failed**, with exit code 1. It used to count as
+  finished.
+- **`org lint` ends with 1 only for mistakes of your own team, in `shared/` or in the member
+  list.** Those in the folder of another team are warnings with its name (`neighbour` in the
+  JSON), and they no longer stop a run.
+- **If all notes of a memory of one person are gone from the folder at once**, their deletion
+  waits, as it does for a team. In a memory that `agentware init` had made it went out to
+  everybody.
+- **Options have to be written out.** `recall pot --top 3` and `learn --summ …` used to work
+  and now end with exit code 2: type `--top-k` and `--summary`. `agentware recall --help`
+  shows the whole names. Look through your own scripts.
+- **An approved skill belongs to the team that approved it**, where a repository holds several.
+  `skill sync` of the other team no longer takes it out, so its text stays visible in
+  `~/.claude/skills` for a chat of the other team too, and a second skill of the same name is
+  refused. A skill from before, of which nobody can say whose it is, stays, and the start of a
+  chat names it.
+- **`team create` makes the team ready for its first chat**: no onboarding, and its templates are
+  there.
+- **If a colleague has given your team another name and you have typed `git pull` yourself**, the
+  next save takes everything that lies unsaved in the old folder to the new one, as it does when
+  memfor brings the name. What an ignore list or a filter held back there stays on your
+  computer, and the save and `memfor status` name it.
+
+**How to switch over**
+
+Chats and runs that are open go on as they began, and so do scripts that set the old
+variables. Only a run that you start in the same minute can meet both: wait with it.
+
+1. Type `memfor setup`. It shows what it found and asks once.
+2. Put the lines that it prints in the place of your old ones for `WORK_AW` and `PLAN_AW`.
+   memfor does not change the files of your shell.
+3. Start new chats with `memfor`. Close the old ones when it suits you.
+
+A memory without teams goes on as it is: commands without `--team` go there as long as
+`config.env` names it. If it is your only one, `setup` changes nothing.
+With several teams, a command that saves a note and is typed outside of a chat has to name
+one: `agentware --team TEAM learn …`. That holds for your scripts and scheduled lines too, but
+not for the nightly job, and not where an old variable names the memory.
+
+A chat that you open without `memfor` goes on in the memory that `~/.agentware/config.env` or
+an old variable names. If nothing names one, it has no memory: it says so, and names the line
+that opens one. Within a chat of `memfor`, `agentware init` makes a folder and leaves your
+settings alone.
+
+**How to go back**
+
+1. Close the chats and runs that `memfor` has opened.
+2. The last line of `agentware kb-git push` has to say "pushed" or "up to date", and
+   `agentware kb-git aside` must list nothing: an older version does not know what lies aside. With several teams, do this for each one:
+   `agentware --team TEAM kb-git push`. A memory without a server has nothing to send.
+3. Two files have to go. Rename `~/.memfor/settings.json`, and delete
+   `~/.codex/rules/memfor.rules` if it is there: with it Codex goes on running memfor's words
+   without a question.
+4. Put your old lines back into the file of your shell.
+
+Your notes are plain files in git and stay as they are. The files `.team-id` stay too;
+older versions pay no attention to them.
+
+**What it does not do**
+
+- **It stops mistakes, not intent.** Whoever works as you on this computer can do what you
+  can. Other memories are closed by a wall only where the system or the harness holds one.
+  Elsewhere a command that hides the name of a folder can still read it: on Windows, in
+  Claude Code as long as its sandbox is off, in Codex with a sandbox of your own choice, and
+  in every run. In Codex on Windows nothing holds back a command that names the folder openly
+  either. `memfor status` says what holds for you.
+- **Hooks, local servers (MCP) and the code of a project you trust** run as you, outside of
+  every sandbox.
+- **The port of the dashboard** can be read by every program that runs as you.
+- **Codex's rule file** `~/.codex/rules/memfor.rules` counts for every Codex chat on this
+  computer, also for one that memfor did not open: there too the words in it run without a
+  question.
+- **With several memories, Codex needs a list of all that is open to it.** It does not open if
+  very many files lie directly beside a memory; memfor names the folder. On Linux it can also
+  fail to open if another program deletes a folder there at that very moment: start it again.
+- **In Codex memfor keeps the notes, not the conversation.**
+- **If a second memory comes to your computer while a chat is open**, by a pull or by
+  `memfor setup repo`, and you had one until then, that chat can read the new notes until you
+  close it. memfor says so at your next prompt. The next chat cannot.
+- **With several teams, a chat of Claude Code can read the plans** that chats of your other
+  teams have left in `~/.claude/plans`, and long texts that were pasted into chats, which
+  Claude Code keeps in `~/.claude/paste-cache`.
+- **With several memories, a chat of Claude Code does not go on after the left arrow** has
+  moved it into the background. It gets a new number there, and nothing says yet from which
+  chat it comes, so memfor refuses it, also when you open it again. Your notes are safe. The
+  chat as it was before the left arrow goes on with `memfor -- --resume NUMBER`; the files
+  in `~/.memfor/chats` have the numbers as names, and the list of `--resume` leaves that
+  chat out. A chat that begins in the background, with `--bg`, works.
+- **With a second memory, chats of Claude Code that `memfor` opens take no messages** from
+  other chats, not even from those of the same team. Your harness still lists the names of
+  all chats.
+- **What a chat leaves running by itself cannot save** (`nohup`, `( … & )`): it is refused.
+- **A folder of a team that you make by hand**, with a name that a renamed team had before, is
+  taken for that team: its notes go to the new name, and are sent there. Begin a team with
+  `agentware team create NAME`.
+- **A new team that gets the name of an old one without a `.team-id`** is taken for the same
+  team. If somebody has renamed the folder of the old one, files that only its ignore list
+  held back on your computer go out with the next save there. Look into the folder first.
+- **Two teams swap their names and you type `git pull` yourself:** save your own ignore lists
+  first. A file that only an unsaved list held back can go out with the next save, if the
+  other team has an unsaved file of the same name.
+- **Two agents that write the same note with an editor tool** at the same time: on this
+  computer the later one wins.
+- **`MEMFOR_TEAM` counts, whoever set it**, also a tool that reads files of a project.
+- **Everybody who can send to a memory can write what your agents read.** memfor does not
+  judge texts. Share a memory only with people you trust.
+- **What was sent stays in the history of git.** memfor keeps known forms of keys out, but
+  not every key and no plain password. If one was sent, change it.
+- **Conversations, logs and what lies aside are never sent.** If this computer is lost, they
+  are lost, and so are the notes if there is no second copy.
+- **Lost access to the server looks like no network** until somebody else has sent something.
+- **Desktop apps, editors and cloud sessions** are not opened by `memfor`. What is said above
+  about a chat without `memfor` holds for them.
+- **There is no command** to rename or archive a team or to move a note to another one. If a
+  team is gone from this computer, the names of its skills stay taken.
+- **A second user of the same computer, and Windows and WSL on one memory,** were not tried.
+
 ### Changed
 
 **If you share a memory, read this first: everybody who shares it should update.** An
@@ -55,8 +211,12 @@ GitHub's computers only), and a chat with a real Codex model (the tests use the 
 program with a stand-in for the model).
 
 **Known faults:** do not use `graph resume` and `fanout merge-queue` on a memory you need.
-They can delete unfinished work. This is not new, and a later version refuses them in a
-memory with teams. `docs/plans/261226-one-start.md` has the full list.
+They can delete unfinished work, and `fanout merge-queue` can send a private file that lies
+beside memfor's folders. This is not new, and a later version refuses them in a memory with
+teams. Two more to know: after `git mv` of a note to another team, save in that team too, or
+the note is gone for the others; and after a `git reset` that undoes how you took a private file
+out of git, take it out again before the next save. The full list, with what to do:
+[`docs/plans/261226-one-start.md`](docs/plans/261226-one-start.md#known-and-not-repaired-here).
 
 - **README, SECURITY and the guide say "100% private memory"** in place of "no
   account, no telemetry". Nothing is sent to memfor as of this change.
@@ -243,6 +403,9 @@ memory with teams. `docs/plans/261226-one-start.md` has the full list.
   `git merge FETCH_HEAD` merges what you have fetched, and the words of a commit that has
   failed, in `.git/COMMIT_EDITMSG`.
 - **A kill can no longer leave a lock file of a branch that stops all saves.**
+- **A file that you add with `git add -f`, although an ignore list names it, is no longer
+  dropped without a word.** memfor still does not send it by itself. The next save names it
+  once, with the line that sends it all the same, and it stays staged.
 - **An old encoding in a `.gitignore` stops no command.** One `ü` from an old editor ended
   the night and the first note of a new clone.
 - **A branch that gets another name stops no save**, also right after a kill.

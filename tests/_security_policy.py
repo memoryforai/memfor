@@ -115,7 +115,7 @@ class Policy(object):
 #: corpus before every `tests/` rule).
 POLICIES = (
     Policy(
-        "cli-entrypoint", ("scripts/agentware",), True, True,
+        "cli-entrypoint", ("scripts/agentware", "scripts/memfor"), True, True,
         "the installed entrypoint: INV-6 says a clone runs with a stock "
         "python3 and INV-1 says ranking never reaches the network."),
     Policy(
@@ -169,10 +169,10 @@ POLICIES = (
         "`*` crosses `/` (the same property the fixture-corpus rule above is "
         "narrowed against). The `/_` in the pattern is what keeps it off "
         "`test_*.py`, so widening this class cannot quietly swallow a test."),
-    Policy(
-        "test-loopback-client", tuple("tests/%s.py" % n for n in (
-            "unit/ops/test_gitlogin", "integration/test_harness_present",
-            "integration/test_dashboard", "integration/test_dashboard_api",
+    Policy("test-loopback-client", tuple("tests/%s.py" % n for n in (
+            "unit/ops/test_gitlogin", "unit/features/test_setupcopy", "e2e/fake_model",
+            "e2e/test_read_wall", "integration/test_harness_present",
+            "integration/test_lock_servers", "integration/test_dashboard", "integration/test_dashboard_api",
             "integration/test_register_sender")), True, False,
         "tests that talk only to a loopback port they just bound."),
     Policy(

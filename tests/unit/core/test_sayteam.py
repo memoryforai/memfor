@@ -8,11 +8,11 @@ from unittest import mock
 from tests.unit.core.test_placecheck import PlaceTestCase
 
 import agentware_lib.core.placecheck as placecheck  # noqa: E402
-import agentware_lib.core.say as say  # noqa: E402
 import agentware_lib.core.sayteam as sayteam  # noqa: E402
+import agentware_lib.core.typedline as typedline  # noqa: E402
 
 PARTS = {"team": "ui", "why": "it is so", "who": "ben", "other": "ops",
-         "root": "/home/ana/my notes"}
+         "root": "/home/ana/my notes", "n": 2, "names": "home, work", "again": "x"}
 
 
 class SaidTest(unittest.TestCase):
@@ -24,7 +24,7 @@ class SaidTest(unittest.TestCase):
             self.assertNotRegex(said, r"[{}]")
 
     def test_a_refusal_says_that_nothing_was_made(self):
-        for name in set(sayteam._SAID) - {"one more"}:
+        for name in set(sayteam._SAID) - {"one more", "next", "not entered"}:
             self.assertRegex(sayteam.said(name, **PARTS), r"Nothing was (made|changed)\.$")
 
     def test_the_sentences_of_the_design(self):
@@ -44,7 +44,7 @@ class SaidTest(unittest.TestCase):
 class WrongPlaceTest(PlaceTestCase):
 
     def said(self, writes=True):
-        with mock.patch.object(say.paths, "REPO_ROOT", "/here"):
+        with mock.patch.object(typedline.paths, "REPO_ROOT", "/here"):
             return sayteam.wrong_place(placecheck.look(), writes)
 
     def typed(self, said, begin):
@@ -58,7 +58,7 @@ class WrongPlaceTest(PlaceTestCase):
         said = self.said()
         self.assertEqual(said.split("\n")[0],
                          'memfor: there is no team "persnal" on this computer.')
-        program = os.path.join("/here", "scripts", "agentware")
+        program = "/here/scripts/agentware"     # on Windows too: Git Bash knows no backslash
         self.assertEqual(self.typed(said, "Did you mean:"),
                          [program, "config", "--set-team", "personal"])
         self.assertIn("Your teams:  ops, personal\n", said)
@@ -91,11 +91,19 @@ class WrongPlaceTest(PlaceTestCase):
         self.assertEqual(self.typed(said, "To take one of them:")[1:],
                          ["config", "--set-team", "NAME"])
 
+    def test_the_team_has_moved_while_the_command_waited(self):
+        """No setting is wrong: `memfor setup` has entered the team by its id."""
+        wrong = placecheck.Wrong("/kb/teams/ui", "ui", "/kb", None, None, False)
+        self.assertEqual(
+            sayteam.wrong_place(wrong, True),
+            "memfor: the team ui has got another name while this command was waiting. Type the "
+            "command once more.\n      Nothing was saved.")
+
     def test_a_memory_that_has_moved(self):
         gone = os.path.join(self.tmp, "go ne")
         self.set(ORG_ROOT=gone, TEAM="ops")
         said = self.said()
-        self.assertIn("your memory is not at %s. Moved? On a drive that is not connected?"
+        self.assertIn("your memory is not at %s. On a drive that is not connected? Then connect it."
                       % gone, said)
         self.assertEqual(self.typed(said, "If it moved:")[1:],
                          ["config", "--set-org-root", "NEW-FOLDER"])

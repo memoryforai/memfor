@@ -41,6 +41,7 @@ CLI.<name>.
 import copy
 import os
 
+import agentware_lib.core.kblayout as kblayout
 import agentware_lib.ops.sessionparse.sessioncache as sessioncache
 import agentware_lib.ops.sessionparse.sessionusage as sessionusage
 
@@ -75,7 +76,23 @@ def _dominant_feature(feature_counts):
 
 
 def logs_sessions_dir(kdir):
-    return os.path.join(kdir, LOGS_SESSIONS_REL)
+    """The sessions of today. session_dirs() finds those of before too."""
+    return os.path.join(kblayout.logs_dir(kdir), os.path.basename(LOGS_SESSIONS_REL))
+
+
+def session_dirs(kdir):
+    """[(session id, folder)] by id, from every place with logs of this memory. The later
+    place wins: a chat that goes on there has taken its older part along (the hooks,
+    aw_go_on_with)."""
+    found = {}
+    for root in kblayout.log_files(kdir, LOGS_SESSIONS_REL):
+        try:
+            names = os.listdir(root)
+        except OSError:
+            continue
+        found.update((name, os.path.join(root, name)) for name in names
+                     if os.path.isdir(os.path.join(root, name)))
+    return sorted(found.items())
 
 
 def parse_session(session_dir):
@@ -223,14 +240,8 @@ def collect_sessions(kdir, session=None, feature=None, since=None):
     timestamp then session_id (rows lacking a start sort last) so output is
     byte-stable across runs.
     """
-    root = logs_sessions_dir(kdir)
     rows = []
-    if not os.path.isdir(root):
-        return rows
-    for name in sorted(os.listdir(root)):
-        sdir = os.path.join(root, name)
-        if not os.path.isdir(sdir):
-            continue
+    for name, sdir in session_dirs(kdir):
         if session is not None and name != session:
             continue
         if feature is not None and not _session_feature_match(sdir, feature):
@@ -257,6 +268,7 @@ _EXPORTS = [
     'classify_stage',
     '_dominant_feature',
     'logs_sessions_dir',
+    'session_dirs',
     'parse_session',
     '_parse_session_uncached',
     '_session_feature_match',

@@ -4,11 +4,11 @@ Owns: move(), which brings the news of the others into the folder, all of them o
 none; the note about it while git writes (journal, `clone.moving`); settle(), which
 puts a move right that a kill has cut; news() and held_up(), why they wait and who can end that;
 and follow(), which takes unsaved files along when a team
-has another folder now.
+has another folder now, and follow_to(), the same for one team when the news are here.
 Does NOT own: the commit that it goes to (agentware_lib.ops.savemerge); which file of
 a cut move gets which text (agentware_lib.ops.saverundo); the lists of a team, which are
 built anew afterwards; the sentences (agentware_lib.core.say).
-Layer deps: ops -> core (filelock, kblayout, notenames, wholefile), knowledge (index.indexlock, the lock
+Layer deps: ops -> core (filelock, kblayout, notenames, teamid, wholefile), knowledge (index.indexlock, the lock
 of every writer) and ops (emptymerge, fetchedlook, gitenv, gitobjects,
 savehidden, saveindex, savelist, savemerge, saverundo, shelf).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
@@ -26,6 +26,7 @@ import re
 import agentware_lib.core.filelock as filelock
 import agentware_lib.core.kblayout as kblayout
 import agentware_lib.core.notenames as notenames
+import agentware_lib.core.teamid as teamid
 import agentware_lib.core.wholefile as wholefile
 import agentware_lib.knowledge.index.indexlock as indexlock
 import agentware_lib.ops.emptymerge as emptymerge
@@ -58,6 +59,8 @@ def news(clone, team, path, how, stays):
     """
     owner, parts = clone.team_of(path), dict(file=path, how=how)
     why = stays.get(path) or _never_goes(clone, path, owner)
+    if not why and _by_force(clone, path):
+        why, parts["how"] = savelist.IGNORED, IN_THE_WAY
     if why:
         return "news, for good", dict(parts, why=why)
     if not owner and (not clone.flat or clone.inner(path) is None):
@@ -76,6 +79,12 @@ def _never_goes(clone, path, owner):
     if owner and not why:  # it can wait for a person's `git add`
         why = savehidden.Waits(clone).hold([path]).get(path)
     return why
+
+
+def _by_force(clone, path):
+    """A person has staged it against an ignore list, and it is in no commit here."""
+    return (gitenv.asked(clone.top, "rev-parse", "-q", "--verify", "HEAD:" + path) is None
+            and bool(savelist.against_a_list(clone, [path])))
 
 
 def _several_teams(clone):
@@ -127,7 +136,7 @@ def _writers_wait(clone, files):
                 if (here.st_dev, here.st_ino) in held:
                     continue  # `Ops` and `ops`, on a disk where both are one folder
                 held.add((here.st_dev, here.st_ino))
-            locks.enter_context(indexlock.lock_if_there(folder))
+            locks.enter_context(indexlock.lock_for_git(folder))
         yield
 
 
@@ -185,11 +194,25 @@ def _unsaved(clone, head):
                             "HEAD"))
 
 
+def _forget(clone, now, came):
+    """A file that is staged here, in no commit, and lies here no more: git would take the
+    one that comes for a file that the person has deleted, and the next save would delete
+    it for everybody. Each save forgets such files; this is for one that has just gone.
+    """
+    new = {path for path, (old, _) in came.items()
+           if not old and not os.path.lexists(clone.on_disk(path))}
+    if now and new:
+        saverundo.unstage(clone, sorted(new.intersection(gitenv.names(
+            clone.top, "diff-index", "--cached", "-z", "--name-only", "--no-renames",
+            "--diff-filter=A", now))))
+
+
 def _moved(clone, opened, now, to, came, say, waits):
     """move() with the locks; `opened`: the branch. `waits(path, how)`: see news()."""
     def here(path):
         return os.path.lexists(clone.on_disk(path))
 
+    _forget(clone, now, came)
     unsaved = _unsaved(clone, now)
     for path in sorted(unsaved.intersection(came)):
         if here(path):  # a missing file has no text, it comes back
@@ -206,10 +229,12 @@ def _moved(clone, opened, now, to, came, say, waits):
     done = _git_moves(clone, opened.replace("refs/heads/", "", 1), to)
     if done.returncode and not _half_done(clone, done, came, unsaved, in_the_way):
         os.unlink(clone.moving)
+        waits_here.stays()
         return _refusal(done, waits)
     if done.returncode:
         try:
             if not _put_right(clone, saverundo.Cut(now, to, in_the_way), came, say):
+                waits_here.stays()
                 return _refusal(done, waits)
         except gitenv.NotYet as exc:  # the note stays: the next save tries again
             return "news, git", dict(reason=str(exc))
@@ -314,15 +339,43 @@ def follow(clone, now, to, say):
         todo.pop(0).go(say)
 
 
-class _Following:
-    """The unsaved files of one team. `name`: how it is called there, None: gone."""
+def follow_to(clone, team, name, say, was=None, held=()):
+    """The same for one team when the news are here already: a person has typed `git pull`.
+    `was`: the commit that was open before them; its texts are what an open text has grown
+    from. `held`: files that wait for a person's word. `name` None: the team is gone. NotYet
+    if somebody is writing there -> (the files that went, those whose text lies aside).
+    """
+    at = [clone.folder(t) + teamid.FILE for t in (team, name) if t]
+    try:
+        with _writers_wait(clone, at):
+            one = _Following(clone, was or clone.head(), clone.head(), team, name, held)
+            one.look()
+            one.go(say)
+            aside = sum(one.aside.values(), [])
+            return [f for f in one.gone if f not in aside], aside
+    except filelock.NoLock as exc:
+        raise gitenv.NotYet("not in git", reason=str(exc)) from None
 
-    def __init__(self, clone, now, to, team, name):
+
+def _has_grown(base, text, path):
+    """Has somebody gone on writing in `base`, or begun a text of his own under its name? That
+    one would delete all lines of the other. A list loses none of its lines this way."""
+    had = {row for row in gitobjects.lines(base) if row.strip()}
+    kept = len(had.intersection(gitobjects.lines(text)))
+    return kept == len(had) or (2 * kept >= len(had)
+                                and not os.path.basename(path).startswith("."))
+
+
+class _Following:
+    """The unsaved files of one team. `name`: how it is called there, None: gone. `held`:
+    those that are never joined with a text that everybody has."""
+
+    def __init__(self, clone, now, to, team, name, held=()):
         self.clone, self.now, self.to = clone, now, to
         self.folder, self.name = clone.folder(team), name
         self.aside = {}   # {situation: [files]}
         self.gone = []    # files whose text has another place now
-        self.files, self.known, self.ignored = [], [], []
+        self.files, self.known, self.ignored, self.held = [], [], [], held
 
     def _new(self, *how):
         return gitenv.names(self.clone.top, LITERAL, "ls-files", "-z", "-o", *how,
@@ -339,7 +392,8 @@ class _Following:
         self.known = gitenv.names(clone.top, LITERAL, "diff", "-z", "--name-only",
                              "--no-renames", "--", self.folder)
         self.files = self.known + [path for path in self._new("--exclude-standard")
-                                   if not notenames.local(clone.inner(path))]
+                                   if path not in self.held
+                                   and not notenames.local(clone.inner(path))]
         # The rest was never in the memory: of a gone team it stays here.
         self.ignored = sorted(set(self._new()) - set(self.files)) if self.name else []
 
@@ -348,8 +402,9 @@ class _Following:
         self._bring(self.files)
         for path in self.ignored:
             # The lists are made anew in each folder, and the lock is ours just now.
-            if clone.inner(path) not in _MADE_HERE and not path.endswith("/"):
-                self._rename(path)
+            if clone.inner(path) not in _MADE_HERE and not path.endswith("/") \
+                    and not self._rename(path) and path in self.held:
+                self.aside.setdefault("lost a conflict", []).append(path)
         self._lay_aside(say)
         back = [path for path in self.known if path in self.gone]
         if back:  # another team has this name now: its files get git's text
@@ -382,9 +437,21 @@ class _Following:
                  if os.path.lexists(self.clone.on_disk(f)) and not f.endswith("/")]
         if self.name:
             files = [f for f in files if not self._rename(f)]
-            files = [f for f in files if not self._join(f)]
+            files = [f for f in files if not self._made_anew(f) and not self._join(f)]
         if files:
             self.aside["lost a conflict" if self.name else "team gone"] = files
+
+    def _made_anew(self, path):
+        """The ignore list that memfor itself makes where there is none: no word of a person."""
+        clone = self.clone
+        if clone.inner(path) != kblayout.GITIGNORE_REL:
+            return False
+        had = gitobjects.texts(clone.top, self.now, [path])[path]
+        ours = {*gitobjects.lines(kblayout.KB_GITIGNORE_CONTENT.encode()), *gitobjects.lines(had)}
+        if not ours.issuperset(gitobjects.lines(savelist.read(clone.on_disk(path)))):
+            return False
+        self.gone.append(path)
+        return True
 
     def _join(self, path):
         """Something lies in the new place already: both texts, if they fit."""
@@ -392,10 +459,11 @@ class _Following:
         base = gitobjects.texts(clone.top, self.now, [path])[path]
         theirs = gitobjects.texts(clone.top, self.to, [at])[at]
         here = savelist.read(clone.on_disk(at))
-        if theirs is None or gitobjects.same(here) != gitobjects.same(theirs):
+        mine = savelist.read(clone.on_disk(path))
+        if theirs is None or gitobjects.same(here) != gitobjects.same(theirs) \
+                or not _has_grown(base, mine, path):
             return False
-        both, clean = savemerge.join(clone, *(gitobjects.same(text) for text in (
-            savelist.read(clone.on_disk(path)), base, theirs)))
+        both, clean = savemerge.join(clone, *map(gitobjects.same, (mine, base, theirs)))
         if clean:
             wholefile.write_whole(clone.on_disk(at), both)
             self.gone.append(path)
@@ -430,6 +498,7 @@ _EXPORTS = [
     "move",
     "settle",
     "follow",
+    "follow_to",
 ]
 
 __all__ = list(_EXPORTS)

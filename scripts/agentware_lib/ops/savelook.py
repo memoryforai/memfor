@@ -7,7 +7,7 @@ lines for a new clone.
 Does NOT own: the fetch (agentware_lib.ops.saveserver); teams, locks and members in
 the fetched state (agentware_lib.ops.fetchedlook); the note of the branch
 (agentware_lib.ops.savebranch); the sentences (agentware_lib.core.say).
-Layer deps: ops -> core (config) and ops (branchword, fetchedlook, gitenv, gitobjects,
+Layer deps: ops -> core (config, config.mysettings) and ops (branchword, fetchedlook, gitenv, gitobjects,
 savebranch, saveserver).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
@@ -22,6 +22,7 @@ import re
 import tempfile
 
 import agentware_lib.core.config as config
+import agentware_lib.core.config.mysettings as mysettings
 import agentware_lib.ops.branchword as branchword
 import agentware_lib.ops.fetchedlook as fetchedlook
 import agentware_lib.ops.gitenv as gitenv
@@ -200,10 +201,30 @@ def apart(clone, note, ours, up):
 
 
 # --- a new clone -------------------------------------------------------------
-def _setting(clone, fresh):
-    """The line that leads memfor to the new folder: by the setting that leads here
-    now -> (the option, its value).
+def _entered(clone):
+    """What `memfor setup` calls this memory on this computer, or None."""
+    try:
+        data = mysettings.load()
+    except mysettings.Unusable:
+        return None
+    return mysettings.repository_at(data, clone.on_disk(clone.pre)) if data else None
+
+
+def _to_new_folder(clone, fresh=""):
+    """The parts of the line that leads memfor to the new folder; without `fresh` a person
+    puts it in. Where nobody has typed `memfor setup`, the line of before does it, and
+    typing it switches nobody over.
     """
+    name, after = _entered(clone), "new" if fresh else "any"
+    if name:
+        return dict(ways=["enter_" + after], repository=name,
+                    memory=(fresh + "/" + clone.pre).rstrip("/"))
+    pointer, memory = _setting(clone, fresh)
+    return dict(ways=["name_" + after], pointer=pointer, memory=memory)
+
+
+def _setting(clone, fresh):
+    """By the setting that leads here now -> (the option, its value)."""
     memory = (fresh + "/" + clone.pre).rstrip("/")
     direct = config._resolve_key_env_then_config(config.CONFIG_KEY)
     if clone.flat:
@@ -222,17 +243,22 @@ def new_clone(clone, note, take=None):
     `take`: the branch of the server that it gets, the noted one if none is named. A
     plain `git clone` takes the main one, and that may hold no memory.
     """
-    address = savebranch.lead(clone, note["remote"])
-    if not os.path.isabs(address) and os.path.isdir(os.path.join(clone.top, address)):
-        address = os.path.normpath(os.path.join(clone.top, address)).replace(os.sep, "/")
     fresh, number = clone.top + "-new", 1
     while os.path.lexists(fresh):
         number += 1
         fresh = "%s-new%d" % (clone.top, number)
-    pointer, memory = _setting(clone, fresh)
     goal = short(note["goal"])
     return dict(folder=savebranch.where(clone), goal=goal, take=take or goal,
-                address=address, fresh=fresh, pointer=pointer, memory=memory)
+                address=_address(clone, note["remote"]), fresh=fresh,
+                **_to_new_folder(clone, fresh))
+
+
+def _address(clone, remote):
+    """Where this remote leads, as a person can type it in any folder."""
+    address = savebranch.lead(clone, remote)
+    if not os.path.isabs(address) and os.path.isdir(os.path.join(clone.top, address)):
+        address = os.path.normpath(os.path.join(clone.top, address)).replace(os.sep, "/")
+    return address
 
 
 def made_anew(clone, note, back=()):
@@ -254,12 +280,23 @@ def _lines_back(clone, note):
                 refs=branch if branch == goal else "%s:%s" % (branch, goal))
 
 
+def _fill_again(clone, note):
+    """The parts of the line that fills an empty server. git's own line, if nobody has
+    typed `memfor setup`, and if a login stands in the address: no line shows that one."""
+    parts, name = _lines_back(clone, note), _entered(clone)
+    whole = gitenv.line(clone.top, "ls-remote", "--get-url", note["remote"])
+    if name and whole == savebranch.lead(clone, note["remote"]):
+        return dict(parts, ways=["fill"], repository=name,
+                    address=_address(clone, note["remote"]))
+    return dict(parts, ways=["send_back"])
+
+
 # --- the server has no such branch -------------------------------------------
 def _no_branch(clone, note, ours, back, limit):
     """It is made only on a server that has none, and has had none for this clone."""
     at, main = saveserver.branches(clone, note, limit)
     if not at and _had_a_branch(clone, note):
-        raise NotYet("empty server", **_lines_back(clone, note))
+        raise NotYet("empty server", **_fill_again(clone, note))
     if not (at or back):
         note.pop("look", None)  # nothing was ever there
         return
@@ -328,8 +365,7 @@ def look(clone, note, ours, up, limit=None):
         _on_in_another_place(clone, note, ours, up)
     if back and up:
         raise NotYet("taken back", commit=_title(clone, back[0]),
-                     pointer=_setting(clone, "")[0],
-                     **_lines_back(clone, note))
+                     **_to_new_folder(clone), **_lines_back(clone, note))
     if ours and not up:
         _no_branch(clone, note, ours, back, limit)
     if not up:

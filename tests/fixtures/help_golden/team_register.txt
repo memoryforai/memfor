@@ -1,5 +1,6 @@
 usage: agentware team register [-h] [--format {text,json}] [--name NAME]
                                [--new-id] [--handle HANDLE] [--no-set-default]
+                               [--repo REPO]
                                [NAME]
 
 positional arguments:
@@ -13,3 +14,5 @@ options:
                         same repository: give it an id of its own
   --handle HANDLE       caller handle
   --no-set-default      do NOT persist AGENTWARE_TEAM/ORG_ROOT to config
+  --repo REPO           which of your repositories, by its name in
+                        ~/.memfor/settings.json (default: the only one)

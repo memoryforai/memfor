@@ -56,6 +56,9 @@ from codex_items import (  # noqa: E402  (sibling module; sys.path[0] is this di
 )
 
 
+#: This engine. `agentware_lib` lies in its `scripts`; it is imported when it is needed.
+ENGINE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.append(os.path.join(ENGINE, "scripts"))
 #: No file on any system can have this sign in its path, so _append() writes nothing.
 NOWHERE = "\0"
 
@@ -73,40 +76,45 @@ def _append(path, data):
 def _no_memory():
     """The settings lead to a folder or a team that is not there: nothing is written."""
     try:
-        sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         import agentware_lib.core.placecheck as placecheck
         return placecheck.look() is not None
     except Exception:
         return False
 
 
+def _logs_of(kdir):
+    """The logs of this memory, for when the resolver gave no answer at all."""
+    try:
+        import agentware_lib.core.kblayout as kblayout
+        return kblayout.logs_dir(kdir) if kdir else ""
+    except Exception:
+        return NOWHERE
+
+
 def _resolve_log_dir(arg_log_dir):
     if arg_log_dir:
         return arg_log_dir
-    # Mirror the hooks' resolution: AGENTWARE_KNOWLEDGE_DIR / aw-knowledge-dir,
-    # else a repo-local fallback (pre-onboarding).
-    kdir = os.environ.get("AGENTWARE_KNOWLEDGE_DIR", "").strip()
-    if not kdir:
-        try:
-            import subprocess
-            here = os.path.dirname(os.path.abspath(__file__))
-            repo = os.path.dirname(os.path.dirname(here))
-            resolver = [os.path.join(repo, "scripts", "aw-knowledge-dir")]
-            if os.name == "nt":  # a script cannot be started by its #! line there
-                sys.path.append(os.path.join(repo, "scripts"))
-                from agentware_lib.core.gitio import git_bash
-                resolver.insert(0, git_bash() or "bash")
-            kdir = subprocess.run(
-                resolver,
-                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10,
-            ).stdout.strip()
-        except Exception:
-            kdir = ""
-    if kdir:
-        return NOWHERE if _no_memory() else os.path.join(os.path.normpath(kdir), "logs")
-    here = os.path.dirname(os.path.abspath(__file__))
-    repo = os.path.dirname(os.path.dirname(here))
-    return os.path.join(repo, ".agentware-logs")
+    # As the hooks: aw-knowledge-dir, also where a variable names the folder, for the
+    # session decides first; NOWHERE after a refusal; the engine's own pre-onboarding.
+    try:
+        import subprocess
+        resolver = [os.path.join(ENGINE, "scripts", "aw-knowledge-dir"), "logs"]
+        if os.name == "nt":  # a script cannot be started by its #! line there
+            from agentware_lib.core.gitio import git_bash
+            resolver.insert(0, git_bash() or "bash")
+        said = subprocess.run(resolver, capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", timeout=10)
+        if said.returncode == 125:
+            return NOWHERE
+        logs = said.stdout.partition("\n")[2].strip()
+    except Exception:
+        # No answer is no "there is none": a session whose memory is not known logs nothing.
+        if os.environ.get("MEMFOR_START", "").strip():
+            return NOWHERE
+        logs = _logs_of(os.environ.get("AGENTWARE_KNOWLEDGE_DIR", "").strip())
+    if logs:
+        return NOWHERE if _no_memory() else os.path.normpath(logs)
+    return os.path.join(ENGINE, ".agentware-logs")
 
 
 def main(argv):

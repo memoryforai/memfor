@@ -54,6 +54,7 @@ import os
 import re
 
 from agentware_lib.core.config import _read_config_key
+from agentware_lib.ops.sessionparse.sessionread import session_dirs
 
 
 def _review_truthy_env(raw):
@@ -264,13 +265,8 @@ def _transcript_is_err_status(s):
 
 
 def _transcript_list_session_ids(kdir):
-    """Session ids on disk (dirs under logs/sessions/), or [] on error."""
-    sroot = os.path.join(kdir, "logs", "sessions")
-    try:
-        return [d for d in os.listdir(sroot)
-                if os.path.isdir(os.path.join(sroot, d))]
-    except OSError:
-        return []
+    """Session ids on disk (dirs under logs/sessions/, wherever the logs lie), or []."""
+    return [sid for sid, _ in session_dirs(kdir)]
 
 
 def _transcript_read_live(path):

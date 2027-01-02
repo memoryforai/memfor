@@ -212,7 +212,7 @@ def _told(folder, team, first, sent, done, only_waiting):
     notes = [n for n in notes + [sent.news] * bool(sent.news)
              if not saveanswer.is_fault(*n)]
     said = _sentences(saveanswer.without_member_row(folder, notes))
-    said += saveanswer.faults(saveanswer.log_of(folder, team), done)
+    said += saveanswer.faults(saveanswer.memory_of(folder, team), done)
     last = saver.lies(folder, team)
     return said + _sentences([last] if last else [])
 

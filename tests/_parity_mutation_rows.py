@@ -57,6 +57,7 @@ _OVER_CAP_FUNCTION = (
 from _parity_history_probes import HISTORY_PROBES  # noqa: E402
 from _parity_usage_probes import USAGE_PROBES  # noqa: E402
 from _parity_saving_probes import SAVING_PROBES  # noqa: E402
+from _parity_start_rows import START_PROBES  # noqa: E402
 
 #: {row id: mutation spec}. Every entry is verified by the sweep; a row without
 #: one fails `python3 tests/_parity_sweep.py --check`.
@@ -64,6 +65,7 @@ MUTATION_PROBES = {
     **HISTORY_PROBES,
     **USAGE_PROBES,
     **SAVING_PROBES,
+    **START_PROBES,
     # ------------------------------------------------------------- cli_surface
     "surface:scaffold": {
         "kind": "replace",
@@ -317,7 +319,7 @@ MUTATION_PROBES = {
     "loop:session-start-roster-injection": {
         "kind": "replace",
         "path": "scripts/agentware_lib/features/skillsync.py",
-        "find": "    if not installed and not pending:\n        return 0",
+        "find": "    if not installed and not pending and not unclear:\n        return 0",
         "replace": "    if True:\n        return 0"
     },
     "context:marker-driven-project-context-resolution": {
@@ -551,8 +553,8 @@ MUTATION_PROBES = {
     "mod:mutation-sweep-runs-in-ci": {
         "kind": "replace",
         "path": "tests/_ci_gate.py",
-        "find": "        _stage(\"parity-sweep\", \"parity mutation sweep (every curated row)\",",
-        "replace": "        _stage(\"parity-sweep-RENAMED\", \"parity mutation sweep (every curated row)\","
+        "find": "    ] + _sweep_stages() + _suite_stages() + _start_stages()",
+        "replace": "    ] + _suite_stages() + _start_stages()"
     },
     "docs:installed-template-refresh": {
         "kind": "replace",

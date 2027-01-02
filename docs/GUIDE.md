@@ -25,7 +25,88 @@ that you own completely, and how everything is tracked deterministically.
 
 ---
 
+## From the clone to the second chat
+
+For a computer on which nothing is set up yet. You need git, jq, Python 3 and Claude Code or
+Codex, signed in. `memfor` alone is no command yet, so each line here begins with the folder
+of the clone. The lines that memfor prints do so too: copy them as they are. On Windows
+they are for PowerShell and Git Bash, not for the old command prompt.
+
+1. Clone this repository into your home folder, as the [README](../README.md#quickstart) says.
+   It lies in `~/memfor` then and stays there.
+2. Type `~/memfor/scripts/memfor setup`. If both programs are on your computer, it first asks
+   which one you want to use. Then it shows what it would do: where your memory goes
+   (`~/memfor-notes/personal`), what you are called in it, and which program opens. Answer
+   `y`. You already have a memory on a server? Answer `n`; it prints the two lines for that.
+3. Go to the folder of a project and type `~/memfor/scripts/memfor`. A chat opens. The first
+   time, Claude Code or Codex asks whether you trust the folder `~/memfor`. Say yes: from
+   there it gets the rules of memfor, and without them no chat opens and nothing is saved.
+   Your project stays open to the chat beside it.
+4. Work in the chat. When something is worth keeping, say so: "remember that …". Close the
+   chat and type the same line again, in this project or another one. The new chat knows what
+   the first one has kept.
+5. Your memory lies only on this computer so far. A second copy, on a private git server or
+   in a folder on another drive:
+   `~/memfor/scripts/memfor setup repo personal --address ADDRESS-OR-FOLDER`
+
+`~/memfor/scripts/memfor status` says at any time where your notes go, and what keeps a note
+from git or from the second copy. `~/memfor/scripts/memfor setup` can be typed again whenever
+you like: it does only what is missing, and it never deletes a memory.
+
+What is prepared for the two programs:
+
+- **Claude Code** (2.1.295 or later): `setup` tries one chat, which uses one short message of
+  your account. Is nobody signed in, or are hooks switched off, it says so, and tries again
+  the next time you type it.
+- **Codex**: `setup` writes one file, `~/.codex/rules/memfor.rules`. With it the words that
+  save and look up notes, such as `agentware learn`, run without a question, in every Codex
+  chat on this computer. Your own rules stay as they are. If a start says "Codex will ask
+  before each save", the file is missing or older than your memfor: type
+  `~/memfor/scripts/memfor setup harness codex`.
+
+| You want | Type |
+|---|---|
+| go on with the last chat, in Claude Code | `~/memfor/scripts/memfor -- --continue` |
+| go on with the last chat, in Codex | `~/memfor/scripts/memfor -- resume --last` |
+| a memory of its own for other work, here called ui | `~/memfor/scripts/agentware team create ui` |
+| a chat in that memory | `~/memfor/scripts/memfor --team ui` |
+| another team or program for new chats | `~/memfor/scripts/memfor setup default --team TEAM --harness codex` |
+| set up the other program, or try one again | `~/memfor/scripts/memfor setup harness codex` |
+| enter a memory that you have cloned | `~/memfor/scripts/memfor setup repo NAME FOLDER --me HANDLE` |
+| name the new folder of a memory | `~/memfor/scripts/memfor setup repo NAME NEW-FOLDER` |
+
+### You have used memfor before
+
+Type `~/memfor/scripts/memfor setup` here too, with the folder in which your clone lies. It
+lists what it has found in `~/.agentware/config.env` and in the variables of your terminal,
+says what it would do, and asks once. It changes no file of your shell, no hook and nothing
+in `config.env`; what runs now goes on. It prints the lines that take the place of `WORK_AW`
+and `PLAN_AW`, and you put them there yourself.
+
+A memory without teams stays the one that commands use if you name no team, as long as
+`config.env` names it. If only a variable names it, it is used where that variable is set.
+Is it the only one, `memfor setup` changes nothing at all.
+
+Did the folder of that memory move? Every command then prints the line that says where it is
+now: `~/memfor/scripts/agentware config --set-knowledge-dir NEW-FOLDER`.
+
+The way back: close the chats that `memfor` has opened. Type
+`~/memfor/scripts/agentware --team TEAM kb-git push` for each of your teams until its last line
+says "pushed" or "up to date" (a memory without a server has nothing to send), and
+`~/memfor/scripts/agentware --team TEAM kb-git aside` until nothing lies there: older
+versions do not know that place. Then put your old lines back into the file
+of your shell, rename `~/.memfor/settings.json` and delete `~/.codex/rules/memfor.rules`, if
+it is there: with it Codex saves notes without a question. Everything is as before. The files
+`.team-id` in your memory stay; older versions pay no attention to them.
+
+What the words mean, and what lies where in `~/.memfor`: [names.md](names.md).
+
+---
+
 ## One-time setup
+
+This is the way of before. It makes a memory that `memfor` cannot open yet. For a new
+memory take [From the clone to the second chat](#from-the-clone-to-the-second-chat).
 
 1. Clone the package and `cd` into it.
 2. Run your agent runtime — `claude` (Claude Code) or `codex` (OpenAI Codex).
@@ -488,7 +569,7 @@ After that, `learn`, `recall` and the loop work as usual, inside the team folder
 | Provenance | Every entry records its `author`, `origin` and `team` |
 | Teams keep to their own folder | `kb-git commit` skips any path outside the caller's team, and says so |
 | Curated shared space | Writing to `shared/` needs `--to-shared` and a handle listed in `shared/OWNERS.md` |
-| A check on the whole repository | `scripts/agentware org lint` |
+| A check on the whole repository | `scripts/agentware org lint`. Only mistakes of your own team, in `shared/` or in the member list end with exit code 1; those of other teams are warnings |
 | Loop outcomes across teams | `scripts/agentware fleet issues` and `fleet impact` |
 
 **Shared knowledge.** A curator writes it by pointing one command at the folder,
@@ -818,6 +899,10 @@ scripts/agentware dream                      # one full cycle (idle-gated)
 
 - **Default OFF / opt-in.** Nothing runs until you enable it:
   `config --set-dream on`.
+- **All your memories.** After `memfor setup`, `dream` and `tick` go to each of your teams,
+  one after the other, and to a memory of the old kind. One that cannot be opened is named
+  and stops no other. In a chat, or with `--team NAME` right behind `agentware`, they stay
+  with that one team. They also work beside an open chat.
 - **Idle-gate.** The cycle **skips with a logged reason** when an agentware loop
   session is active or system load is high, and runs at low priority (`nice`) so
   it never competes with interactive work. `--force` bypasses the idle-gate for a
@@ -855,7 +940,9 @@ needs no re-derivation.
   sets `StandardOutPath` + `StandardErrorPath`, and the cron line **appends**
   (`>> <log> 2>&1`) instead of the old `>/dev/null 2>&1` — both point at
   `<knowledge-dir>/logs/dream-scheduler.log` (gitignored), whose dir is created on
-  install (launchd will not create it itself). A scheduled run that fails is now
+  install (launchd will not create it itself). After `memfor setup` it is
+  `~/.memfor/private/.night/dream-scheduler.log`, one file for all your memories, and no
+  chat that is locked to one of several memories can read it. A scheduled run that fails is now
   fully recoverable from disk.
 - **Best-effort max-runtime guard.** `AGENTWARE_DREAM_MAX_RUNTIME`
   (default 30m, `off` to disable) caps the cycle's wall-clock so a hung/runaway
@@ -946,7 +1033,9 @@ authorized R-GIT-02 exception), re-smokes to confirm restoration, and
 `logs/tick-scheduler.log`) dispatches a job-agnostic registry. The updater is the
 first job — it due-gates in-band (~6h since last check, wall-clock so a slept
 machine self-corrects), holds a single-writer lock distinct from `dream.lock`, and
-**defers while a loop session is active** so an apply never lands mid-loop. As with
+**defers while a loop session is active** so an apply never lands mid-loop. After
+`memfor setup` it also waits for every open chat and run of any team, and so does a typed
+`update`, which names what is open. As with
 dream, the install needs launchd or `crontab`, so it refuses on Windows for now.
 
 ```bash
@@ -1138,6 +1227,12 @@ benchmark gate, so a package change cannot ship a beyond-tolerance regression
 
 ## The audit log (never lose a prompt or a session)
 
+A session that was opened with `memfor` logs outside of the memory, into the private
+files of its team: `~/.memfor/private/<team id>/logs/`, which only you can open. Every
+other session logs into `<knowledge-dir>/logs/`, as before. The reports (`metrics`, the
+dashboard, …) read both. Below, `logs/` means the one or the other, and
+`scripts/aw-knowledge-dir logs` prints it in its second line.
+
 Five hooks record everything to your dir, timestamped. Two are **boundary**
 captures (they fire at lifecycle edges and write the lossless record), one is a
 **streaming** capture (it fires after every tool call and writes the live view):
@@ -1213,6 +1308,10 @@ day-to-day work can never silently alter the orchestrator.
 - **It says NO_MEMORY, or a command ends with exit code 125** — your settings name a
   folder or a team that is not on this computer. The line names the setting, and any
   command names the way out. Do not onboard again: nothing is lost.
+- **It says "your memory is set up, at ..."** — `memfor setup` has made your memory, and
+  this chat was opened without `memfor`. Open it with the line that stands there. For a
+  second memory on purpose, type `scripts/agentware init --knowledge-dir <path>` in a
+  terminal: a chat is refused, because its notes would go there unseen.
 - **An alias "command not found"** — run `source ~/.zshrc` (or your rc) or open a
   new terminal; confirm the block between `# >>> agentware aliases >>>` markers
   exists.

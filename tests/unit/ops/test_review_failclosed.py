@@ -444,6 +444,15 @@ class DiffSourceFailClosedTests(unittest.TestCase):
         if commit:
             self.mod._git(self.repo, "commit", "-m", commit, "--no-gpg-sign")
 
+    def test_a_range_that_is_an_option_of_git_writes_no_file(self):
+        """`git diff --output=FILE` would empty any file, a note of another team too."""
+        note = os.path.join(self.repo, "note.md")
+        with open(note, "w", encoding="utf-8") as f:
+            f.write("a note")
+        self.assertIsNone(self.mod._review_resolve_diff("--output=" + note, cwd=self.repo))
+        with open(note, encoding="utf-8") as f:
+            self.assertEqual(f.read(), "a note")
+
     def test_every_reviewer_gets_the_changed_line(self):
         self._save("seed\nthe changed line\n")
         prompts = []

@@ -10,6 +10,33 @@
 
 _hook_input="$(cat 2>/dev/null || true)"   # SessionStart JSON (carries session_id)
 
+aw_look_up
+# The hooks of one event run side by side. A chat that Claude Code has opened in the
+# background is not below the process of its start, until gate.sh has noted it, and that
+# happens at this very moment. So this one refusal counts only if it stays. What is asked
+# here is asked again and never written: a chat of somebody else stays refused.
+_refusal=""
+if aw_refused; then
+  # shellcheck source=../aw-record
+  . "$AW_REPO_ROOT/scripts/aw-record"
+  _until=$((SECONDS + 5))
+  while ! aw_record && [[ "$AW_RECORD_WHY" == elsewhere ]] && ((SECONDS < _until)); do
+    sleep 0.3
+  done
+  AW_KDIR_RESOLVED=""
+  aw_look_up
+  if aw_refused; then _refusal="$("$AW_REPO_ROOT/scripts/aw-knowledge-dir" 2>&1 >/dev/null)"; fi
+fi
+# An older chat that goes on, and nobody knows of which memory: its first prompt is stopped
+# by gate.sh, but what is shown here would stay in the chat.
+if [[ -n "${MEMFOR_START:-}" ]] && ! aw_refused && aw_find_python; then
+  _refusal="$(printf '%s' "$_hook_input" | "$AW_PYTHON" -I -B -X utf8 -c 'import sys
+sys.path.insert(0, sys.argv[1])
+import agentware_lib.ops.gate as gate
+sys.stdout.write(gate.no_page(sys.stdin.read()) or "")' "$AW_REPO_ROOT/scripts" 2>/dev/null)" ||
+    _refusal="the check of memfor has failed."
+  if [[ -n "$_refusal" ]]; then AW_KDIR_RESOLVED=125 AW_KDIR="" AW_LOGS=""; fi
+fi
 KDIR="$(aw_knowledge_dir)"
 
 # Prechecks: what the hooks need but, being best-effort, would otherwise go
@@ -24,10 +51,35 @@ fi
 # nothing is written there.
 _no_memory=""
 if [[ -n "$KDIR" ]]; then _no_memory="$(aw_place_line "$KDIR")"; fi
-if [[ -z "$_no_memory" && -n "$KDIR" ]] && ! { mkdir -p "$KDIR/logs" && [[ -w "$KDIR/logs" ]]; } 2>/dev/null; then
+if [[ -z "$_no_memory" && -n "$KDIR" ]] && ! { mkdir -p "$(aw_log_dir)" && [[ -w "$(aw_log_dir)" ]]; } 2>/dev/null; then
   _warn="$_warn
-AGENTWARE_WARNING: '$KDIR/logs' is not writable, so this session is not being logged. Tell the operator."
+AGENTWARE_WARNING: '$(aw_log_dir)' is not writable, so this session is not being logged. Tell the operator."
 fi
+
+# A chat that memfor did not open goes on as before. Where somebody has typed `memfor
+# setup`, the person reads one line about it: not the model, which can do nothing there.
+_old_start=""
+if [[ -n "$KDIR" && -z "$_no_memory" && -e "$HOME/.memfor/settings.json" ]] && aw_find_python; then
+  _old_start="$("$AW_PYTHON" -I -B -c 'import sys
+sys.path.insert(0, sys.argv[1])
+import agentware_lib.core.config.whichteam as whichteam
+sys.stdout.buffer.write((whichteam.old_start() or "").encode("utf-8", "replace"))' \
+    "$AW_REPO_ROOT/scripts" </dev/null 2>/dev/null)" || _old_start=""
+fi
+
+# aw_show <file of the memory> — what it holds. A pull can bring a link, and a link can
+# lead into another memory; then a session is told so instead.
+aw_show() {
+  local _code=0
+  if [[ -n "${MEMFOR_START:-}" ]] && [[ -L "$1" || -L "${1%/*}" ]]; then
+    "$AW_REPO_ROOT/scripts/agentware" whereami --dir "$1" >/dev/null 2>&1 || _code=$?
+    if [[ "$_code" == 125 ]]; then
+      printf 'memfor: %s leads into another memory, so it is not shown.' "$1"
+      return 0
+    fi
+  fi
+  cat "$1"
+}
 
 # Session id (feature 260713, Task 6): used to SEED this session's prefer-queue
 # watermark so the first Stop does not re-parse the whole cross-session
@@ -52,7 +104,11 @@ if [[ -n "${AGENTWARE_INVOKED_FROM:-}" ]]; then
   fi
 fi
 
-if [[ -n "$_no_memory" ]]; then
+if aw_refused; then
+  # No onboarding: there is a memory, only not for this chat.
+  CTX="AGENTWARE_STATUS: refused — $_refusal
+Tell the operator this first. Do not start onboarding and do not look for another memory."
+elif [[ -n "$_no_memory" ]]; then
   CTX="$_no_memory"
 elif [[ -z "$KDIR" ]] || [[ ! -f "$KDIR/.initialized" ]]; then
   CTX="AGENTWARE_STATUS: FIRST_RUN — this workspace is not yet initialized. Before any other work, run the onboarding skill in .claude/skills/onboarding/SKILL.md: it asks where to store your EXTERNAL knowledge base, runs 'scripts/agentware init', and writes the .initialized sentinel."
@@ -78,7 +134,7 @@ $_checkup_line"
   if [[ -f "$KDIR/MAIN.md" ]]; then
     CTX="$CTX
 ----- knowledge/MAIN.md (operator profile + active work) -----
-$(cat "$KDIR/MAIN.md")"
+$(aw_show "$KDIR/MAIN.md")"
   fi
   # Per-user profile overlay: inject profiles/<handle>.md when the handle is set
   # AND the file exists. Power-user mode (handle unset / file absent) is a clean
@@ -87,7 +143,7 @@ $(cat "$KDIR/MAIN.md")"
   if [[ -n "$USER_HANDLE" ]] && [[ -f "$KDIR/profiles/${USER_HANDLE}.md" ]]; then
     CTX="$CTX
 ----- knowledge/profiles/${USER_HANDLE}.md (this operator's machine profile) -----
-$(cat "$KDIR/profiles/${USER_HANDLE}.md")"
+$(aw_show "$KDIR/profiles/${USER_HANDLE}.md")"
   fi
   # EXECUTOR identity guard (anti-impersonation): when a per-user handle is set,
   # state the executor authoritatively so the LLM never adopts another member's
@@ -104,7 +160,7 @@ EXECUTOR: ${USER_HANDLE} — your environment/paths come from profiles/${USER_HA
   if [[ -f "$KDIR/skills/index.md" ]] && grep -Eq '^[[:space:]]*[-*][[:space:]]+' "$KDIR/skills/index.md"; then
     CTX="$CTX
 ----- knowledge/skills/index.md (operator skills roster) -----
-$(cat "$KDIR/skills/index.md")"
+$(aw_show "$KDIR/skills/index.md")"
   fi
   # Per-machine VETTED execution-cache skills roster (feature 260713-p4): the
   # installed + pending-approval skills from the machine-local lockfile. Fixed-
@@ -149,13 +205,22 @@ if [[ -n "${AGENTWARE_INVOKED_FROM:-}" ]] && [[ -n "$_proj_name" ]]; then
 AGENTWARE_INVOKED_FROM: project_name=$_proj_name project_dir=$_proj_dir repo_root=$_repo_root invoked_from=$AGENTWARE_INVOKED_FROM"
 fi
 
+# In a chat that memfor has opened the model types into PowerShell there, and our .cmd
+# file is no safe way for a text. Any other chat hears what it did before.
+if aw_is_windows && [[ -n "${MEMFOR_START:-}" ]] && ! aw_refused; then
+  CTX="$CTX
+$(cat "$AW_REPO_ROOT/scripts/hooks/saving-on-windows.txt")"
+fi
+
 CTX="$CTX$_warn"
 
 if command -v jq >/dev/null 2>&1; then
-  jq -n --arg ctx "$CTX" \
-    '{hookSpecificOutput: {hookEventName: "SessionStart", additionalContext: $ctx}}'
+  jq -n --arg ctx "$CTX" --arg told "$_old_start" \
+    '{hookSpecificOutput: {hookEventName: "SessionStart", additionalContext: $ctx}}
+     + if $told == "" then {} else {systemMessage: $told} end'
 else
   # Fallback: plain text on stdout is still surfaced by Claude Code.
-  printf '%s\n' "$CTX"
+  printf '%s\n' "$CTX${_old_start:+
+$_old_start}"
 fi
 exit 0

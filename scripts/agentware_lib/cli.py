@@ -27,9 +27,11 @@ import os
 import sys
 
 from . import verbs
-from .core import config, filelock, placecheck, projectcontext, say, sayteam, wholefile
+from .core import (cmdline, config, filelock, linkedpath, placecheck, placewords, projectcontext,
+                   sayteam, startrecord, wholefile)
+from .core.config import sessionplace
 from .features import aftercommand, migratecmd
-from .ops import kbpull, kbsync, typedword
+from .ops import kbsync, typedword
 from .ops.metrics import usagecount
 
 
@@ -47,7 +49,7 @@ def assemble_parser():
     fmt_parent.add_argument("--format", choices=("text", "json"), default="text",
                             help="output format (default: text)")
 
-    parser = argparse.ArgumentParser(
+    parser = cmdline.Parser(
         prog="agentware",
         parents=[fmt_parent],
         description="Deterministic CLI toolkit for an agentware workspace.")
@@ -56,7 +58,7 @@ def assemble_parser():
 
     for verb, module, attr in verbs.registration():
         verbs.resolve(verb, module, attr)(sub, fmt_parent)
-    return parser
+    return cmdline.add_options(parser)
 
 
 def build_parser():
@@ -82,22 +84,41 @@ def build_parser():
     return assemble_parser()
 
 
-#: These go on if the settings lead to no memory: they make one, or name another one.
-#: The pull is for a second computer, whose clone is older than the team.
-_WITHOUT_A_MEMORY = ("init", "config", "team", "setup")
-
-
-def _leads_nowhere(args):
-    """The settings name a folder or a team that is not there, and this command needs
-    one -> the refusal in a sentence, or None.
+def _leads_nowhere(args, command):
+    """The old settings name a folder or a team that is not there, and this command needs
+    one -> the refusal in a sentence, or None. What a session may use, and what the
+    settings of `memfor` say, is refused where the command asks for its memory: `skill
+    list` asks for none, and nobody has to say a team for it.
     """
-    if args.command in _WITHOUT_A_MEMORY or args.func is kbpull.cmd_kb_git_pull:
+    if command.makes:
+        command.place()  # not every one of these asks for a memory, and a session makes none
         return None
-    if args.func is kbsync.cmd_kb_git_push and not args.path:
-        typedword.folder_again(config.resolve_knowledge_dir())  # git may have it
-    wrong = placecheck.look()
+    try:
+        if args.func is kbsync.cmd_kb_git_push and not args.path:
+            typedword.folder_again(config.resolve_knowledge_dir())  # git may have it
+        wrong = placecheck.look()
+    except startrecord.Refused:
+        sessionplace.answered()
+        return None
     return wrong and sayteam.wrong_place(wrong,
                                          args.func in migratecmd._kb_writer_funcs())
+
+
+def _run(args, command):
+    """The command itself, with all that stands before and behind each -> its exit code."""
+    refusal = _leads_nowhere(args, command)
+    if refusal:
+        sys.stderr.write(refusal + "\n")
+        return 125
+    rc = migratecmd._kb_predispatch_gate(args)
+    if rc is not None:
+        return rc
+    memory = aftercommand.before(args.func)
+    try:
+        code = _counted(args, command)
+    except (startrecord.Refused, filelock.NoLock) as exc:
+        return aftercommand.refused(exc, args.func, memory)
+    return aftercommand.after(args.func, code, memory)
 
 
 def main(argv=None):
@@ -119,53 +140,53 @@ def main(argv=None):
     Before all of that: a setting that leads to no memory ends every command that needs
     one, with exit code 125 and before a file is made. A wrong name makes nothing.
 
+    A session that may not use the memory, or the one it was asked for, ends here: its
+    sentence and exit code 125. Many parts catch every error around a lookup and go on
+    without a memory, so a refusal that one of them has swallowed ends the command too.
+
     A writer that gets no lock on the memory ends here too, whichever verb it is:
-    one sentence, exit code 125, and nothing was written.
+    one sentence, exit code 125, and nothing was written. The same for a team or a file
+    of words that this command cannot have (``core.cmdline``), and in a session for a word
+    that names a place in another memory (``core.placewords``).
 
     A writer that has written a note is followed by one save and one send
     (``features.aftercommand``), here for the same reason: a command that writes
-    cannot be added without them.
+    cannot be added without them. Both run inside of the line: a team that was typed
+    counts for them too, and the file of words goes only when all is done.
 
     ``ops.metrics.usagecount.ended`` may count the command, and an error that ends it
-    anywhere on its way. It is shipped switched off, and it never raises, prints or
-    changes the exit code.
+    anywhere on its way, inside of the line for the same reason. It is shipped switched
+    off, and it never raises, prints or changes the exit code.
     """
     parser = build_parser()
-    args = parser.parse_args(argv)
     try:
-        return _dispatch(args)
+        with cmdline.Line(argv) as line:
+            return _dispatch(parser, parser.parse_args(line.words()), line)
+    except (startrecord.Refused, filelock.NoLock) as exc:
+        return aftercommand.refused(exc)
+
+
+def _dispatch(parser, args, line):
+    """The way of one command, as ``main`` says it -> the exit code."""
+    try:
+        line.settle(args, migratecmd._kb_writer_funcs())
+        placewords.ask(parser, args)
+        wholefile.begin()
+        return line.done(_run(args, line.command))
     except BaseException as exc:
         usagecount.ended(args, None, exc)
         raise
 
 
-def _counted(args):
+def _counted(args, command):
     """Run the handler -> its exit code. The count comes before the save: that one can
-    bring the notes of teammates into the files that the count reads.
+    bring the notes of teammates into the files that the count reads. A refusal that the
+    handler has swallowed ends the command (``cmdline.Line.done``), so it is no use of it.
     """
-    rc = args.func(args)
-    usagecount.ended(args, rc)
-    return rc
-
-
-def _dispatch(args):
-    """The way of one command, as ``main`` says it -> the exit code."""
-    wholefile.begin()
-    refusal = _leads_nowhere(args)
-    if refusal:
-        sys.stderr.write(refusal + "\n")
-        return 125
-    try:
-        rc = migratecmd._kb_predispatch_gate(args)
-        if rc is not None:
-            return rc
-        memory = aftercommand.before(args.func)
-        return aftercommand.after(args.func, _counted(args), memory)
-    except filelock.NoLock as refused:
-        sys.stderr.write(say.no_lock(refused.situation, folder=refused.folder,
-                                     seconds=refused.seconds,
-                                     reason=refused.reason) + "\n")
-        return 125
+    code = args.func(args)
+    if not command.refused:
+        usagecount.ended(args, code)
+    return code
 
 
 def cmd_whereami(args):
@@ -175,7 +196,11 @@ def cmd_whereami(args):
     repository layout. This handler only chooses the starting directory and
     renders — no layout knowledge lives here.
     """
-    start_dir = getattr(args, "dir", None) or os.environ.get("AGENTWARE_INVOKED_FROM") or os.getcwd()
+    start_dir = (getattr(args, "dir", None) or os.environ.get("AGENTWARE_INVOKED_FROM")
+                 or linkedpath.here())
+    if start_dir is None:
+        raise startrecord.Refused("folder removed")
+    sessionplace.may_read(start_dir)
     result = projectcontext.whereami_payload(start_dir)
 
     fmt = getattr(args, "format", "json")

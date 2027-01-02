@@ -8,6 +8,7 @@ from tests.unit.features._dream_support import (  # noqa: F401
     _GuardedEnv, _steps_mod, build_synthetic_kb, io, json, load_cli, os,
     run_cli, shutil, tempfile, unittest)
 from tests.unit.ops.test_tick_schedule import NO_CRON, schedule_host
+from unittest import mock
 
 
 class DreamSchedulerTests(unittest.TestCase, _GuardedEnv):
@@ -301,11 +302,15 @@ class GuardedEnvLeavesNothingBehindTest(unittest.TestCase):
         import agentware_lib.core.config as libconfig
         import agentware_lib.features.skilllock as skilllock
         mod = load_cli()
-        before = (mod.HOME_CONFIG, mod.CONFIG_PATHS,
-                  libconfig.HOME_CONFIG, skilllock.HOME_CONFIG)
+
+        def bindings():     # the consumer keeps no copy, so it is asked for its answer
+            with mock.patch.dict(os.environ):
+                os.environ.pop("AGENTWARE_SKILLS_LOCK_PATH", None)
+                return (mod.HOME_CONFIG, mod.CONFIG_PATHS,
+                        libconfig.HOME_CONFIG, skilllock._skill_lock_path())
+        before = bindings()
         self._run_one("test_install_requires_dream_on")
-        after = (mod.HOME_CONFIG, mod.CONFIG_PATHS,
-                 libconfig.HOME_CONFIG, skilllock.HOME_CONFIG)
+        after = bindings()
         self.assertEqual(after, before,
                          "the guard left a redirect behind; every later test "
                          "in this process now resolves config from it")

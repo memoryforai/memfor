@@ -17,7 +17,7 @@ teams/registry.json family (agentware_lib.ops.team); the low-level git runners
 (agentware_lib.core.gitio -- _git and _git_noninteractive_env are imported here BY
 NAME so cmd_fleet_emit's staging call resolves and resolve_steering_sha's
 `"_git_noninteractive_env" in globals()` probe stays TRUE).
-Layer deps: ops -> core only (config/dates/orgkeys/routing/gitio/paths). No
+Layer deps: ops -> core only (config/dates/orgkeys/routing/startrecord/gitio/paths). No
 sibling import inside this package: fleetshard is the package LEAF, which is what
 keeps fleetguard -> fleetshard and fleetreport -> fleetshard acyclic.
 Fan-in: 2 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
@@ -30,15 +30,14 @@ with GIT_TERMINAL_PROMPT=0 via _git_noninteractive_env, OUTSIDE the recall path.
 import json
 import os
 import re
-import secrets
 import subprocess
 import sys
-import time
 
 import agentware_lib.core.config as config
 import agentware_lib.core.dates as dates
 import agentware_lib.core.orgkeys as orgkeys
 import agentware_lib.core.routing as routing
+import agentware_lib.core.startrecord as startrecord
 import agentware_lib.knowledge.index as index
 from agentware_lib.core.gitio import _git, _git_noninteractive_env
 from agentware_lib.core.paths import REPO_ROOT
@@ -89,20 +88,17 @@ def _fleet_dir_for(kdir):
     return os.path.join(kdir, orgkeys.ORG_FLEET_DIR)
 
 
-#: The id of a start: the day (UTC) and 12 random characters. For a run it is the run id.
-_RUN_ID_SHAPE = r"[0-9]{6}-[0-9a-f]{12}"
-
-
 def _run_id():
-    """The id of the run that this process belongs to.
+    """The id of the run that this process belongs to: that of its start record.
 
-    The start hands its id on in MEMFOR_START. Without one, or with something else in
-    the variable (it becomes the name of a file), this call gets an id of its own.
+    Without a record, or with one that cannot be used, this call gets an id of its own:
+    the line of a run is not the place to refuse anything.
     """
-    given = os.environ.get("MEMFOR_START", "")
-    if re.fullmatch(_RUN_ID_SHAPE, given):
-        return given
-    return time.strftime("%y%m%d-", time.gmtime()) + secrets.token_hex(6)
+    try:
+        record = startrecord.current()
+    except startrecord.Refused:
+        record = None
+    return record["ID"] if record else startrecord.new_id()
 
 
 def fleet_shard_path(kdir, handle, run):
@@ -119,22 +115,23 @@ def fleet_shard_path(kdir, handle, run):
 
 def _handle_of(filename):
     """The person in the name of a sink file, also of an older one without a run id."""
-    return re.sub(r"\.%s$" % _RUN_ID_SHAPE, "", filename[:-len(".jsonl")])
+    return re.sub(r"\.%s$" % startrecord.ID_SHAPE, "", filename[:-len(".jsonl")])
 
 
-def fleet_read_all(org_root):
+def fleet_read_all(org_root, only=None):
     """All committed terminal events across teams/*/fleet/*.jsonl under org_root.
 
     READ-ONLY + tolerant (mirrors _read_metrics_jsonl): missing dir → [], malformed
     lines skipped, non-dict ignored. Each event is tagged with its team (from the
-    folder path) if not already present. Used by the `fleet` reporter to aggregate
+    folder path) if not already present. `only`: the folder of one team, for a session,
+    which reads no other. Used by the `fleet` reporter to aggregate
     fleet-wide without any git fan-out (one co-resident tree). Pure/stdlib.
     """
     out = []
     teams_dir = os.path.join(org_root, orgkeys.ORG_TEAMS_DIR)
     if not os.path.isdir(teams_dir):
         return out
-    for team in sorted(os.listdir(teams_dir)):
+    for team in sorted([only] if only else os.listdir(teams_dir)):
         fdir = os.path.join(teams_dir, team, orgkeys.ORG_FLEET_DIR)
         if not os.path.isdir(fdir):
             continue

@@ -70,6 +70,7 @@ from agentware_lib.features.pkgupdater import (
     _pkg_lock_status_word,
     _pkg_self_heal,
     _pkg_staleness_prehook,
+    _pkg_who_is_open,
     resolve_updater,
 )
 
@@ -268,6 +269,13 @@ def _update_apply_result(target, payload, lines, emit):
                     lines + ["update: DEFERRED — a loop session is active (%s); not "
                              "applying mid-loop (retry after it finishes, or let the "
                              "scheduled tick apply it)." % _active], 0)
+    _somebody = _pkg_who_is_open()
+    if _somebody:
+        payload.update(mode="apply", applied=False,
+                       result={"status": "deferred", "detail": "%s is open" % _somebody})
+        return emit(payload, lines + [
+            "update: not now — %s is open, and it would get another memfor while it works. "
+            "Type this again in a terminal when it has ended." % _somebody], 0)
     result = _pkg_run_update(target)
     payload.update(mode="apply", result=result, tag=result.get("tag"),
                    sha=result.get("sha"), version=result.get("version"),

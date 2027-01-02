@@ -5,6 +5,10 @@
 > with `scripts/agentware config --knowledge-dir-only`. This is a one-time
 > procedure per operator. Once it finishes, the sentinel is written and this
 > skill never runs again for this instance.
+>
+> **When not**: if that command, or the `AGENTWARE_STATUS:` line, answers that a
+> memory is set up already (exit code 125), onboard nothing and make no second
+> memory. Tell the user the sentence: it names the memory and the line that opens it.
 
 agentware ships as a generic, **personal-data-free** steering framework. The
 repo contains ONLY the steering: methodology, agents, skills, the loop runner,
@@ -79,6 +83,9 @@ Ask before installing anything, then have the user open a new terminal and run
 these checks again.
 
 ### Step 1 — Welcome and explain
+
+**Say this first, and let the user choose:** the new way is to type `scripts/memfor setup` in a
+terminal of their own, in this folder; this flow makes a memory of the old kind, which `memfor` cannot open yet.
 
 Tell the user what agentware is, in plain language:
 

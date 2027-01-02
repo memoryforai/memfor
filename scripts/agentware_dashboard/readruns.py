@@ -71,8 +71,7 @@ def api_trace(request, target):
     if not kdir:
         return HTTPStatus.OK, dict(NO_KDIR, target=target, iterations=[],
                                    step_count=0)
-    root = sessionread.logs_sessions_dir(kdir)
-    if os.path.isdir(os.path.join(root, target)):
+    if target in dict(sessionread.session_dirs(kdir)):
         return HTTPStatus.OK, looptrace.derive_trace(kdir, session=target)
     return HTTPStatus.OK, looptrace.derive_trace(kdir, feature=target)
 

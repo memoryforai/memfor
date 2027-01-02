@@ -66,8 +66,10 @@
    "donor_sites": [
     "scripts/agentware_lib/ops/audit.py"
    ],
-   "adjudication": "longer-body",
-   "winner_chars": 677
+   "adjudication": "superseded",
+   "winner_chars": 677,
+   "floor_chars": 626,
+   "rationale": "`kblayout.log_file(kdir, rel)` says where the line goes and makes the folder; the body no longer joins the path and calls makedirs itself. The event and the way it is appended are unchanged."
   },
   {
    "name": "_apply_skill_pin",
@@ -454,8 +456,10 @@
    "donor_sites": [
     "scripts/agentware_lib/features/dreamsched.py"
    ],
-   "adjudication": "longer-body",
-   "winner_chars": 535
+   "adjudication": "superseded",
+   "winner_chars": 535,
+   "floor_chars": 483,
+   "rationale": "`ops.nightround.log_folder` says the folder, for this line and for that of `tick`: where `memfor setup` was typed it is one private folder, the same whichever memory is visited, so that no visit writes the line anew. Before that it is the folder of before. tests/integration/test_night.py and tests/unit/ops/test_nightround.py hold where the log goes."
   },
   {
    "name": "_dream_skip_output",
@@ -828,8 +832,10 @@
    "donor_sites": [
     "scripts/agentware_lib/knowledge/curation.py"
    ],
-   "adjudication": "longer-body",
-   "winner_chars": 602
+   "adjudication": "superseded",
+   "winner_chars": 602,
+   "floor_chars": 551,
+   "rationale": "`kblayout.log_file(kdir, rel)` says where the line goes and makes the folder; the body no longer joins the path and calls makedirs itself. The event and the way it is appended are unchanged."
   },
   {
    "name": "_ingest_extract_body",
@@ -1445,8 +1451,10 @@
    "donor_sites": [
     "scripts/agentware_lib/ops/looptrace.py"
    ],
-   "adjudication": "longer-body",
-   "winner_chars": 663
+   "adjudication": "superseded",
+   "winner_chars": 663,
+   "floor_chars": 472,
+   "rationale": "`sessionread.session_dirs(kdir)` walks the sessions, for every report and in both places, sorted by name as before; the body no longer lists the folder and asks of each name whether it is one. What it does with a session is unchanged."
   },
   {
    "name": "_trace_steps_for_session",
@@ -1791,8 +1799,10 @@
    "donor_sites": [
     "scripts/agentware_lib/ops/metrics.py"
    ],
-   "adjudication": "longer-body",
-   "winner_chars": 1331
+   "adjudication": "superseded",
+   "winner_chars": 1331,
+   "floor_chars": 1143,
+   "rationale": "`sessionread.session_dirs(kdir)` walks the sessions, for every report and in both places, sorted by name as before; the body no longer lists the folder and asks of each name whether it is one. What it does with a session is unchanged."
   },
   {
    "name": "build_stale_report",
@@ -2438,8 +2448,10 @@
    "donor_sites": [
     "scripts/agentware_lib/features/mcp.py"
    ],
-   "adjudication": "longer-body",
-   "winner_chars": 1043
+   "adjudication": "superseded",
+   "winner_chars": 1043,
+   "floor_chars": 973,
+   "rationale": "Finding the memory and loading its index went to `_mcp_memory`, the question for the record before each answer to `_mcp_answer`. The frames, the parse error and the clean end stay here."
   },
   {
    "name": "cmd_metrics",
@@ -3068,8 +3080,10 @@
    "donor_sites": [
     "scripts/agentware_lib/ops/metrics.py"
    ],
-   "adjudication": "longer-body",
-   "winner_chars": 743
+   "adjudication": "superseded",
+   "winner_chars": 743,
+   "floor_chars": 683,
+   "rationale": "`kblayout.log_file(kdir, rel)` says where the line goes and makes the folder; the body no longer joins the path and calls makedirs itself. The event and the way it is appended are unchanged."
   },
   {
    "name": "evaluate",

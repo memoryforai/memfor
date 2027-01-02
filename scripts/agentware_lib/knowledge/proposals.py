@@ -13,7 +13,8 @@ near-duplicate slug dedup, ripe report, `skill promote`) — those reach
 skills/fanout and stay in the proposal-lifecycle surface; the skills catalog (see
 agentware_lib.features.skills); the index CRUD/validate/rebuild core (see
 agentware_lib.knowledge.index) — this module READS index.SKILLS_PROPOSED_DIR only.
-Layer deps: knowledge -> knowledge (agentware_lib.knowledge.index, for the
+Layer deps: knowledge -> core (config.sessionplace: may this session open the folder of a
+proposal?) + knowledge (agentware_lib.knowledge.index, for the
 SKILLS_PROPOSED_DIR constant) + stdlib (os / re / json). Never imports
 ops/retrieval/features or the entrypoint (no upward/forward edges); index does
 NOT import this module, so there is no cycle.
@@ -24,6 +25,7 @@ import json
 import os
 import re
 
+import agentware_lib.core.config.sessionplace as sessionplace
 import agentware_lib.knowledge.index as index
 
 
@@ -157,8 +159,12 @@ def proposal_integrity_errors(kdir, data):
 
 
 def proposal_dir(kdir, slug):
-    """Absolute path to a proposal's staging folder `skills-proposed/<slug>`."""
-    return os.path.join(kdir, index.SKILLS_PROPOSED_DIR, slug)
+    """Absolute path to a proposal's staging folder `skills-proposed/<slug>`. Whoever
+    opens a file of a proposal comes through here, so a session is refused if the folder
+    is a link into another memory."""
+    folder = os.path.join(kdir, index.SKILLS_PROPOSED_DIR, slug)
+    sessionplace.may_open(folder)
+    return folder
 
 
 def proposal_ledger_path(kdir, slug):

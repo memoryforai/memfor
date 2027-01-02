@@ -25,7 +25,7 @@ ops.planlint; the worklog scanner (scan_worklog) -> knowledge.worklog; git work-
 (HOME_CONFIG / resolve_knowledge_dir) -> core.config; index load/rebuild (load_index / rebuild_kb)
 -> knowledge.index.
 
-Layer deps: features.fanout -> core (config/gitio/paths) + knowledge (index/worklog) + ops
+Layer deps: features.fanout -> core (config/gitio/jobrecord/paths) + knowledge (index/worklog) + ops
 (kbgit/planauthor/planlint) -- ALL DOWNWARD for the features layer. No sibling features import,
 no cli, no retrieval, no upward edge.
 
@@ -49,6 +49,7 @@ import subprocess  # noqa: F401 -- resolves by-name gitio._git's LOAD_GLOBAL 'su
 import sys  # noqa: F401
 
 import agentware_lib.core.config as config
+import agentware_lib.core.jobrecord as jobrecord
 import agentware_lib.knowledge.index as index
 import agentware_lib.knowledge.worklog as _worklog
 import agentware_lib.ops.kbgit as kbgit
@@ -202,6 +203,8 @@ def _fanout_provision_lane(data, lane, base, kb_base, dry):
         _git(repo, "worktree", "remove", "--force", lane["worktree"])
         _git(repo, "branch", "-D", lane["feat_branch"])
         return None, "git worktree add (KB) failed: %s" % cp.stderr.strip()
+
+    jobrecord.made(lane["kb_path"])   # a job of this program may use it (graph run)
 
     # Per-lane env file pinning AGENTWARE_KNOWLEDGE_DIR to the KB worktree.
     env_text = (
@@ -395,6 +398,12 @@ def cmd_fanout_list(args):
     return 0
 
 
+#: On Windows bash.exe takes its command line apart by rules of its own and makes one
+#: backslash of two, so a line that a person wrote does not travel there.
+_GATE_LINE = "MEMFOR_GATE_LINE"
+_RUN_GATE_LINE = 'line=$%s; unset %s; eval "$line"' % (_GATE_LINE, _GATE_LINE)
+
+
 def _run_gate(cmd, repo, kb_repo):
     """Run one post-merge gate (shell) in `repo` with the integration KB pinned.
 
@@ -406,15 +415,15 @@ def _run_gate(cmd, repo, kb_repo):
     A gate is written for a POSIX shell. shell=True is cmd.exe on Windows, which
     cannot run `scripts/agentware`, so there Git's bash runs it.
     """
-    shell = True
+    shell, line = True, {}
     if os.name == "nt":
         bash = git_bash()
         if bash is None:
             return 1, "cannot run the gate: bash from Git for Windows was not found"
-        cmd, shell = [bash, "-c", cmd], False
-    env = dict(os.environ)
-    env["AGENTWARE_KNOWLEDGE_DIR"] = kb_repo
-    env["GIT_TERMINAL_PROMPT"] = "0"
+        line = {_GATE_LINE: cmd}
+        cmd, shell = [bash, "-c", _RUN_GATE_LINE], False
+    env, record = jobrecord.for_job(os.environ, kb_repo, repo)
+    env.update(line, GIT_TERMINAL_PROMPT="0")
     try:
         cp = subprocess.run(cmd, shell=shell, cwd=repo, env=env,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -422,6 +431,8 @@ def _run_gate(cmd, repo, kb_repo):
         return cp.returncode, cp.stdout or ""
     except Exception as exc:  # pragma: no cover - defensive
         return 1, str(exc)
+    finally:
+        jobrecord.forget(record)
 
 
 def _spin_up_preflight(args):

@@ -1,0 +1,231 @@
+#!/bin/bash
+# shellcheck shell=bash
+# scripts/aw-record — the start record for shell programs: which memory does this
+# session read from? Sourced, never run; silent, and never a failing status.
+#
+# THE TWIN of may_use(None, False) in agentware_lib/core/mayuse.py. It answers for
+# READING only: whoever writes into a memory asks Python. If the two disagree, hooks
+# log into another memory than the one that the chat works in, and nothing turns red.
+# tests/integration/test_record_twin.py holds them together.
+#
+#   aw_record   0    a session binds this program. AW_RECORD_MEMORY is its memory, and
+#                    AW_RECORD_ID, _TEAM_ID, _TEAM, _ME and _HARNESS come from the record.
+#               1    none does: no MEMFOR_START, or its session has ended and there is
+#                    no other memory. Then it is a plain terminal, and if MEMFOR_START
+#                    is set, the AGENTWARE_ names do not count: they came with it.
+#               125  refused. AW_RECORD_WHY is the situation, AW_RECORD_SAYS the text for
+#                    the person. Nothing may be read, and never the next best memory.
+#
+# What bash looks at itself: the file with its place, owner, mode and lines, the id in
+# the folder, the variables and the engine. What only Python knows, it is asked once:
+# whether the session is alive, whose chat this is, what the settings call a team. It
+# repeats the checks of bash meanwhile, so both have to agree; if one of them refuses,
+# or if Python cannot start, the answer is no.
+#
+# Runs in bash 3.2 (macOS) and in Git Bash. `~name` for another account is out of
+# contract, as in aw-knowledge-dir.
+
+case "${BASH_SOURCE[0]}" in
+  /*|[A-Za-z]:*) AW_RECORD_SCRIPTS="${BASH_SOURCE[0]%/*}" ;;
+  */*) AW_RECORD_SCRIPTS="$PWD/${BASH_SOURCE[0]%/*}" ;;
+  *) AW_RECORD_SCRIPTS="$PWD" ;;
+esac
+
+# The newest FORMAT that this reader understands, and the lines that a start writes
+# (startrecord.GIVEN and FOUND). Those of the second list may be empty.
+AW_RECORD_FORMAT=1
+AW_RECORD_FULL="KIND ROLE TEAM_ID TEAM REPO_NAME REPO MEMORY ME HARNESS ENGINE WHY MACHINE PID BEGAN"
+AW_RECORD_MAY_BE_EMPTY="PROGRAM PROJECT SWITCHES PARENT NS GIT_PATH"
+# Patterns. In a variable, because bash 3.2 reads a quoted one in another way.
+AW_RECORD_NEWER=$'^FORMAT=([0123456789]{1,9})\n'
+AW_RECORD_LS='^([^ ]+) +[0123456789]+ +([0123456789]+) '
+
+AW_RECORD_ASK='
+import sys
+sys.path.insert(0, sys.argv[1])
+import agentware_lib.core.startrecord as startrecord
+try:
+    said = "session" if startrecord.may_use(None, False) else "plain"
+except startrecord.Refused as refused:
+    said = "refused %s\n%s" % (refused.situation, refused)
+sys.stdout.buffer.write(said.encode("utf-8", "replace"))
+'
+
+_aw_record_windows() { case "${OSTYPE:-}" in msys*|cygwin*) return 0 ;; *) return 1 ;; esac; }
+
+# _aw_record_path <p> — into REPLY: Windows spells folders with `\`, bash with `/`.
+_aw_record_path() {
+  REPLY=$1
+  if _aw_record_windows; then REPLY=${1//\\//}; fi
+}
+
+# _aw_record_trim <s> — into REPLY, without what startrecord.SPACE holds at both ends.
+_aw_record_trim() {
+  REPLY=${1#"${1%%[![:space:]]*}"}
+  REPLY=${REPLY%"${REPLY##*[![:space:]]}"}
+}
+
+# _aw_record_no <situation> — remember it, and fail.
+_aw_record_no() { AW_RECORD_WHY=$1; return 1; }
+
+# _aw_record_about <path> — into REPLY: `<mode as ls shows it> <number of the owner>`.
+# No here-string anywhere: it needs a temporary file, and a sandbox may allow none.
+_aw_record_about() {
+  REPLY=''
+  if [[ "$(command -p ls -ldn "$1" 2>/dev/null)" =~ $AW_RECORD_LS ]]; then
+    REPLY="${BASH_REMATCH[1]} ${BASH_REMATCH[2]}"
+  fi
+}
+
+# _aw_record_private <path> — mine, in my own folder of start records, and open to
+# nobody else. Windows has neither owner nor mode in this form, there the place decides.
+_aw_record_private() {
+  local folder=${1%/*} name=${1##*/} hex='[0123456789abcdef]'
+  local six='[0123456789][0123456789][0123456789][0123456789][0123456789][0123456789]'
+  # shellcheck disable=SC2053  # patterns, on purpose
+  [[ $1 == */* && $name == $six-$hex$hex$hex$hex$hex$hex$hex$hex$hex$hex$hex$hex.env ]] || return 1
+  if [ -z "$folder" ] || ! [ "$folder" -ef "$HOME/.memfor/starts" ]; then return 1; fi
+  [ -f "$1" ] || return 1
+  if _aw_record_windows; then return 0; fi
+  # `/.`: the folder itself, also if the way to it is a link. The file has to be one: a
+  # link, a pipe or a folder has another first letter than `-`.
+  _aw_record_about "$folder/."
+  [[ $REPLY == d????[!w]??[!w]*" $UID" ]] || return 1
+  _aw_record_about "$1"
+  [[ $REPLY == -rw-------*" $UID" ]]
+}
+
+# _aw_record_lines <path> — check 1: the whole file or nothing. Sets the AW_RECORD_ names.
+_aw_record_lines() {
+  local whole='' line name value seen=$'\n' last='' number=${1##*/} want nul=''
+  _aw_record_private "$1" || { _aw_record_no "lost start"; return; }
+  # `read` leaves out a zero byte without a word, but it stops at one that it looks for.
+  if IFS= read -r -d '' whole < "$1"; then nul=1; fi
+  if [[ $whole =~ $AW_RECORD_NEWER ]] &&
+     [ "$((10#${BASH_REMATCH[1]}))" -gt "$AW_RECORD_FORMAT" ]; then
+    _aw_record_no "newer record"; return
+  fi
+  AW_RECORD_WHY="lost start"
+  if [ -n "$nul" ] || [[ $whole != "FORMAT=$AW_RECORD_FORMAT"$'\n'* || $whole != *$'\n' ||
+                         ${whole//$'\n'/} == *[[:cntrl:]]* ]]; then return 1; fi
+  while [ -n "$whole" ]; do
+    line=${whole%%$'\n'*} whole=${whole#*$'\n'}
+    name=${line%%=*} value=${line#*=}
+    if [[ -z $name || $line != *=* || $seen == *$'\n'"$name="* ]]; then return 1; fi
+    seen=$seen$line$'\n' last=$line
+    case $name in
+      ID) AW_RECORD_ID=$value ;;
+      TEAM_ID) AW_RECORD_TEAM_ID=$value ;;
+      TEAM) AW_RECORD_TEAM=$value ;;
+      MEMORY) AW_RECORD_MEMORY=$value ;;
+      REPO) AW_RECORD_REPO=$value ;;
+      ME) AW_RECORD_ME=$value ;;
+      ENGINE) AW_RECORD_ENGINE=$value ;;
+      SWITCHES) AW_RECORD_SWITCHES=$value ;;
+      KIND) [[ $value == chat || $value == run || $value == job ]] || return 1 ;;
+      ROLE) [[ $value == work || $value == plan ]] || return 1 ;;
+      HARNESS) [[ $value == claude || $value == codex ]] || return 1; AW_RECORD_HARNESS=$value ;;
+      WHY) [[ $value == chat || $value == typed || $value == variable || $value == project ||
+              $value == default || $value == only ]] || return 1 ;;
+      PID|BEGAN) [[ $value != *[!0123456789]* ]] || return 1 ;;
+    esac
+  done
+  [[ $last == END=1 && $AW_RECORD_ID == "${number%.env}" ]] || return 1
+  for want in $AW_RECORD_FULL $AW_RECORD_MAY_BE_EMPTY; do
+    [[ $seen == *$'\n'"$want="* ]] || return 1
+  done
+  for want in $AW_RECORD_FULL; do
+    if [[ $seen == *$'\n'"$want="$'\n'* ]]; then return 1; fi
+  done
+  AW_RECORD_WHY=''
+}
+
+# _aw_record_id_fits — check 3: the memory still carries the id of the record.
+_aw_record_id_fits() {
+  local whole='' nul=''
+  _aw_record_path "$AW_RECORD_MEMORY"
+  if [ -f "$REPLY/.team-id" ] && [ -r "$REPLY/.team-id" ]; then
+    if IFS= read -r -d '' whole < "$REPLY/.team-id"; then nul=1; fi
+  fi
+  whole=${whole#"${whole%%[![:space:]]*}"}
+  if [ -n "$nul" ] && [[ $whole != *$'\n'* ]]; then whole=''; fi
+  _aw_record_trim "${whole%%$'\n'*}"
+  [ "$REPLY" = "$AW_RECORD_TEAM_ID" ] || _aw_record_no "id gone"
+}
+
+# _aw_record_same <value> <what the start handed over> [folder] — check 5, one name.
+_aw_record_same() {
+  local value
+  _aw_record_trim "$1"; value=$REPLY
+  if [ -z "$value" ] || [ "$value" = "$2" ]; then return 0; fi
+  if [ -n "${3:-}" ] && [ -n "$2" ]; then
+    # shellcheck disable=SC2088  # the sign itself, as a person wrote it
+    case $value in "~"|"~/"*) value=$HOME${value#\~} ;; esac
+    _aw_record_path "$2"; set -- "$REPLY"
+    _aw_record_path "$value"
+    if [ "$REPLY" -ef "$1" ]; then return 0; fi
+  fi
+  _aw_record_no "variable inside"
+}
+
+# _aw_record_look <path> — everything that bash checks itself: 1, 3, 5 and 7.
+_aw_record_look() {
+  _aw_record_lines "$1" && _aw_record_id_fits || return 1
+  _aw_record_path "$AW_RECORD_MEMORY"
+  _aw_record_same "${AGENTWARE_KNOWLEDGE_DIR:-}" "$AW_RECORD_MEMORY" folder &&
+    _aw_record_same "${AGENTWARE_ORG_ROOT:-}" "$AW_RECORD_REPO" folder &&
+    _aw_record_same "${AGENTWARE_CONFIG_HOME:-}" "$AW_RECORD_SWITCHES" folder &&
+    _aw_record_path "$AW_RECORD_MEMORY" &&
+    _aw_record_same "${AGENTWARE_TEAM:-}" "${REPLY##*/}" &&
+    _aw_record_same "${AGENTWARE_USER_HANDLE:-}" "$AW_RECORD_ME" || return 1
+  _aw_record_path "$AW_RECORD_ENGINE"
+  [ "$REPLY" -ef "$AW_RECORD_SCRIPTS/.." ] || _aw_record_no "other engine"
+}
+
+# _aw_record_alone — what bash finds by itself, into AW_RECORD_WHY; 1 without a
+# MEMFOR_START. Byte for byte, or the language of the person decides which signs are a
+# space or a control sign: on a Mac U+0085 is one of them, and it may stand in a name.
+# Set as a line of its own: in front of a function bash 3.2 does not take it.
+_aw_record_alone() {
+  local path old=${LC_ALL-} was_set=${LC_ALL+1}
+  LC_ALL=C
+  _aw_record_trim "${MEMFOR_START:-}"
+  _aw_record_path "$REPLY"; path=$REPLY
+  if [ -n "$path" ]; then _aw_record_look "$path" || :; fi
+  if [ -n "$was_set" ]; then LC_ALL=$old; else unset LC_ALL; fi
+  [ -n "$path" ]
+}
+
+aw_record() {
+  local said=''
+  AW_RECORD_WHY='' AW_RECORD_SAYS='' AW_RECORD_ID='' AW_RECORD_TEAM_ID='' AW_RECORD_TEAM=''
+  AW_RECORD_MEMORY='' AW_RECORD_REPO='' AW_RECORD_ME='' AW_RECORD_ENGINE=''
+  AW_RECORD_SWITCHES='' AW_RECORD_HARNESS=''
+  _aw_record_alone || return 1
+
+  if ! declare -F aw_find_python >/dev/null; then . "$AW_RECORD_SCRIPTS/hooks/python.sh"; fi
+  if aw_find_python; then
+    # -I: no module of the project in which this runs. -B: nothing is written into the
+    # engine. No input: a hook still has to read its own.
+    said=$("$AW_PYTHON" -I -B -c "$AW_RECORD_ASK" "$AW_RECORD_SCRIPTS" </dev/null 2>/dev/null) || said=''
+  fi
+  case $said in
+    plain) if [ "$AW_RECORD_WHY" != "lost start" ] && [ "$AW_RECORD_WHY" != "newer record" ]; then
+             AW_RECORD_WHY='' AW_RECORD_MEMORY=''; return 1
+           fi ;;
+    "refused "*$'\n'*) said=${said#refused }
+      AW_RECORD_WHY=${said%%$'\n'*} AW_RECORD_SAYS=${said#*$'\n'} ;;
+    session) if [ -z "$AW_RECORD_WHY" ]; then
+               _aw_record_path "$AW_RECORD_MEMORY"; AW_RECORD_MEMORY=$REPLY; return 0
+             fi ;;
+    *) AW_RECORD_WHY=${AW_RECORD_WHY:-cannot ask} ;;
+  esac
+  AW_RECORD_MEMORY=''
+  if [ -z "$AW_RECORD_SAYS" ]; then
+    AW_RECORD_SAYS="memfor: this session cannot be checked ($AW_RECORD_WHY). Close this chat and start it again."
+    if [ -z "$said" ]; then AW_RECORD_SAYS="$AW_RECORD_SAYS"$'\n'"      Python 3 does not start here."; fi
+    AW_RECORD_SAYS="$AW_RECORD_SAYS"$'\n'"      Nothing was read."
+  fi
+  return 125
+}
+:

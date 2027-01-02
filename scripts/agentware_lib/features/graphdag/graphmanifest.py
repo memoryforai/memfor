@@ -34,7 +34,8 @@ well-formed -- because the executor spawns real processes against a real
 repository, and the cheapest place to reject a malformed graph is before any of
 that starts.
 
-Layer deps: features -> features (`graphconst`, `graphcanon`, `graphrender` --
+Layer deps: features -> core (`config`, `config.sessionplace`: may this session open the
+folder of a graph?), features -> features (`graphconst`, `graphcanon`, `graphrender` --
 `_graph_save` writes the rendered view beside the manifest so the reviewable
 artifact is never staler than what it describes; `fanout.FANOUT_FEATURE_RE` for
 the feature-name shape), features -> ops (`plangraph._CHECKPOINT_POLICIES`,
@@ -53,6 +54,7 @@ import os
 import sys
 
 import agentware_lib.core.config as config
+import agentware_lib.core.config.sessionplace as sessionplace
 from agentware_lib.features.fanout import FANOUT_FEATURE_RE
 from agentware_lib.features.graphdag.graphcanon import _graph_canonical
 from agentware_lib.features.graphdag.graphconst import (
@@ -71,8 +73,12 @@ from agentware_lib.ops.planpremises import _plan_is_self_extension
 
 
 def _graph_dir(kdir, name):
-    """The per-graph directory `<kdir>/work/graphs/<name>/`."""
-    return os.path.join(kdir, "work", "graphs", name)
+    """The per-graph directory `<kdir>/work/graphs/<name>/`. Whoever opens a file of a
+    graph comes through here, so a session is refused if it is a link into another memory.
+    """
+    folder = os.path.join(kdir, "work", "graphs", name)
+    sessionplace.may_open(folder)
+    return folder
 
 
 def _graph_manifest_path(kdir, name):

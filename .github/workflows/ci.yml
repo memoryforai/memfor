@@ -14,8 +14,10 @@
 #   CI:     python3 tests/_ci_gate.py --part <id>     the same, on three Macs at once
 #
 # WHICH MAC RUNS WHAT stands in ONE place, PARTS in `tests/_ci_gate.py`: one job
-# here for each part, with its id. Three, because an account gets five Macs at
-# once and start.yml needs one of them.
+# here for each part, with its id. Three run at once, because an account gets five
+# Macs at once and start.yml takes the other two; `sweep-rest` and `wide-rest` wait
+# until one of the first three has ended. `!cancelled()`: they run also after a red
+# one, else they would be skipped.
 #
 # THE LAST JOB, `gate`, is the one check that `main` requires. It is green only if
 # every part ended with `success`. Three things about GitHub make it look as it does:
@@ -66,8 +68,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  sweep:
-    name: part (sweep)
+  sweep-first:
+    name: part (sweep-first)
     runs-on: macos-latest
     timeout-minutes: 45
     steps:
@@ -95,7 +97,7 @@ jobs:
           git config --global user.email "ci@agentware.invalid"
 
       - name: Run the gate
-        run: python3 tests/_ci_gate.py --part sweep
+        run: python3 tests/_ci_gate.py --part sweep-first
 
   unit:
     name: part (unit)
@@ -120,8 +122,8 @@ jobs:
       - name: Run the gate
         run: python3 tests/_ci_gate.py --part unit
 
-  wide:
-    name: part (wide)
+  wide-first:
+    name: part (wide-first)
     runs-on: macos-latest
     timeout-minutes: 45
     steps:
@@ -141,11 +143,61 @@ jobs:
           git config --global user.email "ci@agentware.invalid"
 
       - name: Run the gate
-        run: python3 tests/_ci_gate.py --part wide
+        run: python3 tests/_ci_gate.py --part wide-first
+
+  sweep-rest:
+    name: part (sweep-rest)
+    needs: [unit]
+    if: ${{ !cancelled() }}
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Configure a git identity for the throwaway repositories tests build
+        run: |
+          git config --global user.name "agentware ci"
+          git config --global user.email "ci@agentware.invalid"
+
+      - name: Run the gate
+        run: python3 tests/_ci_gate.py --part sweep-rest
+
+  wide-rest:
+    name: part (wide-rest)
+    needs: [sweep-first]
+    if: ${{ !cancelled() }}
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Configure a git identity for the throwaway repositories tests build
+        run: |
+          git config --global user.name "agentware ci"
+          git config --global user.email "ci@agentware.invalid"
+
+      - name: Run the gate
+        run: python3 tests/_ci_gate.py --part wide-rest
 
   gate:
     name: gate (tests/_ci_gate.py)
-    needs: [sweep, unit, wide]
+    needs: [sweep-first, unit, wide-first, sweep-rest, wide-rest]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5

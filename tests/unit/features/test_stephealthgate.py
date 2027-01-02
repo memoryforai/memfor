@@ -6,6 +6,7 @@ import unittest
 from tests.unit.features._dreamnight_support import NightTestCase, mock
 
 import agentware_lib.core.config as config  # noqa: E402
+import agentware_lib.core.config.mysettings as mysettings  # noqa: E402
 from agentware_lib.features.dreamsteps import stephealthgate  # noqa: E402
 
 SETTINGS = ("AGENTWARE_KNOWLEDGE_DIR=~/memory/teams/ops\nAGENTWARE_KB_MODE=power\n"
@@ -47,6 +48,18 @@ class HealthGateTest(NightTestCase):
             self.write(self.settings, text)
             self.assertEqual(self.step()["status"], "ok")
             self.assertEqual(self.said(), text)
+
+    def test_a_memory_that_is_named_as_a_team(self):
+        """No folder stands in config.env then, and nothing is missing."""
+        text = SETTINGS.replace("KNOWLEDGE_DIR=~/memory/teams/ops", "TEAM=ops")
+        self.write(self.settings, text)
+        self.assertEqual(self.step()["issues"],
+                         ["config missing: AGENTWARE_KNOWLEDGE_DIR (knowledge dir)"])
+        self.write(self.settings, text + "AGENTWARE_ORG_ROOT=~/memory\n")
+        self.assertEqual(self.step()["status"], "ok")
+        self.write(self.settings, text)
+        with mock.patch.object(mysettings, "is_there", return_value=True):
+            self.assertEqual(self.step()["status"], "ok")
 
     def test_a_missing_setting_gets_its_default(self):
         self.write(self.settings, SETTINGS.replace("AGENTWARE_KB_PUSH=1\n", ""))

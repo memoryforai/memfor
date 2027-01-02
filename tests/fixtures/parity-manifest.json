@@ -34,7 +34,7 @@
     "curated_table": "tests/_parity_curated.py"
   },
   "counts": {
-    "rows": 654,
+    "rows": 696,
     "by_dimension": {
       "assets": 20,
       "cli_surface": 133,
@@ -42,7 +42,7 @@
       "dream_maintenance": 7,
       "env_config": 83,
       "evaluation_quality": 4,
-      "kb_integrity": 72,
+      "kb_integrity": 114,
       "loop_orchestration": 7,
       "modularity": 37,
       "org_team": 7,
@@ -51,13 +51,13 @@
       "test_corpus": 256
     },
     "by_status": {
-      "required": 643,
+      "required": 685,
       "excluded": 5,
       "superseded": 6
     },
     "by_verification": {
       "generated": 485,
-      "curated": 164,
+      "curated": 206,
       "absence_probe": 5
     },
     "donor_side_rows_by_dimension": {
@@ -166,6 +166,16 @@
         22,
         23,
         24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        38,
         53,
         57,
         91
@@ -3376,6 +3386,321 @@
       }
     },
     {
+      "id": "cli:a-run-belongs-to-one-memory",
+      "dimension": "kb_integrity",
+      "capability": "`./agentware.sh` (`scripts/loop/record.sh`, `ops.runstart`) decides whose memory it is before it makes anything, writes a record of its own (KIND=run) and opens each step with the options of a start; a step in the other program has a record of its own",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_runstart",
+        "mutation": "use the one record for both programs: a step in Codex then works all its time and every save is refused",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/runstart.py",
+          "find": "    if harness == record[\"HARNESS\"] and record[\"KIND\"] != \"chat\":",
+          "replace": "    if True:"
+        }
+      }
+    },
+    {
+      "id": "cli:a-run-ends-without-our-hook",
+      "dimension": "kb_integrity",
+      "capability": "A run whose Claude Code opened without the hook of memfor ends after that step and says so (`ops.runstart` check), and so does one whose step was refused",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_runstart",
+        "mutation": "do not look for the chat that the hook notes: the run goes on and nothing that it finds is saved",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/runstart.py",
+          "find": "    if opened and not _has_a_chat(",
+          "replace": "    if False and not _has_a_chat("
+        }
+      }
+    },
+    {
+      "id": "cli:a-run-without-its-plan-has-failed",
+      "dimension": "kb_integrity",
+      "capability": "A plan.md that is gone ends a run with an error (`scripts/loop/markers.sh`), and the gates at its end ask in the memory with which it began",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.integration.test_loop_guards",
+        "mutation": "answer 0 open tasks for a plan that is not there: the run says that it is complete",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/loop/markers.sh",
+          "find": "  [[ -f \"$DOCS_DIR/plan.md\" && -s \"$DOCS_DIR/plan.md\" ]] || return 1",
+          "replace": "  true"
+        }
+      }
+    },
+    {
+      "id": "cli:a-text-on-windows-comes-from-a-file",
+      "dimension": "kb_integrity",
+      "capability": "scripts/agentware.cmd and scripts/memfor.cmd start our programs from PowerShell and `cmd`; learn, decide, relate and prefer are refused there without `--args-file`",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 33,
+      "evidence": {
+        "test": "tests.unit.core.test_cmdline",
+        "mutation": "take the text from the line: after a line break the rest of a note is lost, and it is still reported as saved",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/cmdline.py",
+          "find": "        if places != [at] or len(self.typed) > behind:",
+          "replace": "        if False:"
+        }
+      }
+    },
+    {
+      "id": "cli:memfor-opens-a-chat",
+      "dimension": "kb_integrity",
+      "capability": "`memfor [FOLDER]` decides, writes the record and becomes the harness, or waits for it on Windows; it gets the variables outside without one named list, and a wrong word leaves no file behind (`ops.startcmd`)",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 28,
+      "evidence": {
+        "test": "tests.unit.ops.test_startcmd",
+        "mutation": "let the variables of the calling shell through: a surrounding chat and an old team name reach the new one",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/startcmd.py",
+          "find": "                known in _GONE or known.startswith(_GONE_BEGINNINGS)\n",
+          "replace": "                False\n"
+        }
+      }
+    },
+    {
+      "id": "cli:memfor-setup",
+      "dimension": "kb_integrity",
+      "capability": "`memfor setup` (`features.placesetup`): on an empty computer one question and then there is a memory, on another one only what is missing; it looks and asks before it writes, and a no has changed nothing",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.features.test_placesetup",
+        "mutation": "let it run in a chat: an agent could then name another default memory, or send the notes to a public address",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/features/placesetup.py",
+          "find": "            _by_a_person(line)\n",
+          "replace": "            pass\n"
+        }
+      }
+    },
+    {
+      "id": "cli:memfor-setup-harness",
+      "dimension": "kb_integrity",
+      "capability": "`memfor setup harness claude|codex` (`features.setupharness`) opens one chat in Claude Code and says if the hook of memfor did not run in it; for Codex it writes one file of our own, tried with Codex before it counts, and changes nothing of the person",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.features.test_setupharness",
+        "mutation": "do not look for the mark of the gate: with hooks switched off every chat then opens and can save nothing",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/features/setupharness.py",
+          "find": "    if not _has_mark(number, record):",
+          "replace": "    if False:"
+        }
+      }
+    },
+    {
+      "id": "cli:no-update-under-an-open-session",
+      "dimension": "kb_integrity",
+      "capability": "The updater waits while a chat or a run of whatever team is alive (`core.startrecord.any_start_alive`)",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.core.test_startrecord",
+        "mutation": "look for runs in one memory only: a chat of another team gets a new engine while it works",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/startrecord.py",
+          "find": "                 if record[\"KIND\"] != \"job\" and alive(record, sight) != ENDED), None)",
+          "replace": "                 if False), None)"
+        }
+      }
+    },
+    {
+      "id": "cli:one-door-opens-a-harness",
+      "dimension": "kb_integrity",
+      "capability": "Every place in the engine that starts a program is known, and a chat is opened in one of them only (`ops.startcmd`): `open_child` where a start waits, on Windows",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.gates.test_one_harness_door",
+        "mutation": "open Claude Code from a second place: it has no record and no lock",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/statuscmd.py",
+          "find": "import os\n",
+          "replace": "import os\nimport subprocess\n\n\ndef _second():\n    subprocess.run([\"claude\"])\n"
+        }
+      }
+    },
+    {
+      "id": "cli:org-lint-stops-nobody-for-a-neighbour",
+      "dimension": "kb_integrity",
+      "capability": "What `org lint` finds in the files of another team is a warning for mine, and a session looks at its own team only",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_orglint",
+        "mutation": "count the mistakes of every team: the runs of all teams stand still until one of them has mended its file",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/orglint.py",
+          "find": "    if mine in team_names:",
+          "replace": "    if False:"
+        }
+      }
+    },
+    {
+      "id": "cli:the-night-visits-every-memory",
+      "dimension": "kb_integrity",
+      "capability": "`dream` and `tick` of a scheduler go to each of my teams (`ops.nightround`), each with a start record of its own (KIND=job), and to a memory of the old kind without one",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_nightround",
+        "mutation": "let the default hold at night too: the other teams are never tended",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/nightround.py",
+          "find": "    if os.environ.get(_VISIT) or not whichteam.nobody_says():",
+          "replace": "    if True:"
+        }
+      }
+    },
+    {
+      "id": "cli:the-words-arrive-as-they-were-typed",
+      "dimension": "kb_integrity",
+      "capability": "No shortened option on any level, `--team` and `--repo` before each command, and `--args-file`, whose words arrive byte for byte (`core.cmdline`); a note is not saved into the default team if there are several",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 27,
+      "evidence": {
+        "test": "tests.unit.core.test_cmdline",
+        "mutation": "take any file for `--args-file`: a file of the person is deleted after the command",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/cmdline.py",
+          "find": "    if not _FILE_NAME.fullmatch(name):",
+          "replace": "    if False:"
+        }
+      }
+    },
+    {
+      "id": "kb:a-chat-does-not-move-a-terminal",
+      "dimension": "kb_integrity",
+      "capability": "`init` in a chat makes the folder and leaves the settings of the computer alone, as `config --set-knowledge-dir` does there: a plain terminal goes on in its own memory",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.features.test_setupcmd",
+        "mutation": "write the settings in a chat too: the next plain terminal saves into the folder that an agent has made",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/features/setupcmd.py",
+          "find": "    points = not (place and place.team_id)\n",
+          "replace": "    points = True\n"
+        }
+      }
+    },
+    {
+      "id": "kb:a-chat-from-before-is-told-where-its-notes-go",
+      "dimension": "kb_integrity",
+      "capability": "A chat that memfor did not open goes on in its memory, and where somebody has typed `memfor setup` its person reads one line (`core.config.whichteam.old_start`): that memory, and the start that opens the same one",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 26,
+      "evidence": {
+        "test": "tests.unit.core.test_whichteam_before",
+        "mutation": "name `memfor` alone whatever the default is: who types that line works in another memory than before",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/config/whichteam.py",
+          "find": "    words = [\"memfor\"] + ([] if by_itself else",
+          "replace": "    words = [\"memfor\"] + ([] if True else"
+        }
+      }
+    },
+    {
+      "id": "kb:a-command-names-no-other-memory",
+      "dimension": "kb_integrity",
+      "capability": "What a tool call names (`ops.namedplaces`): another memory in any spelling, a search from above one, the history of all teams and the chats of others are refused; a guard, no wall",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 30,
+      "evidence": {
+        "test": "tests.unit.ops.test_namedplaces",
+        "mutation": "look only at the full path: a relative path and a link lead into the other memory",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/namedplaces.py",
+          "find": "        if any(_below(real, place) for place in lock.closed + lock.written):",
+          "replace": "        if False:"
+        }
+      }
+    },
+    {
       "id": "kb:a-commit-is-made-beside-the-folder",
       "dimension": "kb_integrity",
       "capability": "Texts and commits are read and made with an index of their own (`ops.gitobjects`), with one git call for thousands of files",
@@ -3502,6 +3827,27 @@
       }
     },
     {
+      "id": "kb:a-harness-is-opened-locked",
+      "dimension": "kb_integrity",
+      "capability": "The options, variables and files of one start (`ops.harnessopts`): the hand-over, the closed places, no memory of the harness's own; no file of the person is changed, and a word that would undo the lock is refused",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 29,
+      "evidence": {
+        "test": "tests.unit.ops.test_harnessopts",
+        "mutation": "let `--settings` through: only the last one counts, and Claude Code opens without a lock",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/harnessopts.py",
+          "find": "        if name in _CLAUDE_NEVER:",
+          "replace": "        if False:"
+        }
+      }
+    },
+    {
       "id": "kb:a-hook-adds-nothing-that-nobody-has-seen",
       "dimension": "kb_integrity",
       "capability": "What a hook has added to the commits of a save (`ops.saveadded`) leaves them again if it may not stay, also after a kill in between; words, author and the commits of a person stay",
@@ -3561,6 +3907,27 @@
           "path": "scripts/agentware_lib/ops/hookadds.py",
           "find": "    saverundo.unstage(clone, sorted(set(now) - set(before)))",
           "replace": "    saverundo.unstage(clone, [])"
+        }
+      }
+    },
+    {
+      "id": "kb:a-job-has-a-record-of-its-own",
+      "dimension": "kb_integrity",
+      "capability": "A child that needs another memory or engine on purpose gets a start record (`core.jobrecord`), and only for a memory that this very process has made",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 23,
+      "evidence": {
+        "test": "tests.unit.core.test_jobrecord",
+        "mutation": "take any folder for a job: a lane then works in the memory of another team",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/jobrecord.py",
+          "find": "    if root in _made:",
+          "replace": "    if True:"
         }
       }
     },
@@ -3691,6 +4058,27 @@
       }
     },
     {
+      "id": "kb:a-memory-is-entered-with-one-id-everywhere",
+      "dimension": "kb_integrity",
+      "capability": "An existing memory is entered (`features.setuprepo`): the id of a team is calculated, so that every computer writes the same one, nobody is added to the member list, and a branch that is not clear is asked about, never guessed",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.features.test_setuprepo",
+        "mutation": "calculate the id in a clone without its beginning: this computer then calls the team by another id than all the others",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/features/setuprepo.py",
+          "find": "teamid.calculate(first, team, shallow)",
+          "replace": "teamid.calculate(first, team)"
+        }
+      }
+    },
+    {
       "id": "kb:a-merge-never-loses-a-text",
       "dimension": "kb_integrity",
       "capability": "Two sides are merged beside the folder (`ops.savemerge`): where both changed one line the server's stands and mine goes to the shelf, a line that somebody took out of a log does not come back, and names that are one file elsewhere never stand side by side",
@@ -3796,6 +4184,27 @@
       }
     },
     {
+      "id": "kb:a-new-memory-is-ready-or-not-there",
+      "dimension": "kb_integrity",
+      "capability": "One function makes a memory (`ops.memorymake`): repository, member list, folder, id, templates and today's form, in one commit; whoever calls again goes on where a kill has cut, and nobody else's folder is touched",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_memorymake",
+        "mutation": "leave out `.initialized`: the first chat of a new memory hears FIRST_RUN and is sent into the onboarding",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/memorymake.py",
+          "find": "    initialized(folder, me)\n    # Written",
+          "replace": "    # Written"
+        }
+      }
+    },
+    {
       "id": "kb:a-new-team-has-a-name-for-every-system",
       "dimension": "kb_integrity",
       "capability": "The name of a new team (`core.teamname`) is a plain word, no name that Windows keeps for itself and no word of memfor; a name that is there stays valid",
@@ -3813,6 +4222,27 @@
           "path": "scripts/agentware_lib/core/teamname.py",
           "find": "    if name in RESERVED:",
           "replace": "    if False:"
+        }
+      }
+    },
+    {
+      "id": "kb:a-note-follows-its-team",
+      "dimension": "kb_integrity",
+      "capability": "A colleague gives a team another name while a command waits or writes: nothing is written into what is left of the old folder, or the save finds the team by the id that git last had there and takes the note along (`ops.savehome`)",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_savehome",
+        "mutation": "save it where it lies: the server gets a team that nobody has made, and the person reads that the note is sent",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/fetchedlook.py",
+          "find": "    if not number:\n        return team",
+          "replace": "    if True:\n        return team"
         }
       }
     },
@@ -3901,6 +4331,27 @@
       }
     },
     {
+      "id": "kb:a-process-is-its-number-and-its-start",
+      "dimension": "kb_integrity",
+      "capability": "Every living process with its parent and a start time that no time zone, no language and no clock changes (`core.livingprocs`), and one number for this computer that a copied home folder does not bring along",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.core.test_livingprocs",
+        "mutation": "take a program that has ended and is not cleared away for a living one: an ended session looks like somebody else's, and every command is refused",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/livingprocs.py",
+          "find": "    if words[0] in (b\"Z\", b\"X\", b\"x\"):",
+          "replace": "    if False:"
+        }
+      }
+    },
+    {
       "id": "kb:a-project-that-was-there-first-is-no-memory",
       "dimension": "kb_integrity",
       "capability": "The memory of one person at the top of a repository that had other work before (`ops.savebranch.narrow`): memfor commits only its own folders and files, and sends nothing until a person has said it",
@@ -3938,6 +4389,48 @@
           "kind": "replace",
           "path": "scripts/agentware_lib/ops/saveindex.py",
           "find": "        if work and work.work != \"merge\":",
+          "replace": "        if False:"
+        }
+      }
+    },
+    {
+      "id": "kb:a-record-is-whole-and-mine-or-refused",
+      "dimension": "kb_integrity",
+      "capability": "One file says what a start has decided (`core.startrecord`): written whole, never changed, refused if it is half, planted, somebody else's or from a newer memfor; `alive` tells the own session from another one and from an ended one",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.core.test_startrecord",
+        "mutation": "take a record that others can write: another user of this computer then chooses where the notes go",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/startrecord.py",
+          "find": "            if not _private(about):",
+          "replace": "            if False:"
+        }
+      }
+    },
+    {
+      "id": "kb:a-refusal-ends-the-command",
+      "dimension": "kb_integrity",
+      "capability": "Every command of the parser ends with its refusal and exit code 125 if the session may not use the memory, also if some part of it took that for \"no memory\"; no file changes",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 23,
+      "evidence": {
+        "test": "tests.integration.test_session_lookup",
+        "mutation": "forget a refusal that was caught on the way: the command says 0 and has read or saved nothing",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/cmdline.py",
+          "find": "        if self.command.refused:",
           "replace": "        if False:"
         }
       }
@@ -3981,6 +4474,48 @@
           "path": "scripts/agentware_lib/ops/hookadds.py",
           "find": "            todo += [part[:middle], part[middle:]]",
           "replace": "            no += [(name, bad) for name in part]"
+        }
+      }
+    },
+    {
+      "id": "kb:a-second-copy-goes-to-an-empty-place",
+      "dimension": "kb_integrity",
+      "capability": "`--address` (`features.setupcopy`) sends one branch, the noted one, to a place where nothing else lies, and to one that everybody can read only with `--public`",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.features.test_setupcopy",
+        "mutation": "do not ask the server without a login: the notes of a person then stand open to everybody",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/features/setupcopy.py",
+          "find": "    if not wish.public:\n        _nobody_else",
+          "replace": "    if False:\n        _nobody_else"
+        }
+      }
+    },
+    {
+      "id": "kb:a-session-uses-one-memory",
+      "dimension": "kb_integrity",
+      "capability": "One question before every read and write (`core.mayuse`): record, session, id of the team, chat, variables, typed words, engine, place, and for writing the member list and the lock of the team",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.core.test_mayuse",
+        "mutation": "do not compare the id in the folder: after a rename the notes of one team go into the folder of another",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/mayuse.py",
+          "find": "    if known != record[\"TEAM_ID\"]:",
+          "replace": "    if False:"
         }
       }
     },
@@ -4062,9 +4597,9 @@
         "mutation": "take the id of a team as it is written: a colleague's `.team-id` with `../..` leads out of the shelf",
         "probe": {
           "kind": "replace",
-          "path": "scripts/agentware_lib/ops/shelf.py",
-          "find": "    if not _PLAIN_ID.fullmatch(number) or notenames.bad_name(number):",
-          "replace": "    if False:"
+          "path": "scripts/agentware_lib/core/teamid.py",
+          "find": "    if _PLAIN.fullmatch(number) and not notenames.bad_name(number):",
+          "replace": "    if True:"
         }
       }
     },
@@ -4086,6 +4621,27 @@
           "path": "scripts/agentware_lib/core/placecheck.py",
           "find": "                    and not notenames.local(front + name)):",
           "replace": "                    ):"
+        }
+      }
+    },
+    {
+      "id": "kb:an-approved-skill-belongs-to-one-team",
+      "dimension": "kb_integrity",
+      "capability": "Every entry of the skill lock file says whose it is (`features.skillowner`): a sync touches only its own, and a second team with a skill of the same name is refused",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.features.test_skillowner",
+        "mutation": "take every entry for the own one: the sync of one team removes the approved skills of the other",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/features/skillowner.py",
+          "find": "            mine = entry[FIELD] == lock.team",
+          "replace": "            mine = True"
         }
       }
     },
@@ -4132,6 +4688,27 @@
       }
     },
     {
+      "id": "kb:codex-shows-only-one-memory",
+      "dimension": "kb_integrity",
+      "capability": "The permission profile for Codex (`ops.codexopts`): what is open is named, never what is closed, so that a rule still lets `agentware learn` out; the engine and the notes can only be read, a leading chat writes nothing",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 31,
+      "evidence": {
+        "test": "tests.unit.ops.test_codexopts",
+        "mutation": "build on `:workspace` with another memory there: the whole drive is open for reading",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/codexopts.py",
+          "find": "        profile = {}\n",
+          "replace": "        profile = {\"extends\": \":workspace\"}\n"
+        }
+      }
+    },
+    {
       "id": "kb:corpus-fingerprint-freshness-authority",
       "dimension": "kb_integrity",
       "capability": "The donor's content corpus_fingerprint as the cache-freshness authority (the monotonic counter goes stale-blind after a pull), with the coupled drop-on-write guard",
@@ -4174,6 +4751,27 @@
       }
     },
     {
+      "id": "kb:every-lookup-asks-the-session-first",
+      "dimension": "kb_integrity",
+      "capability": "The lookups of before (memory, repository, team, name) ask one place first (`core.config.sessionplace`): in a session its record, else the settings; who takes the variable of the start away is still inside",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 23,
+      "evidence": {
+        "test": "tests.unit.core.test_sessionplace",
+        "mutation": "go on without the record: `AGENTWARE_TEAM=ui agentware recall` in a chat of ops then reads the notes of ui",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/config/whichteam.py",
+          "find": "    mayuse.not_lost(q.command)\n",
+          "replace": ""
+        }
+      }
+    },
+    {
       "id": "kb:every-note-is-written-whole",
       "dimension": "kb_integrity",
       "capability": "One writer for every note, list and plan (`core.wholefile`): side file with a short name of its own, flush to the drive, move. A name of 250 bytes has room, a killed writer leaves the old file, and one pattern knows all side files, so that no save takes one along",
@@ -4191,6 +4789,48 @@
           "path": "scripts/agentware_lib/core/wholefile.py",
           "find": "    side = os.path.join(folder, \".tmp-\" + uuid.uuid4().hex[:8])",
           "replace": "    side = \"%s.tmp-%s\" % (path, uuid.uuid4().hex[:8])"
+        }
+      }
+    },
+    {
+      "id": "kb:every-other-memory-is-closed",
+      "dimension": "kb_integrity",
+      "capability": "What a session may not read (`ops.closedplaces`): the other teams of my repository, its history, every other repository, the flat memory, the private files and the skills of other teams, never a folder that holds my own notes",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 29,
+      "evidence": {
+        "test": "tests.unit.ops.test_closedplaces",
+        "mutation": "close a folder as a whole although my notes lie in it: the session cannot read its own memory any more",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/closedplaces.py",
+          "find": "        if not any(below(k, place) for k in self.keep):",
+          "replace": "        if True:"
+        }
+      }
+    },
+    {
+      "id": "kb:every-report-reads-the-old-logs-and-the-new",
+      "dimension": "kb_integrity",
+      "capability": "Usage, retrieval, loop and night reports, the dashboard, the miner and the queue of preferences read the private logs and those of before below the memory",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 25,
+      "evidence": {
+        "test": "tests.integration.test_private_logs",
+        "mutation": "read only the first place: after the switch every number stands still",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/kblayout.py",
+          "find": "        found.append(private)\n",
+          "replace": "        pass\n"
         }
       }
     },
@@ -4301,6 +4941,27 @@
       }
     },
     {
+      "id": "kb:hooks-and-loop-ask-the-session-too",
+      "dimension": "kb_integrity",
+      "capability": "`scripts/aw-knowledge-dir` says the folder or the refusal of the Python lookup; after a refusal no hook writes a file and no run begins",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 24,
+      "evidence": {
+        "test": "tests.integration.test_session_shell",
+        "mutation": "let the hooks take a refusal for \"there is no memory\": the prompts then go into the engine folder",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/hooks/common.sh",
+          "find": "    aw_refused || printf '%s' \"$AW_REPO_ROOT/.agentware-logs\"",
+          "replace": "    printf '%s' \"$AW_REPO_ROOT/.agentware-logs\""
+        }
+      }
+    },
+    {
       "id": "kb:init-clobber-guard-union",
       "dimension": "kb_integrity",
       "capability": "The `init` clobber guard as the UNION: the wider trigger (the config already points elsewhere, sentinel or not) with this tree's exit code 3 and its structured `kb-already-configured` JSON payload",
@@ -4319,6 +4980,27 @@
           "path": "scripts/agentware_lib/features/setupcmd.py",
           "find": "    if not (existing and os.path.abspath(existing) != os.path.abspath(kdir)):\n        return None\n",
           "replace": "    if not (existing and os.path.abspath(existing) != os.path.abspath(kdir)\n            and os.path.isfile(os.path.join(existing, kblayout.SENTINEL_REL))):\n        return None\n"
+        }
+      }
+    },
+    {
+      "id": "kb:many-writers-one-settings-file",
+      "dimension": "kb_integrity",
+      "capability": "One file says which repositories and teams are mine (`core.config.mysettings`), with one writer: lock, read anew, move into place; a key that nobody knows stays, a newer file is refused",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.core.test_mysettings",
+        "mutation": "write without the lock: of twenty teams that are entered at once most are missing afterwards",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/config/mysettings.py",
+          "find": "    with _locked():\n        before = written()",
+          "replace": "    if True:\n        before = written()"
         }
       }
     },
@@ -4361,6 +5043,48 @@
           "path": "scripts/agentware_lib/knowledge/index/indexlock.py",
           "find": "        raise filelock.NoLock(\"no locks\", folder, reason=\"this Python has none\")",
           "replace": "        return None"
+        }
+      }
+    },
+    {
+      "id": "kb:no-row-and-no-link-leads-into-another-memory",
+      "dimension": "kb_integrity",
+      "capability": "A file that the index names, or that a walk through a folder finds, is refused if it lies in another memory (`sessionplace.may_open`, `may_read`)",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 38,
+      "evidence": {
+        "test": "tests.integration.test_lock_reading",
+        "mutation": "open what the index names: a row with `..` prints the note of another team",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/config/sessionplace.py",
+          "find": "        if not real.startswith(memory + os.sep):\n",
+          "replace": "        if False:\n"
+        }
+      }
+    },
+    {
+      "id": "kb:no-word-names-a-place-in-another-memory",
+      "dimension": "kb_integrity",
+      "capability": "In a session every option and free word that names a file or a folder is looked at before the command runs (`core.placewords`): another memory is refused, an ordinary folder goes through, but not as the memory itself",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 38,
+      "evidence": {
+        "test": "tests.unit.core.test_placewords",
+        "mutation": "look at no word: `ingest --path` copies the notes of another team into this one",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/placewords.py",
+          "find": "                sessionplace.may_read(place)\n",
+          "replace": "                pass\n"
         }
       }
     },
@@ -4421,9 +5145,9 @@
         "mutation": "do not quote the words of a suggested line: a folder with a space becomes two words in the person's terminal",
         "probe": {
           "kind": "replace",
-          "path": "scripts/agentware_lib/core/say.py",
-          "find": "    return \" \".join(quote(w) for w in words)",
-          "replace": "    return \" \".join(words)"
+          "path": "scripts/agentware_lib/core/typedline.py",
+          "find": "+ [quote(w) for w in others])",
+          "replace": "+ others)"
         }
       }
     },
@@ -4466,6 +5190,27 @@
           "path": "scripts/agentware_lib/core/personterminal.py",
           "find": "            and not any(os.environ.get(mark) for mark in CHAT_MARKS))",
           "replace": "            )"
+        }
+      }
+    },
+    {
+      "id": "kb:only-our-programs-leave-the-sandbox",
+      "dimension": "kb_integrity",
+      "capability": "The rule file of Codex (`ops.codexrules`) names the words that save and the two programs they may start; a start says so if the file is missing or old",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_codexrules",
+        "mutation": "leave out `host_executable`: a program called agentware in a project then runs outside of the sandbox without a question",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/codexrules.py",
+          "find": "        + [\"host_executable(name=%s, paths=[%s])\"",
+          "replace": "        + [\"# %s %s\""
         }
       }
     },
@@ -4639,6 +5384,48 @@
       }
     },
     {
+      "id": "kb:setup-leaves-what-was-there",
+      "dimension": "kb_integrity",
+      "capability": "`memfor setup` on a computer where memfor is in use (`features.setupfound`, `features.placesetup`) shows what it found, takes one yes, and changes no shell file, no hook and no byte of config.env; an old memory without teams stays the one that commands use; without settings.json everything is as before",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.integration.test_setup_old_memory",
+        "mutation": "enter the team before the old memory is noted: the team becomes the default, and every command of before writes into another memory",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/features/placesetup.py",
+          "find": "        entry.do(before.edit, ask=_may_ask(words))\n",
+          "replace": "        entry.do(ask=_may_ask(words))\n"
+        }
+      }
+    },
+    {
+      "id": "kb:the-first-word-decides-the-memory",
+      "dimension": "kb_integrity",
+      "capability": "One order for every command (`core.config.whichteam`): session, typed, variables, default; what cannot be used stops the command",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.core.test_whichteam",
+        "mutation": "let a session go on with another team that is typed in it: its note goes to a memory that this chat may not write",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/config/whichteam.py",
+          "find": "        if mayuse.bound(q.record, q.typed._asdict(), q.command):",
+          "replace": "        if True:"
+        }
+      }
+    },
+    {
       "id": "kb:the-folder-gets-all-the-news-or-none",
       "dimension": "kb_integrity",
       "capability": "The folder follows to the merged commit (`ops.savemove`): with unsaved text in a file that has news nothing is written and the file is named, a file that is only missing holds nothing up, and unsaved files follow the id of their team",
@@ -4656,6 +5443,48 @@
           "path": "scripts/agentware_lib/ops/savemove.py",
           "find": "        if here(path):  # a missing file has no text, it comes back",
           "replace": "        if True:"
+        }
+      }
+    },
+    {
+      "id": "kb:the-gate-knows-whose-chat-it-is",
+      "dimension": "kb_integrity",
+      "capability": "The hook of a start in Claude Code (`scripts/hooks/gate.sh`, `ops.gate`): it notes the chat, asks the checks before each prompt, and with another memory a chat that nobody knows never reaches the model; one memory is never stopped",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 30,
+      "evidence": {
+        "test": "tests.unit.ops.test_gate",
+        "mutation": "let a chat without a chat file go on: an old chat of another team is continued with the notes of this one",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/gate.py",
+          "find": "    known = startrecord.chat(number)\n    if not known and case.strict:",
+          "replace": "    known = startrecord.chat(number)\n    if False:"
+        }
+      }
+    },
+    {
+      "id": "kb:the-logs-of-a-session-are-private",
+      "dimension": "kb_integrity",
+      "capability": "Prompts, chat texts, the tool log and the metrics of a session go to the private files of its team (`core.kblayout.logs_dir`, `scripts/aw-knowledge-dir logs`), never into the memory, which others can read",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 25,
+      "evidence": {
+        "test": "tests.unit.core.test_kblayout",
+        "mutation": "ask only for the memory: a pushed link publishes what was typed in the chat",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/kblayout.py",
+          "find": "    if place is not None and place.team_id \\\n",
+          "replace": "    if False and place.team_id \\\n"
         }
       }
     },
@@ -4681,6 +5510,27 @@
       }
     },
     {
+      "id": "kb:the-names-of-before-lead-to-the-same-folder",
+      "dimension": "kb_integrity",
+      "capability": "Where the variables of before lead (`core.config.oldplace`): the folder that today's lookup finds, with the name that says it",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.core.test_oldplace",
+        "mutation": "read on behind an empty line of config.env: `memfor` then opens another memory than `agentware` uses",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/core/config/oldplace.py",
+          "find": "            if words:  # an empty one",
+          "replace": "            if words and words[0]:  # an empty one"
+        }
+      }
+    },
+    {
       "id": "kb:the-night-goes-through-the-saver",
       "dimension": "kb_integrity",
       "capability": "The dream steps receive, save and send like everybody else, wait while a person has work open, and call nothing sent that the server does not have",
@@ -4702,6 +5552,27 @@
       }
     },
     {
+      "id": "kb:the-record-has-one-answer-in-two-languages",
+      "dimension": "kb_integrity",
+      "capability": "`scripts/aw-record` reads the start record for shell programs: the same folder or the same refusal as `core.mayuse` for reading, and no if Python cannot start",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 24,
+      "evidence": {
+        "test": "tests.integration.test_record_twin",
+        "mutation": "let bash take a memory whose id is another one: the hooks then log into another team than the chat works for",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/aw-record",
+          "find": "  [ \"$REPLY\" = \"$AW_RECORD_TEAM_ID\" ] || _aw_record_no \"id gone\"",
+          "replace": "  return 0"
+        }
+      }
+    },
+    {
       "id": "kb:the-server-is-asked-for-one-branch",
       "dimension": "kb_integrity",
       "capability": "What is asked of the server (`ops.saveserver`): the state of one branch, and a push of exactly one commit, only while the server stands where it was looked at and only if that commit contains its state",
@@ -4718,6 +5589,27 @@
           "kind": "replace",
           "path": "scripts/agentware_lib/ops/saveserver.py",
           "find": "    if up and not gitobjects.contains(clone.top, new, up):",
+          "replace": "    if False:"
+        }
+      }
+    },
+    {
+      "id": "kb:the-status-says-wall-or-guard",
+      "dimension": "kb_integrity",
+      "capability": "`memfor status` (`ops.statuscmd`): the team, the memory, what is not in git or not sent and why, and what closes the other memories to this chat; it says \"wall\" only if nothing is known that leads out",
+      "sides": [
+        "local"
+      ],
+      "status": "required",
+      "verification": "curated",
+      "task": 22,
+      "evidence": {
+        "test": "tests.unit.ops.test_statuscmd",
+        "mutation": "call a chat that was opened before the sandbox was on closed by a wall: the person trusts a lock that is not there",
+        "probe": {
+          "kind": "replace",
+          "path": "scripts/agentware_lib/ops/harnessopts.py",
+          "find": "    if now == \"wall\" and lock != \"wall\":",
           "replace": "    if False:"
         }
       }
@@ -5008,7 +5900,7 @@
         "probe": {
           "kind": "replace",
           "path": "scripts/agentware_lib/features/skillsync.py",
-          "find": "    if not installed and not pending:\n        return 0",
+          "find": "    if not installed and not pending and not unclear:\n        return 0",
           "replace": "    if True:\n        return 0"
         }
       }
@@ -5321,8 +6213,8 @@
         "probe": {
           "kind": "replace",
           "path": "tests/_ci_gate.py",
-          "find": "        _stage(\"parity-sweep\", \"parity mutation sweep (every curated row)\",",
-          "replace": "        _stage(\"parity-sweep-RENAMED\", \"parity mutation sweep (every curated row)\","
+          "find": "    ] + _sweep_stages() + _suite_stages() + _start_stages()",
+          "replace": "    ] + _suite_stages() + _start_stages()"
         }
       }
     },

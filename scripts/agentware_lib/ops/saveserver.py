@@ -13,6 +13,7 @@ decides what goes where: no tags, no mirror, no other branch.
 """
 
 import os
+import re
 
 import agentware_lib.core.say as say
 import agentware_lib.ops.gitenv as gitenv
@@ -29,6 +30,11 @@ NO_ANSWER = "no answer"
 _TIME_OVER = 124       # see gitenv.git
 _LONGEST = 300         # so many signs of an answer a person reads
 _LOOK_SECONDS = 15
+# So a server says that another push came in between while it was taking ours. A lock
+# file that somebody left there begins with the same words, and is something else.
+_CAME_BETWEEN = re.compile(r"cannot lock ref '[^']*': (?:"
+                           r"is at [0-9a-f]+ but expected [0-9a-f]+|"
+                           r"reference already exists)")
 
 
 def shown(reason):
@@ -116,6 +122,19 @@ def push(clone, note, new, up, limit=None):
     return _answer(done, limit)
 
 
+def _others_were_faster(row, server):
+    """Whether a refused row only says that the server has moved.
+
+    `[rejected]` is said by git here, before anything goes out. After that only the
+    server's own words tell it: the reason in the row is another one in each version of
+    git, and in some a lock file left behind has the same as a new branch. What a hook
+    of the server declines is a refusal, whatever it prints.
+    """
+    if "[rejected]" in row:
+        return True
+    return "hook declined" not in row and bool(_CAME_BETWEEN.search(server + " " + row))
+
+
 def _answer(done, limit):
     """git's answer has one row for each branch, `!` in front if it was refused. With
     several addresses there is one for each, and one refusal is enough.
@@ -129,7 +148,7 @@ def _answer(done, limit):
     if rows:
         server = " ".join(row[len("remote:"):].strip() for row in said
                           if row.startswith("remote:")).strip()
-        return (FASTER if "[rejected]" in rows[0] else REFUSED,
+        return (FASTER if _others_were_faster(rows[0], server) else REFUSED,
                 server or rows[0].split("\t")[-1])
     if done.returncode == _TIME_OVER and limit:
         return NO_ANSWER, "no answer within %d seconds" % max(1, int(limit))

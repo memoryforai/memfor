@@ -28,6 +28,7 @@ import json
 import sys
 
 import agentware_lib.core.config as config
+import agentware_lib.core.config.sessionplace as sessionplace
 import agentware_lib.core.dates as dates
 import agentware_lib.core.frontmatter as frontmatter
 import agentware_lib.knowledge.index as index
@@ -263,7 +264,9 @@ def cmd_fleet(args):
         sys.stderr.write("agentware fleet: no org root resolvable "
                          "(set AGENTWARE_ORG_ROOT or run inside a teams/<team> KB)\n")
         return 1
-    events = fleetshard.fleet_read_all(org_root)
+    place = sessionplace.place()
+    inside = place is not None and place.team_id
+    events = fleetshard.fleet_read_all(org_root, only=place.team if inside else None)
     since = getattr(args, "since", None)
     team = getattr(args, "team", None)
 

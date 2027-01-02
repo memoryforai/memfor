@@ -17,6 +17,11 @@ from tests.integration._two_clones_support import LedTestCase, SCRIPTS
 from tests.unit.ops._send_support import OPS_LIST, SendTestCase, lines
 
 import agentware_lib.cli as cli  # noqa: E402
+import agentware_lib.core.config.sessionplace as sessionplace  # noqa: E402
+import agentware_lib.core.filelock as filelock  # noqa: E402
+import agentware_lib.core.placecheck as placecheck  # noqa: E402
+import agentware_lib.core.saystart as saystart  # noqa: E402
+import agentware_lib.core.startrecord as startrecord  # noqa: E402
 import agentware_lib.core.wholefile as wholefile  # noqa: E402
 import agentware_lib.features.aftercommand as aftercommand  # noqa: E402
 import agentware_lib.features.curationcmd as curationcmd  # noqa: E402
@@ -60,6 +65,21 @@ class AfterTest(SendTestCase):
         self.assertEqual((save.call_count, send.call_count), (1, 1))
         self.assertEqual(self.there(ONE), b"n\n")
         self.assertEqual(self.log()[0], "chore(kb): learnings: one")
+
+    def test_a_file_in_a_team_that_is_closed_to_this_session(self):
+        """It is told, it stays, and only the own note is saved."""
+        self.writes(ONE)
+        self.writes(UI)
+
+        def may_write(folder):
+            if folder.endswith("ui"):
+                raise startrecord.Refused("other memory", path=folder)
+        with mock.patch.object(aftercommand.sessionplace, "may_write", may_write):
+            code, said = self.after()
+        self.assertEqual(code, 1)
+        self.assertIn("left out: %s: this session may not write" % UI, said)
+        self.assertEqual((self.there(ONE), self.there(UI)), (b"n\n", None))
+        self.assertTrue(os.path.isfile(self.path(UI)))
 
     def test_nothing_was_written_for_git(self):
         """Open text of the person is no reason for a save."""
@@ -174,6 +194,86 @@ class AfterTest(SendTestCase):
                              "%s: %s" % (word, ONE)), said)
         with open(self.path("teams/ops/logs/memfor-errors.log"), encoding="utf-8") as f:
             self.assertEqual(f.read().count("Traceback"), 4)
+
+    # --- a refusal that comes after the note is written
+    def test_the_team_with_a_new_name_is_not_closed(self):
+        def is_left(situation="id gone", team="ops"):
+            refused = startrecord.Refused(situation, path=self.path("teams/" + team))
+            return aftercommand._has_left(refused, self.repo, "ops")
+        self.assertFalse(is_left())                       # it is still there
+        os.unlink(self.path("teams/ops/.team-id"))
+        self.assertTrue(is_left())
+        self.assertFalse(is_left(team="ui"))
+        self.assertFalse(is_left("ended"))
+
+    def test_the_settings_name_no_memory_any_more(self):
+        """The note is saved where the command has begun."""
+        self.writes(ONE)
+        with mock.patch.object(aftercommand.config, "resolve_knowledge_dir",
+                               side_effect=startrecord.Refused("lost start")):
+            code, said = self.after(begun=self.path("teams/ops"))
+        self.assertEqual((code, said), (0, "memfor: saved and sent: %s.\n" % ONE))
+
+    def refused(self, exc, func=LEARN):
+        errors = io.StringIO()
+        with contextlib.redirect_stderr(errors):
+            code = aftercommand.refused(exc, func, self.path("teams/ops"))
+        return code, errors.getvalue()
+
+    def test_how_a_refused_command_ends(self):
+        """By what is true of its notes, whatever has refused it."""
+        half = "      The rest of this command was not done.\n"
+        wrong = placecheck.Wrong(self.path("teams/ops"), "ops", self.repo, None, None, False)
+        chat = startrecord.Refused("lost start")
+        chat.doing = saystart.SAVE  # as Command.told() has it
+        for exc in (chat, placecheck.Gone(wrong),
+                    filelock.NoLock("held", "/kb", seconds=10)):
+            with self.subTest(exc=type(exc).__name__):
+                wholefile.begin()
+                code, said = self.refused(exc)
+                self.assertEqual(code, 125)
+                self.assertIn("Nothing was saved.", said)
+                self.writes(ONE, type(exc).__name__)
+                code, said = self.refused(exc)
+                self.assertEqual(code, 1)
+                self.assertTrue(said.startswith("memfor: saved and sent: %s.\n" % ONE), said)
+                self.assertTrue(said.endswith(half), said)
+                self.assertNotIn("once more", said)
+                self.assertNotIn("again.", said)
+
+    def test_a_refused_command_that_saves_nothing_by_itself(self):
+        self.writes(ONE)
+        with mock.patch.dict(os.environ, AGENTWARE_KB_AUTOCOMMIT="0"):
+            code, said = self.refused(startrecord.Refused("lost start"))
+        self.assertEqual(code, 1)
+        self.assertIn("written: %s. Not in git yet: " % ONE, said)
+
+    def test_git_fails_while_a_refusal_is_said(self):
+        """Then nobody can ask git, and still it is not "Nothing was saved"."""
+        self.writes(ONE)
+        with mock.patch.object(aftercommand.gitenv, "Clone", side_effect=OSError("gone")):
+            code, said = self.refused(startrecord.Refused("lost start"))
+        self.assertEqual(code, 1)
+        self.assertNotIn("Nothing was saved", said)
+        self.assertNotIn("Traceback", said)
+        self.assertIn("The rest of this command was not done.", said)
+
+    def test_the_save_is_refused_for_the_same_reason(self):
+        """Both have the same last word, and it stands there once."""
+        self.writes(ONE)
+        exc = startrecord.Refused("lost start")
+        with mock.patch.object(saver, "save", side_effect=exc):
+            code, said = self.refused(exc)
+        self.assertEqual((code, said.count("The rest of this command was not done.")), (1, 1),
+                         said)
+
+    def test_a_refusal_is_said_once(self):
+        """The end of the line does not say it again."""
+        command = sessionplace.Command()
+        with command:
+            command.refused = refused = startrecord.Refused("lost start")
+            self.refused(refused)
+        self.assertIsNone(command.refused)
 
 
 class NotByItselfTest(unittest.TestCase):

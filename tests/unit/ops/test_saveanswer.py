@@ -16,6 +16,7 @@ from tests.unit.ops._key_forms import FORMS
 from tests.unit.ops._send_support import OPS_LIST, SendTestCase, lines
 
 import agentware_lib.core.routing as routing  # noqa: E402
+import agentware_lib.core.startrecord as startrecord  # noqa: E402
 import agentware_lib.ops.saveanswer as saveanswer  # noqa: E402
 import agentware_lib.ops.saver as saver  # noqa: E402
 import agentware_lib.ops.savesend as savesend  # noqa: E402
@@ -165,16 +166,15 @@ class TrueOfTest(AnswerTestCase):
 class FaultsTest(AnswerTestCase):
 
     def test_the_trace_is_in_the_log(self):
-        log = saveanswer.log_of(self.repo, "ops")
-        self.assertEqual(log, os.path.join(self.repo, "teams", "ops", "logs",
-                                           "memfor-errors.log"))
-        self.assertEqual(saveanswer.log_of(self.repo, None),
-                         os.path.join(self.repo, "logs", "memfor-errors.log"))
-        self.assertEqual(saveanswer.faults(log, "written", [ONE]), [])
+        ops = saveanswer.memory_of(self.repo, "ops")
+        self.assertEqual(ops, os.path.join(self.repo, "teams", "ops"))
+        self.assertEqual(saveanswer.memory_of(self.repo, None), self.repo)
+        log = os.path.join(ops, "logs", "memfor-errors.log")
+        self.assertEqual(saveanswer.faults(ops, "written", [ONE]), [])
         self.assertFalse(os.path.exists(log))
         for _ in range(2):
             self.fault()
-        self.assertEqual(saveanswer.faults(log, "saved", [ONE]), [
+        self.assertEqual(saveanswer.faults(ops, "saved", [ONE]), [
             "memfor: saved: %s. memfor itself has failed: ZeroDivisionError. The place is "
             "in %s." % (ONE, log)])
         with open(log, encoding="utf-8") as f:
@@ -183,7 +183,7 @@ class FaultsTest(AnswerTestCase):
         self.assertRegex(text, r"^\d{4}-\d\d-\d\dT")
         self.assertEqual(saver.FAULTS, [])
         self.fault()
-        self.assertEqual(len(saveanswer.faults(log, "nothing was sent")), 1)
+        self.assertEqual(len(saveanswer.faults(ops, "nothing was sent")), 1)
         with open(log, encoding="utf-8") as f:
             self.assertTrue(f.read().startswith(text))
 
@@ -192,7 +192,7 @@ class FaultsTest(AnswerTestCase):
         self.put("teams/ops/logs", "a file\n")
         errors = io.StringIO()
         with contextlib.redirect_stderr(errors):
-            said = saveanswer.faults(saveanswer.log_of(self.repo, "ops"), "saved", [ONE])
+            said = saveanswer.faults(saveanswer.memory_of(self.repo, "ops"), "saved", [ONE])
         self.assertIn("a fault", errors.getvalue())
         self.assertIn("The place is in the lines above.", said[0])
 
@@ -210,6 +210,7 @@ class MeTest(AnswerTestCase):
     def test_who_asks(self):
         with mock.patch.object(routing, "resolve_user_handle", lambda: "ben"):
             self.assertEqual(saveanswer.me().who, "ben")
+            self.assertEqual(saveanswer.me("cleo").who, "cleo", "a setup knows it better")
         with mock.patch.object(routing, "resolve_user_handle", lambda: None):
             self.assertEqual(saveanswer.me().who, "ana")
             with mock.patch.dict(os.environ):
@@ -217,6 +218,23 @@ class MeTest(AnswerTestCase):
                 self.assertIsNone(saveanswer.me())
                 os.environ["USERNAME"] = "cleo"
                 self.assertEqual(saveanswer.me().who, "cleo")
+            self.assertEqual(saveanswer.me().start, "")
+            with mock.patch.object(startrecord, "current", lambda: {"ID": "s-1"}):
+                self.assertEqual(saveanswer.me().start, "s-1", "a chat asks for itself")
+
+    def test_in_a_chat_that_has_no_place_any_more(self):
+        """The record of the chat still says who sits there."""
+        for situation, record, who in (("id gone", {"ME": "ben", "ID": "1"}, "ben"),
+                                       ("id gone", None, None),
+                                       ("ended", {"ME": "ben", "ID": "1"}, "ben")):
+            with self.subTest(situation=situation, record=record), \
+                    mock.patch.object(startrecord, "current", lambda: record), \
+                    mock.patch.object(routing, "resolve_user_handle",
+                                      side_effect=startrecord.Refused(situation, path="x")):
+                if who:
+                    self.assertEqual(saveanswer.me().who, who)
+                else:
+                    self.assertRaises(startrecord.Refused, saveanswer.me)
 
 
 if __name__ == "__main__":

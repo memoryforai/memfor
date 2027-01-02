@@ -1,25 +1,20 @@
 """agentware_lib.core.say — the sentences that memfor says, word for word (layer: core).
 
 Owns: the answers after a save (saved(), the table _SAVED) and the refusal of a
-writer that got no lock (no_lock(), the table _NO_LOCK); suggest(), the one
-function that builds a line for a person to type; and how a name or an address
+writer that got no lock (no_lock(), the table _NO_LOCK); and how a name or an address
 may be shown (shown, without_login).
-Does NOT own: which answer is true. The caller names it and hands over the parts.
-Layer deps: core -> core only (paths, for the full path of our own programs).
+Does NOT own: which answer is true. The caller names it and hands over the parts; the
+lines that a person types (agentware_lib.core.typedline, whose names are handed on here).
+Layer deps: core -> core only (typedline).
 Fan-in: 0 (modules that import this; see catalog/modules.json depended_on_by; regen: python3 tests/_manifest_gen.py --write).
 
 All sentences stand in one table, so one situation has one wording. A test runs every
 suggested line; another one makes sure that none names a git command that destroys work.
 """
 
-import os
 import re
-import shlex
 
-import agentware_lib.core.paths as paths
-
-#: Our own programs. A suggested line has their full path: another terminal may not know it.
-PROGRAMS = ("agentware", "memfor")
+from agentware_lib.core.typedline import PROGRAMS, place, program, quote, suggest
 
 
 def shown(text):
@@ -36,28 +31,6 @@ def without_login(address):
     """An address, or a text with addresses, without a password or a token."""
     text = re.sub(r"(?i)\b((?:https?|ftps?)://)[^/\s]*@", r"\1", str(address))
     return re.sub(r"(://[^/\s:@]*):[^/\s]*@", r"\1@", text)
-
-
-def quote(word):
-    """One word for the shell (bash, zsh, Git Bash), a sign that cannot be seen too."""
-    if word.isprintable():
-        return shlex.quote(word)
-    signs = {"\\": "\\\\", "'": "\\'"}
-    return "$'%s'" % "".join(
-        signs.get(c, c) if c.isprintable()
-        else "".join("\\x%02x" % b for b in os.fsencode(c)) for c in word)
-
-
-def suggest(words, elsewhere=True):
-    """The complete line that a person is to type, quoted for the shell.
-
-    The caller changes only the word that was wrong. `elsewhere`: it is typed in
-    another terminal, so our own program stands there with its full path.
-    """
-    words = [str(w) for w in words]
-    if elsewhere and words[0] in PROGRAMS:
-        words[0] = os.path.join(paths.REPO_ROOT, "scripts", words[0])
-    return " ".join(quote(w) for w in words)
 
 
 # --- after a save ------------------------------------------------------------
@@ -77,11 +50,16 @@ _LINES = {
     "keep_open": ("agentware", "kb-git", "branch", "{open}"),
     "keep_any": ("agentware", "kb-git", "branch", "NAME"),
     "commit_shared": ("agentware", "kb-git", "commit", "--path", "{shared}"),
-    "register": ("agentware", "team", "register", "NAME", "--handle", "HANDLE"),
+    "register": ("agentware", "--repo", "{memory}", "team", "register", "NAME", "--handle",
+                 "HANDLE"),
     "second_copy": ("memfor", "setup", "repo", "{repository}", "--address",
                     "ADDRESS-OR-FOLDER"),
     "name_any": ("agentware", "config", "{pointer}", "NEW-FOLDER"),
     "name_new": ("agentware", "config", "{pointer}", "{memory}"),
+    # The same for a memory that `memfor setup` has entered.
+    "enter_any": ("memfor", "setup", "repo", "{repository}", "NEW-FOLDER"),
+    "enter_new": ("memfor", "setup", "repo", "{repository}", "{memory}"),
+    "fill": ("memfor", "setup", "repo", "{repository}", "--address", "{address}"),
     "clone": ("git", "clone", "-b", "{take}", "{address}", "{fresh}"),
     "bring_back": ("git", "pull", "--no-rebase", "--ff", "--no-edit", "{remote}",
                    "{goal}"),
@@ -101,6 +79,7 @@ _LINES = {
     "switch": ("git", "switch", "{branch}"),
     "merge": ("git", "merge", "--ff", "--no-edit", "{other}"),
     "gone_for_good": ("git", "commit", "-m", "{path} has gone", "--", "{path}"),
+    "added": ("git", "commit", "-m", "added by hand", "--", "{path}"),
     "old_deleted": ("git", "commit", "-m", "old notes deleted", "--", "{path}"),
 }
 
@@ -108,7 +87,7 @@ _WHERE = "in a terminal, in the folder {folder}"
 _CLONE_ANEW = (
     "Clone anew and copy over only what you have written since. What is missing "
     "there may have been taken out on purpose. {fits?}To clone, type, " + _WHERE + ":\n"
-    "  {clone}\nthen, to name the new folder to memfor:\n  {name_new}")
+    "  {clone}\nthen, to name the new folder to memfor:\n  {ways}")
 _NO_BEGINNING = (
     "somebody has made this memory anew, or this folder was begun on its own. Ask "
     "who did it, and do not mix the two, or all that was taken out comes back. ")
@@ -154,6 +133,10 @@ _SAVED = {
     "waiting": ("saved", "Not sent yet: {reason}. The next save sends it.\n"
                 "What was saved once goes along, also if you change it. To send only "
                 "the last state:\n  {as_one}"),
+    "unsent": (
+        None, "{n} [file is|files are] in git here and not on the server yet: {file}. "
+        "The next save sends [it|them]."),
+    "waiting for the next": ("saved", "Not sent yet: {reason}. The next save sends it."),
     "too slow": ("saved", "Not sent yet: no answer within {n} [second|seconds]. This "
                  "one waits as long as it takes:  {push}"),
     "not sent, other branch": ("saved", "Not sent yet: " + _KEPT_ELSEWHERE
@@ -168,7 +151,7 @@ _SAVED = {
     "taken back": (
         "saved", "Not sent: " + _TAKEN_BACK + "\nAsk who did it. Until then nothing "
         "is mixed or sent. If it was meant so: clone the memory again beside this "
-        "folder and name the new one to memfor:  {name_any}\n"
+        "folder and name the new one to memfor:  {ways}\n"
         "Notes that were not sent yet lie only in this folder: copy them over.\n"
         "If it was a mistake: this clone still has the notes. To bring them back, "
         "type, " + _WHERE + ":\n  {bring_back}  then  {send_back}"),
@@ -195,7 +178,7 @@ _SAVED = {
         "saved", "Not sent: the server is empty, it has no branch at all. memfor does "
         "not fill it by itself. If somebody else has emptied it, ask first, or all "
         "that was taken out comes back. If it is your new one, type once, " + _WHERE
-        + ":\n  {send_back}"),
+        + ":\n  {ways}"),
     "two places": (
         "saved", _TWO_PLACES + "to {new}, branch {main} there now. " + _WHAT_GIT_SAYS
         + "{ways}"),
@@ -312,6 +295,12 @@ _SAVED = {
         "has it. If the folder was emptied by mistake, this brings back what is "
         "missing:  {pull}\nIf it is meant to go, type, " + _WHERE
         + ":  {gone_for_good}"),
+    "team renamed": (
+        None, "the folder {old} is {new} now, somebody has renamed it. This "
+        "went there."),
+    "team renamed, more": (
+        None, "the folder {old} is {new} now, somebody has renamed it. What was not saved "
+        "in {old} went there too: {file}."),
     "folder is back": (
         None, "{path} had lost its .team-id: {n} missing [file is|files are] back."),
     "a clash": (
@@ -341,6 +330,10 @@ _SAVED = {
     "notes are back": (None, "{n} missing [note is|notes are] back."),
     "left out": (None, _LEFT_OUT),
     "left out, renamed": (None, _LEFT_OUT + _UNTIL),
+    "left out, ignored": (
+        None, "left out: {file}: your ignore list names it, and you have added it to git "
+        "all the same. If it is for everybody, type, " + _WHERE + ":\n  {added}\n"
+        "Then each save takes it along."),
     "made private, renamed": (
         None, _LEFT_OUT + " The next save deletes {notes} for the others: are they to keep "
         "the text, give {file} another name."),
@@ -560,21 +553,25 @@ def saved(situation, **parts):
     return "memfor: " + text.replace("\n", "\n      ")
 
 
-#: Why a command that writes got no lock. Then no file was written at all.
+#: Why a command that writes got no lock. {ends}: what is true of its files.
 _NO_LOCK = {
     "held": "another save is at work in {folder} and did not end within {seconds} "
-            "seconds.\nNothing was saved. Type the same line again.",
+            "seconds.\n{ends}{again}",
     "no locks": "files cannot be locked in {folder}: {reason}. Two saves at once "
-                "could destroy each other's notes there.\nNothing was saved. Move the "
+                "could destroy each other's notes there.\n{ends} Move the "
                 "memory to a drive that has locks.",
-    "not writable": "memfor cannot write in {folder}: {reason}.\nNothing was saved.",
-    "no folder": "there is no folder {folder}.\nNothing was saved.",
+    "not writable": "memfor cannot write in {folder}: {reason}.\n{ends}",
+    "no folder": "there is no folder {folder}.\n{ends}",
 }
 
 
-def no_lock(situation, **parts):
-    """The refusal of a command that writes: it got no lock on the memory."""
-    text = _PART_RE.sub(lambda m: shown(parts[m.group(1)]), _NO_LOCK[situation])
+def no_lock(situation, half=None, **parts):
+    """The refusal of a command that writes: it got no lock on the memory. `half`: the last
+    sentence, if it had written something before. Typed again, it would write that twice."""
+    parts.update(ends=half or "Nothing was saved.",
+                 again="" if half else " Type the same line again.")
+    text = _PART_RE.sub(lambda m: shown(parts[m.group(1)]) if m.group(1) not in (
+        "ends", "again") else parts[m.group(1)], _NO_LOCK[situation])
     return "memfor: " + text.replace("\n", "\n      ")
 
 
@@ -590,6 +587,8 @@ _EXPORTS = [
     "shown",
     "without_login",
     "quote",
+    "place",
+    "program",
     "suggest",
     "names_files",
     "saved",

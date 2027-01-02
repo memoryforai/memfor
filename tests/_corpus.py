@@ -86,11 +86,11 @@ _SCRIPT_EXTS = (".py", ".sh")
 _WEBUI_EXTS = (".ts", ".tsx", ".css")
 
 #: Extensionless executables under `scripts/` are shell or Python by shebang, so
-#: extension alone cannot find them. They are named, because there are three and
-#: naming them is cheaper than sniffing bytes — and a fourth arriving unclaimed
+#: extension alone cannot find them. They are named, because there are few and
+#: naming them is cheaper than sniffing bytes — and another arriving unclaimed
 #: is exactly the finding the completeness check exists to make.
-EXTENSIONLESS = ("scripts/agentware", "scripts/aw-knowledge-dir",
-                 "scripts/hooks/commit-msg")
+EXTENSIONLESS = ("scripts/agentware", "scripts/aw-knowledge-dir", "scripts/aw-record",
+                 "scripts/hooks/commit-msg", "scripts/memfor")
 
 
 class Exclusion(object):
@@ -131,13 +131,14 @@ _PREFIX_RULES = (
 #: Exact-path rules, checked before the prefixes.
 #:
 #: An ENTRYPOINT is a file whose whole job is argv in, a call into a package out.
-#: There are two: the CLI facade, and the dashboard sidecar's `__main__` (task 69
+#: There are three: the CLI facade, `memfor`, and the dashboard sidecar's `__main__` (task 69
 #: decomposed the 1,146-line server into a package with the same discipline). The
 #: dashboard entrypoint is named HERE rather than left to the `scripts/` prefix
 #: rule at 250, because "at most 120 lines" is the claim task 69 makes about it,
 #: and a claim measured once is a claim about the day it was written.
 _EXACT_RULES = {
     "scripts/agentware": "entrypoint",
+    "scripts/memfor": "entrypoint",
     "scripts/agentware_dashboard/__main__.py": "entrypoint",
     "agentware.sh": "orchestrator",
 }

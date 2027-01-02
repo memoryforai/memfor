@@ -44,6 +44,7 @@ import sys
 import time
 
 import agentware_lib.core.filelock as filelock
+import agentware_lib.core.kblayout as kblayout
 import agentware_lib.core.wholefile as wholefile
 import agentware_lib.knowledge.index as index
 from agentware_lib.features.graphdag.graphconst import (
@@ -134,10 +135,8 @@ def _graph_emit_metric(kdir, record):
     they never corrupt the per-iteration cost derivation, and they carry no
     `terminal` discriminator so `_graph_raw_terminal_outcome` ignores them.
     Best-effort (observability, never fatal)."""
-    path = os.path.join(kdir, "logs", "metrics.jsonl")
     try:
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "a", encoding="utf-8", newline="\n") as f:
+        with open(kblayout.log_file(kdir, "logs/metrics.jsonl"), "a", encoding="utf-8", newline="\n") as f:
             f.write(json.dumps(record, ensure_ascii=False, sort_keys=True) + "\n")
     except OSError:
         pass

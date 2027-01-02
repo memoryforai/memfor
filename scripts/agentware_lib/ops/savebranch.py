@@ -263,9 +263,11 @@ def _pushed_as(spec, branch):
 def spot(address):
     """What the ways of writing one place have in common.
 
-    git@host:a/b.git, ssh://git@host/a/b and https://host/a/b/ are one place. Any
-    other difference is another place, and a person is asked.
+    git@host:a/b.git, ssh://git@host/a/b and https://host/a/b/ are one place, and on
+    Windows D:\\a\\b and D:/a/b. Any other difference is another place, and a person is
+    asked.
     """
+    address = address.replace(os.sep, "/")
     text = re.sub(r"^\w[\w+.-]*://", "", address)
     if text == address:
         text = re.sub(r"^([^/:]+):(?!//)", r"\1/", text)

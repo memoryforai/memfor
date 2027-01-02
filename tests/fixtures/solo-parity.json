@@ -107,6 +107,15 @@
       "verdict": "adjudicated",
       "reason": "The verb changed: memfor merges beside the folder instead of rebasing (`ops.savesend`), and the pre text would now be wrong. The option is still taken, so no older call breaks; the text that lost a conflict lies on the shelf and is named.",
       "decision": "decide-one-start-the-words-of-kb-git-stay-and-their-help-says-the-new-way"
+    },
+    {
+      "node": "skill_sync",
+      "action": "--reset",
+      "pre": "remove ALL owned cache copies + clear the lockfile",
+      "post": "remove the cache copies of this memory + forget its lockfile entries (another team keeps its own)",
+      "verdict": "adjudicated",
+      "reason": "An approved skill belongs to one team now (`features.skillowner`), and the lock file is shared by all teams of a computer. The pre text would be wrong with two of them. With one memory the option does what it did.",
+      "decision": "decide-one-start-a-reset-forgets-only-the-skills-of-its-own-team"
     }
   ],
   "session": [

@@ -47,6 +47,20 @@ class PlacesOfAMemoryTest(SaverTestCase):
         self.assertEqual((answer.state, answer.failed, answer.commit),
                          ("here", False, None))
         self.assertIsNone(savewaits.waiting(plain, "ops"))
+        # The sandboxes of the harnesses leave an empty one above it, or a stub.
+        above = self.folder(".git")
+        self.assertEqual(os.listdir(above), [])
+        self.assertFalse(saver.save(plain, "ops").failed)
+        self.folder(".git", "info")
+        self.write(os.path.join(above, "config.worktree"), "")
+        self.assertFalse(saver.save(plain, "ops").failed)
+        for part in ("HEAD", "objects", "refs"):    # a repository that is damaged
+            with self.subTest(part):
+                self.write(os.path.join(above, part), "x")
+                self.assertTrue(saver.save(plain, "ops").failed)
+                os.unlink(os.path.join(above, part))
+        self.folder("plain", ".git")        # here it is what is left of a repository
+        self.assertTrue(saver.save(plain, "ops").failed)
 
     def test_a_memory_in_a_linked_worktree(self):
         there = os.path.join(self.tmp, "second")

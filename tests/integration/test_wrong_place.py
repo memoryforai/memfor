@@ -15,7 +15,7 @@ import unittest
 from unittest import mock
 
 from tests._paths import REPO_ROOT
-from tests.integration._two_clones_support import BASH, Computer, TwoClonesTestCase
+from tests.integration._two_clones_support import BASH, MEMFOR, Computer, TwoClonesTestCase
 
 HOOKS = ("session-start.sh", "log-prompt.sh", "log-tool.sh", "retrieval-state.sh",
          "log-subagent.sh", "log-stop.sh")
@@ -118,6 +118,51 @@ class WrongPlaceTest(TwoClonesTestCase):
             self.ana.write("teams/typo/" + name, text)
         self.nothing_comes_of_it("typo")
 
+    def test_a_memory_that_has_moved_and_the_line_that_brings_it_back(self):
+        """Every program prints the same line, for the name that leads there. Another
+        option would begin a second memory in the middle of the first one."""
+        ana, moved = self.ana, os.path.join(self.ana.home, "elsewhere", "my notes")
+        was, team = ana.clone, os.path.join("teams", "ops")
+        ana.write("teams/ops/learnings/tea.md", b"---\nid: tea\n---\n# tea\nhot tea\n")
+        root = {"AGENTWARE_ORG_ROOT": was, "AGENTWARE_TEAM": "ops"}
+        one = {"AGENTWARE_KNOWLEDGE_DIR": os.path.join(was, team)}
+        settings = os.path.join(ana.home, ".agentware", "config.env")
+        os.makedirs(os.path.dirname(settings), exist_ok=True)
+        os.makedirs(os.path.dirname(moved))
+        os.rename(was, moved)
+        ana.clone = moved
+        for names, new, in_file in ((root, moved, True), (one, os.path.join(moved, team), True),
+                                    (root, moved, False),
+                                    (one, os.path.join(moved, team), False)):
+            with self.subTest(names=sorted(names), in_file=in_file):
+                with open(settings, "w", encoding="utf-8") as f:
+                    f.write("".join("%s=%s\n" % row for row in names.items()) * in_file)
+                env, lines = {} if in_file else names, set()
+                for program, words in ((MEMFOR, ("setup",)), (MEMFOR, ("status",)),
+                                       (MEMFOR, ()), (None, ("recall", "tea"))):
+                    code, out, err = ana.command(
+                        *words, **dict({"program": program} if program else {}, **env))
+                    said = out + err
+                    was_at = next(iter(names.values()))
+                    if words == ("setup",):  # a sentence of its own, with both ways on
+                        was_at = was_at.replace(ana.home, "~", 1)
+                        self.assertIn("You want to begin a new one?", said)
+                    self.assertIn(was_at, said, words)
+                    self.assertIn("On a drive that is not connected? Then connect it", said)
+                    self.assertNotIn("of the old kind", said)
+                    self.assertNotEqual(code, 0, said)
+                    lines.add(next(r.split("If it moved:  ")[1] for r in said.split("\n")
+                                   if "If it moved:  " in r))
+                self.assertEqual(len(lines), 1, lines)
+                line = lines.pop().replace("NEW-FOLDER", "'%s'" % new.replace(os.sep, "/"))
+                if in_file:
+                    ana.typed(line)
+                else:  # the next command in the same terminal
+                    key, value = line.replace("export ", "").split("=", 1)
+                    env = dict(env, **{key: value.strip("'")})
+                self.assertIn("tea", ana.command("recall", "tea", **env)[1])
+                self.assertFalse([f for f in os.listdir(moved) if f not in (".git", "teams")])
+
     # --- what goes on
     def test_a_team_with_a_note_and_no_row(self):
         self.ana.write("teams/old/work/p/a.md", b"a\n")
@@ -140,10 +185,14 @@ class WrongPlaceTest(TwoClonesTestCase):
     def test_setup_goes_on_too(self):
         """The first setup, which chooses the memory, comes with a later change."""
         import agentware_lib.cli as cli
+        import agentware_lib.core.cmdline as cmdline
+        import agentware_lib.core.config.sessionplace as sessionplace
         missing = os.path.join(self.ana.clone, "gone")
         with mock.patch.dict(os.environ, AGENTWARE_KNOWLEDGE_DIR=missing):
             for word, refused in (("setup", False), ("recall", True)):
-                said = cli._leads_nowhere(argparse.Namespace(command=word, func=None))
+                args = argparse.Namespace(command=word, func=None)
+                said = cli._leads_nowhere(args, sessionplace.Command(
+                    makes=cmdline._makes_a_memory(args)))
                 self.assertEqual(bool(said), refused, word)
 
     def test_a_clone_that_is_older_than_the_team(self):
