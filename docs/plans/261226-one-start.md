@@ -280,8 +280,8 @@ Part 2:
 - **No wall on Windows.** A lock by Windows itself was planned. In the trial on GitHub's computers it kept
   the other memory closed, but git over https and other programs that sign in through Windows did not
   work inside it. So it is not built, and `memfor status` says "guard" there.
-- **On Windows Codex has only the guard too.** None of its sandboxes that can close a folder started on
-  GitHub's computers.
+- **On Windows Codex has only the guard too**, and nothing holds back a command that names the other folder
+  openly. None of its sandboxes that can close a folder started on GitHub's computers.
 - **Codex needs a list of what is open.** With several memories the list can get too long for the system.
   memfor says so and names the folder, where Codex ended with an error of the system.
 - **A chat that begins in the background came too early.** Claude Code runs its hooks side by side, so such a
@@ -303,7 +303,8 @@ Part 2:
 ### One start (part 2)
 
 - **On macOS and Linux a shell command in Claude Code can read another memory** if it hides the folder's name,
-  as long as Claude Code's own sandbox is off. On Windows this holds for Codex too, and everywhere for runs.
+  as long as Claude Code's own sandbox is off. In a run such a command can read it everywhere, and on Windows
+  Codex can read it also if the command names the folder openly.
   memfor stops mistakes, not intent. `CHANGELOG.md` has the whole list under "What it does not do".
 - **With several memories, a chat of Claude Code that the left arrow has moved into the background is
   refused.** It gets a new number and no sign of where it came from. The chat from before goes on with

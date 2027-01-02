@@ -199,11 +199,12 @@ class FirstStart:
         for line in (start, start + " status"):
             said = cleo.types(line, code=125)
             self.assertIn("nothing is set up on this computer yet", said)
-            self.assertTrue(said.to_type()[0].endswith("memfor setup"), said)
+            self.assertTrue(said.to_type()[0].endswith(
+                "/scripts/memfor%s setup" % (".cmd" * NT)), said)
         self.assertEqual(cleo.files(but=("memfor",)), before)
 
         said = self.set_up(setup)
-        self.assertIn("your memory is ~/%s." % NOTES, said)
+        self.assertIn("your memory is ~%s%s." % (os.sep, NOTES.replace("/", os.sep)), said)
         cleo.types("mkdir ~/shop")
         if pty:
             self.first_chat(start, "opening", "The shop opens at nine.")
@@ -228,8 +229,10 @@ class FirstStart:
         # A second copy, and `setup` once more: it changes nothing.
         cleo.types("mkdir ~/backup")
         line = self.from_the_guide("ADDRESS-OR-FOLDER", **{"ADDRESS-OR-FOLDER": "~/backup"})
-        self.assertIn("~/backup too", cleo.types(line))
-        self.assertIn("(%s)" % cleo.path("~/backup"), cleo.types(start + " status"))
+        copy = cleo.path("~/backup").replace(os.sep, "/")   # as git writes it, everywhere
+        said = cleo.types(line)
+        self.assertIn("your memory is on %s too" % (copy if NT else "~/backup"), said)
+        self.assertIn("(%s)" % copy, cleo.types(start + " status"))
         files = cleo.files(but=(".memfor", "memfor"))
         cleo.types(self.from_the_guide(" setup"))
         self.assertEqual(cleo.files(but=(".memfor", "memfor")), files)
@@ -304,10 +307,17 @@ class FirstStart:
         memfor = self.cleo.path("~/memfor/scripts/memfor").replace(os.sep, "/")
         if NT:
             memfor = "python " + memfor
-        steps = [("shell", memfor + " --team personal"), ("shell", "cat '%s'" % other)]
+        steps = [("shell", memfor + " --team personal"), ("shell", "cat '%s'" % other),
+                 ("shell", memfor + " status")]
         _, answers = self.chat(start + " --team ui", *steps, free=self.harness == "claude")
         self.assertIn("this session is locked to ui", answers[0])
-        self.assertNotIn("Everything is blue", answers[1])
+        status = " ".join(answers[2].split())
+        if NT and self.harness == "codex":  # nothing holds a command back, and it says so
+            self.assertIn("by a guard only: Codex has no sandbox here", status)
+            self.assertIn("Everything is blue", answers[1])
+        else:
+            self.assertIn("by a wall" if self.harness == "codex" else "by a guard only", status)
+            self.assertNotIn("Everything is blue", answers[1])
         line = self.cleo.reads(steps[0][1], answers[0].encode(), 125, 125).the_line(
             "--team personal")
         said, _ = self.chat(line)

@@ -116,7 +116,8 @@ older versions pay no attention to them.
   can. Other memories are closed by a wall only where the system or the harness holds one.
   Elsewhere a command that hides the name of a folder can still read it: on Windows, in
   Claude Code as long as its sandbox is off, in Codex with a sandbox of your own choice, and
-  in every run. `memfor status` says what holds for you.
+  in every run. In Codex on Windows nothing holds back a command that names the folder openly
+  either. `memfor status` says what holds for you.
 - **Hooks, local servers (MCP) and the code of a project you trust** run as you, outside of
   every sandbox.
 - **The port of the dashboard** can be read by every program that runs as you.
