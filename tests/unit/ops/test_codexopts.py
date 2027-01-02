@@ -6,6 +6,7 @@ What the real Codex makes of them: tests/integration/test_start_harness.py.
 from tests._paths import network_away
 from tests.unit.ops._start_support import StartTestCase
 
+import functools
 import json
 import os
 import subprocess
@@ -429,6 +430,13 @@ class PermissionTest(CodexTestCase):
         with mock.patch.object(codexopts, "_LONGEST", 10):
             self.options()                      # nothing is closed, so there is no list
         self.more_memories()
+        # A name that comes into a folder above this test between two looks would make the
+        # second list longer. So each look finds what the first one has found.
+        once = functools.lru_cache(None)(closedplaces.all_but)
+        found = mock.patch.object(closedplaces, "all_but", lambda closed: list(
+            once(frozenset(closed))))
+        found.start()
+        self.addCleanup(found.stop)
         with mock.patch.object(codexopts, "_LONGEST", 10 ** 9):     # beside many others
             files = self.profile()["filesystem"]
         files.pop(":workspace_roots")
