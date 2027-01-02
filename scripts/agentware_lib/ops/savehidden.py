@@ -57,10 +57,10 @@ _MOVED = ("git ignored it until its team got another name, and no line of an ign
 _NOBODY = "?"  # in the place of a filter: see comes_over()
 _HERE = "="  # before a filter: not the file has moved, its folder is another team's now
 _BEFORE = "another team had this folder before, and "
-_HERE_SAYS = {"": "git ignored it then; no line of an ignore list names it now" + _ADD,
+_HERE_SAYS = {"": "an ignore list of then names it, but none of today" + _ADD,
               _NOBODY: ("git's log of this clone does not say whether an ignore list named it "
                         "then" + _ADD)}
-_HERE_PLAIN = "the filter `%s` encrypted it then" + _ADD
+_HERE_PLAIN = "by the lists of then it goes through the filter `%s`, by those of today not" + _ADD
 _NO_LOG = ("its team has another name now, and git's log of this clone does not say whether an "
            "ignore list named it in the old folder" + _ADD)
 _LEFT = ("its team is %s now, and nobody can say whether an ignore list named it here"
@@ -292,8 +292,7 @@ class Waits:
         names = _renamed(clone, before, self.at)
         self.out = self._still_out(out, names)
         if self.moved:
-            self.moved = self._still_bare(dict(
-                self._there(f, how, names) for f, how in self.moved.items()), before != self.at)
+            self.moved = self._still_bare(self._where_they_lie(names), before != self.at)
         self._taken_over(before)
 
     def _still_out(self, out, names):
@@ -311,6 +310,13 @@ class Waits:
         # Seen once that it is gone here too, the next file of this name is a new one.
         return sorted(f for f in {*out, *was}.difference(self.tracked())
                       if lies_here(f)) if out else []
+
+    def _where_they_lie(self, names):
+        """What waits, under the names of today. git alone takes only its own files to a new
+        folder: what lies in the old one still waits there, whoever has that one now."""
+        out = {f: how for f, how in self.moved.items()
+               if os.path.lexists(self.clone.on_disk(f))}
+        return {**out, **dict(self._there(f, how, names) for f, how in self.moved.items())}
 
     @staticmethod
     def _there(path, how, names):
@@ -391,10 +397,14 @@ class Waits:
     def goes_to(self, commit):
         """The folder is about to go to this commit. If a team has another name there, its
         files that git does not have go along: which of them does git ignore here, and
-        which would a filter encrypt?
+        which would a filter encrypt? Written down for both folders: the next look may find
+        that the team has gone on to a third name, or back to this one.
         """
-        for old in _renamed(self.clone, self.at, commit):
+        names = _renamed(self.clone, self.at, commit)
+        for old in names:
             self.moved.update(self._kept_here(self.lying_in(old)))
+        self.moved.update([self._there(f, how, names) for f, how in self.moved.items()])
+        self.out = sorted({*self.out, *(self._there(f, "", names)[0] for f in self.out)})
 
     def comes_over(self, files, old, new, was, wrote):
         """The same if the news are here already, for a person has typed `git pull`: `files`

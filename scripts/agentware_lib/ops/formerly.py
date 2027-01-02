@@ -27,6 +27,8 @@ import agentware_lib.ops.gitenv as gitenv
 import agentware_lib.ops.gitobjects as gitobjects
 
 _LISTS = (".gitignore", ".gitattributes")
+#: git's own words in the oldest row of a log from which nothing is gone.
+_BEGINS = ("clone:", "commit (initial)")
 
 
 def _folders(clone, with_id):
@@ -64,7 +66,8 @@ def id_in(clone, commit, folder):
 def _changes(clone, folder, now=None):
     """[(commit, its id)]: what was open here just before the folder stopped being the one of
     that team, the newest first. What somebody has only looked at, with `git checkout`, comes
-    last. `now`: the id there today. None: git keeps no log here.
+    last. `now`: the id there today. None: git keeps no log here, or it names no other team and
+    does not go back to the beginning of this clone.
     """
     said = gitenv.asked(clone.top, "reflog", "show", "--format=%H %gs", "HEAD", "--")
     log = [row.partition(" ")[::2] for row in (said or "").split("\n") if row]
@@ -73,7 +76,9 @@ def _changes(clone, folder, now=None):
         if ids[commit] and ids[commit] != newer:
             out.append((left_by.startswith("checkout:"), commit, ids[commit]))
         newer, left_by = ids[commit], words
-    return [row[1:] for row in sorted(out, key=lambda row: row[0])] if log else None
+    if not out and not (log and log[-1][1].startswith(_BEGINS)):
+        return None
+    return [row[1:] for row in sorted(out, key=lambda row: row[0])]
 
 
 def last_state(clone, folder, number):
@@ -90,8 +95,8 @@ def of_this(clone, folder, number):
 
 def of_others(clone, folder, now, noted):
     """The states that were open here just before `folder` stopped being the one of another
-    team than `now`, its id today or "". Without a log: `noted`, the last one that memfor has
-    seen, and the newest one in the history.
+    team than `now`, its id today or "". If the log does not say it: `noted`, the last one
+    that memfor has seen, and the newest one in the history.
     """
     rows = _changes(clone, folder, now or None)
     if rows is None:

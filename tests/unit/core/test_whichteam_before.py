@@ -162,6 +162,31 @@ class OldStartTest(WorldTestCase):
         self.refusal("agentware learn x", "MEMFOR_TEAM=personal is set inside",
                      env=dict(chat, MEMFOR_TEAM="personal"))
 
+    def test_a_plan_can_be_called_as_a_command_of_ours(self):
+        """`memfor setup --team` is a word for the whole computer, `./agentware.sh setup --team`
+        is a run of the plan `setup`, and stays in the team of this chat."""
+        def run(plan, *words, team=None):
+            return whichteam.decide(whichteam.RUN, whichteam.Typed(team),
+                                    ("./agentware.sh", plan) + words)
+
+        with mock.patch.dict(os.environ, {"CLAUDECODE": "1"}):
+            for plan in ("setup", "init", "config", "x"):
+                with self.subTest(plan=plan):
+                    self.assertEqual(self.short(run(plan)), "work/ops chat")
+                    with self.assertRaises(whichteam.Refused) as got:
+                        run(plan, "--team", "personal", team="personal")
+                    self.assertIn("locked to ops, Claude Code", str(got.exception))
+            os.remove(self.old_config)
+            said = set()
+            for plan in ("setup", "init", "config", "x"):
+                with self.assertRaises(whichteam.Refused) as got:
+                    run(plan, "--set-push")
+                said.add(str(got.exception))
+            self.assertEqual(len(said), 1, said)
+            got = whichteam.decide(whichteam.READ, whichteam.Typed("personal"),
+                                   ("memfor", "setup", "default", "--team", "personal"))
+            self.assertEqual(self.short(got), "memories/personal typed")
+
     def test_a_start_inside_keeps_team_and_harness(self):
         got = self.ask("memfor", {"CODEX_THREAD_ID": "x"})
         self.assertEqual((self.short(got), got.harness), ("work/ops chat", "codex"))

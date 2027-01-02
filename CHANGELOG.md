@@ -129,7 +129,7 @@ older versions pay no attention to them.
   `memfor setup repo`, and you had one until then, that chat can read the new notes until you
   close it. memfor says so at your next prompt. The next chat cannot.
 - **With several teams, a chat of Claude Code can read the plans** that chats of your other
-  teams have left in `~/.claude/plans`, and long texts that were pasted into them, which
+  teams have left in `~/.claude/plans`, and long texts that were pasted into chats, which
   Claude Code keeps in `~/.claude/paste-cache`.
 - **With several memories, a chat of Claude Code does not go on after the left arrow** has
   moved it into the background. It gets a new number there, and nothing says yet from which
@@ -144,6 +144,9 @@ older versions pay no attention to them.
 - **A folder of a team that you make by hand**, with a name that a renamed team had before, is
   taken for that team: its notes go to the new name, and are sent there. Begin a team with
   `agentware team create NAME`.
+- **A new team that gets the name of an old one without a `.team-id`** is taken for the same
+  team. If somebody has renamed the folder of the old one, files that only its ignore list
+  held back on your computer go out with the next save there. Look into the folder first.
 - **Two agents that write the same note with an editor tool** at the same time: on this
   computer the later one wins.
 - **`MEMFOR_TEAM` counts, whoever set it**, also a tool that reads files of a project.

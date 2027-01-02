@@ -73,11 +73,11 @@ class _Question:
     """One command, what was typed, and what this computer knows; read when needed."""
 
     def __init__(self, command, typed, line, makes=False):
-        self.command = command
+        self.command, self.makes = command, makes
         self.typed = Typed(*[(word or "").strip() or None for word in typed])
         self.record = None  # that of MEMFOR_START, as soon as decide() has read it
-        self.line = tuple(line)
-        self.makes = makes
+        self.line = tuple(line)  # and its command, for a plan can be called `setup` too
+        self.word = self.line[1:2] if command in (READ, SAVE) else ()
         self.harness = None  # that of a chat from before, which has no record
         self._data = ()
 
@@ -146,7 +146,7 @@ def _decide(q):
             return _in_session(q)
         return _outside(q)
     mayuse.not_lost(q.command)
-    computer = q.line[1:2] == ("setup",) and any(q.typed)  # a word for all of it, not a chat
+    computer = q.word == ("setup",) and any(q.typed)  # a word for all of it, not a chat
     if not computer and (any(map(_env, _MARKS))
                          or _env("AGENTWARE_ORIGIN").startswith("loop")):
         old = _in_old_start(q)
@@ -222,8 +222,8 @@ def _without_a_place(q, marks):
     others, and nobody would see it. As before if the settings know none, for a run that lives
     in no chat, and for what changes the settings. Who wants a second memory types `agentware
     init` in a terminal."""
-    if marks and q.data is not None and not _changes_settings(q.line):
-        if q.line[1:2] == ("init",):
+    if marks and q.data is not None and not _changes_settings(q):
+        if q.word == ("init",):
             q.command = saystart.SETUP
         default = q.data.get("default", {}).get("team_id")
         if q.data.get("flat") and not default:
@@ -232,9 +232,9 @@ def _without_a_place(q, marks):
     return Choice("old start", "chat")
 
 
-def _changes_settings(line):
-    return line[1:2] == ("setup",) or line[1:2] == ("config",) and any(
-        word.startswith(("--set-", "--unset-")) for word in line)
+def _changes_settings(q):
+    return q.word == ("setup",) or q.word == ("config",) and any(
+        word.startswith(("--set-", "--unset-")) for word in q.line)
 
 
 def _say_what_is_set_up(q, default):
@@ -469,7 +469,7 @@ def _usual(q):
 def _flat(q, folder):
     """A memory of the old kind: every command as today, only a start cannot open it."""
     # Only `config` goes on: its --set-knowledge-dir is the line that this refusal prints.
-    if not os.path.isdir(folder) and not (q.makes and q.line[1:2] == ("config",)):
+    if not os.path.isdir(folder) and not (q.makes and q.word == ("config",)):
         _refuse_gone(q, folder)
     if q.command == START:
         q.refuse("flat", path=folder)

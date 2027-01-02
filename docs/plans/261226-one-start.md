@@ -263,7 +263,7 @@ No test was skipped or made weaker for this.
 
 - **Part 1:** 7,676 tests before, 8,895 after. 116 are gone: most of them described the old way with its
   rebase, the others functions that nothing calls any more. What they protected has tests of the new way.
-- **Part 2:** 10,009 tests on `main`, 11,268 here. 11 names of `main` are gone. Nine tests have moved or ask
+- **Part 2:** 10,009 tests on `main`, 11,274 here. 11 names of `main` are gone. Nine tests have moved or ask
   the start record now; two described the former jobs on GitHub, and the new jobs have tests of their own.
 
 ## What turned out differently
@@ -317,7 +317,7 @@ Part 2:
   had one until then, that chat can read the new notes until you close it. memfor says so at your next prompt.
   The next chat cannot.
 - **With several teams, a chat of Claude Code can read the plans** that chats of your other teams have left in
-  `~/.claude/plans`, and long texts that were pasted into them, which Claude Code keeps in
+  `~/.claude/plans`, and long texts that were pasted into chats, which Claude Code keeps in
   `~/.claude/paste-cache`.
 - **Two teams on one computer cannot have a skill of one name yet.** If a team is gone from the computer, the
   names of its skills stay taken. A skill from before that was deleted before it belonged to a team goes with
@@ -343,7 +343,19 @@ Part 2:
   own.
 - **What lay in the folder of a team before the name went to another team** waits if an ignore list or a filter
   of then held it back. git's own log of this clone says which lists those were. Where that log is switched off
-  or too old, the last state that memfor has seen is asked, and the history.
+  or too old, the last state that memfor has seen is asked, and the history. Four limits:
+  - A team from before the ids, that is, without a `.team-id`, is not recognised as another team. If somebody
+    renames its folder and a new team gets the old name, what only the old list held back goes out with the next
+    save, as on `main`. Look into the folder before you save there.
+  - A file of today also waits once, at the first look, if an old list names it. The save says so, and
+    `git add` and its name lets it go.
+  - If you delete a file that waits, a later note of the same name waits too, with the same way out.
+  - It is one look. What a program writes into the folder later, under a name that the old list named, goes out.
+- **If `config.env` and a variable of this terminal both name a team that is gone,** `memfor setup` prints only the
+  line for `config.env`. After it setup goes through, and commands in this terminal are refused, with the name of
+  the variable. Set that anew or open a new terminal.
+- **The short chat that `memfor setup` tries is opened in the first team of the list**, not in the default. It says
+  fixed words, and nothing of it is kept in the memory.
 - **If `memfor setup repo NAME --address PLACE --as-one` is refused by the place,** nothing was sent, but the
   history here is one commit already. The answer does not say that. The notes are all there.
 

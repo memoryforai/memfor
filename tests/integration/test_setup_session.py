@@ -11,7 +11,6 @@ from tests.unit.features._setup_support import SetupTestCase
 
 import json
 import os
-import shutil
 import subprocess
 import sys
 import time
@@ -135,15 +134,17 @@ class InAnOlderChatTest(SessionTestCase):
             root, teams[-1]))
         return root
 
+    def whole(self, *teams):
+        self.before(*teams)
+        said = self.done("--yes")
+        self.assertNotIn("locked", said)
+        self.assertEqual(self.data()["harnesses"]["claude"]["checked"], "2.1.358")
+
     def test_the_whole_setup(self):
-        for teams in (("ops",), ("ops", "ui")):
-            with self.subTest(teams=teams):
-                self.before(*teams)
-                said = self.done("--yes")
-                self.assertNotIn("locked", said)
-                self.assertEqual(self.data()["harnesses"]["claude"]["checked"], "2.1.358")
-                shutil.rmtree(os.path.join(self.home, "work"))
-                shutil.rmtree(mysettings.home())
+        self.whole("ops")
+
+    def test_the_whole_setup_with_two_teams(self):
+        self.whole("ops", "ui")
 
     def test_another_default(self):
         self.before("ops", "ui")

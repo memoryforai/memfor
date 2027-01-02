@@ -259,7 +259,8 @@ class PrivateTest(RenamedTestCase):
         waits = savehidden.Waits(self.clone)
         names = [self.held[how] for how in ("team", "filter")]
         said = waits.hold(names)
-        self.assertIn("another team had this folder before, and git ignored it then", said[names[0]])
+        self.assertIn("another team had this folder before, and an ignore list of then "
+                      "names it, but none of today", said[names[0]])
         self.assertNotIn(names[1], said, "its filter names the folder still")
 
     def test_what_the_new_team_writes_itself_goes(self):
@@ -313,6 +314,53 @@ class PrivateTest(RenamedTestCase):
         for team in ("ux", "uy", "ops", "uy"):
             self.saves(team, self.note(team, "later.md", team))
             self.assertHeld("uy")
+
+    def gets_a_new_team(self, name, *teams):
+        """They lie in `ux` by now; that team is `name` now, and a new one has `ux`. What held
+        them back names the first folder only."""
+        self.assertHeld()
+        self.he_renames("ux", name)
+        self.news()
+        self.he({"teams/ux/.team-id": "id-another\n", "teams/ux/MAIN.md": "the new ux\n"})
+        self.news()
+        for team in teams:
+            self.saves(team, self.note(team, "later.md", team))
+            self.assertHeld()
+        self.assertEqual(self.there("teams/ux/work/later.md"), b"ux")
+
+    def test_their_second_folder_gets_a_new_team(self):
+        self.news()
+        self.saves("ui", self.note("ui", "n.md", "mine\n"))
+        self.gets_a_new_team("uy", "ux", "uy", "ops", "ux")
+
+    def test_the_old_name_comes_back_and_another_team_saves_first(self):
+        self.news()
+        self.saves("ui", self.note("ui", "n.md", "mine\n"))
+        self.gets_a_new_team("ui", "ops", "ui", "ux", "ux")
+
+    def test_memfor_has_brought_the_first_name_and_the_old_one_comes_back(self):
+        """No look lies between the two: for the folder `ui` nothing has changed then."""
+        del self.held["filter"]  # it goes out encrypted, before the new name comes
+        self.held["mine"] = self.note("ui", "mine.md", "private mine\n")
+        self.by_hand("one more")
+        self.git("rm", "-q", "--cached", self.held["mine"])
+        self.git("commit", "-q", "-m", "this one is mine, and no list says so")
+        self.send("ops")
+        self.gets_a_new_team("ui", "ux", "ui", "ops", "ux")
+
+    def test_only_the_end_of_the_log_is_there(self):
+        """git lets old rows go. The history says then which team had the folder, and what
+        its list does not name goes."""
+        self.news()
+        log = self.path(".git/logs/HEAD")
+        with open(log, encoding="utf-8") as f:
+            last = f.readlines()[-1]
+        with open(log, "w", encoding="utf-8", newline="\n") as f:
+            f.write(last)
+        os.unlink(self.clone.own + savehidden._NOTE)
+        self.note("ui", "by-hand.md", "by hand\n")
+        self.new_team((".team-id", "id-another\n"), ("MAIN.md", "the new ui\n"))
+        self.assertEqual(self.there("teams/ui/work/by-hand.md"), b"by hand\n")
 
     def test_the_renaming_has_changed_the_lists_too(self):
         """Nobody sees any more that they named something: the state of before says it."""
