@@ -125,6 +125,21 @@ class SharesTest(unittest.TestCase):
                     self.ids("--share", "first")
 
 
+class StaleTextTest(unittest.TestCase):
+
+    def test_a_line_that_reads_otherwise_now_is_found_without_a_run(self):
+        """The file is still there, its text has changed: a sweep hours later must not be the
+        first to see it."""
+        row = ("row:x", "tests.gates.test_parity_sweep", {
+            "kind": "replace", "path": "tests/_parity_schema.py",
+            "find": "a line that nobody has written " + "there", "replace": "x"})
+        with mock.patch.object(sweep, "curated_rows", lambda: [row]), \
+                mock.patch.object(sweep, "share_errors", lambda: []):
+            errors = sweep.check_probes(REPO)
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("the probe is STALE", errors[0])
+
+
 class MutationGrammarTest(unittest.TestCase):
     """Arm B -- every applier changes the tree, or says loudly that it did not."""
 

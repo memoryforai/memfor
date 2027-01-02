@@ -318,8 +318,8 @@ START_PROBES = {
     "kb:many-writers-one-settings-file": {
         "kind": "replace",
         "path": "scripts/agentware_lib/core/config/mysettings.py",
-        "find": "    with _locked():\n        before = load()",
-        "replace": "    if True:\n        before = load()"
+        "find": "    with _locked():\n        before = written()",
+        "replace": "    if True:\n        before = written()"
     },
     "kb:the-names-of-before-lead-to-the-same-folder": {
         "kind": "replace",
@@ -462,8 +462,8 @@ START_PROBES = {
     "kb:setup-leaves-what-was-there": {
         "kind": "replace",
         "path": "scripts/agentware_lib/features/placesetup.py",
-        "find": "            entry.do(before.edit, ask=_may_ask(words))\n",
-        "replace": "            entry.do(ask=_may_ask(words))\n"
+        "find": "        entry.do(before.edit, ask=_may_ask(words))\n",
+        "replace": "        entry.do(ask=_may_ask(words))\n"
     },
     "cli:memfor-setup-harness": {
         "kind": "replace",

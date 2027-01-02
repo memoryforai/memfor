@@ -366,8 +366,8 @@ SAVING_PROBES = {
     },
     "kb:a-note-follows-its-team": {
         "kind": "replace",
-        "path": "scripts/agentware_lib/ops/savehome.py",
-        "find": "    if not number:",
-        "replace": "    if True:"
+        "path": "scripts/agentware_lib/ops/fetchedlook.py",
+        "find": "    if not number:\n        return team",
+        "replace": "    if True:\n        return team"
     },
 }

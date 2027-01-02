@@ -408,8 +408,9 @@ def _probe_target_errors(root, row_id, spec, dotted=None):
     """A probe that names a path the tree no longer has is stale BEFORE it runs.
 
     This is the cheap half of the STALE-PROBE verdict: `--check` costs
-    milliseconds and catches a moved file without cloning anything, so a rename
-    in the package is reported by the fast gate rather than only by the sweep.
+    milliseconds and catches a moved file, or a line that reads otherwise now,
+    without cloning anything, so a change in the package is reported by the fast
+    gate rather than only by the sweep.
 
     It also refuses the CIRCULAR probe -- a mutation whose target is the named
     test's own file. Editing an assertion until it fails proves the assertion
@@ -421,6 +422,11 @@ def _probe_target_errors(root, row_id, spec, dotted=None):
     if kind != "write" and not os.path.exists(os.path.join(root, spec["path"])):
         bad.append("row %s: mutation %s names path %r, which does not exist -- "
                    "the probe is STALE" % (row_id, kind, spec["path"]))
+    elif kind == "replace":
+        with open(os.path.join(root, spec["path"]), encoding="utf-8") as fh:
+            if spec["find"] not in fh.read():
+                bad.append("row %s: %s does not hold %r any more -- the probe is STALE"
+                           % (row_id, spec["path"], spec["find"]))
     if kind == "rename" and os.path.exists(os.path.join(root, spec["to"])):
         bad.append("row %s: rename destination %r already exists, so the "
                    "mutation could never apply" % (row_id, spec["to"]))

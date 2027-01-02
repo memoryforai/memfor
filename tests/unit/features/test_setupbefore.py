@@ -83,6 +83,8 @@ class BeforeTest(SetupTestCase):
         """It goes on leading there, so nothing has to be said."""
         os.environ.update(AGENTWARE_ORG_ROOT=self.work, AGENTWARE_TEAM="web")
         self.before().may_enter([self.entry(self.work, "ops", "ui")])
+        os.unlink(self.old_config)
+        self.before().may_enter([self.entry(self.work, "ops", "ui")])
 
     def test_from_the_first_entry_on_the_settings_decide(self):
         for data in ({"repositories": {"x": {}}}, {"flat": "/x"}):

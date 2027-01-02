@@ -139,21 +139,15 @@ def _version(program):
     return tuple(map(int, found.groups()))
 
 
-def _any_team():
-    """The first team of mine that can be opened, whatever this terminal, or the chat around
-    it, says: the trial is no chat of theirs. Refused if none can."""
-    found = [choice for _team, choice in whichteam.every(whichteam.READ)]
-    for choice in found:
-        if not isinstance(choice, whichteam.Refused):
-            return choice
-    raise found[0]
-
-
 def _try_chat(program):
     """One short chat, opened as a start does -> None, or what is wrong. No record and no
     chat file of it stay, and Claude Code keeps no text of it. Our hooks run in it, so its
     one question stands in the private log of this computer."""
-    record = startrecord.write(whichteam.for_record(_any_team()._replace(
+    # A team of mine, whatever this terminal or the chat around it says: it is no chat of theirs.
+    _team, choice = whichteam.every(whichteam.READ)[0]
+    if isinstance(choice, whichteam.Refused):
+        raise choice
+    record = startrecord.write(whichteam.for_record(choice._replace(
         harness="claude", program=program, why="typed"), KIND="chat", ROLE="work", PROJECT=""))
     number = None
     try:
