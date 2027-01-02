@@ -15984,12 +15984,14 @@
         "_gone",
         "_in_their_place",
         "_log",
+        "_lying_in",
         "_read",
         "_renamed",
         "_rewritten",
         "_taken",
         "against_a_list",
         "leaving",
+        "left_with_files",
         "taken_out"
       ],
       "depended_on_by": [

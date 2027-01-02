@@ -262,7 +262,7 @@ No test was skipped or made weaker for this.
 
 - **Part 1:** 7,676 tests before, 8,895 after. 116 are gone: most of them described the old way with its
   rebase, the others functions that nothing calls any more. What they protected has tests of the new way.
-- **Part 2:** 10,009 tests on `main`, 11,287 here. 11 names of `main` are gone. Nine tests have moved or ask
+- **Part 2:** 10,009 tests on `main`, 11,289 here. 11 names of `main` are gone. Nine tests have moved or ask
   the start record now; two described the former jobs on GitHub, and the new jobs have tests of their own.
 
 ## What turned out differently

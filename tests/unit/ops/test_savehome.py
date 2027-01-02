@@ -6,6 +6,7 @@ and its save. At each other step of a save: `tests/integration/test_renamed_team
 
 import os
 import unittest
+from unittest import mock
 
 from tests.unit.ops._send_support import SendTestCase
 
@@ -44,7 +45,8 @@ class RenamedTestCase(SendTestCase):
 class NameNowTest(RenamedTestCase):
 
     def test_the_id_that_git_had_there_says_it(self):
-        self.assertEqual(fetchedlook.name_now(self.clone, "ui"), "ui")
+        with mock.patch.object(gitenv, "git", side_effect=AssertionError("asked for nothing")):
+            self.assertEqual(fetchedlook.name_now(self.clone, "ui"), "ui")
         self.he_renames()
         self.news()
         self.assertEqual(fetchedlook.name_now(self.clone, "ui"), "ux")
@@ -529,6 +531,33 @@ class BringTest(RenamedTestCase):
                     self.assertEqual(self.there("teams/uy/work/" + one), b"x\n")
                 self.he_renames("uy", "ui")
                 self.send("ops")
+
+    def test_many_names_in_a_row_do_not_slow_a_save_down(self):
+        """In each old folder stays what a computer makes for itself. Every save asked git
+        about each of them, once more for each: after two minutes of new names nobody could
+        save any more (tests/load/load_disturbed.py)."""
+        def calls(*names):
+            """Of a save in another team, after these new names."""
+            nonlocal old
+            for new in names:
+                self.he_renames(old, new)
+                self.saves("ops", self.note("ops", new + ".md"))
+                for own in ("index.json", "learnings/index.md"):
+                    self.put("teams/%s/%s" % (old, own))
+                old = new
+            seen, real, note = [], gitenv.git, self.note("ops", "last-%s.md" % old)
+            with mock.patch.object(gitenv, "git", lambda *a, **k: (
+                    seen.append(a), real(*a, **k))[1]):
+                self.assertSent(self.saves("ops", note), note)
+            return len(seen)
+
+        old = "ui"
+        few = calls("ux")
+        self.assertEqual(calls("u3", "u4", "u5", "u6"), few)
+        late = self.note("u4", "late.md")       # a note in one of them goes home all the same
+        self.saves("ops", self.note("ops", "n.md"))
+        self.assertEqual((self.read(late.replace("u4", "u6")), os.path.exists(self.path(late))),
+                         (b"n\n", False))
 
     def test_the_note_is_there_already(self):
         """The news came with another save, which took the unsaved note along."""

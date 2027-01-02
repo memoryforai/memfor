@@ -196,9 +196,8 @@ def name_now(clone, team):
     """
     if not team or clone.flat or not clone.known:
         return team
-    path, head = clone.folder(team) + teamid.FILE, clone.head()
-    if os.path.lexists(clone.on_disk(path)) or not head:
-        return team
+    path = clone.folder(team) + teamid.FILE
+    head = None if os.path.lexists(clone.on_disk(path)) else clone.head()
     found = teams(clone, head)
     if not found or _stands(clone, clone.folder(team), head):
         return team

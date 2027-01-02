@@ -272,6 +272,29 @@ def _read(clone):
     return None, set(), {}, [], {}, {}, None
 
 
+def _lying_in(clone, commit, *folders):
+    """See Waits.lying_in()."""
+    mine = {}
+    for words in (("ls-files", "-z", "-o"), (
+            "diff-index", "--cached", "-z", "--name-only", "--no-renames",
+            "--diff-filter=A", commit)):
+        mine.update(dict.fromkeys(gitenv.names(
+            clone.top, savelist.LITERAL, *words, "--", *folders)))
+    return sorted(f for f in mine
+                  if not f.endswith("/") and not notenames.local(clone.inner(f)))
+
+
+def left_with_files(clone, commit=None):
+    """The teams of formerly.left() in whose folder a new file lies, sorted. An old folder
+    keeps what each computer makes for itself, and stays for good. One git for all of them:
+    asked one by one, every new name of a team would make each later save slower.
+    """
+    left = formerly.left(clone)
+    commit = (commit or clone.head()) if left else None
+    return sorted({clone.team_of(f) for f in _lying_in(
+        clone, commit, *map(clone.folder, left))}) if commit else []
+
+
 class Waits:
     """What waits here for a person's word, at this moment. It only looks; note() writes.
 
@@ -350,8 +373,12 @@ class Waits:
         name would begin it."""
         clone, out = self.clone, {}
         teams = {clone.team_of(path) for path in self.tracked()} - {None}
+        # An old folder without a file says nothing new, unless its id is in no commit.
+        ids = {"", None, *(t.id for t in fetchedlook.teams(clone, self.at))}
+        left = {*left_with_files(clone, self.at), *(
+            t for t in formerly.left(clone) if self._owners.get(t) not in ids)}
         for team in teams.union(formerly.with_an_id(clone), (
-                t for t in formerly.left(clone) if fetchedlook.name_now(clone, t) == t)):
+                t for t in left if fetchedlook.name_now(clone, t) == t)):
             path = clone.folder(team) + teamid.FILE
             out[team] = teamid.first_line(savelist.read(clone.on_disk(path)))
             if not out[team] and path in self.tracked():
@@ -396,14 +423,7 @@ class Waits:
     def lying_in(self, folder):
         """The new files there, also those that a person has staged. Without what never leaves
         this computer."""
-        clone, mine = self.clone, {}
-        for words in (("ls-files", "-z", "-o"), (
-                "diff-index", "--cached", "-z", "--name-only", "--no-renames",
-                "--diff-filter=A", self.at)):
-            mine.update(dict.fromkeys(gitenv.names(
-                clone.top, savelist.LITERAL, *words, "--", folder)))
-        return sorted(f for f in mine
-                      if not f.endswith("/") and not notenames.local(clone.inner(f)))
+        return _lying_in(self.clone, self.at, folder)
 
     def _kept_here(self, files):
         """{file: its filter, or "" if git ignores it}, as the lists say it now. Staged with
@@ -557,6 +577,7 @@ _EXPORTS = [
     "taken_out",
     "against_a_list",
     "leaving",
+    "left_with_files",
     "Waits",
 ]
 

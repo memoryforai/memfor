@@ -48,7 +48,7 @@ def bring(clone, job):
     as if memfor had brought that name; a save of the old name is one of the new. The save
     lock is held, the index is ours, and nobody has anything open.
     """
-    for team in dict.fromkeys([job.team] * bool(job.team) + formerly.left(clone)):
+    for team in dict.fromkeys([job.team] * bool(job.team) + savehidden.left_with_files(clone)):
         now = fetchedlook.name_now(clone, team)
         if now == team or not now and team != job.team:
             continue

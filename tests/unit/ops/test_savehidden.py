@@ -466,6 +466,26 @@ class NewsTest(SendTestCase):
         self.assertIn(WAITS % name, self.told(self.saved))
         self.assertNotIn(name, self.server("log", "--all", "--name-only", "--format="))
 
+    def test_an_empty_folder_whose_id_was_in_no_commit(self):
+        """A note that comes there later goes, and what a list names stays. Only if nobody has
+        looked at the folder since its id went does the note wait."""
+        self.first_save()
+        self.put(".git/info/exclude", "secret.md\n")
+        for team, looked in (("ghost", True), ("shade", False)):
+            with self.subTest(looked=looked):
+                number = self.put("teams/%s/.team-id" % team, "id-%s\n" % team)
+                self.put("teams/%s/index.json" % team)
+                self.saves("ops", self.note("ops", team + "-1.md"))
+                os.unlink(self.path(number))
+                if looked:
+                    self.saves("ops", self.note("ops", team + "-2.md"))
+                goes, _ = self.note(team, "goes.md"), self.note(team, "secret.md")
+                self.saves("ops", self.note("ops", team + "-3.md"))
+                mine = self.note(team, "mine.md")
+                self.saves(team, mine)
+                self.assertEqual(sorted(f for f in self.files() if f.startswith("teams/" + team)),
+                                 [goes] * looked + [mine])
+
     def test_a_line_that_goes_counts_no_more_in_memfors_folders(self):
         """Decided on 29 December: whoever puts a private file in there carries the risk.
         As long as git ignores it, it stays.
