@@ -127,17 +127,27 @@ class SharesTest(unittest.TestCase):
 
 class StaleTextTest(unittest.TestCase):
 
+    def errors(self, find):
+        row = ("row:x", "tests.gates.test_parity_sweep", {
+            "kind": "replace", "path": "tests/_parity_schema.py", "find": find,
+            "replace": "x"})
+        with mock.patch.object(sweep, "curated_rows", lambda: [row]), \
+                mock.patch.object(sweep, "share_errors", lambda: []):
+            return sweep.check_probes(REPO)
+
     def test_a_line_that_reads_otherwise_now_is_found_without_a_run(self):
         """The file is still there, its text has changed: a sweep hours later must not be the
         first to see it."""
-        row = ("row:x", "tests.gates.test_parity_sweep", {
-            "kind": "replace", "path": "tests/_parity_schema.py",
-            "find": "a line that nobody has written " + "there", "replace": "x"})
-        with mock.patch.object(sweep, "curated_rows", lambda: [row]), \
-                mock.patch.object(sweep, "share_errors", lambda: []):
-            errors = sweep.check_probes(REPO)
+        errors = self.errors("a line that nobody has written " + "there")
         self.assertEqual(len(errors), 1, errors)
         self.assertIn("the probe is STALE", errors[0])
+
+    def test_a_new_unit_whose_author_has_not_filled_it_in_yet(self):
+        """`scaffold new` is followed by the generators at once. What it writes is what this
+        lets through."""
+        with mock.patch.object(sys, "path", [os.path.join(REPO, "scripts")] + sys.path):
+            import agentware_lib.ops.scaffoldunit as scaffoldunit
+        self.assertEqual(self.errors(scaffoldunit.TODO + ": the literal"), [])
 
 
 class MutationGrammarTest(unittest.TestCase):

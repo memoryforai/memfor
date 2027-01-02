@@ -422,7 +422,8 @@ def _probe_target_errors(root, row_id, spec, dotted=None):
     if kind != "write" and not os.path.exists(os.path.join(root, spec["path"])):
         bad.append("row %s: mutation %s names path %r, which does not exist -- "
                    "the probe is STALE" % (row_id, kind, spec["path"]))
-    elif kind == "replace":
+    # What `scaffold new` leaves for its author is not stale yet; the sweep refuses it.
+    elif kind == "replace" and not spec["find"].startswith("TODO(scaffold)"):
         with open(os.path.join(root, spec["path"]), encoding="utf-8") as fh:
             if spec["find"] not in fh.read():
                 bad.append("row %s: %s does not hold %r any more -- the probe is STALE"
