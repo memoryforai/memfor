@@ -47,6 +47,8 @@ this repository.
   memory, for chats that `memfor` opens and for runs. A command typed in a plain terminal
   logs in `logs/` of the memory, as before; git never sends that folder.
 - **The words have one meaning each**: [`docs/names.md`](docs/names.md).
+- **The Quickstart of the README leads to `memfor setup`**, and the onboarding names it first.
+  The onboarding still makes a memory of the older kind, which `memfor` cannot open yet.
 
 These things change without `memfor setup` too:
 
@@ -147,6 +149,9 @@ older versions pay no attention to them.
 - **A new team that gets the name of an old one without a `.team-id`** is taken for the same
   team. If somebody has renamed the folder of the old one, files that only its ignore list
   held back on your computer go out with the next save there. Look into the folder first.
+- **Two teams swap their names and you type `git pull` yourself:** save your own ignore lists
+  first. A file that only an unsaved list held back can go out with the next save, if the
+  other team has an unsaved file of the same name.
 - **Two agents that write the same note with an editor tool** at the same time: on this
   computer the later one wins.
 - **`MEMFOR_TEAM` counts, whoever set it**, also a tool that reads files of a project.

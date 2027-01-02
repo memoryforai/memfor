@@ -84,6 +84,9 @@ these checks again.
 
 ### Step 1 — Welcome and explain
 
+**Say this first, and let the user choose:** the new way is to type `scripts/memfor setup` in a
+terminal of their own, in this folder; this flow makes a memory of the old kind, which `memfor` cannot open yet.
+
 Tell the user what agentware is, in plain language:
 
 > "Hi! This directory is agentware — a clone-and-go AI context + task-execution

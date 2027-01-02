@@ -133,17 +133,15 @@ The moat in one line:
 # 1. Clone wherever you want your instance to live
 git clone https://github.com/memoryforai/memfor.git && cd memfor
 
-# 2. Run your agent runtime inside the repository — onboarding auto-starts:
-#    it asks which runtime to use (Claude Code or OpenAI Codex), where to store your
-#    knowledge base, scaffolds it, and personalizes. Pay attention during onboarding.
-claude "hi"      # Claude Code (default), OR
-codex "hi"       # OpenAI Codex — onboarding records your choice via `config --set-cli`
+# 2. Make your memory. It asks one question: where your notes go, your name in them, and
+#    whether Claude Code or OpenAI Codex opens.
+scripts/memfor setup
 
-# 3. Write a short plan using PLAN_AW, then fire-and-forget the loop:
-./agentware.sh <YYMMDD-feature>
-
-# or alternatively, execute the plan in interactive mode using command WORK_AW
+# 3. Setup prints the line that opens a chat, with the full path of this folder. Go to the
+#    folder of a project and type it there. To keep something, say "remember that …".
 ```
+
+You need git, `jq`, Python 3 and Claude Code or Codex, signed in. The first days, step by step: [From the clone to the second chat](docs/GUIDE.md#from-the-clone-to-the-second-chat). A longer task goes into a plan, and the loop works through it: [`./agentware.sh <YYMMDD-feature>`](docs/loop.md).
 
 Nothing personal is ever committed: the repo is **pure steering**, and your knowledge base lives in an **external directory you choose**. The same clone works for anyone. See the [User Guide](docs/GUIDE.md).
 

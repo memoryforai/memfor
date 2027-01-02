@@ -2555,6 +2555,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/e2e/test_first_start_e2e.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/e2e/test_fresh_clone.py"
     },
     {

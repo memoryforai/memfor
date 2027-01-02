@@ -13,6 +13,7 @@ SYSTEMS = ("macos", "linux", "windows")
 #: some systems only names them, with the reason; an empty reason means all three.
 #: No module here may skip a test: `tests/gates/test_ci_gate_stages.py`.
 START_MODULES = (
+    ("tests.e2e.test_first_start_e2e", SYSTEMS, ""),
     ("tests.e2e.test_read_wall", SYSTEMS, ""),
     ("tests.gates.test_ci_parts", SYSTEMS, ""),
     ("tests.gates.test_clean_wrapper", SYSTEMS, ""),
@@ -176,6 +177,7 @@ START_MODULES = (
 #: `start.yml` installs those, so every collection by folder leaves these out
 #: (`leave_to_start_yml`) and a run of the suite prints their names.
 NEEDS_REAL_PROGRAMS = (
+    "tests.e2e.test_first_start_e2e",
     "tests.e2e.test_read_wall",
     "tests.integration.test_harness_present",
     "tests.integration.test_run_record",

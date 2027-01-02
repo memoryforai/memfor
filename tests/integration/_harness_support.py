@@ -21,37 +21,42 @@ import agentware_lib.ops.harnessopts as harnessopts
 CLOSED = "SECRET"
 
 
+def real_program(harness):
+    """[the file that a start opens] for the real one, and nothing else of its name."""
+    with open(ROWS, encoding="utf-8") as f:
+        row = json.load(f)["programs"][harness]
+    opened, package = package_of(harness, row["package"])
+    assert package, "%s is %s and belongs to no package" % (harness, opened)
+    with open(package, encoding="utf-8") as f:
+        about = json.load(f)
+    assert about["version"] == row["version"], (package, about["version"])
+    program = [shutil.which(harness)]
+    if os.name == "nt":     # not the .cmd file: options are full of quotes
+        real = os.path.join(os.path.dirname(package), about["bin"][harness])
+        program = [real if real.endswith(".exe") else _behind(package, harness)]
+    said = subprocess.run(program + ["--version"], stdin=subprocess.DEVNULL,
+                          stdout=subprocess.PIPE, timeout=LIMIT).stdout.decode()
+    assert row["version_line"] in said.splitlines(), said
+    return program
+
+
+def _behind(package, harness):
+    """The program that the script of npm opens. A start names one file, no `node`."""
+    above = os.path.dirname(os.path.dirname(package))
+    found = [os.path.join(folder, name) for folder, _, names in os.walk(above)
+             for name in names if name == harness + ".exe"]
+    assert len(found) == 1, found
+    return found[0]
+
+
 class HarnessTestCase(StartTestCase):
     harness = ""
 
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        if not cls.harness:
-            return
-        with open(ROWS, encoding="utf-8") as f:
-            row = json.load(f)["programs"][cls.harness]
-        opened, package = package_of(cls.harness, row["package"])
-        assert package, "%s is %s and belongs to no package" % (cls.harness, opened)
-        with open(package, encoding="utf-8") as f:
-            about = json.load(f)
-        assert about["version"] == row["version"], (package, about["version"])
-        cls.program = [shutil.which(cls.harness)]
-        if os.name == "nt":     # not the .cmd file: options are full of quotes
-            real = os.path.join(os.path.dirname(package), about["bin"][cls.harness])
-            cls.program = [real if real.endswith(".exe") else cls.behind(package)]
-        said = subprocess.run(cls.program + ["--version"], stdin=subprocess.DEVNULL,
-                              stdout=subprocess.PIPE, timeout=LIMIT).stdout.decode()
-        assert row["version_line"] in said.splitlines(), said
-
-    @classmethod
-    def behind(cls, package):
-        """The program that the script of npm opens. A start names one file, no `node`."""
-        above = os.path.dirname(os.path.dirname(package))
-        found = [os.path.join(folder, name) for folder, _, names in os.walk(above)
-                 for name in names if name == cls.harness + ".exe"]
-        assert len(found) == 1, found
-        return found[0]
+        if cls.harness:
+            cls.program = real_program(cls.harness)
 
     def setUp(self):
         super().setUp()
@@ -126,4 +131,4 @@ class HarnessTestCase(StartTestCase):
             self.assertEqual(os.listdir(os.path.dirname(path)).count("new.md"), 0)
 
 
-__all__ = ["CLOSED", "HarnessTestCase"]
+__all__ = ["CLOSED", "HarnessTestCase", "real_program"]
